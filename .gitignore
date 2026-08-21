@@ -9,3 +9,6 @@ coverage/
 .DS_Store
 .env*
 !.env.example
+
+# client-local symlink to hoisted root dependencies
+client/node_modules
