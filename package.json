@@ -8,6 +8,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "typecheck:server": "tsc --noEmit -p server/tsconfig.json",
+    "build:server": "tsc -p server/tsconfig.json",
     "lint:client": "eslint client/",
     "format:check:client": "prettier --check client/",
     "test:client": "jest --passWithNoTests client",
@@ -15,8 +17,16 @@
     "format:check:server": "prettier --check server/",
     "test:server": "jest --passWithNoTests server"
   },
+  "dependencies": {
+    "express": "^5.1.0",
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.1.1"
+  },
   "devDependencies": {
+    "@types/express": "^5.0.1",
     "@types/jest": "^29.5.14",
+    "@types/node": "^22.10.2",
+    "@types/supertest": "^6.0.2",
     "@types/react": "^19.2.18",
     "@types/react-test-renderer": "^19.1.0",
     "babel-preset-expo": "^57.0.7",

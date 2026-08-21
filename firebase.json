@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "source": "server",
+    "runtime": "nodejs22",
+    "predeploy": ["npm run build:server"],
+    "codebase": "default"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Everest Canteen",
+    "slug": "everest-canteen",
+    "version": "1.0.0",
+    "platforms": ["android", "web"],
+    "web": {
+      "bundler": "metro"
+    },
+    "android": {
+      "package": "com.everestcanteen.app"
+    }
+  }
+}
