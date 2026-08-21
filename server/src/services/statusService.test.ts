@@ -1,11 +1,11 @@
-import { getStatus } from './statusService';
+import { getStatus, SERVICE_NAME } from './statusService';
 
 describe('statusService', () => {
   it('returns an ok payload identifying the e-canteen API', () => {
     const status = getStatus();
 
     expect(status.status).toBe('ok');
-    expect(status.service).toBe('e-canteen-api');
+    expect(status.service).toBe(SERVICE_NAME);
   });
 
   it('stamps a valid ISO timestamp and non-negative uptime', () => {
