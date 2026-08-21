@@ -30,7 +30,9 @@ function parseNodeEnv(rawNodeEnv: string | undefined): string {
   return rawNodeEnv;
 }
 
-export function loadEnv(env: NodeJS.ProcessEnv = process.env): EnvironmentConfig {
+export function loadEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): EnvironmentConfig {
   return {
     port: parsePort(env.PORT),
     nodeEnv: parseNodeEnv(env.NODE_ENV),
