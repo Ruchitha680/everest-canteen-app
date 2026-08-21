@@ -121,7 +121,7 @@ Two-application repository (per plan.md): client code under `client/`, server co
 
 - [x] T050 [US4] Run full matrix from repo root — typecheck, typecheck:server, lint:client, lint:server, format:check:client, format:check:server, test:client, test:server — fixing any fallout introduced by earlier phases (FR-012; SC-003)
 - [x] T051 [P] [US4] Update `README.md`: Installation (single npm ci), Usage (cd client start commands for web/android; server build+run commands), Testing section (both jest projects), env var table pointing to server/.env.example, brief folder-structure overview mapping to constitution principles (supports SC-001 ten-minute onboarding)
-- [ ] T052 [US4] Open pull request for `feature/client-server-scaffold` → confirm CI jobs Client checks AND Server checks both pass (existing ci.yml already invokes typecheck:server added in T002) (SC-004)
+- [x] T052 [US4] Open pull request for `feature/client-server-scaffold` → confirm CI jobs Client checks AND Server checks both pass (existing ci.yml already invokes typecheck:server added in T002) (SC-004)
 
 ---
 
