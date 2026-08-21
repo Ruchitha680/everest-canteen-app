@@ -1,10 +1,8 @@
 export const colors = {
-  brandPrimary: '#2E7D32',
-  brandSecondary: '#F59E0B',
-  background: '#FFFFFF',
-  surface: '#F5F7FA',
-  textPrimary: '#111827',
-  textSecondary: '#6B7280',
+  brandPrimary: '#ECA508',
+  background: '#ECA508',
+  textPrimary: '#FFFFFF',
+  textSecondary: '#FFF7E0',
 } as const;
 
 export type ThemeColor = keyof typeof colors;
