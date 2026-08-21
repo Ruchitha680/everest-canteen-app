@@ -12,15 +12,15 @@ export const styles = StyleSheet.create({
     padding: spacing.m,
   },
   greeting: {
+    fontFamily: typography.family.semibold,
     fontSize: typography.size.lg,
-    fontWeight: typography.weight.semibold,
     color: colors.textPrimary,
     textAlign: 'center',
   },
   subtitle: {
+    fontFamily: typography.family.regular,
     fontSize: typography.size.md,
-    fontWeight: typography.weight.regular,
-    color: colors.textSecondary,
+    color: colors.textPrimary,
     textAlign: 'center',
     marginTop: spacing.s,
   },
