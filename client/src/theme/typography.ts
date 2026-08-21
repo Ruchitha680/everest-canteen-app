@@ -1,6 +1,10 @@
 import { TextStyle } from 'react-native';
 
 export const typography = {
+  family: {
+    regular: 'Poppins_400Regular',
+    semibold: 'Poppins_600SemiBold',
+  },
   size: {
     sm: 14,
     md: 16,
