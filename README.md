@@ -56,31 +56,73 @@ This project allows the user to order food from the canteen where user can able 
 
         cd everest-canteen-app
 
-3.  Install the dependencies / pre-requisites needed to run the application
+3.  Install all dependencies for both apps with a single install (Node.js 22+ required)
 
-4.  To install the required packages:
-
-        npm install
+        npm ci
 
 ## Usage
 
-1.  Start the Expo development server by using
+### Client (React Native + Expo — Android & Web)
 
+All client commands run from the `client/` folder:
+
+        cd client
         npx expo start
 
-    (`npm start` also works, as it runs `expo start` behind the scenes)
+1. To run the application on an Android device/emulator use `npx expo start --android` (or press `a` in the running terminal)
 
-**Note:** Make sure that virtual device is started in android studio before running in android platform.
+    **Note:** Make sure that virtual device is started in android studio before running in android platform.
 
-2. To run the application for android device use `npx expo start --android` (or press `a` in the running terminal)
+2. To run the application for web use `npx expo start --web` (or press `w` in the running terminal)
 
-3. To run the application for web use `npx expo start --web` (or press `w` in the running terminal)
+### Server (Firebase Cloud Functions + Express)
+
+Build and start the API locally:
+
+        npm run build:server
+        node server/dist/local.js
+
+The status endpoint is then available at `http://localhost:3000/api/status` (override the port via the `PORT` environment variable). See `server/.env.example` for configuration placeholders — never commit real secrets.
+
+For deployment, the Express app is exported as the Cloud Function `api` in `server/src/functions.ts`, wired through the root `firebase.json`.
 
 ## Testing
 
-* Here jest is used for testing. Run the tests by using :
+Jest runs as two projects from the repository root:
 
-        npm test
+        npm run test:client   # client tests (jest-expo)
+        npm run test:server   # server tests (node environment)
+
+Other quality gates:
+
+        npm run typecheck          # client TypeScript
+        npm run typecheck:server   # server TypeScript
+        npm run lint:client        # eslint client/
+        npm run lint:server        # eslint server/
+        npm run format:check:client
+        npm run format:check:server
+
+## Project Structure
+
+```
+client/                  # React Native + Expo app (Android & Web only)
+├── app/                 # Route definitions only (Expo Router)
+└── src/
+    ├── components/      # Reusable UI components
+    ├── constants/       # Centralized user-facing strings
+    └── theme/           # Shared colors / spacing / typography
+
+server/                  # Firebase Cloud Functions backend (Express)
+└── src/
+    ├── controllers/     # HTTP request/response handling
+    ├── routes/          # Endpoint definitions
+    ├── services/        # Business logic
+    ├── middleware/      # Error handling, validation, auth
+    ├── models/          # Data models (added with first entity)
+    ├── types/           # Shared backend types
+    ├── config/          # Environment configuration
+    └── utils/           # Shared utilities
+```
 
 
 ## Contribution
