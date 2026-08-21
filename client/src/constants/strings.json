@@ -1,0 +1,9 @@
+{
+  "app": {
+    "title": "Everest Canteen"
+  },
+  "home": {
+    "greeting": "Welcome to Everest Canteen",
+    "subtitle": "Fresh food from your campus canteen"
+  }
+}
