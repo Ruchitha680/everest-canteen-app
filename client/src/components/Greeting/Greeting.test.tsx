@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import renderer from 'react-test-renderer';
 import strings from '../../constants/strings.json';
 import { colors } from '../../theme/colors';
+import { typography } from '../../theme/typography';
 import { Greeting } from './Greeting';
 
 async function renderGreeting() {
@@ -24,7 +25,7 @@ describe('Greeting', () => {
     expect(renderedTexts).toContain(strings.home.subtitle);
   });
 
-  it('applies the shared theme background color in a responsive flex layout', async () => {
+  it('uses the brand yellow background in a responsive flex layout', async () => {
     const root = await renderGreeting();
 
     const container = root.findByType(View);
@@ -32,5 +33,17 @@ describe('Greeting', () => {
 
     expect(flattenedStyle.flex).toBe(1);
     expect(flattenedStyle.backgroundColor).toBe(colors.background);
+    expect(colors.background).toBe('#ECA508');
+  });
+
+  it('renders white text in the Poppins typeface', async () => {
+    const root = await renderGreeting();
+
+    const greeting = root.findByProps({ children: strings.home.greeting });
+    const style = StyleSheet.flatten(greeting.props.style);
+
+    expect(style.fontFamily).toBe(typography.family.semibold);
+    expect(style.color).toBe(colors.textPrimary);
+    expect(String(style.fontFamily)).toContain('Poppins');
   });
 });
