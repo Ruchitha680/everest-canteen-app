@@ -1,22 +1,27 @@
 import { StyleSheet } from 'react-native';
+import { darkColors } from '../../../../theme/colors';
 import type { Theme } from '../../../../theme/theme';
 
 export const MOBILE_MAX_WIDTH = 900;
-export const HEADER_HEIGHT_DESKTOP = 310;
-export const HEADER_HEIGHT_MOBILE = 240;
+export const HEADER_HEIGHT_PERCENT = '20.8%';
 export const FORM_MAX_WIDTH = 580;
+
+const INTRO_TOP_PADDING = 48;
+const INTRO_TITLE_FONT = 'Georgia';
+const INTRO_SUBTITLE_GAP = 11;
 
 export const createStyles = (
   { colors, fonts, palette, radius, spacing }: Theme,
   isCompact: boolean,
-) =>
-  StyleSheet.create({
+) => {
+  const isDark = colors === darkColors;
+  return StyleSheet.create({
     screen: {
       flex: 1,
       backgroundColor: colors.surface,
     },
     header: {
-      height: isCompact ? HEADER_HEIGHT_MOBILE : HEADER_HEIGHT_DESKTOP,
+      height: HEADER_HEIGHT_PERCENT,
       backgroundColor: colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
@@ -32,7 +37,7 @@ export const createStyles = (
     formContainer: {
       alignItems: 'center',
       paddingHorizontal: spacing.lg,
-      paddingTop: spacing.xxl,
+      paddingTop: INTRO_TOP_PADDING,
       paddingBottom: spacing.xxl,
     },
     form: {
@@ -40,17 +45,20 @@ export const createStyles = (
       maxWidth: FORM_MAX_WIDTH,
     },
     welcomeTitle: {
-      fontFamily: fonts.extrabold,
-      fontSize: isCompact ? 24 : 28,
-      color: colors.heading,
-      textAlign: 'center',
+      fontFamily: INTRO_TITLE_FONT,
+      fontWeight: '700',
+      fontSize: isCompact ? 26 : 34,
+      lineHeight: isCompact ? 31 : 41,
+      color: isDark ? colors.heading : '#4A4A4A',
+      textAlign: 'left',
     },
     welcomeSubtitle: {
-      fontFamily: fonts.medium,
-      fontSize: 16,
-      color: colors.textSecondary,
-      textAlign: 'center',
-      marginTop: spacing.sm,
+      fontFamily: fonts.regular,
+      fontSize: 19,
+      lineHeight: 24,
+      color: isDark ? colors.textSecondary : '#A5A5A5',
+      textAlign: 'left',
+      marginTop: INTRO_SUBTITLE_GAP,
       marginBottom: spacing.xxl,
     },
     submit: {
@@ -72,3 +80,4 @@ export const createStyles = (
       color: palette.white,
     },
   });
+};

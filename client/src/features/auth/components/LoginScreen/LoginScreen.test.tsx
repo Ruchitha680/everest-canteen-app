@@ -338,13 +338,9 @@ describe('LoginScreen theming & responsiveness', () => {
     );
   });
 
-  it('compacts the header and title on narrow viewports', async () => {
+  it('compacts the title on narrow viewports', async () => {
     mockDimensions.mockReturnValue({ width: 480, height: 844 });
     const tree = await renderLoginScreen();
-
-    const header = tree.root.findByProps({ testID: 'login-header' });
-    const headerStyle = StyleSheet.flatten(header.props.style);
-    expect(headerStyle.height).toBe(240);
 
     const appName = tree.root.findByProps({
       children: strings.auth.appName,
@@ -352,16 +348,21 @@ describe('LoginScreen theming & responsiveness', () => {
     expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(26);
   });
 
-  it('uses the tall header and capped form width on wide viewports', async () => {
-    const tree = await renderLoginScreen();
+  it('gives the header 20.8% and the content area the remaining 79.2% of the viewport height', async () => {
+    const wide = await renderLoginScreen();
+    mockDimensions.mockReturnValue({ width: 480, height: 844 });
+    const narrow = await renderLoginScreen();
 
-    const header = tree.root.findByProps({ testID: 'login-header' });
-    const headerStyle = StyleSheet.flatten(header.props.style);
-    expect(headerStyle.height).toBe(310);
+    for (const tree of [wide, narrow]) {
+      const header = tree.root.findByProps({ testID: 'login-header' });
+      expect(StyleSheet.flatten(header.props.style).height).toBe('20.8%');
+      expect(
+        StyleSheet.flatten(tree.root.findAllByType(View)[0]!.props.style).flex,
+      ).toBe(1);
+    }
 
-    const form = tree.root.findByProps({ testID: 'login-form' });
-    const formStyle = StyleSheet.flatten(form.props.style);
-    expect(formStyle.maxWidth).toBe(580);
+    const form = wide.root.findByProps({ testID: 'login-form' });
+    expect(StyleSheet.flatten(form.props.style).maxWidth).toBe(580);
   });
 
   it('keeps the button label white in light mode too', async () => {
@@ -371,5 +372,76 @@ describe('LoginScreen theming & responsiveness', () => {
     expect(StyleSheet.flatten(label.props.style).color).toBe(
       theme.palette.white,
     );
+  });
+});
+
+describe('LoginScreen intro typography', () => {
+  beforeEach(() => {
+    mockDimensions.mockReturnValue({ width: 1280, height: 800 });
+  });
+
+  function findText(children: string) {
+    return treeRoot().findByProps({ children });
+  }
+
+  let currentTree: renderer.ReactTestRenderer | null = null;
+  function treeRoot() {
+    return currentTree!.root;
+  }
+
+  it('styles the heading as a bold left-aligned serif at 34px #4A4A4A', async () => {
+    currentTree = await renderLoginScreen('light');
+
+    const style = StyleSheet.flatten(
+      findText(strings.auth.welcomeTitle).props.style,
+    );
+
+    expect(style.fontFamily).toBe('Georgia');
+    expect(style.fontWeight).toBe('700');
+    expect(style.fontSize).toBe(34);
+    expect(style.lineHeight).toBe(41);
+    expect(style.color).toBe('#4A4A4A');
+    expect(style.textAlign).toBe('left');
+  });
+
+  it('sits the heading ~48px below the header, left aligned with the fields', async () => {
+    currentTree = await renderLoginScreen('light');
+
+    const { ScrollView } = require('react-native');
+    const scroll = treeRoot().findByType(ScrollView);
+    const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
+
+    expect(contentStyle.paddingTop).toBeGreaterThanOrEqual(45);
+    expect(contentStyle.paddingTop).toBeLessThanOrEqual(50);
+    expect(contentStyle.alignItems).toBe('center');
+  });
+
+  it('styles the subtitle as a light sans-serif at 19px #A5A5A5, 11px under the heading', async () => {
+    currentTree = await renderLoginScreen('light');
+
+    const style = StyleSheet.flatten(
+      findText(strings.auth.welcomeSubtitle).props.style,
+    );
+
+    expect(style.fontFamily).toBe(theme.fonts.regular);
+    expect(style.fontSize).toBe(19);
+    expect(style.color).toBe('#A5A5A5');
+    expect(style.marginTop).toBe(11);
+    expect(style.textAlign).toBe('left');
+  });
+
+  it('keeps dark-mode intro text readable with themed grays', async () => {
+    currentTree = await renderLoginScreen('dark');
+    const dark = getTheme('dark');
+
+    const titleStyle = StyleSheet.flatten(
+      findText(strings.auth.welcomeTitle).props.style,
+    );
+    const subtitleStyle = StyleSheet.flatten(
+      findText(strings.auth.welcomeSubtitle).props.style,
+    );
+
+    expect(titleStyle.color).toBe(dark.colors.heading);
+    expect(subtitleStyle.color).toBe(dark.colors.textSecondary);
   });
 });
