@@ -39,7 +39,11 @@ export function createTypography(colors: ColorTokenMap) {
         fontSize: 17,
         color: colors.muted,
       },
-      price: { fontFamily: fonts.extrabold, fontSize: 25, color: colors.accent },
+      price: {
+        fontFamily: fonts.extrabold,
+        fontSize: 25,
+        color: colors.accent,
+      },
       categoryTab: { fontFamily: fonts.semibold, fontSize: 15 },
       categoryHeading: {
         fontFamily: fonts.extrabold,
