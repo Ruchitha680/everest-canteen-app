@@ -16,49 +16,61 @@ export function VerifyScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.card}>
-        <Text style={styles.title}>Verify Email</Text>
-        <AppTextInput
-          label="Enter your email"
-          value={registration.email}
-          onChangeText={registration.onEmailChange}
-          error={
-            registration.validationErrorKey === 'errorRequired'
-              ? 'Email is required.'
-              : registration.validationErrorKey === 'errorInvalidFormat'
-                ? 'Enter a valid email address.'
-                : registration.validationErrorKey === 'errorWrongDomain'
-                  ? 'Only Everest Engineering emails are accepted.'
-                  : undefined
-          }
-          keyboardType="email-address"
-          autoCapitalize="none"
-          testID="register-email-input"
-        />
-        <View style={styles.buttonContainer}>
-          <AppButton
-            label="Verify"
-            loadingLabel="Sending…"
-            onPress={() => void registration.submit()}
-            disabled={busy}
-            loading={busy}
-          />
+      <View style={styles.header}>
+        <View style={styles.brandBadge}>
+          <Text style={styles.brandIcon}>🍽️</Text>
         </View>
-        {registration.flowError ? (
-          <Text style={styles.errorBanner}>
-            We couldn&apos;t send the verification email. Please try again.
-          </Text>
-        ) : null}
-        {linkSent ? (
+        <Text style={styles.brandName}>E. Canteen</Text>
+      </View>
+      <View style={styles.content}>
+        <View style={styles.form}>
+          <Text style={styles.backLink}>&lt; Back to login</Text>
+          <Text style={styles.title}>Create account</Text>
+          <Text style={styles.subtitle}>Enter your email to get started</Text>
+          <AppTextInput
+            label="Email address"
+            value={registration.email}
+            onChangeText={registration.onEmailChange}
+            error={
+              registration.validationErrorKey === 'errorRequired'
+                ? 'Email is required.'
+                : registration.validationErrorKey === 'errorInvalidFormat'
+                  ? 'Enter a valid email address.'
+                  : registration.validationErrorKey === 'errorWrongDomain'
+                    ? 'Only Everest Engineering emails are accepted.'
+                    : undefined
+            }
+            keyboardType="email-address"
+            autoCapitalize="none"
+            placeholder="Enter email"
+            testID="register-email-input"
+          />
+          <View style={styles.buttonContainer}>
+            <AppButton
+              label="Send Link"
+              loadingLabel="Sending…"
+              onPress={() => void registration.submit()}
+              disabled={busy}
+              loading={busy}
+            />
+          </View>
+          {registration.flowError ? (
+            <Text style={styles.errorBanner}>
+              We couldn&apos;t send the verification email. Please try again.
+            </Text>
+          ) : null}
           <View style={styles.hints}>
             <Text style={styles.hint}>
-              Check your mail inbox or spam folder for the link to verify.
+              We&apos;ll send a verification link to your email spam/inbox, then
+              you can complete your profile.
             </Text>
-            <Text style={styles.hint}>
-              If you haven&apos;t got the link, please recheck the email.
-            </Text>
+            {linkSent ? (
+              <Text style={styles.hint}>
+                If you haven&apos;t got the link, please recheck the email.
+              </Text>
+            ) : null}
           </View>
-        ) : null}
+        </View>
       </View>
     </View>
   );

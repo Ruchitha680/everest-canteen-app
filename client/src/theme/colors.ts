@@ -11,6 +11,7 @@ export interface Palette {
   onPrimary: string;
   disabledSurface: string;
   danger: string;
+  focusE: string;
 }
 
 export const palette = {
@@ -90,8 +91,8 @@ export const lightColors = {
   disabled: palette.disabledGray,
   error: palette.errorRed,
 
-  // Extended semantic tokens
   focus: '#8A5F06',
+  focusE: '#e3ba62',
   textOnSurface: '#2B2106',
   placeholder: '#8A6A1C',
   primary: palette.white,
@@ -144,6 +145,7 @@ export const darkColors = {
 
   // Extended semantic tokens
   focus: palette.brandYellow,
+  focusE: '#f6d07f',
   textOnSurface: palette.darkHeading,
   placeholder: '#8C8C8C',
   primary: palette.brandYellow,
@@ -155,37 +157,36 @@ export const darkColors = {
 export type ColorToken = keyof typeof lightColors;
 export type ColorTokenMap = Record<ColorToken, `#${string}`>;
 
-// Compatibility API from the incoming branch.
-// These retain the newer semantic names without removing the existing
-// lightColors/darkColors token API.
 export const light: Palette = {
-  background: lightColors.background,
-  surface: lightColors.surface,
-  border: lightColors.border,
-  focus: lightColors.focus,
-  textPrimary: lightColors.textPrimary,
-  textOnSurface: lightColors.textOnSurface,
-  textSecondary: lightColors.textSecondary,
-  placeholder: lightColors.placeholder,
-  primary: lightColors.primary,
-  onPrimary: lightColors.onPrimary,
-  disabledSurface: lightColors.disabledSurface,
-  danger: lightColors.danger,
+  background: '#F7F7F7',
+  surface: '#FFFFFF',
+  border: '#E0E0E0',
+  focus: '#ECA508',
+  focusE: '#e3ba62',
+  textPrimary: '#2B2B2B',
+  textOnSurface: '#2B2B2B',
+  textSecondary: '#707070',
+  placeholder: '#9A9A9A',
+  primary: '#ECA508',
+  onPrimary: '#FFFFFF',
+  disabledSurface: '#E8E8E8',
+  danger: '#B3261E',
 };
 
 export const dark: Palette = {
-  background: palette.darkSurface,
-  surface: palette.darkSurface,
-  border: darkColors.border,
-  focus: darkColors.focus,
-  textPrimary: darkColors.textPrimary,
-  textOnSurface: darkColors.textOnSurface,
-  textSecondary: darkColors.textSecondary,
-  placeholder: darkColors.placeholder,
-  primary: darkColors.primary,
-  onPrimary: darkColors.onPrimary,
-  disabledSurface: darkColors.disabledSurface,
-  danger: darkColors.danger,
+  background: '#171717',
+  surface: '#232323',
+  border: '#3A3A3A',
+  focus: '#ECA508',
+  focusE: '#f6d07f',
+  textPrimary: '#FFFFFF',
+  textOnSurface: '#F5F5F5',
+  textSecondary: '#B5B5B5',
+  placeholder: '#8C8C8C',
+  primary: '#ECA508',
+  onPrimary: '#FFFFFF',
+  disabledSurface: '#333333',
+  danger: '#F2B8B5',
 };
 
 export const colors = {

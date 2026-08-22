@@ -42,15 +42,15 @@ describe('VerifyScreen', () => {
     mockRegistration({});
   });
 
-  it('renders the email input and Verify button', async () => {
+  it('renders the email input and Send Link button', async () => {
     const root = await renderScreen();
 
     expect(
       root.findByProps({
-        children: 'Enter your email',
+        children: 'Email address',
       }),
     ).toBeTruthy();
-    expect(root.findByProps({ children: 'Verify' }));
+    expect(root.findByProps({ children: 'Send Link' }));
   });
 
   it('forwards typed emails to the hook and submits on press', async () => {
@@ -80,7 +80,7 @@ describe('VerifyScreen', () => {
     const texts = root.findAllByType(Text).map((node) => node.props.children);
 
     expect(texts).toContain(
-      'Check your mail inbox or spam folder for the link to verify.',
+      "We'll send a verification link to your email spam/inbox, then you can complete your profile.",
     );
     expect(texts).toContain(
       "If you haven't got the link, please recheck the email.",

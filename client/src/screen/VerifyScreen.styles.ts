@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Palette } from '../theme/colors';
-import { spacing } from '../theme/spacing';
+import { radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
 export const createStyles = (palette: Palette) =>
@@ -8,33 +8,70 @@ export const createStyles = (palette: Palette) =>
     screen: {
       flex: 1,
       backgroundColor: palette.background,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: spacing.m,
     },
-    card: {
-      width: '35%',
-      backgroundColor: palette.surface,
-      borderWidth: 1,
-      borderColor: palette.border,
-      borderRadius: spacing.m,
-      padding: spacing.m,
+    header: {
+      backgroundColor: palette.primary,
+      alignItems: 'center',
+      paddingTop: spacing.l * 2 + spacing.m,
+      paddingBottom: 50,
+      gap: spacing.m,
+    },
+    brandBadge: {
+      width: 64,
+      height: 64,
+      borderRadius: radius.m,
+      backgroundColor: palette.focusE,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    brandIcon: {
+      fontSize: typography.size.xl,
+    },
+    brandName: {
+      fontFamily: typography.family.semibold,
+      fontSize: 30,
+      color: palette.onPrimary,
+    },
+    content: {
+      flex: 1,
+      alignItems: 'center',
+      paddingHorizontal: spacing.l,
+            paddingTop: 20,
+
+    },
+    form: {
+      width: '100%',
+      maxWidth: 420,
+      marginTop: spacing.l + spacing.s,
+    },
+    backLink: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.md,
+      color: palette.textSecondary,
+      marginBottom: spacing.l,
     },
     title: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.lg,
       color: palette.textOnSurface,
-      textAlign: 'center',
-      marginBottom: spacing.m,
+      marginBottom: spacing.s,
+    },
+    subtitle: {
+      fontFamily: typography.family.regular,
+      fontSize: 14,
+      color: palette.placeholder,
+      marginBottom: spacing.l,
     },
     errorBanner: {
       fontFamily: typography.family.regular,
-      fontSize: typography.size.md,
+      fontSize: typography.size.sm,
+      lineHeight: 20,
       color: palette.danger,
       marginTop: spacing.m,
     },
     buttonContainer: {
       marginTop: spacing.m,
+      paddingTop: 4,
     },
     hints: {
       marginTop: spacing.m,
@@ -43,7 +80,7 @@ export const createStyles = (palette: Palette) =>
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       lineHeight: 20,
-      color: palette.placeholder,
+      color: palette.textSecondary,
       textAlign: 'center',
       marginTop: spacing.s,
     },

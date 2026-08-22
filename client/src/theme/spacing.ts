@@ -8,6 +8,11 @@ export const spacing = {
 
   s: 8,
   m: 16,
+  l: 24,
+} as const;
+
+export const radius = {
+  m: 12,
 } as const;
 
 export type SpacingToken = keyof typeof spacing;

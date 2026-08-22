@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Palette } from '../../theme/colors';
-import { spacing } from '../../theme/spacing';
+import { radius, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export const createStyles = (palette: Palette) =>
@@ -9,19 +9,19 @@ export const createStyles = (palette: Palette) =>
       width: '100%',
     },
     label: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
-      color: palette.textSecondary,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      color: palette.textPrimary,
       marginBottom: spacing.s,
     },
     input: {
       borderWidth: 1,
       borderColor: palette.border,
-      borderRadius: spacing.s,
+      borderRadius: radius.m,
       backgroundColor: palette.surface,
       color: palette.textOnSurface,
-      paddingHorizontal: spacing.m,
-      paddingVertical: spacing.m,
+      paddingHorizontal: 10,
+      paddingVertical: 12,
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
     },
