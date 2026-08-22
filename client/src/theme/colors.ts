@@ -1,5 +1,5 @@
 export const palette = {
-  brandYellow: '#ECA508',
+  brandYellow: '#E3A73B',
   accentSoft: '#F9EFDF',
   white: '#FFFFFF',
   grayBackground: '#F7F7F7',
@@ -35,6 +35,7 @@ export const palette = {
 
 export const lightColors = {
   background: palette.brandYellow,
+  splashBackground: palette.brandYellow,
   textPrimary: palette.white,
 
   surface: palette.grayBackground,
@@ -45,6 +46,7 @@ export const lightColors = {
   activeTab: palette.brandYellow,
   accentSoft: palette.accentSoft,
   textOnAccent: palette.textOnAccentInk,
+  onSplash: palette.textOnAccentInk,
 
   heading: palette.headingGray,
   text: palette.textGray,
@@ -76,6 +78,7 @@ export const lightColors = {
 
 export const darkColors: ColorTokenMap = {
   background: palette.brandYellow,
+  splashBackground: palette.brandYellow,
   textPrimary: palette.white,
 
   surface: palette.darkSurface,
@@ -86,6 +89,7 @@ export const darkColors: ColorTokenMap = {
   activeTab: palette.brandYellow,
   accentSoft: palette.darkAccentSoft,
   textOnAccent: palette.white,
+  onSplash: palette.white,
 
   heading: palette.darkHeading,
   text: palette.darkText,

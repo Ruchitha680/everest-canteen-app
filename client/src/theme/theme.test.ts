@@ -29,7 +29,7 @@ describe('theme', () => {
 
   it('keeps brand yellow in both modes and light gray in the light map', () => {
     [getTheme('light'), getTheme('dark')].forEach((theme) => {
-      expect(theme.colors.background).toBe('#ECA508');
+      expect(theme.colors.background).toBe('#E3A73B');
     });
     expect(Object.values(getTheme('light').colors)).toContain('#F7F7F7');
   });
@@ -56,7 +56,7 @@ describe('theme', () => {
     HERO_TOKENS.forEach((token) => {
       expect(dark[token]).toBe(light[token]);
     });
-    expect(light.background).toBe('#ECA508');
+    expect(light.background).toBe('#E3A73B');
     expect(light.textPrimary).toBe('#FFFFFF');
   });
 
@@ -67,6 +67,38 @@ describe('theme', () => {
     expect(light.textOnAccent).toBe('#212121');
     expect(dark.textOnAccent).toBe('#FFFFFF');
     expect(dark.textOnAccent).not.toBe(light.textOnAccent);
+  });
+
+  it('keeps the splash background as the same brand yellow in both modes', () => {
+    const light = getTheme('light').colors;
+    const dark = getTheme('dark').colors;
+
+    expect(light.splashBackground).toBe('#E3A73B');
+    expect(dark.splashBackground).toBe('#E3A73B');
+    expect(dark.splashBackground).toBe(light.splashBackground);
+  });
+
+  it('flips the splash ink from dark charcoal to white', () => {
+    const light = getTheme('light').colors;
+    const dark = getTheme('dark').colors;
+
+    expect(light.onSplash).toBe('#212121');
+    expect(dark.onSplash).toBe('#FFFFFF');
+    expect(dark.onSplash).not.toBe(light.onSplash);
+  });
+
+  it('exposes display styles for the splash wordmark and tagline', () => {
+    [getTheme('light'), getTheme('dark')].forEach((theme) => {
+      const { appTitle, appTagline } = theme.typography.textStyles;
+
+      expect(appTitle.fontFamily).toBe(theme.fonts.extrabold);
+      expect(appTitle.fontSize).toBe(48);
+      expect(appTitle.color).toBe(theme.colors.onSplash);
+
+      expect(appTagline.fontFamily).toBe(theme.fonts.medium);
+      expect(appTagline.fontSize).toBe(16);
+      expect(appTagline.color).toBe(theme.colors.onSplash);
+    });
   });
 
   it('inverts non-hero surfaces and text for dark mode', () => {

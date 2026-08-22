@@ -5,11 +5,32 @@
     "version": "1.0.0",
     "platforms": ["android", "web"],
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/images/icon.png",
+    "splash": {
+      "image": "./assets/images/e-canteen-logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#E3A73B"
+    },
     "web": {
       "bundler": "metro"
     },
     "android": {
-      "package": "com.everestcanteen.app"
-    }
+      "package": "com.everestcanteen.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon-foreground.png",
+        "backgroundColor": "#000000"
+      }
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/e-canteen-logo.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#E3A73B"
+        }
+      ]
+    ]
   }
 }

@@ -1,5 +1,5 @@
-import { Greeting } from '../src/components/Greeting/Greeting';
+import { SplashScreen } from '../src/components/SplashScreen/SplashScreen';
 
 export default function Home() {
-  return <Greeting />;
+  return <SplashScreen />;
 }

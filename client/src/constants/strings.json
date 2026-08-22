@@ -1,6 +1,10 @@
 {
-  "home": {
-    "greeting": "Welcome E.Canteen",
-    "subtitle": "Your canteen simplified"
+  "app": {
+    "name": "E. Canteen",
+    "tagline": "Your canteen simplified"
+  },
+  "signIn": {
+    "title": "Sign In",
+    "subtitle": "User and Chef sign in is coming soon."
   }
 }

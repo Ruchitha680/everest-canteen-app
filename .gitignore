@@ -12,3 +12,7 @@ coverage/
 
 # client-local symlink to hoisted root dependencies
 client/node_modules
+
+# generated native project (regenerate with `npx expo prebuild -p android`)
+client/android/
+client/package-lock.json
