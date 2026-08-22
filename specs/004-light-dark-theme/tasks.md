@@ -32,7 +32,7 @@ component). Commands run from repo root.
 
 ## Phase 2: RED — structural contract tests (US1/US3)
 
-- [ ] T002 Extend `client/src/theme/theme.test.ts` for scheme-aware resolution:
+- [x] T002 Extend `client/src/theme/theme.test.ts` for scheme-aware resolution:
         key-set parity between light/dark maps (I2); every raw hex still written once in
         palette and referenced by both maps (I1); hero tokens identical across modes —
         background/textPrimary/accent/price/activeTab/textOnAccent (I3, spec FR-005);
@@ -45,16 +45,16 @@ component). Commands run from repo root.
 
 ## Phase 3: GREEN — token modules (US1/US3)
 
-- [ ] T003 Rewrite `client/src/theme/colors.ts`: add ~13 dark raw values to `palette`
+- [x] T003 Rewrite `client/src/theme/colors.ts`: add ~13 dark raw values to `palette`
         exactly once; define `lightColors` (today's semantic map) and `darkColors`
         (data-model §3 mapping) with identical keys; export `type ColorToken` and
         `type ColorTokenMap`; remove flat legacy `colors` export (spec FR-006/FR-007,
         FR-013). Commit: `Add dark palette and semantic color maps`
-- [ ] T004 Rewrite `client/src/theme/typography.ts` as `createTypography(colors:
+- [x] T004 Rewrite `client/src/theme/typography.ts` as `createTypography(colors:
         ColorTokenMap)` returning `{ family, size, textStyles }` with text-style colors
         sourced from the passed map (research R3; spec FR-013). Commit:
         `Make text styles scheme-aware`
-- [ ] T005 Rewrite `client/src/theme/theme.ts`: export `getTheme(scheme): Theme`
+- [x] T005 Rewrite `client/src/theme/theme.ts`: export `getTheme(scheme): Theme`
         composing static groups once and selecting `colors` + derived typography per
         scheme (`scheme === 'dark' ? dark : light`); export `type Theme`; remove static
         `theme` export (data-model §4; spec FR-001–FR-004). Commit:
@@ -66,7 +66,7 @@ component). Commands run from repo root.
 
 ## Phase 4: Provider (US2)
 
-- [ ] T006 Create `client/src/theme/ThemeProvider.test.tsx` (RED: default light under
+- [x] T006 Create `client/src/theme/ThemeProvider.test.tsx` (RED: default light under
         jsdom, dark via `colorScheme` override, `useTheme()` throws outside provider)
         then `client/src/theme/ThemeProvider.tsx` (GREEN): context holding resolved
         `Theme`, optional `colorScheme` prop overriding system value, memoized
@@ -77,9 +77,9 @@ component). Commands run from repo root.
 
 ## Phase 5: App wiring (US1)
 
-- [ ] T007 Update `client/app/_layout.tsx`: wrap `<Stack />` in `<ThemeProvider>`
+- [x] T007 Update `client/app/_layout.tsx`: wrap `<Stack />` in `<ThemeProvider>`
         (FR-004 root-level resolution). Commit: `Provide resolved theme at app root`
-- [ ] T008 Update `client/app.json`: add `"userInterfaceStyle": "automatic"` so Android
+- [x] T008 Update `client/app.json`: add `"userInterfaceStyle": "automatic"` so Android
         reports the system setting (FR-010, research R5). Commit:
         `Enable system appearance reporting`
 
@@ -87,7 +87,7 @@ component). Commands run from repo root.
 
 ## Phase 6: Reference component migration (US2/US3)
 
-- [ ] T009 Update Greeting as the canonical consumer pattern:
+- [x] T009 Update Greeting as the canonical consumer pattern:
         1. RED — extend `client/src/components/Greeting/Greeting.test.tsx`: render
            wrapped in `ThemeProvider`, assert container/greeting/subtitle resolve active
            palette values under default (light) AND `"dark"` override.

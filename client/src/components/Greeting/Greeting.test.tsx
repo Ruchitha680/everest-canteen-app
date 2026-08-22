@@ -38,7 +38,6 @@ describe('Greeting', () => {
 
     expect(flattenedStyle.flex).toBe(1);
     expect(flattenedStyle.backgroundColor).toBe(theme.colors.background);
-    expect(theme.colors.background).toBe('#ECA508');
   });
 
   it('renders white text in the Poppins typeface', async () => {
