@@ -5,6 +5,8 @@ const DEFAULT_NODE_ENV = 'development';
 export interface EnvironmentConfig {
   port: number;
   nodeEnv: string;
+  everestEmailDomain: string;
+  corsOrigins: string[];
 }
 
 function parsePort(rawPort: string | undefined): number {
@@ -30,11 +32,39 @@ function parseNodeEnv(rawNodeEnv: string | undefined): string {
   return rawNodeEnv;
 }
 
+function parseEverestEmailDomain(rawDomain: string | undefined): string {
+  const value = rawDomain?.trim();
+  if (!value) {
+    throw new Error(
+      'Missing required environment variable EVEREST_EMAIL_DOMAIN',
+    );
+  }
+  return value.toLowerCase();
+}
+
+const DEFAULT_CORS_ORIGINS = [
+  'http://localhost:8081',
+  'http://localhost:8090',
+  'http://localhost:19006',
+];
+
+function parseCorsOrigins(rawOrigins: string | undefined): string[] {
+  if (rawOrigins === undefined || rawOrigins.trim() === '') {
+    return DEFAULT_CORS_ORIGINS;
+  }
+  return rawOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+}
+
 export function loadEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): EnvironmentConfig {
   return {
     port: parsePort(env.PORT),
     nodeEnv: parseNodeEnv(env.NODE_ENV),
+    everestEmailDomain: parseEverestEmailDomain(env.EVEREST_EMAIL_DOMAIN),
+    corsOrigins: parseCorsOrigins(env.CORS_ORIGIN),
   };
 }
