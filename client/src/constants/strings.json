@@ -18,8 +18,8 @@
       "emailRequired": "Email address is required.",
       "passwordRequired": "Password is required.",
       "emailInvalid": "Please enter a valid email address.",
-      "invalidCredentials": "Invalid email or password.",
-      "organizationOnly": "Only organizational email addresses are accepted."
+      "invalidCredentials": "Incorrect password.",
+      "organizationOnly": "Incorrect email. Only organizational email addresses are accepted."
     }
   },
   "menu": {
