@@ -7,7 +7,7 @@ export default function MenuRoute() {
   const { role } = useLocalSearchParams<{ role?: string }>();
 
   if (!isRole(role)) {
-    return <Redirect href="/" />;
+    return <Redirect href="/sign-in" />;
   }
 
   return <MenuScreen role={role} />;
