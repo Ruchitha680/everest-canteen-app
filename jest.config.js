@@ -17,6 +17,12 @@ module.exports = {
       roots: ['<rootDir>/server'],
       testPathIgnorePatterns: ['/node_modules/', '/dist/'],
       collectCoverageFrom: ['server/src/**/*.ts'],
+      transform: {
+        '^.+\\.[tj]sx?$': [
+          'babel-jest',
+          { configFile: './babel.server.config.js' },
+        ],
+      },
     },
   ],
 };
