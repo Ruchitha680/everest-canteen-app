@@ -47,6 +47,18 @@ export const palette = {
   darkGreenBg: '#14332A',
   darkRedBg: '#3A2220',
   darkDisabled: '#5A5A5A',
+
+  focusDeep: '#8A5F06',
+  focusTint: '#e3ba62',
+  inkOnYellow: '#2B2106',
+  placeholderOnYellow: '#8A6A1C',
+  actionInkOnYellow: '#6B4A03',
+  disabledOnYellow: '#EBD9AC',
+  errorText: '#B3261E',
+  focusTintDark: '#f6d07f',
+  placeholderDark: '#8C8C8C',
+  actionInkDark: '#1F1602',
+  dangerSoftDark: '#F2B8B5',
 } as const;
 
 export const lightColors = {
@@ -91,14 +103,14 @@ export const lightColors = {
   disabled: palette.disabledGray,
   error: palette.errorRed,
 
-  focus: '#8A5F06',
-  focusE: '#e3ba62',
-  textOnSurface: '#2B2106',
-  placeholder: '#8A6A1C',
+  focus: palette.focusDeep,
+  focusE: palette.focusTint,
+  textOnSurface: palette.inkOnYellow,
+  placeholder: palette.placeholderOnYellow,
   primary: palette.white,
-  onPrimary: '#6B4A03',
-  disabledSurface: '#EBD9AC',
-  danger: '#B3261E',
+  onPrimary: palette.actionInkOnYellow,
+  disabledSurface: palette.disabledOnYellow,
+  danger: palette.errorText,
 } as const;
 
 export const darkColors = {
@@ -145,13 +157,13 @@ export const darkColors = {
 
   // Extended semantic tokens
   focus: palette.brandYellow,
-  focusE: '#f6d07f',
+  focusE: palette.focusTintDark,
   textOnSurface: palette.darkHeading,
-  placeholder: '#8C8C8C',
+  placeholder: palette.placeholderDark,
   primary: palette.brandYellow,
-  onPrimary: '#1F1602',
-  disabledSurface: '#333333',
-  danger: '#F2B8B5',
+  onPrimary: palette.actionInkDark,
+  disabledSurface: palette.darkBorder,
+  danger: palette.dangerSoftDark,
 } as const;
 
 export type ColorToken = keyof typeof lightColors;
