@@ -14,5 +14,5 @@
     "noUncheckedIndexedAccess": true,
     "types": ["jest"]
   },
-  "include": ["client/**/*.ts", "client/**/*.tsx", "server/**/*.ts"]
+  "include": ["client/**/*"]
 }
