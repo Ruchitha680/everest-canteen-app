@@ -1,47 +1,57 @@
-import { colors } from './colors';
+import type { ColorTokenMap } from './colors';
 import { fonts } from './fonts';
 
-export const typography = {
-  family: {
-    regular: fonts.regular,
-    medium: fonts.medium,
-    semibold: fonts.semibold,
-  },
-  size: {
-    xs: 12,
-    sm: 14,
-    md: 16,
-    lg: 24,
-    xl: 28,
-    xxl: 32,
-  },
-  textStyles: {
-    greeting: { fontFamily: fonts.bold, fontSize: 26, color: colors.heading },
-    subtitle: { fontFamily: fonts.medium, fontSize: 14, color: colors.muted },
-    nav: { fontFamily: fonts.regular, fontSize: 14 },
-    sectionHeading: {
-      fontFamily: fonts.extrabold,
-      fontSize: 22,
-      color: colors.heading,
+export function createTypography(colors: ColorTokenMap) {
+  return {
+    family: {
+      regular: fonts.regular,
+      medium: fonts.medium,
+      semibold: fonts.semibold,
     },
-    itemTitle: {
-      fontFamily: fonts.extrabold,
-      fontSize: 21,
-      color: colors.text,
+    size: {
+      xs: 12,
+      sm: 14,
+      md: 16,
+      lg: 24,
+      xl: 28,
+      xxl: 32,
     },
-    description: {
-      fontFamily: fonts.medium,
-      fontSize: 17,
-      color: colors.muted,
+    textStyles: {
+      greeting: { fontFamily: fonts.bold, fontSize: 26, color: colors.heading },
+      subtitle: {
+        fontFamily: fonts.medium,
+        fontSize: 14,
+        color: colors.muted,
+      },
+      nav: { fontFamily: fonts.regular, fontSize: 14 },
+      sectionHeading: {
+        fontFamily: fonts.extrabold,
+        fontSize: 22,
+        color: colors.heading,
+      },
+      itemTitle: {
+        fontFamily: fonts.extrabold,
+        fontSize: 21,
+        color: colors.text,
+      },
+      description: {
+        fontFamily: fonts.medium,
+        fontSize: 17,
+        color: colors.muted,
+      },
+      price: {
+        fontFamily: fonts.extrabold,
+        fontSize: 25,
+        color: colors.accent,
+      },
+      categoryTab: { fontFamily: fonts.semibold, fontSize: 15 },
+      categoryHeading: {
+        fontFamily: fonts.extrabold,
+        fontSize: 18,
+        color: colors.heading,
+      },
     },
-    price: { fontFamily: fonts.extrabold, fontSize: 25, color: colors.accent },
-    categoryTab: { fontFamily: fonts.semibold, fontSize: 15 },
-    categoryHeading: {
-      fontFamily: fonts.extrabold,
-      fontSize: 18,
-      color: colors.heading,
-    },
-  },
-} as const;
+  } as const;
+}
 
-export type TypographyToken = keyof typeof typography;
+export type Typography = ReturnType<typeof createTypography>;
