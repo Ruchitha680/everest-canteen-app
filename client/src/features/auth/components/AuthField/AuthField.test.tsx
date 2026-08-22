@@ -69,12 +69,14 @@ describe('AuthField', () => {
     expect(tree.root.findByType(TextInput).props.secureTextEntry).toBe(true);
   });
 
-  it('shows a toggle for secure fields that flips masking and keeps the value', async () => {
+  it('shows an eye-icon toggle for secure fields that flips masking and keeps the value', async () => {
     const tree = await renderAuthField({ secure: true, value: 'secret-123' });
     const input = () => tree.root.findByType(TextInput);
 
     expect(input().props.secureTextEntry).toBe(true);
 
+    const maskedEye = tree.root.findByProps({ testID: 'eye-off' });
+    expect(maskedEye.findAllByType(Text).length).toBe(0);
     const toggle = tree.root.findByProps({
       accessibilityLabel: strings.auth.showPasswordAccessibilityLabel,
     });
@@ -84,6 +86,7 @@ describe('AuthField', () => {
 
     expect(input().props.secureTextEntry).toBe(false);
     expect(input().props.value).toBe('secret-123');
+    tree.root.findByProps({ testID: 'eye' });
 
     const toggleAfterShow = tree.root.findByProps({
       accessibilityLabel: strings.auth.hidePasswordAccessibilityLabel,
@@ -94,6 +97,20 @@ describe('AuthField', () => {
 
     expect(input().props.secureTextEntry).toBe(true);
     expect(input().props.value).toBe('secret-123');
+  });
+
+  it('strips the native focus rectangle and underline from the input', async () => {
+    const tree = await renderAuthField();
+
+    const style = StyleSheet.flatten(
+      tree.root.findByType(TextInput).props.style,
+    );
+
+    expect(style.outlineWidth).toBe(0);
+    expect(style.outlineColor).toBe('transparent');
+    expect(tree.root.findByType(TextInput).props.underlineColorAndroid).toBe(
+      'transparent',
+    );
   });
 
   it('exposes no visibility toggle for plain fields', async () => {
