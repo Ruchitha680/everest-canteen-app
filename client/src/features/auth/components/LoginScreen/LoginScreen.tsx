@@ -24,8 +24,8 @@ type FieldName = 'email' | 'password';
 const ERROR_FIELD: Record<ValidationError, FieldName> = {
   emailRequired: 'email',
   emailInvalid: 'email',
-  invalidCredentials: 'email',
   organizationOnly: 'email',
+  invalidCredentials: 'password',
   passwordRequired: 'password',
 };
 
