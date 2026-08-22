@@ -17,7 +17,9 @@
     "errors": {
       "emailRequired": "Email address is required.",
       "passwordRequired": "Password is required.",
-      "emailInvalid": "Please enter a valid email address."
+      "emailInvalid": "Please enter a valid email address.",
+      "invalidCredentials": "Invalid email or password.",
+      "organizationOnly": "Only organizational email addresses are accepted."
     }
   },
   "menu": {
