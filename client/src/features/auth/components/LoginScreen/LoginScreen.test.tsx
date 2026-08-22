@@ -1,5 +1,6 @@
 import { act } from 'react';
 import {
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -426,7 +427,6 @@ describe('LoginScreen intro typography', () => {
   it('sits the heading ~48px below the header, left aligned with the fields', async () => {
     currentTree = await renderLoginScreen('light');
 
-    const { ScrollView } = require('react-native');
     const scroll = treeRoot().findByType(ScrollView);
     const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
 
