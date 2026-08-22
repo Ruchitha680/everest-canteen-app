@@ -1,6 +1,5 @@
 import { StyleSheet } from 'react-native';
 import type { Palette } from '../../theme/colors';
-import { radius } from '../../theme/spacing';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
