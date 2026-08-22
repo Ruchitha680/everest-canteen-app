@@ -69,13 +69,22 @@ describe('theme', () => {
     expect(dark.textOnAccent).not.toBe(light.textOnAccent);
   });
 
-  it('keeps one dark ink constant for content drawn on brand yellow', () => {
+  it('flips the splash background from brand yellow to dark surface', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 
-    expect(light.onBrand).toBe('#212121');
-    expect(dark.onBrand).toBe('#212121');
-    expect(dark.onBrand).toBe(light.onBrand);
+    expect(light.splashBackground).toBe('#ECA508');
+    expect(dark.splashBackground).toBe('#1C1C1E');
+    expect(dark.splashBackground).not.toBe(light.splashBackground);
+  });
+
+  it('flips the splash ink from dark charcoal to near white', () => {
+    const light = getTheme('light').colors;
+    const dark = getTheme('dark').colors;
+
+    expect(light.onSplash).toBe('#212121');
+    expect(dark.onSplash).toBe('#F5F5F5');
+    expect(dark.onSplash).not.toBe(light.onSplash);
   });
 
   it('exposes display styles for the splash wordmark and tagline', () => {
@@ -84,11 +93,11 @@ describe('theme', () => {
 
       expect(appTitle.fontFamily).toBe(theme.fonts.extrabold);
       expect(appTitle.fontSize).toBe(48);
-      expect(appTitle.color).toBe(theme.colors.onBrand);
+      expect(appTitle.color).toBe(theme.colors.onSplash);
 
       expect(appTagline.fontFamily).toBe(theme.fonts.medium);
       expect(appTagline.fontSize).toBe(16);
-      expect(appTagline.color).toBe(theme.colors.onBrand);
+      expect(appTagline.color).toBe(theme.colors.onSplash);
     });
   });
 

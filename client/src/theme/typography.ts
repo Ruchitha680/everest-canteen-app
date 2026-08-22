@@ -20,12 +20,12 @@ export function createTypography(colors: ColorTokenMap) {
       appTitle: {
         fontFamily: fonts.extrabold,
         fontSize: 48,
-        color: colors.onBrand,
+        color: colors.onSplash,
       },
       appTagline: {
         fontFamily: fonts.medium,
         fontSize: 16,
-        color: colors.onBrand,
+        color: colors.onSplash,
       },
       greeting: { fontFamily: fonts.bold, fontSize: 26, color: colors.heading },
       subtitle: {
