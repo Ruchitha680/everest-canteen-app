@@ -77,7 +77,7 @@ export const createStyles = (palette: Palette) =>
     },
     hint: {
       fontFamily: typography.family.regular,
-      fontSize: 10,
+      fontSize: 11,
       lineHeight: 20,
       color: palette.textSecondary,
       textAlign: 'center',
