@@ -4,6 +4,7 @@
     "slug": "everest-canteen",
     "version": "1.0.0",
     "platforms": ["android", "web"],
+    "userInterfaceStyle": "automatic",
     "web": {
       "bundler": "metro"
     },
