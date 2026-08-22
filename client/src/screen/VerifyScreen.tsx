@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { AppTextInput } from '../components/AppTextInput/AppTextInput';
 import { AppButton } from '../components/AppButton/AppButton';
 import { useThemeColors } from '../theme/useThemeColors';
@@ -25,7 +26,13 @@ export function VerifyScreen() {
       </View>
       <View style={styles.content}>
         <View style={styles.form}>
-          <Text style={styles.backLink}>&lt; Back to login</Text>
+          <Pressable
+            accessibilityRole="link"
+            testID="verify-back-to-login"
+            onPress={() => router.back()}
+          >
+            <Text style={styles.backLink}>&lt; Back to login</Text>
+          </Pressable>
           <Text style={styles.title}>Create account</Text>
           <Text style={styles.subtitle}>Enter your email to get started</Text>
           <AppTextInput

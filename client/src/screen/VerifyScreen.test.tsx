@@ -1,9 +1,18 @@
 import { act } from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
+import { router } from 'expo-router';
 import { useRegistration } from '../hooks/useRegistration';
 import type { SubmitState } from '../types';
 import { VerifyScreen } from './VerifyScreen';
+
+jest.mock('expo-router', () => ({
+  router: {
+    back: jest.fn(),
+  },
+}));
+
+const mockRouterBack = router.back as jest.Mock;
 
 jest.mock('../hooks/useRegistration', () => ({
   useRegistration: jest.fn(),
@@ -40,6 +49,7 @@ describe('VerifyScreen', () => {
   beforeEach(() => {
     mockUseRegistration.mockReset();
     mockRegistration({});
+    mockRouterBack.mockClear();
   });
 
   it('renders the email input and Send Link button', async () => {
@@ -132,5 +142,16 @@ describe('VerifyScreen', () => {
         children: 'Only Everest Engineering emails are accepted.',
       }),
     ).toBeTruthy();
+  });
+
+  it('returns to the login screen when the back link is pressed', async () => {
+    const root = await renderScreen();
+
+    const backLink = root.findByProps({ testID: 'verify-back-to-login' });
+    await act(async () => {
+      backLink.props.onPress();
+    });
+
+    expect(mockRouterBack).toHaveBeenCalledTimes(1);
   });
 });
