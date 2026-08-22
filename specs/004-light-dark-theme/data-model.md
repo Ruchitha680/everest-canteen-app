@@ -65,9 +65,19 @@ rows reusing existing palette entries.
 ## 4. Module contracts
 
 ### colors.ts (rewritten)
-Exports: `palette`, `lightColors`, `darkColors`, `type ColorToken = keyof typeof lightColors`.
+Exports: `palette`, `lightColors`, `darkColors`, `type ColorToken = keyof typeof
+lightColors` (token names), `type ColorTokenMap = typeof lightColors` (the map shape;
+darkColors MUST satisfy it, giving compile-time parity).
 Flat legacy export `colors` is REMOVED — its sole consumer (Greeting styles) migrates in
 the same change set (spec FR-013).
+
+### Style factory convention (all components)
+```ts
+export const createStyles = (theme: Theme) => StyleSheet.create({ ... });
+```
+Factories receive the RESOLVED theme (single argument, memoized by callers on `theme`
+identity) because styles legitimately mix color tokens with mode-aware text styles and
+mode-neutral spacing/typography groups.
 
 ### typography.ts (rewritten as factory)
 ```ts

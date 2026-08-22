@@ -84,7 +84,7 @@ client/
     └── ThemeProvider.test.tsx        # NEW: provider behavior tests
 
 client/src/components/Greeting/
-├── Greeting.styles.ts                # static → createStyles(colors) factory
+├── Greeting.styles.ts                # static → createStyles(theme) factory
 ├── Greeting.tsx                      # consumes useTheme()
 └── Greeting.test.tsx                 # renders inside provider; light + dark assertions
 ```

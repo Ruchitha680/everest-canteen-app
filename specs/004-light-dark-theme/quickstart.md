@@ -67,11 +67,11 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { createStyles } from './MyCard.styles';
 
 export function MyCard() {
-  const { colors, typography, spacing } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   return (
     <View style={styles.card}>
-      <Text style={typography.textStyles.itemTitle}>Title</Text>
+      <Text style={theme.typography.textStyles.itemTitle}>Title</Text>
     </View>
   );
 }
@@ -80,14 +80,14 @@ export function MyCard() {
 ```ts
 // MyCard.styles.ts
 import { StyleSheet } from 'react-native';
-import type { ColorTokenMap } from '../../theme/colors';
+import type { Theme } from '../../theme/theme';
 
-export const createStyles = (colors: ColorTokenMap) =>
+export const createStyles = ({ colors, spacing }: Theme) =>
   StyleSheet.create({
     card: {
       backgroundColor: colors.card,
       borderColor: colors.cardBorder,
-      padding: 16,
+      padding: spacing.m,
     },
   });
 ```

@@ -34,7 +34,7 @@ module-level mutable singleton — breaks React rendering model and testing.
 ## R3: Making existing styles theme-reactive
 
 **Decision**: Convert module-scope static `StyleSheet.create` exports into factory
-functions taking the active colors (`createStyles(colors)`), memoized per component via
+functions taking the resolved theme (`createStyles(theme)`), memoized per component via
 `useMemo`. Greeting migrates first as the reference pattern for all future screens.
 
 **Rationale**: Static styles are computed once at import time and can never respond to a
