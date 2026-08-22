@@ -1,4 +1,8 @@
 {
+  "app": {
+    "name": "E. Canteen",
+    "tagline": "Your canteen simplified"
+  },
   "home": {
     "greeting": "Welcome E.Canteen",
     "subtitle": "Your canteen simplified"
