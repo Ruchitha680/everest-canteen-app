@@ -10,8 +10,6 @@
     "emailLabel": "Email address",
     "emailPlaceholder": "you@example.com",
     "passwordLabel": "Password",
-    "showPassword": "Show",
-    "hidePassword": "Hide",
     "showPasswordAccessibilityLabel": "Show password",
     "hidePasswordAccessibilityLabel": "Hide password",
     "signIn": "Sign In",
