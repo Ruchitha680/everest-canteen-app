@@ -39,8 +39,12 @@ describe('theme', () => {
     const fontEntries = Object.entries(theme.fonts);
     expect(fontEntries).toHaveLength(5);
     fontEntries.forEach(([key, name]) => {
-      expect(['regular', 'medium', 'semibold', 'bold', 'extrabold']).toContain(key);
-      expect(name).toMatch(/^Poppins_(400|500|600|700|800)(Regular|Medium|SemiBold|Bold|ExtraBold)$/);
+      expect(['regular', 'medium', 'semibold', 'bold', 'extrabold']).toContain(
+        key,
+      );
+      expect(name).toMatch(
+        /^Poppins_(400|500|600|700|800)(Regular|Medium|SemiBold|Bold|ExtraBold)$/,
+      );
     });
   });
 
@@ -57,9 +61,15 @@ describe('theme', () => {
   });
 
   it('provides usable numeric scales', () => {
-    Object.values(theme.spacing).forEach((step) => expect(step).toBeGreaterThan(0));
-    Object.values(theme.radius).forEach((step) => expect(step).toBeGreaterThan(0));
-    Object.values(theme.dimensions).forEach((step) => expect(step).toBeGreaterThan(0));
+    Object.values(theme.spacing).forEach((step) =>
+      expect(step).toBeGreaterThan(0),
+    );
+    Object.values(theme.radius).forEach((step) =>
+      expect(step).toBeGreaterThan(0),
+    );
+    Object.values(theme.dimensions).forEach((step) =>
+      expect(step).toBeGreaterThan(0),
+    );
     expect(Object.keys(theme.spacing).length).toBeGreaterThanOrEqual(6);
   });
 
