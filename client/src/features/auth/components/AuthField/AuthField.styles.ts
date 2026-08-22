@@ -31,15 +31,37 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.text,
+      outlineWidth: 0,
+      outlineColor: 'transparent',
     },
     toggle: {
       paddingHorizontal: spacing.sm,
       paddingVertical: spacing.xs,
     },
-    toggleText: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
-      color: colors.accent,
+    icon: {
+      width: 24,
+      height: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    eyeOutline: {
+      position: 'absolute',
+      width: 22,
+      height: 14,
+      borderWidth: 2,
+      borderRadius: 11,
+    },
+    pupil: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+    },
+    slash: {
+      position: 'absolute',
+      width: 26,
+      height: 2,
+      borderRadius: 1,
+      transform: [{ rotate: '-45deg' }],
     },
     errorText: {
       fontFamily: typography.family.medium,
