@@ -16,7 +16,8 @@
     "forceConsistentCasingInFileNames": true,
     "noUncheckedIndexedAccess": true,
     "types": [
-      "jest"
+      "jest",
+      "node"
     ]
   },
   "include": [

@@ -1,6 +1,8 @@
 import request from 'supertest';
 import { createApp } from './app';
 
+process.env.EVEREST_EMAIL_DOMAIN = 'everest.engineering';
+
 describe('HTTP contract', () => {
   const app = createApp();
 

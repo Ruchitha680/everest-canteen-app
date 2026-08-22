@@ -23,12 +23,15 @@
     "test:server": "jest --passWithNoTests server"
   },
   "dependencies": {
+    "cors": "^2.8.6",
     "express": "^5.1.0",
+    "firebase": "^12.18.0",
     "firebase-admin": "^12.7.0",
     "firebase-functions": "^6.1.1"
   },
   "devDependencies": {
     "@expo-google-fonts/poppins": "^0.4.1",
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.1",
     "@types/jest": "^29.5.14",
     "@types/node": "^22.10.2",
