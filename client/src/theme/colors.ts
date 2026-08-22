@@ -1,5 +1,5 @@
 export const palette = {
-  brandYellow: '#ECA508',
+  brandYellow: '#E3A73B',
   accentSoft: '#F9EFDF',
   white: '#FFFFFF',
   grayBackground: '#F7F7F7',
@@ -78,7 +78,7 @@ export const lightColors = {
 
 export const darkColors: ColorTokenMap = {
   background: palette.brandYellow,
-  splashBackground: palette.darkSurface,
+  splashBackground: palette.brandYellow,
   textPrimary: palette.white,
 
   surface: palette.darkSurface,
@@ -89,7 +89,7 @@ export const darkColors: ColorTokenMap = {
   activeTab: palette.brandYellow,
   accentSoft: palette.darkAccentSoft,
   textOnAccent: palette.white,
-  onSplash: palette.darkHeading,
+  onSplash: palette.white,
 
   heading: palette.darkHeading,
   text: palette.darkText,

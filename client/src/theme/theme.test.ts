@@ -29,7 +29,7 @@ describe('theme', () => {
 
   it('keeps brand yellow in both modes and light gray in the light map', () => {
     [getTheme('light'), getTheme('dark')].forEach((theme) => {
-      expect(theme.colors.background).toBe('#ECA508');
+      expect(theme.colors.background).toBe('#E3A73B');
     });
     expect(Object.values(getTheme('light').colors)).toContain('#F7F7F7');
   });
@@ -56,7 +56,7 @@ describe('theme', () => {
     HERO_TOKENS.forEach((token) => {
       expect(dark[token]).toBe(light[token]);
     });
-    expect(light.background).toBe('#ECA508');
+    expect(light.background).toBe('#E3A73B');
     expect(light.textPrimary).toBe('#FFFFFF');
   });
 
@@ -69,21 +69,21 @@ describe('theme', () => {
     expect(dark.textOnAccent).not.toBe(light.textOnAccent);
   });
 
-  it('flips the splash background from brand yellow to dark surface', () => {
+  it('keeps the splash background as the same brand yellow in both modes', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 
-    expect(light.splashBackground).toBe('#ECA508');
-    expect(dark.splashBackground).toBe('#1C1C1E');
-    expect(dark.splashBackground).not.toBe(light.splashBackground);
+    expect(light.splashBackground).toBe('#E3A73B');
+    expect(dark.splashBackground).toBe('#E3A73B');
+    expect(dark.splashBackground).toBe(light.splashBackground);
   });
 
-  it('flips the splash ink from dark charcoal to near white', () => {
+  it('flips the splash ink from dark charcoal to white', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 
     expect(light.onSplash).toBe('#212121');
-    expect(dark.onSplash).toBe('#F5F5F5');
+    expect(dark.onSplash).toBe('#FFFFFF');
     expect(dark.onSplash).not.toBe(light.onSplash);
   });
 
