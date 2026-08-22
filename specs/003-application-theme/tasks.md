@@ -35,7 +35,7 @@ startup edit in `client/app/_layout.tsx`. Commands run from repo root.
 
 ## Phase 2: Structural safety net (TDD-style guard)
 
-- [ ] T003 [US1] Add `client/src/theme/theme.test.ts`: asserts every color value is a
+- [x] T003 [US1] Add `client/src/theme/theme.test.ts`: asserts every color value is a
         valid hex written exactly once across theme modules, every font name matches the
         Poppins weight-name pattern, and the combined `theme` object exposes all groups
         (colors, fonts, typography, spacing, radius, dimensions, shadow). RED first
@@ -46,24 +46,24 @@ startup edit in `client/app/_layout.tsx`. Commands run from repo root.
 
 ## Phase 3: User Story 1 + US2 — Token modules (one commit each)
 
-- [ ] T004 [US1] [P] Create `client/src/theme/fonts.ts`: semantic keys regular/medium/
+- [x] T004 [US1] [P] Create `client/src/theme/fonts.ts`: semantic keys regular/medium/
         semibold/bold/extrabold mapped to exact `Poppins_*` loadable names
         (data-model §3; spec FR-004). Commit: `Add Poppins font weight module`
-- [ ] T005 [US1] Rewrite `client/src/theme/colors.ts`: private palette with every raw hex
+- [x] T005 [US1] Rewrite `client/src/theme/colors.ts`: private palette with every raw hex
         exactly once; semantic names from data-model §2 including kept compatibility keys
         `background` (#ECA508) and `textPrimary`; export type helper
         (research R3; spec FR-001–FR-003). Commit: `Rewrite color tokens around shared palette`
-- [ ] T006 [US1] Extend `client/src/theme/spacing.ts` to xs/sm/md/lg/xl/xxl keeping
+- [x] T006 [US1] Extend `client/src/theme/spacing.ts` to xs/sm/md/lg/xl/xxl keeping
         legacy `s`=8 and `m`=16 aliases, and extend `client/src/theme/typography.ts` with
         nine named text styles assembled only from theme fonts/colors/sizes while keeping
         existing `family`/`size` exports (data-model §4; spec FR-006). Commit:
         `Extend spacing scale and named text styles`
-- [ ] T007 [US1] [P] Create three new modules per data-model §6–§8:
+- [x] T007 [US1] [P] Create three new modules per data-model §6–§8:
         `client/src/theme/radius.ts`, `client/src/theme/dimensions.ts`,
         `client/src/theme/shadow.ts` (shadow includes Android elevation alongside
         shadow* properties; spec FR-007–FR-010). Commit:
         `Add radius dimensions and shadow modules`
-- [ ] T008 [US1] Create `client/src/theme/theme.ts`: compose ONE object
+- [x] T008 [US1] Create `client/src/theme/theme.ts`: compose ONE object
         `{ colors, fonts, typography, spacing, radius, dimensions, shadow }` from the
         sibling modules — plain composition, NOT a barrel re-export (constitution V;
         spec FR-011). Commit: `Combine design values into single theme object`
@@ -75,10 +75,10 @@ hexes outside `client/src/theme/`.
 
 ## Phase 4: User Story 3 + US4 — Startup wiring & compatibility proof
 
-- [ ] T009 [US3] Update `client/app/_layout.tsx`: import and load ALL five Poppins
+- [x] T009 [US3] Update `client/app/_layout.tsx`: import and load ALL five Poppins
         weights via `useFonts` so every exposed weight exists before first render
         (spec FR-005). Commit: `Load all Poppins weights in root layout`
-- [ ] T010 [US4] Compatibility verification WITHOUT editing components or tests: run
+- [x] T010 [US4] Compatibility verification WITHOUT editing components or tests: run
         `npm run typecheck && npm run lint:client && npm run format:check:client &&
         npm run test:client` — all green proves branding unchanged
         (spec FR-014, SC-004). Commit (docs): tick remaining checklists and mark tasks
@@ -90,9 +90,9 @@ hexes outside `client/src/theme/`.
 
 ## Phase 5: Analyze & Polish
 
-- [ ] T011 Cross-artifact review vs constitution (no barrels, no duplicated values,
+- [x] T011 Cross-artifact review vs constitution (no barrels, no duplicated values,
         strings location, strict TS); fold any fixes into the offending module's commit
-- [ ] T012 Final grep audits per quickstart.md (hex outside theme = none; Nunito/
+- [x] T012 Final grep audits per quickstart.md (hex outside theme = none; Nunito/
         Georgia/Poppins literals outside theme = none)
 
 ---
