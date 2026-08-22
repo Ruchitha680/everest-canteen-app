@@ -8,8 +8,8 @@ export const createStyles = (palette: Palette) =>
   StyleSheet.create({
     button: {
       backgroundColor: palette.primary,
-      borderRadius: radius.m,
-      paddingVertical: spacing.m,
+      borderRadius: 16,
+      paddingVertical: 12,
       paddingHorizontal: spacing.m,
       alignItems: 'center',
       justifyContent: 'center',
@@ -21,7 +21,7 @@ export const createStyles = (palette: Palette) =>
     },
     label: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
+      fontSize: typography.size.sm,
       color: palette.onPrimary,
     },
     labelDisabled: {
