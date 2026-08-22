@@ -18,6 +18,8 @@
     "hidePasswordAccessibilityLabel": "Hide password",
     "signIn": "Sign In",
     "signingIn": "Signing in…",
+    "registerPrompt": "Don't have an account?",
+    "registerAction": "Please Register",
     "errors": {
       "emailRequired": "Email address is required.",
       "passwordRequired": "Password is required.",
