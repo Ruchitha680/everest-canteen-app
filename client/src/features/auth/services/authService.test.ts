@@ -1,40 +1,85 @@
 import {
-  determineRole,
+  isUserEmail,
+  matchesChefCredentials,
   signIn,
   SIGN_IN_LATENCY_MS,
   validateEmail,
 } from './authService';
 
-describe('determineRole', () => {
+const CHEF_EMAIL = 'ramesh@gmail.com';
+const CHEF_PASSWORD = '31@aug26';
+const USER_DOMAIN = '@everest.engineering';
+
+beforeEach(() => {
+  process.env.EXPO_PUBLIC_CHEF_EMAIL = CHEF_EMAIL;
+  process.env.EXPO_PUBLIC_CHEF_PASSWORD = CHEF_PASSWORD;
+  process.env.EXPO_PUBLIC_USER_DOMAIN = USER_DOMAIN;
+});
+
+afterEach(() => {
+  delete process.env.EXPO_PUBLIC_CHEF_EMAIL;
+  delete process.env.EXPO_PUBLIC_CHEF_PASSWORD;
+  delete process.env.EXPO_PUBLIC_USER_DOMAIN;
+});
+
+describe('matchesChefCredentials', () => {
+  it('accepts the exact configured chef credentials', () => {
+    expect(matchesChefCredentials(CHEF_EMAIL, CHEF_PASSWORD)).toBe(true);
+  });
+
+  it('matches the chef email case-insensitively and ignores surrounding spaces', () => {
+    expect(
+      matchesChefCredentials('  RAMESH@Gmail.com ', ` ${CHEF_PASSWORD} `),
+    ).toBe(true);
+  });
+
+  it('rejects a wrong or differently-cased password', () => {
+    expect(matchesChefCredentials(CHEF_EMAIL, 'wrong-pass')).toBe(false);
+    expect(matchesChefCredentials(CHEF_EMAIL, '31@AUG26')).toBe(false);
+  });
+
+  it('rejects everything when no chef credentials are configured', () => {
+    delete process.env.EXPO_PUBLIC_CHEF_EMAIL;
+    delete process.env.EXPO_PUBLIC_CHEF_PASSWORD;
+
+    expect(matchesChefCredentials(CHEF_EMAIL, CHEF_PASSWORD)).toBe(false);
+  });
+});
+
+describe('isUserEmail', () => {
   it.each([
     'chaitanya@everest.engineering',
-    'test@everest.engineering',
     'USER@EVEREST.ENGINEERING',
     'User@Everest.Engineering',
     '  employee@everest.engineering  ',
   ])(
     'treats %s as a user regardless of casing or surrounding spaces',
     (email) => {
-      expect(determineRole(email)).toBe('user');
+      expect(isUserEmail(email)).toBe(true);
     },
   );
 
   it.each([
     'chef@gmail.com',
-    'Chef@Example.COM',
     'admin@yahoo.com',
     'user@everest.engineering.evil.com',
     'not-an-everest-engineering-user@gmail.com',
-  ])('treats %s as a chef for any other valid domain', (email) => {
-    expect(determineRole(email)).toBe('chef');
+  ])('does not treat %s as a user domain email', (email) => {
+    expect(isUserEmail(email)).toBe(false);
+  });
+
+  it('honours a configured user domain override', () => {
+    process.env.EXPO_PUBLIC_USER_DOMAIN = '@Example.ORG';
+
+    expect(isUserEmail('staff@example.org')).toBe(true);
+    expect(isUserEmail('staff@everest.engineering')).toBe(false);
   });
 });
 
 describe('validateEmail', () => {
   it.each([
     'chaitanya@everest.engineering',
-    'chef@gmail.com',
-    'Chef@Example.COM',
+    'ramesh@gmail.com',
     'first.last+tag@sub.domain.io',
     '  padded@example.com  ',
   ])('accepts %s as a validly shaped email', (email) => {
@@ -62,30 +107,48 @@ describe('signIn', () => {
     jest.useRealTimers();
   });
 
-  it('resolves a user role after the simulated latency', async () => {
-    const pending = signIn('chaitanya@everest.engineering', 'any-non-empty');
+  it('lets the configured chef in with their exact credentials', async () => {
+    const pending = signIn(CHEF_EMAIL, CHEF_PASSWORD);
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({ ok: true, role: 'chef' });
+  });
+
+  it('lets any @everest.engineering user in with any non-empty password', async () => {
+    const pending = signIn('Chaitanya@EVEREST.engineering', 'whatever-123');
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
     await expect(pending).resolves.toEqual({ ok: true, role: 'user' });
   });
 
-  it('resolves a chef role for any other valid email', async () => {
-    const pending = signIn('Chef@Example.COM', 'any-non-empty');
+  it('rejects the chef email when the password does not match exactly', async () => {
+    const pending = signIn(CHEF_EMAIL, '28@ug31');
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
-    await expect(pending).resolves.toEqual({ ok: true, role: 'chef' });
-  });
-});
-
-describe('signIn validation', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
+    await expect(pending).resolves.toEqual({
+      ok: false,
+      error: 'invalidCredentials',
+    });
   });
 
-  afterEach(() => {
-    jest.useRealTimers();
+  it('tells non-organizational domains that only organizational emails are accepted', async () => {
+    for (const email of [
+      'someone@gmail.com',
+      'Chef@Example.COM',
+      'admin@yahoo.com',
+    ]) {
+      const pending = signIn(email, 'any-non-empty');
+
+      jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+      await expect(pending).resolves.toEqual({
+        ok: false,
+        error: 'organizationOnly',
+      });
+    }
   });
 
   it('requires an email address when none is given', async () => {
@@ -100,11 +163,11 @@ describe('signIn validation', () => {
   });
 
   it('requires a password when it is empty or whitespace only', async () => {
-    await expect(signIn('chef@gmail.com', '')).resolves.toEqual({
+    await expect(signIn(CHEF_EMAIL, '')).resolves.toEqual({
       ok: false,
       error: 'passwordRequired',
     });
-    await expect(signIn('chef@gmail.com', '   ')).resolves.toEqual({
+    await expect(signIn(CHEF_EMAIL, '   ')).resolves.toEqual({
       ok: false,
       error: 'passwordRequired',
     });
@@ -121,8 +184,8 @@ describe('signIn validation', () => {
     });
   });
 
-  it('trims the email before every check', async () => {
-    const pending = signIn('  chef@gmail.com  ', 'pw');
+  it('trims inputs before every check including credential matching', async () => {
+    const pending = signIn(`  ${CHEF_EMAIL}  `, `  ${CHEF_PASSWORD}  `);
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
