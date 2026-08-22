@@ -14,6 +14,8 @@ This project allows the user to order food from the canteen where user can able 
 
 - [Installation](#installation)
 
+- [Secrets Management (Infisical)](#secrets-management-infisical)
+
 - [Usage](#usage)
 
 - [Testing](#testing)
@@ -59,6 +61,44 @@ This project allows the user to order food from the canteen where user can able 
 3.  Install all dependencies for both apps with a single install (Node.js 22+ required)
 
         npm ci
+
+## Secrets Management (Infisical)
+
+Secrets (API keys, Firebase credentials, etc.) are managed with [Infisical](https://infisical.com) and injected into the process at runtime. No secret values are ever stored in this repository — the committed `.infisical.json` only tells the CLI which Infisical workspace to pull from.
+
+### One-time setup for new developers
+
+1.  Install the Infisical CLI:
+
+        brew install infisical/get-cli/infisical
+
+    or via npm:
+
+        npm install -g @infisical/cli
+
+2.  Get project access: ask the project admin to invite your email to the Infisical project (dashboard → Project Settings → Members).
+
+3.  Log in — this opens a browser and links the CLI to **your own** Infisical account:
+
+        infisical login
+
+4.  Link your local clone to the project workspace. This is usually not needed because `.infisical.json` is already committed; only run this if that file is missing:
+
+        infisical init
+
+### Running the app with secrets
+
+From the repository root, prefix any command with `infisical run`. Secrets are fetched from the selected environment and injected as environment variables at runtime:
+
+        infisical run --env=dev -- npm run dev           # client + server together
+        infisical run --env=dev -- npm run dev:server    # server only
+
+Notes:
+
+- `--env=dev` selects the `dev` environment in the Infisical dashboard.
+- Secrets live only in memory during execution — they are never written to disk or git.
+- To add or change a secret, update it in the Infisical dashboard (or `infisical secrets set KEY=value --env=dev`), not in local `.env` files.
+- Never commit real credentials. Use `server/.env.example` as a reference for which variables exist.
 
 ## Usage
 
