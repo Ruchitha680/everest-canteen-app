@@ -162,7 +162,7 @@ export const light: Palette = {
   surface: '#FFFFFF',
   border: '#E0E0E0',
   focus: '#ECA508',
-  focusE: '#e3ba62',
+  focusE: '#eec97a',
   textPrimary: '#2B2B2B',
   textOnSurface: '#2B2B2B',
   textSecondary: '#707070',
