@@ -29,7 +29,7 @@ describe('Greeting', () => {
     expect(renderedTexts).toContain(strings.home.subtitle);
   });
 
-  it('uses the brand yellow background in a responsive flex layout', async () => {
+  it('uses the themed surface background in a responsive flex layout', async () => {
     const theme = getTheme('light');
     const root = await renderGreeting();
 
@@ -37,10 +37,10 @@ describe('Greeting', () => {
     const flattenedStyle = StyleSheet.flatten(container.props.style);
 
     expect(flattenedStyle.flex).toBe(1);
-    expect(flattenedStyle.backgroundColor).toBe(theme.colors.background);
+    expect(flattenedStyle.backgroundColor).toBe(theme.colors.surface);
   });
 
-  it('renders white text in the Poppins typeface', async () => {
+  it('renders heading text in the Poppins typeface', async () => {
     const theme = getTheme('light');
     const root = await renderGreeting();
 
@@ -48,20 +48,24 @@ describe('Greeting', () => {
     const style = StyleSheet.flatten(greeting.props.style);
 
     expect(style.fontFamily).toBe(theme.typography.family.semibold);
-    expect(style.color).toBe(theme.colors.textPrimary);
+    expect(style.color).toBe(theme.colors.heading);
     expect(String(style.fontFamily)).toContain('Poppins');
   });
 
-  it('keeps the hero look identical when rendered in dark mode', async () => {
+  it('inverts surfaces and text when rendered in dark mode', async () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
 
     const root = await renderGreeting('dark');
-    const flattenedStyle = StyleSheet.flatten(
+    const containerStyle = StyleSheet.flatten(
       root.findByType(View).props.style,
     );
+    const greeting = root.findByProps({ children: strings.home.greeting });
+    const greetingStyle = StyleSheet.flatten(greeting.props.style);
 
-    expect(flattenedStyle.backgroundColor).toBe(dark.colors.background);
-    expect(flattenedStyle.backgroundColor).toBe(light.colors.background);
+    expect(containerStyle.backgroundColor).toBe(dark.colors.surface);
+    expect(dark.colors.surface).not.toBe(light.colors.surface);
+    expect(greetingStyle.color).toBe(dark.colors.heading);
+    expect(dark.colors.heading).not.toBe(light.colors.heading);
   });
 });

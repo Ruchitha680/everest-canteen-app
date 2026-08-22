@@ -5,7 +5,7 @@ export const createStyles = ({ colors, spacing, typography }: Theme) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.background,
+      backgroundColor: colors.surface,
       alignItems: 'center',
       justifyContent: 'center',
       padding: spacing.m,
@@ -13,13 +13,13 @@ export const createStyles = ({ colors, spacing, typography }: Theme) =>
     greeting: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.lg,
-      color: colors.textPrimary,
+      color: colors.heading,
       textAlign: 'center',
     },
     subtitle: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
-      color: colors.textPrimary,
+      color: colors.textSecondary,
       textAlign: 'center',
       marginTop: spacing.s,
     },
