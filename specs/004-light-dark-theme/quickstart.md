@@ -49,10 +49,13 @@ Expected output: empty.
 2. Return to app. **Expect** dark presentation as above, no restart.
 3. Toggle Dark OFF. **Expect** live return to light presentation.
 
-### Scenario C — Hero invariance
+### Scenario C — Mode-aware welcome screen
 
-Compare screenshots of the welcome screen in both modes. **Expect**: visually
-indistinguishable yellow background with white Poppins greeting.
+Toggle the scheme with the app open. **Expect**: the welcome screen's background flips
+between light gray (`surface`) and near-black, while heading/subtitle text flips between
+dark grays and light grays. Brand yellow remains available via `background`/`accent`
+tokens for brand-forward surfaces in future screens (token-level hero invariance is
+covered by theme structural tests).
 
 ## Using the theme in new screens (canonical pattern)
 
