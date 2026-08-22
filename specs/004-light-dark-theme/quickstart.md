@@ -49,13 +49,12 @@ Expected output: empty.
 2. Return to app. **Expect** dark presentation as above, no restart.
 3. Toggle Dark OFF. **Expect** live return to light presentation.
 
-### Scenario C — Mode-aware welcome screen
+### Scenario C — Constant hero, adaptive on-accent text
 
-Toggle the scheme with the app open. **Expect**: the welcome screen's background flips
-between light gray (`surface`) and near-black, while heading/subtitle text flips between
-dark grays and light grays. Brand yellow remains available via `background`/`accent`
-tokens for brand-forward surfaces in future screens (token-level hero invariance is
-covered by theme structural tests).
+Toggle the scheme with the app open and watch the welcome screen. **Expect**: the
+background stays brand yellow (`#ECA508`) in BOTH modes, while the greeting/subtitle
+text flips — dark ink (`#212121`) in Light, white in Dark. Any future yellow surface
+should reuse the `textOnAccent` token for its text.
 
 ## Using the theme in new screens (canonical pattern)
 

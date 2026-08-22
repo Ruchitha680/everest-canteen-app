@@ -27,9 +27,11 @@ function useTheme(): Theme;              // throws outside provider
 - **I1 Hex-once**: every raw hex appears exactly once in `palette`; both maps reference it.
 - **I2 Parity**: `Object.keys(lightColors)` ≡ `Object.keys(darkColors)` (`ColorToken`).
 - **I3 Hero invariants** identical across modes: `background`, `textPrimary`, `accent`,
-  `price`, `activeTab`, `textOnAccent`.
+  `price`, `activeTab`.
 - **I4 Fallback**: scheme ≠ `'dark'` ⇒ light map.
 - **I5 Sourcing**: `typography.textStyles` colors ∈ active map's values.
+- **I6 On-accent adaptivity**: `textOnAccent` flips per mode — ink on yellow in Light,
+  white on yellow in Dark (readability on the shared brand surface).
 
 ## 3. Semantic token mapping
 
@@ -40,7 +42,7 @@ Legend: `=` same raw value both modes; `→` dark value differs.
 | background | brandYellow `=` | brandYellow |
 | textPrimary | white `=` | white |
 | accent / price / activeTab | brandYellow `=` | brandYellow |
-| textOnAccent | white `=` | white |
+| textOnAccent | textOnAccentInk `#212121` *(new)* → | white |
 | surface | grayBackground → | darkSurface `#1C1C1E` *(new)* |
 | card | white → | darkCard `#2A2A2C` *(new)* |
 | accentSoft | softCream → | darkAccentSoft `#3B3223` *(new, warm tint)* |

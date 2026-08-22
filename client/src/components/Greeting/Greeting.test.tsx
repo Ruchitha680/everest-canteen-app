@@ -29,7 +29,7 @@ describe('Greeting', () => {
     expect(renderedTexts).toContain(strings.home.subtitle);
   });
 
-  it('uses the themed surface background in a responsive flex layout', async () => {
+  it('keeps the brand yellow background in a responsive flex layout', async () => {
     const theme = getTheme('light');
     const root = await renderGreeting();
 
@@ -37,10 +37,10 @@ describe('Greeting', () => {
     const flattenedStyle = StyleSheet.flatten(container.props.style);
 
     expect(flattenedStyle.flex).toBe(1);
-    expect(flattenedStyle.backgroundColor).toBe(theme.colors.surface);
+    expect(flattenedStyle.backgroundColor).toBe(theme.colors.background);
   });
 
-  it('renders heading text in the Poppins typeface', async () => {
+  it('renders on-accent text in the Poppins typeface', async () => {
     const theme = getTheme('light');
     const root = await renderGreeting();
 
@@ -48,11 +48,11 @@ describe('Greeting', () => {
     const style = StyleSheet.flatten(greeting.props.style);
 
     expect(style.fontFamily).toBe(theme.typography.family.semibold);
-    expect(style.color).toBe(theme.colors.heading);
+    expect(style.color).toBe(theme.colors.textOnAccent);
     expect(String(style.fontFamily)).toContain('Poppins');
   });
 
-  it('inverts surfaces and text when rendered in dark mode', async () => {
+  it('keeps the yellow hero and flips on-accent text in dark mode', async () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
 
@@ -63,9 +63,9 @@ describe('Greeting', () => {
     const greeting = root.findByProps({ children: strings.home.greeting });
     const greetingStyle = StyleSheet.flatten(greeting.props.style);
 
-    expect(containerStyle.backgroundColor).toBe(dark.colors.surface);
-    expect(dark.colors.surface).not.toBe(light.colors.surface);
-    expect(greetingStyle.color).toBe(dark.colors.heading);
-    expect(dark.colors.heading).not.toBe(light.colors.heading);
+    expect(containerStyle.backgroundColor).toBe(dark.colors.background);
+    expect(containerStyle.backgroundColor).toBe(light.colors.background);
+    expect(greetingStyle.color).toBe(dark.colors.textOnAccent);
+    expect(dark.colors.textOnAccent).not.toBe(light.colors.textOnAccent);
   });
 });

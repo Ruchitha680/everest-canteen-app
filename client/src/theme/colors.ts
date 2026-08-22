@@ -5,6 +5,7 @@ export const palette = {
   grayBackground: '#F7F7F7',
   headingGray: '#464646',
   textGray: '#4A4A4A',
+  textOnAccentInk: '#212121',
   textSecondaryGray: '#666666',
   mutedGray: '#9E9E9E',
   borderCream: '#EDE8E2',
@@ -43,7 +44,7 @@ export const lightColors = {
   price: palette.brandYellow,
   activeTab: palette.brandYellow,
   accentSoft: palette.accentSoft,
-  textOnAccent: palette.white,
+  textOnAccent: palette.textOnAccentInk,
 
   heading: palette.headingGray,
   text: palette.textGray,

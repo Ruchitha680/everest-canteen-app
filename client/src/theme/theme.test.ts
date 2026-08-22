@@ -8,7 +8,6 @@ const HERO_TOKENS = [
   'accent',
   'price',
   'activeTab',
-  'textOnAccent',
 ] as const;
 
 describe('theme', () => {
@@ -59,6 +58,15 @@ describe('theme', () => {
     });
     expect(light.background).toBe('#ECA508');
     expect(light.textPrimary).toBe('#FFFFFF');
+  });
+
+  it('adapts text sitting on accent surfaces to the active mode', () => {
+    const light = getTheme('light').colors;
+    const dark = getTheme('dark').colors;
+
+    expect(light.textOnAccent).toBe('#212121');
+    expect(dark.textOnAccent).toBe('#FFFFFF');
+    expect(dark.textOnAccent).not.toBe(light.textOnAccent);
   });
 
   it('inverts non-hero surfaces and text for dark mode', () => {

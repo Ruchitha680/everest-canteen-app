@@ -64,27 +64,28 @@ mode-specific code written in the component.
 
 ---
 
-### User Story 3 - Brand preserved, welcome visibly themed, everything readable (Priority: P2)
+### User Story 3 - Brand hero constant, on-accent text adaptive, everything readable (Priority: P2)
 
-The welcome screen is fully mode-aware — its `surface` background and heading/subtitle
-text flip between the Light and Dark palettes so the theme switch is visible on the very
-first screen. Brand yellow remains reserved for brand-forward surfaces via the unchanged
-`background`/`accent` tokens. Every other role — cards, body text, borders, status
-colors — flips to values chosen so text stays readable against them in whichever mode is
-active.
+The welcome screen keeps the signature yellow background in BOTH modes — brand identity
+never flips. Its greeting/subtitle text, however, adapts to the active mode via the
+`textOnAccent` token: dark ink in Light, white in Dark, so the theme is visibly working
+on the very first screen while the brand surface stays untouched. Every other role —
+surfaces, cards, body text, borders, status colors — flips to values chosen so text
+stays readable against them in whichever mode is active.
 
-**Why this priority**: A first screen that looks identical in both modes reads as broken
-to stakeholders; readability failures would be immediate rejections at review.
+**Why this priority**: The yellow hero is the app's identity; a first screen that loses
+it (or shows unreadable text on it) would be rejected at review.
 
-**Independent Test**: Can be tested by toggling modes and observing the welcome screen's
-background and text change, and by inspecting that each color role has a defined,
-distinctly darker-or-lighter counterpart appropriate to its mode.
+**Independent Test**: Can be tested by toggling modes and observing that the welcome
+background stays `#ECA508` while its text changes color, and by inspecting that each
+color role has a defined, distinctly darker-or-lighter counterpart appropriate to its
+mode.
 
 **Acceptance Scenarios**:
 
 1. **Given** the welcome screen, **When** viewed in Light vs Dark mode, **Then** the
-   surface and text colors visibly differ (light gray/dark text vs near-black/light
-   text) while staying within the shared token set.
+   background remains the identical brand yellow while the heading/subtitle colors
+   differ (dark ink vs white).
 2. **Given** Dark mode, **When** body or heading text is shown on a surface, **Then**
    light-on-dark pairings are used rather than the light-mode grays.
 3. **Given** Light mode, **When** the same roles render, **Then** the established light
@@ -139,11 +140,14 @@ literals (expect zero) and running the full quality suite (expect green).
   strictly follows the device setting; no in-app toggle or persistence in this card.
 - **Q4: Do User/Chef screens need scaffolding now?** → **A: No.** Theming applies at the
   root so both sides inherit automatically whenever those screens are built.
-- **Q5: Should the welcome screen stay yellow in dark mode?** → **A: No — make it
-  mode-aware.** Seeing Light and Dark render identically read as broken to stakeholders,
-  so the welcome screen now consumes `surface`/`heading` tokens and visibly toggles;
-  yellow remains reserved for brand-forward surfaces via unchanged `background`/`accent`
-  tokens.
+- **Q5: Should the welcome screen stay yellow in dark mode?** → **A: Yes — revised.**
+  An interim change made the screen fully mode-aware (gray/dark surfaces), which
+  stakeholders rejected as a loss of brand identity. Final decision: the yellow hero is
+  constant across modes.
+- **Q6: How does text stay readable on that fixed yellow?** → **A: `textOnAccent`
+  adapts.** The token flips per mode — dark ink (`#212121`) in Light, white in Dark —
+  so the theme switch stays visible on the welcome screen through its text, and any
+  future yellow surface (buttons, headers) reuses the same rule.
 
 ## Requirements *(mandatory)*
 
