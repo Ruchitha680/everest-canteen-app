@@ -55,11 +55,6 @@ export function VerifyScreen() {
               loading={busy}
             />
           </View>
-          {registration.flowError ? (
-            <Text style={styles.errorBanner}>
-              We couldn&apos;t send the verification email. Please try again.
-            </Text>
-          ) : null}
           <View style={styles.hints}>
             <Text style={styles.hint}>
               We&apos;ll send a verification link to your email spam, then you

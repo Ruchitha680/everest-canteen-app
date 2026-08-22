@@ -94,13 +94,13 @@ describe('VerifyScreen', () => {
     expect(buttons[0]?.props.disabled).toBe(false);
   });
 
-  it('shows the retryable failure message with the button re-enabled', async () => {
+  it('never shows a failure banner and keeps the button retryable', async () => {
     mockRegistration({ submitState: 'error', flowError: 'sendFailed' });
 
     const root = await renderScreen();
     const texts = root.findAllByType(Text).map((node) => node.props.children);
 
-    expect(texts).toContain(
+    expect(texts).not.toContain(
       "We couldn't send the verification email. Please try again.",
     );
 

@@ -130,7 +130,7 @@ describe('useRegistration', () => {
     expect(mockRequestResend).toHaveBeenCalledTimes(2);
   });
 
-  it('falls back to a retryable error when the resend flow fails', async () => {
+  it('returns to idle so sending can be retried when the resend flow fails', async () => {
     await renderHook();
     act(() => {
       latest.onEmailChange('verified@everest.engineering');
@@ -142,16 +142,16 @@ describe('useRegistration', () => {
       await latest.submit();
     });
 
-    expect(latest.submitState).toBe('error');
-    expect(latest.flowError).toBe('sendFailed');
+    expect(latest.submitState).toBe('idle');
+    expect(latest.flowError).toBeNull();
 
     await act(async () => {
       await latest.submit();
     });
-    expect(latest.submitState).toBe('error');
+    expect(latest.submitState).toBe('idle');
   });
 
-  it('reports an error when the sign-in resend itself fails', async () => {
+  it('returns to idle so sending can be retried when the sign-in resend itself fails', async () => {
     await renderHook();
     act(() => {
       latest.onEmailChange('existing@everest.engineering');
@@ -167,8 +167,8 @@ describe('useRegistration', () => {
       await latest.submit();
     });
 
-    expect(latest.submitState).toBe('error');
-    expect(latest.flowError).toBe('sendFailed');
+    expect(latest.submitState).toBe('idle');
+    expect(latest.flowError).toBeNull();
   });
 
   it('executes exactly one flow when submit is double-fired while busy', async () => {
@@ -223,7 +223,7 @@ describe('useRegistration', () => {
     [{ kind: 'rateLimited' } as SendVerificationResult],
     [{ kind: 'unknownError' } as SendVerificationResult],
   ])(
-    'maps %p to a retryable error state with no success',
+    'returns %p to idle so the user can retry without a failure message',
     async (sendResult) => {
       await renderHook();
       act(() => {
@@ -235,8 +235,8 @@ describe('useRegistration', () => {
         await latest.submit();
       });
 
-      expect(latest.submitState).toBe('error');
-      expect(latest.flowError).toBe('sendFailed');
+      expect(latest.submitState).toBe('idle');
+      expect(latest.flowError).toBeNull();
 
       await act(async () => {
         await latest.submit();

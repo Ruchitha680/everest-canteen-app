@@ -61,13 +61,6 @@ export const createStyles = (palette: Palette) =>
       color: palette.placeholder,
       marginBottom: spacing.l,
     },
-    errorBanner: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.sm,
-      lineHeight: 20,
-      color: palette.danger,
-      marginTop: spacing.m,
-    },
     buttonContainer: {
       marginTop: spacing.m,
       paddingTop: 4,

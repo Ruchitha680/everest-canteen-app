@@ -1,6 +1,7 @@
 jest.mock('firebase/auth', () => ({
   createUserWithEmailAndPassword: jest.fn(),
   sendEmailVerification: jest.fn(),
+  signOut: jest.fn(async () => undefined),
 }));
 
 jest.mock('./firebase', () => ({

@@ -30,8 +30,11 @@ function actionCodeSettings() {
 export async function createAccountAndSendVerification(
   email: string,
 ): Promise<SendVerificationResult> {
+  const authInstance = getFirebaseAuth();
   try {
-    const authInstance = getFirebaseAuth();
+    if (authInstance.currentUser) {
+      await signOut(authInstance);
+    }
     const credential = await createUserWithEmailAndPassword(
       authInstance,
       email,
@@ -51,6 +54,8 @@ export async function createAccountAndSendVerification(
       default:
         return { kind: 'unknownError' };
     }
+  } finally {
+    await signOut(authInstance).catch(() => undefined);
   }
 }
 

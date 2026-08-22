@@ -58,8 +58,7 @@ export function useRegistration() {
         }
       }
 
-      setSubmitState('error');
-      setFlowError('sendFailed');
+      setSubmitState('idle');
     } finally {
       inFlightRef.current = false;
     }
