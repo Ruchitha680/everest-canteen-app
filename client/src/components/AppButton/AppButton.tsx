@@ -37,7 +37,7 @@ export function AppButton({
       accessibilityState={{ disabled: busy }}
     >
       {loading ? <ActivityIndicator color={palette.onPrimary} /> : null}
-      <Text style={busy ? styles.labelDisabled : styles.label}>
+      <Text style={styles.label}>
         {loading && loadingLabel ? loadingLabel : label}
       </Text>
     </Pressable>

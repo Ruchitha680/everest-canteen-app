@@ -16,7 +16,7 @@ export const createStyles = (palette: Palette) =>
       gap: spacing.s,
     },
     buttonDisabled: {
-      backgroundColor: palette.disabledSurface,
+      opacity: 0.5,
     },
     label: {
       fontFamily: typography.family.semibold,
