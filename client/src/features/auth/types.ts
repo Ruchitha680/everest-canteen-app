@@ -1,7 +1,11 @@
 export type Role = 'user' | 'chef';
 
 export type ValidationError =
-  'emailRequired' | 'passwordRequired' | 'emailInvalid';
+  | 'emailRequired'
+  | 'passwordRequired'
+  | 'emailInvalid'
+  | 'invalidCredentials'
+  | 'organizationOnly';
 
 export type SignInResult =
   { ok: true; role: Role } | { ok: false; error: ValidationError };
