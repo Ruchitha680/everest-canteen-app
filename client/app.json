@@ -5,6 +5,12 @@
     "version": "1.0.0",
     "platforms": ["android", "web"],
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/images/icon.png",
+    "splash": {
+      "image": "./assets/images/e-canteen-logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ECA508"
+    },
     "web": {
       "bundler": "metro"
     },
