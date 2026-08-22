@@ -15,6 +15,26 @@ export interface AuthFieldProps {
   autoComplete?: 'email' | 'password' | 'off';
 }
 
+interface EyeIconProps {
+  hidden: boolean;
+}
+
+function EyeIcon({ hidden }: EyeIconProps) {
+  const theme = useTheme();
+  const styles = createStyles(theme);
+  const color = theme.colors.textSecondary;
+
+  return (
+    <View style={styles.icon} testID={hidden ? 'eye-off' : 'eye'}>
+      <View style={[styles.eyeOutline, { borderColor: color }]} />
+      <View style={[styles.pupil, { backgroundColor: color }]} />
+      {hidden ? (
+        <View style={[styles.slash, { backgroundColor: color }]} />
+      ) : null}
+    </View>
+  );
+}
+
 export function AuthField({
   label,
   placeholder,
@@ -44,6 +64,7 @@ export function AuthField({
           autoComplete={autoComplete}
           autoCapitalize="none"
           autoCorrect={false}
+          underlineColorAndroid="transparent"
           secureTextEntry={masked}
         />
         {secure ? (
@@ -59,11 +80,7 @@ export function AuthField({
               setSecureVisible((visible) => !visible);
             }}
           >
-            <Text style={styles.toggleText}>
-              {secureVisible
-                ? strings.auth.hidePassword
-                : strings.auth.showPassword}
-            </Text>
+            <EyeIcon hidden={!secureVisible} />
           </Pressable>
         ) : null}
       </View>
