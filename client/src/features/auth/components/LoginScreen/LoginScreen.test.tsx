@@ -170,6 +170,8 @@ describe('LoginScreen validation UX', () => {
     ['', '', 'emailRequired'],
     ['chef@gmail.com', '', 'passwordRequired'],
     ['chaitanya@', 'secret-123', 'emailInvalid'],
+    ['ramesh@gmail.com', 'wrong-pass', 'invalidCredentials'],
+    ['someone@gmail.com', 'secret-123', 'organizationOnly'],
   ] as const)(
     'blocks submission for email=%j password=%j and shows the exact message',
     async (email, password, errorKey) => {
@@ -348,14 +350,14 @@ describe('LoginScreen theming & responsiveness', () => {
     expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(26);
   });
 
-  it('gives the header 20.8% and the content area the remaining 79.2% of the viewport height', async () => {
+  it('gives the header 24.8% and the content area the remaining 75.2% of the viewport height', async () => {
     const wide = await renderLoginScreen();
     mockDimensions.mockReturnValue({ width: 480, height: 844 });
     const narrow = await renderLoginScreen();
 
     for (const tree of [wide, narrow]) {
       const header = tree.root.findByProps({ testID: 'login-header' });
-      expect(StyleSheet.flatten(header.props.style).height).toBe('20.8%');
+      expect(StyleSheet.flatten(header.props.style).height).toBe('24.8%');
       expect(
         StyleSheet.flatten(tree.root.findAllByType(View)[0]!.props.style).flex,
       ).toBe(1);
