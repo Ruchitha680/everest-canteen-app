@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Palette } from '../../theme/colors';
-import { radius, spacing } from '../../theme/spacing';
+import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export const createStyles = (palette: Palette) =>
@@ -17,7 +17,7 @@ export const createStyles = (palette: Palette) =>
     input: {
       borderWidth: 1,
       borderColor: palette.border,
-      borderRadius: radius.m,
+      borderRadius: 16,
       backgroundColor: palette.surface,
       color: palette.textOnSurface,
       paddingHorizontal: 10,
