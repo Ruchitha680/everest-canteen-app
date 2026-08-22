@@ -1,5 +1,5 @@
-import { SplashScreen } from '../src/components/SplashScreen/SplashScreen';
+import { LoginScreen } from '../src/features/auth/components/LoginScreen/LoginScreen';
 
-export default function Home() {
-  return <SplashScreen />;
+export default function LoginRoute() {
+  return <LoginScreen />;
 }
