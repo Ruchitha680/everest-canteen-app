@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, Component, type ReactElement, type ReactNode } from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { ThemeProvider, useTheme } from './ThemeProvider';
@@ -11,7 +11,25 @@ function SchemeProbe() {
   return <Text>{colors.surface}</Text>;
 }
 
-async function renderProviderTree(element: JSX.Element) {
+class ErrorCatcher extends Component<
+  { children: ReactNode },
+  { message: string | null }
+> {
+  state = { message: null as string | null };
+
+  static getDerivedStateFromError(error: unknown) {
+    return { message: error instanceof Error ? error.message : String(error) };
+  }
+
+  render() {
+    if (this.state.message === null) {
+      return this.props.children;
+    }
+    return <Text testID="caught-error">{this.state.message}</Text>;
+  }
+}
+
+async function renderProviderTree(element: ReactElement) {
   let tree: renderer.ReactTestRenderer | undefined;
   await act(async () => {
     tree = renderer.create(element);
@@ -62,10 +80,17 @@ describe('ThemeProvider', () => {
   });
 
   it('fails fast when useTheme is used without a provider', async () => {
-    await expect(
-      act(async () => {
-        renderer.create(<SchemeProbe />);
-      }),
-    ).rejects.toThrow(/useTheme must be used within a ThemeProvider/);
+    let tree: renderer.ReactTestRenderer | undefined;
+    await act(async () => {
+      tree = renderer.create(
+        <ErrorCatcher>
+          <SchemeProbe />
+        </ErrorCatcher>,
+      );
+    });
+    const caught = tree!.root.findByProps({ testID: 'caught-error' });
+    expect(caught.props.children).toMatch(
+      /useTheme must be used within a ThemeProvider/,
+    );
   });
 });

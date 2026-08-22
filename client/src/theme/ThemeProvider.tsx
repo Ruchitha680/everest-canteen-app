@@ -1,12 +1,12 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { useColorScheme, type ColorSchemeName } from 'react-native';
 import { getTheme, type Theme } from './theme';
 
 const ThemeContext = createContext<Theme | undefined>(undefined);
 
 interface ThemeProviderProps {
   children: ReactNode;
-  colorScheme?: 'light' | 'dark' | null;
+  colorScheme?: ColorSchemeName | null;
 }
 
 export function ThemeProvider({ children, colorScheme }: ThemeProviderProps) {

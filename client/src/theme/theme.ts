@@ -4,9 +4,10 @@ import { fonts } from './fonts';
 import { radius } from './radius';
 import { shadow } from './shadow';
 import { spacing } from './spacing';
+import type { ColorSchemeName } from 'react-native';
 import { createTypography } from './typography';
 
-export function getTheme(scheme: 'light' | 'dark' | null | undefined) {
+export function getTheme(scheme: ColorSchemeName | null | undefined) {
   const colors = scheme === 'dark' ? darkColors : lightColors;
   return {
     palette,
