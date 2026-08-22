@@ -46,7 +46,7 @@ describe('SplashScreen', () => {
     expect(renderedTexts).toContain(strings.app.tagline);
   });
 
-  it('flips the background between brand yellow and dark surface', async () => {
+  it('keeps the same brand yellow background in both modes', async () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
 
@@ -62,10 +62,10 @@ describe('SplashScreen', () => {
 
     expect(lightBackground).toBe(light.colors.splashBackground);
     expect(darkBackground).toBe(dark.colors.splashBackground);
-    expect(darkBackground).not.toBe(lightBackground);
+    expect(darkBackground).toBe(lightBackground);
   });
 
-  it('draws the wordmark and tagline with the per-mode splash ink', async () => {
+  it('draws the wordmark and tagline with per-mode splash ink', async () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
 
@@ -80,6 +80,7 @@ describe('SplashScreen', () => {
       darkRoot.root.findByProps({ children: strings.app.name }).props.style,
     );
     expect(darkTitleStyle.color).toBe(dark.colors.onSplash);
+    expect(dark.colors.onSplash).not.toBe(light.colors.onSplash);
   });
 
   it('renders the official brand logo image above the wordmark', async () => {
@@ -89,13 +90,13 @@ describe('SplashScreen', () => {
     const images = root.root.findAllByType(Image);
     expect(images).toHaveLength(1);
 
-    const logoStyle = StyleSheet.flatten(images[0].props.style);
-    expect(logoStyle.width).toBe(180);
-    expect(logoStyle.height).toBe(120);
-    expect(logoStyle.marginBottom).toBe(theme.spacing.xxl);
+    const logoStyle = StyleSheet.flatten(images[0]?.props.style);
+    expect(logoStyle?.width).toBe(220);
+    expect(logoStyle?.height).toBe(220);
+    expect(logoStyle?.marginBottom).toBe(theme.spacing.xxl);
 
-    const texts = root.root.findAllByType(Text);
-    expect(texts[0].props.children).not.toBe(strings.app.tagline);
+    const [firstText] = root.root.findAllByType(Text);
+    expect(firstText?.props.children).not.toBe(strings.app.tagline);
   });
 
   it('styles the wordmark and tagline from the display text styles', async () => {

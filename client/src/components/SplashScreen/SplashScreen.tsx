@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import strings from '../../constants/strings.json';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { Theme } from '../../theme/theme';
+import logoSource from '../../../assets/images/e-canteen-logo.png';
 import { createStyles } from './SplashScreen.styles';
 
 const SPLASH_DURATION_MS = 2000;
@@ -23,11 +24,7 @@ export function SplashScreen() {
 
   return (
     <View style={styles.container}>
-      <Image
-        source={require('../../../assets/images/e-canteen-logo.png')}
-        style={styles.logo}
-        resizeMode="contain"
-      />
+      <Image source={logoSource} style={styles.logo} resizeMode="contain" />
       <Text style={styles.title}>{strings.app.name}</Text>
       <Text style={styles.tagline}>{strings.app.tagline}</Text>
     </View>

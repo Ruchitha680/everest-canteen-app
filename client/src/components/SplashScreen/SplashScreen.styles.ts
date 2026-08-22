@@ -2,8 +2,8 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
 const LOGO_DISPLAY = {
-  width: 180,
-  height: 120,
+  width: 220,
+  height: 220,
 } as const;
 
 export const createStyles = ({ colors, spacing, typography }: Theme) =>
