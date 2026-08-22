@@ -1,7 +1,6 @@
 import { act } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import renderer from 'react-test-renderer';
-import { useRouter } from 'expo-router';
 import strings from '../../constants/strings.json';
 import { getTheme } from '../../theme/theme';
 import { ThemeProvider } from '../../theme/ThemeProvider';
@@ -95,10 +94,7 @@ describe('SplashScreen', () => {
   });
 
   it('replaces onto the sign-in route once after two seconds', async () => {
-    const { useRouter } = jest.requireMock('expo-router') as {
-      useRouter: typeof useRouter;
-    };
-    expect(useRouter().replace).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
 
     await renderSplash();
     expect(mockReplace).not.toHaveBeenCalled();

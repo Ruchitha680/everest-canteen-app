@@ -3,10 +3,6 @@
     "name": "E. Canteen",
     "tagline": "Your canteen simplified"
   },
-  "home": {
-    "greeting": "Welcome E.Canteen",
-    "subtitle": "Your canteen simplified"
-  },
   "signIn": {
     "title": "Sign In",
     "subtitle": "User and Chef sign in is coming soon."
