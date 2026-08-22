@@ -190,7 +190,24 @@ describe('LoginScreen validation UX', () => {
         submit.props.onPress();
       });
 
-      expect(tree.root.findByProps({ children: message })).toBeDefined();
+      const fieldTexts = (label: string) =>
+        tree.root
+          .findByProps({ children: label })
+          .parent!.findAllByType(Text)
+          .map((node) => node.props.children);
+      const emailTexts = fieldTexts(strings.auth.emailLabel);
+      const passwordTexts = fieldTexts(strings.auth.passwordLabel);
+
+      const passwordFieldError =
+        errorKey === 'passwordRequired' || errorKey === 'invalidCredentials';
+
+      if (passwordFieldError) {
+        expect(passwordTexts).toContain(message);
+        expect(emailTexts).not.toContain(message);
+      } else {
+        expect(emailTexts).toContain(message);
+        expect(passwordTexts).not.toContain(message);
+      }
       expect(mockReplace).not.toHaveBeenCalled();
     },
   );
