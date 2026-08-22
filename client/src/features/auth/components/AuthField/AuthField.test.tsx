@@ -1,0 +1,153 @@
+import { act } from 'react';
+import { Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import renderer from 'react-test-renderer';
+import strings from '../../../../constants/strings.json';
+import { getTheme } from '../../../../theme/theme';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { radius } from '../../../../theme/radius';
+import type { AuthFieldProps } from './AuthField';
+import { AuthField } from './AuthField';
+
+const theme = getTheme('light');
+
+async function renderAuthField(
+  overrides: Partial<AuthFieldProps> = {},
+): Promise<renderer.ReactTestRenderer> {
+  let tree!: renderer.ReactTestRenderer;
+  const props: AuthFieldProps = {
+    label: strings.auth.emailLabel,
+    placeholder: strings.auth.emailPlaceholder,
+    value: '',
+    onChangeText: () => {},
+    ...overrides,
+  };
+  await act(async () => {
+    tree = renderer.create(
+      <ThemeProvider>
+        <AuthField {...props} />
+      </ThemeProvider>,
+    );
+  });
+  return tree;
+}
+
+describe('AuthField', () => {
+  it('renders its label, placeholder and controlled value', async () => {
+    const tree = await renderAuthField({
+      value: 'chaitanya@everest.engineering',
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.auth.emailLabel }),
+    ).toBeDefined();
+
+    const input = tree.root.findByType(TextInput);
+    expect(input.props.placeholder).toBe(strings.auth.emailPlaceholder);
+    expect(input.props.value).toBe('chaitanya@everest.engineering');
+  });
+
+  it('reports typed text through onChangeText', async () => {
+    const onChangeText = jest.fn();
+    const tree = await renderAuthField({ onChangeText });
+
+    tree.root.findByType(TextInput).props.onChangeText('typed-value');
+
+    expect(onChangeText).toHaveBeenCalledWith('typed-value');
+  });
+
+  it('passes the keyboard type through for touch devices', async () => {
+    const tree = await renderAuthField({ keyboardType: 'email-address' });
+
+    expect(tree.root.findByType(TextInput).props.keyboardType).toBe(
+      'email-address',
+    );
+  });
+
+  it('masks input when secure without rendering a toggle yet', async () => {
+    const tree = await renderAuthField({ secure: true });
+
+    expect(tree.root.findByType(TextInput).props.secureTextEntry).toBe(true);
+  });
+
+  it('shows a toggle for secure fields that flips masking and keeps the value', async () => {
+    const tree = await renderAuthField({ secure: true, value: 'secret-123' });
+    const input = () => tree.root.findByType(TextInput);
+
+    expect(input().props.secureTextEntry).toBe(true);
+
+    const toggle = tree.root.findByProps({
+      accessibilityLabel: strings.auth.showPasswordAccessibilityLabel,
+    });
+    await act(async () => {
+      toggle.props.onPress();
+    });
+
+    expect(input().props.secureTextEntry).toBe(false);
+    expect(input().props.value).toBe('secret-123');
+
+    const toggleAfterShow = tree.root.findByProps({
+      accessibilityLabel: strings.auth.hidePasswordAccessibilityLabel,
+    });
+    await act(async () => {
+      toggleAfterShow.props.onPress();
+    });
+
+    expect(input().props.secureTextEntry).toBe(true);
+    expect(input().props.value).toBe('secret-123');
+  });
+
+  it('exposes no visibility toggle for plain fields', async () => {
+    const tree = await renderAuthField();
+
+    const pressables = tree.root.findAllByType(Pressable);
+
+    expect(pressables.length).toBe(0);
+  });
+
+  it('renders the error message below the field when provided', async () => {
+    const tree = await renderAuthField({
+      error: strings.auth.errors.emailInvalid,
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.auth.errors.emailInvalid }),
+    ).toBeDefined();
+  });
+
+  it('omits the error message when none is provided', async () => {
+    const tree = await renderAuthField();
+
+    const texts = tree.root.findAllByType(Text);
+    const renderedTexts = texts.map((node) =>
+      StyleSheet.flatten(node.props.style),
+    );
+
+    expect(
+      renderedTexts.some((style) => style?.color === theme.colors.error),
+    ).toBe(false);
+  });
+
+  it('styles the field with shared tokens: 64px tall, rounded, card surface, border', async () => {
+    const tree = await renderAuthField();
+
+    const input = tree.root.findByType(TextInput);
+    const wrap = input.parent;
+    const style = StyleSheet.flatten(wrap?.props.style);
+
+    expect(style.height).toBe(64);
+    expect(style.borderRadius).toBe(radius.field);
+    expect(style.backgroundColor).toBe(theme.colors.card);
+    expect(style.borderColor).toBe(theme.colors.cardBorder);
+  });
+
+  it('labels the field in the medium Poppins weight using the heading color', async () => {
+    const tree = await renderAuthField();
+
+    const labelStyle = StyleSheet.flatten(
+      tree.root.findByProps({ children: strings.auth.emailLabel }).props.style,
+    );
+
+    expect(labelStyle.fontFamily).toBe(theme.typography.family.medium);
+    expect(labelStyle.color).toBe(theme.colors.heading);
+  });
+});
