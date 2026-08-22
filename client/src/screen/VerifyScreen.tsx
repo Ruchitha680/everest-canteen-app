@@ -13,6 +13,7 @@ export function VerifyScreen() {
 
   const busy = registration.submitState === 'sending';
   const linkSent = registration.submitState === 'sent';
+  const hasEmail = registration.email.trim().length > 0;
 
   return (
     <View style={styles.screen}>
@@ -50,7 +51,7 @@ export function VerifyScreen() {
               label="Send Link"
               loadingLabel="Sending…"
               onPress={() => void registration.submit()}
-              disabled={busy}
+              disabled={busy || !hasEmail}
               loading={busy}
             />
           </View>
@@ -61,8 +62,8 @@ export function VerifyScreen() {
           ) : null}
           <View style={styles.hints}>
             <Text style={styles.hint}>
-              We&apos;ll send a verification link to your email spam/inbox, then
-              you can complete your profile.
+              We&apos;ll send a verification link to your email spam, then you
+              can complete your profile.
             </Text>
             {linkSent ? (
               <Text style={styles.hint}>

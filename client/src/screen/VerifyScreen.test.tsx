@@ -80,7 +80,7 @@ describe('VerifyScreen', () => {
     const texts = root.findAllByType(Text).map((node) => node.props.children);
 
     expect(texts).toContain(
-      "We'll send a verification link to your email spam/inbox, then you can complete your profile.",
+      "We'll send a verification link to your email spam, then you can complete your profile.",
     );
     expect(texts).toContain(
       "If you haven't got the link, please recheck the email.",
