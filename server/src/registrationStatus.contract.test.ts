@@ -14,7 +14,7 @@ describe('GET /api/v1/auth/registration-status contract', () => {
   let app: Express;
 
   beforeAll(() => {
-    process.env.EVEREST_EMAIL_DOMAIN = 'everest.engineering';
+    process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
     app = createApp();
   });
 

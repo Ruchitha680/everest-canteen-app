@@ -1,12 +1,12 @@
 import { loadEnv } from './env';
 
 const ORIGINAL_ENV = { ...process.env };
-const VALID_ENV = { EVEREST_EMAIL_DOMAIN: 'everest.engineering' };
+const VALID_ENV = { EXPO_PUBLIC_USER_DOMAIN: 'everest.engineering' };
 
 function withEnv(overrides: Record<string, string | undefined>): void {
   delete process.env.PORT;
   delete process.env.NODE_ENV;
-  delete process.env.EVEREST_EMAIL_DOMAIN;
+  delete process.env.EXPO_PUBLIC_USER_DOMAIN;
   Object.assign(process.env, VALID_ENV, overrides);
 }
 
@@ -55,24 +55,24 @@ describe('loadEnv', () => {
   });
 });
 
-describe('loadEnv EVEREST_EMAIL_DOMAIN (FR-007)', () => {
+describe('loadEnv EXPO_PUBLIC_USER_DOMAIN (FR-007)', () => {
   beforeEach(() => {
-    delete process.env.EVEREST_EMAIL_DOMAIN;
+    delete process.env.EXPO_PUBLIC_USER_DOMAIN;
   });
 
   it('throws naming the variable when it is missing', () => {
-    expect(() => loadEnv()).toThrow(/EVEREST_EMAIL_DOMAIN/);
+    expect(() => loadEnv()).toThrow(/EXPO_PUBLIC_USER_DOMAIN/);
   });
 
   it('throws when it is an empty string', () => {
-    Object.assign(process.env, { EVEREST_EMAIL_DOMAIN: '' });
+    Object.assign(process.env, { EXPO_PUBLIC_USER_DOMAIN: '' });
 
-    expect(() => loadEnv()).toThrow(/EVEREST_EMAIL_DOMAIN/);
+    expect(() => loadEnv()).toThrow(/EXPO_PUBLIC_USER_DOMAIN/);
   });
 
   it('trims and lowercases a valid value', () => {
     Object.assign(process.env, {
-      EVEREST_EMAIL_DOMAIN: '  Everest.Engineering  ',
+      EXPO_PUBLIC_USER_DOMAIN: '  Everest.Engineering  ',
     });
 
     expect(loadEnv().everestEmailDomain).toBe('everest.engineering');

@@ -20,7 +20,7 @@ describe('registrationStatusController', () => {
   let app: Express;
 
   beforeAll(() => {
-    process.env.EVEREST_EMAIL_DOMAIN = 'everest.engineering';
+    process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
   });
 
   afterAll(() => {

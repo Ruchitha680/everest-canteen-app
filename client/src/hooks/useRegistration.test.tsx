@@ -38,7 +38,7 @@ describe('useRegistration', () => {
   const ORIGINAL_ENV = { ...process.env };
 
   beforeAll(() => {
-    process.env.EXPO_PUBLIC_EVEREST_EMAIL_DOMAIN = 'everest.engineering';
+    process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
   });
 
   afterAll(() => {

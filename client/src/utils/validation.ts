@@ -8,7 +8,7 @@ export interface EmailValidationResult {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function getConfiguredDomain(): string {
-  return (process.env.EXPO_PUBLIC_EVEREST_EMAIL_DOMAIN ?? '').trim();
+  return (process.env.EXPO_PUBLIC_USER_DOMAIN ?? '').trim();
 }
 
 export function validateEverestEmail(rawEmail: string): EmailValidationResult {

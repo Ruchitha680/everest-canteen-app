@@ -4,7 +4,7 @@ describe('validateEverestEmail', () => {
   const ORIGINAL_ENV = { ...process.env };
 
   beforeEach(() => {
-    process.env.EXPO_PUBLIC_EVEREST_EMAIL_DOMAIN = 'everest.engineering';
+    process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
   });
 
   afterAll(() => {
@@ -53,8 +53,8 @@ describe('validateEverestEmail', () => {
     });
   });
 
-  it('reads the accepted domain from EXPO_PUBLIC_EVEREST_EMAIL_DOMAIN', () => {
-    process.env.EXPO_PUBLIC_EVEREST_EMAIL_DOMAIN = 'test.example';
+  it('reads the accepted domain from EXPO_PUBLIC_USER_DOMAIN', () => {
+    process.env.EXPO_PUBLIC_USER_DOMAIN = 'test.example';
 
     expect(validateEverestEmail('bob@test.example')).toStrictEqual({
       valid: true,
@@ -66,7 +66,7 @@ describe('validateEverestEmail', () => {
   });
 
   it('fails closed when no domain is configured', () => {
-    delete process.env.EXPO_PUBLIC_EVEREST_EMAIL_DOMAIN;
+    delete process.env.EXPO_PUBLIC_USER_DOMAIN;
 
     expect(validateEverestEmail('alice@everest.engineering')).toStrictEqual({
       valid: false,

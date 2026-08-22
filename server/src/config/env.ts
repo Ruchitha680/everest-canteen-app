@@ -36,7 +36,7 @@ function parseEverestEmailDomain(rawDomain: string | undefined): string {
   const value = rawDomain?.trim();
   if (!value) {
     throw new Error(
-      'Missing required environment variable EVEREST_EMAIL_DOMAIN',
+      'Missing required environment variable EXPO_PUBLIC_USER_DOMAIN',
     );
   }
   return value.toLowerCase();
@@ -64,7 +64,7 @@ export function loadEnv(
   return {
     port: parsePort(env.PORT),
     nodeEnv: parseNodeEnv(env.NODE_ENV),
-    everestEmailDomain: parseEverestEmailDomain(env.EVEREST_EMAIL_DOMAIN),
+    everestEmailDomain: parseEverestEmailDomain(env.EXPO_PUBLIC_USER_DOMAIN),
     corsOrigins: parseCorsOrigins(env.CORS_ORIGIN),
   };
 }
