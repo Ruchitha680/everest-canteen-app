@@ -3,7 +3,7 @@ import { darkColors } from '../../../../theme/colors';
 import type { Theme } from '../../../../theme/theme';
 
 export const MOBILE_MAX_WIDTH = 900;
-export const HEADER_HEIGHT_PERCENT = '20.8%';
+export const HEADER_HEIGHT_PERCENT = '24.8%';
 export const FORM_MAX_WIDTH = 580;
 
 const INTRO_TOP_PADDING = 48;
