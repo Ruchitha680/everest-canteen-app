@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import renderer from 'react-test-renderer';
 import strings from '../../constants/strings.json';
 import { getTheme } from '../../theme/theme';
@@ -46,7 +46,7 @@ describe('SplashScreen', () => {
     expect(renderedTexts).toContain(strings.app.tagline);
   });
 
-  it('keeps the identical brand yellow background in both modes', async () => {
+  it('flips the background between brand yellow and dark surface', async () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
 
@@ -60,22 +60,42 @@ describe('SplashScreen', () => {
       darkRoot.root.findByType(View).props.style,
     ).backgroundColor;
 
-    expect(lightBackground).toBe(light.colors.background);
-    expect(darkBackground).toBe(dark.colors.background);
-    expect(darkBackground).toBe(lightBackground);
+    expect(lightBackground).toBe(light.colors.splashBackground);
+    expect(darkBackground).toBe(dark.colors.splashBackground);
+    expect(darkBackground).not.toBe(lightBackground);
   });
 
-  it('draws wordmark, tagline, and mark with the shared brand ink', async () => {
+  it('draws the wordmark and tagline with the per-mode splash ink', async () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
 
     const root = await renderSplash();
-    const backgrounds = root.root
-      .findAllByType(View)
-      .map((node) => StyleSheet.flatten(node.props.style)?.backgroundColor);
+    const titleStyle = StyleSheet.flatten(
+      root.root.findByProps({ children: strings.app.name }).props.style,
+    );
+    expect(titleStyle.color).toBe(light.colors.onSplash);
 
-    expect(backgrounds).toContain(light.colors.onBrand);
-    expect(dark.colors.onBrand).toBe(light.colors.onBrand);
+    const darkRoot = await renderSplash('dark');
+    const darkTitleStyle = StyleSheet.flatten(
+      darkRoot.root.findByProps({ children: strings.app.name }).props.style,
+    );
+    expect(darkTitleStyle.color).toBe(dark.colors.onSplash);
+  });
+
+  it('renders the official brand logo image above the wordmark', async () => {
+    const theme = getTheme('light');
+    const root = await renderSplash();
+
+    const images = root.root.findAllByType(Image);
+    expect(images).toHaveLength(1);
+
+    const logoStyle = StyleSheet.flatten(images[0].props.style);
+    expect(logoStyle.width).toBe(180);
+    expect(logoStyle.height).toBe(120);
+    expect(logoStyle.marginBottom).toBe(theme.spacing.xxl);
+
+    const texts = root.root.findAllByType(Text);
+    expect(texts[0].props.children).not.toBe(strings.app.tagline);
   });
 
   it('styles the wordmark and tagline from the display text styles', async () => {

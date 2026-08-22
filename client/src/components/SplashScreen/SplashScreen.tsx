@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import strings from '../../constants/strings.json';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -23,11 +23,11 @@ export function SplashScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.mark}>
-        <View style={styles.markKnob} />
-        <View style={styles.markDome} />
-        <View style={styles.markBase} />
-      </View>
+      <Image
+        source={require('../../../assets/images/e-canteen-logo.png')}
+        style={styles.logo}
+        resizeMode="contain"
+      />
       <Text style={styles.title}>{strings.app.name}</Text>
       <Text style={styles.tagline}>{strings.app.tagline}</Text>
     </View>
