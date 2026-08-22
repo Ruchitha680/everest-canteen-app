@@ -69,6 +69,29 @@ describe('theme', () => {
     expect(dark.textOnAccent).not.toBe(light.textOnAccent);
   });
 
+  it('keeps one dark ink constant for content drawn on brand yellow', () => {
+    const light = getTheme('light').colors;
+    const dark = getTheme('dark').colors;
+
+    expect(light.onBrand).toBe('#212121');
+    expect(dark.onBrand).toBe('#212121');
+    expect(dark.onBrand).toBe(light.onBrand);
+  });
+
+  it('exposes display styles for the splash wordmark and tagline', () => {
+    [getTheme('light'), getTheme('dark')].forEach((theme) => {
+      const { appTitle, appTagline } = theme.typography.textStyles;
+
+      expect(appTitle.fontFamily).toBe(theme.fonts.extrabold);
+      expect(appTitle.fontSize).toBe(48);
+      expect(appTitle.color).toBe(theme.colors.onBrand);
+
+      expect(appTagline.fontFamily).toBe(theme.fonts.medium);
+      expect(appTagline.fontSize).toBe(16);
+      expect(appTagline.color).toBe(theme.colors.onBrand);
+    });
+  });
+
   it('inverts non-hero surfaces and text for dark mode', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;

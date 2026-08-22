@@ -45,6 +45,7 @@ export const lightColors = {
   activeTab: palette.brandYellow,
   accentSoft: palette.accentSoft,
   textOnAccent: palette.textOnAccentInk,
+  onBrand: palette.textOnAccentInk,
 
   heading: palette.headingGray,
   text: palette.textGray,
@@ -86,6 +87,7 @@ export const darkColors: ColorTokenMap = {
   activeTab: palette.brandYellow,
   accentSoft: palette.darkAccentSoft,
   textOnAccent: palette.white,
+  onBrand: palette.textOnAccentInk,
 
   heading: palette.darkHeading,
   text: palette.darkText,

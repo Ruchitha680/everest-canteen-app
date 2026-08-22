@@ -17,6 +17,16 @@ export function createTypography(colors: ColorTokenMap) {
       xxl: 32,
     },
     textStyles: {
+      appTitle: {
+        fontFamily: fonts.extrabold,
+        fontSize: 48,
+        color: colors.onBrand,
+      },
+      appTagline: {
+        fontFamily: fonts.medium,
+        fontSize: 16,
+        color: colors.onBrand,
+      },
       greeting: { fontFamily: fonts.bold, fontSize: 26, color: colors.heading },
       subtitle: {
         fontFamily: fonts.medium,
