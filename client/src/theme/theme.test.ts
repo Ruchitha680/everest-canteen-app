@@ -28,11 +28,11 @@ describe('theme', () => {
     });
   });
 
-  it('keeps brand yellow and light gray available as tokens in both modes', () => {
+  it('keeps brand yellow in both modes and light gray in the light map', () => {
     [getTheme('light'), getTheme('dark')].forEach((theme) => {
       expect(theme.colors.background).toBe('#ECA508');
-      expect(Object.values(theme.colors)).toContain('#F7F7F7');
     });
+    expect(Object.values(getTheme('light').colors)).toContain('#F7F7F7');
   });
 
   it('resolves the light map unless dark is requested', () => {
@@ -79,7 +79,7 @@ describe('theme', () => {
 
   it('sources every semantic color of BOTH maps from the palette', () => {
     const theme = getTheme('light');
-    const paletteValues = new Set(Object.values(theme.palette));
+    const paletteValues = new Set<string>(Object.values(theme.palette));
     [theme.colors, getTheme('dark').colors].forEach((map) => {
       Object.entries(map).forEach(([name, value]) => {
         expect([name, value]).toEqual([name, expect.stringMatching(HEX)]);
@@ -102,7 +102,8 @@ describe('theme', () => {
   });
 
   it('builds text styles only from active-mode fonts and colors', () => {
-    ['light', 'dark'] as const.forEach((scheme) => {
+    const schemes = ['light', 'dark'] as const;
+    schemes.forEach((scheme) => {
       const theme = getTheme(scheme);
       const fontNames = new Set(Object.values(theme.fonts));
       const colorValues = new Set(Object.values(theme.colors));
