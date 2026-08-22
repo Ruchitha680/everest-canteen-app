@@ -27,7 +27,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <StatusBar style="light" />
-      <Stack />
+      <Stack screenOptions={{ headerShown: false }} />
     </ThemeProvider>
   );
 }
