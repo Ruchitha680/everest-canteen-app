@@ -110,6 +110,26 @@ commands and confirming zero failures with no edits to existing components or te
 - What happens when a font weight is referenced that was never loaded? The theme only
   exposes weights the app actually loads at startup, so this cannot happen silently.
 
+## Clarifications
+
+### Session 2026-08-22
+
+- **Q1: Which font family does the app standardize on?** → **A: Poppins only.** Earlier
+  drafts naming other families were dropped: one is not installed, the other does not
+  render on Android. Poppins with five weights is already in place.
+- **Q2: Should design values live in JSON files or TypeScript modules?** → **A: TypeScript
+  theme modules.** Industry-standard for this stack; gives autocomplete and catches typos
+  at build time. The original card wording ("keep values in JSON") was updated to match.
+- **Q3: Is the main background yellow or light gray?** → **A: Both exist as named tokens;
+  no global rule is frozen by this card.** Brand yellow serves brand-forward surfaces,
+  light gray serves quieter/action surfaces, but each future screen picks what fits its
+  design mockup, and switching later is a one-line change.
+- **Q4: Where do common UI strings live?** → **A: In the existing centralized strings
+  file only.** Text never moves into the theme.
+- **Q5: Any shadow behavior requirement?** → **A: Shadows must actually render on both
+  supported platforms**, including the Android depth mechanism, not just the iOS/web
+  style properties.
+
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
