@@ -36,8 +36,7 @@ export const createStyles = (palette: Palette) =>
       flex: 1,
       alignItems: 'center',
       paddingHorizontal: spacing.l,
-            paddingTop: 20,
-
+      paddingTop: 20,
     },
     form: {
       width: '100%',
@@ -78,7 +77,7 @@ export const createStyles = (palette: Palette) =>
     },
     hint: {
       fontFamily: typography.family.regular,
-      fontSize: typography.size.sm,
+      fontSize: 10,
       lineHeight: 20,
       color: palette.textSecondary,
       textAlign: 'center',
