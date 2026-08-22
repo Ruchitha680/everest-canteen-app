@@ -1,10 +1,34 @@
 {
-  "app": {
-    "name": "E. Canteen",
-    "tagline": "Your canteen simplified"
+  "home": {
+    "greeting": "Welcome E.Canteen",
+    "subtitle": "Your canteen simplified"
   },
-  "signIn": {
-    "title": "Sign In",
-    "subtitle": "User and Chef sign in is coming soon."
+  "auth": {
+    "appName": "E. Canteen",
+    "welcomeTitle": "Welcome back",
+    "welcomeSubtitle": "Sign in to your account",
+    "emailLabel": "Email address",
+    "emailPlaceholder": "you@example.com",
+    "passwordLabel": "Password",
+    "showPassword": "Show",
+    "hidePassword": "Hide",
+    "showPasswordAccessibilityLabel": "Show password",
+    "hidePasswordAccessibilityLabel": "Hide password",
+    "signIn": "Sign In",
+    "signingIn": "Signing in…",
+    "errors": {
+      "emailRequired": "Email address is required.",
+      "passwordRequired": "Password is required.",
+      "emailInvalid": "Please enter a valid email address."
+    }
+  },
+  "menu": {
+    "welcomeTemplate": "Welcome {role}",
+    "headingTemplate": "{role} Menu",
+    "roleLabel": "Role:",
+    "cards": {
+      "user": ["Menu Item", "Orders", "Profile"],
+      "chef": ["Manage Menu", "Orders", "Profile"]
+    }
   }
 }
