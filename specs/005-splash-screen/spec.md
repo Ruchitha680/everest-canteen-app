@@ -65,31 +65,30 @@ observe arrival at the Sign In placeholder.
 
 ---
 
-### User Story 3 - Brand constant across modes, readable ink guaranteed (Priority: P2)
+### User Story 3 - Splash follows the active theme end-to-end (Priority: P2)
 
-With the phone in Light or Dark mode the splash behaves like the rest of the brand:
-the yellow background stays identical in both modes, while everything drawn on it uses
-an ink token that keeps dark-on-yellow contrast in both modes. The screen consumes the
-shared theme through context exactly like every other screen — no mode branching, no raw
-values.
+With the phone in Light mode the splash presents the brand yellow with dark ink content;
+switched to Dark mode the same screen flips to a near-black surface with white content,
+exactly like every other themed screen. The official brand logo asset appears in both
+modes and doubles as the app icon and web favicon, so the identity users see at launch
+matches the icon they tap.
 
 **Why this priority**: The light/dark card established that screens follow the theme;
-the brand screen must honor that contract without becoming unreadable on its fixed
-yellow surface.
+stakeholders extended that expectation to the splash after seeing it built, replacing
+the earlier constant-yellow decision.
 
 **Independent Test**: Render the splash under each appearance setting and verify the
-background hex is identical across both while text/mark colors come from one token that
-does not flip.
+background, text, and logo presentation flip between the yellow/light-ink and
+dark/white-ink pairings, and that the packaged app icon equals the splash logo.
 
 **Acceptance Scenarios**:
 
-1. **Given** Light mode versus Dark mode, **When** the splash renders in each, **Then**
-   its background color value is byte-identical (the existing `background` token).
-2. **Given** either mode, **When** the wordmark, tagline, or mark render, **Then** their
-   color comes from a single ink token whose value is the same dark ink in both palettes
-   (readable on yellow).
-3. **Given** the splash component code, **When** inspected, **Then** it contains no
-   conditional styling based on the active scheme.
+1. **Given** Light mode, **When** the splash renders, **Then** its background is the
+   brand yellow and wordmark/tagline/logo sit on it as dark ink.
+2. **Given** Dark mode, **When** the splash renders, **Then** its background is the dark
+   surface value and the wordmark/tagline render as near-white ink.
+3. **Given** the repository, **When** the app icon, web favicon, and splash logo are
+   compared, **Then** they derive from one official brand image file committed once.
 
 ---
 
@@ -156,19 +155,36 @@ greeting component no longer exists, run the quality suite (expect green).
   light-dark-theme merge (PR #5) landed, so the splash consumes the scheme-aware theme
   directly.
 
+### Session 2026-08-22 (logo asset & theme flip)
+
+- **Q8: What replaces the hand-drawn dome mark?** → **A: The official brand logo
+  image.** A neon-style "E Canteen" artwork (solid black background, kept intentionally
+  as a bold tile) committed once under `client/assets/images/`; the same file yields a
+  square 1024×1024 app icon and the web favicon.
+- **Q9: How does the splash behave in Dark mode now?** → **A: Full theme flip.**
+  Stakeholders revised the earlier constant-yellow choice: Light shows yellow background
+  with dark ink; Dark shows a near-black surface with near-white ink. Implemented with
+  dedicated symmetric splash tokens so the light-dark card's `background` contract stays
+  untouched.
+- **Q10: What does the native launch screen show before JavaScript loads?** → **A: Logo
+  on brand yellow.** The Expo splash configuration points at the same logo image over
+  the `#ECA508` background.
+- **Q11: Does the layout change with the real image?** → **A: No.** Order stays logo on
+  top, then the big wordmark, then the tagline.
+
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
 - **FR-001**: The app MUST render the branded splash as the first route on launch.
-- **FR-002**: The splash MUST present, top to bottom in order: the food-dome mark, the
-  "E. Canteen" wordmark in a dedicated large display style, then the tagline — all
-  centered horizontally on a full-screen container.
-- **FR-003**: The splash background MUST use the shared theme's `background` token,
-  which resolves to the identical brand yellow in both palettes.
-- **FR-004**: All splash foreground content (wordmark, tagline, mark) MUST use a single
-  ink token mapped to the same dark-ink palette value in both palettes so contrast on
-  yellow holds in every mode; the palettes MUST gain this token symmetrically.
+- **FR-002**: The splash MUST present, top to bottom in order: the official brand logo
+  image, the "E. Canteen" wordmark in a dedicated large display style, then the tagline
+  — all centered horizontally on a full-screen container.
+- **FR-003**: The splash background MUST use a dedicated `splashBackground` token that
+  resolves to the brand yellow in Light mode and to the dark surface value in Dark mode.
+- **FR-004**: The splash wordmark and tagline MUST use a dedicated `onSplash` ink token,
+  mapped from single-source palette values — dark ink in Light mode, near-white in Dark
+  mode; both palettes MUST define it symmetrically.
 - **FR-005**: After 2000 ms on the splash, the app MUST navigate to `/sign-in` using a
   replace-style navigation so the splash leaves the history stack.
 - **FR-006**: The splash MUST cancel its pending navigation timer on unmount.
@@ -180,11 +196,14 @@ greeting component no longer exists, run the quality suite (expect green).
 - **FR-009**: The display wordmark and tagline styles MUST live as named text styles in
   the typography module (single source); client components MUST NOT write font family,
   size, or color literals.
-- **FR-010**: The logo mark MUST be composed from plain View/StyleSheet primitives and
-  theme tokens only — no image imports, no new dependencies, no SVG runtime.
-- **FR-011**: The greeting component directory MUST be deleted along with its test, and
+- **FR-010**: The splash MUST display the committed brand logo image via an `Image`
+  asset (no drawn replacement, no new runtime dependencies); the same artwork MUST
+  provide the square app icon and the web favicon, each derived once at build time.
+- **FR-011**: The native launch configuration MUST present the logo over the brand
+  yellow background while the application loads.
+- **FR-012**: The greeting component directory MUST be deleted along with its test, and
   no module may reference it afterwards.
-- **FR-012**: Work MUST land on `feature/splash-screen` branched from updated `dev`,
+- **FR-013**: Work MUST land on `feature/splash-screen` branched from updated `dev`,
   committed incrementally with messages starting with a capital letter in simple present
   tense.
 
@@ -192,8 +211,11 @@ greeting component no longer exists, run the quality suite (expect green).
 
 - **Splash sequence**: the timed launch state — branded presentation, then automatic
   replace to sign-in; owns exactly one pending timer at a time.
-- **Brand ink token**: one semantic color (`onBrand`) defined identically in both
-  palettes for content drawn on the fixed yellow hero.
+- **Splash color tokens**: two semantic colors defined symmetrically in both palettes —
+  `splashBackground` (brand yellow vs dark surface) and `onSplash` (dark ink vs
+  near-white) so the screen flips cleanly per mode.
+- **Brand logo asset**: one committed artwork file under `client/assets/images/`
+  providing the splash image, the square 1024×1024 app icon, and the web favicon.
 - **App identity strings**: `app.name` and `app.tagline` plus `signIn.title` /
   `signIn.subtitle` entries in the centralized strings file.
 
@@ -201,8 +223,8 @@ greeting component no longer exists, run the quality suite (expect green).
 
 ### Measurable Outcomes
 
-- **SC-001**: On launch, the branded splash (mark + wordmark + tagline on yellow)
-  renders as the first thing users see, fully styled.
+- **SC-001**: On launch, the branded splash (logo + wordmark + tagline) renders as the
+  first thing users see, fully styled.
 - **SC-002**: With no interaction, the app shows `/sign-in` exactly 2000 ms after the
   splash mounts.
 - **SC-003**: Unmounting the splash before 2000 ms results in zero navigation calls.
@@ -210,8 +232,9 @@ greeting component no longer exists, run the quality suite (expect green).
   zero Poppins literals.
 - **SC-005**: Searching client code outside `constants/strings.json` returns zero
   hard-coded user-facing sentences for splash/sign-in.
-- **SC-006**: Splash background value is identical across light and dark themes
-  (verified by test), and 100% of quality gates pass on the feature branch.
+- **SC-006**: The splash flips between the yellow/dark-ink pairing in Light mode and the
+  dark/near-white pairing in Dark mode (verified by test), and 100% of quality gates
+  pass on the feature branch.
 
 ## Assumptions
 

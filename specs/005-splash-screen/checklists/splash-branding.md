@@ -6,18 +6,19 @@
 
 ## Brand Presentation
 
-- [x] BRD001 - Background is the full-screen brand yellow from the `background` token in both light and dark modes.
-- [x] BRD002 - Food-dome mark renders above the wordmark, built only from View/StyleSheet primitives.
-- [x] BRD003 - "E. Canteen" wordmark uses the dedicated large display text style (extrabold, display size).
-- [x] BRD004 - Tagline "Your canteen simplified" sits directly below the wordmark.
-- [x] BRD005 - All three elements are horizontally centered with balanced vertical rhythm.
+- [ ] BRD001 - Light mode shows the full-screen brand yellow; Dark mode flips the same screen to the dark surface via `splashBackground`.
+- [ ] BRD002 - Official brand logo image renders above the wordmark via an Image asset.
+- [ ] BRD003 - "E. Canteen" wordmark uses the dedicated large display text style (extrabold, display size).
+- [ ] BRD004 - Tagline "Your canteen simplified" sits directly below the wordmark.
+- [ ] BRD005 - All three elements are horizontally centered with balanced vertical rhythm.
+- [ ] BRD006 - App icon (1024×1024 square), web favicon, and native splash all derive from the committed logo asset.
 
 ## Theme Compliance
 
-- [x] THM001 - Every color on the screen comes from `useTheme()` tokens; zero hex literals outside `src/theme/`.
-- [x] THM002 - Wordmark, tagline, and mark share one ink token that is identical in both palettes (readable on yellow).
-- [x] THM003 - Text styles come from named entries in the typography module; no inline font family or size values.
-- [x] THM004 - Spacing/radius values come from the theme scale; no magic pixel paddings.
+- [ ] THM001 - Every color on the screen comes from `useTheme()` tokens; zero hex literals outside `src/theme/`.
+- [ ] THM002 - Wordmark and tagline use `onSplash`: dark ink in Light, near-white in Dark, symmetric across palettes.
+- [ ] THM003 - Text styles come from named entries in the typography module; no inline font family or size values.
+- [ ] THM004 - Spacing/radius values come from the theme scale; no magic pixel paddings.
 
 ## Strings Compliance
 
