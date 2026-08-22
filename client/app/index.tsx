@@ -1,5 +1,5 @@
 import { SplashScreen } from '../src/components/SplashScreen/SplashScreen';
 
-export default function Home() {
+export default function SplashRoute() {
   return <SplashScreen />;
 }

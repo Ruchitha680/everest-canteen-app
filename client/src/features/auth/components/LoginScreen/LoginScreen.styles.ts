@@ -1,0 +1,83 @@
+import { StyleSheet } from 'react-native';
+import { darkColors } from '../../../../theme/colors';
+import type { Theme } from '../../../../theme/theme';
+
+export const MOBILE_MAX_WIDTH = 900;
+export const HEADER_HEIGHT_PERCENT = '24.8%';
+export const FORM_MAX_WIDTH = 580;
+
+const INTRO_TOP_PADDING = 48;
+const INTRO_TITLE_FONT = 'Georgia';
+const INTRO_SUBTITLE_GAP = 11;
+
+export const createStyles = (
+  { colors, fonts, palette, radius, spacing }: Theme,
+  isCompact: boolean,
+) => {
+  const isDark = colors === darkColors;
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    header: {
+      height: HEADER_HEIGHT_PERCENT,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    appName: {
+      fontFamily: fonts.extrabold,
+      fontSize: isCompact ? 26 : 34,
+      color: palette.white,
+    },
+    scroll: {
+      flex: 1,
+    },
+    formContainer: {
+      alignItems: 'center',
+      paddingHorizontal: spacing.lg,
+      paddingTop: INTRO_TOP_PADDING,
+      paddingBottom: spacing.xxl,
+    },
+    form: {
+      width: '100%',
+      maxWidth: FORM_MAX_WIDTH,
+    },
+    welcomeTitle: {
+      fontFamily: INTRO_TITLE_FONT,
+      fontWeight: '700',
+      fontSize: isCompact ? 26 : 34,
+      lineHeight: isCompact ? 31 : 41,
+      color: isDark ? colors.heading : '#4A4A4A',
+      textAlign: 'left',
+    },
+    welcomeSubtitle: {
+      fontFamily: fonts.regular,
+      fontSize: 19,
+      lineHeight: 24,
+      color: isDark ? colors.textSecondary : '#A5A5A5',
+      textAlign: 'left',
+      marginTop: INTRO_SUBTITLE_GAP,
+      marginBottom: spacing.xxl,
+    },
+    submit: {
+      height: 64,
+      borderRadius: radius.field,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexDirection: 'row',
+      gap: spacing.sm,
+      marginTop: spacing.md,
+    },
+    submitDisabled: {
+      opacity: 0.7,
+    },
+    submitLabel: {
+      fontFamily: fonts.semibold,
+      fontSize: 18,
+      color: palette.white,
+    },
+  });
+};
