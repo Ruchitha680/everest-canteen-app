@@ -65,30 +65,29 @@ observe arrival at the Sign In placeholder.
 
 ---
 
-### User Story 3 - Splash follows the active theme end-to-end (Priority: P2)
+### User Story 3 - Constant yellow stage, themed ink, official assets (Priority: P2)
 
-With the phone in Light mode the splash presents the brand yellow with dark ink content;
-switched to Dark mode the same screen flips to a near-black surface with white content,
-exactly like every other themed screen. The official brand logo asset appears in both
-modes and doubles as the app icon and web favicon, so the identity users see at launch
-matches the icon they tap.
+In Light or Dark mode the splash keeps the same Figma-matched yellow stage; only the
+content ink follows the theme — dark charcoal in Light mode, white in Dark mode. The
+official transparent logo floats on the yellow without a tile, the app icon carries
+the golden-on-black artwork, and both ship from files committed once in the repo.
 
-**Why this priority**: The light/dark card established that screens follow the theme;
-stakeholders extended that expectation to the splash after seeing it built, replacing
-the earlier constant-yellow decision.
+**Why this priority**: Stakeholders reviewed the screen live and settled the pairing:
+constant brand background with theme-aware ink for maximum readability in each mode.
 
-**Independent Test**: Render the splash under each appearance setting and verify the
-background, text, and logo presentation flip between the yellow/light-ink and
-dark/white-ink pairings, and that the packaged app icon equals the splash logo.
+**Independent Test**: Render the splash under each appearance setting and verify an
+identical background color across runs while wordmark/tagline ink flips between dark
+charcoal and white, then compare packaged icons against the committed assets.
 
 **Acceptance Scenarios**:
 
-1. **Given** Light mode, **When** the splash renders, **Then** its background is the
-   brand yellow and wordmark/tagline/logo sit on it as dark ink.
-2. **Given** Dark mode, **When** the splash renders, **Then** its background is the dark
-   surface value and the wordmark/tagline render as near-white ink.
+1. **Given** Light mode versus Dark mode, **When** the splash renders in each, **Then**
+   backgrounds are byte-identical and content ink differs by design (dark charcoal vs.
+   white).
+2. **Given** the rendered splash, **When** inspected, **Then** the logo image displays
+   without any opaque tile box around it.
 3. **Given** the repository, **When** the app icon, web favicon, and splash logo are
-   compared, **Then** they derive from one official brand image file committed once.
+   compared against their source assets, **Then** they match the committed files.
 
 ---
 
@@ -161,16 +160,30 @@ greeting component no longer exists, run the quality suite (expect green).
   image.** A neon-style "E Canteen" artwork (solid black background, kept intentionally
   as a bold tile) committed once under `client/assets/images/`; the same file yields a
   square 1024×1024 app icon and the web favicon.
-- **Q9: How does the splash behave in Dark mode now?** → **A: Full theme flip.**
-  Stakeholders revised the earlier constant-yellow choice: Light shows yellow background
-  with dark ink; Dark shows a near-black surface with near-white ink. Implemented with
-  dedicated symmetric splash tokens so the light-dark card's `background` contract stays
-  untouched.
+- **Q9: How does the splash behave in Dark mode?** → **A: Constant yellow stage, themed
+  ink.** After two live reviews, stakeholders settled the pairing: the same
+  Figma-matched yellow background fills the screen in BOTH modes, while wordmark and
+  tagline ink flips — dark charcoal in Light mode, white in Dark mode. Dedicated
+  splash tokens keep this rule explicit and symmetric across palettes.
 - **Q10: What does the native launch screen show before JavaScript loads?** → **A: Logo
-  on brand yellow.** The Expo splash configuration points at the same logo image over
-  the `#ECA508` background.
+  on brand yellow.** The Expo splash configuration points at the logo image over the
+  brand-yellow background.
 - **Q11: Does the layout change with the real image?** → **A: No.** Order stays logo on
   top, then the big wordmark, then the tagline.
+
+### Session 2026-08-22 (final assets & palette)
+
+- **Q12: Which artwork ships where?** → **A: Two committed sources.** The transparent
+  square golden `app_icon.png` artwork is the splash logo; the golden-on-black square
+  artwork becomes the 1024×1024 app icon and the web favicon.
+- **Q13: Which yellow is THE brand yellow?** → **A: `#E3A73B`.** Sampled directly from
+  the stakeholder's Figma design; it replaces `#ECA508` as the single-source
+  `brandYellow` palette value used everywhere (splash, accents, native splash).
+- **Q14: How is delivery gated?** → **A: Live approval first.** No commits land until
+  the stakeholder reviews the running web preview and approves the UI.
+- **Q15: Does splash content ink follow the theme?** → **A: Yes.** Stakeholders chose a
+  themed ink over constant charcoal: dark charcoal in Light mode, white in Dark mode,
+  always over the same yellow stage.
 
 ## Requirements *(mandatory)*
 
@@ -181,9 +194,9 @@ greeting component no longer exists, run the quality suite (expect green).
   image, the "E. Canteen" wordmark in a dedicated large display style, then the tagline
   — all centered horizontally on a full-screen container.
 - **FR-003**: The splash background MUST use a dedicated `splashBackground` token that
-  resolves to the brand yellow in Light mode and to the dark surface value in Dark mode.
+  resolves to the identical brand yellow in both palettes.
 - **FR-004**: The splash wordmark and tagline MUST use a dedicated `onSplash` ink token,
-  mapped from single-source palette values — dark ink in Light mode, near-white in Dark
+  mapped from single-source palette values — dark charcoal in Light mode, white in Dark
   mode; both palettes MUST define it symmetrically.
 - **FR-005**: After 2000 ms on the splash, the app MUST navigate to `/sign-in` using a
   replace-style navigation so the splash leaves the history stack.
@@ -232,9 +245,9 @@ greeting component no longer exists, run the quality suite (expect green).
   zero Poppins literals.
 - **SC-005**: Searching client code outside `constants/strings.json` returns zero
   hard-coded user-facing sentences for splash/sign-in.
-- **SC-006**: The splash flips between the yellow/dark-ink pairing in Light mode and the
-  dark/near-white pairing in Dark mode (verified by test), and 100% of quality gates
-  pass on the feature branch.
+- **SC-006**: The splash keeps an identical yellow background across Light and Dark
+  modes while its ink flips by theme (verified by test), and 100% of quality gates pass
+  on the feature branch.
 
 ## Assumptions
 

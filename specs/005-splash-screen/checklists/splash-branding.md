@@ -6,17 +6,17 @@
 
 ## Brand Presentation
 
-- [ ] BRD001 - Light mode shows the full-screen brand yellow; Dark mode flips the same screen to the dark surface via `splashBackground`.
-- [ ] BRD002 - Official brand logo image renders above the wordmark via an Image asset.
+- [ ] BRD001 - The splash shows the identical brand yellow (`#E3A73B`) background in both light and dark modes via `splashBackground`.
+- [ ] BRD002 - Official transparent logo image renders above the wordmark with no tile box around it.
 - [ ] BRD003 - "E. Canteen" wordmark uses the dedicated large display text style (extrabold, display size).
 - [ ] BRD004 - Tagline "Your canteen simplified" sits directly below the wordmark.
 - [ ] BRD005 - All three elements are horizontally centered with balanced vertical rhythm.
-- [ ] BRD006 - App icon (1024×1024 square), web favicon, and native splash all derive from the committed logo asset.
+- [ ] BRD006 - App icon (1024×1024 square, golden-on-black artwork) and web favicon derive from the committed icon asset; splash uses the transparent logo asset.
 
 ## Theme Compliance
 
 - [ ] THM001 - Every color on the screen comes from `useTheme()` tokens; zero hex literals outside `src/theme/`.
-- [ ] THM002 - Wordmark and tagline use `onSplash`: dark ink in Light, near-white in Dark, symmetric across palettes.
+- [ ] THM002 - Wordmark and tagline use `onSplash`: dark charcoal in Light, white in Dark, symmetric across palettes.
 - [ ] THM003 - Text styles come from named entries in the typography module; no inline font family or size values.
 - [ ] THM004 - Spacing/radius values come from the theme scale; no magic pixel paddings.
 
