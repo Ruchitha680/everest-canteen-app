@@ -3,15 +3,38 @@ import type { Role, SignInResult } from '../types';
 export const SIGN_IN_LATENCY_MS = 500;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const USER_EMAIL_SUFFIX = '@everest.engineering';
+const DEFAULT_USER_DOMAIN = '@everest.engineering';
+
+function chefEmail(): string {
+  return (process.env.EXPO_PUBLIC_CHEF_EMAIL ?? '').trim().toLowerCase();
+}
+
+function chefPassword(): string {
+  return process.env.EXPO_PUBLIC_CHEF_PASSWORD ?? '';
+}
+
+function userDomain(): string {
+  return (process.env.EXPO_PUBLIC_USER_DOMAIN ?? DEFAULT_USER_DOMAIN)
+    .trim()
+    .toLowerCase();
+}
 
 export function validateEmail(email: string): boolean {
   return EMAIL_PATTERN.test(email.trim());
 }
 
-export function determineRole(email: string): Role {
-  const normalized = email.trim().toLowerCase();
-  return normalized.endsWith(USER_EMAIL_SUFFIX) ? 'user' : 'chef';
+export function matchesChefCredentials(
+  email: string,
+  password: string,
+): boolean {
+  return (
+    email.trim().toLowerCase() === chefEmail() &&
+    password.trim() === chefPassword()
+  );
+}
+
+export function isUserEmail(email: string): boolean {
+  return email.trim().toLowerCase().endsWith(userDomain());
 }
 
 function delay(ms: number): Promise<void> {
@@ -37,5 +60,14 @@ export async function signIn(
   }
 
   await delay(SIGN_IN_LATENCY_MS);
-  return { ok: true, role: determineRole(trimmedEmail) };
+
+  if (isUserEmail(trimmedEmail)) {
+    return { ok: true, role: 'user' as Role };
+  }
+  if (trimmedEmail.toLowerCase() === chefEmail()) {
+    return matchesChefCredentials(trimmedEmail, password)
+      ? { ok: true, role: 'chef' as Role }
+      : { ok: false, error: 'invalidCredentials' };
+  }
+  return { ok: false, error: 'organizationOnly' };
 }
