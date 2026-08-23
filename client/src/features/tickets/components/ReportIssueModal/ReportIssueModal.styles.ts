@@ -11,6 +11,8 @@ export const createStyles = ({
 }: Theme) =>
   StyleSheet.create({
     sheet: {
+      minHeight: 400,
+      justifyContent: 'space-between',
       gap: spacing.md,
       paddingBottom: spacing.md,
     },
