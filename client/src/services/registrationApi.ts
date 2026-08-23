@@ -1,4 +1,8 @@
-import type { ResendVerificationResult } from './serviceResults';
+import type {
+  RegistrationSessionApiResult,
+  RegistrationStatusCheck,
+  ResendVerificationResult,
+} from './serviceResults';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:3000';
 
@@ -30,5 +34,65 @@ export async function requestResendVerification(
     return { ok: true, tempPassword: body.tempPassword };
   } catch {
     return { ok: false, retryable: true };
+  }
+}
+
+export async function requestRegistrationSession(
+  email: string,
+): Promise<RegistrationSessionApiResult> {
+  const baseUrl = apiBaseUrl();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/v1/auth/registration-session`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      },
+    );
+
+    if (!response.ok) {
+      const unrecoverable = response.status === 404 || response.status === 409;
+      return { ok: false, kind: unrecoverable ? 'unrecoverable' : 'transient' };
+    }
+
+    const body = (await response.json()) as { token?: unknown };
+    if (typeof body.token !== 'string' || body.token === '') {
+      return { ok: false, kind: 'transient' };
+    }
+
+    return { ok: true, token: body.token };
+  } catch {
+    return { ok: false, kind: 'transient' };
+  }
+}
+
+export async function checkRegistrationStatus(
+  email: string,
+): Promise<RegistrationStatusCheck> {
+  const baseUrl = apiBaseUrl();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/v1/auth/registration-status?email=${encodeURIComponent(email)}`,
+    );
+
+    if (!response.ok) {
+      return 'error';
+    }
+
+    const body = (await response.json()) as { status?: unknown };
+    switch (body.status) {
+      case 'registered':
+        return 'verified';
+      case 'unknown':
+      case 'pending':
+        return 'unverified';
+      default:
+        return 'error';
+    }
+  } catch {
+    return 'error';
   }
 }

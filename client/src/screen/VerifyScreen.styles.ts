@@ -76,4 +76,22 @@ export const createStyles = (palette: Palette) =>
       textAlign: 'center',
       marginTop: spacing.s,
     },
+    recheckLink: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      color: palette.danger,
+      textAlign: 'center',
+      marginTop: spacing.m,
+    },
+    completingWrap: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    completingText: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      color: palette.textSecondary,
+      textAlign: 'center',
+    },
   });

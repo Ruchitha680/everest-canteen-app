@@ -6,6 +6,7 @@ import {
   resendVerificationEmail,
 } from '../services/authService';
 import type { SendVerificationResult } from '../services/serviceResults';
+import { rememberPendingRegistrationEmail } from '../features/auth/services/verifiedEmailSource';
 import { useRegistration } from './useRegistration';
 
 jest.mock('../services/registrationApi', () => ({
@@ -16,6 +17,12 @@ jest.mock('../services/authService', () => ({
   createAccountAndSendVerification: jest.fn(),
   resendVerificationEmail: jest.fn(),
 }));
+
+jest.mock('../features/auth/services/verifiedEmailSource', () => ({
+  rememberPendingRegistrationEmail: jest.fn(),
+}));
+
+const mockRememberPendingEmail = jest.mocked(rememberPendingRegistrationEmail);
 
 const mockRequestResend = jest.mocked(requestResendVerification);
 const mockResend = jest.mocked(resendVerificationEmail);
@@ -49,6 +56,7 @@ describe('useRegistration', () => {
     mockRequestResend.mockReset();
     mockResend.mockReset();
     mockSendVerification.mockReset();
+    mockRememberPendingEmail.mockReset();
   });
 
   it('walks idle → sending → sent on the happy path without a status pre-check', async () => {
@@ -76,6 +84,32 @@ describe('useRegistration', () => {
       'alice@everest.engineering',
     );
     expect(mockRequestResend).not.toHaveBeenCalled();
+    expect(mockRememberPendingEmail).toHaveBeenCalledTimes(1);
+    expect(mockRememberPendingEmail).toHaveBeenCalledWith(
+      'alice@everest.engineering',
+    );
+  });
+
+  it('never arms the wait-state when sending fails or stays idle', async () => {
+    await renderHook();
+    act(() => {
+      latest.onEmailChange('fresh@everest.engineering');
+    });
+    mockSendVerification.mockResolvedValue({ kind: 'networkError' });
+
+    await act(async () => {
+      await latest.submit();
+    });
+    expect(latest.submitState).toBe('idle');
+    expect(mockRememberPendingEmail).not.toHaveBeenCalled();
+
+    act(() => {
+      latest.onEmailChange('bad-email');
+    });
+    await act(async () => {
+      await latest.submit();
+    });
+    expect(mockRememberPendingEmail).not.toHaveBeenCalled();
   });
 
   it('allows sending the verification link many times', async () => {
@@ -121,6 +155,9 @@ describe('useRegistration', () => {
     expect(mockResend).toHaveBeenCalledWith(
       'existing@everest.engineering',
       'temp-pass-123',
+    );
+    expect(mockRememberPendingEmail).toHaveBeenCalledWith(
+      'existing@everest.engineering',
     );
 
     await act(async () => {

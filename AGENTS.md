@@ -3,7 +3,7 @@
 Guidance for AI coding agents working in this repository.
 
 <!-- SPECKIT START -->
-- Active feature plan: specs/003-email-registration-verification/plan.md
+- Active feature plan: specs/006-email-link-auto-auth/plan.md
 <!-- SPECKIT END -->
 
 ## Project Conventions

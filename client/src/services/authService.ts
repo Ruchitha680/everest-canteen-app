@@ -1,6 +1,6 @@
 import {
   createUserWithEmailAndPassword,
-  sendEmailVerification,
+  sendSignInLinkToEmail,
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
@@ -20,13 +20,16 @@ function generateUnusablePassword(): string {
     .replace(/=+$/, '');
 }
 
+// The marker survives Firebase's hosted round-trip (empirically verified),
+// giving the app an unambiguous "user returned from the email link" signal.
 function actionCodeSettings() {
+  const base = (
+    process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ??
+    'http://localhost:8081/screen/verify'
+  ).trim();
   return {
-    url: (
-      process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ??
-      'http://localhost:8081/screen/verify'
-    ).trim(),
-    handleCodeInApp: false,
+    url: `${base}${base.includes('?') ? '&' : '?'}src=verify-return`,
+    handleCodeInApp: true,
   };
 }
 
@@ -38,12 +41,12 @@ export async function createAccountAndSendVerification(
     if (authInstance.currentUser) {
       await signOut(authInstance);
     }
-    const credential = await createUserWithEmailAndPassword(
+    await createUserWithEmailAndPassword(
       authInstance,
       email,
       generateUnusablePassword(),
     );
-    await sendEmailVerification(credential.user, actionCodeSettings());
+    await sendSignInLinkToEmail(authInstance, email, actionCodeSettings());
     return { kind: 'sent' };
   } catch (error) {
     const code = (error as { code?: string })?.code;
@@ -68,12 +71,8 @@ export async function resendVerificationEmail(
 ): Promise<SendVerificationResult> {
   const authInstance = getFirebaseAuth();
   try {
-    const credential = await signInWithEmailAndPassword(
-      authInstance,
-      email,
-      tempPassword,
-    );
-    await sendEmailVerification(credential.user, actionCodeSettings());
+    await signInWithEmailAndPassword(authInstance, email, tempPassword);
+    await sendSignInLinkToEmail(authInstance, email, actionCodeSettings());
     return { kind: 'sent' };
   } catch (error) {
     const code = (error as { code?: string })?.code;

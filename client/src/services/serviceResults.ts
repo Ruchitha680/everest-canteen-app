@@ -7,3 +7,9 @@ export type SendVerificationResult =
 
 export type ResendVerificationResult =
   { ok: true; tempPassword: string } | { ok: false; retryable: true };
+
+export type RegistrationSessionApiResult =
+  | { ok: true; token: string }
+  | { ok: false; kind: 'transient' | 'unrecoverable' };
+
+export type RegistrationStatusCheck = 'unverified' | 'verified' | 'error';

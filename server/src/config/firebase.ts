@@ -6,26 +6,33 @@ interface ServiceAccountJson {
   private_key?: string;
 }
 
-function serviceAccountCredential() {
+function serviceAccountCredential():
+  { credential: ReturnType<typeof cert>; projectId?: string } | undefined {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT?.trim();
   if (!raw) {
     return undefined;
   }
   const parsed = JSON.parse(raw) as ServiceAccountJson;
-  return cert({
+  return {
+    credential: cert({
+      projectId: parsed.project_id,
+      clientEmail: parsed.client_email,
+      privateKey: parsed.private_key?.replace(/\\n/g, '\n'),
+    }),
     projectId: parsed.project_id,
-    clientEmail: parsed.client_email,
-    privateKey: parsed.private_key?.replace(/\\n/g, '\n'),
-  });
+  };
 }
 
 export function ensureFirebaseAdminApp(): void {
   if (getApps().length > 0) {
     return;
   }
-  const credential = serviceAccountCredential();
-  if (credential) {
-    initializeApp({ credential });
+  const account = serviceAccountCredential();
+  if (account) {
+    initializeApp({
+      credential: account.credential,
+      ...(account.projectId ? { projectId: account.projectId } : {}),
+    });
     return;
   }
   const projectId =

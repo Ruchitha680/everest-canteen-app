@@ -17,7 +17,10 @@ export type ApiErrorCode =
   | 'INVALID_EMAIL'
   | 'INVALID_DOMAIN'
   | 'VALIDATION'
-  | 'CONFLICT';
+  | 'CONFLICT'
+  | 'USER_NOT_FOUND'
+  | 'EMAIL_NOT_VERIFIED'
+  | 'ALREADY_COMPLETED';
 
 export interface ApiErrorResponse {
   error: {

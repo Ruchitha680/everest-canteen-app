@@ -15,6 +15,11 @@ import type {
   ProfileCompletionPayload,
   VerifiedEmailSource,
 } from '../../types';
+import {
+  clearVerifiedEmail,
+  sessionVerifiedEmailSource,
+  setVerifiedEmail,
+} from '../../services/verifiedEmailSource';
 import { createStyles } from './CompleteProfileScreen.styles';
 import { CompleteProfileScreen } from './CompleteProfileScreen';
 
@@ -192,7 +197,7 @@ describe('CompleteProfileScreen', () => {
     } satisfies ProfileCompletionPayload);
   });
 
-  it('shows the loading state and navigates Home after success', async () => {
+  it('shows the loading state and navigates to Sign In after success', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -213,7 +218,7 @@ describe('CompleteProfileScreen', () => {
       await submission;
     });
 
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in');
   });
 
   it('shows inline messages under the offending fields and never completes when invalid', async () => {
@@ -267,6 +272,93 @@ describe('CompleteProfileScreen', () => {
       findSubmitButton(root).props.onPress();
     });
     expect(complete).toHaveBeenCalledTimes(2);
+  });
+
+  describe('verified-email session flow', () => {
+    beforeEach(() => {
+      clearVerifiedEmail();
+    });
+
+    afterEach(() => {
+      clearVerifiedEmail();
+    });
+
+    async function renderSessionScreen(
+      options: { complete?: ReturnType<typeof createCompleteMock> } = {},
+    ) {
+      let tree!: renderer.ReactTestRenderer;
+      await act(async () => {
+        tree = renderer.create(
+          <ThemeProvider colorScheme={null}>
+            <CompleteProfileScreen
+              {...(options.complete ? { complete: options.complete } : {})}
+            />
+          </ThemeProvider>,
+        );
+      });
+      return tree.root;
+    }
+
+    it('defaults to the session-backed source and shows its pre-filled email', async () => {
+      setVerifiedEmail('session.user@everest.engineering');
+
+      const root = await renderSessionScreen();
+
+      const emailInput = root
+        .findAllByType(TextInput)
+        .find((node) =>
+          String(node.props.value ?? '').includes(
+            'session.user@everest.engineering',
+          ),
+        );
+      expect(emailInput).toBeTruthy();
+    });
+
+    it('clears the session handoff after successful completion and routes to Sign In', async () => {
+      setVerifiedEmail('aayush@example.com');
+      const complete = createCompleteMock();
+      const root = await renderSessionScreen({ complete });
+      await fillValidForm(root);
+
+      await act(async () => {
+        findSubmitButton(root).props.onPress();
+      });
+
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in');
+      await expect(
+        sessionVerifiedEmailSource.getVerifiedEmail(),
+      ).resolves.toBeNull();
+    });
+
+    it('blocks completion and returns to Verify when the handoff is missing', async () => {
+      const complete = createCompleteMock();
+      const root = await renderSessionScreen({ complete });
+      await fillValidForm(root);
+
+      await act(async () => {
+        findSubmitButton(root).props.onPress();
+      });
+
+      const texts = root.findAllByType(Text).map((node) => node.props.children);
+      expect(texts).toContain(registration.verifiedEmailUnavailable);
+      expect(complete).not.toHaveBeenCalled();
+      expect(mockReplace).toHaveBeenCalledWith('/screen/verify');
+    });
+
+    it('fires exactly one completion request despite rapid double-taps', async () => {
+      setVerifiedEmail('aayush@example.com');
+      const complete = createCompleteMock();
+      const root = await renderSessionScreen({ complete });
+      await fillValidForm(root);
+
+      await act(async () => {
+        void findSubmitButton(root).props.onPress();
+        void findSubmitButton(root).props.onPress();
+      });
+
+      expect(complete).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('US5 - responsive, themes, and accessibility', () => {

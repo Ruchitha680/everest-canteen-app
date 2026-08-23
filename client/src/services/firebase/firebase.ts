@@ -42,7 +42,9 @@ export function getFirebaseAuth(): Auth {
 
 export function getFirebaseFirestore(): Firestore {
   if (!cachedDb) {
-    cachedDb = getFirestore(ensureApp());
+    const databaseId =
+      process.env.EXPO_PUBLIC_FIRESTORE_DATABASE_ID ?? 'canteen';
+    cachedDb = getFirestore(ensureApp(), databaseId);
   }
   return cachedDb;
 }
