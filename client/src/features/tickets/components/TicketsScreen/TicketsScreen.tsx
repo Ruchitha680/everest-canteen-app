@@ -25,11 +25,6 @@ interface TicketsScreenProps {
   isCompact: boolean;
 }
 
-/**
- * Tickets shell for both roles (spec 007): shared header/nav/tabs, one
- * collection filtered by category. Users get the report "+" fab; chefs
- * resolve on the cards themselves.
- */
 export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
   const styles = createStyles(theme, { compact: isCompact });
@@ -99,19 +94,17 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           </View>
         )}
       </ScrollView>
-      {!isChef ? (
-        <Pressable
-          testID="fab-report-ticket"
-          accessibilityRole="button"
-          accessibilityLabel={strings.tickets.reportTitle}
-          style={styles.fab}
-          onPress={() => {
-            setIsReportModalVisible(true);
-          }}
-        >
-          <Text style={styles.fabIcon}>+</Text>
-        </Pressable>
-      ) : null}
+      <Pressable
+        testID="fab-report-ticket"
+        accessibilityRole="button"
+        accessibilityLabel={strings.tickets.reportTitle}
+        style={styles.fab}
+        onPress={() => {
+          setIsReportModalVisible(true);
+        }}
+      >
+        <Text style={styles.fabIcon}>+</Text>
+      </Pressable>
       {isCompact ? (
         <BottomTabBar activeTab="tickets" onSelect={handleTabSelect} />
       ) : null}
