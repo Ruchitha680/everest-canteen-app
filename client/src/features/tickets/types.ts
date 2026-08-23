@@ -31,7 +31,7 @@ export interface TicketDraft {
 
 export const TICKET_CATEGORIES: TicketCategory[] = [
   { id: 'electrician', label: 'Electrician', emoji: '💡' },
-  { id: 'plumber', label: 'Plumber', emoji: '🚰' },
+  { id: 'plumber', label: 'Plumber', emoji: '🪠' },
   { id: 'cleaner', label: 'Cleaner', emoji: '🧹' },
   { id: 'other', label: 'Other', emoji: '🛠️' },
 ];
