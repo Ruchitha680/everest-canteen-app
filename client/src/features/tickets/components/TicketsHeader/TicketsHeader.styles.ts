@@ -29,13 +29,13 @@ export const createStyles = (
       gap: 6,
     },
     greeting: {
-      fontFamily: fonts.bold,
+      fontFamily: fonts.slab,
       fontSize: compact ? typography.size.lg : 32,
       lineHeight: compact ? 30 : 36,
       color: colors.heading,
     },
     subtitle: {
-      fontFamily: typography.family.medium,
+      fontFamily: fonts.nunitoMedium,
       fontSize: compact ? typography.size.sm : 18,
       color: colors.muted,
     },
@@ -56,12 +56,12 @@ export const createStyles = (
       backgroundColor: colors.accentSoft,
     },
     navLabel: {
-      fontFamily: typography.family.medium,
+      fontFamily: fonts.nunitoSemibold,
       fontSize: 18,
       color: colors.inactiveTab,
     },
     navLabelActive: {
-      fontFamily: fonts.bold,
+      fontFamily: fonts.nunitoBold,
       color: colors.accent,
     },
     avatar: {
@@ -73,7 +73,7 @@ export const createStyles = (
       justifyContent: 'center',
     },
     avatarInitial: {
-      fontFamily: fonts.bold,
+      fontFamily: fonts.nunitoBold,
       fontSize: 20,
       color: colors.textOnAccent,
     },
