@@ -11,113 +11,145 @@ const validPayload = {
   password: 'MySecure#Pass1',
 };
 
-const mockLink = jest.fn();
-const mockCredential = jest.fn();
-const mockSetDoc = jest.fn();
-const mockDoc = jest.fn();
+const mockSignInWithLink = jest.fn();
+const mockUpdatePassword = jest.fn();
+const mockGetIdToken = jest.fn();
+const mockSaveUserProfile = jest.fn();
+const mockConsumePendingAuthLink = jest.fn();
 
 jest.mock('firebase/auth', () => ({
-  EmailAuthProvider: {
-    credential: (...args: unknown[]) => mockCredential(...args),
-  },
-  linkWithCredential: (...args: unknown[]) => mockLink(...args),
+  signInWithEmailLink: (...args: unknown[]) => mockSignInWithLink(...args),
+  updatePassword: (...args: unknown[]) => mockUpdatePassword(...args),
 }));
 
-jest.mock('firebase/firestore', () => ({
-  doc: (...args: unknown[]) => mockDoc(...args),
-  setDoc: (...args: unknown[]) => mockSetDoc(...args),
-  serverTimestamp: () => 'SERVER_TIMESTAMP',
+jest.mock('../../../services/registrationApi', () => ({
+  saveUserProfile: (...args: unknown[]) => mockSaveUserProfile(...args),
 }));
-
-const mockAuthState: {
-  currentUser: { uid: string; email: string } | null;
-} = {
-  currentUser: {
-    uid: 'uid-123',
-    email: 'alex@example.com',
-  },
-};
 
 jest.mock('../../../services/firebase/firebase', () => ({
   getFirebaseAuth: () => mockAuthState,
-  getFirebaseFirestore: () => ({ db: true }),
   getAuthenticatedEmail: () => mockAuthState.currentUser?.email ?? null,
 }));
+
+jest.mock('./verifiedEmailSource', () => ({
+  consumePendingAuthLink: () => mockConsumePendingAuthLink(),
+}));
+
+const mockAuthState: {
+  currentUser: {
+    uid: string;
+    email: string;
+    getIdToken: () => Promise<string>;
+  } | null;
+} = {
+  currentUser: null,
+};
 
 function firebaseError(code: string): object {
   return { code };
 }
 
+function authenticatedUser(): void {
+  mockAuthState.currentUser = {
+    uid: 'uid-123',
+    email: 'alex@example.com',
+    getIdToken: mockGetIdToken,
+  };
+}
+
 describe('completeAccount', () => {
   beforeEach(() => {
-    mockLink.mockReset().mockResolvedValue(undefined);
-    mockCredential.mockReset().mockImplementation((email, password) => ({
-      email,
-      password,
-    }));
-    mockSetDoc.mockReset().mockResolvedValue(undefined);
-    mockDoc.mockReset();
-    mockAuthState.currentUser = {
-      uid: 'uid-123',
-      email: 'alex@example.com',
-    };
+    mockSignInWithLink.mockReset().mockImplementation(async () => {
+      mockAuthState.currentUser = {
+        uid: 'uid-new',
+        email: 'alex@example.com',
+        getIdToken: mockGetIdToken,
+      };
+      return { user: mockAuthState.currentUser };
+    });
+    mockUpdatePassword.mockReset().mockResolvedValue(undefined);
+    mockGetIdToken.mockReset().mockResolvedValue('id-token-1');
+    mockSaveUserProfile.mockReset().mockResolvedValue({
+      ok: true,
+      retryable: false,
+    });
+    mockConsumePendingAuthLink.mockReset();
+    mockConsumePendingAuthLink.mockReturnValue(null);
+    mockAuthState.currentUser = null;
   });
 
-  it('links the password with a credential built from the normalized email', async () => {
+  it('creates the account from the stashed link, then sets the password and profile', async () => {
+    const linkUrl = 'http://localhost:8082/screen/verify?mode=signIn&oobCode=x';
+    mockConsumePendingAuthLink.mockReturnValue(linkUrl);
+
     await completeAccount(validPayload);
 
-    expect(mockCredential).toHaveBeenCalledWith(
+    expect(mockConsumePendingAuthLink).toHaveBeenCalledTimes(1);
+    expect(mockSignInWithLink).toHaveBeenCalledWith(
+      expect.anything(),
       'alex@example.com',
+      linkUrl,
+    );
+    expect(mockUpdatePassword).toHaveBeenCalledWith(
+      expect.objectContaining({ uid: 'uid-new' }),
       'MySecure#Pass1',
     );
-    expect(mockLink).toHaveBeenCalledWith(
-      mockAuthState.currentUser,
-      expect.objectContaining({ email: 'alex@example.com' }),
-    );
-  });
-
-  it('writes the profile document keyed by uid after linking succeeds', async () => {
-    await completeAccount(validPayload);
-
-    expect(mockDoc).toHaveBeenCalledWith({ db: true }, 'users', 'uid-123');
-    expect(mockSetDoc).toHaveBeenCalledTimes(1);
-    const document = mockSetDoc.mock.calls[0]![1];
-    expect(document).toEqual({
-      uid: 'uid-123',
+    expect(mockGetIdToken).toHaveBeenCalledTimes(1);
+    expect(mockSaveUserProfile).toHaveBeenCalledWith({
+      idToken: 'id-token-1',
       fullName: 'Alex Johnson',
-      email: 'alex@example.com',
-      phoneNumber: '+19841000000',
-      createdAt: 'SERVER_TIMESTAMP',
-      updatedAt: 'SERVER_TIMESTAMP',
-      profileComplete: true,
-      role: 'user',
-      status: 'active',
+      phoneNumber: '9841000000',
     });
   });
 
-  it('refuses to touch Firebase without an authenticated user', async () => {
-    const originalUser = mockAuthState.currentUser;
-    mockAuthState.currentUser = null;
+  it('reuses an existing matching session when no link was stashed', async () => {
+    authenticatedUser();
 
+    await completeAccount(validPayload);
+
+    expect(mockSignInWithLink).not.toHaveBeenCalled();
+    expect(mockUpdatePassword).toHaveBeenCalledWith(
+      mockAuthState.currentUser,
+      'MySecure#Pass1',
+    );
+    expect(mockSaveUserProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('prefers a fresh link sign-in over a stale matching session', async () => {
+    authenticatedUser();
+    const linkUrl =
+      'http://localhost:8082/screen/verify?mode=signIn&oobCode=fresh';
+    mockConsumePendingAuthLink.mockReturnValue(linkUrl);
+
+    await completeAccount(validPayload);
+
+    expect(mockSignInWithLink).toHaveBeenCalledWith(
+      expect.anything(),
+      'alex@example.com',
+      linkUrl,
+    );
+    expect(mockUpdatePassword).toHaveBeenCalledTimes(1);
+    expect(mockSaveUserProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses to touch Firebase when no session and no stashed link exist', async () => {
     await expect(completeAccount(validPayload)).rejects.toThrow(
       registration.sessionExpired,
     );
-    expect(mockLink).not.toHaveBeenCalled();
-    expect(mockSetDoc).not.toHaveBeenCalled();
-
-    mockAuthState.currentUser = originalUser;
+    expect(mockSignInWithLink).not.toHaveBeenCalled();
+    expect(mockUpdatePassword).not.toHaveBeenCalled();
+    expect(mockSaveUserProfile).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['auth/weak-password', registration.weakPassword],
-    ['auth/provider-already-linked', registration.passwordAlreadySet],
-    ['auth/credential-already-in-use', registration.passwordAlreadySet],
-    ['auth/requires-recent-login', registration.sessionExpired],
-    ['auth/network-request-failed', registration.genericError],
+    ['auth/invalid-action-code'],
+    ['auth/requires-recent-login'],
+    ['auth/user-mismatch'],
   ])(
-    'maps %s to the verbatim inline message',
-    async (code, expectedMessage) => {
-      mockLink.mockRejectedValue(firebaseError(code));
+    'maps a failed deferred sign-in (%s) to the session message',
+    async (code) => {
+      mockConsumePendingAuthLink.mockReturnValue('http://link');
+      mockSignInWithLink.mockRejectedValue(firebaseError(code));
 
       const error = await completeAccount(validPayload).catch(
         (caught: unknown) => caught,
@@ -125,13 +157,33 @@ describe('completeAccount', () => {
 
       expect(error).toBeInstanceOf(ProfileCompletionError);
       expect((error as ProfileCompletionError).kind).toBe('link');
-      expect((error as ProfileCompletionError).message).toBe(expectedMessage);
-      expect(mockSetDoc).not.toHaveBeenCalled();
+      expect((error as ProfileCompletionError).message).toBe(
+        registration.sessionExpired,
+      );
+      expect(mockUpdatePassword).not.toHaveBeenCalled();
+      expect(mockSaveUserProfile).not.toHaveBeenCalled();
     },
   );
 
-  it('asks the user to retry saving when the Firestore write fails after linking', async () => {
-    mockSetDoc.mockRejectedValue(new Error('firestore/unavailable'));
+  it('maps weak-password failures from the password step verbatim', async () => {
+    mockConsumePendingAuthLink.mockReturnValue('http://link');
+    mockUpdatePassword.mockRejectedValue(firebaseError('auth/weak-password'));
+
+    const error = await completeAccount(validPayload).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(ProfileCompletionError);
+    expect((error as ProfileCompletionError).kind).toBe('link');
+    expect((error as ProfileCompletionError).message).toBe(
+      registration.weakPassword,
+    );
+    expect(mockSaveUserProfile).not.toHaveBeenCalled();
+  });
+
+  it('asks the user to retry saving when the Firestore write fails after provisioning', async () => {
+    mockConsumePendingAuthLink.mockReturnValue('http://link');
+    mockSaveUserProfile.mockResolvedValue({ ok: false, retryable: true });
 
     const error = await completeAccount(validPayload).catch(
       (caught: unknown) => caught,
@@ -142,6 +194,6 @@ describe('completeAccount', () => {
     expect((error as ProfileCompletionError).message).toBe(
       registration.profileSaveFailed,
     );
-    expect(mockLink).toHaveBeenCalledTimes(1);
+    expect(mockUpdatePassword).toHaveBeenCalledTimes(1);
   });
 });

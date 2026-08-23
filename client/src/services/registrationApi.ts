@@ -96,3 +96,31 @@ export async function checkRegistrationStatus(
     return 'error';
   }
 }
+
+export async function saveUserProfile(input: {
+  idToken: string;
+  fullName: string;
+  phoneNumber: string;
+}): Promise<{ ok: boolean; retryable: boolean }> {
+  const baseUrl = apiBaseUrl();
+
+  try {
+    const response = await fetch(`${baseUrl}/api/v1/users/profile`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        idToken: input.idToken,
+        fullName: input.fullName,
+        phoneNumber: input.phoneNumber,
+      }),
+    });
+
+    if (response.ok) {
+      return { ok: true, retryable: false };
+    }
+
+    return { ok: false, retryable: response.status >= 500 };
+  } catch {
+    return { ok: false, retryable: true };
+  }
+}
