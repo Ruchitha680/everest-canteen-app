@@ -7,25 +7,12 @@ export const createStyles = ({
   spacing,
   typography,
   fonts,
-  shadow,
 }: Theme) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.4)',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: spacing.xl,
-    },
-    dialog: {
-      width: '100%',
-      maxWidth: 360,
-      backgroundColor: colors.card,
-      borderRadius: radius.card,
-      padding: spacing.xl,
+    content: {
       alignItems: 'center',
       gap: spacing.sm,
-      ...shadow,
+      paddingBottom: spacing.md,
     },
     iconCircle: {
       width: spacing.xxl + spacing.lg,
