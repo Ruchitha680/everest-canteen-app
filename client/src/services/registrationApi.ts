@@ -3,11 +3,14 @@ import type {
   RegistrationStatusCheck,
   ResendVerificationResult,
 } from './serviceResults';
+import { readEnvString } from '../utils/env';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:3000';
 
 export function apiBaseUrl(): string {
-  return (process.env.EXPO_PUBLIC_API_BASE_URL ?? DEFAULT_API_BASE_URL).trim();
+  return (
+    readEnvString('EXPO_PUBLIC_API_BASE_URL') ?? DEFAULT_API_BASE_URL
+  ).trim();
 }
 
 export async function requestResendVerification(
