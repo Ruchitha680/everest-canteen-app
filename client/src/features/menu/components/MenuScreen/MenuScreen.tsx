@@ -203,17 +203,15 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
           setFormItem(null);
         }}
       />
-      {pendingDeleteId !== null ? (
-        <ConfirmDialog
-          visible
-          onCancel={() => {
-            setPendingDeleteId(null);
-          }}
-          onConfirm={confirmDelete}
-          title={strings.menu.deleteConfirmTitle}
-          body={strings.menu.deleteConfirmBody}
-        />
-      ) : null}
+      <ConfirmDialog
+        visible={pendingDeleteId !== null}
+        onCancel={() => {
+          setPendingDeleteId(null);
+        }}
+        onConfirm={confirmDelete}
+        title={strings.menu.deleteConfirmTitle}
+        body={strings.menu.deleteConfirmBody}
+      />
     </View>
   );
 }
