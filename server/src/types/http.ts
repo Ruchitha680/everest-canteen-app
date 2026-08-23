@@ -12,7 +12,12 @@ export interface RegistrationStatusResponse {
 }
 
 export type ApiErrorCode =
-  'NOT_FOUND' | 'INTERNAL' | 'INVALID_EMAIL' | 'INVALID_DOMAIN';
+  | 'NOT_FOUND'
+  | 'INTERNAL'
+  | 'INVALID_EMAIL'
+  | 'INVALID_DOMAIN'
+  | 'VALIDATION'
+  | 'CONFLICT';
 
 export interface ApiErrorResponse {
   error: {

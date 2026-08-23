@@ -5,6 +5,10 @@ export function ok<T>(res: Response, payload: T): void {
   res.status(200).json(payload);
 }
 
+export function created<T>(res: Response, payload: T): void {
+  res.status(201).json(payload);
+}
+
 export function failure(
   res: Response,
   statusCode: number,
