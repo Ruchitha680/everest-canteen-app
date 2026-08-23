@@ -6,6 +6,10 @@ export const dimensions = {
   contentPaddingX: 24,
   menuCardMaxWidth: 900,
   mobileMaxWidth: 900,
+  pagePaddingX: 65,
+  ticketHeaderHeight: 110,
+  ticketAvatarSize: 56,
+  ticketTabHeight: 56,
 } as const;
 
 export type DimensionToken = keyof typeof dimensions;
