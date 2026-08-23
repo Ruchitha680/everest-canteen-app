@@ -62,8 +62,8 @@ export const createStyles = (
       elevation: 5,
     },
     fabIcon: {
-      fontSize: 36,
-      lineHeight: 42,
+      fontSize: 28,
+      lineHeight: 32,
       color: colors.textOnAccent,
       fontWeight: '600',
     },
