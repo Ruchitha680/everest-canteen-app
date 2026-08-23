@@ -96,6 +96,7 @@ export function LoginScreen() {
               {strings.auth.welcomeSubtitle}
             </Text>
             <AuthField
+              testID="login-email-input"
               label={strings.auth.emailLabel}
               placeholder={strings.auth.emailPlaceholder}
               value={email}
@@ -107,6 +108,7 @@ export function LoginScreen() {
               error={fieldErrors.email}
             />
             <AuthField
+              testID="login-password-input"
               label={strings.auth.passwordLabel}
               placeholder={strings.auth.passwordPlaceholder}
               value={password}

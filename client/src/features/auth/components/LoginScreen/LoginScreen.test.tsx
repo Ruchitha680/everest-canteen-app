@@ -119,6 +119,7 @@ describe('LoginScreen', () => {
     const inputs = textInputs(tree.root);
 
     expect(inputs.length).toBe(2);
+    expect(inputs[0]!.props.testID).toBe('login-email-input');
     expect(inputs[0]!.props.keyboardType).toBe('email-address');
     expect(inputs[0]!.props.placeholder).toBe(strings.auth.emailPlaceholder);
   });
@@ -128,6 +129,7 @@ describe('LoginScreen', () => {
     const inputs = textInputs(tree.root);
 
     expect(inputs[1]!.props.secureTextEntry).toBe(true);
+    expect(inputs[1]!.props.testID).toBe('login-password-input');
     expect(inputs[1]!.props.placeholder).toBe(strings.auth.passwordPlaceholder);
     expect(
       tree.root.findByProps({ children: strings.auth.signIn }),
