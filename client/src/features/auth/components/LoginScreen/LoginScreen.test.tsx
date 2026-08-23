@@ -77,14 +77,31 @@ describe('LoginScreen', () => {
     mockSignIn.mockReset();
   });
 
-  it('renders the white bold app name on the brand header', async () => {
+  it('renders the white wordmark on the brand header', async () => {
     const tree = await renderLoginScreen();
 
     const appName = tree.root.findByProps({ children: strings.auth.appName });
     const style = StyleSheet.flatten(appName.props.style);
 
     expect(style.color).toBe(theme.palette.white);
-    expect(style.fontFamily).toBe(theme.fonts.extrabold);
+    expect(style.fontFamily).toBe(theme.fonts.semibold);
+    expect(style.fontSize).toBe(30);
+  });
+
+  it('renders the emoji badge logo like the verify screen header', async () => {
+    const tree = await renderLoginScreen();
+
+    const header = tree.root.findByProps({ testID: 'login-header' });
+    const headerStyle = StyleSheet.flatten(header.props.style);
+    expect(headerStyle.backgroundColor).toBe('#ECA508');
+    expect(headerStyle.paddingTop).toBe(theme.spacing.l * 2 + theme.spacing.m);
+    expect(headerStyle.paddingBottom).toBe(50);
+
+    const badge = tree.root.findByProps({ children: '🍽️' }).parent!;
+    const badgeStyle = StyleSheet.flatten(badge.props.style);
+    expect(badgeStyle.width).toBe(64);
+    expect(badgeStyle.height).toBe(64);
+    expect(badgeStyle.borderRadius).toBe(12);
   });
 
   it('renders the centralized welcome copy', async () => {
@@ -102,6 +119,7 @@ describe('LoginScreen', () => {
     const inputs = textInputs(tree.root);
 
     expect(inputs.length).toBe(2);
+    expect(inputs[0]!.props.testID).toBe('login-email-input');
     expect(inputs[0]!.props.keyboardType).toBe('email-address');
     expect(inputs[0]!.props.placeholder).toBe(strings.auth.emailPlaceholder);
   });
@@ -111,6 +129,8 @@ describe('LoginScreen', () => {
     const inputs = textInputs(tree.root);
 
     expect(inputs[1]!.props.secureTextEntry).toBe(true);
+    expect(inputs[1]!.props.testID).toBe('login-password-input');
+    expect(inputs[1]!.props.placeholder).toBe(strings.auth.passwordPlaceholder);
     expect(
       tree.root.findByProps({ children: strings.auth.signIn }),
     ).toBeDefined();
@@ -332,17 +352,10 @@ describe('LoginScreen theming & responsiveness', () => {
     const screenStyle = StyleSheet.flatten(views[0]!.props.style);
     expect(screenStyle.backgroundColor).toBe(dark.colors.surface);
 
-    let node: renderer.ReactTestInstance | null = tree.root.findByProps({
-      children: strings.auth.appName,
-    });
-    while (
-      node &&
-      StyleSheet.flatten(node.props.style)?.backgroundColor !==
-        dark.colors.accent
-    ) {
-      node = node.parent;
-    }
-    expect(node).toBeTruthy();
+    const header = tree.root.findByProps({ testID: 'login-header' });
+    expect(StyleSheet.flatten(header.props.style).backgroundColor).toBe(
+      '#ECA508',
+    );
 
     const submit = tree.root.findByProps({ testID: 'login-submit' });
     const submitStyle = StyleSheet.flatten(
@@ -358,24 +371,30 @@ describe('LoginScreen theming & responsiveness', () => {
     );
   });
 
-  it('compacts the title on narrow viewports', async () => {
+  it('keeps the wordmark at a fixed 30px on narrow viewports', async () => {
     mockDimensions.mockReturnValue({ width: 480, height: 844 });
     const tree = await renderLoginScreen();
 
     const appName = tree.root.findByProps({
       children: strings.auth.appName,
     });
-    expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(26);
+    expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(30);
   });
 
-  it('gives the header 24.8% and the content area the remaining 75.2% of the viewport height', async () => {
+  it('styles the header with the verify-screen yellow and paddings instead of a fixed height', async () => {
     const wide = await renderLoginScreen();
     mockDimensions.mockReturnValue({ width: 480, height: 844 });
     const narrow = await renderLoginScreen();
 
     for (const tree of [wide, narrow]) {
       const header = tree.root.findByProps({ testID: 'login-header' });
-      expect(StyleSheet.flatten(header.props.style).height).toBe('24.8%');
+      const headerStyle = StyleSheet.flatten(header.props.style);
+      expect(headerStyle.backgroundColor).toBe('#ECA508');
+      expect(headerStyle.height).toBeUndefined();
+      expect(headerStyle.paddingTop).toBe(
+        theme.spacing.l * 2 + theme.spacing.m,
+      );
+      expect(headerStyle.paddingBottom).toBe(50);
       expect(
         StyleSheet.flatten(tree.root.findAllByType(View)[0]!.props.style).flex,
       ).toBe(1);

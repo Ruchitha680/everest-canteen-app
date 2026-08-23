@@ -76,6 +76,9 @@ export function LoginScreen() {
     <View style={styles.screen}>
       <StatusBar style="light" />
       <View style={styles.header} testID="login-header">
+        <View style={styles.brandBadge}>
+          <Text style={styles.brandIcon}>🍽️</Text>
+        </View>
         <Text style={styles.appName}>{strings.auth.appName}</Text>
       </View>
       <KeyboardAvoidingView
@@ -93,6 +96,7 @@ export function LoginScreen() {
               {strings.auth.welcomeSubtitle}
             </Text>
             <AuthField
+              testID="login-email-input"
               label={strings.auth.emailLabel}
               placeholder={strings.auth.emailPlaceholder}
               value={email}
@@ -104,7 +108,9 @@ export function LoginScreen() {
               error={fieldErrors.email}
             />
             <AuthField
+              testID="login-password-input"
               label={strings.auth.passwordLabel}
+              placeholder={strings.auth.passwordPlaceholder}
               value={password}
               onChangeText={(text) => {
                 setPassword(text);

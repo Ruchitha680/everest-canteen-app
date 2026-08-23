@@ -16,6 +16,9 @@ export interface Palette {
 
 export const palette = {
   brandYellow: '#E3A73B',
+  brandHeader: '#ECA508',
+  badgeTintLight: '#eec97a',
+  introMutedLight: '#A5A5A5',
   accentSoft: '#F9EFDF',
   white: '#FFFFFF',
   grayBackground: '#F7F7F7',
@@ -76,6 +79,11 @@ export const lightColors = {
   textOnAccent: palette.textOnAccentInk,
   onSplash: palette.textOnAccentInk,
 
+  brandHeader: palette.brandHeader,
+  badgeTint: palette.badgeTintLight,
+  introTitle: palette.textGray,
+  introMuted: palette.introMutedLight,
+
   heading: palette.headingGray,
   text: palette.textGray,
   textSecondary: palette.textSecondaryGray,
@@ -127,6 +135,11 @@ export const darkColors = {
   accentSoft: palette.darkAccentSoft,
   textOnAccent: palette.white,
   onSplash: palette.white,
+
+  brandHeader: palette.brandHeader,
+  badgeTint: palette.focusTintDark,
+  introTitle: palette.darkHeading,
+  introMuted: palette.darkTextSecondary,
 
   heading: palette.darkHeading,
   text: palette.darkText,

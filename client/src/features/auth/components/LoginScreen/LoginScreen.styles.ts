@@ -1,34 +1,55 @@
 import { StyleSheet } from 'react-native';
-import { darkColors } from '../../../../theme/colors';
 import type { Theme } from '../../../../theme/theme';
 
 export const MOBILE_MAX_WIDTH = 900;
-export const HEADER_HEIGHT_PERCENT = '24.8%';
 export const FORM_MAX_WIDTH = 580;
 
 const INTRO_TOP_PADDING = 48;
 const INTRO_TITLE_FONT = 'Georgia';
 const INTRO_SUBTITLE_GAP = 11;
+const HEADER_BOTTOM_PADDING = 50;
+const BADGE_SIZE = 64;
+const BADGE_RADIUS = 12;
+const WORDMARK_SIZE = 30;
+const INTRO_TITLE_SIZE_COMPACT = 26;
+const INTRO_TITLE_SIZE_WIDE = 34;
+const INTRO_TITLE_LINE_HEIGHT_COMPACT = 31;
+const INTRO_TITLE_LINE_HEIGHT_WIDE = 41;
+const INTRO_SUBTITLE_SIZE = 19;
+const INTRO_SUBTITLE_LINE_HEIGHT = 24;
+const SUBMIT_HEIGHT = 64;
+const SUBMIT_LABEL_SIZE = 18;
 
 export const createStyles = (
-  { colors, fonts, palette, radius, spacing }: Theme,
+  { colors, fonts, palette, radius, spacing, typography }: Theme,
   isCompact: boolean,
-) => {
-  const isDark = colors === darkColors;
-  return StyleSheet.create({
+) =>
+  StyleSheet.create({
     screen: {
       flex: 1,
       backgroundColor: colors.surface,
     },
     header: {
-      height: HEADER_HEIGHT_PERCENT,
-      backgroundColor: colors.accent,
+      backgroundColor: colors.brandHeader,
+      alignItems: 'center',
+      paddingTop: spacing.l * 2 + spacing.m,
+      paddingBottom: HEADER_BOTTOM_PADDING,
+      gap: spacing.m,
+    },
+    brandBadge: {
+      width: BADGE_SIZE,
+      height: BADGE_SIZE,
+      borderRadius: BADGE_RADIUS,
+      backgroundColor: colors.badgeTint,
       alignItems: 'center',
       justifyContent: 'center',
     },
+    brandIcon: {
+      fontSize: typography.size.xxl,
+    },
     appName: {
-      fontFamily: fonts.extrabold,
-      fontSize: isCompact ? 26 : 34,
+      fontFamily: fonts.semibold,
+      fontSize: WORDMARK_SIZE,
       color: palette.white,
     },
     scroll: {
@@ -47,22 +68,24 @@ export const createStyles = (
     welcomeTitle: {
       fontFamily: INTRO_TITLE_FONT,
       fontWeight: '700',
-      fontSize: isCompact ? 26 : 34,
-      lineHeight: isCompact ? 31 : 41,
-      color: isDark ? colors.heading : '#4A4A4A',
+      fontSize: isCompact ? INTRO_TITLE_SIZE_COMPACT : INTRO_TITLE_SIZE_WIDE,
+      lineHeight: isCompact
+        ? INTRO_TITLE_LINE_HEIGHT_COMPACT
+        : INTRO_TITLE_LINE_HEIGHT_WIDE,
+      color: colors.introTitle,
       textAlign: 'left',
     },
     welcomeSubtitle: {
       fontFamily: fonts.regular,
-      fontSize: 19,
-      lineHeight: 24,
-      color: isDark ? colors.textSecondary : '#A5A5A5',
+      fontSize: INTRO_SUBTITLE_SIZE,
+      lineHeight: INTRO_SUBTITLE_LINE_HEIGHT,
+      color: colors.introMuted,
       textAlign: 'left',
       marginTop: INTRO_SUBTITLE_GAP,
       marginBottom: spacing.xxl,
     },
     submit: {
-      height: 64,
+      height: SUBMIT_HEIGHT,
       borderRadius: radius.field,
       backgroundColor: colors.accent,
       alignItems: 'center',
@@ -76,7 +99,7 @@ export const createStyles = (
     },
     submitLabel: {
       fontFamily: fonts.semibold,
-      fontSize: 18,
+      fontSize: SUBMIT_LABEL_SIZE,
       color: palette.white,
     },
     registerRow: {
@@ -88,13 +111,12 @@ export const createStyles = (
     },
     registerPrompt: {
       fontFamily: fonts.regular,
-      fontSize: 16,
-      color: isDark ? colors.textSecondary : '#A5A5A5',
+      fontSize: typography.size.md,
+      color: colors.introMuted,
     },
     registerAction: {
       fontFamily: fonts.semibold,
-      fontSize: 16,
+      fontSize: typography.size.md,
       color: colors.accent,
     },
   });
-};
