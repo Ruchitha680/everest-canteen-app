@@ -13,3 +13,28 @@ export type SignInResult =
 export function isRole(value: unknown): value is Role {
   return value === 'user' || value === 'chef';
 }
+
+export interface VerifiedEmailSource {
+  getVerifiedEmail(): Promise<string | null>;
+}
+
+export interface ProfileCompletionPayload {
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  password: string;
+}
+
+export type CompleteAccount = (
+  payload: ProfileCompletionPayload,
+) => Promise<void>;
+
+export class ProfileCompletionError extends Error {
+  kind: 'link' | 'save';
+
+  constructor(kind: 'link' | 'save', message: string) {
+    super(message);
+    this.name = 'ProfileCompletionError';
+    this.kind = kind;
+  }
+}

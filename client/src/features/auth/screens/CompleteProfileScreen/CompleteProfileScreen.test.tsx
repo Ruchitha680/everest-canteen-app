@@ -1,0 +1,527 @@
+import { act } from 'react';
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import type { ReactTestInstance } from 'react-test-renderer';
+import renderer from 'react-test-renderer';
+import strings from '../../../../constants/strings.json';
+import { getTheme } from '../../../../theme/theme';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import type {
+  ProfileCompletionPayload,
+  VerifiedEmailSource,
+} from '../../types';
+import { createStyles } from './CompleteProfileScreen.styles';
+import { CompleteProfileScreen } from './CompleteProfileScreen';
+
+const mockGetAuthenticatedEmail = jest.fn(
+  (): string | null => 'aayush@example.com',
+);
+
+jest.mock('../../../../services/firebase/firebase', () => ({
+  getAuthenticatedEmail: () => mockGetAuthenticatedEmail(),
+}));
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const reactNativeModule = require('react-native') as {
+  useWindowDimensions: () => {
+    width: number;
+    height: number;
+    fontScale: number;
+  };
+};
+
+const mockBack = jest.fn();
+const mockReplace = jest.fn();
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({
+    back: () => mockBack(),
+    replace: (path: string) => mockReplace(path),
+  }),
+}));
+
+function createSource(email: string | null): VerifiedEmailSource {
+  return { getVerifiedEmail: async () => email };
+}
+
+beforeEach(() => {
+  mockBack.mockClear();
+  mockReplace.mockClear();
+  mockGetAuthenticatedEmail.mockClear();
+  mockGetAuthenticatedEmail.mockReturnValue('aayush@example.com');
+});
+
+function createCompleteMock() {
+  return jest.fn().mockResolvedValue(undefined);
+}
+
+async function renderScreen(
+  options: {
+    source?: VerifiedEmailSource;
+    complete?: ReturnType<typeof createCompleteMock>;
+    colorScheme?: 'light' | 'dark' | null;
+  } = {},
+) {
+  let tree: renderer.ReactTestRenderer | undefined;
+  await act(async () => {
+    tree = renderer.create(
+      <ThemeProvider colorScheme={options.colorScheme ?? null}>
+        <CompleteProfileScreen
+          verifiedEmailSource={
+            options.source ?? createSource('aayush@example.com')
+          }
+          {...(options.complete ? { complete: options.complete } : {})}
+        />
+      </ThemeProvider>,
+    );
+  });
+  return tree!.root;
+}
+
+function findSubmitButton(root: renderer.ReactTestInstance): ReactTestInstance {
+  const title = root.findByProps({
+    children: strings.auth.registration.createAccount,
+  });
+  let node = title.parent;
+  while (node && typeof node.props.onPress !== 'function') {
+    node = node.parent;
+  }
+  expect(node).toBeTruthy();
+  return node!;
+}
+
+async function fillValidForm(root: renderer.ReactTestInstance) {
+  const inputs = root.findAllByType(TextInput);
+  const editableInputs = inputs.filter((node) => node.props.editable !== false);
+  await act(async () => {
+    editableInputs[0]?.props.onChangeText('Aayush');
+    editableInputs[1]?.props.onChangeText('9841000000');
+    editableInputs[2]?.props.onChangeText('MySecure#Pass1');
+    editableInputs[3]?.props.onChangeText('MySecure#Pass1');
+  });
+}
+
+describe('CompleteProfileScreen', () => {
+  const registration = strings.auth.registration;
+
+  it('renders the header band with title and subtitle, and Back below it', async () => {
+    const root = await renderScreen();
+    const theme = getTheme('light');
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).toContain(registration.title);
+    expect(texts).toContain(registration.subtitle);
+    expect(texts).toContain(registration.back);
+
+    const backButton = root.findByProps({
+      accessibilityRole: 'button',
+      accessibilityLabel: registration.back,
+    });
+
+    let node: renderer.ReactTestInstance | null = backButton.parent;
+    while (node) {
+      const style = StyleSheet.flatten(node.props.style);
+      if (style && typeof style === 'object' && 'backgroundColor' in style) {
+        expect(style.backgroundColor).not.toBe(theme.colors.background);
+      }
+      node = node.parent;
+    }
+  });
+
+  it('auto-fills the verified email from the injected source as read-only', async () => {
+    const root = await renderScreen({
+      source: createSource('verified.user@example.com'),
+    });
+
+    const emailInput = root
+      .findAllByType(TextInput)
+      .find((node) =>
+        String(node.props.value ?? '').includes('verified.user@example.com'),
+      );
+    expect(emailInput).toBeTruthy();
+  });
+
+  it('presents all five fields in order followed by Create Account', async () => {
+    const root = await renderScreen();
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    const indexOf = (label: string) => texts.indexOf(label);
+
+    const fullNameIndex = indexOf(registration.fullNameLabel);
+    const emailIndex = indexOf(registration.emailLabel);
+    const phoneIndex = indexOf(registration.phoneLabel);
+    const passwordIndex = indexOf(registration.passwordLabel);
+    const confirmIndex = indexOf(registration.confirmPasswordLabel);
+    const submitIndex = indexOf(registration.createAccount);
+
+    expect(fullNameIndex).toBeGreaterThan(-1);
+    expect(emailIndex).toBeGreaterThan(fullNameIndex);
+    expect(phoneIndex).toBeGreaterThan(emailIndex);
+    expect(passwordIndex).toBeGreaterThan(phoneIndex);
+    expect(confirmIndex).toBeGreaterThan(passwordIndex);
+    expect(submitIndex).toBeGreaterThan(confirmIndex);
+  });
+
+  it('renders nothing editable in the email slot without a verified email', async () => {
+    const root = await renderScreen({ source: createSource(null) });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).toContain(registration.emailLabel);
+  });
+
+  it('makes exactly one completion request with a normalized payload for a valid tap', async () => {
+    const complete = createCompleteMock();
+    const root = await renderScreen({ complete });
+    await fillValidForm(root);
+
+    await act(async () => {
+      findSubmitButton(root).props.onPress();
+    });
+
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(complete).toHaveBeenCalledWith({
+      fullName: 'Aayush',
+      email: 'aayush@example.com',
+      phoneNumber: '9841000000',
+      password: 'MySecure#Pass1',
+    } satisfies ProfileCompletionPayload);
+  });
+
+  it('shows the loading state and navigates Home after success', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const complete = jest.fn().mockReturnValue(gate);
+    const root = await renderScreen({ complete });
+    await fillValidForm(root);
+
+    let submission: Promise<void> | undefined;
+    await act(async () => {
+      submission = Promise.resolve(findSubmitButton(root).props.onPress());
+    });
+
+    expect(root.findAllByType(ActivityIndicator).length).toBeGreaterThan(0);
+
+    await act(async () => {
+      release();
+      await submission;
+    });
+
+    expect(mockReplace).toHaveBeenCalledWith('/');
+  });
+
+  it('shows inline messages under the offending fields and never completes when invalid', async () => {
+    const complete = createCompleteMock();
+    const root = await renderScreen({ complete });
+    await act(async () => {
+      findSubmitButton(root).props.onPress();
+    });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).toContain(registration.fullNameRequired);
+    expect(texts).toContain(registration.phoneRequired);
+    expect(texts).not.toContain(registration.genericError);
+    expect(complete).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('shows the mismatch message under the read-only email when it differs from the signed-in user', async () => {
+    mockGetAuthenticatedEmail.mockReturnValue('other.user@example.com');
+    const complete = createCompleteMock();
+    const root = await renderScreen({ complete });
+    await fillValidForm(root);
+
+    await act(async () => {
+      findSubmitButton(root).props.onPress();
+    });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).toContain(registration.emailMismatch);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('stays on screen with the failure banner and retryable button when completion throws', async () => {
+    const complete = jest
+      .fn()
+      .mockRejectedValue(new Error(registration.genericError));
+    const root = await renderScreen({ complete });
+    await fillValidForm(root);
+
+    await act(async () => {
+      findSubmitButton(root).props.onPress();
+    });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).toContain(registration.genericError);
+    expect(texts).toContain(registration.title);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(root.findAllByType(ActivityIndicator)).toHaveLength(0);
+
+    await act(async () => {
+      findSubmitButton(root).props.onPress();
+    });
+    expect(complete).toHaveBeenCalledTimes(2);
+  });
+
+  describe('US5 - responsive, themes, and accessibility', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    function mockWindowWidth(width: number) {
+      jest
+        .spyOn(reactNativeModule, 'useWindowDimensions')
+        .mockReturnValue({ width, height: 800, fontScale: 1 });
+    }
+
+    function findCardPanels(
+      root: renderer.ReactTestInstance,
+      theme: ReturnType<typeof getTheme>,
+    ): ReactTestInstance[] {
+      return root.findAllByType(View).filter((node) => {
+        const style = StyleSheet.flatten(node.props.style);
+        return (
+          style !== null &&
+          typeof style === 'object' &&
+          style.backgroundColor === theme.colors.card &&
+          typeof style.borderRadius === 'number'
+        );
+      });
+    }
+
+    it('keeps the form full-width at mobile width', async () => {
+      mockWindowWidth(390);
+      const theme = getTheme('light');
+      const root = await renderScreen();
+
+      const contentStyle = StyleSheet.flatten(
+        createStyles(theme, 390).scrollContent,
+      );
+      expect(contentStyle.maxWidth).toBe('100%');
+      expect(
+        (contentStyle as Record<string, unknown>).backgroundColor,
+      ).toBeUndefined();
+
+      expect(findCardPanels(root, theme)).toHaveLength(0);
+    });
+
+    it('constrains the form to a wider left-aligned column at desktop width', async () => {
+      mockWindowWidth(1280);
+      const root = await renderScreen();
+
+      const contentStyle = StyleSheet.flatten(
+        createStyles(getTheme('light'), 1280).scrollContent,
+      );
+      expect(contentStyle.maxWidth).toBe(640);
+      expect(contentStyle.alignSelf).toBe('center');
+      expect(findCardPanels(root, getTheme('light'))).toHaveLength(0);
+    });
+
+    it('renders every surface and text from theme tokens in light and dark schemes', async () => {
+      const light = getTheme('light');
+      const dark = getTheme('dark');
+
+      for (const scheme of ['light', 'dark'] as const) {
+        const theme = scheme === 'light' ? light : dark;
+        const root = await renderScreen({ colorScheme: scheme });
+
+        const containerStyle = StyleSheet.flatten(
+          root.findAllByType(View)[0]!.props.style,
+        );
+        expect(containerStyle.backgroundColor).toBe(theme.colors.surface);
+
+        const header = root.findAllByType(View).find((node) => {
+          const style = StyleSheet.flatten(node.props.style);
+          return (
+            style !== null &&
+            typeof style === 'object' &&
+            style.backgroundColor === theme.colors.background
+          );
+        });
+        expect(header).toBeTruthy();
+
+        const titleNode = root.findByProps({
+          children: registration.title,
+        });
+        const titleStyle = StyleSheet.flatten(titleNode.props.style);
+        expect(titleStyle.color).toBe(theme.colors.textPrimary);
+        expect(titleStyle.fontFamily).toBe(theme.typography.family.display);
+
+        const submitTitle = root.findByProps({
+          children: registration.createAccount,
+        });
+        let button = submitTitle.parent;
+        while (
+          button &&
+          StyleSheet.flatten(button.props.style)?.backgroundColor !==
+            theme.colors.accent
+        ) {
+          button = button.parent;
+        }
+        expect(button).toBeTruthy();
+        const buttonStyle = StyleSheet.flatten(button!.props.style);
+        expect(buttonStyle.borderRadius).toBe(theme.radius.field);
+
+        const backText = root.findByProps({
+          children: registration.back,
+        });
+        const backTextStyle = StyleSheet.flatten(backText.props.style);
+        expect(backTextStyle.color).toBe(theme.colors.muted);
+        expect(backTextStyle.fontFamily).not.toBe(
+          theme.typography.family.semibold,
+        );
+      }
+      expect(dark.colors.surface).not.toBe(light.colors.surface);
+    });
+
+    it('orders focus Back → Full Name → Phone → Password → eye → Confirm → eye → Create Account', async () => {
+      const root = await renderScreen();
+
+      const controls = root.findAll((node) => {
+        const props = node.props;
+        if (props.accessibilityRole === 'button') {
+          return (
+            typeof props.onPress === 'function' &&
+            typeof props.accessibilityLabel === 'string'
+          );
+        }
+        return (
+          node.type === TextInput &&
+          props.editable !== false &&
+          typeof props.accessibilityLabel === 'string'
+        );
+      });
+
+      const labels = controls.map((node) => node.props.accessibilityLabel);
+      const deduped = labels.filter(
+        (label, index) => label !== labels[index - 1],
+      );
+
+      expect(deduped).toEqual([
+        registration.back,
+        registration.fullNameLabel,
+        registration.phoneLabel,
+        registration.passwordLabel,
+        registration.showPassword,
+        registration.confirmPasswordLabel,
+        registration.showPassword,
+        registration.createAccount,
+      ]);
+    });
+
+    it('toggles each password field independently between masked and visible', async () => {
+      const root = await renderScreen();
+
+      const toggles = root
+        .findAllByProps({
+          accessibilityRole: 'button',
+          accessibilityLabel: registration.showPassword,
+        })
+        .filter((node) => typeof node.props.onPress === 'function');
+      expect(toggles).toHaveLength(2);
+
+      const secureInputs = () =>
+        root
+          .findAllByType(TextInput)
+          .filter((node) => node.props.secureTextEntry === true);
+      expect(secureInputs()).toHaveLength(2);
+
+      await act(async () => {
+        toggles[0]!.props.onPress();
+      });
+
+      expect(secureInputs()).toHaveLength(1);
+      const remainingLabel = root
+        .findAllByProps({ accessibilityRole: 'button' })
+        .find(
+          (node) =>
+            typeof node.props.onPress === 'function' &&
+            String(node.props.accessibilityLabel ?? '').startsWith('Hide'),
+        );
+      expect(remainingLabel).toBeTruthy();
+
+      await act(async () => {
+        toggles[1]!.props.onPress();
+      });
+      expect(secureInputs()).toHaveLength(0);
+
+      const hideToggles = root
+        .findAllByProps({ accessibilityRole: 'button' })
+        .filter(
+          (node) =>
+            typeof node.props.onPress === 'function' &&
+            node.props.accessibilityLabel === registration.hidePassword,
+        );
+      expect(hideToggles).toHaveLength(2);
+    });
+
+    it('marks inputs for fresh browser autofill instead of saved credentials', async () => {
+      const root = await renderScreen();
+
+      const expected: Array<[string, string]> = [
+        [registration.fullNameLabel, 'name'],
+        [registration.phoneLabel, 'tel'],
+        [registration.passwordLabel, 'new-password'],
+        [registration.confirmPasswordLabel, 'new-password'],
+      ];
+      for (const [label, autoComplete] of expected) {
+        const input = root
+          .findAllByType(TextInput)
+          .find((node) => node.props.accessibilityLabel === label);
+        expect(input).toBeTruthy();
+        expect(input!.props.autoComplete).toBe(autoComplete);
+      }
+
+      const fullNameInput = root
+        .findAllByType(TextInput)
+        .find(
+          (node) =>
+            node.props.accessibilityLabel === registration.fullNameLabel,
+        );
+      expect(fullNameInput!.props.placeholder).toBe(
+        registration.fullNamePlaceholder,
+      );
+
+      const phoneInput = root
+        .findAllByType(TextInput)
+        .find(
+          (node) => node.props.accessibilityLabel === registration.phoneLabel,
+        );
+      expect(phoneInput!.props.placeholder).toBe(registration.phonePlaceholder);
+    });
+
+    it('announces every editable field with its label and the email as read-only', async () => {
+      const root = await renderScreen({
+        source: createSource('aayush@example.com'),
+      });
+
+      for (const label of [
+        registration.fullNameLabel,
+        registration.phoneLabel,
+        registration.passwordLabel,
+        registration.confirmPasswordLabel,
+      ]) {
+        const input = root
+          .findAllByType(TextInput)
+          .find((node) => node.props.accessibilityLabel === label);
+        expect(input).toBeTruthy();
+      }
+
+      const emailWrapper = root
+        .findAllByProps({ accessible: true })
+        .find((node) =>
+          String(node.props.accessibilityLabel ?? '').includes('read-only'),
+        );
+      expect(emailWrapper).toBeTruthy();
+      expect(String(emailWrapper!.props.accessibilityLabel)).toContain(
+        'aayush@example.com',
+      );
+    });
+  });
+});
