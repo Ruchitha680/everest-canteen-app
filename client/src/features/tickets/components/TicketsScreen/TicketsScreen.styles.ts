@@ -30,19 +30,19 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md - 4,
-      marginTop: spacing.xl + 16,
+      marginTop: spacing.xxl + 24,
     },
     sectionEmoji: {
       fontSize: 28,
     },
     sectionTitle: {
-      fontFamily: fonts.extrabold,
+      fontFamily: fonts.slab,
       fontSize: compact ? typography.size.xl : 36,
       lineHeight: compact ? 34 : 40,
       color: colors.heading,
     },
     cardList: {
-      gap: spacing.lg - 4,
+      gap: spacing.xl - 4,
       marginTop: spacing.xl + 1,
     },
     fab: {
