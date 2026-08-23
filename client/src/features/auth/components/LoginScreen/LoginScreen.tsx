@@ -76,6 +76,9 @@ export function LoginScreen() {
     <View style={styles.screen}>
       <StatusBar style="light" />
       <View style={styles.header} testID="login-header">
+        <View style={styles.brandBadge}>
+          <Text style={styles.brandIcon}>🍽️</Text>
+        </View>
         <Text style={styles.appName}>{strings.auth.appName}</Text>
       </View>
       <KeyboardAvoidingView
