@@ -103,7 +103,10 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           setIsReportModalVisible(true);
         }}
       >
-        <Text style={styles.fabIcon}>+</Text>
+        <View style={styles.fabContent}>
+          <Text style={styles.fabIcon}>+</Text>
+          <Text style={styles.fabLabel}>{strings.tickets.reportTitle}</Text>
+        </View>
       </Pressable>
       {isCompact ? (
         <BottomTabBar activeTab="tickets" onSelect={handleTabSelect} />

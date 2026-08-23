@@ -61,10 +61,21 @@ export const createStyles = (
       shadowRadius: 12,
       elevation: 5,
     },
+    fabContent: {
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
     fabIcon: {
-      fontSize: 28,
-      lineHeight: 32,
+      fontSize: 24,
+      lineHeight: 28,
       color: colors.textOnAccent,
       fontWeight: '600',
+    },
+    fabLabel: {
+      fontFamily: fonts.nunitoSemibold,
+      fontSize: typography.size.xs,
+      lineHeight: 15,
+      color: colors.textOnAccent,
+      textAlign: 'center',
     },
   });
