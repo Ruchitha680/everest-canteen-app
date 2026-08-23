@@ -12,8 +12,8 @@ import type { Role } from '../../../auth/types';
 import { TICKET_CATEGORIES, type TicketCategoryId } from '../../types';
 import { useTicketsData } from '../../context/TicketsDataContext';
 import { ticketsForCategory } from '../../services/ticketService';
-import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
-import { CategoryFilterBar } from '../../../menu/components/CategoryFilterBar/CategoryFilterBar';
+import { TicketsHeader } from '../TicketsHeader/TicketsHeader';
+import { TicketCategoryTabs } from '../TicketCategoryTabs/TicketCategoryTabs';
 import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import { TicketCard } from '../TicketCard/TicketCard';
@@ -59,7 +59,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   return (
     <View style={styles.screen}>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-      <AppHeader
+      <TicketsHeader
         role={role}
         isCompact={isCompact}
         activeTab="tickets"
@@ -70,15 +70,16 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
+        <TicketCategoryTabs
+          categories={TICKET_CATEGORIES}
+          selectedId={selectedCategoryId}
+          onSelect={(id) => setSelectedCategoryId(id as TicketCategoryId)}
+          isCompact={isCompact}
+        />
         <View style={styles.sectionHeading} testID="category-heading">
           <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
           <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
         </View>
-        <CategoryFilterBar
-          categories={TICKET_CATEGORIES}
-          selectedId={selectedCategoryId}
-          onSelect={(id) => setSelectedCategoryId(id as TicketCategoryId)}
-        />
         {visibleTickets.length === 0 ? (
           <CenteredState
             emoji={selectedCategory?.emoji ?? strings.menu.emptyCategoryEmoji}
