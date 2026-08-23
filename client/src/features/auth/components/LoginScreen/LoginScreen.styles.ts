@@ -3,12 +3,12 @@ import { darkColors } from '../../../../theme/colors';
 import type { Theme } from '../../../../theme/theme';
 
 export const MOBILE_MAX_WIDTH = 900;
-export const HEADER_HEIGHT_PERCENT = '24.8%';
 export const FORM_MAX_WIDTH = 580;
 
 const INTRO_TOP_PADDING = 48;
 const INTRO_TITLE_FONT = 'Georgia';
 const INTRO_SUBTITLE_GAP = 11;
+const BRAND_HEADER_YELLOW = '#ECA508';
 
 export const createStyles = (
   { colors, fonts, palette, radius, spacing }: Theme,
@@ -21,14 +21,26 @@ export const createStyles = (
       backgroundColor: colors.surface,
     },
     header: {
-      height: HEADER_HEIGHT_PERCENT,
-      backgroundColor: colors.accent,
+      backgroundColor: BRAND_HEADER_YELLOW,
+      alignItems: 'center',
+      paddingTop: spacing.l * 2 + spacing.m,
+      paddingBottom: 50,
+      gap: spacing.m,
+    },
+    brandBadge: {
+      width: 64,
+      height: 64,
+      borderRadius: 12,
+      backgroundColor: isDark ? '#f6d07f' : '#eec97a',
       alignItems: 'center',
       justifyContent: 'center',
     },
+    brandIcon: {
+      fontSize: 32,
+    },
     appName: {
-      fontFamily: fonts.extrabold,
-      fontSize: isCompact ? 26 : 34,
+      fontFamily: fonts.semibold,
+      fontSize: 30,
       color: palette.white,
     },
     scroll: {
