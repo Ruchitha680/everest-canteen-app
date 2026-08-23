@@ -283,4 +283,35 @@ describe('useRegistrationForm', () => {
     });
     expect(form.errors.password).toBeUndefined();
   });
+
+  it('clears the full name error as soon as valid text is entered', async () => {
+    await renderForm();
+
+    await act(async () => {
+      await form.submit();
+    });
+    expect(form.errors.fullName).toBe(registration.fullNameRequired);
+
+    await act(async () => {
+      form.setFullName('Suhail Shaik');
+    });
+    expect(form.errors.fullName).toBeUndefined();
+  });
+
+  it('keeps the full name error while the entry is whitespace-only and validates on blur', async () => {
+    await renderForm();
+
+    await act(async () => {
+      form.setFullName('   ');
+    });
+    await act(async () => {
+      form.blurFullName();
+    });
+    expect(form.errors.fullName).toBe(registration.fullNameRequired);
+
+    await act(async () => {
+      form.setFullName('Suhail Shaik');
+    });
+    expect(form.errors.fullName).toBeUndefined();
+  });
 });

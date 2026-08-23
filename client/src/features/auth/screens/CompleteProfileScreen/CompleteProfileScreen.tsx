@@ -90,6 +90,7 @@ export function CompleteProfileScreen({
           label={strings.auth.registration.fullNameLabel}
           value={form.values.fullName}
           onChangeText={form.setFullName}
+          onBlur={form.blurFullName}
           placeholder={strings.auth.registration.fullNamePlaceholder}
           autoComplete="name"
           error={form.errors.fullName}

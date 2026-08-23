@@ -3,6 +3,7 @@ import strings from '../../../constants/strings.json';
 import type { CompleteAccount, ProfileCompletionPayload } from '../types';
 import { completeAccount } from '../services/profileCompletion';
 import {
+  validateFullName,
   validatePassword,
   validatePhoneNumber,
   validateRegistration,
@@ -56,7 +57,22 @@ export function useRegistrationForm({
   );
 
   const setFullName = useCallback(
-    (fullName: string) => setField('fullName', fullName),
+    (fullName: string) => {
+      setField('fullName', fullName);
+      setErrors((previous) => {
+        if (!('fullName' in previous)) {
+          return previous;
+        }
+        const next = { ...previous };
+        const fullNameError = validateFullName(fullName);
+        if (fullNameError) {
+          next.fullName = fullNameError;
+        } else {
+          delete next.fullName;
+        }
+        return next;
+      });
+    },
     [setField],
   );
   const setPhoneNumber = useCallback(
@@ -72,6 +88,19 @@ export function useRegistrationForm({
     (confirmPassword: string) => setField('confirmPassword', confirmPassword),
     [setField],
   );
+
+  const blurFullName = useCallback(() => {
+    const fullNameError = validateFullName(values.fullName);
+    setErrors((previous) => {
+      const next = { ...previous };
+      if (fullNameError) {
+        next.fullName = fullNameError;
+      } else {
+        delete next.fullName;
+      }
+      return next;
+    });
+  }, [values.fullName]);
 
   const blurPhoneNumber = useCallback(() => {
     const phoneError = validatePhoneNumber(values.phoneNumber);
@@ -152,6 +181,7 @@ export function useRegistrationForm({
   return {
     values: buildSubmissionValues(values, verifiedEmail),
     setFullName,
+    blurFullName,
     setPhoneNumber,
     blurPhoneNumber,
     blurPassword,
