@@ -80,7 +80,7 @@ describe('EmailAddressField', () => {
     const inputStyle = StyleSheet.flatten(
       root.findByType(TextInput).props.style,
     );
-    expect(inputStyle.backgroundColor).toBe(theme.colors.inputFilled);
+    expect(inputStyle.backgroundColor).toBe(theme.colors.card);
     expect(inputStyle.borderColor).toBe(theme.colors.cardBorder);
     expect(inputStyle.borderRadius).toBe(theme.radius.field);
 

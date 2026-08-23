@@ -108,7 +108,7 @@ describe('TextInputField', () => {
     expect(inputStyle.borderRadius).toBe(theme.radius.field);
   });
 
-  it('fills the field surface only once the value is non-empty', async () => {
+  it('keeps the default surface regardless of the value', async () => {
     const theme = getTheme('light');
 
     const emptyRoot = await renderField();
@@ -117,11 +117,11 @@ describe('TextInputField', () => {
     );
     expect(emptyStyle.backgroundColor).toBe(theme.colors.card);
 
-    const filledRoot = await renderField({ value: 'Aayush' });
-    const filledStyle = StyleSheet.flatten(
-      filledRoot.findByType(TextInput).props.style,
+    const typedRoot = await renderField({ value: 'aayush@example.com' });
+    const typedStyle = StyleSheet.flatten(
+      typedRoot.findByType(TextInput).props.style,
     );
-    expect(filledStyle.backgroundColor).toBe(theme.colors.inputFilled);
+    expect(typedStyle.backgroundColor).toBe(theme.colors.card);
   });
 
   it('colors the error message with the theme error token', async () => {

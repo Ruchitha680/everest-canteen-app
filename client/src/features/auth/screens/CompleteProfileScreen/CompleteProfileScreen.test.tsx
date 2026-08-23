@@ -377,8 +377,49 @@ describe('CompleteProfileScreen', () => {
         expect(backTextStyle.fontFamily).not.toBe(
           theme.typography.family.semibold,
         );
+
+        const inputStyleFor = (label: string) =>
+          StyleSheet.flatten(
+            root
+              .findAllByType(TextInput)
+              .find((node) => node.props.accessibilityLabel === label)!.props
+              .style,
+          );
+        for (const label of [
+          registration.fullNameLabel,
+          registration.emailLabel,
+          registration.phoneLabel,
+          registration.passwordLabel,
+          registration.confirmPasswordLabel,
+        ]) {
+          expect(inputStyleFor(label).backgroundColor).toBe(theme.colors.card);
+        }
+        expect(inputStyleFor(registration.fullNameLabel).color).toBe(
+          theme.colors.text,
+        );
+
+        const fullNameInput = root
+          .findAllByType(TextInput)
+          .find(
+            (node) =>
+              node.props.accessibilityLabel === registration.fullNameLabel,
+          );
+        expect(fullNameInput!.props.placeholderTextColor).toBe(
+          theme.colors.muted,
+        );
+
+        const eyeToggle = root
+          .findAllByProps({
+            accessibilityRole: 'button',
+            accessibilityLabel: registration.showPassword,
+          })
+          .find((node) => typeof node.props.onPress === 'function');
+        const eyeIcon = eyeToggle!.findAllByType(Text)[0]!;
+        const eyeIconStyle = StyleSheet.flatten(eyeIcon.props.style);
+        expect(eyeIconStyle.color).toBe(theme.colors.muted);
       }
       expect(dark.colors.surface).not.toBe(light.colors.surface);
+      expect(dark.colors.card).not.toBe(light.colors.card);
     });
 
     it('orders focus Back → Full Name → Phone → Password → eye → Confirm → eye → Create Account', async () => {
@@ -496,6 +537,36 @@ describe('CompleteProfileScreen', () => {
           (node) => node.props.accessibilityLabel === registration.phoneLabel,
         );
       expect(phoneInput!.props.placeholder).toBe(registration.phonePlaceholder);
+    });
+
+    it('keeps every field on the default surface even when filled', async () => {
+      const theme = getTheme('light');
+      const root = await renderScreen();
+
+      const inputByLabel = (label: string) =>
+        root
+          .findAllByType(TextInput)
+          .find((node) => node.props.accessibilityLabel === label)!;
+      await act(async () => {
+        inputByLabel(registration.fullNameLabel).props.onChangeText(
+          'Suhail Shaik',
+        );
+        inputByLabel(registration.phoneLabel).props.onChangeText('9841000000');
+        inputByLabel(registration.passwordLabel).props.onChangeText(
+          'MySecure#Pass1',
+        );
+      });
+
+      for (const label of [
+        registration.fullNameLabel,
+        registration.phoneLabel,
+        registration.passwordLabel,
+        registration.confirmPasswordLabel,
+        registration.emailLabel,
+      ]) {
+        const style = StyleSheet.flatten(inputByLabel(label).props.style);
+        expect(style.backgroundColor).toBe(theme.colors.card);
+      }
     });
 
     it('shows the dot placeholder on both password fields and keeps the eye toggle working', async () => {

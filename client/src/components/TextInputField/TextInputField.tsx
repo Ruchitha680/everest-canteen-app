@@ -37,18 +37,13 @@ export function TextInputField({
 }: TextInputFieldProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const isFilled = value.length > 0;
 
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
       <View>
         <TextInput
-          style={[
-            styles.input,
-            isFilled ? styles.inputFilled : null,
-            trailing ? styles.inputWithTrailing : null,
-          ]}
+          style={[styles.input, trailing ? styles.inputWithTrailing : null]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
