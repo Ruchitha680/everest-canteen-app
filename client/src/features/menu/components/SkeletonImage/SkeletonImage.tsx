@@ -1,19 +1,18 @@
 import { useEffect, useRef } from 'react';
-import { Animated } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './SkeletonImage.styles';
 
 interface SkeletonImageProps {
-  size: number;
   desaturated?: boolean;
 }
 
 /**
  * Pulsing placeholder shown by FoodImage while a photo loads or when its
- * URI is missing/broken (spec 006, FR-2).
+ * URI is missing/broken (spec 006, FR-2). Fills its positioned parent.
  */
-export function SkeletonImage({ size, desaturated }: SkeletonImageProps) {
+export function SkeletonImage({ desaturated }: SkeletonImageProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
   const pulse = useRef(new Animated.Value(0.55)).current;
@@ -44,7 +43,8 @@ export function SkeletonImage({ size, desaturated }: SkeletonImageProps) {
       testID="skeleton-image"
       style={[
         styles.block,
-        { width: size, height: size, opacity: pulse },
+        StyleSheet.absoluteFill,
+        { opacity: pulse },
         desaturated && styles.dimmed,
       ]}
     />
