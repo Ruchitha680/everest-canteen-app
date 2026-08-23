@@ -112,7 +112,9 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
       />
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={
+          showPaused ? styles.pausedContent : styles.content
+        }
         keyboardShouldPersistTaps="handled"
         stickyHeaderIndices={showPaused ? undefined : [0]}
       >
