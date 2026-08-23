@@ -6,6 +6,12 @@ export const fonts = {
   extrabold: 'Poppins_800ExtraBold',
   display: 'PlayfairDisplay_700Bold',
   icons: 'MaterialSymbols_400Regular',
+
+  slab: 'RobotoSlab_700Bold',
+  nunitoRegular: 'Nunito_400Regular',
+  nunitoMedium: 'Nunito_500Medium',
+  nunitoSemibold: 'Nunito_600SemiBold',
+  nunitoBold: 'Nunito_700Bold',
 } as const;
 
 export type FontToken = keyof typeof fonts;
