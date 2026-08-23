@@ -4,3 +4,22 @@ input:focus-within {
   outline: none;
   box-shadow: none;
 }
+
+@media (prefers-color-scheme: dark) {
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 1000px #2a2a2c inset;
+    background-color: #2a2a2c;
+    -webkit-text-fill-color: #e6e6e6;
+    caret-color: #e6e6e6;
+    transition: background-color 9999s ease-in-out 0s;
+  }
+
+  input::selection,
+  textarea::selection {
+    background-color: #f6d07f;
+    color: #1f1602;
+  }
+}
