@@ -5,6 +5,7 @@ module.exports = {
       preset: 'jest-expo',
       testEnvironment: 'jsdom',
       roots: ['<rootDir>/client'],
+      setupFiles: ['<rootDir>/jest.client.setup.js'],
       moduleNameMapper: {
         '^@react-native-async-storage/async-storage$':
           '@react-native-async-storage/async-storage/jest/async-storage-mock',
