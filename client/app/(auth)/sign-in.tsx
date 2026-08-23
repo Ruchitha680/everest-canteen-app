@@ -21,7 +21,7 @@ export default function SignIn() {
           color: theme.colors.heading,
         }}
       >
-        {strings.auth.signIn.title}
+        {strings.auth.signIn}
       </Text>
     </View>
   );
