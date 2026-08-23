@@ -6,7 +6,7 @@ interface TicketCategoryTabsStyleParams {
 }
 
 export const createStyles = (
-  { colors, radius, spacing, typography, fonts, dimensions }: Theme,
+  { colors, radius, spacing, fonts, dimensions }: Theme,
   { compact }: TicketCategoryTabsStyleParams,
 ) =>
   StyleSheet.create({
@@ -37,12 +37,12 @@ export const createStyles = (
       fontSize: 18,
     },
     label: {
-      fontFamily: typography.family.medium,
+      fontFamily: fonts.nunitoSemibold,
       fontSize: 18,
       color: colors.textSecondary,
     },
     labelActive: {
-      fontFamily: fonts.bold,
+      fontFamily: fonts.nunitoBold,
       color: colors.textOnAccent,
     },
   });
