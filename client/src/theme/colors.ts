@@ -32,6 +32,7 @@ export const palette = {
   greenDark: '#065F46',
   greenLight: '#D1FAE5',
   greenText: '#6EE7B7',
+  successGreen: '#12B886',
   redDelete: '#DE615D',
   redBorder: '#EFA7A6',
   redLight: '#F9E2E2',
@@ -103,6 +104,7 @@ export const lightColors = {
   greenBorder: palette.greenDark,
   lightGreen: palette.greenLight,
   greenText: palette.greenText,
+  success: palette.successGreen,
 
   delete: palette.redDelete,
   deleteBorder: palette.redBorder,
@@ -160,6 +162,7 @@ export const darkColors = {
   greenBorder: palette.darkGreen,
   lightGreen: palette.darkGreenBg,
   greenText: palette.greenText,
+  success: palette.darkGreen,
 
   delete: palette.redDelete,
   deleteBorder: palette.redDelete,
