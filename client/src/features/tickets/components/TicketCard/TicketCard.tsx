@@ -23,13 +23,16 @@ export function TicketCard({ ticket, role, onResolve }: TicketCardProps) {
   return (
     <View style={styles.card} testID={`ticket-card-${ticket.id}`}>
       <Text style={styles.title}>{ticket.title}</Text>
-      <View style={styles.locationRow}>
-        <Feather name="map-pin" size={16} color={theme.colors.muted} />
-        <Text style={styles.location}>{ticket.location}</Text>
-      </View>
       <View style={styles.metaStack}>
-        <View style={styles.timeRow}>
-          <Feather name="clock" size={15} color={theme.colors.muted} />
+        <View style={styles.metaLine}>
+          <Feather name="map-pin" size={16} color={theme.colors.muted} />
+          <Text style={styles.location}>{ticket.location}</Text>
+          <Feather
+            name="clock"
+            size={15}
+            color={theme.colors.muted}
+            style={styles.clockIcon}
+          />
           <Text style={styles.time}>{ticket.time}</Text>
         </View>
         <View
