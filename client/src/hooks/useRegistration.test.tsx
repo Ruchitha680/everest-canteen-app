@@ -70,8 +70,10 @@ describe('useRegistration', () => {
     const sendCall = deferred<SendVerificationResult>();
     mockSendVerification.mockReturnValueOnce(sendCall.promise);
 
-    const submitted = latest.submit();
-    await act(async () => {});
+    let submitted!: Promise<void>;
+    await act(async () => {
+      submitted = latest.submit();
+    });
     expect(latest.submitState).toBe('sending');
 
     sendCall.resolve({ kind: 'sent' });
@@ -220,8 +222,12 @@ describe('useRegistration', () => {
       }),
     );
 
-    const first = latest.submit();
-    const second = latest.submit();
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    await act(async () => {
+      first = latest.submit();
+      second = latest.submit();
+    });
     resolveSend({ kind: 'sent' });
     await act(async () => {
       await Promise.all([first, second]);
