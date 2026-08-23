@@ -108,6 +108,7 @@ export function LoginScreen() {
             />
             <AuthField
               label={strings.auth.passwordLabel}
+              placeholder={strings.auth.passwordPlaceholder}
               value={password}
               onChangeText={(text) => {
                 setPassword(text);
