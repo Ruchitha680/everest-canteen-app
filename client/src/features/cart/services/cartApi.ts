@@ -19,3 +19,16 @@ const LOCAL_RESULT: AddItemResult = { ok: true, synced: false };
 export async function addItemToCart(_itemId: string): Promise<AddItemResult> {
   return LOCAL_RESULT;
 }
+
+export async function setItemQuantity(
+  _itemId: string,
+  _qty: number,
+): Promise<AddItemResult> {
+  return LOCAL_RESULT;
+}
+
+export async function removeItemFromCart(
+  _itemId: string,
+): Promise<AddItemResult> {
+  return LOCAL_RESULT;
+}
