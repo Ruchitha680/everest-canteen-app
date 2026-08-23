@@ -16,6 +16,9 @@ import { StatusBar } from 'expo-status-bar';
 
 import { buildAutofillResetCss } from '../src/theme/autofill';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
+import { SessionProvider } from '../src/features/auth/context/SessionContext';
+import { CartProvider } from '../src/features/cart/context/CartContext';
+import { MenuDataProvider } from '../src/features/menu/context/MenuDataContext';
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -49,8 +52,14 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider>
-      <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <SessionProvider>
+        <CartProvider>
+          <MenuDataProvider>
+            <StatusBar style="light" />
+            <Stack screenOptions={{ headerShown: false }} />
+          </MenuDataProvider>
+        </CartProvider>
+      </SessionProvider>
     </ThemeProvider>
   );
 }
