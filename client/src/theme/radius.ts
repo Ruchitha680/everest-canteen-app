@@ -1,4 +1,5 @@
 export const radius = {
+  control: 12,
   card: 28,
   button: 28,
   category: 32,
