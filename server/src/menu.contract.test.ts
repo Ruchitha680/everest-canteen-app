@@ -1,0 +1,243 @@
+import type { Express } from 'express';
+import request from 'supertest';
+import { createApp } from './app';
+import { __resetInMemoryStoreForTests } from './services/menuService';
+
+/**
+ * Contract tests for the /api/v1/menu endpoints. The service runs in its
+ * in-memory store mode (no Firebase env in tests) and is reset between
+ * scenarios through the shared test hooks.
+ */
+
+const VALID_ITEM = {
+  categoryId: 'lunch',
+  name: 'Veg Biryani',
+  description: 'Aromatic biryani with garden vegetables.',
+  price: 70,
+};
+
+describe('/api/v1/menu contract', () => {
+  const ORIGINAL_ENV = { ...process.env };
+  let app: Express;
+
+  beforeAll(() => {
+    delete process.env.MENU_WRITE_TOKEN;
+    process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
+    app = createApp();
+  });
+
+  afterAll(() => {
+    process.env = ORIGINAL_ENV;
+  });
+
+  beforeEach(() => {
+    __resetInMemoryStoreForTests();
+  });
+
+  describe('GET /api/v1/menu/items', () => {
+    it('starts empty and returns {"items":[]}', async () => {
+      const res = await request(app).get('/api/v1/menu/items');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({ items: [] });
+    });
+
+    it('lists created items', async () => {
+      await request(app).post('/api/v1/menu/items').send(VALID_ITEM);
+
+      const res = await request(app).get('/api/v1/menu/items');
+
+      expect(res.status).toBe(200);
+      expect(res.body.items).toHaveLength(1);
+      expect(res.body.items[0]).toMatchObject({
+        name: 'Veg Biryani',
+        price: 70,
+        isAvailable: true,
+        imageUrl: null,
+        minQuantity: null,
+      });
+      expect(String(res.body.items[0].id)).toMatch(/^custom-/);
+    });
+  });
+
+  describe('POST /api/v1/menu/items', () => {
+    it.each([
+      [{ ...VALID_ITEM, name: '   ' }, 'name is required'],
+      [{ ...VALID_ITEM, price: -5 }, 'price must be a non-negative number'],
+      [
+        { ...VALID_ITEM, minQuantity: 0 },
+        'minQuantity must be null or a positive integer',
+      ],
+    ])(
+      'rejects invalid payload %j with 400 VALIDATION',
+      async (body, message) => {
+        const res = await request(app).post('/api/v1/menu/items').send(body);
+
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION');
+        expect(res.body.error.message).toContain(message);
+      },
+    );
+
+    it('returns 201 with the created item', async () => {
+      const res = await request(app)
+        .post('/api/v1/menu/items')
+        .send({
+          ...VALID_ITEM,
+          minQuantity: 2,
+          imageUrl: '/images/food/x.jpg',
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.item).toMatchObject({
+        name: 'Veg Biryani',
+        price: 70,
+        minQuantity: 2,
+        imageUrl: '/images/food/x.jpg',
+        isAvailable: true,
+      });
+    });
+  });
+
+  describe('PATCH /api/v1/menu/items/:id', () => {
+    it('updates fields and returns the merged item', async () => {
+      const createdItem = await request(app)
+        .post('/api/v1/menu/items')
+        .send(VALID_ITEM);
+      const id = createdItem.body.item.id as string;
+
+      const res = await request(app)
+        .patch(`/api/v1/menu/items/${id}`)
+        .send({ isAvailable: false, price: 75 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.item).toMatchObject({
+        id,
+        isAvailable: false,
+        price: 75,
+      });
+    });
+
+    it('returns 404 for an unknown id', async () => {
+      const res = await request(app)
+        .patch('/api/v1/menu/items/does-not-exist')
+        .send({ price: 10 });
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+  });
+
+  describe('DELETE /api/v1/menu/items/:id', () => {
+    it('deletes an existing item and then reports 404 on re-delete', async () => {
+      const createdItem = await request(app)
+        .post('/api/v1/menu/items')
+        .send(VALID_ITEM);
+      const id = createdItem.body.item.id as string;
+
+      const first = await request(app).delete(`/api/v1/menu/items/${id}`);
+      expect(first.status).toBe(200);
+      expect(first.body).toStrictEqual({ deleted: true });
+
+      const second = await request(app).delete(`/api/v1/menu/items/${id}`);
+      expect(second.status).toBe(404);
+    });
+  });
+
+  describe('POST /api/v1/menu/seed', () => {
+    it('inserts missing ids once and skips existing ones on repeat runs', async () => {
+      const seedItems = [
+        {
+          id: 'lunch-veg-biryani',
+          categoryId: 'lunch',
+          name: 'Veg Biryani',
+          description: 'Aromatic biryani.',
+          price: 70,
+          imageUrl: null,
+          isAvailable: true,
+          minQuantity: null,
+        },
+        {
+          id: 'drinks-lassi',
+          categoryId: 'drinks',
+          name: 'Lassi',
+          description: 'Sweet yogurt drink.',
+          price: 40,
+          imageUrl: null,
+          isAvailable: true,
+          minQuantity: null,
+        },
+      ];
+
+      const first = await request(app)
+        .post('/api/v1/menu/seed')
+        .send({ items: seedItems });
+      expect(first.status).toBe(200);
+      expect(first.body).toStrictEqual({ added: 2, skipped: 0 });
+
+      // Chef edits one seeded item; a re-seed must not clobber it.
+      await request(app)
+        .patch('/api/v1/menu/items/lunch-veg-biryani')
+        .send({ price: 99 });
+      const second = await request(app)
+        .post('/api/v1/menu/seed')
+        .send({ items: seedItems });
+      expect(second.body).toStrictEqual({ added: 0, skipped: 2 });
+
+      const list = await request(app).get('/api/v1/menu/items');
+      expect(list.body.items).toHaveLength(2);
+      expect(
+        list.body.items.find(
+          (i: { id: string }) => i.id === 'lunch-veg-biryani',
+        ).price,
+      ).toBe(99);
+    });
+
+    it('rejects malformed seeds with 400', async () => {
+      const res = await request(app)
+        .post('/api/v1/menu/seed')
+        .send({ items: [{ id: '', categoryId: 'x' }] });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
+    });
+  });
+
+  describe('write-token gate', () => {
+    let tokenedApp: Express;
+
+    beforeAll(() => {
+      process.env.MENU_WRITE_TOKEN = 'secret-token';
+      tokenedApp = createApp();
+    });
+
+    afterAll(() => {
+      delete process.env.MENU_WRITE_TOKEN;
+    });
+
+    it('rejects mutations without the header (401)', async () => {
+      const res = await request(tokenedApp)
+        .post('/api/v1/menu/items')
+        .send(VALID_ITEM);
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('allows reads without the header but accepts writes with it', async () => {
+      const readRes = await request(tokenedApp).get('/api/v1/menu/items');
+      expect(readRes.status).toBe(200);
+
+      const denied = await request(tokenedApp).delete(
+        '/api/v1/menu/items/whatever',
+      );
+      expect(denied.status).toBe(401);
+
+      const allowed = await request(tokenedApp)
+        .post('/api/v1/menu/items')
+        .set('x-menu-write-token', 'secret-token')
+        .send(VALID_ITEM);
+      expect(allowed.status).toBe(201);
+    });
+  });
+});
