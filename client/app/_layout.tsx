@@ -10,6 +10,13 @@ import {
   useFonts,
 } from '@expo-google-fonts/poppins';
 import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
+import { RobotoSlab_700Bold } from '@expo-google-fonts/roboto-slab';
+import {
+  Nunito_400Regular,
+  Nunito_500Medium,
+  Nunito_600SemiBold,
+  Nunito_700Bold,
+} from '@expo-google-fonts/nunito';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -29,6 +36,11 @@ export default function RootLayout() {
     Poppins_700Bold,
     Poppins_800ExtraBold,
     PlayfairDisplay_700Bold,
+    RobotoSlab_700Bold,
+    Nunito_400Regular,
+    Nunito_500Medium,
+    Nunito_600SemiBold,
+    Nunito_700Bold,
     MaterialSymbols_400Regular,
   });
   const colorScheme = useColorScheme();
