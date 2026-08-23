@@ -49,7 +49,9 @@ describe('MenuDataContext persistence', () => {
     });
 
     expect(state.items).toEqual(MENU_ITEMS);
-    tree.unmount();
+    await act(async () => {
+      tree.unmount();
+    });
   });
 
   it('restores edits, additions and availability across a remount', async () => {
@@ -73,7 +75,9 @@ describe('MenuDataContext persistence', () => {
     act(() => {
       state.deleteItem('breakfast-bread-omelette');
     });
-    first.unmount();
+    await act(async () => {
+      first.unmount();
+    });
 
     let restored!: MenuDataContextValue;
     const second = await mountProbe((value) => {
@@ -91,7 +95,9 @@ describe('MenuDataContext persistence', () => {
       restored.items.some((item) => item.id === 'breakfast-bread-omelette'),
     ).toBe(false);
 
-    second.unmount();
+    await act(async () => {
+      second.unmount();
+    });
   });
 
   it('persists and restores the Open/Paused state across a remount', async () => {
@@ -112,7 +118,9 @@ describe('MenuDataContext persistence', () => {
     expect(AsyncStorage.getItem('canteen.status.v1')).resolves.toBe(
       JSON.stringify('paused'),
     );
-    first.unmount();
+    await act(async () => {
+      first.unmount();
+    });
     jest.useRealTimers();
 
     let restored!: MenuDataContextValue;
@@ -121,7 +129,9 @@ describe('MenuDataContext persistence', () => {
     });
     expect(restored.status).toBe('paused');
 
-    second.unmount();
+    await act(async () => {
+      second.unmount();
+    });
   });
 });
 
@@ -209,7 +219,9 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
     ).toHaveLength(1);
     expect(callsTo('PATCH', `/api/v1/menu/items/${createdId}`)).toHaveLength(1);
 
-    tree.unmount();
+    await act(async () => {
+      tree.unmount();
+    });
   });
 
   it('pushes Open/Paused toggles to the shared store', async () => {
@@ -241,6 +253,8 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
     const init = (puts[0] as unknown[])[1] as RequestInit;
     expect(JSON.parse(String(init.body))).toStrictEqual({ status: 'paused' });
 
-    tree.unmount();
+    await act(async () => {
+      tree.unmount();
+    });
   });
 });
