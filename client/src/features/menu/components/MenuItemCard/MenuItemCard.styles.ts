@@ -28,7 +28,7 @@ export const createStyles = ({
     },
     thumb: {
       width: 120,
-      height: 120,
+      minHeight: 120,
     },
     content: {
       flex: 1,
