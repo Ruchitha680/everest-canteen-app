@@ -128,6 +128,7 @@ describe('LoginScreen', () => {
     const inputs = textInputs(tree.root);
 
     expect(inputs[1]!.props.secureTextEntry).toBe(true);
+    expect(inputs[1]!.props.placeholder).toBe(strings.auth.passwordPlaceholder);
     expect(
       tree.root.findByProps({ children: strings.auth.signIn }),
     ).toBeDefined();
