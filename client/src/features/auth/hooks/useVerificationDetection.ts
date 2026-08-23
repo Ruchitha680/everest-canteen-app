@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DetectionState, VerificationLandingParameters } from '../types';
 import { checkRegistrationStatus } from '../../../services/registrationApi';
 import {
+  completeSignInFromEmailLink,
   confirmVerificationCode,
   establishRegistrationSession,
 } from '../services/verificationSession';
@@ -9,9 +10,13 @@ import {
   clearPendingRegistrationEmail,
   clearVerifiedEmail,
   consumePendingRegistrationEmail,
+  hasObservedUnverified,
+  markUnverifiedObservation,
   peekPendingRegistrationEmail,
   setVerifiedEmail,
 } from '../services/verifiedEmailSource';
+
+export const VERIFICATION_POLL_INTERVAL_MS = 4000;
 
 interface UseVerificationDetectionOptions {
   pendingEmail: string | null;
@@ -143,13 +148,49 @@ export function useVerificationDetection({
     [resolveStatusFlow, settleUnrecoverable, settleVerified],
   );
 
+  // The emailed SIGN-IN link lands directly on the app (Firebase forwards
+  // signIn-mode links without its hosted page). Completing it authenticates
+  // the user and marks the email verified in one step — no server hop.
+  const runSignInLanding = useCallback(async (): Promise<void> => {
+    const resolved =
+      optionsRef.current.pendingEmail?.trim() ||
+      peekPendingRegistrationEmail()?.trim() ||
+      '';
+    if (!resolved) {
+      settleUnrecoverable();
+      return;
+    }
+    try {
+      await completeSignInFromEmailLink(resolved);
+      if (!settledRef.current) {
+        settleVerified(resolved);
+      }
+    } catch (error) {
+      if (!isRecoveryActionCodeError(error)) {
+        setState('transientError');
+        return;
+      }
+      settleUnrecoverable();
+    }
+  }, [settleUnrecoverable, settleVerified]);
+
   const handleLandingParameters = useCallback(
     (parameters: VerificationLandingParameters): void => {
       if (settledRef.current || inFlightRef.current) {
         return;
       }
       const oobCode = parameters.oobCode?.trim() ?? '';
-      if (parameters.mode !== 'verifyEmail' || oobCode.length === 0) {
+      if (oobCode.length === 0) {
+        return;
+      }
+      if (parameters.mode === 'signIn') {
+        inFlightRef.current = true;
+        void runSignInLanding().finally(() => {
+          inFlightRef.current = false;
+        });
+        return;
+      }
+      if (parameters.mode !== 'verifyEmail') {
         return;
       }
       inFlightRef.current = true;
@@ -157,8 +198,63 @@ export function useVerificationDetection({
         inFlightRef.current = false;
       });
     },
-    [runLanding],
+    [runLanding, runSignInLanding],
   );
+
+  // Background polling while the user waits after Send Link. Auto-navigation
+  // requires a WITNESSED transition: the first poll must see the account
+  // unverified and a later one verified — proof the emailed link was just
+  // clicked in some tab/window. Accounts already verified on first sight
+  // never auto-navigate; they surface 'alreadyVerified' instead.
+  const awaitVerifiedTransition = useCallback(async (): Promise<void> => {
+    if (settledRef.current || inFlightRef.current) {
+      return;
+    }
+    const email = optionsRef.current.pendingEmail?.trim() ?? '';
+    if (!email || !optionsRef.current.active) {
+      return;
+    }
+    inFlightRef.current = true;
+    try {
+      const status = await checkRegistrationStatus(email);
+      if (settledRef.current) {
+        return;
+      }
+      if (status === 'unverified') {
+        markUnverifiedObservation();
+        return;
+      }
+      if (status !== 'verified') {
+        return;
+      }
+      if (!hasObservedUnverified()) {
+        setState('alreadyVerified');
+        return;
+      }
+      const outcome = await establishRegistrationSession(email);
+      if (outcome.ok) {
+        settleVerified(email);
+      } else if (outcome.kind === 'transient') {
+        setState('transientError');
+      } else {
+        settleUnrecoverable();
+      }
+    } catch {
+      // Transient failure — keep waiting for the next poll.
+    } finally {
+      inFlightRef.current = false;
+    }
+  }, [settleUnrecoverable, settleVerified]);
+
+  useEffect(() => {
+    if (!active || state !== 'idle') {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      void awaitVerifiedTransition();
+    }, VERIFICATION_POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [active, state, awaitVerifiedTransition]);
 
   const reCheck = useCallback((): void => {
     if (settledRef.current || inFlightRef.current) {
@@ -171,12 +267,11 @@ export function useVerificationDetection({
     if (!remembered) {
       return;
     }
-    void active;
     inFlightRef.current = true;
     void resolveStatusFlow(remembered).finally(() => {
       inFlightRef.current = false;
     });
-  }, [active, resolveStatusFlow]);
+  }, [resolveStatusFlow]);
 
   return { state, handleLandingParameters, reCheck };
 }

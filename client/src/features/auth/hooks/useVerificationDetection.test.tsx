@@ -2,16 +2,23 @@ import { act } from 'react';
 import renderer from 'react-test-renderer';
 import { checkRegistrationStatus } from '../../../services/registrationApi';
 import {
+  completeSignInFromEmailLink,
   confirmVerificationCode,
   establishRegistrationSession,
 } from '../services/verificationSession';
 import {
   clearVerifiedEmail,
+  clearPendingRegistrationEmail,
   consumePendingRegistrationEmail,
+  hasObservedUnverified,
+  markUnverifiedObservation,
   peekPendingRegistrationEmail,
   setVerifiedEmail,
 } from '../services/verifiedEmailSource';
-import { useVerificationDetection } from './useVerificationDetection';
+import {
+  VERIFICATION_POLL_INTERVAL_MS,
+  useVerificationDetection,
+} from './useVerificationDetection';
 
 jest.mock('../../../services/registrationApi', () => ({
   checkRegistrationStatus: jest.fn(),
@@ -20,6 +27,7 @@ jest.mock('../../../services/registrationApi', () => ({
 jest.mock('../services/verificationSession', () => ({
   confirmVerificationCode: jest.fn(),
   establishRegistrationSession: jest.fn(),
+  completeSignInFromEmailLink: jest.fn(),
 }));
 
 jest.mock('../services/verifiedEmailSource', () => ({
@@ -28,12 +36,23 @@ jest.mock('../services/verifiedEmailSource', () => ({
   consumePendingRegistrationEmail: jest.fn(),
   peekPendingRegistrationEmail: jest.fn(),
   clearPendingRegistrationEmail: jest.fn(),
+  markUnverifiedObservation: jest.fn(),
+  hasObservedUnverified: jest.fn(() => false),
 }));
+
+const mockMarkUnverifiedObservation = jest.mocked(markUnverifiedObservation);
+const mockHasObservedUnverified = jest.mocked(hasObservedUnverified);
+const mockClearPendingRegistrationEmail = jest.mocked(
+  clearPendingRegistrationEmail,
+);
 
 const mockCheckRegistrationStatus = jest.mocked(checkRegistrationStatus);
 const mockConfirmVerificationCode = jest.mocked(confirmVerificationCode);
 const mockEstablishRegistrationSession = jest.mocked(
   establishRegistrationSession,
+);
+const mockCompleteSignInFromEmailLink = jest.mocked(
+  completeSignInFromEmailLink,
 );
 const mockSetVerifiedEmail = jest.mocked(setVerifiedEmail);
 const mockClearVerifiedEmail = jest.mocked(clearVerifiedEmail);
@@ -47,10 +66,11 @@ const mockPeekPendingRegistrationEmail = jest.mocked(
 let latest: ReturnType<typeof useVerificationDetection>;
 let onVerified: jest.Mock;
 let onUnrecoverable: jest.Mock;
+let probeActive = true;
 function HookProbe(): null {
   latest = useVerificationDetection({
     pendingEmail: 'alice@everest.engineering',
-    active: true,
+    active: probeActive,
     onVerified,
     onUnrecoverable,
   });
@@ -60,6 +80,12 @@ function HookProbe(): null {
 async function renderHook(): Promise<void> {
   await act(async () => {
     renderer.create(<HookProbe />);
+  });
+}
+
+async function advanceOnePollInterval(): Promise<void> {
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(VERIFICATION_POLL_INTERVAL_MS);
   });
 }
 
@@ -321,5 +347,160 @@ describe('useVerificationDetection hosted-page fallback', () => {
     expect(mockCheckRegistrationStatus).not.toHaveBeenCalled();
     expect(onUnrecoverable).toHaveBeenCalledTimes(1);
     expect(latest.state).toBe('unrecoverable');
+  });
+});
+
+describe('useVerificationDetection awaited-verification polling', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    probeActive = true;
+    onVerified = jest.fn();
+    onUnrecoverable = jest.fn();
+    mockConfirmVerificationCode.mockReset();
+    mockEstablishRegistrationSession.mockReset();
+    mockSetVerifiedEmail.mockReset();
+    mockClearVerifiedEmail.mockReset();
+    mockConsumePendingRegistrationEmail.mockReset();
+    mockConsumePendingRegistrationEmail.mockReturnValue(null);
+    mockPeekPendingRegistrationEmail.mockReset();
+    mockPeekPendingRegistrationEmail.mockReturnValue(null);
+    mockCheckRegistrationStatus.mockReset();
+    mockClearPendingRegistrationEmail.mockReset();
+    mockMarkUnverifiedObservation.mockReset();
+    mockHasObservedUnverified.mockReset();
+    // Mirror the real service: both signals read/write the same flag.
+    mockMarkUnverifiedObservation.mockImplementation(() => {
+      mockHasObservedUnverified.mockReturnValue(true);
+    });
+    mockHasObservedUnverified.mockReturnValue(false);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('auto-navigates only after witnessing unverified become verified', async () => {
+    mockCheckRegistrationStatus
+      .mockResolvedValueOnce('unverified')
+      .mockResolvedValue('verified');
+    mockEstablishRegistrationSession.mockResolvedValue({ ok: true });
+
+    await renderHook();
+
+    await advanceOnePollInterval();
+    expect(mockMarkUnverifiedObservation).toHaveBeenCalledTimes(1);
+    expect(onVerified).not.toHaveBeenCalled();
+
+    await advanceOnePollInterval();
+    expect(mockEstablishRegistrationSession).toHaveBeenCalledWith(
+      'alice@everest.engineering',
+    );
+    expect(onVerified).toHaveBeenCalledTimes(1);
+    expect(latest.state).toBe('verified');
+  });
+
+  it('never auto-navigates when the first observation is already verified', async () => {
+    mockCheckRegistrationStatus.mockResolvedValue('verified');
+
+    await renderHook();
+    await advanceOnePollInterval();
+    await advanceOnePollInterval();
+    await advanceOnePollInterval();
+
+    expect(mockEstablishRegistrationSession).not.toHaveBeenCalled();
+    expect(onVerified).not.toHaveBeenCalled();
+    expect(latest.state).toBe('alreadyVerified');
+  });
+
+  it('does not poll while inactive', async () => {
+    probeActive = false;
+    mockCheckRegistrationStatus.mockResolvedValue('unverified');
+
+    await renderHook();
+    await advanceOnePollInterval();
+    await advanceOnePollInterval();
+
+    expect(mockCheckRegistrationStatus).not.toHaveBeenCalled();
+  });
+
+  it('stops polling once the outcome settles', async () => {
+    mockCheckRegistrationStatus
+      .mockResolvedValueOnce('unverified')
+      .mockResolvedValue('verified');
+    mockEstablishRegistrationSession.mockResolvedValue({ ok: true });
+
+    await renderHook();
+    await advanceOnePollInterval();
+    await advanceOnePollInterval();
+    expect(mockCheckRegistrationStatus).toHaveBeenCalledTimes(2);
+
+    await advanceOnePollInterval();
+    await advanceOnePollInterval();
+
+    expect(mockCheckRegistrationStatus).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('useVerificationDetection email-link sign-in landing', () => {
+  async function landSignIn(oobCode?: string): Promise<void> {
+    await act(async () => {
+      latest.handleLandingParameters({ mode: 'signIn', oobCode });
+    });
+  }
+
+  beforeEach(() => {
+    probeActive = false;
+    onVerified = jest.fn();
+    onUnrecoverable = jest.fn();
+    mockConfirmVerificationCode.mockReset();
+    mockEstablishRegistrationSession.mockReset();
+    mockCompleteSignInFromEmailLink.mockReset();
+    mockSetVerifiedEmail.mockReset();
+    mockClearVerifiedEmail.mockReset();
+    mockConsumePendingRegistrationEmail.mockReset();
+    mockConsumePendingRegistrationEmail.mockReturnValue(null);
+    mockPeekPendingRegistrationEmail.mockReset();
+    mockPeekPendingRegistrationEmail.mockReturnValue(null);
+    mockCheckRegistrationStatus.mockReset();
+    mockClearPendingRegistrationEmail.mockReset();
+  });
+
+  it('completes the emailed sign-in and settles verified without any server hop', async () => {
+    mockCompleteSignInFromEmailLink.mockResolvedValue(undefined);
+
+    await renderHook();
+    await landSignIn('sig-code-1');
+
+    expect(mockCompleteSignInFromEmailLink).toHaveBeenCalledWith(
+      'alice@everest.engineering',
+    );
+    expect(mockEstablishRegistrationSession).not.toHaveBeenCalled();
+    expect(mockClearPendingRegistrationEmail).toHaveBeenCalledTimes(1);
+    expect(onVerified).toHaveBeenCalledTimes(1);
+    expect(latest.state).toBe('verified');
+  });
+
+  it('treats a consumed or invalid link code as unrecoverable', async () => {
+    mockCompleteSignInFromEmailLink.mockRejectedValue(
+      new Error('auth/invalid-action-code'),
+    );
+
+    await renderHook();
+    await landSignIn('sig-stale');
+
+    expect(onVerified).not.toHaveBeenCalled();
+    expect(latest.state).toBe('unrecoverable');
+  });
+
+  it('surfaces transient SDK failures without clearing the handoff', async () => {
+    mockCompleteSignInFromEmailLink.mockRejectedValue(
+      new Error('auth/network-request-failed'),
+    );
+
+    await renderHook();
+    await landSignIn('sig-offline');
+
+    expect(latest.state).toBe('transientError');
+    expect(mockClearPendingRegistrationEmail).not.toHaveBeenCalled();
   });
 });
