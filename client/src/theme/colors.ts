@@ -76,7 +76,7 @@ export const lightColors = {
   price: palette.brandYellow,
   activeTab: palette.brandYellow,
   accentSoft: palette.accentSoft,
-  textOnAccent: palette.textOnAccentInk,
+  textOnAccent: palette.white,
   onSplash: palette.textOnAccentInk,
 
   brandHeader: palette.brandHeader,
