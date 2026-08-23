@@ -22,7 +22,10 @@ function generateUnusablePassword(): string {
 
 function actionCodeSettings() {
   return {
-    url: (process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ?? '').trim(),
+    url: (
+      process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ??
+      'http://localhost:8081/screen/verify'
+    ).trim(),
     handleCodeInApp: false,
   };
 }
