@@ -12,10 +12,61 @@ import {
   createUserWithEmailAndPassword,
   sendSignInLinkToEmail,
 } from 'firebase/auth';
-import { createAccountAndSendVerification } from './authService';
+import {
+  sendRegistrationLink,
+  createAccountAndSendVerification,
+} from './authService';
 
 const mockCreateUser = jest.mocked(createUserWithEmailAndPassword);
 const mockSendSignInLinkToEmail = jest.mocked(sendSignInLinkToEmail);
+
+describe('sendRegistrationLink', () => {
+  // EXPO_PUBLIC_VERIFICATION_CONTINUE_URL is inlined by the Expo babel
+  // pipeline, so its override path cannot be exercised at test runtime.
+  beforeEach(() => {
+    mockSendSignInLinkToEmail.mockReset();
+  });
+
+  it('returns to the active web origin when a window is present', async () => {
+    mockSendSignInLinkToEmail.mockResolvedValue(undefined as never);
+
+    await expect(
+      sendRegistrationLink('alice@everest.engineering'),
+    ).resolves.toStrictEqual({ kind: 'sent' });
+
+    const [, , settings] = mockSendSignInLinkToEmail.mock.calls[0]!;
+    expect((settings as { url: string }).url).toBe(
+      `${window.location.origin}/screen/verify?src=verify-return`,
+    );
+  });
+
+  it('falls back to the bundler port when no window exists', async () => {
+    const originalWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      mockSendSignInLinkToEmail.mockResolvedValue(undefined as never);
+
+      await expect(
+        sendRegistrationLink('alice@everest.engineering'),
+      ).resolves.toStrictEqual({ kind: 'sent' });
+
+      const [, , settings] = mockSendSignInLinkToEmail.mock.calls[0]!;
+      expect((settings as { url: string }).url).toBe(
+        'http://localhost:8081/screen/verify?src=verify-return',
+      );
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: originalWindow,
+        configurable: true,
+        writable: true,
+      });
+    }
+  });
+});
 
 describe('createAccountAndSendVerification', () => {
   const ORIGINAL_ENV = { ...process.env };
