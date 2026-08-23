@@ -13,7 +13,7 @@ import { useCart } from '../../../cart/context/CartContext';
 import { TICKET_CATEGORIES, type TicketCategoryId } from '../../types';
 import { useTicketsData } from '../../context/TicketsDataContext';
 import { ticketsForCategory } from '../../services/ticketService';
-import { TicketsHeader } from '../TicketsHeader/TicketsHeader';
+import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
 import { TicketCategoryTabs } from '../TicketCategoryTabs/TicketCategoryTabs';
 import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
@@ -56,7 +56,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   return (
     <View style={styles.screen}>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-      <TicketsHeader
+      <AppHeader
         role={role}
         isCompact={isCompact}
         activeTab="tickets"

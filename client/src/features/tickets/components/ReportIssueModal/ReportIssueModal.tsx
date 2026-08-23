@@ -42,6 +42,8 @@ export function ReportIssueModal({
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [errors, setErrors] = useState<ReportIssueErrors>({});
   const submittingRef = useRef(false);
+  const isFormValid =
+    title.trim().length > 0 && location.trim().length > 0 && !!category;
 
   // Every open starts from a clean slate; closing discards any draft.
   useEffect(() => {
@@ -68,6 +70,9 @@ export function ReportIssueModal({
     const nextErrors = validateReportIssue({ title, location });
     if (Object.values(nextErrors).some(Boolean)) {
       setErrors(nextErrors);
+      return;
+    }
+    if (!isFormValid) {
       return;
     }
     // Latch against rapid double-taps creating duplicate tickets.
@@ -112,7 +117,7 @@ export function ReportIssueModal({
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} maxWidth={460}>
+    <BottomSheet visible={visible} onClose={onClose} maxWidth={520}>
       <View style={styles.sheet} testID="report-modal">
         <ScrollView
           style={styles.sheetScroll}
@@ -208,8 +213,14 @@ export function ReportIssueModal({
             testID="report-submit"
             accessibilityRole="button"
             accessibilityLabel={strings.tickets.submit}
+            disabled={!isFormValid}
+            accessibilityState={{ disabled: !isFormValid }}
             onPress={submit}
-            style={[styles.button, styles.primaryButton]}
+            style={[
+              styles.button,
+              styles.primaryButton,
+              isFormValid ? null : styles.primaryButtonDisabled,
+            ]}
           >
             <Text style={[styles.buttonLabel, styles.primaryLabel]}>
               {strings.tickets.submit}

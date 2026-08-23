@@ -19,12 +19,12 @@ export const createStyles = (
       flex: 1,
     },
     content: {
-      paddingHorizontal: dimensions.pagePaddingX,
+      paddingHorizontal: spacing.xl,
       paddingTop: spacing.xxl + 3,
       paddingBottom: compact ? spacing.xxl + 40 : spacing.xxl + 8,
-      alignSelf: 'flex-start',
+      alignSelf: 'center',
       width: '100%',
-      maxWidth: dimensions.menuCardMaxWidth + dimensions.pagePaddingX * 2,
+      maxWidth: dimensions.menuCardMaxWidth,
     },
     sectionHeading: {
       flexDirection: 'row',
