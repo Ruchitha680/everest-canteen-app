@@ -13,7 +13,8 @@ const FOOD_IMAGES: Record<string, string> = {
   'breakfast-boiled-egg': '/images/food/breakfast-boiled-egg.jpg',
   'breakfast-poha': '/images/food/breakfast-poha.jpg',
   'breakfast-semiya-upma': '/images/food/breakfast-semiya-upma.jpg',
-  'breakfast-vegetable-sandwich': '/images/food/breakfast-vegetable-sandwich.jpg',
+  'breakfast-vegetable-sandwich':
+    '/images/food/breakfast-vegetable-sandwich.jpg',
   'breakfast-egg-sandwich': '/images/food/breakfast-egg-sandwich.jpg',
   'lunch-curd-rice': '/images/food/lunch-curd-rice.jpg',
   'lunch-lemon-rice': '/images/food/lunch-lemon-rice.jpg',
