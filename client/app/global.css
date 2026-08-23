@@ -14,12 +14,10 @@ input:focus-within {
     background-color: #2a2a2c;
     -webkit-text-fill-color: #e6e6e6;
     caret-color: #e6e6e6;
-    transition: background-color 9999s ease-in-out 0s;
   }
+}
 
-  input::selection,
-  textarea::selection {
-    background-color: #f6d07f;
-    color: #1f1602;
-  }
+[data-testid='login-email-input']::selection,
+[data-testid='login-password-input']::selection {
+  background-color: transparent;
 }
