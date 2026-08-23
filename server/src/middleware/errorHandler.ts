@@ -6,10 +6,11 @@ export function notFoundHandler(_req: Request, res: Response): void {
 }
 
 export function errorHandler(
-  _err: unknown,
+  err: unknown,
   _req: Request,
   res: Response,
   _next: NextFunction,
 ): void {
+  console.error('[api] unhandled error:', err);
   failure(res, 500, 'INTERNAL', 'Internal server error');
 }

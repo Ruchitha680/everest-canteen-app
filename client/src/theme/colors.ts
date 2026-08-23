@@ -1,3 +1,19 @@
+export interface Palette {
+  background: string;
+  surface: string;
+  border: string;
+  focus: string;
+  textPrimary: string;
+  textOnSurface: string;
+  textSecondary: string;
+  placeholder: string;
+  primary: string;
+  onPrimary: string;
+  disabledSurface: string;
+  danger: string;
+  focusE: string;
+}
+
 export const palette = {
   brandYellow: '#E3A73B',
   accentSoft: '#F9EFDF',
@@ -31,6 +47,18 @@ export const palette = {
   darkGreenBg: '#14332A',
   darkRedBg: '#3A2220',
   darkDisabled: '#5A5A5A',
+
+  focusDeep: '#8A5F06',
+  focusTint: '#e3ba62',
+  inkOnYellow: '#2B2106',
+  placeholderOnYellow: '#8A6A1C',
+  actionInkOnYellow: '#6B4A03',
+  disabledOnYellow: '#EBD9AC',
+  errorText: '#B3261E',
+  focusTintDark: '#f6d07f',
+  placeholderDark: '#8C8C8C',
+  actionInkDark: '#1F1602',
+  dangerSoftDark: '#F2B8B5',
 } as const;
 
 export const lightColors = {
@@ -74,9 +102,18 @@ export const lightColors = {
 
   disabled: palette.disabledGray,
   error: palette.errorRed,
+
+  focus: palette.focusDeep,
+  focusE: palette.focusTint,
+  textOnSurface: palette.inkOnYellow,
+  placeholder: palette.placeholderOnYellow,
+  primary: palette.white,
+  onPrimary: palette.actionInkOnYellow,
+  disabledSurface: palette.disabledOnYellow,
+  danger: palette.errorText,
 } as const;
 
-export const darkColors: ColorTokenMap = {
+export const darkColors = {
   background: palette.brandYellow,
   splashBackground: palette.brandYellow,
   textPrimary: palette.white,
@@ -117,7 +154,54 @@ export const darkColors: ColorTokenMap = {
 
   disabled: palette.darkDisabled,
   error: palette.errorRed,
-};
+
+  // Extended semantic tokens
+  focus: palette.brandYellow,
+  focusE: palette.focusTintDark,
+  textOnSurface: palette.darkHeading,
+  placeholder: palette.placeholderDark,
+  primary: palette.brandYellow,
+  onPrimary: palette.actionInkDark,
+  disabledSurface: palette.darkBorder,
+  danger: palette.dangerSoftDark,
+} as const;
 
 export type ColorToken = keyof typeof lightColors;
 export type ColorTokenMap = Record<ColorToken, `#${string}`>;
+
+export const light: Palette = {
+  background: '#F7F7F7',
+  surface: '#FFFFFF',
+  border: '#E0E0E0',
+  focus: '#ECA508',
+  focusE: '#eec97a',
+  textPrimary: '#2B2B2B',
+  textOnSurface: '#2B2B2B',
+  textSecondary: '#707070',
+  placeholder: '#9A9A9A',
+  primary: '#ECA508',
+  onPrimary: '#FFFFFF',
+  disabledSurface: '#E8E8E8',
+  danger: '#B3261E',
+};
+
+export const dark: Palette = {
+  background: '#171717',
+  surface: '#232323',
+  border: '#3A3A3A',
+  focus: '#ECA508',
+  focusE: '#f6d07f',
+  textPrimary: '#FFFFFF',
+  textOnSurface: '#F5F5F5',
+  textSecondary: '#B5B5B5',
+  placeholder: '#8C8C8C',
+  primary: '#ECA508',
+  onPrimary: '#FFFFFF',
+  disabledSurface: '#333333',
+  danger: '#F2B8B5',
+};
+
+export const colors = {
+  light,
+  dark,
+} as const;

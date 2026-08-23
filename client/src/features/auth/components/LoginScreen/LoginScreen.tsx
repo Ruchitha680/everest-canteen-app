@@ -130,6 +130,20 @@ export function LoginScreen() {
                 {isSubmitting ? strings.auth.signingIn : strings.auth.signIn}
               </Text>
             </Pressable>
+            <View style={styles.registerRow}>
+              <Text style={styles.registerPrompt}>
+                {strings.auth.registerPrompt}
+              </Text>
+              <Pressable
+                testID="login-register"
+                accessibilityRole="link"
+                onPress={() => router.push('/screen/verify')}
+              >
+                <Text style={styles.registerAction}>
+                  {strings.auth.registerAction}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

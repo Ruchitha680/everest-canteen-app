@@ -79,5 +79,22 @@ export const createStyles = (
       fontSize: 18,
       color: palette.white,
     },
+    registerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.lg,
+    },
+    registerPrompt: {
+      fontFamily: fonts.regular,
+      fontSize: 16,
+      color: isDark ? colors.textSecondary : '#A5A5A5',
+    },
+    registerAction: {
+      fontFamily: fonts.semibold,
+      fontSize: 16,
+      color: colors.accent,
+    },
   });
 };

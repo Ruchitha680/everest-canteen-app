@@ -16,3 +16,7 @@ client/node_modules
 # generated native project (regenerate with `npx expo prebuild -p android`)
 client/android/
 client/package-lock.json
+# Firebase service account keys (never commit)
+serviceAccount*.json
+
+service-account*.json

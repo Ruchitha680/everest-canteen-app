@@ -1,0 +1,6 @@
+input:focus,
+input:focus-visible,
+input:focus-within {
+  outline: none;
+  box-shadow: none;
+}

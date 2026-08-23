@@ -146,7 +146,7 @@ describe('theme', () => {
     schemes.forEach((scheme) => {
       const theme = getTheme(scheme);
       const fontNames = new Set(Object.values(theme.fonts));
-      const colorValues = new Set(Object.values(theme.colors));
+      const colorValues = new Set<string>(Object.values(theme.colors));
       Object.values(theme.typography.textStyles).forEach((style) => {
         expect(fontNames.has(style.fontFamily)).toBe(true);
         expect(typeof style.fontSize).toBe('number');

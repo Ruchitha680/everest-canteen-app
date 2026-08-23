@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "concurrently -n client,server -c cyan,magenta \"npm run dev:client\" \"npm run dev:server\"",
     "dev:client": "npm run start --prefix client",
-    "dev:server": "npm run build:server && node server/dist/local.js",
+    "dev:server": "npm run build:server && infisical run --env=dev -- node server/dist/local.js",
     "typecheck": "tsc --noEmit",
     "typecheck:server": "tsc --noEmit -p server/tsconfig.json",
     "build:server": "tsc -p server/tsconfig.json",
@@ -23,12 +23,15 @@
     "test:server": "jest --passWithNoTests server"
   },
   "dependencies": {
+    "cors": "^2.8.6",
     "express": "^5.1.0",
+    "firebase": "^12.18.0",
     "firebase-admin": "^12.7.0",
     "firebase-functions": "^6.1.1"
   },
   "devDependencies": {
     "@expo-google-fonts/poppins": "^0.4.1",
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.1",
     "@types/jest": "^29.5.14",
     "@types/node": "^22.10.2",

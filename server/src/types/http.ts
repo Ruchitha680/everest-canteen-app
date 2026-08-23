@@ -5,7 +5,14 @@ export interface StatusResponse {
   uptimeSeconds: number;
 }
 
-export type ApiErrorCode = 'NOT_FOUND' | 'INTERNAL';
+export type RegistrationStatus = 'unknown' | 'pending' | 'registered';
+
+export interface RegistrationStatusResponse {
+  status: RegistrationStatus;
+}
+
+export type ApiErrorCode =
+  'NOT_FOUND' | 'INTERNAL' | 'INVALID_EMAIL' | 'INVALID_DOMAIN';
 
 export interface ApiErrorResponse {
   error: {

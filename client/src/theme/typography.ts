@@ -10,7 +10,7 @@ export function createTypography(colors: ColorTokenMap) {
     },
     size: {
       xs: 12,
-      sm: 14,
+      sm: 13,
       md: 16,
       lg: 24,
       xl: 28,
@@ -27,13 +27,20 @@ export function createTypography(colors: ColorTokenMap) {
         fontSize: 16,
         color: colors.onSplash,
       },
-      greeting: { fontFamily: fonts.bold, fontSize: 26, color: colors.heading },
+      greeting: {
+        fontFamily: fonts.bold,
+        fontSize: 26,
+        color: colors.heading,
+      },
       subtitle: {
         fontFamily: fonts.medium,
         fontSize: 14,
         color: colors.muted,
       },
-      nav: { fontFamily: fonts.regular, fontSize: 14 },
+      nav: {
+        fontFamily: fonts.regular,
+        fontSize: 14,
+      },
       sectionHeading: {
         fontFamily: fonts.extrabold,
         fontSize: 22,
@@ -54,7 +61,10 @@ export function createTypography(colors: ColorTokenMap) {
         fontSize: 25,
         color: colors.accent,
       },
-      categoryTab: { fontFamily: fonts.semibold, fontSize: 15 },
+      categoryTab: {
+        fontFamily: fonts.semibold,
+        fontSize: 15,
+      },
       categoryHeading: {
         fontFamily: fonts.extrabold,
         fontSize: 18,
@@ -65,3 +75,16 @@ export function createTypography(colors: ColorTokenMap) {
 }
 
 export type Typography = ReturnType<typeof createTypography>;
+
+export const typography = {
+  family: {
+    regular: fonts.regular,
+    semibold: fonts.semibold,
+  },
+  size: {
+    sm: 13,
+    md: 16,
+    lg: 24,
+    xl: 32,
+  },
+} as const;
