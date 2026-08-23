@@ -76,7 +76,7 @@ describe('AuthField', () => {
     expect(input().props.secureTextEntry).toBe(true);
 
     const maskedEye = tree.root.findByProps({ testID: 'eye-off' });
-    expect(maskedEye.findAllByType(Text).length).toBe(0);
+    expect(maskedEye.findByProps({ name: 'eye-off' })).toBeDefined();
     const toggle = tree.root.findByProps({
       accessibilityLabel: strings.auth.showPasswordAccessibilityLabel,
     });
