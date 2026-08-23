@@ -18,6 +18,17 @@ export interface VerifiedEmailSource {
   getVerifiedEmail(): Promise<string | null>;
 }
 
+export type DetectionState =
+  'idle' | 'verified' | 'transientError' | 'unrecoverable';
+
+export type RegistrationSessionResult =
+  { ok: true } | { ok: false; kind: 'transient' | 'unrecoverable' };
+
+export interface VerificationLandingParameters {
+  mode?: string;
+  oobCode?: string;
+}
+
 export interface ProfileCompletionPayload {
   fullName: string;
   email: string;
