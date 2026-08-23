@@ -19,6 +19,7 @@ import { ThemeProvider } from '../src/theme/ThemeProvider';
 import { SessionProvider } from '../src/features/auth/context/SessionContext';
 import { CartProvider } from '../src/features/cart/context/CartContext';
 import { MenuDataProvider } from '../src/features/menu/context/MenuDataContext';
+import { TicketsDataProvider } from '../src/features/tickets/context/TicketsDataContext';
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -55,8 +56,10 @@ export default function RootLayout() {
       <SessionProvider>
         <CartProvider>
           <MenuDataProvider>
-            <StatusBar style="light" />
-            <Stack screenOptions={{ headerShown: false }} />
+            <TicketsDataProvider>
+              <StatusBar style="light" />
+              <Stack screenOptions={{ headerShown: false }} />
+            </TicketsDataProvider>
           </MenuDataProvider>
         </CartProvider>
       </SessionProvider>
