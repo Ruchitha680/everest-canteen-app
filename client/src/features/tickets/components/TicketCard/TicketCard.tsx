@@ -24,7 +24,7 @@ export function TicketCard({ ticket, role, onResolve }: TicketCardProps) {
     <View style={styles.card} testID={`ticket-card-${ticket.id}`}>
       <Text style={styles.title}>{ticket.title}</Text>
       <Text style={styles.location}>{ticket.location}</Text>
-      <View style={styles.metaRow}>
+      <View style={styles.metaStack}>
         <Text style={styles.time}>{ticket.time}</Text>
         <View
           testID={`ticket-status-${ticket.id}`}

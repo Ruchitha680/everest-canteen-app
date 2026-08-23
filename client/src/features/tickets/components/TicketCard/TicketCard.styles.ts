@@ -25,10 +25,9 @@ export const createStyles = ({ colors, fonts, spacing, radius }: Theme) =>
       color: colors.muted,
       marginTop: spacing.md - 2,
     },
-    metaRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.lg,
+    metaStack: {
+      alignItems: 'flex-start',
+      gap: spacing.sm,
       marginTop: spacing.md,
     },
     time: {
