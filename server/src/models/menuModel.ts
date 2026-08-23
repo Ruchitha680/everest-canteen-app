@@ -2,10 +2,6 @@ import { getFirestore } from 'firebase-admin/firestore';
 
 import type { MenuItemDocument } from '../types/cart';
 
-/**
- * Reads one seeded menu item. Returns null when the id is unknown so callers can
- * decide their own "not found" semantics.
- */
 export async function getMenuItem(
   itemId: string,
 ): Promise<MenuItemDocument | null> {

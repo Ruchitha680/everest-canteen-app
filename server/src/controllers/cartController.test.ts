@@ -22,7 +22,6 @@ const mockAddItemToCart = jest.mocked(addItemToCart);
 function buildApp(): Express {
   const app = express();
   app.use(express.json());
-  // Stands in for requireAuth, which guarantees req.uid upstream in production.
   app.use((req, _res, next) => {
     (req as { uid?: string }).uid = 'user-1';
     next();
@@ -41,7 +40,6 @@ describe('cartController', () => {
   });
 
   it('answers 400 VALIDATION when the body has no itemId', async () => {
-    // The real service rejects blank/absent ids; mirror that here.
     mockAddItemToCart.mockRejectedValue(
       new CartValidationError('itemId is required'),
     );

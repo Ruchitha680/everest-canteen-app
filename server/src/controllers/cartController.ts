@@ -9,11 +9,6 @@ import {
 } from '../services/cartService';
 import { failure, ok } from '../utils/responses';
 
-/**
- * POST /api/v1/cart/items — requireAuth has already verified the caller, so uid
- * is always present here. Typed service errors map onto status codes; anything
- * unexpected falls through to the global handler.
- */
 export function cartController(
   req: Request,
   res: Response,

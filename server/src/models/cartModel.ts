@@ -2,11 +2,6 @@ import { getFirestore } from 'firebase-admin/firestore';
 
 import type { CartDocument, CartItemEntry } from '../types/cart';
 
-/**
- * Adds one unit of an item to the user's cart inside a Firestore transaction.
- * Concurrent calls for the same cart therefore SUM instead of overwriting each
- * other: the read-modify-write is atomic. Returns the stored document state.
- */
 export async function addItemAtomic(
   uid: string,
   entry: Omit<CartItemEntry, 'qty'>,

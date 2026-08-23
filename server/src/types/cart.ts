@@ -1,5 +1,3 @@
-/** Shared cart vocabulary for the /api/v1/cart endpoints (see data-model.md). */
-
 export interface CartItemEntry {
   itemId: string;
   name: string;
@@ -12,7 +10,6 @@ export interface CartDocument {
   updatedAt: number;
 }
 
-/** Shape stored under menuItems/{id} by the seed script (read-only here). */
 export interface MenuItemDocument {
   id: string;
   name: string;

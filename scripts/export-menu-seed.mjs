@@ -1,10 +1,3 @@
-/**
- * Exports the static menu data (single source of truth on the client) into a JSON
- * file the server can seed Firestore from.
- *
- * Run: npm run menu:export-seed
- * Needs Node >= 22.6 (--experimental-strip-types); newer Nodes enable it already.
- */
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 import { MENU_ITEMS } from '../client/src/features/menu/data/menuData.ts';

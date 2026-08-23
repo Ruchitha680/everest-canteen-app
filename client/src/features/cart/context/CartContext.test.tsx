@@ -11,7 +11,6 @@ jest.mock('../services/cartApi', () => ({
 
 const mockAddItemToCart = jest.mocked(addItemToCart);
 
-// Sensible default: server confirms every add. Individual tests override.
 beforeEach(() => {
   mockAddItemToCart.mockReset();
   mockAddItemToCart.mockImplementation(() =>
@@ -35,7 +34,6 @@ function rejectNext(err: Error): Promise<never> {
   });
 }
 
-/** Renders a probe that mirrors every slice of cart state for assertions. */
 async function renderStateProbe() {
   let latest!: ReturnType<typeof useCart>;
   function StateProbe() {

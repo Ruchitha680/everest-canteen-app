@@ -1,9 +1,3 @@
-/**
- * Uploads server/scripts/menu-items.json into the menuItems collection.
- *
- * Run: npm run seed:menu   (needs Firebase credentials via Infisical/env)
- * Merge-safe: re-running never blanks fields the chef CRUD may add later.
- */
 import { readFileSync } from 'node:fs';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';

@@ -32,7 +32,6 @@ export interface ApiErrorResponse {
   };
 }
 
-/** Request enriched by requireAuth once the ID token is verified. */
 export interface AuthenticatedRequest extends Request {
   uid?: string;
 }

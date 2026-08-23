@@ -23,11 +23,6 @@ export class MenuItemUnavailableError extends Error {
   }
 }
 
-/**
- * Adds one unit of a menu item to the user's cart. Validates the id, checks the
- * item exists and is available, then delegates the atomic write. The cart entry
- * snapshots name and price at add time so summaries render without joins.
- */
 export async function addItemToCart(
   uid: string,
   rawItemId: unknown,
