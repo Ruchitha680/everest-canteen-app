@@ -32,6 +32,14 @@ export function clearVerifiedEmail(): void {
   sessionVerifiedEmail = null;
 }
 
+// Resolves the claimed identity for the deferred-registration flow: the
+// in-memory value set when the emailed link landed, falling back to the
+// remembered registration email (covers a fresh tab opening the link).
+export const deferredVerifiedEmailSource: VerifiedEmailSource = {
+  getVerifiedEmail: async () =>
+    sessionVerifiedEmail ?? peekPendingRegistrationEmail(),
+};
+
 let pendingRegistrationEmail: string | null = null;
 
 function readStoredPendingRegistrationEmail(): string | null {
@@ -81,6 +89,54 @@ export function clearPendingRegistrationEmail(): void {
   writeStoredPendingRegistrationEmail(null);
   unverifiedObserved = false;
   writeStoredUnverifiedObservation(false);
+}
+
+const PENDING_AUTH_LINK_KEY = 'everest.pendingAuthLink';
+
+let pendingAuthLink: string | null = null;
+
+function readStoredPendingAuthLink(): string | null {
+  try {
+    return globalThis.localStorage?.getItem(PENDING_AUTH_LINK_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredPendingAuthLink(value: string | null): void {
+  try {
+    if (value === null) {
+      globalThis.localStorage?.removeItem(PENDING_AUTH_LINK_KEY);
+    } else {
+      globalThis.localStorage?.setItem(PENDING_AUTH_LINK_KEY, value);
+    }
+  } catch {
+    // Storage unavailable (private mode, SSR) — memory layer still works.
+  }
+}
+
+export function rememberPendingAuthLink(linkUrl: string): void {
+  pendingAuthLink = linkUrl;
+  writeStoredPendingAuthLink(linkUrl);
+}
+
+export function peekPendingAuthLink(): string | null {
+  if (pendingAuthLink === null) {
+    pendingAuthLink = readStoredPendingAuthLink();
+  }
+  return pendingAuthLink;
+}
+
+export function consumePendingAuthLink(): string | null {
+  const link = peekPendingAuthLink();
+  pendingAuthLink = null;
+  writeStoredPendingAuthLink(null);
+  return link;
+}
+
+export function clearPendingAuthLink(): void {
+  pendingAuthLink = null;
+  writeStoredPendingAuthLink(null);
 }
 
 let unverifiedObserved = false;

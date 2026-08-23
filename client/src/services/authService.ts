@@ -33,6 +33,29 @@ function actionCodeSettings() {
   };
 }
 
+export async function sendRegistrationLink(
+  email: string,
+): Promise<SendVerificationResult> {
+  const authInstance = getFirebaseAuth();
+  try {
+    if (authInstance.currentUser) {
+      await signOut(authInstance);
+    }
+    await sendSignInLinkToEmail(authInstance, email, actionCodeSettings());
+    return { kind: 'sent' };
+  } catch (error) {
+    const code = (error as { code?: string })?.code;
+    switch (code) {
+      case 'auth/network-request-failed':
+        return { kind: 'networkError' };
+      case 'auth/too-many-requests':
+        return { kind: 'rateLimited' };
+      default:
+        return { kind: 'unknownError' };
+    }
+  }
+}
+
 export async function createAccountAndSendVerification(
   email: string,
 ): Promise<SendVerificationResult> {

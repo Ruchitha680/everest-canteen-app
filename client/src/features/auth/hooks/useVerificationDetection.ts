@@ -2,11 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DetectionState, VerificationLandingParameters } from '../types';
 import { checkRegistrationStatus } from '../../../services/registrationApi';
 import {
-  completeSignInFromEmailLink,
-  confirmVerificationCode,
-  establishRegistrationSession,
-} from '../services/verificationSession';
-import {
   clearPendingRegistrationEmail,
   clearVerifiedEmail,
   consumePendingRegistrationEmail,
@@ -15,6 +10,11 @@ import {
   peekPendingRegistrationEmail,
   setVerifiedEmail,
 } from '../services/verifiedEmailSource';
+import {
+  confirmVerificationCode,
+  establishRegistrationSession,
+  stashEmailLinkForDeferredAuthentication,
+} from '../services/verificationSession';
 
 export const VERIFICATION_POLL_INTERVAL_MS = 4000;
 
@@ -148,9 +148,10 @@ export function useVerificationDetection({
     [resolveStatusFlow, settleUnrecoverable, settleVerified],
   );
 
-  // The emailed SIGN-IN link lands directly on the app (Firebase forwards
-  // signIn-mode links without its hosted page). Completing it authenticates
-  // the user and marks the email verified in one step — no server hop.
+  // The emailed SIGN-IN link landing directly on the app proves inbox
+  // ownership without provisioning anything: the raw link is stashed for the
+  // deferred Create Account step, and the claimed email carries over to the
+  // registration screen.
   const runSignInLanding = useCallback(async (): Promise<void> => {
     const resolved =
       optionsRef.current.pendingEmail?.trim() ||
@@ -160,17 +161,9 @@ export function useVerificationDetection({
       settleUnrecoverable();
       return;
     }
-    try {
-      await completeSignInFromEmailLink(resolved);
-      if (!settledRef.current) {
-        settleVerified(resolved);
-      }
-    } catch (error) {
-      if (!isRecoveryActionCodeError(error)) {
-        setState('transientError');
-        return;
-      }
-      settleUnrecoverable();
+    await stashEmailLinkForDeferredAuthentication();
+    if (!settledRef.current) {
+      settleVerified(resolved);
     }
   }, [settleUnrecoverable, settleVerified]);
 

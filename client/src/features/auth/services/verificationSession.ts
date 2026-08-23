@@ -2,11 +2,11 @@ import {
   applyActionCode,
   checkActionCode,
   signInWithCustomToken,
-  signInWithEmailLink,
 } from 'firebase/auth';
 import type { RegistrationSessionResult } from '../types';
 import { requestRegistrationSession } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { rememberPendingAuthLink } from './verifiedEmailSource';
 
 export async function confirmVerificationCode(
   oobCode: string,
@@ -33,11 +33,10 @@ export async function establishRegistrationSession(
   }
 }
 
-// Completing a sign-in with the emailed link proves inbox ownership, so
-// Firebase marks the account emailVerified and leaves a live session — no
-// hosted handler page and no extra server hop required.
-export async function completeSignInFromEmailLink(
-  email: string,
-): Promise<void> {
-  await signInWithEmailLink(getFirebaseAuth(), email, window.location.href);
+// The emailed SIGN-IN link landing in the app proves inbox ownership, but
+// per the deferred-registration flow nothing is provisioned yet: the raw
+// link is stashed so Create Account can authenticate + create the account
+// with the chosen password later.
+export async function stashEmailLinkForDeferredAuthentication(): Promise<void> {
+  rememberPendingAuthLink(window.location.href);
 }
