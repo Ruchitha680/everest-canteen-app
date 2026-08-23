@@ -177,7 +177,9 @@ describe('chef edits reflect on the user view (same session)', () => {
     const tree = await renderBothRoles();
 
     expect(userState(tree)).toBe('Veg Biryani|70|available');
-    tree.unmount();
+    await act(async () => {
+      tree.unmount();
+    });
   });
 
   it('reflects chef edits on the user view immediately', async () => {
@@ -188,7 +190,9 @@ describe('chef edits reflect on the user view (same session)', () => {
     });
 
     expect(userState(tree)).toBe('Veg Biryani Special|75|available');
-    tree.unmount();
+    await act(async () => {
+      tree.unmount();
+    });
   });
 
   it('marks the item unavailable for the user when the chef hides it', async () => {
@@ -199,7 +203,9 @@ describe('chef edits reflect on the user view (same session)', () => {
     });
 
     expect(userState(tree)).toBe('Veg Biryani|70|unavailable');
-    tree.unmount();
+    await act(async () => {
+      tree.unmount();
+    });
   });
 
   it('removes the item from the user view when the chef deletes it', async () => {
@@ -210,7 +216,9 @@ describe('chef edits reflect on the user view (same session)', () => {
     });
 
     expect(userState(tree)).toBe('missing');
-    tree.unmount();
+    await act(async () => {
+      tree.unmount();
+    });
   });
 
   it('shows the skeleton placeholder for a newly added item without a photo', async () => {
@@ -226,7 +234,9 @@ describe('chef edits reflect on the user view (same session)', () => {
     expect(card).not.toBeNull();
     expect(countByTestID(card, 'skeleton-image')).toBe(1);
     expect(countByTestID(card, 'food-image')).toBe(0);
-    tree.unmount();
+    await act(async () => {
+      tree.unmount();
+    });
   });
 });
 
@@ -296,8 +306,10 @@ describe('chef changes reach an independent user tab via storage events', () => 
         id.startsWith('menu-item-custom-'),
       ),
     ).not.toBeNull();
-    chefTab.unmount();
-    userTab.unmount();
+    await act(async () => {
+      chefTab.unmount();
+      userTab.unmount();
+    });
   });
 
   it('reflects an edit made in the chef tab on the user tab', async () => {
@@ -318,8 +330,10 @@ describe('chef changes reach an independent user tab via storage events', () => 
     await deliverStorageEvent();
 
     expect(userState(userTab)).toBe('Veg Biryani Special|75|available');
-    chefTab.unmount();
-    userTab.unmount();
+    await act(async () => {
+      chefTab.unmount();
+      userTab.unmount();
+    });
   });
 
   it('reflects hide and delete from the chef tab on the user tab', async () => {
@@ -346,8 +360,10 @@ describe('chef changes reach an independent user tab via storage events', () => 
     await deliverStorageEvent();
     expect(userState(userTab)).toBe('missing');
 
-    chefTab.unmount();
-    userTab.unmount();
+    await act(async () => {
+      chefTab.unmount();
+      userTab.unmount();
+    });
   });
 
   it('restores chef-created items after the user tab fully reloads', async () => {
@@ -362,7 +378,9 @@ describe('chef changes reach an independent user tab via storage events', () => 
 
     // A reload discards all JS state; the replacement tab rebuilds purely
     // from persisted storage.
-    chefTab.unmount();
+    await act(async () => {
+      chefTab.unmount();
+    });
     const freshTab = await renderTab(
       <MenuDataProvider>
         <UserView />
@@ -374,7 +392,9 @@ describe('chef changes reach an independent user tab via storage events', () => 
         id.startsWith('menu-item-custom-'),
       ),
     ).not.toBeNull();
-    freshTab.unmount();
+    await act(async () => {
+      freshTab.unmount();
+    });
   });
 });
 
@@ -474,7 +494,9 @@ describe('the chef Open/Paused toggle reaches an independent user tab', () => {
     await deliverStatusStorageEvent();
     expect(shownStatus(userTab)).toBe('open');
 
-    chefTab.unmount();
-    userTab.unmount();
+    await act(async () => {
+      chefTab.unmount();
+      userTab.unmount();
+    });
   });
 });
