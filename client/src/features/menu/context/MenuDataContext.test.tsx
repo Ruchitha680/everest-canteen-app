@@ -1,0 +1,246 @@
+import { act } from 'react';
+import { Text } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import renderer from 'react-test-renderer';
+
+import { MENU_ITEMS } from '../data/menuData';
+import {
+  MenuDataProvider,
+  STATUS_SAVE_LATENCY_MS,
+  useMenuData,
+  type MenuDataContextValue,
+} from './MenuDataContext';
+
+function Probe({
+  onState,
+}: {
+  onState: (value: MenuDataContextValue) => void;
+}) {
+  onState(useMenuData());
+  return <Text>probe</Text>;
+}
+
+async function mountProbe(
+  onState: (value: MenuDataContextValue) => void,
+): Promise<renderer.ReactTestRenderer> {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <MenuDataProvider>
+        <Probe onState={onState} />
+      </MenuDataProvider>,
+    );
+    // Allow the storage restore effect to settle before the caller mutates.
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  return tree;
+}
+
+describe('MenuDataContext persistence', () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+  });
+
+  it('falls back to seeded items when storage is empty', async () => {
+    let state!: MenuDataContextValue;
+    const tree = await mountProbe((value) => {
+      state = value;
+    });
+
+    expect(state.items).toEqual(MENU_ITEMS);
+    tree.unmount();
+  });
+
+  it('restores edits, additions and availability across a remount', async () => {
+    let state!: MenuDataContextValue;
+    const first = await mountProbe((value) => {
+      state = value;
+    });
+
+    act(() => {
+      state.toggleItemAvailability('breakfast-aloo-paratha');
+    });
+    act(() => {
+      state.saveItem({
+        name: 'Persistence Test Item',
+        description: 'Added by the sync test.',
+        price: 15,
+        minQuantity: 2,
+        categoryId: 'snacks',
+      });
+    });
+    act(() => {
+      state.deleteItem('breakfast-bread-omelette');
+    });
+    first.unmount();
+
+    let restored!: MenuDataContextValue;
+    const second = await mountProbe((value) => {
+      restored = value;
+    });
+
+    const toggled = restored.items.find(
+      (item) => item.id === 'breakfast-aloo-paratha',
+    );
+    expect(toggled?.isAvailable).toBe(false);
+    expect(
+      restored.items.some((item) => item.name === 'Persistence Test Item'),
+    ).toBe(true);
+    expect(
+      restored.items.some((item) => item.id === 'breakfast-bread-omelette'),
+    ).toBe(false);
+
+    second.unmount();
+  });
+
+  it('persists and restores the Open/Paused state across a remount', async () => {
+    let state!: MenuDataContextValue;
+    const first = await mountProbe((value) => {
+      state = value;
+    });
+    expect(state.status).toBe('open');
+
+    jest.useFakeTimers();
+    act(() => {
+      state.toggleStatus();
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(STATUS_SAVE_LATENCY_MS);
+    });
+    expect(state.status).toBe('paused');
+    expect(AsyncStorage.getItem('canteen.status.v1')).resolves.toBe(
+      JSON.stringify('paused'),
+    );
+    first.unmount();
+    jest.useRealTimers();
+
+    let restored!: MenuDataContextValue;
+    const second = await mountProbe((value) => {
+      restored = value;
+    });
+    expect(restored.status).toBe('paused');
+
+    second.unmount();
+  });
+});
+
+describe('MenuDataContext shared-store pushes (remote sync on)', () => {
+  const ORIGINAL_ENV = { ...process.env };
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'http://api.test';
+    process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = 'on';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: [], added: 0, skipped: 0 }),
+    });
+  });
+
+  afterEach(() => {
+    process.env = ORIGINAL_ENV;
+    jest.restoreAllMocks();
+  });
+
+  function callsTo(method: string, urlPart: string): unknown[][] {
+    return (global.fetch as jest.Mock).mock.calls.filter(
+      ([url, init]) =>
+        String(url).includes(urlPart) &&
+        (init as RequestInit | undefined)?.method === method,
+    );
+  }
+
+  it('pushes create, edit, hide/show and delete to the API', async () => {
+    let state!: MenuDataContextValue;
+    const tree = await mountProbe((value) => {
+      state = value;
+    });
+
+    // Let the mount-time bootstrap calls settle before mutating.
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      state.saveItem({
+        name: 'Shared Special',
+        description: 'Created during the sync test.',
+        price: 60,
+        minQuantity: null,
+        categoryId: 'snacks',
+      });
+    });
+    const createdId = state.items.find((item) =>
+      item.id.startsWith('custom-'),
+    )?.id;
+    expect(createdId).toBeDefined();
+
+    act(() => {
+      state.toggleItemAvailability('breakfast-aloo-paratha');
+    });
+    act(() => {
+      state.deleteItem('breakfast-bread-omelette');
+    });
+    act(() => {
+      state.saveItem(
+        {
+          name: 'Shared Special Renamed',
+          description: 'Created during the sync test.',
+          price: 65,
+          minQuantity: null,
+          categoryId: 'snacks',
+        },
+        createdId,
+      );
+    });
+
+    // Flush the fire-and-forget pushes.
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(callsTo('POST', '/api/v1/menu/items')).toHaveLength(1);
+    expect(
+      callsTo('PATCH', '/api/v1/menu/items/breakfast-aloo-paratha'),
+    ).toHaveLength(1);
+    expect(
+      callsTo('DELETE', '/api/v1/menu/items/breakfast-bread-omelette'),
+    ).toHaveLength(1);
+    expect(callsTo('PATCH', `/api/v1/menu/items/${createdId}`)).toHaveLength(1);
+
+    tree.unmount();
+  });
+
+  it('pushes Open/Paused toggles to the shared store', async () => {
+    let state!: MenuDataContextValue;
+    const tree = await mountProbe((value) => {
+      state = value;
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    jest.useFakeTimers();
+    act(() => {
+      state.toggleStatus();
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(STATUS_SAVE_LATENCY_MS);
+    });
+    jest.useRealTimers();
+
+    // Flush the fire-and-forget push.
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const puts = callsTo('PUT', '/api/v1/canteen/status');
+    expect(puts).toHaveLength(1);
+    const init = (puts[0] as unknown[])[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toStrictEqual({ status: 'paused' });
+
+    tree.unmount();
+  });
+});
