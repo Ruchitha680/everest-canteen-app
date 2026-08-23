@@ -24,6 +24,9 @@ export const createStyles = ({ colors, spacing, typography, radius }: Theme) =>
       fontSize: typography.size.md,
       color: colors.text,
     },
+    inputFilled: {
+      backgroundColor: colors.inputFilled,
+    },
     inputWithTrailing: {
       paddingRight: spacing.xxl + spacing.lg,
     },

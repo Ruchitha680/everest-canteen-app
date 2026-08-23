@@ -12,6 +12,7 @@ interface PasswordInputFieldProps {
   onBlur?: () => void;
   error?: string | null;
   autoComplete?: 'new-password' | 'current-password' | 'off';
+  placeholder?: string;
 }
 
 export function PasswordInputField({
@@ -21,6 +22,7 @@ export function PasswordInputField({
   onBlur,
   error,
   autoComplete = 'new-password',
+  placeholder,
 }: PasswordInputFieldProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -46,6 +48,7 @@ export function PasswordInputField({
         secureTextEntry={!visible}
         autoCapitalize="none"
         autoComplete={autoComplete}
+        placeholder={placeholder}
         trailing={
           <Pressable
             onPress={() => setVisible((current) => !current)}

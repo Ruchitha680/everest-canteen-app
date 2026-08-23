@@ -5,7 +5,7 @@ const DESKTOP_BREAKPOINT = 768;
 const CONTENT_MAX_WIDTH = 640;
 
 export const createStyles = (
-  { colors, fonts, spacing, typography, radius }: Theme,
+  { colors, fonts, spacing, typography, radius, palette }: Theme,
   windowWidth: number,
 ) => {
   const isDesktop = windowWidth >= DESKTOP_BREAKPOINT;
@@ -24,7 +24,7 @@ export const createStyles = (
     },
     title: {
       fontFamily: typography.family.display,
-      fontSize: typography.size.xxl,
+      fontSize: 40,
       color: colors.textPrimary,
       textAlign: 'center',
     },
@@ -83,6 +83,28 @@ export const createStyles = (
     },
     actions: {
       marginTop: spacing.sm,
+    },
+    helpButton: {
+      position: 'absolute',
+      right: spacing.xl,
+      bottom: spacing.xl,
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: palette.white,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.12,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    helpIcon: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.xl,
+      lineHeight: typography.size.xl,
+      color: palette.textOnAccentInk,
     },
   });
 };

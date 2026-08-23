@@ -116,12 +116,14 @@ export function CompleteProfileScreen({
           onChangeText={form.setPassword}
           onBlur={form.blurPassword}
           error={form.errors.password}
+          placeholder={strings.auth.registration.passwordPlaceholder}
         />
         <PasswordInputField
           label={strings.auth.registration.confirmPasswordLabel}
           value={form.values.confirmPassword}
           onChangeText={form.setConfirmPassword}
           error={form.errors.confirmPassword}
+          placeholder={strings.auth.registration.passwordPlaceholder}
         />
         {form.errorMessage ? (
           <View style={styles.errorBanner}>
@@ -136,6 +138,15 @@ export function CompleteProfileScreen({
           />
         </View>
       </ScrollView>
+
+      <Pressable
+        style={styles.helpButton}
+        onPress={() => {}}
+        accessibilityRole="button"
+        accessibilityLabel={strings.auth.registration.helpLabel}
+      >
+        <Text style={styles.helpIcon}>?</Text>
+      </Pressable>
     </View>
   );
 }

@@ -34,6 +34,9 @@ export const palette = {
   redLight: '#F9E2E2',
   errorRed: '#F05757',
 
+  filledFieldBlue: '#E8ECFC',
+  darkFilledFieldBlue: '#2B3252',
+
   darkSurface: '#1C1C1E',
   darkCard: '#2A2A2C',
   darkAccentSoft: '#3B3223',
@@ -111,6 +114,8 @@ export const lightColors = {
   onPrimary: palette.actionInkOnYellow,
   disabledSurface: palette.disabledOnYellow,
   danger: palette.errorText,
+
+  inputFilled: palette.filledFieldBlue,
 } as const;
 
 export const darkColors = {
@@ -164,6 +169,8 @@ export const darkColors = {
   onPrimary: palette.actionInkDark,
   disabledSurface: palette.darkBorder,
   danger: palette.dangerSoftDark,
+
+  inputFilled: palette.darkFilledFieldBlue,
 } as const;
 
 export type ColorToken = keyof typeof lightColors;

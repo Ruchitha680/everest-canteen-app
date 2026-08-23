@@ -7,7 +7,7 @@ export const createStyles = ({ colors, spacing, radius, typography }: Theme) =>
       width: '100%',
       backgroundColor: colors.accent,
       borderRadius: radius.field,
-      paddingVertical: 14,
+      paddingVertical: 17,
       paddingHorizontal: spacing.xl,
       alignItems: 'center',
       justifyContent: 'center',
@@ -17,7 +17,7 @@ export const createStyles = ({ colors, spacing, radius, typography }: Theme) =>
     },
     title: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.lg,
+      fontSize: typography.size.md,
       color: colors.textPrimary,
     },
   });

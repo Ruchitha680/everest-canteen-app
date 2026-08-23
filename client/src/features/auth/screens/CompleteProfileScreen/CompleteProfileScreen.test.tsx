@@ -289,6 +289,7 @@ describe('CompleteProfileScreen', () => {
         return (
           style !== null &&
           typeof style === 'object' &&
+          node.props.accessibilityRole !== 'button' &&
           style.backgroundColor === theme.colors.card &&
           typeof style.borderRadius === 'number'
         );
@@ -412,6 +413,7 @@ describe('CompleteProfileScreen', () => {
         registration.confirmPasswordLabel,
         registration.showPassword,
         registration.createAccount,
+        registration.helpLabel,
       ]);
     });
 
@@ -494,6 +496,60 @@ describe('CompleteProfileScreen', () => {
           (node) => node.props.accessibilityLabel === registration.phoneLabel,
         );
       expect(phoneInput!.props.placeholder).toBe(registration.phonePlaceholder);
+    });
+
+    it('shows the dot placeholder on both password fields and keeps the eye toggle working', async () => {
+      const root = await renderScreen();
+
+      const passwordInputs = () =>
+        root
+          .findAllByType(TextInput)
+          .filter(
+            (node) =>
+              node.props.accessibilityLabel === registration.passwordLabel ||
+              node.props.accessibilityLabel ===
+                registration.confirmPasswordLabel,
+          );
+      expect(passwordInputs()).toHaveLength(2);
+      for (const input of passwordInputs()) {
+        expect(input.props.placeholder).toBe(registration.passwordPlaceholder);
+        expect(input.props.value).toBe('');
+        expect(input.props.secureTextEntry).toBe(true);
+      }
+
+      const toggles = root
+        .findAllByProps({
+          accessibilityRole: 'button',
+          accessibilityLabel: registration.showPassword,
+        })
+        .filter((node) => typeof node.props.onPress === 'function');
+      await act(async () => {
+        toggles[0]!.props.onPress();
+      });
+      const afterToggle = passwordInputs().map(
+        (node) => node.props.secureTextEntry,
+      );
+      expect(afterToggle).toEqual([false, true]);
+    });
+
+    it('renders the floating help button as a circular pressable', async () => {
+      const theme = getTheme('light');
+      const root = await renderScreen();
+
+      const helpButton = root.findByProps({
+        accessibilityRole: 'button',
+        accessibilityLabel: registration.helpLabel,
+      });
+      expect(typeof helpButton.props.onPress).toBe('function');
+
+      const helpStyle = StyleSheet.flatten(helpButton.props.style);
+      expect(helpStyle.backgroundColor).toBe(theme.palette.white);
+      expect(helpStyle.borderRadius).toBe(28);
+      expect(typeof helpStyle.position).toBe('string');
+
+      const helpIcon = root.findByProps({ children: '?' });
+      const iconStyle = StyleSheet.flatten(helpIcon.props.style);
+      expect(iconStyle.color).toBe(theme.palette.textOnAccentInk);
     });
 
     it('announces every editable field with its label and the email as read-only', async () => {

@@ -108,6 +108,22 @@ describe('TextInputField', () => {
     expect(inputStyle.borderRadius).toBe(theme.radius.field);
   });
 
+  it('fills the field surface only once the value is non-empty', async () => {
+    const theme = getTheme('light');
+
+    const emptyRoot = await renderField();
+    const emptyStyle = StyleSheet.flatten(
+      emptyRoot.findByType(TextInput).props.style,
+    );
+    expect(emptyStyle.backgroundColor).toBe(theme.colors.card);
+
+    const filledRoot = await renderField({ value: 'Aayush' });
+    const filledStyle = StyleSheet.flatten(
+      filledRoot.findByType(TextInput).props.style,
+    );
+    expect(filledStyle.backgroundColor).toBe(theme.colors.inputFilled);
+  });
+
   it('colors the error message with the theme error token', async () => {
     const theme = getTheme('light');
     const root = await renderField({
