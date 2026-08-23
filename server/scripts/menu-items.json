@@ -1,0 +1,356 @@
+[
+  {
+    "id": "breakfast-aloo-paratha",
+    "name": "Aloo Paratha",
+    "price": 20,
+    "available": true
+  },
+  {
+    "id": "breakfast-bread-omelette",
+    "name": "Bread Omelette",
+    "price": 40,
+    "available": true
+  },
+  {
+    "id": "breakfast-plain-maggi",
+    "name": "Plain Maggi",
+    "price": 35,
+    "available": true
+  },
+  {
+    "id": "breakfast-masala-maggi",
+    "name": "Masala Maggi",
+    "price": 45,
+    "available": true
+  },
+  {
+    "id": "breakfast-vegetable-maggi",
+    "name": "Vegetable Maggi",
+    "price": 50,
+    "available": true
+  },
+  {
+    "id": "breakfast-egg-maggi",
+    "name": "Egg Maggi",
+    "price": 60,
+    "available": true
+  },
+  {
+    "id": "breakfast-cheese-maggi",
+    "name": "Cheese Maggi",
+    "price": 60,
+    "available": true
+  },
+  {
+    "id": "breakfast-masala-omelette",
+    "name": "Masala Omelette",
+    "price": 35,
+    "available": true
+  },
+  {
+    "id": "breakfast-boiled-egg",
+    "name": "Boiled Egg",
+    "price": 15,
+    "available": true
+  },
+  {
+    "id": "breakfast-poha",
+    "name": "Poha",
+    "price": 40,
+    "available": true
+  },
+  {
+    "id": "breakfast-semiya-upma",
+    "name": "Semiya Upma",
+    "price": 50,
+    "available": true
+  },
+  {
+    "id": "breakfast-vegetable-sandwich",
+    "name": "Vegetable Sandwich",
+    "price": 50,
+    "available": true
+  },
+  {
+    "id": "breakfast-egg-sandwich",
+    "name": "Egg Sandwich",
+    "price": 60,
+    "available": true
+  },
+  {
+    "id": "lunch-curd-rice",
+    "name": "Curd Rice",
+    "price": 45,
+    "available": true
+  },
+  {
+    "id": "lunch-lemon-rice",
+    "name": "Lemon Rice",
+    "price": 50,
+    "available": true
+  },
+  {
+    "id": "lunch-tomato-rice",
+    "name": "Tomato Rice",
+    "price": 50,
+    "available": true
+  },
+  {
+    "id": "lunch-vegetable-rice",
+    "name": "Vegetable Rice",
+    "price": 60,
+    "available": true
+  },
+  {
+    "id": "lunch-paneer-rice",
+    "name": "Paneer Rice",
+    "price": 65,
+    "available": true
+  },
+  {
+    "id": "lunch-egg-rice",
+    "name": "Egg Rice",
+    "price": 60,
+    "available": true
+  },
+  {
+    "id": "lunch-egg-biryani",
+    "name": "Egg Biryani",
+    "price": 80,
+    "available": false
+  },
+  {
+    "id": "lunch-veg-biryani",
+    "name": "Veg Biryani",
+    "price": 70,
+    "available": true
+  },
+  {
+    "id": "lunch-pudina-rice",
+    "name": "Pudina Rice",
+    "price": 50,
+    "available": true
+  },
+  {
+    "id": "snacks-onion-pakoda",
+    "name": "Onion Pakoda",
+    "price": 60,
+    "available": true
+  },
+  {
+    "id": "snacks-bread-pakoda",
+    "name": "Bread Pakoda",
+    "price": 60,
+    "available": true
+  },
+  {
+    "id": "snacks-chilli-bhaji",
+    "name": "Chilli Bhaji",
+    "price": 60,
+    "available": true
+  },
+  {
+    "id": "snacks-paneer-pakoda",
+    "name": "Paneer Pakoda",
+    "price": 70,
+    "available": true
+  },
+  {
+    "id": "snacks-egg-pakoda",
+    "name": "Egg Pakoda",
+    "price": 70,
+    "available": true
+  },
+  {
+    "id": "snacks-egg-roll",
+    "name": "Egg Roll",
+    "price": 45,
+    "available": true
+  },
+  {
+    "id": "snacks-vada-pav",
+    "name": "Vada Pav",
+    "price": 25,
+    "available": true
+  },
+  {
+    "id": "snacks-samosa",
+    "name": "Samosa",
+    "price": 15,
+    "available": true
+  },
+  {
+    "id": "snacks-pav-bhaji",
+    "name": "Pav Bhaji",
+    "price": 50,
+    "available": true
+  },
+  {
+    "id": "snacks-semiya-kheer",
+    "name": "Semiya Kheer",
+    "price": 175,
+    "available": true
+  },
+  {
+    "id": "veg-curries-dal-tadka",
+    "name": "Dal Tadka",
+    "price": 45,
+    "available": true
+  },
+  {
+    "id": "veg-curries-mix-veg",
+    "name": "Mix Veg",
+    "price": 50,
+    "available": true
+  },
+  {
+    "id": "veg-curries-paneer-matar",
+    "name": "Paneer Matar",
+    "price": 60,
+    "available": true
+  },
+  {
+    "id": "veg-curries-paneer-bhurji",
+    "name": "Paneer Bhurji",
+    "price": 60,
+    "available": true
+  },
+  {
+    "id": "veg-curries-kadai-paneer",
+    "name": "Kadai Paneer",
+    "price": 65,
+    "available": true
+  },
+  {
+    "id": "veg-curries-bhindi-masala",
+    "name": "Bhindi Masala",
+    "price": 45,
+    "available": true
+  },
+  {
+    "id": "veg-curries-aloo-matar",
+    "name": "Aloo Matar",
+    "price": 40,
+    "available": true
+  },
+  {
+    "id": "veg-curries-tomato-curry",
+    "name": "Tomato Curry",
+    "price": 45,
+    "available": true
+  },
+  {
+    "id": "veg-curries-chole-masala",
+    "name": "Chole Masala",
+    "price": 50,
+    "available": true
+  },
+  {
+    "id": "veg-curries-rajma-masala",
+    "name": "Rajma Masala",
+    "price": 50,
+    "available": true
+  },
+  {
+    "id": "veg-curries-methi-aloo",
+    "name": "Methi Aloo",
+    "price": 40,
+    "available": true
+  },
+  {
+    "id": "veg-curries-palak-paneer",
+    "name": "Palak Paneer",
+    "price": 80,
+    "available": true
+  },
+  {
+    "id": "veg-curries-egg-bhurji",
+    "name": "Egg Bhurji",
+    "price": 45,
+    "available": true
+  },
+  {
+    "id": "veg-curries-egg-curry",
+    "name": "Egg Curry",
+    "price": 45,
+    "available": true
+  },
+  {
+    "id": "drinks-lassi",
+    "name": "Lassi",
+    "price": 30,
+    "available": true
+  },
+  {
+    "id": "drinks-butter-milk",
+    "name": "Butter Milk",
+    "price": 20,
+    "available": true
+  },
+  {
+    "id": "drinks-lemon-ice-tea",
+    "name": "Lemon Ice Tea",
+    "price": 30,
+    "available": true
+  },
+  {
+    "id": "drinks-cold-coffee",
+    "name": "Cold Coffee",
+    "price": 45,
+    "available": false
+  },
+  {
+    "id": "drinks-banana-milk-shake",
+    "name": "Banana Milk Shake",
+    "price": 30,
+    "available": true
+  },
+  {
+    "id": "drinks-chocolate-milk-shake",
+    "name": "Chocolate Milk Shake",
+    "price": 55,
+    "available": true
+  },
+  {
+    "id": "drinks-oreo-milk-shake",
+    "name": "Oreo Milk Shake",
+    "price": 55,
+    "available": true
+  },
+  {
+    "id": "drinks-fresh-lime-juice",
+    "name": "Fresh Lime Juice",
+    "price": 15,
+    "available": true
+  },
+  {
+    "id": "drinks-watermelon-juice",
+    "name": "Watermelon Juice",
+    "price": 30,
+    "available": true
+  },
+  {
+    "id": "drinks-pomegranate-juice",
+    "name": "Pomegranate Juice",
+    "price": 70,
+    "available": true
+  },
+  {
+    "id": "drinks-grape-juice",
+    "name": "Grape Juice",
+    "price": 50,
+    "available": true
+  },
+  {
+    "id": "drinks-papaya-juice",
+    "name": "Papaya Juice",
+    "price": 40,
+    "available": true
+  },
+  {
+    "id": "drinks-mosambi-juice",
+    "name": "Mosambi Juice",
+    "price": 40,
+    "available": true
+  }
+]

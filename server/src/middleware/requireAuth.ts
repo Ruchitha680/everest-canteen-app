@@ -1,0 +1,31 @@
+import type { NextFunction, Request, Response } from 'express';
+import { getAuth } from 'firebase-admin/auth';
+
+import { ensureFirebaseAdminApp } from '../config/firebase';
+import type { AuthenticatedRequest } from '../types/http';
+import { failure } from '../utils/responses';
+
+export function requireAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const header = req.headers.authorization;
+  const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : '';
+
+  if (!token) {
+    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    return;
+  }
+
+  ensureFirebaseAdminApp();
+  getAuth()
+    .verifyIdToken(token)
+    .then((decoded) => {
+      (req as AuthenticatedRequest).uid = decoded.uid;
+      next();
+    })
+    .catch(() => {
+      failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    });
+}

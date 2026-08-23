@@ -141,5 +141,21 @@
     "emptyMessage": "No tickets in this category yet",
     "titleRequired": "Title is required",
     "locationRequired": "Location is required"
+  },
+  "cart": {
+    "errors": {
+      "network": "Couldn't reach the kitchen. Check your connection and try again.",
+      "unavailable": "Sorry, this item just sold out.",
+      "notFound": "This item is no longer on the menu.",
+      "auth": "Your session ended. Please sign in again."
+    }
+  },
+  "orders": {
+    "title": "Cart",
+    "ongoing": "On going",
+    "delivered": "Delivered",
+    "empty": "Your Cart is empty",
+    "deliveredEmpty": "No delivered orders yet.",
+    "totalLabel": "Total"
   }
 }

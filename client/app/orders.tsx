@@ -1,10 +1,9 @@
-import strings from '../src/constants/strings.json';
-import { StubScreen } from '../src/features/menu/components/StubScreen/StubScreen';
+import { useWindowDimensions } from 'react-native';
 
-/**
- * Orders is a navigation stub in this feature (spec 006 open question) — the
- * route exists so tabs work, content ships later.
- */
+import { OrdersScreen } from '../src/features/orders/components/OrdersScreen/OrdersScreen';
+import { dimensions } from '../src/theme/dimensions';
+
 export default function OrdersRoute() {
-  return <StubScreen message={strings.menu.ordersStub} />;
+  const { width } = useWindowDimensions();
+  return <OrdersScreen isCompact={width <= dimensions.mobileMaxWidth} />;
 }
