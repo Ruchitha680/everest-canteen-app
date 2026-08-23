@@ -14,6 +14,7 @@
     "emailLabel": "Email address",
     "emailPlaceholder": "Enter email",
     "passwordLabel": "Password",
+    "passwordPlaceholder": "••••••••",
     "showPasswordAccessibilityLabel": "Show password",
     "hidePasswordAccessibilityLabel": "Hide password",
     "signIn": "Sign In",
