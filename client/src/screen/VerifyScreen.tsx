@@ -80,11 +80,14 @@ export function VerifyScreen() {
     detection.reCheck();
   }, [detection, shouldAutoResolve]);
 
-  // While an emailed-link return is resolving, show a compact interstitial
-  // instead of the registration form; any failure reveals the form again.
+  // While an emailed-link return is resolving — whether the marker round-trip
+  // or a direct sign-in landing — show a compact interstitial instead of the
+  // registration form; any failure reveals the form again.
+  const directSignInLanding =
+    landingParameters.mode === 'signIn' && Boolean(landingParameters.oobCode);
   const resolvingEmailReturn =
-    returnedFromEmailLink &&
-    !hasDirectLandingParameters &&
+    ((returnedFromEmailLink && !hasDirectLandingParameters) ||
+      directSignInLanding) &&
     (detection.state === 'idle' || detection.state === 'verified');
   const showForm = !resolvingEmailReturn;
 
@@ -161,6 +164,11 @@ export function VerifyScreen() {
                   </Text>
                 </Pressable>
               </View>
+            ) : null}
+            {detection.state === 'alreadyVerified' ? (
+              <Text style={styles.hint}>
+                {strings.auth.registration.emailAlreadyVerified}
+              </Text>
             ) : null}
             {detection.state === 'unrecoverable' ? (
               <Text style={styles.hint}>

@@ -260,7 +260,12 @@ describe('VerifyScreen', () => {
     const registration = strings.auth.registration;
 
     function mockDetectionState(
-      state: 'idle' | 'verified' | 'transientError' | 'unrecoverable',
+      state:
+        | 'idle'
+        | 'verified'
+        | 'transientError'
+        | 'unrecoverable'
+        | 'alreadyVerified',
       overrides: Partial<ReturnType<typeof useVerificationDetection>> = {},
     ): void {
       mockUseVerificationDetection.mockReset();
@@ -296,6 +301,29 @@ describe('VerifyScreen', () => {
           0,
         );
       }
+    });
+
+    it('hides the form behind the completing interstitial on a direct sign-in landing', async () => {
+      mockUseLocalSearchParams.mockReturnValue({
+        mode: 'signIn',
+        oobCode: 'sig-code-1',
+      });
+
+      const root = await renderScreen();
+
+      expect(root.findByProps({ testID: 'verify-completing' })).toBeTruthy();
+      expect(
+        root.findAllByProps({ testID: 'register-email-input' }),
+      ).toHaveLength(0);
+    });
+
+    it('explains that an already-verified email must go through login', async () => {
+      mockDetectionState('alreadyVerified');
+
+      const root = await renderScreen();
+
+      const texts = root.findAllByType(Text).map((node) => node.props.children);
+      expect(texts).toContain(registration.emailAlreadyVerified);
     });
 
     it('never auto-resolves from a plain visit even with a remembered email', async () => {
