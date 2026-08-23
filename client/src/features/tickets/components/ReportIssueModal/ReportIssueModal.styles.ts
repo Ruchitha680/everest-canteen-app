@@ -24,12 +24,12 @@ export const createStyles = ({
       gap: spacing.xs,
     },
     label: {
-      fontFamily: typography.family.medium,
+      fontFamily: fonts.nunitoMedium,
       fontSize: typography.size.sm,
       color: colors.heading,
     },
     title: {
-      fontFamily: fonts.extrabold,
+      fontFamily: fonts.nunitoBold,
       fontSize: typography.size.lg,
       color: colors.heading,
       marginBottom: spacing.xs,
@@ -41,7 +41,7 @@ export const createStyles = ({
       borderRadius: radius.field,
       paddingVertical: spacing.md - 2,
       paddingHorizontal: spacing.lg,
-      fontFamily: typography.family.regular,
+      fontFamily: fonts.nunitoRegular,
       fontSize: typography.size.sm,
       color: colors.text,
     },
@@ -49,7 +49,7 @@ export const createStyles = ({
       borderColor: colors.error,
     },
     errorText: {
-      fontFamily: typography.family.medium,
+      fontFamily: fonts.nunitoMedium,
       fontSize: typography.size.xs,
       color: colors.error,
     },
@@ -77,12 +77,12 @@ export const createStyles = ({
     },
     selectValue: {
       flex: 1,
-      fontFamily: typography.family.regular,
+      fontFamily: fonts.nunitoRegular,
       fontSize: typography.size.sm,
       color: colors.text,
     },
     selectValueSelected: {
-      fontFamily: fonts.semibold,
+      fontFamily: fonts.nunitoSemibold,
       color: colors.accent,
     },
     actionsRow: {
@@ -103,7 +103,7 @@ export const createStyles = ({
       borderColor: colors.accent,
     },
     buttonLabel: {
-      fontFamily: typography.family.semibold,
+      fontFamily: fonts.nunitoSemibold,
       fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
