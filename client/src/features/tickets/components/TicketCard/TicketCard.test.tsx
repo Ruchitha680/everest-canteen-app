@@ -83,7 +83,7 @@ describe('TicketCard', () => {
     expect(badge.findByType(Text).props.children).toBe(
       strings.tickets.statusResolved,
     );
-  
+
     expect(JSON.stringify(badge.props.style)).toContain(palette.greenLight);
     expect(JSON.stringify(badge.findByType(Text).props.style)).toContain(
       palette.greenDark,

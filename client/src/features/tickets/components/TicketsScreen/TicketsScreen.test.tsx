@@ -143,20 +143,17 @@ describe('TicketsScreen', () => {
   it('opens the report dialog from the fab and creates a ticket on submit', async () => {
     const tree = await renderScreen('user');
 
-  
     expect(exists(tree, 'report-modal')).toBe(false);
     await act(async () => {
       findOne(tree, 'fab-report-ticket').props.onPress();
     });
     expect(exists(tree, 'report-modal')).toBe(true);
 
-
     await act(async () => {
       findOne(tree, 'report-submit').props.onPress();
     });
     expect(exists(tree, 'report-error-title')).toBe(true);
     expect(exists(tree, 'ticket-card-seed-6-new')).toBe(false);
-
 
     await act(async () => {
       findOne(tree, 'report-title').props.onChangeText('Leaky tap');
