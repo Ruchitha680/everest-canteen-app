@@ -18,17 +18,27 @@ export const createStyles = ({ colors, fonts, spacing, radius }: Theme) =>
       lineHeight: 28,
       color: colors.heading,
     },
+    locationRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.md - 2,
+    },
     location: {
       fontFamily: fonts.regular,
       fontSize: 17,
       lineHeight: 23,
       color: colors.muted,
-      marginTop: spacing.md - 2,
     },
     metaStack: {
       alignItems: 'flex-start',
       gap: spacing.sm,
       marginTop: spacing.md,
+    },
+    timeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm - 2,
     },
     time: {
       fontFamily: fonts.regular,
