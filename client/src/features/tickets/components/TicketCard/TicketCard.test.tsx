@@ -62,14 +62,20 @@ describe('TicketCard', () => {
   it('shows the Open badge for open tickets', async () => {
     const tree = await renderCard(makeTicket({ status: 'Open' }));
     const badge = findOne(tree, 'ticket-status-t-1');
-    expect(badge.findByType(Text).props.children).toBe(
-      strings.tickets.statusOpen,
-    );
-    // Open uses the existing green family.
-    expect(JSON.stringify(badge.props.style)).toContain(palette.greenDark);
+    const label = badge.findByType(Text);
+    expect(label.props.children).toBe(strings.tickets.statusOpen);
+    expect(JSON.stringify(badge.props.style)).toContain(palette.redLight);
+    expect(JSON.stringify(label.props.style)).toContain(palette.errorRed);
+    expect(JSON.stringify(badge.props.style)).not.toContain(palette.greenDark);
   });
 
-  it('shows the Resolved badge with muted styling for resolved tickets', async () => {
+  it('marks open tickets with a red status dot', async () => {
+    const tree = await renderCard(makeTicket({ status: 'Open' }));
+    const dot = findOne(tree, 'ticket-dot-t-1');
+    expect(JSON.stringify(dot.props.style)).toContain(palette.errorRed);
+  });
+
+  it('shows the Resolved badge with mint styling for resolved tickets', async () => {
     const tree = await renderCard(
       makeTicket({ id: 't-2', status: 'Resolved' }),
     );
@@ -77,8 +83,19 @@ describe('TicketCard', () => {
     expect(badge.findByType(Text).props.children).toBe(
       strings.tickets.statusResolved,
     );
-    // Resolved must NOT use the green family.
-    expect(JSON.stringify(badge.props.style)).not.toContain(palette.greenDark);
+  
+    expect(JSON.stringify(badge.props.style)).toContain(palette.greenLight);
+    expect(JSON.stringify(badge.findByType(Text).props.style)).toContain(
+      palette.greenDark,
+    );
+  });
+
+  it('marks resolved tickets with a green status dot', async () => {
+    const tree = await renderCard(
+      makeTicket({ id: 't-3', status: 'Resolved' }),
+    );
+    const dot = findOne(tree, 'ticket-dot-t-3');
+    expect(JSON.stringify(dot.props.style)).toContain(palette.successGreen);
   });
 
   it('offers no resolve action to users', async () => {
