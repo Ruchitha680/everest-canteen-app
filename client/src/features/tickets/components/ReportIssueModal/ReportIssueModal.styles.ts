@@ -93,6 +93,9 @@ export const createStyles = ({
       gap: spacing.sm,
     },
     button: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
       borderRadius: radius.statusPill,
       paddingVertical: spacing.sm + 2,
       paddingHorizontal: spacing.lg,
@@ -103,6 +106,10 @@ export const createStyles = ({
     primaryButton: {
       backgroundColor: colors.accent,
       borderColor: colors.accent,
+    },
+    primaryButtonDisabled: {
+      backgroundColor: colors.disabledSurface,
+      borderColor: colors.disabledSurface,
     },
     buttonLabel: {
       fontFamily: fonts.nunitoSemibold,
