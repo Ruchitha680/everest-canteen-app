@@ -1,6 +1,6 @@
 import {
   createUserWithEmailAndPassword,
-  sendEmailVerification,
+  sendSignInLinkToEmail,
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
@@ -41,12 +41,12 @@ export async function createAccountAndSendVerification(
     if (authInstance.currentUser) {
       await signOut(authInstance);
     }
-    const credential = await createUserWithEmailAndPassword(
+    await createUserWithEmailAndPassword(
       authInstance,
       email,
       generateUnusablePassword(),
     );
-    await sendEmailVerification(credential.user, actionCodeSettings());
+    await sendSignInLinkToEmail(authInstance, email, actionCodeSettings());
     return { kind: 'sent' };
   } catch (error) {
     const code = (error as { code?: string })?.code;
@@ -71,12 +71,8 @@ export async function resendVerificationEmail(
 ): Promise<SendVerificationResult> {
   const authInstance = getFirebaseAuth();
   try {
-    const credential = await signInWithEmailAndPassword(
-      authInstance,
-      email,
-      tempPassword,
-    );
-    await sendEmailVerification(credential.user, actionCodeSettings());
+    await signInWithEmailAndPassword(authInstance, email, tempPassword);
+    await sendSignInLinkToEmail(authInstance, email, actionCodeSettings());
     return { kind: 'sent' };
   } catch (error) {
     const code = (error as { code?: string })?.code;

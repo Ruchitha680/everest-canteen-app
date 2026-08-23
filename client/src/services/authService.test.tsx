@@ -1,6 +1,6 @@
 jest.mock('firebase/auth', () => ({
   createUserWithEmailAndPassword: jest.fn(),
-  sendEmailVerification: jest.fn(),
+  sendSignInLinkToEmail: jest.fn(),
   signOut: jest.fn(async () => undefined),
 }));
 
@@ -10,12 +10,12 @@ jest.mock('./firebase', () => ({
 
 import {
   createUserWithEmailAndPassword,
-  sendEmailVerification,
+  sendSignInLinkToEmail,
 } from 'firebase/auth';
 import { createAccountAndSendVerification } from './authService';
 
 const mockCreateUser = jest.mocked(createUserWithEmailAndPassword);
-const mockSendEmailVerification = jest.mocked(sendEmailVerification);
+const mockSendSignInLinkToEmail = jest.mocked(sendSignInLinkToEmail);
 
 describe('createAccountAndSendVerification', () => {
   const ORIGINAL_ENV = { ...process.env };
@@ -35,7 +35,7 @@ describe('createAccountAndSendVerification', () => {
 
   beforeEach(() => {
     mockCreateUser.mockReset();
-    mockSendEmailVerification.mockReset();
+    mockSendSignInLinkToEmail.mockReset();
     consoleLogSpy.mockClear();
     getRandomValuesSpy.mockImplementation((array) => {
       (array as unknown as Uint8Array).fill(7);
@@ -46,7 +46,7 @@ describe('createAccountAndSendVerification', () => {
   it('creates the account then sends verification with the configured continue URL', async () => {
     const user = { uid: 'u1', emailVerified: false };
     mockCreateUser.mockResolvedValue({ user } as never);
-    mockSendEmailVerification.mockResolvedValue(undefined as never);
+    mockSendSignInLinkToEmail.mockResolvedValue(undefined as never);
 
     await expect(
       createAccountAndSendVerification('alice@everest.engineering'),
@@ -58,16 +58,20 @@ describe('createAccountAndSendVerification', () => {
       'alice@everest.engineering',
       expect.any(String),
     );
-    expect(mockSendEmailVerification).toHaveBeenCalledWith(user, {
-      url: expect.stringContaining('src=verify-return'),
-      handleCodeInApp: true,
-    });
+    expect(mockSendSignInLinkToEmail).toHaveBeenCalledWith(
+      { mockAuthInstance: true },
+      'alice@everest.engineering',
+      {
+        url: expect.stringContaining('src=verify-return'),
+        handleCodeInApp: true,
+      },
+    );
   });
 
   it('generates an unusable random password via Web Crypto and never logs it', async () => {
     const user = { uid: 'u1' };
     mockCreateUser.mockResolvedValue({ user } as never);
-    mockSendEmailVerification.mockResolvedValue(undefined as never);
+    mockSendSignInLinkToEmail.mockResolvedValue(undefined as never);
 
     await createAccountAndSendVerification('alice@everest.engineering');
 
@@ -92,7 +96,7 @@ describe('createAccountAndSendVerification', () => {
     );
 
     expect(result.kind).toBe(expectedKind);
-    expect(mockSendEmailVerification).not.toHaveBeenCalled();
+    expect(mockSendSignInLinkToEmail).not.toHaveBeenCalled();
   });
 
   it('maps any other SDK failure to unknownError without crashing', async () => {
