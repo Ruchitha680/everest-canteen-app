@@ -1,24 +1,52 @@
 import { act } from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import strings from '../constants/strings.json';
 import { useRegistration } from '../hooks/useRegistration';
+import { useVerificationDetection } from '../features/auth/hooks/useVerificationDetection';
+import {
+  peekPendingRegistrationEmail,
+  rememberPendingRegistrationEmail,
+} from '../features/auth/services/verifiedEmailSource';
 import type { SubmitState } from '../types';
 import { VerifyScreen } from './VerifyScreen';
 
 jest.mock('expo-router', () => ({
   router: {
     back: jest.fn(),
+    replace: jest.fn(),
   },
+  useLocalSearchParams: jest.fn(() => ({})),
 }));
 
 const mockRouterBack = router.back as jest.Mock;
+const mockRouterReplace = router.replace as jest.Mock;
+const mockUseLocalSearchParams = jest.mocked(useLocalSearchParams);
 
 jest.mock('../hooks/useRegistration', () => ({
   useRegistration: jest.fn(),
 }));
 
 const mockUseRegistration = jest.mocked(useRegistration);
+
+jest.mock('../features/auth/hooks/useVerificationDetection', () => ({
+  useVerificationDetection: jest.fn(),
+}));
+
+const mockUseVerificationDetection = jest.mocked(useVerificationDetection);
+
+jest.mock('../features/auth/services/verifiedEmailSource', () => ({
+  rememberPendingRegistrationEmail: jest.fn(),
+  peekPendingRegistrationEmail: jest.fn(() => null),
+}));
+
+const mockRememberPendingRegistrationEmail = jest.mocked(
+  rememberPendingRegistrationEmail,
+);
+const mockPeekPendingRegistrationEmail = jest.mocked(
+  peekPendingRegistrationEmail,
+);
 
 function mockRegistration(
   overrides: Partial<ReturnType<typeof useRegistration>> & {
@@ -45,11 +73,31 @@ async function renderScreen() {
   return tree.root;
 }
 
+function detectionOptions(): Parameters<typeof useVerificationDetection>[0] {
+  const options = mockUseVerificationDetection.mock.calls.at(-1)?.[0];
+  if (!options) {
+    throw new Error('useVerificationDetection was not called');
+  }
+  return options;
+}
+
+
 describe('VerifyScreen', () => {
   beforeEach(() => {
     mockUseRegistration.mockReset();
     mockRegistration({});
     mockRouterBack.mockClear();
+    mockRouterReplace.mockClear();
+    mockUseLocalSearchParams.mockReturnValue({});
+    mockRememberPendingRegistrationEmail.mockReset();
+    mockPeekPendingRegistrationEmail.mockReset();
+    mockPeekPendingRegistrationEmail.mockReturnValue(null);
+    mockUseVerificationDetection.mockReset();
+    mockUseVerificationDetection.mockReturnValue({
+      state: 'idle',
+      handleLandingParameters: jest.fn(),
+      reCheck: jest.fn(),
+    });
   });
 
   it('renders the email input and Send Link button', async () => {
@@ -153,5 +201,197 @@ describe('VerifyScreen', () => {
     });
 
     expect(mockRouterBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes no pending email and inactive detection while idle', async () => {
+    await renderScreen();
+
+    expect(mockRememberPendingRegistrationEmail).not.toHaveBeenCalled();
+    const options = detectionOptions();
+    expect(options.pendingEmail).toBeNull();
+    expect(options.active).toBe(false);
+  });
+
+  it('activates detection once sent while the hook layer remembers the email', async () => {
+    mockRegistration({ submitState: 'sent' });
+
+    await renderScreen();
+
+    expect(mockRememberPendingRegistrationEmail).not.toHaveBeenCalled();
+    const options = detectionOptions();
+    expect(options.pendingEmail).toBe('alice@everest.engineering');
+    expect(options.active).toBe(true);
+  });
+
+  it('forwards landing parameters to the detection hook exactly once', async () => {
+    mockUseLocalSearchParams.mockReturnValue({
+      mode: 'verifyEmail',
+      oobCode: 'oob-9',
+    });
+    const handleLandingParameters = jest.fn();
+    mockUseVerificationDetection.mockReturnValue({
+      state: 'idle',
+      handleLandingParameters,
+      reCheck: jest.fn(),
+    });
+
+    await renderScreen();
+
+    expect(handleLandingParameters).toHaveBeenCalledTimes(1);
+    expect(handleLandingParameters).toHaveBeenCalledWith({
+      mode: 'verifyEmail',
+      oobCode: 'oob-9',
+    });
+  });
+
+  it('navigates to complete profile exactly once when detection verifies', async () => {
+    await renderScreen();
+
+    const options = detectionOptions();
+    await act(async () => {
+      options.onVerified();
+    });
+
+    expect(mockRouterReplace).toHaveBeenCalledTimes(1);
+    expect(mockRouterReplace).toHaveBeenCalledWith('/(auth)/complete-profile');
+  });
+
+  describe('recovery UI', () => {
+    const registration = strings.auth.registration;
+
+    function mockDetectionState(
+      state: 'idle' | 'verified' | 'transientError' | 'unrecoverable',
+      overrides: Partial<ReturnType<typeof useVerificationDetection>> = {},
+    ): void {
+      mockUseVerificationDetection.mockReset();
+      mockUseVerificationDetection.mockReturnValue({
+        state,
+        handleLandingParameters: jest.fn(),
+        reCheck: jest.fn(),
+        ...overrides,
+      });
+    }
+
+    it('renders retry guidance with a working recheck affordance on transient errors', async () => {
+      const reCheck = jest.fn();
+      mockDetectionState('transientError', { reCheck });
+
+      const root = await renderScreen();
+
+      const texts = root.findAllByType(Text).map((node) => node.props.children);
+      expect(texts).toContain(registration.verificationCheckFailed);
+
+      const affordance = root.findByProps({ testID: 'verify-recheck' });
+      await act(async () => {
+        affordance.props.onPress();
+      });
+      expect(reCheck).toHaveBeenCalledTimes(1);
+    });
+
+    it('hides the recheck affordance outside transient errors', async () => {
+      for (const state of ['idle', 'verified', 'unrecoverable'] as const) {
+        mockDetectionState(state);
+        const root = await renderScreen();
+        expect(root.findAllByProps({ testID: 'verify-recheck' })).toHaveLength(
+          0,
+        );
+      }
+    });
+
+    it('never auto-resolves from a plain visit even with a remembered email', async () => {
+      const reCheck = jest.fn();
+      mockDetectionState('idle', { reCheck });
+      mockPeekPendingRegistrationEmail.mockReturnValue(
+        'persisted@everest.engineering',
+      );
+      mockRegistration({ submitState: 'sent' });
+
+      await renderScreen();
+
+      expect(reCheck).not.toHaveBeenCalled();
+    });
+
+    it('auto-resolves exactly once when arriving back with the email marker', async () => {
+      mockPeekPendingRegistrationEmail.mockReturnValue(
+        'persisted@everest.engineering',
+      );
+      const reCheck = jest.fn();
+      mockDetectionState('idle', { reCheck });
+      mockUseLocalSearchParams.mockReturnValue({
+        src: 'verify-return',
+      });
+
+      await renderScreen();
+
+      expect(reCheck).toHaveBeenCalledTimes(1);
+      expect(detectionOptions().pendingEmail).toBe(
+        'persisted@everest.engineering',
+      );
+    });
+
+    it('ignores the email marker without a remembered address', async () => {
+      const reCheck = jest.fn();
+      mockDetectionState('idle', { reCheck });
+      mockUseLocalSearchParams.mockReturnValue({
+        src: 'verify-return',
+      });
+
+      await renderScreen();
+
+      expect(reCheck).not.toHaveBeenCalled();
+    });
+
+    it('hides the form behind a completing interstitial while resolving an email return', async () => {
+      mockPeekPendingRegistrationEmail.mockReturnValue(
+        'persisted@everest.engineering',
+      );
+      mockDetectionState('idle');
+      mockUseLocalSearchParams.mockReturnValue({
+        src: 'verify-return',
+      });
+
+      const root = await renderScreen();
+
+      expect(
+        root.findAllByProps({ testID: 'register-email-input' }),
+      ).toHaveLength(0);
+      expect(
+        root.findByProps({ testID: 'verify-completing' }),
+      ).toBeTruthy();
+    });
+
+    it('reveals the form again when the return resolution fails', async () => {
+      mockPeekPendingRegistrationEmail.mockReturnValue(
+        'persisted@everest.engineering',
+      );
+      const reCheck = jest.fn();
+      mockDetectionState('transientError', { reCheck });
+      mockUseLocalSearchParams.mockReturnValue({
+        src: 'verify-return',
+      });
+
+      const root = await renderScreen();
+
+      expect(
+        root.findByProps({ testID: 'register-email-input' }),
+      ).toBeTruthy();
+      expect(root.findAllByProps({ testID: 'verify-completing' })).toHaveLength(
+        0,
+      );
+    });
+
+    it('shows the unavailable message on unrecoverable outcomes and routes back once', async () => {
+      mockDetectionState('unrecoverable');
+
+      const root = await renderScreen();
+
+      const texts = root.findAllByType(Text).map((node) => node.props.children);
+      expect(texts).toContain(registration.verifiedEmailUnavailable);
+
+      await act(async () => {
+        detectionOptions().onUnrecoverable();
+      });
+      expect(mockRouterReplace).toHaveBeenCalledWith('/screen/verify');
+    });
   });
 });
