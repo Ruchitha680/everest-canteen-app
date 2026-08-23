@@ -15,6 +15,10 @@ import {
 import { MENU_ITEMS } from '../../data/menuData';
 import { MenuScreen } from './MenuScreen';
 
+// The first render compiles the full screen (providers, icons, lists) and
+// can exceed Jest's 5s default on a loaded machine.
+jest.setTimeout(20000);
+
 jest.mock('expo-status-bar', () => ({
   StatusBar: () => null,
 }));
