@@ -112,7 +112,7 @@ export function ReportIssueModal({
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
+    <BottomSheet visible={visible} onClose={onClose} maxWidth={460}>
       <View style={styles.sheet} testID="report-modal">
         <ScrollView
           style={styles.sheetScroll}

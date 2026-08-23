@@ -9,6 +9,8 @@ interface BottomSheetProps {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  /** Optional sheet cap; defaults to the app-wide sheet width. */
+  maxWidth?: number;
 }
 
 /**
@@ -16,7 +18,12 @@ interface BottomSheetProps {
  * sheet anchored to the bottom edge — rounded top corners only, safe-area
  * aware. Horizontally centered at a fixed max width on wide screens.
  */
-export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
+export function BottomSheet({
+  visible,
+  onClose,
+  children,
+  maxWidth,
+}: BottomSheetProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
   const insets = useSafeAreaInsets();
@@ -36,6 +43,7 @@ export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
         <Pressable
           style={[
             styles.sheet,
+            maxWidth !== undefined ? { maxWidth } : null,
             { paddingBottom: Math.max(insets.bottom, theme.spacing.lg) },
           ]}
           onPress={(event) => event.stopPropagation()}
