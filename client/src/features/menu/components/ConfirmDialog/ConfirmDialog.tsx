@@ -1,8 +1,9 @@
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { BottomSheet } from '../BottomSheet/BottomSheet';
 import { createStyles } from './ConfirmDialog.styles';
 
 interface ConfirmDialogProps {
@@ -14,9 +15,9 @@ interface ConfirmDialogProps {
 }
 
 /**
- * Shared destructive-action confirmation: centered card over a dimmed scrim
- * with the warning icon, heading, body copy and Cancel/Delete actions
- * (Figma delete-item reference). Scrim tap cancels.
+ * Shared destructive-action confirmation rendered inside the same shared
+ * bottom-sheet wrapper as Add/Edit Item (Figma delete-item reference).
+ * Keeps the warning icon, heading, body copy and Cancel/Delete actions.
  */
 export function ConfirmDialog({
   visible,
@@ -29,44 +30,38 @@ export function ConfirmDialog({
   const styles = createStyles(theme);
 
   return (
-    <Modal transparent visible={visible} animationType="fade">
-      <Pressable style={styles.overlay} onPress={onCancel}>
-        <Pressable
-          style={styles.dialog}
-          onPress={(event) => event.stopPropagation()}
-          testID="confirm-dialog"
-        >
-          <View style={styles.iconCircle}>
-            <Feather
-              name="trash-2"
-              size={theme.typography.size.lg}
-              color={theme.colors.delete}
-            />
-          </View>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.body}>{body}</Text>
-          <View style={styles.actions}>
-            <Pressable
-              testID="confirm-delete-cancel"
-              accessibilityRole="button"
-              accessibilityLabel={strings.menu.cancel}
-              style={[styles.button, styles.cancelButton]}
-              onPress={onCancel}
-            >
-              <Text style={styles.cancelLabel}>{strings.menu.cancel}</Text>
-            </Pressable>
-            <Pressable
-              testID="confirm-delete-accept"
-              accessibilityRole="button"
-              accessibilityLabel={strings.menu.deleteItem}
-              style={[styles.button, styles.deleteButton]}
-              onPress={onConfirm}
-            >
-              <Text style={styles.deleteLabel}>{strings.menu.deleteItem}</Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <BottomSheet visible={visible} onClose={onCancel}>
+      <View style={styles.content} testID="confirm-dialog">
+        <View style={styles.iconCircle}>
+          <Feather
+            name="trash-2"
+            size={theme.typography.size.lg}
+            color={theme.colors.delete}
+          />
+        </View>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.body}>{body}</Text>
+        <View style={styles.actions}>
+          <Pressable
+            testID="confirm-delete-cancel"
+            accessibilityRole="button"
+            accessibilityLabel={strings.menu.cancel}
+            style={[styles.button, styles.cancelButton]}
+            onPress={onCancel}
+          >
+            <Text style={styles.cancelLabel}>{strings.menu.cancel}</Text>
+          </Pressable>
+          <Pressable
+            testID="confirm-delete-accept"
+            accessibilityRole="button"
+            accessibilityLabel={strings.menu.deleteItem}
+            style={[styles.button, styles.deleteButton]}
+            onPress={onConfirm}
+          >
+            <Text style={styles.deleteLabel}>{strings.menu.deleteItem}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </BottomSheet>
   );
 }
