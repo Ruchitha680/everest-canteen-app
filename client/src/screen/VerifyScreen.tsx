@@ -95,84 +95,86 @@ export function VerifyScreen() {
     <View style={styles.screen}>
       {showForm ? (
         <>
-      <View style={styles.header}>
-        <View style={styles.brandBadge}>
-          <Text style={styles.brandIcon}>🍽️</Text>
-        </View>
-        <Text style={styles.brandName}>E. Canteen</Text>
-      </View>
-      <View style={styles.content}>
-        <View style={styles.form}>
-          <Pressable
-            accessibilityRole="link"
-            testID="verify-back-to-login"
-            onPress={() => router.back()}
-          >
-            <Text style={styles.backLink}>&lt; Back to login</Text>
-          </Pressable>
-          <Text style={styles.title}>Create account</Text>
-          <Text style={styles.subtitle}>Enter your email to get started</Text>
-          <AppTextInput
-            label="Email address"
-            value={registration.email}
-            onChangeText={registration.onEmailChange}
-            error={
-              registration.validationErrorKey === 'errorRequired'
-                ? 'Email is required.'
-                : registration.validationErrorKey === 'errorInvalidFormat'
-                  ? 'Enter a valid email address.'
-                  : registration.validationErrorKey === 'errorWrongDomain'
-                    ? 'Only Everest Engineering emails are accepted.'
-                    : undefined
-            }
-            keyboardType="email-address"
-            autoCapitalize="none"
-            placeholder="Enter email"
-            testID="register-email-input"
-          />
-          <View style={styles.buttonContainer}>
-            <AppButton
-              label="Send Link"
-              loadingLabel="Sending…"
-              onPress={() => void registration.submit()}
-              disabled={busy || !hasEmail}
-              loading={busy}
-            />
+          <View style={styles.header}>
+            <View style={styles.brandBadge}>
+              <Text style={styles.brandIcon}>🍽️</Text>
+            </View>
+            <Text style={styles.brandName}>E. Canteen</Text>
           </View>
-          <View style={styles.hints}>
-            <Text style={styles.hint}>
-              We&apos;ll send a verification link to your email spam, then you
-              can complete your profile.
-            </Text>
-            {linkSent ? (
-              <Text style={styles.hint}>
-                If you haven&apos;t got the link, please recheck the email.
+          <View style={styles.content}>
+            <View style={styles.form}>
+              <Pressable
+                accessibilityRole="link"
+                testID="verify-back-to-login"
+                onPress={() => router.back()}
+              >
+                <Text style={styles.backLink}>&lt; Back to login</Text>
+              </Pressable>
+              <Text style={styles.title}>Create account</Text>
+              <Text style={styles.subtitle}>
+                Enter your email to get started
               </Text>
-            ) : null}
-            {detection.state === 'transientError' ? (
-              <View>
-                <Text style={styles.hint}>
-                  {strings.auth.registration.verificationCheckFailed}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  testID="verify-recheck"
-                  onPress={() => detection.reCheck()}
-                >
-                  <Text style={styles.recheckLink}>
-                    {strings.auth.registration.recheckStatus}
-                  </Text>
-                </Pressable>
+              <AppTextInput
+                label="Email address"
+                value={registration.email}
+                onChangeText={registration.onEmailChange}
+                error={
+                  registration.validationErrorKey === 'errorRequired'
+                    ? 'Email is required.'
+                    : registration.validationErrorKey === 'errorInvalidFormat'
+                      ? 'Enter a valid email address.'
+                      : registration.validationErrorKey === 'errorWrongDomain'
+                        ? 'Only Everest Engineering emails are accepted.'
+                        : undefined
+                }
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder="Enter email"
+                testID="register-email-input"
+              />
+              <View style={styles.buttonContainer}>
+                <AppButton
+                  label="Send Link"
+                  loadingLabel="Sending…"
+                  onPress={() => void registration.submit()}
+                  disabled={busy || !hasEmail}
+                  loading={busy}
+                />
               </View>
-            ) : null}
-            {detection.state === 'unrecoverable' ? (
-              <Text style={styles.hint}>
-                {strings.auth.registration.verifiedEmailUnavailable}
-              </Text>
-            ) : null}
+              <View style={styles.hints}>
+                <Text style={styles.hint}>
+                  We&apos;ll send a verification link to your email spam, then
+                  you can complete your profile.
+                </Text>
+                {linkSent ? (
+                  <Text style={styles.hint}>
+                    If you haven&apos;t got the link, please recheck the email.
+                  </Text>
+                ) : null}
+                {detection.state === 'transientError' ? (
+                  <View>
+                    <Text style={styles.hint}>
+                      {strings.auth.registration.verificationCheckFailed}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      testID="verify-recheck"
+                      onPress={() => detection.reCheck()}
+                    >
+                      <Text style={styles.recheckLink}>
+                        {strings.auth.registration.recheckStatus}
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+                {detection.state === 'unrecoverable' ? (
+                  <Text style={styles.hint}>
+                    {strings.auth.registration.verifiedEmailUnavailable}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
           </View>
-        </View>
-      </View>
         </>
       ) : (
         <View style={styles.completingWrap} testID="verify-completing">

@@ -81,7 +81,6 @@ function detectionOptions(): Parameters<typeof useVerificationDetection>[0] {
   return options;
 }
 
-
 describe('VerifyScreen', () => {
   beforeEach(() => {
     mockUseRegistration.mockReset();
@@ -312,7 +311,6 @@ describe('VerifyScreen', () => {
       ).toHaveLength(0);
     });
 
-
     it('never auto-resolves from a plain visit even with a remembered email', async () => {
       const reCheck = jest.fn();
       mockDetectionState('idle', { reCheck });
@@ -370,9 +368,7 @@ describe('VerifyScreen', () => {
       expect(
         root.findAllByProps({ testID: 'register-email-input' }),
       ).toHaveLength(0);
-      expect(
-        root.findByProps({ testID: 'verify-completing' }),
-      ).toBeTruthy();
+      expect(root.findByProps({ testID: 'verify-completing' })).toBeTruthy();
     });
 
     it('reveals the form again when the return resolution fails', async () => {
@@ -387,9 +383,7 @@ describe('VerifyScreen', () => {
 
       const root = await renderScreen();
 
-      expect(
-        root.findByProps({ testID: 'register-email-input' }),
-      ).toBeTruthy();
+      expect(root.findByProps({ testID: 'register-email-input' })).toBeTruthy();
       expect(root.findAllByProps({ testID: 'verify-completing' })).toHaveLength(
         0,
       );

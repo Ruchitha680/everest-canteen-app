@@ -70,16 +70,8 @@
     "headingTemplate": "{role} Menu",
     "roleLabel": "Role:",
     "cards": {
-      "user": [
-        "Menu Item",
-        "Orders",
-        "Profile"
-      ],
-      "chef": [
-        "Manage Menu",
-        "Orders",
-        "Profile"
-      ]
+      "user": ["Menu Item", "Orders", "Profile"],
+      "chef": ["Manage Menu", "Orders", "Profile"]
     },
     "chefGreetingTitle": "Hi, Chef",
     "chefGreetingSubtitle": "Let's make it a great service today!",

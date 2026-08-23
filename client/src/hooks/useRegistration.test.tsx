@@ -22,9 +22,7 @@ jest.mock('../features/auth/services/verifiedEmailSource', () => ({
   rememberPendingRegistrationEmail: jest.fn(),
 }));
 
-const mockRememberPendingEmail = jest.mocked(
-  rememberPendingRegistrationEmail,
-);
+const mockRememberPendingEmail = jest.mocked(rememberPendingRegistrationEmail);
 
 const mockRequestResend = jest.mocked(requestResendVerification);
 const mockResend = jest.mocked(resendVerificationEmail);

@@ -39,9 +39,5 @@ export async function establishRegistrationSession(
 export async function completeSignInFromEmailLink(
   email: string,
 ): Promise<void> {
-  await signInWithEmailLink(
-    getFirebaseAuth(),
-    email,
-    window.location.href,
-  );
+  await signInWithEmailLink(getFirebaseAuth(), email, window.location.href);
 }

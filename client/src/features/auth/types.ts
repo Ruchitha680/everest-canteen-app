@@ -19,10 +19,7 @@ export interface VerifiedEmailSource {
 }
 
 export type DetectionState =
-  | 'idle'
-  | 'verified'
-  | 'transientError'
-  | 'unrecoverable';
+  'idle' | 'verified' | 'transientError' | 'unrecoverable';
 
 export type RegistrationSessionResult =
   { ok: true } | { ok: false; kind: 'transient' | 'unrecoverable' };
