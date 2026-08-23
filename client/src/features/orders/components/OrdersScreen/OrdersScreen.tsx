@@ -1,4 +1,4 @@
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -11,6 +11,7 @@ import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
 import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import { FoodImage } from '../../../menu/components/FoodImage/FoodImage';
+import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -66,6 +67,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         isCompact={isCompact}
         activeTab="orders"
         onSelectTab={handleTabSelect}
+        ordersDot={cart.hasItems}
       />
 
       <View style={styles.body}>
@@ -120,16 +122,40 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       </View>
                       <View style={styles.lineInfo}>
                         <Text style={styles.name}>{line.name}</Text>
-                        <Text style={styles.qty}>{`× ${line.qty}`}</Text>
+                        <Text style={styles.price}>{`₹${line.price}`}</Text>
                       </View>
-                      <Text style={styles.price}>
-                        {`₹${line.price * line.qty}`}
-                      </Text>
+                      <QuantityStepper
+                        quantity={line.qty}
+                        onIncrement={() => cart.increment(line.id)}
+                        onDecrement={() => cart.decrement(line.id)}
+                        testID={`cart-stepper-${line.id}`}
+                      />
+                      <Pressable
+                        testID={`cart-remove-${line.id}`}
+                        onPress={() => cart.remove(line.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${strings.orders.removeItem} ${line.name}`}
+                        style={styles.removeButton}
+                        hitSlop={8}
+                      >
+                        <MaterialIcons
+                          name="close"
+                          size={20}
+                          color={theme.colors.muted}
+                        />
+                      </Pressable>
                     </View>
                   ))}
                   <View style={styles.totalBand}>
                     <Text style={styles.totalLabel}>
-                      {strings.orders.totalLabel}
+                      {`${strings.orders.totalLabel} · ${
+                        lines.length === 1
+                          ? strings.orders.itemsCountOne.replace('{count}', '1')
+                          : strings.orders.itemsCountOther.replace(
+                              '{count}',
+                              String(lines.length),
+                            )
+                      }`}
                     </Text>
                     <Text style={styles.totalValue} testID="orders-grand-total">
                       {`₹${lines.reduce(
@@ -152,6 +178,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
             onSelect={(tab) =>
               handleTabSelect(tab as 'menu' | 'orders' | 'tickets')
             }
+            ordersDot={cart.hasItems}
           />
         </View>
       ) : null}

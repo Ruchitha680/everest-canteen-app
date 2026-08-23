@@ -87,7 +87,7 @@ describe('OrdersScreen', () => {
     ).toBeDefined();
   });
 
-  it('lists every added item with its quantity and line total', async () => {
+  it('lists items with a stepper, unique-item count and grand total', async () => {
     const tree = await renderOrders();
 
     act(() => {
@@ -105,13 +105,109 @@ describe('OrdersScreen', () => {
       tree.root.findByProps({ children: strings.orders.title }),
     ).toBeDefined();
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
-    expect(tree.root.findByProps({ children: '× 2' })).toBeDefined();
     expect(
-      tree.root.findAllByProps({ children: '₹40' }).length,
-    ).toBeGreaterThanOrEqual(2);
+      tree.root.findByProps({ testID: 'cart-stepper-breakfast-aloo-paratha' })
+        .props.quantity,
+    ).toBe(2);
+    expect(
+      tree.root.findAllByProps({ children: '₹20' }).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      tree.root.findByProps({
+        children: `Total · ${strings.orders.itemsCountOne.replace('{count}', '1')}`,
+      }),
+    ).toBeDefined();
     expect(
       tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
     ).toBe('₹40');
+  });
+
+  it('updates the grand total from the stepper and removes at minimum quantity', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    const add = tree.root.findByProps({ children: 'add' });
+    await act(async () => {
+      add.props.onPress();
+    });
+
+    const stepperId = 'cart-stepper-breakfast-aloo-paratha';
+    act(() => {
+      tree.root
+        .findByProps({ testID: `${stepperId}-increment` })
+        .props.onPress();
+    });
+    expect(
+      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
+    ).toBe('₹40');
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: `${stepperId}-decrement` })
+        .props.onPress();
+    });
+    expect(
+      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
+    ).toBe('₹20');
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: `${stepperId}-decrement` })
+        .props.onPress();
+    });
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+  });
+
+  it('removes an item instantly through its cross button', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'cart-remove-breakfast-aloo-paratha' })
+        .props.onPress();
+    });
+
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-grand-total' }),
+    ).toThrow();
+  });
+
+  it('shows the cart dot on desktop nav only while the cart has items', async () => {
+    const empty = await renderOrders();
+    expect(() => empty.root.findByProps({ testID: 'orders-dot' })).toThrow();
+
+    act(() => {
+      empty.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      empty.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    const dot = empty.root.findByProps({ testID: 'orders-dot' });
+    expect(dot.props.style).toEqual(
+      expect.objectContaining({
+        backgroundColor: expect.any(String),
+      }),
+    );
+
+    await act(async () => {
+      empty.root
+        .findByProps({ testID: 'cart-remove-breakfast-aloo-paratha' })
+        .props.onPress();
+    });
+    expect(() => empty.root.findByProps({ testID: 'orders-dot' })).toThrow();
   });
 
   it('shows the delivered placeholder only while that tab is active', async () => {
