@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 
 import { ApiError } from '../../../services/api/apiClient';
 import { clampQuantity } from '../../menu/services/menuService';
-import { addItemToCart } from '../services/cartApi';
+import { addItemToCart, removeItemFromCart } from '../services/cartApi';
 
 type CartQuantities = Record<string, number>;
 
@@ -29,8 +29,10 @@ function errorKeyFor(err: unknown): CartSyncErrorKey {
 interface CartValue {
   quantities: CartQuantities;
   quantityOf: (itemId: string) => number;
+  hasItems: boolean;
   increment: (itemId: string) => void;
   decrement: (itemId: string) => void;
+  remove: (itemId: string) => void;
   reset: () => void;
   errorKey: CartSyncErrorKey | null;
   dismissError: () => void;
@@ -43,6 +45,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [errorKey, setErrorKey] = useState<CartSyncErrorKey | null>(null);
 
   const pendingAdds = useRef(0);
+  const lastRemoved = useRef<{ itemId: string; qty: number } | null>(null);
 
   const mutate = useCallback((itemId: string, delta: number) => {
     setQuantities((current) => ({
@@ -80,21 +83,50 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [mutate, handleIncrementFailure],
   );
 
+  const remove = useCallback((itemId: string) => {
+    setQuantities((current) => {
+      lastRemoved.current = { itemId, qty: current[itemId] ?? 0 };
+      const next = { ...current };
+      delete next[itemId];
+      return next;
+    });
+
+    removeItemFromCart(itemId)
+      .then(() => undefined)
+      .catch((err: unknown) => {
+        const snapshot = lastRemoved.current;
+        if (snapshot && snapshot.itemId === itemId && snapshot.qty > 0) {
+          setQuantities((current) => ({
+            ...current,
+            [itemId]: snapshot.qty,
+          }));
+        }
+        setErrorKey(errorKeyFor(err));
+      });
+  }, []);
+
+  const hasItems = useMemo(
+    () => Object.values(quantities).some((qty) => qty > 0),
+    [quantities],
+  );
+
   const value = useMemo<CartValue>(
     () => ({
       quantities,
       quantityOf: (itemId) => clampQuantity(quantities[itemId] ?? 0),
+      hasItems,
       increment,
       decrement: (itemId) => {
         mutate(itemId, -1);
       },
+      remove,
       reset: () => {
         setQuantities({});
       },
       errorKey,
       dismissError: () => setErrorKey(null),
     }),
-    [quantities, increment, mutate, errorKey],
+    [quantities, hasItems, increment, mutate, remove, errorKey],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
