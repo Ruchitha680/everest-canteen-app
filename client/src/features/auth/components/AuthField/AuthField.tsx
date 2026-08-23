@@ -13,6 +13,7 @@ export interface AuthFieldProps {
   secure?: boolean;
   keyboardType?: 'email-address' | 'default';
   autoComplete?: 'email' | 'password' | 'off';
+  testID?: string;
 }
 
 interface EyeIconProps {
@@ -44,6 +45,7 @@ export function AuthField({
   secure = false,
   keyboardType = 'default',
   autoComplete = 'off',
+  testID,
 }: AuthFieldProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -56,6 +58,7 @@ export function AuthField({
       <Text style={styles.label}>{label}</Text>
       <View style={[styles.inputWrap, error ? styles.inputWrapError : null]}>
         <TextInput
+          testID={testID}
           style={styles.input}
           value={value}
           onChangeText={onChangeText}
