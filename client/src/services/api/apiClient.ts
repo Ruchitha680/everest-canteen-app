@@ -1,0 +1,83 @@
+export type ApiErrorCode =
+  'VALIDATION' | 'CONFLICT' | 'NOT_FOUND' | 'INTERNAL' | 'NETWORK' | 'UNKNOWN';
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: ApiErrorCode;
+
+  constructor(status: number, code: ApiErrorCode, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+interface ErrorEnvelope {
+  error?: {
+    code?: string;
+    message?: string;
+  };
+}
+
+export function getApiBaseUrl(): string {
+  return process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
+}
+
+function buildUrl(path: string): string {
+  const base = getApiBaseUrl().replace(/\/+$/, '');
+  return `${base}${path}`;
+}
+
+async function parseBody(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function toApiError(status: number, body: unknown): ApiError {
+  const envelope = (body ?? {}) as ErrorEnvelope;
+  const rawCode =
+    typeof envelope.error?.code === 'string' ? envelope.error.code : undefined;
+  const code = (rawCode as ApiErrorCode | undefined) ?? 'UNKNOWN';
+  const message =
+    typeof envelope.error?.message === 'string' &&
+    envelope.error.message.length > 0
+      ? envelope.error.message
+      : `Request failed with status ${status}`;
+  return new ApiError(status, code, message);
+}
+
+async function request<T>(
+  method: 'GET' | 'POST',
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(buildUrl(path), {
+      method,
+      headers:
+        body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Network request failed');
+  }
+
+  const parsed = await parseBody(response);
+  if (!response.ok) {
+    throw toApiError(response.status, parsed);
+  }
+  return parsed as T;
+}
+
+export function apiGet<T>(path: string): Promise<T> {
+  return request<T>('GET', path);
+}
+
+export function apiPost<T>(path: string, payload: unknown): Promise<T> {
+  return request<T>('POST', path, payload);
+}
