@@ -6,6 +6,7 @@ import {
 import { requestResendVerification } from '../services/registrationApi';
 import type { FlowError, SubmitState, ValidationMessageKey } from '../types';
 import { validateEverestEmail } from '../utils/validation';
+import { rememberPendingRegistrationEmail } from '../features/auth/services/verifiedEmailSource';
 
 export function useRegistration() {
   const [email, setEmail] = useState('');
@@ -40,6 +41,7 @@ export function useRegistration() {
       const sendResult = await createAccountAndSendVerification(email.trim());
 
       if (sendResult.kind === 'sent') {
+        rememberPendingRegistrationEmail(email.trim());
         setSubmitState('sent');
         return;
       }
@@ -52,6 +54,7 @@ export function useRegistration() {
             resend.tempPassword,
           );
           if (resendResult.kind === 'sent') {
+            rememberPendingRegistrationEmail(email.trim());
             setSubmitState('sent');
             return;
           }
