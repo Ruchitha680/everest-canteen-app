@@ -1,5 +1,6 @@
 import { act } from 'react';
 import { Pressable, Text } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import renderer from 'react-test-renderer';
 import { router } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -131,8 +132,9 @@ function cardsById(tree: renderer.ReactTestRenderer, id: string) {
 }
 
 describe('MenuScreen', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     mockPush.mockClear();
+    await AsyncStorage.clear();
   });
 
   it('greets the chef and exposes management controls', async () => {
