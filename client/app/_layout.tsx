@@ -10,6 +10,13 @@ import {
   useFonts,
 } from '@expo-google-fonts/poppins';
 import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
+import { RobotoSlab_700Bold } from '@expo-google-fonts/roboto-slab';
+import {
+  Nunito_400Regular,
+  Nunito_500Medium,
+  Nunito_600SemiBold,
+  Nunito_700Bold,
+} from '@expo-google-fonts/nunito';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -19,6 +26,7 @@ import { ThemeProvider } from '../src/theme/ThemeProvider';
 import { SessionProvider } from '../src/features/auth/context/SessionContext';
 import { CartProvider } from '../src/features/cart/context/CartContext';
 import { MenuDataProvider } from '../src/features/menu/context/MenuDataContext';
+import { TicketsDataProvider } from '../src/features/tickets/context/TicketsDataContext';
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -28,6 +36,11 @@ export default function RootLayout() {
     Poppins_700Bold,
     Poppins_800ExtraBold,
     PlayfairDisplay_700Bold,
+    RobotoSlab_700Bold,
+    Nunito_400Regular,
+    Nunito_500Medium,
+    Nunito_600SemiBold,
+    Nunito_700Bold,
     MaterialSymbols_400Regular,
   });
   const colorScheme = useColorScheme();
@@ -55,8 +68,10 @@ export default function RootLayout() {
       <SessionProvider>
         <CartProvider>
           <MenuDataProvider>
-            <StatusBar style="light" />
-            <Stack screenOptions={{ headerShown: false }} />
+            <TicketsDataProvider>
+              <StatusBar style="light" />
+              <Stack screenOptions={{ headerShown: false }} />
+            </TicketsDataProvider>
           </MenuDataProvider>
         </CartProvider>
       </SessionProvider>

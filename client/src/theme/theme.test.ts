@@ -127,9 +127,9 @@ describe('theme', () => {
     });
   });
 
-  it('exposes five Poppins weights, a display serif, and icon glyphs by exact loadable names', () => {
+  it('exposes Poppins weights, a display serif, slab and Nunito tickets fonts, and icon glyphs by exact loadable names', () => {
     const fontEntries = Object.entries(getTheme('light').fonts);
-    expect(fontEntries).toHaveLength(7);
+    expect(fontEntries).toHaveLength(12);
     fontEntries.forEach(([key, name]) => {
       if (key === 'display') {
         expect(name).toBe('PlayfairDisplay_700Bold');
@@ -137,6 +137,22 @@ describe('theme', () => {
       }
       if (key === 'icons') {
         expect(name).toBe('MaterialSymbols_400Regular');
+        return;
+      }
+      if (key === 'slab') {
+        expect(name).toBe('RobotoSlab_700Bold');
+        return;
+      }
+      if (key.startsWith('nunito')) {
+        expect([
+          'nunitoRegular',
+          'nunitoMedium',
+          'nunitoSemibold',
+          'nunitoBold',
+        ]).toContain(key);
+        expect(name).toMatch(
+          /^Nunito_(400|500|600|700)(Regular|Medium|SemiBold|Bold)$/,
+        );
         return;
       }
       expect(['regular', 'medium', 'semibold', 'bold', 'extrabold']).toContain(

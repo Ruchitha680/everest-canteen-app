@@ -124,5 +124,22 @@
     "minQuantitySuffix": "Min.",
     "ordersStub": "Orders are on the way.",
     "ticketsStub": "Tickets are on the way."
+  },
+  "tickets": {
+    "sectionHeadingTemplate": "{category} Tickets",
+    "reportTitle": "Report an Issue",
+    "titleLabel": "Title",
+    "titlePlaceholder": "Describe the issue briefly",
+    "locationLabel": "Location",
+    "locationPlaceholder": "Building / Room / Floor",
+    "categoryLabel": "Category",
+    "submit": "Submit",
+    "cancel": "Cancel",
+    "statusOpen": "Open",
+    "statusResolved": "Resolved",
+    "markResolved": "Mark as Resolved",
+    "emptyMessage": "No tickets in this category yet",
+    "titleRequired": "Title is required",
+    "locationRequired": "Location is required"
   }
 }
