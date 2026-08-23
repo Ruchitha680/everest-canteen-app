@@ -1,53 +1,79 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const CONTENT_MAX_WIDTH = 580;
+interface MenuScreenStyleParams {
+  compact: boolean;
+}
 
-export const createStyles = ({ colors, fonts, spacing }: Theme) =>
+export const createStyles = (
+  { colors, spacing, typography, fonts, dimensions }: Theme,
+  { compact }: MenuScreenStyleParams,
+) =>
   StyleSheet.create({
     screen: {
       flex: 1,
       backgroundColor: colors.surface,
     },
+    scroll: {
+      flex: 1,
+    },
     content: {
-      alignItems: 'center',
+      paddingHorizontal: spacing.xl,
+      paddingBottom: compact ? spacing.xxl + 40 : spacing.xxl,
       alignSelf: 'center',
       width: '100%',
-      maxWidth: CONTENT_MAX_WIDTH,
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.xxl,
-      paddingBottom: spacing.xxl,
+      maxWidth: dimensions.menuCardMaxWidth,
+      gap: spacing.md,
     },
-    appName: {
+    menuColumn: {
+      gap: spacing.md,
+    },
+    filterBarSticky: {
+      backgroundColor: colors.surface,
+      gap: spacing.lg,
+      paddingBottom: spacing.xs,
+    },
+    sectionHeading: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.xs,
+    },
+    sectionEmoji: {
+      fontSize: typography.size.lg,
+    },
+    sectionTitle: {
       fontFamily: fonts.extrabold,
-      fontSize: 30,
-      color: colors.accent,
-      textAlign: 'center',
-    },
-    welcome: {
-      fontFamily: fonts.bold,
-      fontSize: 24,
+      fontSize: compact ? typography.size.lg : typography.size.xl,
       color: colors.heading,
-      textAlign: 'center',
-      marginTop: spacing.lg,
-    },
-    heading: {
-      fontFamily: fonts.semibold,
-      fontSize: 18,
-      color: colors.textSecondary,
-      textAlign: 'center',
-      marginTop: spacing.sm,
-    },
-    roleLine: {
-      fontFamily: fonts.semibold,
-      fontSize: 15,
-      color: colors.accent,
-      textAlign: 'center',
-      marginTop: spacing.xl,
     },
     cardList: {
-      width: '100%',
-      marginTop: spacing.xl,
-      gap: spacing.md,
+      alignItems: 'flex-start',
+      gap: spacing.md + 2,
+    },
+    fab: {
+      position: 'absolute',
+      right: spacing.xl,
+      bottom: compact ? 96 : spacing.xxl,
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      elevation: 6,
+    },
+    fabIcon: {
+      fontFamily: fonts.regular,
+      fontSize: typography.size.xxl,
+      color: colors.textPrimary,
+      lineHeight: 30,
+    },
+    tabBarSpacer: {
+      height: 76,
     },
   });
