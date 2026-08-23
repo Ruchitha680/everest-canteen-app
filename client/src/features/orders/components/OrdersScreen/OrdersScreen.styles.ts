@@ -3,6 +3,7 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = ({
   colors,
+  radius,
   spacing,
   typography,
   dimensions,
@@ -86,6 +87,13 @@ export const createStyles = ({
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.muted,
+    },
+    removeButton: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: 32,
+      height: 32,
+      borderRadius: radius.control,
     },
     price: {
       fontFamily: typography.family.semibold,

@@ -30,8 +30,21 @@ export const createStyles = ({
     tabActive: {
       backgroundColor: colors.accentSoft,
     },
+    emojiWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     emoji: {
       fontSize: typography.size.md,
+    },
+    ordersDot: {
+      position: 'absolute',
+      top: -2,
+      right: -8,
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.splashBackground,
     },
     label: {
       fontFamily: typography.family.medium,

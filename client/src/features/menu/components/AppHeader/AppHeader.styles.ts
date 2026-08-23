@@ -55,6 +55,15 @@ export const createStyles = (
       fontSize: typography.size.sm,
       color: colors.inactiveTab,
     },
+    ordersDot: {
+      position: 'absolute',
+      top: 4,
+      right: 6,
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.splashBackground,
+    },
     navLabelActive: {
       fontFamily: fonts.bold,
       color: colors.accent,

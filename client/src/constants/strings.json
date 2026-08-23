@@ -156,6 +156,9 @@
     "delivered": "Delivered",
     "empty": "Your Cart is empty",
     "deliveredEmpty": "No delivered orders yet.",
-    "totalLabel": "Total"
+    "totalLabel": "Total",
+    "removeItem": "Remove from cart",
+    "itemsCountOne": "{count} item",
+    "itemsCountOther": "{count} items"
   }
 }

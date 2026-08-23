@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 
-import { useTheme } from '../../../../theme/ThemeProvider';
+import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './QuantityStepper.styles';
 
 interface QuantityStepperProps {

@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
+import { CartProvider } from '../../../cart/context/CartContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import {
   TicketsDataProvider,
@@ -37,9 +38,11 @@ async function renderScreen(role: 'chef' | 'user', isCompact = false) {
         }}
       >
         <ThemeProvider>
-          <TicketsDataProvider>
-            <TicketsScreen role={role} isCompact={isCompact} />
-          </TicketsDataProvider>
+          <CartProvider>
+            <TicketsDataProvider>
+              <TicketsScreen role={role} isCompact={isCompact} />
+            </TicketsDataProvider>
+          </CartProvider>
         </ThemeProvider>
       </SafeAreaProvider>,
     );
@@ -253,10 +256,12 @@ describe('TicketsScreen', () => {
           }}
         >
           <ThemeProvider>
-            <TicketsDataProvider>
-              <Reporter />
-              <TicketsScreen role="chef" isCompact={false} />
-            </TicketsDataProvider>
+            <CartProvider>
+              <TicketsDataProvider>
+                <Reporter />
+                <TicketsScreen role="chef" isCompact={false} />
+              </TicketsDataProvider>
+            </CartProvider>
           </ThemeProvider>
         </SafeAreaProvider>,
       );
