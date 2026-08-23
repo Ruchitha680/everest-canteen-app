@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -16,7 +16,11 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import type { CompleteAccount, VerifiedEmailSource } from '../../types';
 import { EmailAddressField } from '../../components/EmailAddressField/EmailAddressField';
 import { useRegistrationForm } from '../../hooks/useRegistrationForm';
-import { staticVerifiedEmailSource } from '../../services/verifiedEmailSource';
+import {
+  clearPendingRegistrationEmail,
+  clearVerifiedEmail,
+  sessionVerifiedEmailSource,
+} from '../../services/verifiedEmailSource';
 import { createStyles } from './CompleteProfileScreen.styles';
 
 interface CompleteProfileScreenProps {
@@ -25,7 +29,7 @@ interface CompleteProfileScreenProps {
 }
 
 export function CompleteProfileScreen({
-  verifiedEmailSource = staticVerifiedEmailSource,
+  verifiedEmailSource = sessionVerifiedEmailSource,
   complete,
 }: CompleteProfileScreenProps) {
   const theme = useTheme();
@@ -37,6 +41,7 @@ export function CompleteProfileScreen({
   const [authenticatedEmail, setAuthenticatedEmail] = useState<string | null>(
     null,
   );
+  const [handoffMissing, setHandoffMissing] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -59,8 +64,21 @@ export function CompleteProfileScreen({
     verifiedEmail,
     authenticatedEmail,
     ...(complete ? { complete } : {}),
-    onComplete: () => router.replace('/'),
+    onComplete: () => {
+      clearVerifiedEmail();
+      clearPendingRegistrationEmail();
+      router.replace('/(auth)/sign-in');
+    },
   });
+
+  const handleSubmit = useCallback(() => {
+    if (!verifiedEmail) {
+      setHandoffMissing(true);
+      router.replace('/screen/verify');
+      return;
+    }
+    void form.submit();
+  }, [form, router, verifiedEmail]);
 
   return (
     <View style={styles.container}>
@@ -126,15 +144,19 @@ export function CompleteProfileScreen({
           error={form.errors.confirmPassword}
           placeholder={strings.auth.registration.passwordPlaceholder}
         />
-        {form.errorMessage ? (
+        {handoffMissing || form.errorMessage ? (
           <View style={styles.errorBanner}>
-            <Text style={styles.errorBannerText}>{form.errorMessage}</Text>
+            <Text style={styles.errorBannerText}>
+              {handoffMissing
+                ? strings.auth.registration.verifiedEmailUnavailable
+                : form.errorMessage}
+            </Text>
           </View>
         ) : null}
         <View style={styles.actions}>
           <PrimaryButton
             title={strings.auth.registration.createAccount}
-            onPress={() => void form.submit()}
+            onPress={handleSubmit}
             loading={form.isSubmitting}
           />
         </View>
