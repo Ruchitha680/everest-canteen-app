@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './AuthField.styles';
@@ -11,7 +12,7 @@ export interface AuthFieldProps {
   onChangeText: (text: string) => void;
   error?: string | null;
   secure?: boolean;
-  keyboardType?: 'email-address' | 'default';
+  keyboardType?: 'email-address' | 'default' | 'numeric';
   autoComplete?: 'email' | 'password' | 'off';
   testID?: string;
 }
@@ -23,15 +24,14 @@ interface EyeIconProps {
 function EyeIcon({ hidden }: EyeIconProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
-  const color = theme.colors.textSecondary;
 
   return (
     <View style={styles.icon} testID={hidden ? 'eye-off' : 'eye'}>
-      <View style={[styles.eyeOutline, { borderColor: color }]} />
-      <View style={[styles.pupil, { backgroundColor: color }]} />
-      {hidden ? (
-        <View style={[styles.slash, { backgroundColor: color }]} />
-      ) : null}
+      <Feather
+        name={hidden ? 'eye-off' : 'eye'}
+        size={styles.icon.fontSize}
+        color={theme.colors.textSecondary}
+      />
     </View>
   );
 }
