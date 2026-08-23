@@ -6,7 +6,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import type { MenuItem } from '../../types';
 import { createStyles } from './MenuItemCard.styles';
 import { FoodImage } from '../FoodImage/FoodImage';
-import { QuantityStepper } from '../QuantityStepper/QuantityStepper';
+import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
 
 interface MenuItemCardProps {
   item: MenuItem;

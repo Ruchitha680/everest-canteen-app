@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import type { Theme } from '../../../../theme/theme';
+import type { Theme } from '../../theme/theme';
 
 export const createStyles = ({
   colors,

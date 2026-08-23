@@ -1,6 +1,6 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
-import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { ThemeProvider } from '../../theme/ThemeProvider';
 import { QuantityStepper } from './QuantityStepper';
 
 async function renderStepper(disabled = false) {
