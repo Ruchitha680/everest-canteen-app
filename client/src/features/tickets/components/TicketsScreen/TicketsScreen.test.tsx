@@ -110,12 +110,12 @@ describe('TicketsScreen', () => {
     expect(exists(tree, 'empty-category-state')).toBe(true);
   });
 
-  it('shows the floating report button only for users', async () => {
+  it('shows the floating report button for both roles', async () => {
     const userTree = await renderScreen('user');
     expect(exists(userTree, 'fab-report-ticket')).toBe(true);
 
     const chefTree = await renderScreen('chef');
-    expect(exists(chefTree, 'fab-report-ticket')).toBe(false);
+    expect(exists(chefTree, 'fab-report-ticket')).toBe(true);
   });
 
   it('renders the bottom tab bar on compact viewports', async () => {
@@ -143,21 +143,21 @@ describe('TicketsScreen', () => {
   it('opens the report dialog from the fab and creates a ticket on submit', async () => {
     const tree = await renderScreen('user');
 
-    // Fab opens the modal.
+  
     expect(exists(tree, 'report-modal')).toBe(false);
     await act(async () => {
       findOne(tree, 'fab-report-ticket').props.onPress();
     });
     expect(exists(tree, 'report-modal')).toBe(true);
 
-    // Invalid submit keeps the dialog open and blocks creation.
+
     await act(async () => {
       findOne(tree, 'report-submit').props.onPress();
     });
     expect(exists(tree, 'report-error-title')).toBe(true);
     expect(exists(tree, 'ticket-card-seed-6-new')).toBe(false);
 
-    // Valid submit closes the modal; the Open ticket lands under plumber.
+
     await act(async () => {
       findOne(tree, 'report-title').props.onChangeText('Leaky tap');
     });
