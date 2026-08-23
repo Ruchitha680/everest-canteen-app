@@ -14,10 +14,15 @@ const TABS: { id: MenuTab; label: string; emoji: string }[] = [
 interface BottomTabBarProps {
   activeTab: MenuTab;
   onSelect: (tab: MenuTab) => void;
+  ordersDot?: boolean;
 }
 
 /** Mobile-only bottom navigation shared by both roles (spec 006). */
-export function BottomTabBar({ activeTab, onSelect }: BottomTabBarProps) {
+export function BottomTabBar({
+  activeTab,
+  onSelect,
+  ordersDot = false,
+}: BottomTabBarProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
 
@@ -34,7 +39,12 @@ export function BottomTabBar({ activeTab, onSelect }: BottomTabBarProps) {
             onPress={onSelect ? () => onSelect(tab.id) : undefined}
             style={[styles.tab, active && styles.tabActive]}
           >
-            <Text style={styles.emoji}>{tab.emoji}</Text>
+            <View style={styles.emojiWrap}>
+              <Text style={styles.emoji}>{tab.emoji}</Text>
+              {tab.id === 'orders' && ordersDot ? (
+                <View style={styles.ordersDot} testID="orders-dot" />
+              ) : null}
+            </View>
             <Text style={[styles.label, active && styles.labelActive]}>
               {tab.label}
             </Text>

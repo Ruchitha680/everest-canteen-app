@@ -9,6 +9,7 @@ import {
   useTheme,
 } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
+import { useCart } from '../../../cart/context/CartContext';
 import { TICKET_CATEGORIES, type TicketCategoryId } from '../../types';
 import { useTicketsData } from '../../context/TicketsDataContext';
 import { ticketsForCategory } from '../../services/ticketService';
@@ -30,6 +31,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const styles = createStyles(theme, { compact: isCompact });
   const colorScheme = useActiveColorScheme();
   const { tickets, reportTicket, resolveTicket } = useTicketsData();
+  const cart = useCart();
   const isChef = role === 'chef';
 
   const [selectedCategoryId, setSelectedCategoryId] =
@@ -106,7 +108,11 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         <Text style={styles.fabIcon}>+</Text>
       </Pressable>
       {isCompact ? (
-        <BottomTabBar activeTab="tickets" onSelect={handleTabSelect} />
+        <BottomTabBar
+          activeTab="tickets"
+          onSelect={handleTabSelect}
+          ordersDot={cart.hasItems}
+        />
       ) : null}
       <ReportIssueModal
         visible={isReportModalVisible}

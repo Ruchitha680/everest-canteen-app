@@ -105,6 +105,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         isCompact={isCompact}
         activeTab="menu"
         onSelectTab={handleTabSelect}
+        ordersDot={cart.hasItems}
         status={isChef ? status : undefined}
         isSavingStatus={isChef ? isSavingStatus : false}
         onToggleStatus={toggleStatus}
@@ -189,6 +190,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
             onSelect={(tab) => {
               handleTabSelect(tab as 'menu' | 'orders' | 'tickets');
             }}
+            ordersDot={cart.hasItems}
           />
         </View>
       ) : null}

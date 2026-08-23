@@ -15,9 +15,10 @@ const NAV_TABS: { id: MenuTab; label: string }[] = [
 
 interface AppHeaderProps {
   role: Role;
-  isCompact: boolean;
+  isCompact?: boolean;
   activeTab?: MenuTab;
   onSelectTab?: (tab: MenuTab) => void;
+  ordersDot?: boolean;
   status?: ServiceStatus;
   isSavingStatus?: boolean;
   onToggleStatus?: () => void;
@@ -32,12 +33,13 @@ export function AppHeader({
   isCompact,
   activeTab = 'menu',
   onSelectTab,
+  ordersDot = false,
   status,
   isSavingStatus = false,
   onToggleStatus,
 }: AppHeaderProps) {
   const theme = useTheme();
-  const styles = createStyles(theme, { compact: isCompact });
+  const styles = createStyles(theme, { compact: isCompact ?? false });
   const isChef = role === 'chef';
 
   return (
@@ -77,6 +79,9 @@ export function AppHeader({
                   >
                     {tab.label}
                   </Text>
+                  {tab.id === 'orders' && ordersDot ? (
+                    <View style={styles.ordersDot} testID="orders-dot" />
+                  ) : null}
                 </Pressable>
               );
             })}
