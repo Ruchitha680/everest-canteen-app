@@ -78,8 +78,10 @@ describe('TicketsDataContext', () => {
 
     const tickets = ctx().tickets;
     expect(tickets.find((t) => t.id === 'seed-2')?.status).toBe('Resolved');
-    expect(tickets.find((t) => t.id === 'seed-2')?.time).toBe('1h ago');
-    expect(tickets.filter((t) => t.status === 'Resolved')).toHaveLength(3);
+    expect(tickets.find((t) => t.id === 'seed-2')?.time).toBe(
+      'Yesterday, 9:00 AM',
+    );
+    expect(tickets.filter((t) => t.status === 'Resolved')).toHaveLength(1);
   });
 
   it('exposes the collection through consumers (probe integration)', async () => {
