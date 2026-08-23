@@ -25,6 +25,12 @@ export const createStyles = (
       maxWidth: dimensions.menuCardMaxWidth,
       gap: spacing.md,
     },
+    // The paused notice fills the viewport so it sits in the middle of
+    // the screen instead of hugging the top of the scroll area.
+    pausedContent: {
+      flexGrow: 1,
+      justifyContent: 'center',
+    },
     menuColumn: {
       gap: spacing.md,
     },
