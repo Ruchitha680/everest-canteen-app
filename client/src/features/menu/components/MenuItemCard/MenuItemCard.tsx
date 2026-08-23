@@ -40,7 +40,6 @@ export function MenuItemCard({
         <View style={styles.thumb}>
           <FoodImage
             uri={item.imageUrl}
-            size={120}
             label={item.name}
             desaturated={unavailable}
           />
