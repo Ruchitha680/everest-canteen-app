@@ -128,10 +128,18 @@ describe('theme', () => {
     });
   });
 
-  it('exposes five Poppins weights by exact loadable names', () => {
+  it('exposes five Poppins weights, a display serif, and icon glyphs by exact loadable names', () => {
     const fontEntries = Object.entries(getTheme('light').fonts);
-    expect(fontEntries).toHaveLength(5);
+    expect(fontEntries).toHaveLength(7);
     fontEntries.forEach(([key, name]) => {
+      if (key === 'display') {
+        expect(name).toBe('PlayfairDisplay_700Bold');
+        return;
+      }
+      if (key === 'icons') {
+        expect(name).toBe('MaterialSymbols_400Regular');
+        return;
+      }
       expect(['regular', 'medium', 'semibold', 'bold', 'extrabold']).toContain(
         key,
       );
