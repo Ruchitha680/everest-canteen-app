@@ -399,7 +399,7 @@ describe('useVerificationDetection awaited-verification polling', () => {
     expect(latest.state).toBe('verified');
   });
 
-  it('never auto-navigates when the first observation is already verified', async () => {
+  it('waits silently when the account is already verified before any poll', async () => {
     mockCheckRegistrationStatus.mockResolvedValue('verified');
 
     await renderHook();
@@ -409,7 +409,7 @@ describe('useVerificationDetection awaited-verification polling', () => {
 
     expect(mockEstablishRegistrationSession).not.toHaveBeenCalled();
     expect(onVerified).not.toHaveBeenCalled();
-    expect(latest.state).toBe('alreadyVerified');
+    expect(latest.state).toBe('idle');
   });
 
   it('does not poll while inactive', async () => {

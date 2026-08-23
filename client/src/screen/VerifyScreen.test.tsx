@@ -260,12 +260,7 @@ describe('VerifyScreen', () => {
     const registration = strings.auth.registration;
 
     function mockDetectionState(
-      state:
-        | 'idle'
-        | 'verified'
-        | 'transientError'
-        | 'unrecoverable'
-        | 'alreadyVerified',
+      state: 'idle' | 'verified' | 'transientError' | 'unrecoverable',
       overrides: Partial<ReturnType<typeof useVerificationDetection>> = {},
     ): void {
       mockUseVerificationDetection.mockReset();
@@ -317,14 +312,6 @@ describe('VerifyScreen', () => {
       ).toHaveLength(0);
     });
 
-    it('explains that an already-verified email must go through login', async () => {
-      mockDetectionState('alreadyVerified');
-
-      const root = await renderScreen();
-
-      const texts = root.findAllByType(Text).map((node) => node.props.children);
-      expect(texts).toContain(registration.emailAlreadyVerified);
-    });
 
     it('never auto-resolves from a plain visit even with a remembered email', async () => {
       const reCheck = jest.fn();

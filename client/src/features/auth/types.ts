@@ -22,8 +22,7 @@ export type DetectionState =
   | 'idle'
   | 'verified'
   | 'transientError'
-  | 'unrecoverable'
-  | 'alreadyVerified';
+  | 'unrecoverable';
 
 export type RegistrationSessionResult =
   { ok: true } | { ok: false; kind: 'transient' | 'unrecoverable' };

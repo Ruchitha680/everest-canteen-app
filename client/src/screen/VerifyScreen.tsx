@@ -165,11 +165,6 @@ export function VerifyScreen() {
                 </Pressable>
               </View>
             ) : null}
-            {detection.state === 'alreadyVerified' ? (
-              <Text style={styles.hint}>
-                {strings.auth.registration.emailAlreadyVerified}
-              </Text>
-            ) : null}
             {detection.state === 'unrecoverable' ? (
               <Text style={styles.hint}>
                 {strings.auth.registration.verifiedEmailUnavailable}

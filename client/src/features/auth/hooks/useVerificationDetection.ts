@@ -204,10 +204,12 @@ export function useVerificationDetection({
   // Background polling while the user waits after Send Link. Auto-navigation
   // requires a WITNESSED transition: the first poll must see the account
   // unverified and a later one verified — proof the emailed link was just
-  // clicked in some tab/window. Accounts already verified on first sight
-  // never auto-navigate; they surface 'alreadyVerified' instead.
+  // clicked in some tab/window. Accounts already verified on first sight are
+  // left untouched: the form stays usable and Send Link remains freely
+  // repeatable.
+  const seenVerifiedRef = useRef(false);
   const awaitVerifiedTransition = useCallback(async (): Promise<void> => {
-    if (settledRef.current || inFlightRef.current) {
+    if (settledRef.current || inFlightRef.current || seenVerifiedRef.current) {
       return;
     }
     const email = optionsRef.current.pendingEmail?.trim() ?? '';
@@ -228,7 +230,7 @@ export function useVerificationDetection({
         return;
       }
       if (!hasObservedUnverified()) {
-        setState('alreadyVerified');
+        seenVerifiedRef.current = true;
         return;
       }
       const outcome = await establishRegistrationSession(email);
