@@ -1,0 +1,137 @@
+import { Pressable, Text, View } from 'react-native';
+import { Feather, MaterialIcons } from '@expo/vector-icons';
+
+import strings from '../../../../constants/strings.json';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import type { MenuItem } from '../../types';
+import { createStyles } from './MenuItemCard.styles';
+import { FoodImage } from '../FoodImage/FoodImage';
+import { QuantityStepper } from '../QuantityStepper/QuantityStepper';
+
+interface MenuItemCardProps {
+  item: MenuItem;
+  role: 'chef' | 'user';
+  quantity?: number;
+  onIncrement?: () => void;
+  onDecrement?: () => void;
+  onEdit?: () => void;
+  onHideToggle?: () => void;
+  onDelete?: () => void;
+}
+
+export function MenuItemCard({
+  item,
+  role,
+  quantity = 0,
+  onIncrement,
+  onDecrement,
+  onEdit,
+  onHideToggle,
+  onDelete,
+}: MenuItemCardProps) {
+  const theme = useTheme();
+  const styles = createStyles(theme);
+  const isChef = role === 'chef';
+  const unavailable = !item.isAvailable;
+
+  return (
+    <View style={styles.card} testID={`menu-item-${item.id}`}>
+      <View style={styles.body}>
+        <View style={styles.thumb}>
+          <FoodImage
+            uri={item.imageUrl}
+            size={120}
+            label={item.name}
+            desaturated={unavailable}
+          />
+          {unavailable ? (
+            <View style={styles.badgeRow}>
+              <View style={styles.unavailableBadge}>
+                <Text style={styles.unavailableText}>
+                  {strings.menu.unavailableBadge}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+        </View>
+        <View style={[styles.content, unavailable && styles.contentMuted]}>
+          <Text numberOfLines={1} style={styles.name}>
+            {item.name}
+          </Text>
+          <Text numberOfLines={2} style={styles.description}>
+            {item.description}
+          </Text>
+          <View style={styles.priceRow}>
+            <Text style={styles.price}>{`₹${item.price}`}</Text>
+            {item.minQuantity !== null ? (
+              <Text style={styles.minNote}>{`Min. ${item.minQuantity}`}</Text>
+            ) : null}
+          </View>
+        </View>
+      </View>
+      {isChef ? (
+        <View style={styles.footer} testID="chef-actions">
+          <Pressable
+            testID={`edit-${item.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={`${strings.menu.editItem} ${item.name}`}
+            onPress={onEdit}
+            style={styles.actionPill}
+          >
+            <MaterialIcons
+              name="edit"
+              size={styles.actionIcon.fontSize}
+              color={theme.colors.textSecondary}
+            />
+            <Text style={styles.actionLabel}>{strings.menu.editItem}</Text>
+          </Pressable>
+          <Pressable
+            testID={`hide-${item.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={`${unavailable ? strings.menu.showItem : strings.menu.hideItem} ${item.name}`}
+            onPress={onHideToggle}
+            style={[styles.actionPill, unavailable && styles.restorePill]}
+          >
+            <Feather
+              name={unavailable ? 'eye' : 'eye-off'}
+              size={styles.actionIcon.fontSize}
+              color={
+                unavailable ? theme.colors.accent : theme.colors.textSecondary
+              }
+            />
+            <Text
+              style={[styles.actionLabel, unavailable && styles.restoreLabel]}
+            >
+              {unavailable ? strings.menu.showItem : strings.menu.hideItem}
+            </Text>
+          </Pressable>
+          <Pressable
+            testID={`delete-${item.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={`${strings.menu.deleteItem} ${item.name}`}
+            onPress={onDelete}
+            style={[styles.actionPill, styles.deletePill]}
+          >
+            <Feather
+              name="trash-2"
+              size={styles.actionIcon.fontSize}
+              color={theme.colors.delete}
+            />
+            <Text style={[styles.actionLabel, styles.deleteLabel]}>
+              {strings.menu.deleteItem}
+            </Text>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.stepperRow}>
+          <QuantityStepper
+            disabled={unavailable}
+            quantity={quantity}
+            onIncrement={onIncrement ?? (() => {})}
+            onDecrement={onDecrement ?? (() => {})}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
