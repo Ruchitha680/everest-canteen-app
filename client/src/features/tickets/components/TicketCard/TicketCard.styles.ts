@@ -7,33 +7,38 @@ export const createStyles = ({ colors, fonts, spacing, radius }: Theme) =>
     card: {
       backgroundColor: colors.card,
       borderColor: colors.cardBorder,
-      borderRadius: radius.field,
+      borderRadius: radius.ticketCard,
       borderWidth: 1,
-      padding: spacing.lg,
-      gap: spacing.sm,
+      padding: spacing.lg + 6,
+      minHeight: 140,
     },
     title: {
-      fontFamily: fonts.semibold,
-      fontSize: 16,
+      fontFamily: fonts.bold,
+      fontSize: 22,
+      lineHeight: 28,
       color: colors.heading,
     },
     location: {
       fontFamily: fonts.regular,
-      fontSize: 13,
-      color: colors.textSecondary,
+      fontSize: 17,
+      lineHeight: 23,
+      color: colors.muted,
+      marginTop: spacing.md - 2,
     },
     metaRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      marginTop: spacing.xs,
+      gap: spacing.lg,
+      marginTop: spacing.md,
     },
     time: {
       fontFamily: fonts.regular,
-      fontSize: 12,
+      fontSize: 16,
+      lineHeight: 22,
       color: colors.muted,
     },
     badge: {
+      alignSelf: 'flex-start',
       borderWidth: 1,
       borderRadius: radius.statusPill,
       paddingHorizontal: spacing.md,
@@ -45,7 +50,7 @@ export const createStyles = ({ colors, fonts, spacing, radius }: Theme) =>
     },
     badgeOpenText: {
       fontFamily: fonts.medium,
-      fontSize: 12,
+      fontSize: 14,
       color: colors.green,
     },
     badgeResolved: {
@@ -54,7 +59,7 @@ export const createStyles = ({ colors, fonts, spacing, radius }: Theme) =>
     },
     badgeResolvedText: {
       fontFamily: fonts.medium,
-      fontSize: 12,
+      fontSize: 14,
       color: colors.muted,
     },
     resolvePill: {
