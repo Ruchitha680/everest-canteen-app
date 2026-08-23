@@ -123,6 +123,17 @@ describe('signIn', () => {
     await expect(pending).resolves.toEqual({ ok: true, role: 'user' });
   });
 
+  // TEMPORARY STUB (product decision): organizational users sign in with any
+  // password — even a blank one. Update alongside authService when real auth
+  // replaces this branch.
+  it('lets any @everest.engineering user in with a BLANK password too', async () => {
+    const pending = signIn('Chaitanya@EVEREST.engineering', '');
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({ ok: true, role: 'user' });
+  });
+
   it('rejects the chef email when the password does not match exactly', async () => {
     const pending = signIn(CHEF_EMAIL, '28@ug31');
 
@@ -134,7 +145,7 @@ describe('signIn', () => {
     });
   });
 
-  it('tells non-organizational domains that only organizational emails are accepted', async () => {
+  it('answers non-chef, non-org emails with organizationOnly', async () => {
     for (const email of [
       'someone@gmail.com',
       'Chef@Example.COM',
@@ -151,6 +162,33 @@ describe('signIn', () => {
     }
   });
 
+  it('asks the chef for a password when it is blank', async () => {
+    const pending = signIn(CHEF_EMAIL, '');
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: false,
+      error: 'passwordRequired',
+    });
+  });
+
+  it('distinguishes a wrong chef password from a rejected organization', async () => {
+    const wrongPassword = signIn(CHEF_EMAIL, 'nope');
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+    await expect(wrongPassword).resolves.toEqual({
+      ok: false,
+      error: 'invalidCredentials',
+    });
+
+    const wrongEmail = signIn('stranger@gmail.com', CHEF_PASSWORD);
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+    await expect(wrongEmail).resolves.toEqual({
+      ok: false,
+      error: 'organizationOnly',
+    });
+  });
+
   it('requires an email address when none is given', async () => {
     await expect(signIn('', 'pw')).resolves.toEqual({
       ok: false,
@@ -159,17 +197,6 @@ describe('signIn', () => {
     await expect(signIn('   ', 'pw')).resolves.toEqual({
       ok: false,
       error: 'emailRequired',
-    });
-  });
-
-  it('requires a password when it is empty or whitespace only', async () => {
-    await expect(signIn(CHEF_EMAIL, '')).resolves.toEqual({
-      ok: false,
-      error: 'passwordRequired',
-    });
-    await expect(signIn(CHEF_EMAIL, '   ')).resolves.toEqual({
-      ok: false,
-      error: 'passwordRequired',
     });
   });
 
@@ -192,14 +219,14 @@ describe('signIn', () => {
     await expect(pending).resolves.toEqual({ ok: true, role: 'chef' });
   });
 
-  it('applies precedence email first, then password, then shape', async () => {
+  it('applies precedence email first, then shape, then credentials', async () => {
     await expect(signIn('', '')).resolves.toEqual({
       ok: false,
       error: 'emailRequired',
     });
     await expect(signIn('chaitanya@', '')).resolves.toEqual({
       ok: false,
-      error: 'passwordRequired',
+      error: 'emailInvalid',
     });
   });
 });
