@@ -12,7 +12,7 @@
     "welcomeTitle": "Welcome back",
     "welcomeSubtitle": "Sign in to your account",
     "emailLabel": "Email address",
-    "emailPlaceholder": "you@example.com",
+    "emailPlaceholder": "Enter email",
     "passwordLabel": "Password",
     "showPasswordAccessibilityLabel": "Show password",
     "hidePasswordAccessibilityLabel": "Hide password",
