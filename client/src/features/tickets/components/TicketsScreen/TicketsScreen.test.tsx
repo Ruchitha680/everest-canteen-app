@@ -230,8 +230,8 @@ describe('TicketsScreen', () => {
       findOne(tree, 'category-pill-cleaner').props.onPress();
     });
     expect(exists(tree, 'resolve-seed-1')).toBe(false);
-    // Cleaner has only a Resolved seed → no pills at all.
-    expect(exists(tree, 'resolve-seed-3')).toBe(false);
+    // Cleaner seed is Open too — it gets its own scoped resolve pill.
+    expect(exists(tree, 'resolve-seed-3')).toBe(true);
   });
 
   it('never shows resolve actions to users', async () => {
