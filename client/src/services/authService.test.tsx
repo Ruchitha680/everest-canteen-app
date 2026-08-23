@@ -59,8 +59,8 @@ describe('createAccountAndSendVerification', () => {
       expect.any(String),
     );
     expect(mockSendEmailVerification).toHaveBeenCalledWith(user, {
-      url: 'http://localhost:8081/register',
-      handleCodeInApp: false,
+      url: expect.stringContaining('src=verify-return'),
+      handleCodeInApp: true,
     });
   });
 

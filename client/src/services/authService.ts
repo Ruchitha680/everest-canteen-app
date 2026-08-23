@@ -20,13 +20,16 @@ function generateUnusablePassword(): string {
     .replace(/=+$/, '');
 }
 
+// The marker survives Firebase's hosted round-trip (empirically verified),
+// giving the app an unambiguous "user returned from the email link" signal.
 function actionCodeSettings() {
+  const base = (
+    process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ??
+    'http://localhost:8081/screen/verify'
+  ).trim();
   return {
-    url: (
-      process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ??
-      'http://localhost:8081/screen/verify'
-    ).trim(),
-    handleCodeInApp: false,
+    url: `${base}${base.includes('?') ? '&' : '?'}src=verify-return`,
+    handleCodeInApp: true,
   };
 }
 
