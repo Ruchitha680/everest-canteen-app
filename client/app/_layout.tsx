@@ -1,6 +1,6 @@
 import './global.css';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 import {
   Poppins_400Regular,
   Poppins_500Medium,
@@ -14,18 +14,8 @@ import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { buildAutofillResetCss } from '../src/theme/autofill';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
-
-const AUTOFILL_RESET_CSS = `
-input:-webkit-autofill,
-input:-webkit-autofill:hover,
-input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
-  -webkit-text-fill-color: #212121;
-  caret-color: #212121;
-  transition: background-color 9999s ease-out 0s;
-}
-`;
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -37,18 +27,21 @@ export default function RootLayout() {
     PlayfairDisplay_700Bold,
     MaterialSymbols_400Regular,
   });
+  const colorScheme = useColorScheme();
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
       return;
     }
     const style = document.createElement('style');
-    style.textContent = AUTOFILL_RESET_CSS;
+    style.textContent = buildAutofillResetCss(
+      colorScheme === 'dark' ? 'dark' : 'light',
+    );
     document.head.appendChild(style);
     return () => {
       style.remove();
     };
-  }, []);
+  }, [colorScheme]);
 
   if (!fontsLoaded) {
     return null;
