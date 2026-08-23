@@ -60,13 +60,12 @@ describe('theme', () => {
     expect(light.textPrimary).toBe('#FFFFFF');
   });
 
-  it('adapts text sitting on accent surfaces to the active mode', () => {
+  it('keeps text sitting on accent surfaces white in both modes', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 
-    expect(light.textOnAccent).toBe('#212121');
+    expect(light.textOnAccent).toBe('#FFFFFF');
     expect(dark.textOnAccent).toBe('#FFFFFF');
-    expect(dark.textOnAccent).not.toBe(light.textOnAccent);
   });
 
   it('keeps the splash background as the same brand yellow in both modes', () => {
