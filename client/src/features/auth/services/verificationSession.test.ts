@@ -2,10 +2,12 @@ import {
   applyActionCode,
   checkActionCode,
   signInWithCustomToken,
+  signInWithEmailLink,
 } from 'firebase/auth';
 import { requestRegistrationSession } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import {
+  completeSignInFromEmailLink,
   confirmVerificationCode,
   establishRegistrationSession,
 } from './verificationSession';
@@ -14,6 +16,7 @@ jest.mock('firebase/auth', () => ({
   checkActionCode: jest.fn(),
   applyActionCode: jest.fn(),
   signInWithCustomToken: jest.fn(),
+  signInWithEmailLink: jest.fn(),
 }));
 
 jest.mock('../../../services/registrationApi', () => ({
@@ -27,6 +30,7 @@ jest.mock('../../../services/firebase/firebase', () => ({
 const mockCheckActionCode = jest.mocked(checkActionCode);
 const mockApplyActionCode = jest.mocked(applyActionCode);
 const mockSignInWithCustomToken = jest.mocked(signInWithCustomToken);
+const mockSignInWithEmailLink = jest.mocked(signInWithEmailLink);
 const mockRequestRegistrationSession = jest.mocked(requestRegistrationSession);
 const mockGetFirebaseAuth = jest.mocked(getFirebaseAuth);
 
@@ -122,5 +126,40 @@ describe('establishRegistrationSession', () => {
     await expect(
       establishRegistrationSession('alice@everest.engineering'),
     ).resolves.toStrictEqual({ ok: false, kind: 'transient' });
+  });
+});
+
+describe('completeSignInFromEmailLink', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockGetFirebaseAuth.mockReturnValue({
+      mockAuthInstance: true,
+    } as never);
+  });
+
+  it('signs the user in with the current page URL as the email link', async () => {
+    mockSignInWithEmailLink.mockResolvedValue({
+      user: { uid: 'u1' },
+    } as never);
+
+    await expect(
+      completeSignInFromEmailLink('alice@everest.engineering'),
+    ).resolves.toBeUndefined();
+
+    expect(mockSignInWithEmailLink).toHaveBeenCalledWith(
+      { mockAuthInstance: true },
+      'alice@everest.engineering',
+      window.location.href,
+    );
+  });
+
+  it('propagates SDK failures to the caller', async () => {
+    mockSignInWithEmailLink.mockRejectedValue(
+      new Error('auth/invalid-action-code'),
+    );
+
+    await expect(
+      completeSignInFromEmailLink('alice@everest.engineering'),
+    ).rejects.toThrow('auth/invalid-action-code');
   });
 });

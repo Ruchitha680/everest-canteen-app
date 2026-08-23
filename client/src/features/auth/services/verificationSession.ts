@@ -2,6 +2,7 @@ import {
   applyActionCode,
   checkActionCode,
   signInWithCustomToken,
+  signInWithEmailLink,
 } from 'firebase/auth';
 import type { RegistrationSessionResult } from '../types';
 import { requestRegistrationSession } from '../../../services/registrationApi';
@@ -30,4 +31,17 @@ export async function establishRegistrationSession(
   } catch {
     return { ok: false, kind: 'transient' };
   }
+}
+
+// Completing a sign-in with the emailed link proves inbox ownership, so
+// Firebase marks the account emailVerified and leaves a live session — no
+// hosted handler page and no extra server hop required.
+export async function completeSignInFromEmailLink(
+  email: string,
+): Promise<void> {
+  await signInWithEmailLink(
+    getFirebaseAuth(),
+    email,
+    window.location.href,
+  );
 }
