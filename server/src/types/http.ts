@@ -1,3 +1,5 @@
+import type { Request } from 'express';
+
 export interface StatusResponse {
   status: 'ok';
   service: string;
@@ -20,11 +22,17 @@ export type ApiErrorCode =
   | 'CONFLICT'
   | 'USER_NOT_FOUND'
   | 'EMAIL_NOT_VERIFIED'
-  | 'ALREADY_COMPLETED';
+  | 'ALREADY_COMPLETED'
+  | 'UNAUTHORIZED';
 
 export interface ApiErrorResponse {
   error: {
     code: ApiErrorCode;
     message: string;
   };
+}
+
+/** Request enriched by requireAuth once the ID token is verified. */
+export interface AuthenticatedRequest extends Request {
+  uid?: string;
 }
