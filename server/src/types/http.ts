@@ -23,7 +23,8 @@ export type ApiErrorCode =
   | 'USER_NOT_FOUND'
   | 'EMAIL_NOT_VERIFIED'
   | 'ALREADY_COMPLETED'
-  | 'UNAUTHORIZED';
+  | 'UNAUTHORIZED'
+  | 'MENU_STORE_UNAVAILABLE';
 
 export interface ApiErrorResponse {
   error: {
