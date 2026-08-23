@@ -1,4 +1,3 @@
-import { EmailAuthProvider } from 'firebase/auth';
 import strings from '../../../constants/strings.json';
 import { completeAccount } from './profileCompletion';
 import { ProfileCompletionError } from '../types';
