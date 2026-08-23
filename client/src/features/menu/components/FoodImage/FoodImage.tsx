@@ -1,51 +1,55 @@
 import { useState } from 'react';
-import { Image, Platform, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
+import Constants from 'expo-constants';
 
 import { SkeletonImage } from '../SkeletonImage/SkeletonImage';
 import { createStyles } from './FoodImage.styles';
 
 interface FoodImageProps {
   uri: string | null;
-  size?: number;
   label: string;
   desaturated?: boolean;
 }
 
-const DEV_SERVER_ORIGIN = 'http://localhost:8081';
+const FALLBACK_ORIGIN = 'http://localhost:8081';
 
 /**
- * Repo-relative public assets cannot be fetched by native Image components;
- * adb reverse maps device :8081 to the Metro/dev server, which serves
- * client/public over HTTP. Absolute/remote URIs pass through untouched.
+ * Repo-relative public assets cannot be fetched by native Image components.
+ * Derive the dev-server origin from the host the JS bundle itself came from
+ * (Constants.hostUri mirrors it — e.g. 10.0.2.2:8081 on an emulator or the
+ * LAN/tunnel host on devices); absolute/remote URIs pass through untouched.
  */
 function resolveUri(uri: string): string {
   if (Platform.OS === 'web' || !uri.startsWith('/')) {
     return uri;
   }
-  return `${DEV_SERVER_ORIGIN}${uri}`;
+  const hostUri = Constants.expoConfig?.hostUri ?? '';
+  const origin = hostUri
+    ? (hostUri.includes('://') ? hostUri : `http://${hostUri}`).replace(
+        /\/$/,
+        '',
+      )
+    : FALLBACK_ORIGIN;
+  return `${origin}${uri}`;
 }
 
 /**
  * Renders an item photo once loaded, falling back to the pulsing
  * SkeletonImage placeholder while loading or when the URI fails.
+ * Fills its positioned parent.
  */
-export function FoodImage({
-  uri,
-  size = 120,
-  label,
-  desaturated,
-}: FoodImageProps) {
+export function FoodImage({ uri, label, desaturated }: FoodImageProps) {
   const styles = createStyles();
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
   if (!uri || failed) {
-    return <SkeletonImage size={size} desaturated={desaturated} />;
+    return <SkeletonImage desaturated={desaturated} />;
   }
 
   return (
-    <View style={{ width: size, height: size }}>
-      {!loaded ? <SkeletonImage size={size} /> : null}
+    <View style={StyleSheet.absoluteFill}>
+      {!loaded ? <SkeletonImage /> : null}
       <Image
         testID="food-image"
         source={{ uri: resolveUri(uri) }}
