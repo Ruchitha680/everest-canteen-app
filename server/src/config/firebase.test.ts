@@ -44,6 +44,7 @@ describe('ensureFirebaseAdminApp', () => {
         privateKey:
           '-----BEGIN PRIVATE KEY-----\nABC\n-----END PRIVATE KEY-----\n',
       },
+      projectId: 'everest-canteen',
     });
   });
 
