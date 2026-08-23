@@ -2,6 +2,7 @@ import type { VerifiedEmailSource } from '../types';
 
 const TEMPORARY_VERIFIED_EMAIL = 'verified.user@example.com';
 const PENDING_REGISTRATION_EMAIL_KEY = 'everest.pendingRegistrationEmail';
+const UNVERIFIED_OBSERVATION_KEY = 'everest.unverifiedObservation';
 
 export function createStaticVerifiedEmailSource(
   email: string = TEMPORARY_VERIFIED_EMAIL,
@@ -78,4 +79,40 @@ export function consumePendingRegistrationEmail(): string | null {
 export function clearPendingRegistrationEmail(): void {
   pendingRegistrationEmail = null;
   writeStoredPendingRegistrationEmail(null);
+  unverifiedObserved = false;
+  writeStoredUnverifiedObservation(false);
+}
+
+let unverifiedObserved = false;
+
+function readStoredUnverifiedObservation(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(UNVERIFIED_OBSERVATION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeStoredUnverifiedObservation(value: boolean): void {
+  try {
+    if (value) {
+      globalThis.localStorage?.setItem(UNVERIFIED_OBSERVATION_KEY, '1');
+    } else {
+      globalThis.localStorage?.removeItem(UNVERIFIED_OBSERVATION_KEY);
+    }
+  } catch {
+    // Storage unavailable (private mode, SSR) — memory layer still works.
+  }
+}
+
+export function markUnverifiedObservation(): void {
+  unverifiedObserved = true;
+  writeStoredUnverifiedObservation(true);
+}
+
+export function hasObservedUnverified(): boolean {
+  if (!unverifiedObserved) {
+    unverifiedObserved = readStoredUnverifiedObservation();
+  }
+  return unverifiedObserved;
 }

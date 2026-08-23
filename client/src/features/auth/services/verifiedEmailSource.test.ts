@@ -1,9 +1,12 @@
 import type { VerifiedEmailSource } from '../types';
 import {
   clearVerifiedEmail,
+  clearPendingRegistrationEmail,
   consumePendingRegistrationEmail,
   createSessionVerifiedEmailSource,
   createStaticVerifiedEmailSource,
+  hasObservedUnverified,
+  markUnverifiedObservation,
   rememberPendingRegistrationEmail,
   sessionVerifiedEmailSource,
   setVerifiedEmail,
@@ -79,5 +82,25 @@ describe('pendingRegistrationEmail memory', () => {
 
   it('starts empty', () => {
     expect(consumePendingRegistrationEmail()).toBeNull();
+  });
+});
+
+describe('unverified observation marker', () => {
+  afterEach(() => {
+    clearPendingRegistrationEmail();
+    clearVerifiedEmail();
+  });
+
+  it('starts unobserved', () => {
+    expect(hasObservedUnverified()).toBe(false);
+  });
+
+  it('records an observation until the pending registration is cleared', () => {
+    rememberPendingRegistrationEmail('bob@everest.engineering');
+    markUnverifiedObservation();
+    expect(hasObservedUnverified()).toBe(true);
+
+    clearPendingRegistrationEmail();
+    expect(hasObservedUnverified()).toBe(false);
   });
 });
