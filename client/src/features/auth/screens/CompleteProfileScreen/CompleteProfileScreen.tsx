@@ -19,7 +19,7 @@ import { useRegistrationForm } from '../../hooks/useRegistrationForm';
 import {
   clearPendingRegistrationEmail,
   clearVerifiedEmail,
-  sessionVerifiedEmailSource,
+  deferredVerifiedEmailSource,
 } from '../../services/verifiedEmailSource';
 import { createStyles } from './CompleteProfileScreen.styles';
 
@@ -29,7 +29,7 @@ interface CompleteProfileScreenProps {
 }
 
 export function CompleteProfileScreen({
-  verifiedEmailSource = sessionVerifiedEmailSource,
+  verifiedEmailSource = deferredVerifiedEmailSource,
   complete,
 }: CompleteProfileScreenProps) {
   const theme = useTheme();
@@ -96,7 +96,7 @@ export function CompleteProfileScreen({
       >
         <Pressable
           style={styles.backRow}
-          onPress={() => router.back()}
+          onPress={() => router.replace('/screen/verify')}
           accessibilityRole="button"
           accessibilityLabel={strings.auth.registration.back}
         >

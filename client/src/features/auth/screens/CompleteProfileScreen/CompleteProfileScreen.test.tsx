@@ -138,6 +138,21 @@ describe('CompleteProfileScreen', () => {
     }
   });
 
+  it('navigates to the email verification screen when Back is pressed', async () => {
+    const root = await renderScreen();
+
+    const backButton = root.findByProps({
+      accessibilityRole: 'button',
+      accessibilityLabel: registration.back,
+    });
+    await act(async () => {
+      backButton.props.onPress();
+    });
+
+    expect(mockReplace).toHaveBeenCalledWith('/screen/verify');
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
   it('auto-fills the verified email from the injected source as read-only', async () => {
     const root = await renderScreen({
       source: createSource('verified.user@example.com'),
