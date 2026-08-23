@@ -4,7 +4,8 @@ export const dimensions = {
   categoryHeight: 50,
   categoryPaddingX: 22,
   contentPaddingX: 24,
-  maxContentWidth: 1260,
+  menuCardMaxWidth: 900,
+  mobileMaxWidth: 900,
 } as const;
 
 export type DimensionToken = keyof typeof dimensions;

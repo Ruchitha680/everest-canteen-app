@@ -1,0 +1,98 @@
+import { Pressable, Text, View } from 'react-native';
+
+import strings from '../../../../constants/strings.json';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import type { Role } from '../../../auth/types';
+import type { MenuTab, ServiceStatus } from '../../types';
+import { StatusToggle } from '../StatusToggle/StatusToggle';
+import { createStyles } from './AppHeader.styles';
+
+const NAV_TABS: { id: MenuTab; label: string }[] = [
+  { id: 'menu', label: strings.menu.navMenu },
+  { id: 'orders', label: strings.menu.navOrders },
+  { id: 'tickets', label: strings.menu.navTickets },
+];
+
+interface AppHeaderProps {
+  role: Role;
+  isCompact: boolean;
+  activeTab?: MenuTab;
+  onSelectTab?: (tab: MenuTab) => void;
+  status?: ServiceStatus;
+  isSavingStatus?: boolean;
+  onToggleStatus?: () => void;
+}
+
+/**
+ * Shared role-aware header: greeting + subtitle, desktop nav pills, chef-only
+ * status slot, amber avatar. Users never receive a status toggle (spec 006).
+ */
+export function AppHeader({
+  role,
+  isCompact,
+  activeTab = 'menu',
+  onSelectTab,
+  status,
+  isSavingStatus = false,
+  onToggleStatus,
+}: AppHeaderProps) {
+  const theme = useTheme();
+  const styles = createStyles(theme, { compact: isCompact });
+  const isChef = role === 'chef';
+
+  return (
+    <View style={styles.header} testID="app-header">
+      <View style={[styles.row, styles.maxWidth]}>
+        <View style={styles.greetingBlock}>
+          <Text style={styles.greeting}>
+            {isChef
+              ? strings.menu.chefGreetingTitle
+              : strings.menu.userGreetingTitle}
+          </Text>
+          <Text style={styles.subtitle}>
+            {isChef
+              ? strings.menu.chefGreetingSubtitle
+              : strings.menu.userGreetingSubtitle}
+          </Text>
+        </View>
+        {!isCompact ? (
+          <View style={styles.navRow} testID="desktop-nav">
+            {NAV_TABS.map((tab) => {
+              const active = tab.id === activeTab;
+              return (
+                <Pressable
+                  key={tab.id}
+                  testID={`nav-${tab.id}`}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.navPill, active && styles.navPillActive]}
+                  onPress={
+                    onSelectTab && !active
+                      ? () => onSelectTab(tab.id)
+                      : undefined
+                  }
+                >
+                  <Text
+                    style={[styles.navLabel, active && styles.navLabelActive]}
+                  >
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        {isChef && status ? (
+          <StatusToggle
+            status={status}
+            isSaving={isSavingStatus}
+            onToggle={onToggleStatus ?? (() => {})}
+          />
+        ) : null}
+        <View style={styles.avatar}>
+          <Text style={styles.avatarInitial}>{isChef ? 'C' : 'U'}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}

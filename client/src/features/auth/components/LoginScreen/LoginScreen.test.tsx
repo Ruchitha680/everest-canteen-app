@@ -189,8 +189,9 @@ describe('LoginScreen validation UX', () => {
 
   it.each([
     ['', '', 'emailRequired'],
-    ['chef@gmail.com', '', 'passwordRequired'],
+    ['', 'secret-123', 'emailRequired'],
     ['chaitanya@', 'secret-123', 'emailInvalid'],
+    ['ramesh@gmail.com', '', 'passwordRequired'],
     ['ramesh@gmail.com', 'wrong-pass', 'invalidCredentials'],
     ['someone@gmail.com', 'secret-123', 'organizationOnly'],
   ] as const)(
@@ -220,7 +221,7 @@ describe('LoginScreen validation UX', () => {
       const passwordTexts = fieldTexts(strings.auth.passwordLabel);
 
       const passwordFieldError =
-        errorKey === 'passwordRequired' || errorKey === 'invalidCredentials';
+        errorKey === 'invalidCredentials' || errorKey === 'passwordRequired';
 
       if (passwordFieldError) {
         expect(passwordTexts).toContain(message);
@@ -235,7 +236,7 @@ describe('LoginScreen validation UX', () => {
 
   it('lets a corrected resubmission navigate to the menu', async () => {
     mockSignIn
-      .mockResolvedValueOnce({ ok: false, error: 'passwordRequired' })
+      .mockResolvedValueOnce({ ok: false, error: 'invalidCredentials' })
       .mockResolvedValueOnce({ ok: true, role: 'user' });
     const tree = await renderLoginScreen();
     const [emailInput, passwordInput] = textInputs(tree.root);
@@ -248,7 +249,7 @@ describe('LoginScreen validation UX', () => {
     expect(mockReplace).not.toHaveBeenCalled();
     expect(
       tree.root.findByProps({
-        children: strings.auth.errors.passwordRequired,
+        children: strings.auth.errors.invalidCredentials,
       }),
     ).toBeDefined();
 
@@ -266,7 +267,7 @@ describe('LoginScreen validation UX', () => {
     const rendered = tree.root
       .findAllByType(Text)
       .map((node) => node.props.children);
-    expect(rendered).not.toContain(strings.auth.errors.passwordRequired);
+    expect(rendered).not.toContain(strings.auth.errors.invalidCredentials);
   });
 });
 

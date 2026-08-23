@@ -14,10 +14,11 @@ import { StatusBar } from 'expo-status-bar';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import type { ValidationError } from '../../types';
+import { dimensions } from '../../../../theme/dimensions';
+import type { Role, ValidationError } from '../../types';
 import { signIn } from '../../services/authService';
 import { AuthField } from '../AuthField/AuthField';
-import { MOBILE_MAX_WIDTH, createStyles } from './LoginScreen.styles';
+import { createStyles } from './LoginScreen.styles';
 
 type FieldName = 'email' | 'password';
 
@@ -25,14 +26,18 @@ const ERROR_FIELD: Record<ValidationError, FieldName> = {
   emailRequired: 'email',
   emailInvalid: 'email',
   organizationOnly: 'email',
-  invalidCredentials: 'password',
   passwordRequired: 'password',
+  invalidCredentials: 'password',
 };
 
-export function LoginScreen() {
+interface LoginScreenProps {
+  onSignIn?: (role: Role) => void;
+}
+
+export function LoginScreen({ onSignIn }: LoginScreenProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const isCompact = width <= MOBILE_MAX_WIDTH;
+  const isCompact = width <= dimensions.mobileMaxWidth;
   const styles = useMemo(
     () => createStyles(theme, isCompact),
     [theme, isCompact],
@@ -56,6 +61,7 @@ export function LoginScreen() {
       .then((result) => {
         if (result.ok) {
           setFieldErrors({});
+          onSignIn?.(result.role);
           router.replace({ pathname: '/menu', params: { role: result.role } });
           return;
         }

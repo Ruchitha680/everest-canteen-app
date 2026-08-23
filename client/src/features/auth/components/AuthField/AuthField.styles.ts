@@ -39,29 +39,9 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       paddingVertical: spacing.xs,
     },
     icon: {
-      width: 24,
-      height: 24,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    eyeOutline: {
-      position: 'absolute',
-      width: 22,
-      height: 14,
-      borderWidth: 2,
-      borderRadius: 11,
-    },
-    pupil: {
-      width: 7,
-      height: 7,
-      borderRadius: 4,
-    },
-    slash: {
-      position: 'absolute',
-      width: 26,
-      height: 2,
-      borderRadius: 1,
-      transform: [{ rotate: '-45deg' }],
+      fontSize: typography.size.lg,
     },
     errorText: {
       fontFamily: typography.family.medium,

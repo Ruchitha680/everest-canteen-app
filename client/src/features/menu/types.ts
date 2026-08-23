@@ -1,0 +1,21 @@
+export interface MenuCategory {
+  id: string;
+  label: string;
+  emoji: string;
+}
+
+export interface MenuItem {
+  id: string;
+  categoryId: string;
+  name: string;
+  description: string;
+  price: number;
+  /** Always null in this feature — cards render a skeleton placeholder. */
+  imageUrl: string | null;
+  isAvailable: boolean;
+  minQuantity: number | null;
+}
+
+export type ServiceStatus = 'open' | 'paused';
+
+export type MenuTab = 'menu' | 'orders' | 'tickets';

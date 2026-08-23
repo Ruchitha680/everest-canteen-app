@@ -1,42 +1,217 @@
-import { ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { router } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
+import {
+  useActiveColorScheme,
+  useTheme,
+} from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
-import { useTheme } from '../../../../theme/ThemeProvider';
-import { MenuCard } from '../MenuCard/MenuCard';
+import type { ServiceStatus } from '../../types';
+import { itemsForCategory } from '../../services/menuService';
+import { useCart } from '../../../cart/context/CartContext';
+import { useMenuData } from '../../context/MenuDataContext';
+import { AppHeader } from '../AppHeader/AppHeader';
+import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
+import { MenuItemCard } from '../MenuItemCard/MenuItemCard';
+import { EmptyCategoryState } from '../EmptyCategoryState/EmptyCategoryState';
+import { PausedState } from '../PausedState/PausedState';
+import { BottomTabBar } from '../BottomTabBar/BottomTabBar';
+import { ItemFormModal, type ItemDraft } from '../ItemFormModal/ItemFormModal';
+import { SearchInput } from '../SearchInput/SearchInput';
+import { CenteredState } from '../CenteredState/CenteredState';
+import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
+import { useMenuSearch } from '../../hooks/useMenuSearch';
 import { createStyles } from './MenuScreen.styles';
 
-function roleWord(role: Role): string {
-  return role === 'user' ? 'User' : 'Chef';
+interface MenuScreenProps {
+  role: Role;
+  isCompact: boolean;
 }
 
-export function MenuScreen({ role }: { role: Role }) {
+export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
-  const word = roleWord(role);
-  const cardTitles = strings.menu.cards[role];
+  const styles = createStyles(theme, { compact: isCompact });
+  const cart = useCart();
+  const colorScheme = useActiveColorScheme();
+  const {
+    items,
+    categories,
+    status,
+    isSavingStatus,
+    toggleStatus,
+    toggleItemAvailability,
+    saveItem,
+    deleteItem,
+  } = useMenuData();
+  const isChef = role === 'chef';
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState(
+    categories[0]?.id ?? '',
+  );
+  const [formItem, setFormItem] = useState<'new' | null | string>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
+  const editingItem =
+    formItem === 'new' || formItem === null
+      ? null
+      : (items.find((item) => item.id === formItem) ?? null);
+
+  const visibleItems = useMemo(
+    () => itemsForCategory(items, selectedCategoryId),
+    [items, selectedCategoryId],
+  );
+  const { query, setQuery, results } = useMenuSearch(visibleItems);
+
+  // Search applies within one category tab; switching tabs resets it.
+  useEffect(() => {
+    setQuery('');
+  }, [selectedCategoryId, setQuery]);
+  const selectedCategory = categories.find(
+    (category) => category.id === selectedCategoryId,
+  );
+
+  // Paused replaces the whole browsing area for users; the chef keeps full
+  // control so they can resume the service from the same screen.
+  const showPaused = !isChef && status === ('paused' satisfies ServiceStatus);
+
+  function handleTabSelect(tab: 'menu' | 'orders' | 'tickets'): void {
+    if (tab === 'menu') {
+      return;
+    }
+    router.push(`/${tab}`);
+  }
+
+  function handleSaveDraft(draft: ItemDraft): void {
+    saveItem(draft, formItem === 'new' ? undefined : (formItem as string));
+    setFormItem(null);
+  }
+
+  function confirmDelete(): void {
+    if (pendingDeleteId === null) {
+      return;
+    }
+    deleteItem(pendingDeleteId);
+    setPendingDeleteId(null);
+  }
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="auto" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.appName}>{strings.auth.appName}</Text>
-        <Text style={styles.welcome}>
-          {strings.menu.welcomeTemplate.replace('{role}', word)}
-        </Text>
-        <Text style={styles.heading}>
-          {strings.menu.headingTemplate.replace('{role}', word)}
-        </Text>
-        <Text
-          style={styles.roleLine}
-        >{`${strings.menu.roleLabel} ${word}`}</Text>
-        <View style={styles.cardList}>
-          {cardTitles.map((title) => (
-            <MenuCard key={title} title={title} />
-          ))}
-        </View>
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+      <AppHeader
+        role={role}
+        isCompact={isCompact}
+        activeTab="menu"
+        onSelectTab={handleTabSelect}
+        status={isChef ? status : undefined}
+        isSavingStatus={isChef ? isSavingStatus : false}
+        onToggleStatus={toggleStatus}
+      />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        stickyHeaderIndices={showPaused ? undefined : [0]}
+      >
+        {showPaused ? (
+          <PausedState />
+        ) : (
+          <View style={styles.menuColumn}>
+            <View style={styles.filterBarSticky}>
+              <SearchInput value={query} onChangeText={setQuery} />
+              <CategoryFilterBar
+                categories={categories}
+                selectedId={selectedCategoryId}
+                onSelect={setSelectedCategoryId}
+              />
+            </View>
+            <View style={styles.sectionHeading} testID="category-heading">
+              <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
+              <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
+            </View>
+            {visibleItems.length === 0 ? (
+              <EmptyCategoryState category={selectedCategory} />
+            ) : results.length === 0 ? (
+              <CenteredState
+                emoji="🔍"
+                message={strings.menu.searchNoResults}
+                testID="search-empty-state"
+              />
+            ) : (
+              <View style={styles.cardList}>
+                {results.map((item) => (
+                  <MenuItemCard
+                    key={item.id}
+                    item={item}
+                    role={role}
+                    quantity={cart.quantityOf(item.id)}
+                    onIncrement={() => {
+                      cart.increment(item.id);
+                    }}
+                    onDecrement={() => {
+                      cart.decrement(item.id);
+                    }}
+                    onEdit={() => {
+                      setFormItem(item.id);
+                    }}
+                    onHideToggle={() => {
+                      toggleItemAvailability(item.id);
+                    }}
+                    onDelete={() => {
+                      setPendingDeleteId(item.id);
+                    }}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        )}
       </ScrollView>
+      {isChef ? (
+        <Pressable
+          testID="fab-add-item"
+          accessibilityRole="button"
+          accessibilityLabel={strings.menu.addItem}
+          style={styles.fab}
+          onPress={() => {
+            setFormItem('new');
+          }}
+        >
+          <Text style={styles.fabIcon}>+</Text>
+        </Pressable>
+      ) : null}
+      {isCompact && !showPaused ? (
+        <View>
+          <BottomTabBar
+            activeTab="menu"
+            onSelect={(tab) => {
+              handleTabSelect(tab as 'menu' | 'orders' | 'tickets');
+            }}
+          />
+        </View>
+      ) : null}
+      <ItemFormModal
+        visible={formItem !== null}
+        categories={categories}
+        items={items}
+        defaultCategoryId={selectedCategoryId}
+        item={editingItem}
+        onSave={handleSaveDraft}
+        onClose={() => {
+          setFormItem(null);
+        }}
+      />
+      <ConfirmDialog
+        visible={pendingDeleteId !== null}
+        onCancel={() => {
+          setPendingDeleteId(null);
+        }}
+        onConfirm={confirmDelete}
+        title={strings.menu.deleteConfirmTitle}
+        body={strings.menu.deleteConfirmBody}
+      />
     </View>
   );
 }
