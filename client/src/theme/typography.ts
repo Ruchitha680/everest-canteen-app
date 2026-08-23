@@ -7,6 +7,7 @@ export function createTypography(colors: ColorTokenMap) {
       regular: fonts.regular,
       medium: fonts.medium,
       semibold: fonts.semibold,
+      display: fonts.display,
     },
     size: {
       xs: 12,

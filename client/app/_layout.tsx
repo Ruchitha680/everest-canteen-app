@@ -1,4 +1,6 @@
 import './global.css';
+import { useEffect } from 'react';
+import { Platform, useColorScheme } from 'react-native';
 import {
   Poppins_400Regular,
   Poppins_500Medium,
@@ -7,9 +9,12 @@ import {
   Poppins_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/poppins';
+import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
+import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { buildAutofillResetCss } from '../src/theme/autofill';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
 
 export default function RootLayout() {
@@ -19,7 +24,24 @@ export default function RootLayout() {
     Poppins_600SemiBold,
     Poppins_700Bold,
     Poppins_800ExtraBold,
+    PlayfairDisplay_700Bold,
+    MaterialSymbols_400Regular,
   });
+  const colorScheme = useColorScheme();
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      return;
+    }
+    const style = document.createElement('style');
+    style.textContent = buildAutofillResetCss(
+      colorScheme === 'dark' ? 'dark' : 'light',
+    );
+    document.head.appendChild(style);
+    return () => {
+      style.remove();
+    };
+  }, [colorScheme]);
 
   if (!fontsLoaded) {
     return null;
