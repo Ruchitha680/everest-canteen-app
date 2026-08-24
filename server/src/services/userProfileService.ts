@@ -40,11 +40,16 @@ export async function saveUserProfile(
   ensureFirebaseAdminApp();
 
   const fullName = input.fullName.trim();
-  const phoneNumber = input.phoneNumber.trim();
+  const rawPhoneNumber = input.phoneNumber.trim();
   if (!fullName) {
     throw new ProfileValidationError('Full name is required');
   }
-  if (!PHONE_PATTERN.test(phoneNumber)) {
+  // Clients may send either a bare national number (legacy) or a full
+  // E.164 payload starting with '+'; E.164 is stored verbatim.
+  const digitsOnly = rawPhoneNumber.startsWith('+')
+    ? rawPhoneNumber.slice(1)
+    : rawPhoneNumber;
+  if (!PHONE_PATTERN.test(digitsOnly)) {
     throw new ProfileValidationError('Phone number must contain 7-15 digits');
   }
 
@@ -69,9 +74,11 @@ export async function saveUserProfile(
   );
   const existing = await docRef.get();
 
-  // The client submits the national number; storage keeps legacy parity with
-  // the +1 country prefix used by the original registration payload.
-  const storedPhone = `+1${phoneNumber}`;
+  // E.164 input is stored verbatim; bare national numbers keep legacy
+  // parity with the +1 country prefix used by the original payload.
+  const storedPhone = rawPhoneNumber.startsWith('+')
+    ? rawPhoneNumber
+    : `+1${rawPhoneNumber}`;
 
   const now = new Date();
   await docRef.set({

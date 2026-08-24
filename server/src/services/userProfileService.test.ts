@@ -79,6 +79,20 @@ describe('saveUserProfile', () => {
     expect(written.updatedAt).toBeDefined();
   });
 
+  it('stores a submitted E.164 phone number verbatim', async () => {
+    const { chain } = firestoreHarness();
+
+    const result = await saveUserProfile({
+      idToken: 'token-abc',
+      fullName: 'E2E Test User',
+      phoneNumber: '+919876543210',
+    });
+
+    expect(result.phoneNumber).toBe('+919876543210');
+    const written = chain.set.mock.calls[0]![0] as Record<string, unknown>;
+    expect(written.phoneNumber).toBe('+919876543210');
+  });
+
   it.each([
     ['', '', 'Full name is required'],
     ['Name', '', 'Phone number must contain 7-15 digits'],
