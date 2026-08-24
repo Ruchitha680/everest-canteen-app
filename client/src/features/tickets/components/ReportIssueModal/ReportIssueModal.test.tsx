@@ -24,15 +24,21 @@ const safeArea = (children: React.ReactNode) => (
   </SafeAreaProvider>
 );
 
+function resolvingSubmit(): jest.Mock {
+  return jest.fn(() => Promise.resolve(true));
+}
+
 async function renderModal(
   props: Partial<{
     visible: boolean;
     onClose: jest.Mock;
     onSubmit: jest.Mock;
+    mode: 'report' | 'edit';
+    initialValues: { title: string; location: string; category: string };
   }> = {},
 ) {
   const onClose = props.onClose ?? jest.fn();
-  const onSubmit = props.onSubmit ?? jest.fn();
+  const onSubmit = props.onSubmit ?? resolvingSubmit();
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
@@ -41,6 +47,12 @@ async function renderModal(
           visible={props.visible ?? true}
           onClose={onClose}
           onSubmit={onSubmit}
+          mode={props.mode}
+          initialValues={
+            props.initialValues as
+              | { title: string; location: string; category: 'electrician' }
+              | undefined
+          }
         />,
       ),
     );
@@ -83,6 +95,7 @@ describe('ReportIssueModal', () => {
       .findAllByType(Text)
       .flatMap((node) => node.props.children);
     expect(labels).toContain(strings.tickets.reportTitle);
+    expect(labels).toContain(strings.tickets.descriptionLabel);
     expect(findOne(tree, 'report-title').props.placeholder).toBe(
       strings.tickets.titlePlaceholder,
     );
@@ -139,6 +152,7 @@ describe('ReportIssueModal', () => {
       title: 'Leaky tap',
       location: 'Kitchen',
       category: 'plumber',
+      description: '',
     });
   });
 
@@ -153,6 +167,53 @@ describe('ReportIssueModal', () => {
       title: 'Fan noisy',
       location: 'Block C / Room 9',
       category: 'electrician',
+      description: '',
+    });
+  });
+
+  it('shows an inline error and stays open when submit fails', async () => {
+    const failing = jest.fn(() => Promise.resolve(false));
+    const { tree } = await renderModal({ onSubmit: failing });
+    await changeText(tree, 'report-title', 'Fan noisy');
+    await changeText(tree, 'report-location', 'Room 9');
+    await press(findOne(tree, 'report-submit'));
+
+    expect(exists(tree, 'report-modal')).toBe(true);
+    const error = findOne(tree, 'report-error-submit');
+    expect(error.findByType(Text).props.children).toBe(
+      strings.tickets.reportFailed,
+    );
+    expect(failing).toHaveBeenCalledTimes(1);
+  });
+
+  it('prefills and relabels itself in edit mode', async () => {
+    const onSubmit = resolvingSubmit();
+    const { tree } = await renderModal({
+      mode: 'edit',
+      initialValues: {
+        title: 'Fan noisy',
+        location: 'Block C / Room 9',
+        category: 'plumber',
+      },
+      onSubmit,
+    });
+
+    const labels = tree.root
+      .findAllByType(Text)
+      .flatMap((node) => node.props.children);
+    expect(labels).toContain(strings.tickets.editTitle);
+    expect(labels).toContain(strings.tickets.saveChanges);
+    expect(findOne(tree, 'report-title').props.value).toBe('Fan noisy');
+    expect(findOne(tree, 'report-location').props.value).toBe(
+      'Block C / Room 9',
+    );
+
+    await press(findOne(tree, 'report-submit'));
+    expect(onSubmit).toHaveBeenCalledWith({
+      title: 'Fan noisy',
+      location: 'Block C / Room 9',
+      category: 'plumber',
+      description: '',
     });
   });
 
@@ -180,7 +241,7 @@ describe('ReportIssueModal', () => {
   async function makeReopenable() {
     let tree!: renderer.ReactTestRenderer;
     const onClose = jest.fn();
-    const onSubmit = jest.fn();
+    const onSubmit = resolvingSubmit();
     const renderAt = async (isVisible: boolean) => {
       await act(async () => {
         tree.update(
