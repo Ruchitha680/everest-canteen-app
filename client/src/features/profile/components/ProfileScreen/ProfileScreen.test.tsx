@@ -1,0 +1,307 @@
+import { act } from 'react';
+import { TextInput } from 'react-native';
+import renderer from 'react-test-renderer';
+
+const mockBack = jest.fn();
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ back: mockBack }),
+}));
+
+jest.mock('../../hooks/useProfile', () => ({
+  useProfile: () => mockUseProfile(),
+}));
+
+import strings from '../../../../constants/strings.json';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import type { ProfileLoadState } from '../../types';
+import { ProfileScreen } from './ProfileScreen';
+
+const mockUseProfile = jest.fn(
+  (): {
+    state: ProfileLoadState;
+    retry: () => void;
+  } => ({ state: { status: 'loading' }, retry: jest.fn() }),
+);
+
+const READY_USER: ProfileLoadState = {
+  status: 'ready',
+  profile: {
+    role: 'user',
+    uid: 'u-1',
+    initial: 'D',
+    displayName: 'Divya Swarupa',
+    email: 'divya@everest.engineering',
+    phoneNumber: '+911234567890',
+    notificationsEnabled: true,
+  },
+};
+
+async function renderScreen(
+  scheme: 'light' | 'dark' = 'light',
+): Promise<renderer.ReactTestRenderer> {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <ThemeProvider colorScheme={scheme}>
+        <ProfileScreen role="user" />
+      </ThemeProvider>,
+    );
+  });
+  return tree;
+}
+
+function actionInstance(
+  tree: renderer.ReactTestRenderer,
+  label: string,
+): renderer.ReactTestInstance {
+  const owner = tree.root
+    .findAllByProps({ accessibilityRole: 'button' })
+    .find(
+      (node) =>
+        !node.props.testID &&
+        typeof node.props.onPress === 'function' &&
+        node.findAllByProps({ children: label }).length > 0,
+    );
+  if (!owner) {
+    throw new Error(`Button with label ${label} not found`);
+  }
+  return owner;
+}
+
+function flatStyle(
+  instance: renderer.ReactTestInstance,
+): Record<string, unknown> {
+  return Object.assign(
+    {},
+    ...((instance.props.style as Array<Record<string, unknown>>) ?? []).filter(
+      Boolean,
+    ),
+  );
+}
+
+beforeEach(() => {
+  mockUseProfile.mockReset();
+  mockBack.mockReset();
+});
+
+describe('ProfileScreen', () => {
+  describe('ready state', () => {
+    beforeEach(() => {
+      mockUseProfile.mockReturnValue({
+        state: READY_USER,
+        retry: jest.fn(),
+      });
+    });
+
+    it('shows the name initial inside the yellow profile circle', async () => {
+      const tree = await renderScreen();
+
+      const initial = tree.root.findByProps({ testID: 'profile-initial' });
+      expect(initial.props.children).toBe('D');
+      const json = JSON.stringify(tree.toJSON());
+      expect(json).toContain('"backgroundColor":"#ECA508"');
+      expect(json).toContain('"color":"#FFFFFF"');
+    });
+
+    it('wraps the back chevron in a circular container', async () => {
+      const tree = await renderScreen();
+
+      const json = JSON.stringify(tree.toJSON());
+      expect(tree.root.findByProps({ testID: 'profile-back' })).toBeTruthy();
+      expect(json).toContain('"borderRadius":18');
+    });
+
+    it('shows the role badge for the active role', async () => {
+      const tree = await renderScreen();
+
+      expect(
+        tree.root.findByProps({
+          children: strings.profile.roleBadge.user,
+        }),
+      ).toBeTruthy();
+      expect(
+        tree.root.findByProps({ testID: 'profile-role-badge' }),
+      ).toBeTruthy();
+    });
+
+    it('renders full name, email and phone rows plus a separate notifications card', async () => {
+      const tree = await renderScreen();
+
+      expect(
+        tree.root.findAllByProps({
+          children: strings.profile.rows.fullName,
+        }).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        tree.root.findAllByProps({
+          children: 'divya@everest.engineering'.toLowerCase(),
+        }).length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        tree.root.findAllByProps({ children: '+911234567890' }).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        tree.root.findByProps({ testID: 'profile-card-account' }),
+      ).toBeTruthy();
+      expect(
+        tree.root.findByProps({ testID: 'profile-card-notifications' }),
+      ).toBeTruthy();
+      expect(
+        tree.root.findAllByProps({
+          children: strings.profile.notificationsOn,
+        }).length,
+      ).toBeGreaterThanOrEqual(1);
+    });
+
+    it('renders a single edit entry point beside the display name, not in the card', async () => {
+      const tree = await renderScreen();
+
+      const edits = tree.root.findAllByProps({
+        testID: 'profile-edit',
+        accessibilityRole: 'button',
+      });
+      expect(edits.length).toBeGreaterThanOrEqual(1);
+      expect(edits[0]?.props.accessibilityLabel).toBe(
+        strings.profile.editAccessibilityLabel,
+      );
+      expect(edits[0]?.props.accessibilityRole).toBe('button');
+      const accountCard = tree.root.findByProps({
+        testID: 'profile-card-account',
+      });
+      expect(
+        accountCard.findAllByProps({ testID: 'profile-edit' }),
+      ).toHaveLength(0);
+      expect(
+        tree.root.findByProps({ testID: 'profile-name-row' }).findAllByProps({
+          children: strings.profile.userDetails.user,
+        }).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
+    });
+
+    it('groups the back chevron and title together in the header', async () => {
+      const tree = await renderScreen();
+
+      const group = tree.root.findByProps({
+        testID: 'profile-header-group',
+      });
+      expect(
+        group.findAllByProps({ testID: 'profile-back-circle' }).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        group.findAllByProps({ children: strings.profile.title }).length,
+      ).toBeGreaterThanOrEqual(1);
+    });
+
+    it('renders Sign Out as the soft destructive action and Delete Account as outline', async () => {
+      const tree = await renderScreen();
+
+      const signOutStyle = flatStyle(
+        actionInstance(tree, strings.profile.signOut),
+      );
+      expect(signOutStyle.backgroundColor).toBe('#F9E2E2');
+
+      const deleteStyle = flatStyle(
+        actionInstance(tree, strings.profile.deleteAccount),
+      );
+      expect(deleteStyle.backgroundColor).toBe('transparent');
+      expect(deleteStyle.borderWidth).toBe(1);
+    });
+
+    it('navigates back when the header chevron is pressed', async () => {
+      const tree = await renderScreen();
+
+      const back = tree.root.findByProps({ testID: 'profile-back' });
+      await act(async () => {
+        back.props.onPress();
+      });
+
+      expect(mockBack).toHaveBeenCalledTimes(1);
+      expect(
+        tree.root.findByProps({ children: strings.profile.title }),
+      ).toBeTruthy();
+    });
+
+    it('adapts surfaces between light and dark themes', async () => {
+      const lightTree = await renderScreen('light');
+      const darkTree = await renderScreen('dark');
+
+      const lightJson = JSON.stringify(lightTree.toJSON());
+      const darkJson = JSON.stringify(darkTree.toJSON());
+
+      expect(lightJson).toContain('"backgroundColor":"#FFFFFF"');
+      expect(darkJson).not.toContain('"backgroundColor":"#FFFFFF"');
+    });
+  });
+
+  it('skips rows for missing values instead of rendering placeholders', async () => {
+    mockUseProfile.mockReturnValue({
+      state: {
+        ...READY_USER,
+        profile: {
+          ...READY_USER.profile,
+          email: null,
+          phoneNumber: null,
+        },
+      },
+      retry: jest.fn(),
+    });
+    const tree = await renderScreen();
+
+    expect(
+      tree.root.findAllByProps({ children: strings.profile.rows.email }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.profile.rows.phone }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.profile.rows.fullName })
+        .length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      tree.root.findAllByProps({ testID: 'profile-identity' }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('hides identity details and actions while loading', async () => {
+    mockUseProfile.mockReturnValue({
+      state: { status: 'loading' },
+      retry: jest.fn(),
+    });
+    const tree = await renderScreen();
+
+    expect(tree.root.findByProps({ testID: 'profile-loading' })).toBeTruthy();
+    expect(tree.root.findAllByProps({ testID: 'profile-circle' })).toHaveLength(
+      0,
+    );
+    expect(() => actionInstance(tree, strings.profile.signOut)).toThrow();
+  });
+
+  it('shows an error message with retry when loading fails', async () => {
+    const retry = jest.fn();
+    mockUseProfile.mockReturnValue({ state: { status: 'error' }, retry });
+    const tree = await renderScreen();
+
+    expect(
+      tree.root.findByProps({ children: strings.profile.errorTitle }),
+    ).toBeTruthy();
+    const retryButton = tree.root
+      .findAllByProps({ accessibilityRole: 'button' })
+      .find(
+        (node) =>
+          !node.props.testID &&
+          typeof node.props.onPress === 'function' &&
+          node.findAllByProps({ children: strings.profile.errorRetry }).length >
+            0,
+      );
+    if (!retryButton) {
+      throw new Error('Retry button not found');
+    }
+
+    await act(async () => {
+      retryButton.props.onPress();
+    });
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
