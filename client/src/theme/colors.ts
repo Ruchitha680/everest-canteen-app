@@ -12,6 +12,12 @@ export interface Palette {
   disabledSurface: string;
   danger: string;
   focusE: string;
+  /** Soft pink fill for secondary destructive actions (e.g. Sign Out). */
+  deleteSoft: string;
+  /** Coral/red ink used on destructive actions. */
+  deleteAccent: string;
+  /** Border for outline-style destructive actions. */
+  deleteEdge: string;
 }
 
 export const palette = {
@@ -226,6 +232,9 @@ export const light: Palette = {
   onPrimary: '#FFFFFF',
   disabledSurface: '#E8E8E8',
   danger: '#B3261E',
+  deleteSoft: '#F9E2E2',
+  deleteAccent: '#DE615D',
+  deleteEdge: '#EFA7A6',
 };
 
 export const dark: Palette = {
@@ -242,6 +251,9 @@ export const dark: Palette = {
   onPrimary: '#FFFFFF',
   disabledSurface: '#333333',
   danger: '#F2B8B5',
+  deleteSoft: '#3A2220',
+  deleteAccent: '#F2B8B5',
+  deleteEdge: '#DE615D',
 };
 
 export const colors = {

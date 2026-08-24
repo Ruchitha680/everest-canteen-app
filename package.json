@@ -23,7 +23,8 @@
     "lint:server": "eslint server/",
     "format:check:server": "prettier --check server/",
     "test:server": "jest --passWithNoTests server",
-    "web:infisical": "sh scripts/web-infisical.sh"
+    "web:infisical": "sh scripts/web-infisical.sh",
+    "dev:proxy": "node scripts/dev-proxy.mjs"
   },
   "dependencies": {
     "cors": "^2.8.6",

@@ -1,3 +1,7 @@
+jest.mock('../../../profile/hooks/useProfile', () => ({
+  useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
+}));
+
 import { act } from 'react';
 import { Pressable, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -25,6 +29,7 @@ jest.mock('expo-status-bar', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   router: {
     push: jest.fn(),
     replace: jest.fn(),

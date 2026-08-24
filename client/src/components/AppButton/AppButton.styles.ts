@@ -18,10 +18,22 @@ export const createStyles = (palette: Palette) =>
     buttonDisabled: {
       opacity: 0.5,
     },
+    buttonDestructiveSoft: {
+      backgroundColor: palette.deleteSoft,
+      borderWidth: 0,
+    },
+    buttonDestructiveOutline: {
+      backgroundColor: 'transparent',
+      borderWidth: 1,
+      borderColor: palette.deleteEdge,
+    },
     label: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: palette.onPrimary,
+    },
+    labelDestructive: {
+      color: palette.deleteAccent,
     },
     labelDisabled: {
       fontFamily: typography.family.semibold,

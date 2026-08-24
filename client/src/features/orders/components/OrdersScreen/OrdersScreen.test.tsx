@@ -1,3 +1,7 @@
+jest.mock('../../../profile/hooks/useProfile', () => ({
+  useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
+}));
+
 import { act } from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';

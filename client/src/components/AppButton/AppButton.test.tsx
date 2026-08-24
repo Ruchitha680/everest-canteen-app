@@ -67,4 +67,32 @@ describe('AppButton', () => {
 
     expect(onPress).not.toHaveBeenCalled();
   });
+
+  it('renders the destructive soft variant with the pink fill token', async () => {
+    const { root } = await renderButton({ variant: 'destructiveSoft' });
+
+    const pressable = root.findByProps({ accessibilityRole: 'button' });
+    const flattened = Array.isArray(pressable.props.style)
+      ? Object.assign({}, ...pressable.props.style.filter(Boolean))
+      : pressable.props.style;
+    expect(flattened.backgroundColor).toBe('#F9E2E2');
+    expect(flattened.borderWidth).toBe(0);
+
+    const text = root.findByType(Text);
+    expect(text.props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ color: '#DE615D' })]),
+    );
+  });
+
+  it('renders the destructive outline variant with a border and no fill', async () => {
+    const { root } = await renderButton({ variant: 'destructiveOutline' });
+
+    const pressable = root.findByProps({ accessibilityRole: 'button' });
+    const flattened = Array.isArray(pressable.props.style)
+      ? Object.assign({}, ...pressable.props.style.filter(Boolean))
+      : pressable.props.style;
+    expect(flattened.backgroundColor).toBe('transparent');
+    expect(flattened.borderColor).toBe('#EFA7A6');
+    expect(flattened.borderWidth).toBe(1);
+  });
 });

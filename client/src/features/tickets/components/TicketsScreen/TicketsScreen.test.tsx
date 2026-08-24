@@ -1,3 +1,7 @@
+jest.mock('../../../profile/hooks/useProfile', () => ({
+  useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
+}));
+
 import { act } from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
@@ -20,6 +24,7 @@ jest.mock('expo-status-bar', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   router: {
     push: jest.fn(),
     replace: jest.fn(),
