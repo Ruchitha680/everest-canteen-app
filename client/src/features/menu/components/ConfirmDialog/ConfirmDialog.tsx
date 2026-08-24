@@ -2,8 +2,8 @@ import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
+import { AppModal } from '../../../../components/AppModal/AppModal';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { BottomSheet } from '../BottomSheet/BottomSheet';
 import { createStyles } from './ConfirmDialog.styles';
 
 interface ConfirmDialogProps {
@@ -16,7 +16,7 @@ interface ConfirmDialogProps {
 
 /**
  * Shared destructive-action confirmation rendered inside the same shared
- * bottom-sheet wrapper as Add/Edit Item (Figma delete-item reference).
+ * modal wrapper as Add/Edit Item (Figma delete-item reference).
  * Keeps the warning icon, heading, body copy and Cancel/Delete actions.
  */
 export function ConfirmDialog({
@@ -30,7 +30,7 @@ export function ConfirmDialog({
   const styles = createStyles(theme);
 
   return (
-    <BottomSheet visible={visible} onClose={onCancel}>
+    <AppModal visible={visible} onClose={onCancel}>
       <View style={styles.content} testID="confirm-dialog">
         <View style={styles.iconCircle}>
           <Feather
@@ -62,6 +62,6 @@ export function ConfirmDialog({
           </Pressable>
         </View>
       </View>
-    </BottomSheet>
+    </AppModal>
   );
 }
