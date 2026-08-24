@@ -120,4 +120,22 @@ export const createStyles = (
       fontSize: typography.size.md,
       color: colors.accent,
     },
+    toast: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.md,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.field,
+      backgroundColor: colors.lightDelete,
+    },
+    toastText: {
+      fontFamily: fonts.regular,
+      fontSize: typography.size.md,
+      color: colors.delete,
+      textAlign: 'center',
+      flexShrink: 1,
+    },
   });

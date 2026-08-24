@@ -5,7 +5,11 @@ export type ValidationError =
   | 'passwordRequired'
   | 'emailInvalid'
   | 'invalidCredentials'
-  | 'organizationOnly';
+  | 'organizationOnly'
+  | 'accountNotFound'
+  | 'tooManyRequests'
+  | 'userDisabled'
+  | 'unexpectedError';
 
 export type SignInResult =
   { ok: true; role: Role } | { ok: false; error: ValidationError };

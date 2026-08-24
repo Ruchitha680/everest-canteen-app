@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,23 +11,32 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { dimensions } from '../../../../theme/dimensions';
 import type { Role, ValidationError } from '../../types';
-import { signIn } from '../../services/authService';
+import { signIn, validateEmail } from '../../services/authService';
 import { AuthField } from '../AuthField/AuthField';
 import { createStyles } from './LoginScreen.styles';
 
 type FieldName = 'email' | 'password';
 
-const ERROR_FIELD: Record<ValidationError, FieldName> = {
+export const ACCOUNT_NOT_FOUND_TOAST_MS = 4000;
+
+const ERROR_FIELD: Record<
+  Exclude<ValidationError, 'accountNotFound'>,
+  FieldName
+> = {
   emailRequired: 'email',
   emailInvalid: 'email',
   organizationOnly: 'email',
+  userDisabled: 'email',
   passwordRequired: 'password',
   invalidCredentials: 'password',
+  tooManyRequests: 'password',
+  unexpectedError: 'password',
 };
 
 interface LoginScreenProps {
@@ -48,11 +57,76 @@ export function LoginScreen({ onSignIn }: LoginScreenProps) {
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<FieldName, string>>
   >({});
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  function showToast(message: string): void {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToastMessage(message);
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMessage(null);
+    }, ACCOUNT_NOT_FOUND_TOAST_MS);
+  }
+
+  function dismissToast(): void {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToastMessage(null);
+  }
+
+  function updateEmail(text: string): void {
+    setEmail(text);
+    dismissToast();
+    if (fieldErrors.email) {
+      setFieldErrors((prev) => ({ ...prev, email: undefined }));
+    }
+  }
+
+  function updatePassword(text: string): void {
+    setPassword(text);
+    dismissToast();
+    if (fieldErrors.password) {
+      setFieldErrors((prev) => ({ ...prev, password: undefined }));
+    }
+  }
+
+  function collectFieldErrors(): Partial<Record<FieldName, string>> {
+    const errors: Partial<Record<FieldName, string>> = {};
+    const trimmedEmail = email.trim();
+    if (trimmedEmail.length === 0) {
+      errors.email = strings.auth.errors.emailRequired;
+    } else if (!validateEmail(trimmedEmail)) {
+      errors.email = strings.auth.errors.emailInvalid;
+    }
+    if (password.trim().length === 0) {
+      errors.password = strings.auth.errors.passwordRequired;
+    }
+    return errors;
+  }
 
   function handleSubmit(): void {
     if (submittingRef.current) {
+      return;
+    }
+    const localErrors = collectFieldErrors();
+    if (Object.keys(localErrors).length > 0) {
+      dismissToast();
+      setFieldErrors(localErrors);
       return;
     }
     submittingRef.current = true;
@@ -63,6 +137,10 @@ export function LoginScreen({ onSignIn }: LoginScreenProps) {
           setFieldErrors({});
           onSignIn?.(result.role);
           router.replace({ pathname: '/menu', params: { role: result.role } });
+          return;
+        }
+        if (result.error === 'accountNotFound') {
+          showToast(strings.auth.errors.accountNotFound);
           return;
         }
         setFieldErrors({
@@ -106,9 +184,7 @@ export function LoginScreen({ onSignIn }: LoginScreenProps) {
               label={strings.auth.emailLabel}
               placeholder={strings.auth.emailPlaceholder}
               value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-              }}
+              onChangeText={updateEmail}
               keyboardType="email-address"
               autoComplete="email"
               error={fieldErrors.email}
@@ -118,9 +194,7 @@ export function LoginScreen({ onSignIn }: LoginScreenProps) {
               label={strings.auth.passwordLabel}
               placeholder={strings.auth.passwordPlaceholder}
               value={password}
-              onChangeText={(text) => {
-                setPassword(text);
-              }}
+              onChangeText={updatePassword}
               secure
               autoComplete="password"
               error={fieldErrors.password}
@@ -170,6 +244,21 @@ export function LoginScreen({ onSignIn }: LoginScreenProps) {
                 </Text>
               </Pressable>
             </View>
+            {toastMessage ? (
+              <View
+                testID="login-toast"
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                style={styles.toast}
+              >
+                <Feather
+                  name="alert-circle"
+                  size={18}
+                  color={theme.colors.delete}
+                />
+                <Text style={styles.toastText}>{toastMessage}</Text>
+              </View>
+            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

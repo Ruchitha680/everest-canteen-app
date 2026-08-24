@@ -1,7 +1,8 @@
 import { signInWithEmailAndPassword } from 'firebase/auth';
 
+import { apiBaseUrl } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
-import type { Role, SignInResult } from '../types';
+import type { Role, SignInResult, ValidationError } from '../types';
 
 export const SIGN_IN_LATENCY_MS = 500;
 
@@ -46,6 +47,45 @@ function delay(ms: number): Promise<void> {
   });
 }
 
+/**
+ * Asks the server whether a `users` profile document exists for the email.
+ * The Firestore rules deny direct client reads on `users`, so the lookup
+ * runs server-side via the Admin SDK (GET /api/v1/users/exists).
+ * Returns null when the check is inconclusive (network/API trouble) so
+ * callers can fall back to plain sign-in instead of locking people out.
+ */
+async function userDocumentExists(
+  normalizedEmail: string,
+): Promise<boolean | null> {
+  try {
+    const response = await fetch(
+      `${apiBaseUrl()}/api/v1/users/exists?email=${encodeURIComponent(normalizedEmail)}`,
+    );
+    if (!response.ok) {
+      return null;
+    }
+    const body = (await response.json()) as { exists?: unknown };
+    return typeof body.exists === 'boolean' ? body.exists : null;
+  } catch {
+    return null;
+  }
+}
+
+function mapFirebaseAuthError(error: unknown): ValidationError {
+  const code = (error as { code?: string } | null)?.code;
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+      return 'invalidCredentials';
+    case 'auth/too-many-requests':
+      return 'tooManyRequests';
+    case 'auth/user-disabled':
+      return 'userDisabled';
+    default:
+      return 'unexpectedError';
+  }
+}
+
 export async function signIn(
   email: string,
   password: string,
@@ -75,6 +115,12 @@ export async function signIn(
     if (password.trim().length === 0) {
       return { ok: false, error: 'passwordRequired' };
     }
+    // Firestore pre-check: without a registered profile there is nothing
+    // to sign in to, so skip Firebase entirely and prompt for registration.
+    const accountExists = await userDocumentExists(normalizedEmail);
+    if (accountExists === false) {
+      return { ok: false, error: 'accountNotFound' };
+    }
     try {
       await signInWithEmailAndPassword(
         getFirebaseAuth(),
@@ -82,8 +128,8 @@ export async function signIn(
         password.trim(),
       );
       return { ok: true, role: 'user' as Role };
-    } catch {
-      return { ok: false, error: 'invalidCredentials' };
+    } catch (error) {
+      return { ok: false, error: mapFirebaseAuthError(error) };
     }
   }
 
