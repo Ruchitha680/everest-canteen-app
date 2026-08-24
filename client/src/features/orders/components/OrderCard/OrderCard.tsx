@@ -13,14 +13,19 @@ export function OrderCard({ order }: { order: OrderSummary }) {
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Text style={styles.orderId} testID="order-id">
-          {order.orderId}
-        </Text>
-        <Text style={styles.badge}>{strings.orders.confirmed}</Text>
+        <View style={styles.orderIdBlock}>
+          <Text style={styles.orderId} testID="order-id">
+            {order.orderId}
+          </Text>
+          <Text style={styles.timestamp}>
+            {formatOrderTimestamp(order.createdAt)}
+          </Text>
+        </View>
+        <View style={styles.badgeRow} testID="order-status-badge">
+          <View style={styles.badgeDot} />
+          <Text style={styles.badge}>{strings.orders.confirmed}</Text>
+        </View>
       </View>
-      <Text style={styles.timestamp}>
-        {formatOrderTimestamp(order.createdAt)}
-      </Text>
       <View style={styles.lines}>
         {order.items.map((line) => (
           <View key={line.itemId} style={styles.lineRow}>
