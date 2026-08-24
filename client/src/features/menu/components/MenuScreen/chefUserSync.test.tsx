@@ -1,3 +1,7 @@
+jest.mock('../../../profile/hooks/useProfile', () => ({
+  useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
+}));
+
 import { act, type ReactElement } from 'react';
 import { Platform, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
