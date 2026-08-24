@@ -7,6 +7,7 @@ export const dimensions = {
   menuCardMaxWidth: 900,
   mobileMaxWidth: 900,
   pagePaddingX: 65,
+  profileCircleSize: 96,
   ticketHeaderHeight: 110,
   ticketAvatarSize: 56,
   ticketTabHeight: 56,
