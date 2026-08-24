@@ -1,4 +1,4 @@
-export type OrderStatus = 'Confirmed';
+export type OrderStatus = 'Confirmed' | 'Done';
 
 export interface OrderLineItem {
   itemId: string;
