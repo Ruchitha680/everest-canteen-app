@@ -1,0 +1,19 @@
+export interface OrderLineItem {
+  itemId: string;
+  name: string;
+  unitPriceRupees: number;
+  quantity: number;
+  lineAmountPaise: number;
+}
+
+export type OrderStatus = 'Confirmed';
+
+export interface OrderSummary {
+  orderId: string;
+  uid: string;
+  status: OrderStatus;
+  createdAt: string;
+  items: OrderLineItem[];
+  amountPaise: number;
+  currency: 'INR';
+}
