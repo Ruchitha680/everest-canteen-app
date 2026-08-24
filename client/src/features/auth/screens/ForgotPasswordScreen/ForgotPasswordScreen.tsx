@@ -40,10 +40,10 @@ export function ForgotPasswordScreen() {
           <View style={styles.iconCircle}>
             <Text style={styles.iconGlyph}>✉️</Text>
           </View>
-          <Text style={styles.title}>
+          <Text style={styles.sentTitle}>
             {strings.auth.passwordReset.sentTitle}
           </Text>
-          <Text style={styles.subtitle}>
+          <Text style={styles.sentBody}>
             {strings.auth.passwordReset.sentBody}
           </Text>
           <Pressable

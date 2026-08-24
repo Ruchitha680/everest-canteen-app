@@ -54,6 +54,18 @@ export const createStyles = ({ colors, fonts, radius, typography }: Theme) =>
       alignItems: 'center',
       gap: spacing.s,
     },
+    sentTitle: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.lg,
+      color: colors.heading,
+      textAlign: 'center',
+    },
+    sentBody: {
+      fontFamily: fonts.regular,
+      fontSize: typography.size.md,
+      color: colors.textSecondary,
+      textAlign: 'center',
+    },
     iconCircle: {
       width: 64,
       height: 64,
