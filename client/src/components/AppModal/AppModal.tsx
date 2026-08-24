@@ -4,10 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { dimensions } from '../../theme/dimensions';
 import { createStyles } from './AppModal.styles';
-import {
-  dismissOpenDropdowns,
-  isPressInsideOpenDropdown,
-} from '../AppSelect/dropdownDismiss';
 
 interface AppModalProps {
   visible: boolean;
@@ -46,11 +42,7 @@ export function AppModal({
     >
       <Pressable
         style={[styles.overlay, isDialog && styles.overlayCentered]}
-        onPress={() => {
-          if (!dismissOpenDropdowns()) {
-            onClose();
-          }
-        }}
+        onPress={onClose}
         testID="bottom-sheet-overlay"
       >
         <Pressable
@@ -62,16 +54,8 @@ export function AppModal({
               paddingBottom: Math.max(insets.bottom, theme.spacing.lg),
             },
           ]}
-          /* While a dropdown is open, presses on its own UI (trigger or
-             option list) pass through so the select's guarded toggle and
-             row taps work; every other press is swallowed by dismissal. */
-          onStartShouldSetResponderCapture={(event) => {
-            const { pageX, pageY } = event.nativeEvent;
-            const known =
-              typeof pageX === 'number' && typeof pageY === 'number';
-            const onDropdown = known && isPressInsideOpenDropdown(pageX, pageY);
-            return !onDropdown && dismissOpenDropdowns();
-          }}
+          /* Swallows taps on the panel body so they never bubble to the
+             closing overlay; interactive children handle their own presses. */
           onPress={(event) => event.stopPropagation()}
         >
           {children}
