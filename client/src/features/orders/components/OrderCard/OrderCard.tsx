@@ -1,4 +1,4 @@
-import { View, Text } from 'react-native';
+import { Pressable, View, Text } from 'react-native';
 
 import type { OrderSummary } from '../../types';
 import strings from '../../../../constants/strings.json';
@@ -6,45 +6,84 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './OrderCard.styles';
 import { formatOrderTimestamp } from './formatOrderTimestamp';
 
-export function OrderCard({ order }: { order: OrderSummary }) {
+/** Per-instance test hooks so each surface can keep its own selectors. */
+export interface OrderCardTestIds {
+  root?: string;
+  amount?: string;
+  status?: string;
+  markDone?: string;
+}
+
+interface OrderCardProps {
+  order: OrderSummary;
+  /**
+   * Chef-only completion control (FR-005): customer surfaces never pass
+   * it, so the button simply does not exist there.
+   */
+  onMarkDone?: () => void;
+  testIDs?: OrderCardTestIds;
+}
+
+export function OrderCard({ order, onMarkDone, testIDs }: OrderCardProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
+  const isDone = order.status === 'Done';
 
   return (
-    <View style={styles.card}>
+    <View
+      style={styles.card}
+      testID={testIDs?.root ?? `order-card-${order.orderId}`}
+    >
       <View style={styles.headerRow}>
         <View style={styles.orderIdBlock}>
-          <Text style={styles.orderId} testID="order-id">
-            {order.orderId}
-          </Text>
+          <Text style={styles.orderId}>{order.orderId}</Text>
           <Text style={styles.timestamp}>
             {formatOrderTimestamp(order.createdAt)}
           </Text>
         </View>
-        <View style={styles.badgeRow} testID="order-status-badge">
-          <View style={styles.badgeDot} />
-          <Text style={styles.badge}>{strings.orders.confirmed}</Text>
+        <View
+          style={[styles.badgeRow, isDone && styles.badgeRowDone]}
+          testID={testIDs?.status ?? 'order-status-badge'}
+        >
+          <View style={[styles.badgeDot, isDone && styles.badgeDotDone]} />
+          <Text style={[styles.badge, isDone && styles.badgeDone]}>
+            {strings.orders[isDone ? 'done' : 'confirmed']}
+          </Text>
         </View>
       </View>
+      <View style={styles.headerDivider} />
       <View style={styles.lines}>
         {order.items.map((line) => (
           <View key={line.itemId} style={styles.lineRow}>
             <Text
               style={styles.lineLabel}
             >{`${line.quantity}× ${line.name}`}</Text>
-            <Text style={styles.lineAmount}>
-              {`₹${(line.lineAmountPaise / 100).toFixed(2)}`}
-            </Text>
+            <Text
+              style={styles.lineAmount}
+            >{`₹${(line.lineAmountPaise / 100).toFixed(2)}`}</Text>
           </View>
         ))}
       </View>
-      <View style={styles.totalRow}>
+      <View style={styles.totalBand}>
         <Text style={styles.totalLabel}>{strings.orders.totalLabel}</Text>
         <Text
           style={styles.totalValue}
-          testID="order-total"
+          testID={testIDs?.amount ?? 'order-total'}
         >{`₹${(order.amountPaise / 100).toFixed(2)}`}</Text>
       </View>
+      {onMarkDone ? (
+        <Pressable
+          onPress={onMarkDone}
+          style={({ pressed }) => [
+            styles.markDoneButton,
+            pressed && styles.markDonePressed,
+          ]}
+          testID={testIDs?.markDone ?? `mark-done-${order.orderId}`}
+          accessibilityLabel={`${strings.kitchen.markAsDone} ${order.orderId}`}
+        >
+          <Text style={styles.markDoneLabel}>{strings.kitchen.markAsDone}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
