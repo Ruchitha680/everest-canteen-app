@@ -11,16 +11,8 @@ const validPayload = {
   password: 'MySecure#Pass1',
 };
 
-interface MockUserShape {
-  uid: string;
-  email: string;
-  providerData: Array<{ providerId: string }>;
-  getIdToken: jest.Mock;
-}
-
 const mockSignInWithLink = jest.fn();
-const mockLinkWithCredential = jest.fn();
-const mockEmailCredential = jest.fn();
+const mockUpdatePassword = jest.fn();
 const mockSignOut = jest.fn();
 const mockGetIdToken = jest.fn();
 const mockSaveUserProfile = jest.fn();
@@ -28,10 +20,7 @@ const mockConsumePendingAuthLink = jest.fn();
 
 jest.mock('firebase/auth', () => ({
   signInWithEmailLink: (...args: unknown[]) => mockSignInWithLink(...args),
-  linkWithCredential: (...args: unknown[]) => mockLinkWithCredential(...args),
-  EmailAuthProvider: {
-    credential: (...args: unknown[]) => mockEmailCredential(...args),
-  },
+  updatePassword: (...args: unknown[]) => mockUpdatePassword(...args),
   signOut: (...args: unknown[]) => mockSignOut(...args),
 }));
 
@@ -48,6 +37,12 @@ jest.mock('./verifiedEmailSource', () => ({
   consumePendingAuthLink: () => mockConsumePendingAuthLink(),
 }));
 
+interface MockUserShape {
+  uid: string;
+  email: string;
+  getIdToken: jest.Mock;
+}
+
 const mockAuthState: {
   currentUser: MockUserShape | null;
 } = {
@@ -58,19 +53,16 @@ function firebaseError(code: string): object {
   return { code };
 }
 
-function makeUser(uid: string, withPasswordProvider = false): MockUserShape {
+function makeUser(uid: string): MockUserShape {
   return {
     uid,
     email: 'alex@example.com',
-    providerData: withPasswordProvider
-      ? [{ providerId: 'password' }]
-      : [{ providerId: 'firebase' }],
     getIdToken: mockGetIdToken,
   };
 }
 
-function authenticatedUser(withPasswordProvider = false): void {
-  mockAuthState.currentUser = makeUser('uid-123', withPasswordProvider);
+function authenticatedUser(): void {
+  mockAuthState.currentUser = makeUser('uid-123');
 }
 
 describe('completeAccount', () => {
@@ -79,8 +71,7 @@ describe('completeAccount', () => {
       mockAuthState.currentUser = makeUser('uid-new');
       return { user: mockAuthState.currentUser };
     });
-    mockLinkWithCredential.mockReset().mockResolvedValue(undefined);
-    mockEmailCredential.mockReset().mockReturnValue({ providerId: 'password' });
+    mockUpdatePassword.mockReset().mockResolvedValue(undefined);
     mockSignOut.mockReset().mockResolvedValue(undefined);
     mockGetIdToken.mockReset().mockResolvedValue('id-token-1');
     mockSaveUserProfile.mockReset().mockResolvedValue({
@@ -92,7 +83,7 @@ describe('completeAccount', () => {
     mockAuthState.currentUser = null;
   });
 
-  it('provisions from the stashed link, links the password, saves the profile, then signs out', async () => {
+  it('provisions from the stashed link, sets the password, saves the profile, then signs out', async () => {
     const linkUrl = 'http://localhost:8082/screen/verify?mode=signIn&oobCode=x';
     mockConsumePendingAuthLink.mockReturnValue(linkUrl);
 
@@ -104,13 +95,9 @@ describe('completeAccount', () => {
       'alex@example.com',
       linkUrl,
     );
-    expect(mockEmailCredential).toHaveBeenCalledWith(
-      'alex@example.com',
-      'MySecure#Pass1',
-    );
-    expect(mockLinkWithCredential).toHaveBeenCalledWith(
+    expect(mockUpdatePassword).toHaveBeenCalledWith(
       expect.objectContaining({ uid: 'uid-new' }),
-      { providerId: 'password' },
+      'MySecure#Pass1',
     );
     expect(mockGetIdToken).toHaveBeenCalledTimes(1);
     expect(mockSaveUserProfile).toHaveBeenCalledWith({
@@ -127,37 +114,22 @@ describe('completeAccount', () => {
     await completeAccount(validPayload);
 
     expect(mockSignInWithLink).not.toHaveBeenCalled();
-    expect(mockLinkWithCredential).toHaveBeenCalledWith(
+    expect(mockUpdatePassword).toHaveBeenCalledWith(
       mockAuthState.currentUser,
-      { providerId: 'password' },
+      'MySecure#Pass1',
     );
     expect(mockSaveUserProfile).toHaveBeenCalledTimes(1);
     expect(mockSignOut).toHaveBeenCalledTimes(1);
   });
 
-  it('skips password linking on retry when the account already has a password', async () => {
+  it('re-runs the password step safely when retrying after a failed save', async () => {
     authenticatedUser();
-    mockLinkWithCredential.mockRejectedValue(
-      firebaseError('auth/provider-already-linked'),
-    );
 
     await completeAccount(validPayload);
-
-    expect(mockLinkWithCredential).toHaveBeenCalledTimes(1);
-    expect(mockSaveUserProfile).toHaveBeenCalledTimes(1);
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
-  });
-
-  it('tolerates credential-already-in-use from a prior partial completion', async () => {
-    authenticatedUser();
-    mockLinkWithCredential.mockRejectedValue(
-      firebaseError('auth/credential-already-in-use'),
-    );
-
     await completeAccount(validPayload);
 
-    expect(mockSaveUserProfile).toHaveBeenCalledTimes(1);
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockUpdatePassword).toHaveBeenCalledTimes(2);
+    expect(mockSignOut).toHaveBeenCalledTimes(2);
   });
 
   it('prefers a fresh link sign-in over a stale matching session', async () => {
@@ -173,8 +145,7 @@ describe('completeAccount', () => {
       'alex@example.com',
       linkUrl,
     );
-    // The freshly signed-in user has no password provider yet.
-    expect(mockLinkWithCredential).toHaveBeenCalledTimes(1);
+    expect(mockUpdatePassword).toHaveBeenCalledTimes(1);
     expect(mockSaveUserProfile).toHaveBeenCalledTimes(1);
   });
 
@@ -183,7 +154,7 @@ describe('completeAccount', () => {
       registration.sessionExpired,
     );
     expect(mockSignInWithLink).not.toHaveBeenCalled();
-    expect(mockLinkWithCredential).not.toHaveBeenCalled();
+    expect(mockUpdatePassword).not.toHaveBeenCalled();
     expect(mockSaveUserProfile).not.toHaveBeenCalled();
     expect(mockSignOut).not.toHaveBeenCalled();
   });
@@ -207,16 +178,14 @@ describe('completeAccount', () => {
       expect((error as ProfileCompletionError).message).toBe(
         registration.sessionExpired,
       );
-      expect(mockLinkWithCredential).not.toHaveBeenCalled();
+      expect(mockUpdatePassword).not.toHaveBeenCalled();
       expect(mockSaveUserProfile).not.toHaveBeenCalled();
     },
   );
 
-  it('maps weak-password failures from the linking step verbatim', async () => {
-    mockConsumePendingAuthLink.mockReturnValue('http://link');
-    mockLinkWithCredential.mockRejectedValue(
-      firebaseError('auth/weak-password'),
-    );
+  it('maps weak-password failures verbatim and stops before any write', async () => {
+    authenticatedUser();
+    mockUpdatePassword.mockRejectedValue(firebaseError('auth/weak-password'));
 
     const error = await completeAccount(validPayload).catch(
       (caught: unknown) => caught,
@@ -232,7 +201,7 @@ describe('completeAccount', () => {
   });
 
   it('asks the user to retry saving when the profile write fails, keeping them signed in', async () => {
-    mockConsumePendingAuthLink.mockReturnValue('http://link');
+    authenticatedUser();
     mockSaveUserProfile.mockResolvedValue({ ok: false, retryable: true });
 
     const error = await completeAccount(validPayload).catch(
@@ -244,7 +213,7 @@ describe('completeAccount', () => {
     expect((error as ProfileCompletionError).message).toBe(
       registration.profileSaveFailed,
     );
-    expect(mockLinkWithCredential).toHaveBeenCalledTimes(1);
+    expect(mockUpdatePassword).toHaveBeenCalledTimes(1);
     expect(mockSignOut).not.toHaveBeenCalled();
   });
 });

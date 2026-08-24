@@ -1,9 +1,4 @@
-import {
-  EmailAuthProvider,
-  linkWithCredential,
-  signInWithEmailLink,
-  signOut,
-} from 'firebase/auth';
+import { signInWithEmailLink, signOut, updatePassword } from 'firebase/auth';
 import strings from '../../../constants/strings.json';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { saveUserProfile } from '../../../services/registrationApi';
@@ -46,15 +41,9 @@ function firebaseErrorCode(error: unknown): string {
 }
 
 // Email-link accounts register under the password provider WITHOUT a
-// password, so providerData cannot tell whether linking is needed. Always
-// attempt the link; "already linked" outcomes are tolerated so retries after
-// a failed profile save simply proceed to the save step.
-function isAlreadyLinkedError(code: string): boolean {
-  return (
-    code === 'auth/provider-already-linked' ||
-    code === 'auth/credential-already-in-use'
-  );
-}
+// password, so linkWithCredential is refused as provider-already-linked.
+// updatePassword is the call that actually attaches a password to such an
+// account; retries after a failed profile save simply re-run it idempotently.
 
 export async function completeAccount(
   payload: ProfileCompletionPayload,
@@ -88,14 +77,13 @@ export async function completeAccount(
   }
 
   // Attach the password to the email-link account.
-  const credential = EmailAuthProvider.credential(email, payload.password);
   try {
-    await linkWithCredential(currentUser, credential);
+    await updatePassword(currentUser, payload.password);
   } catch (error) {
-    const code = firebaseErrorCode(error);
-    if (!isAlreadyLinkedError(code)) {
-      throw new ProfileCompletionError('link', messageForAuthErrorCode(code));
-    }
+    throw new ProfileCompletionError(
+      'link',
+      messageForAuthErrorCode(firebaseErrorCode(error)),
+    );
   }
 
   try {
