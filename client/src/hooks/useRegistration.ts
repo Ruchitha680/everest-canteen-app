@@ -1,9 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import {
-  createAccountAndSendVerification,
-  resendVerificationEmail,
-} from '../services/authService';
-import { requestResendVerification } from '../services/registrationApi';
+import { sendRegistrationLink } from '../services/authService';
 import type { FlowError, SubmitState, ValidationMessageKey } from '../types';
 import { validateEverestEmail } from '../utils/validation';
 import { rememberPendingRegistrationEmail } from '../features/auth/services/verifiedEmailSource';
@@ -38,27 +34,12 @@ export function useRegistration() {
 
     try {
       setSubmitState('sending');
-      const sendResult = await createAccountAndSendVerification(email.trim());
+      const sendResult = await sendRegistrationLink(email.trim());
 
       if (sendResult.kind === 'sent') {
         rememberPendingRegistrationEmail(email.trim());
         setSubmitState('sent');
         return;
-      }
-
-      if (sendResult.kind === 'emailAlreadyInUse') {
-        const resend = await requestResendVerification(email.trim());
-        if (resend.ok) {
-          const resendResult = await resendVerificationEmail(
-            email.trim(),
-            resend.tempPassword,
-          );
-          if (resendResult.kind === 'sent') {
-            rememberPendingRegistrationEmail(email.trim());
-            setSubmitState('sent');
-            return;
-          }
-        }
       }
 
       setSubmitState('idle');

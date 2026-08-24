@@ -24,6 +24,7 @@ describe('loadEnv', () => {
       everestEmailDomain: 'everest.engineering',
       corsOrigins: [
         'http://localhost:8081',
+        'http://localhost:8082',
         'http://localhost:8090',
         'http://localhost:19006',
       ],

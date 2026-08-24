@@ -2,15 +2,18 @@ import {
   applyActionCode,
   checkActionCode,
   signInWithCustomToken,
-  signInWithEmailLink,
 } from 'firebase/auth';
 import { requestRegistrationSession } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import {
-  completeSignInFromEmailLink,
   confirmVerificationCode,
   establishRegistrationSession,
+  stashEmailLinkForDeferredAuthentication,
 } from './verificationSession';
+import {
+  clearPendingAuthLink,
+  peekPendingAuthLink,
+} from './verifiedEmailSource';
 
 jest.mock('firebase/auth', () => ({
   checkActionCode: jest.fn(),
@@ -30,7 +33,6 @@ jest.mock('../../../services/firebase/firebase', () => ({
 const mockCheckActionCode = jest.mocked(checkActionCode);
 const mockApplyActionCode = jest.mocked(applyActionCode);
 const mockSignInWithCustomToken = jest.mocked(signInWithCustomToken);
-const mockSignInWithEmailLink = jest.mocked(signInWithEmailLink);
 const mockRequestRegistrationSession = jest.mocked(requestRegistrationSession);
 const mockGetFirebaseAuth = jest.mocked(getFirebaseAuth);
 
@@ -129,37 +131,32 @@ describe('establishRegistrationSession', () => {
   });
 });
 
-describe('completeSignInFromEmailLink', () => {
+describe('stashEmailLinkForDeferredAuthentication', () => {
   beforeEach(() => {
     jest.resetAllMocks();
-    mockGetFirebaseAuth.mockReturnValue({
-      mockAuthInstance: true,
-    } as never);
+    localStorage.clear();
+    clearPendingAuthLink();
   });
 
-  it('signs the user in with the current page URL as the email link', async () => {
-    mockSignInWithEmailLink.mockResolvedValue({
-      user: { uid: 'u1' },
-    } as never);
-
+  it('stashes the current page URL without touching Firebase', async () => {
     await expect(
-      completeSignInFromEmailLink('alice@everest.engineering'),
+      stashEmailLinkForDeferredAuthentication(),
     ).resolves.toBeUndefined();
 
-    expect(mockSignInWithEmailLink).toHaveBeenCalledWith(
-      { mockAuthInstance: true },
-      'alice@everest.engineering',
-      window.location.href,
-    );
+    expect(peekPendingAuthLink()).toBe(window.location.href);
   });
 
-  it('propagates SDK failures to the caller', async () => {
-    mockSignInWithEmailLink.mockRejectedValue(
-      new Error('auth/invalid-action-code'),
-    );
+  it('overwrites a previously stashed link', async () => {
+    window.history.replaceState(null, '', '/screen/verify?old=1');
+    await stashEmailLinkForDeferredAuthentication();
 
-    await expect(
-      completeSignInFromEmailLink('alice@everest.engineering'),
-    ).rejects.toThrow('auth/invalid-action-code');
+    window.history.replaceState(
+      null,
+      '',
+      '/screen/verify?mode=signIn&oobCode=xyz',
+    );
+    await stashEmailLinkForDeferredAuthentication();
+
+    expect(peekPendingAuthLink()).toBe(window.location.href);
   });
 });

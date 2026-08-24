@@ -2,7 +2,7 @@ import { act } from 'react';
 import renderer from 'react-test-renderer';
 import { checkRegistrationStatus } from '../../../services/registrationApi';
 import {
-  completeSignInFromEmailLink,
+  stashEmailLinkForDeferredAuthentication,
   confirmVerificationCode,
   establishRegistrationSession,
 } from '../services/verificationSession';
@@ -27,7 +27,7 @@ jest.mock('../../../services/registrationApi', () => ({
 jest.mock('../services/verificationSession', () => ({
   confirmVerificationCode: jest.fn(),
   establishRegistrationSession: jest.fn(),
-  completeSignInFromEmailLink: jest.fn(),
+  stashEmailLinkForDeferredAuthentication: jest.fn(),
 }));
 
 jest.mock('../services/verifiedEmailSource', () => ({
@@ -51,8 +51,8 @@ const mockConfirmVerificationCode = jest.mocked(confirmVerificationCode);
 const mockEstablishRegistrationSession = jest.mocked(
   establishRegistrationSession,
 );
-const mockCompleteSignInFromEmailLink = jest.mocked(
-  completeSignInFromEmailLink,
+const mockStashEmailLinkForDeferredAuthentication = jest.mocked(
+  stashEmailLinkForDeferredAuthentication,
 );
 const mockSetVerifiedEmail = jest.mocked(setVerifiedEmail);
 const mockClearVerifiedEmail = jest.mocked(clearVerifiedEmail);
@@ -67,9 +67,10 @@ let latest: ReturnType<typeof useVerificationDetection>;
 let onVerified: jest.Mock;
 let onUnrecoverable: jest.Mock;
 let probeActive = true;
+let probePendingEmail: string | null = 'alice@everest.engineering';
 function HookProbe(): null {
   latest = useVerificationDetection({
-    pendingEmail: 'alice@everest.engineering',
+    pendingEmail: probePendingEmail,
     active: probeActive,
     onVerified,
     onUnrecoverable,
@@ -454,7 +455,8 @@ describe('useVerificationDetection email-link sign-in landing', () => {
     onUnrecoverable = jest.fn();
     mockConfirmVerificationCode.mockReset();
     mockEstablishRegistrationSession.mockReset();
-    mockCompleteSignInFromEmailLink.mockReset();
+    mockStashEmailLinkForDeferredAuthentication.mockReset();
+    mockStashEmailLinkForDeferredAuthentication.mockResolvedValue(undefined);
     mockSetVerifiedEmail.mockReset();
     mockClearVerifiedEmail.mockReset();
     mockConsumePendingRegistrationEmail.mockReset();
@@ -465,14 +467,12 @@ describe('useVerificationDetection email-link sign-in landing', () => {
     mockClearPendingRegistrationEmail.mockReset();
   });
 
-  it('completes the emailed sign-in and settles verified without any server hop', async () => {
-    mockCompleteSignInFromEmailLink.mockResolvedValue(undefined);
-
+  it('stashes the link and settles verified without provisioning anything', async () => {
     await renderHook();
     await landSignIn('sig-code-1');
 
-    expect(mockCompleteSignInFromEmailLink).toHaveBeenCalledWith(
-      'alice@everest.engineering',
+    expect(mockStashEmailLinkForDeferredAuthentication).toHaveBeenCalledTimes(
+      1,
     );
     expect(mockEstablishRegistrationSession).not.toHaveBeenCalled();
     expect(mockClearPendingRegistrationEmail).toHaveBeenCalledTimes(1);
@@ -480,27 +480,14 @@ describe('useVerificationDetection email-link sign-in landing', () => {
     expect(latest.state).toBe('verified');
   });
 
-  it('treats a consumed or invalid link code as unrecoverable', async () => {
-    mockCompleteSignInFromEmailLink.mockRejectedValue(
-      new Error('auth/invalid-action-code'),
-    );
-
+  it('treats a landing with no remembered email as unrecoverable', async () => {
+    probePendingEmail = null;
     await renderHook();
-    await landSignIn('sig-stale');
+    await landSignIn('sig-no-email');
+    probePendingEmail = 'alice@everest.engineering';
 
+    expect(mockStashEmailLinkForDeferredAuthentication).not.toHaveBeenCalled();
     expect(onVerified).not.toHaveBeenCalled();
     expect(latest.state).toBe('unrecoverable');
-  });
-
-  it('surfaces transient SDK failures without clearing the handoff', async () => {
-    mockCompleteSignInFromEmailLink.mockRejectedValue(
-      new Error('auth/network-request-failed'),
-    );
-
-    await renderHook();
-    await landSignIn('sig-offline');
-
-    expect(latest.state).toBe('transientError');
-    expect(mockClearPendingRegistrationEmail).not.toHaveBeenCalled();
   });
 });

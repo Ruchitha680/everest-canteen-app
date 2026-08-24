@@ -5,6 +5,10 @@ import type { ProfileCompletionPayload } from '../types';
 import { ProfileCompletionError } from '../types';
 import { useRegistrationForm } from './useRegistrationForm';
 
+jest.mock('../services/profileCompletion', () => ({
+  completeAccount: jest.fn(),
+}));
+
 type FormOptions = Parameters<typeof useRegistrationForm>[0];
 type Form = ReturnType<typeof useRegistrationForm>;
 
