@@ -1,4 +1,9 @@
-import { signInWithEmailLink, updatePassword } from 'firebase/auth';
+import {
+  EmailAuthProvider,
+  linkWithCredential,
+  signInWithEmailLink,
+  signOut,
+} from 'firebase/auth';
 import strings from '../../../constants/strings.json';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { saveUserProfile } from '../../../services/registrationApi';
@@ -9,6 +14,12 @@ import { consumePendingAuthLink } from './verifiedEmailSource';
 function messageForAuthErrorCode(code: string): string {
   if (code === 'auth/weak-password') {
     return strings.auth.registration.weakPassword;
+  }
+  if (
+    code === 'auth/provider-already-linked' ||
+    code === 'auth/credential-already-in-use'
+  ) {
+    return strings.auth.registration.passwordAlreadySet;
   }
   if (
     code === 'auth/requires-recent-login' ||
@@ -34,6 +45,12 @@ function firebaseErrorCode(error: unknown): string {
   return '';
 }
 
+function hasPasswordProvider(user: {
+  providerData: ReadonlyArray<{ providerId?: string } | null>;
+}): boolean {
+  return user.providerData.some((entry) => entry?.providerId === 'password');
+}
+
 export async function completeAccount(
   payload: ProfileCompletionPayload,
 ): Promise<void> {
@@ -56,26 +73,28 @@ export async function completeAccount(
     }
   }
 
-  let currentUser = auth.currentUser;
+  const currentUser = auth.currentUser;
   const authenticatedEmail = currentUser?.email?.trim().toLowerCase() ?? null;
-  if (
-    !currentUser ||
-    authenticatedEmail !== email ||
-    currentUser.email?.trim().toLowerCase() !== email
-  ) {
+  if (!currentUser || authenticatedEmail !== email) {
     throw new ProfileCompletionError(
       'link',
       strings.auth.registration.sessionExpired,
     );
   }
 
-  try {
-    await updatePassword(currentUser, payload.password);
-  } catch (error) {
-    throw new ProfileCompletionError(
-      'link',
-      messageForAuthErrorCode(firebaseErrorCode(error)),
-    );
+  // Attach the password to the email-link account. Retries after a failed
+  // profile save skip linking: the password is already attached and a second
+  // link attempt would fail as credential-already-in-use.
+  if (!hasPasswordProvider(currentUser)) {
+    const credential = EmailAuthProvider.credential(email, payload.password);
+    try {
+      await linkWithCredential(currentUser, credential);
+    } catch (error) {
+      throw new ProfileCompletionError(
+        'link',
+        messageForAuthErrorCode(firebaseErrorCode(error)),
+      );
+    }
   }
 
   try {
@@ -83,16 +102,22 @@ export async function completeAccount(
     const outcome = await saveUserProfile({
       idToken,
       fullName: payload.fullName.trim(),
-      phoneNumber: payload.phoneNumber.trim(),
+      phoneNumber: `+91${payload.phoneNumber.trim()}`,
     });
     if (!outcome.ok) {
       throw new Error('profile-save-rejected');
     }
   } catch (error) {
     void error;
+    // Auth account + password are already in place; keep the user signed in
+    // on this screen so they can simply retry the profile save.
     throw new ProfileCompletionError(
       'save',
       strings.auth.registration.profileSaveFailed,
     );
   }
+
+  // Success lands the user on Login in a clean logged-out state — they must
+  // sign back in with their new email + password.
+  await signOut(auth);
 }
