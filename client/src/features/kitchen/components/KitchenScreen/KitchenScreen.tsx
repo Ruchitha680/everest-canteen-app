@@ -194,7 +194,9 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
         />
         {queueTab === 'delivered' ? (
           <ScrollView style={styles.list} testID="kitchen-delivered-list">
-            <Text style={styles.heading}>{strings.kitchen.title}</Text>
+            <Text style={styles.heading} testID="kitchen-delivered-heading">
+              {strings.orders.delivered}
+            </Text>
             {doneOrders.length === 0 && deliveredList.length === 0 ? (
               <View
                 style={[styles.emptyShell, styles.emptyCard]}
