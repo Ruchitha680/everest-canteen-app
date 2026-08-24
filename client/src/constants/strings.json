@@ -186,7 +186,17 @@
     "itemsCountOne": "{count} item",
     "itemsCountOther": "{count} items",
     "placeOrder": "Place Order",
-    "confirmed": "Confirmed"
+    "confirmed": "Confirmed",
+    "done": "Done"
+  },
+  "kitchen": {
+    "title": "Incoming Orders",
+    "empty": "No pending orders right now.",
+    "markAsDone": "Mark as Done",
+    "marking": "Marking…",
+    "markDoneFailed": "Couldn't mark this order as done. Please try again.",
+    "accessDenied": "You don't have access to the kitchen queue.",
+    "signInRequired": "Please sign in as the chef to view the kitchen queue."
   },
   "payments": {
     "processing": "Placing order…",
