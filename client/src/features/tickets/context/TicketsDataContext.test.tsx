@@ -1,21 +1,87 @@
 import { act } from 'react';
-import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
+import type { Role } from '../../auth/types';
 import { TicketsDataProvider, useTicketsData } from './TicketsDataContext';
+import {
+  createTicketRequest,
+  fetchTickets,
+  resolveTicketRequest,
+  updateTicketRequest,
+} from '../services/ticketApi';
+import { subscribeToTicketUpdates } from '../services/ticketsRealtime';
+import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import type { Ticket, TicketDraft } from '../types';
 
+jest.mock('../../menu/services/menuApi', () => ({
+  remoteSyncEnabled: jest.fn(),
+}));
+jest.mock('../services/ticketApi', () => ({
+  createTicketRequest: jest.fn(),
+  fetchTickets: jest.fn(),
+  resolveTicketRequest: jest.fn(),
+  updateTicketRequest: jest.fn(),
+}));
+jest.mock('../services/ticketsRealtime', () => ({
+  subscribeToTicketUpdates: jest.fn(),
+}));
+jest.mock('../../auth/context/SessionContext', () => ({
+  useSession: jest.fn(),
+}));
+
+const mockRemoteSyncEnabled = jest.mocked(remoteSyncEnabled);
+const mockFetchTickets = jest.mocked(fetchTickets);
+const mockCreateTicket = jest.mocked(createTicketRequest);
+const mockUpdateTicket = jest.mocked(updateTicketRequest);
+const mockResolveTicket = jest.mocked(resolveTicketRequest);
+const mockSubscribe = jest.mocked(subscribeToTicketUpdates);
+
+function makeSession(sessionUid: string | null, role: Role | null): void {
+  const useSession = jest.requireMock('../../auth/context/SessionContext')
+    .useSession as jest.Mock;
+  useSession.mockReturnValue({
+    role,
+    uid: sessionUid,
+    setRole: jest.fn(),
+    clearRole: jest.fn(),
+    getIdToken: jest.fn(),
+  });
+}
+
+function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
+  return {
+    id: 'TKT-100001',
+    title: 'Fan noisy',
+    location: 'Block C / Room 9',
+    category: 'electrician',
+    description: '',
+    time: 'Today · 10:00 AM',
+    createdAt: '2026-08-25T10:00:00.000Z',
+    raisedByUid: 'user-1',
+    raisedByName: 'Alex Johnson',
+    status: 'Open',
+    ...overrides,
+  };
+}
+
 const DRAFT: TicketDraft = {
-  title: '  Fan noisy  ',
-  location: ' Block C / Room 9 ',
+  title: 'Fan noisy',
+  location: 'Block C / Room 9',
   category: 'electrician',
 };
 
 let snapshot: {
   tickets: Ticket[];
-  reportTicket: (draft: TicketDraft) => void;
-  resolveTicket: (id: string) => void;
+  reportTicket: (draft: TicketDraft) => Promise<boolean>;
+  updateTicket: (
+    ticketId: string,
+    draft: Pick<TicketDraft, 'title' | 'location' | 'category'>,
+  ) => Promise<boolean>;
+  resolveTicket: (id: string) => Promise<boolean>;
 } | null = null;
+
+/** Latest onTickets handler handed to the realtime subscription. */
+let pushTickets: ((tickets: Ticket[]) => void) | null = null;
 
 function ctx() {
   if (!snapshot) {
@@ -42,66 +108,114 @@ async function renderTree(children: React.ReactNode) {
 describe('TicketsDataContext', () => {
   beforeEach(() => {
     snapshot = null;
-  });
-
-  it('seeds the shared collection from INITIAL_TICKETS', async () => {
-    await renderTree(<Reader />);
-    const tickets = ctx().tickets;
-    expect(tickets).toHaveLength(4);
-    expect(tickets[0]?.id).toBe('seed-1');
-  });
-
-  it('reportTicket prepends a trimmed Open ticket labelled Just now', async () => {
-    await renderTree(<Reader />);
-
-    await act(async () => {
-      ctx().reportTicket(DRAFT);
+    pushTickets = null;
+    mockRemoteSyncEnabled.mockReturnValue(true);
+    makeSession('user-1', 'user');
+    mockFetchTickets.mockResolvedValue([]);
+    mockSubscribe.mockImplementation((_options, onTickets) => {
+      pushTickets = onTickets;
+      return () => {
+        pushTickets = null;
+      };
     });
-
-    const tickets = ctx().tickets;
-    expect(tickets).toHaveLength(5);
-    expect(tickets[0]?.title).toBe('Fan noisy');
-    expect(tickets[0]?.location).toBe('Block C / Room 9');
-    expect(tickets[0]?.status).toBe('Open');
-    expect(tickets[0]?.time).toBe('Just now');
-    expect(tickets[0]?.category).toBe('electrician');
-    // Prepend: seed order preserved below the new ticket.
-    expect(tickets[1]?.id).toBe('seed-1');
   });
 
-  it('resolveTicket flips only the matching ticket', async () => {
+  it('starts empty until a session plus remote sync provide data', async () => {
+    makeSession(null, null);
+    await renderTree(<Reader />);
+    expect(ctx().tickets).toEqual([]);
+    expect(mockFetchTickets).not.toHaveBeenCalled();
+  });
+
+  it('hydrates from the API scoped to the viewer and stays live', async () => {
+    const mine = makeTicket();
+    mockFetchTickets.mockResolvedValue([mine]);
+
     await renderTree(<Reader />);
 
-    await act(async () => {
-      ctx().resolveTicket('seed-2');
-    });
-
-    const tickets = ctx().tickets;
-    expect(tickets.find((t) => t.id === 'seed-2')?.status).toBe('Resolved');
-    expect(tickets.find((t) => t.id === 'seed-2')?.time).toBe(
-      'Yesterday, 9:00 AM',
+    expect(ctx().tickets).toEqual([mine]);
+    expect(mockFetchTickets).toHaveBeenCalledWith(false);
+    expect(mockSubscribe).toHaveBeenCalledWith(
+      { isChef: false, sessionUid: 'user-1' },
+      expect.any(Function),
     );
-    expect(tickets.filter((t) => t.status === 'Resolved')).toHaveLength(1);
   });
 
-  it('exposes the collection through consumers (probe integration)', async () => {
-    function Probe() {
-      const { tickets } = useTicketsData();
-      return <Text testID="probe">{`${tickets.length}`}</Text>;
-    }
-    const tree = await renderTree(
-      <>
-        <Reader />
-        <Probe />
-      </>,
-    );
-    expect(tree.root.findByProps({ testID: 'probe' }).props.children).toBe('4');
-
+  it('applies realtime snapshots over the current collection', async () => {
+    await renderTree(<Reader />);
     await act(async () => {
-      ctx().reportTicket(DRAFT);
-      ctx().resolveTicket('seed-2');
+      pushTickets?.([makeTicket({ id: 'TKT-200002', title: 'Sink clogged' })]);
     });
-    expect(tree.root.findByProps({ testID: 'probe' }).props.children).toBe('5');
+    expect(ctx().tickets.map((entry) => entry.title)).toEqual(['Sink clogged']);
+  });
+
+  it('reportTicket merges the persisted ticket and reports success', async () => {
+    const created = makeTicket();
+    mockCreateTicket.mockResolvedValue(created);
+
+    await renderTree(<Reader />);
+    let succeeded = false;
+    await act(async () => {
+      succeeded = await ctx().reportTicket(DRAFT);
+    });
+
+    expect(succeeded).toBe(true);
+    expect(mockCreateTicket).toHaveBeenCalledWith({
+      title: 'Fan noisy',
+      location: 'Block C / Room 9',
+      category: 'electrician',
+    });
+    expect(ctx().tickets.map((entry) => entry.id)).toEqual([created.id]);
+  });
+
+  it('reportTicket keeps state intact and returns false on failure', async () => {
+    const existing = makeTicket({ id: 'TKT-300003' });
+    mockFetchTickets.mockResolvedValue([existing]);
+    mockCreateTicket.mockRejectedValue(new Error('offline'));
+
+    await renderTree(<Reader />);
+    let succeeded = true;
+    await act(async () => {
+      succeeded = await ctx().reportTicket(DRAFT);
+    });
+
+    expect(succeeded).toBe(false);
+    expect(ctx().tickets).toEqual([existing]);
+  });
+
+  it('updateTicket merges the edited ticket from the response', async () => {
+    const edited = makeTicket({ title: 'Rewired fan', category: 'plumber' });
+    mockUpdateTicket.mockResolvedValue(edited);
+
+    await renderTree(<Reader />);
+    let succeeded = false;
+    await act(async () => {
+      succeeded = await ctx().updateTicket('TKT-100001', {
+        title: 'Rewired fan',
+        location: 'Block C / Room 9',
+        category: 'plumber',
+      });
+    });
+
+    expect(succeeded).toBe(true);
+    expect(ctx().tickets[0]?.title).toBe('Rewired fan');
+    expect(ctx().tickets[0]?.category).toBe('plumber');
+  });
+
+  it('resolveTicket flips the matching ticket via the API response', async () => {
+    const existing = makeTicket();
+    mockFetchTickets.mockResolvedValue([existing]);
+    mockResolveTicket.mockResolvedValue(makeTicket({ status: 'Resolved' }));
+
+    await renderTree(<Reader />);
+    let succeeded = false;
+    await act(async () => {
+      succeeded = await ctx().resolveTicket('TKT-100001');
+    });
+
+    expect(succeeded).toBe(true);
+    expect(mockResolveTicket).toHaveBeenCalledWith('TKT-100001', false);
+    expect(ctx().tickets[0]?.status).toBe('Resolved');
   });
 
   it('throws when used outside the provider', async () => {
