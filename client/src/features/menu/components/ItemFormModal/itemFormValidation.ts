@@ -32,10 +32,6 @@ export function sanitizePriceInput(text: string): string {
   return rest.length > 0 ? `${whole}.${rest.join('')}` : cleaned;
 }
 
-export function sanitizeCountInput(text: string): string {
-  return text.replace(/[^0-9]/g, '');
-}
-
 export function validateName(raw: string): string | null {
   const trimmed = raw.trim();
   if (trimmed.length === 0) {

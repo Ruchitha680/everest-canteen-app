@@ -16,9 +16,6 @@ export const createStyles = ({
       gap: spacing.md,
       paddingBottom: spacing.md,
     },
-    sheetScroll: {
-      flexGrow: 0,
-    },
     sheetContent: {
       gap: spacing.sm + 2,
     },
@@ -54,38 +51,6 @@ export const createStyles = ({
       fontFamily: fonts.nunitoMedium,
       fontSize: typography.size.xs,
       color: colors.error,
-    },
-    selectTrigger: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.field,
-      paddingVertical: spacing.md - 2,
-      paddingHorizontal: spacing.lg,
-    },
-    selectOption: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.field,
-      paddingVertical: spacing.sm + 2,
-      paddingHorizontal: spacing.lg,
-    },
-    selectValue: {
-      flex: 1,
-      fontFamily: fonts.nunitoRegular,
-      fontSize: typography.size.sm,
-      color: colors.text,
-    },
-    selectValueSelected: {
-      fontFamily: fonts.nunitoSemibold,
-      color: colors.accent,
     },
     actionsRow: {
       flexDirection: 'row',

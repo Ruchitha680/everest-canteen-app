@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
+import { AppModal } from '../../../../components/AppModal/AppModal';
+import { AppSelect } from '../../../../components/AppSelect/AppSelect';
+import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { MenuCategory, MenuItem } from '../../types';
-import { BottomSheet } from '../BottomSheet/BottomSheet';
 import {
-  sanitizeCountInput,
   sanitizePriceInput,
   validateDraft,
   type ItemFormErrors,
@@ -32,11 +32,13 @@ interface ItemFormModalProps {
   onClose: () => void;
 }
 
-const EMPTY_MIN_QTY = '1';
+const DEFAULT_MIN_QUANTITY = 1;
+/** Stepper bounds for Min Qty — same floor the validator enforces. */
+const MIN_QTY_FLOOR = 1;
+const MIN_QTY_CEILING = 20;
 
 interface FormFieldProps {
   label: string;
-  showLabel: boolean;
   testID: string;
   errorTestID: string;
   value: string;
@@ -48,10 +50,9 @@ interface FormFieldProps {
   onChangeText: (text: string) => void;
 }
 
-/** One shared input row for both forms — labels render in Edit mode only. */
+/** One shared labelled input row used by both the Add and Edit forms. */
 function FormField({
   label,
-  showLabel,
   testID,
   errorTestID,
   value,
@@ -67,7 +68,7 @@ function FormField({
 
   return (
     <View style={styles.fieldBlock}>
-      {showLabel ? <Text style={styles.label}>{label}</Text> : null}
+      <Text style={styles.label}>{label}</Text>
       <TextInput
         testID={testID}
         style={[
@@ -93,7 +94,7 @@ function FormField({
   );
 }
 
-/** Chef create/edit bottom sheet over local static data (spec 006, US1). */
+/** Chef create/edit modal over local static data (spec 006, US1). */
 export function ItemFormModal({
   visible,
   categories,
@@ -108,13 +109,14 @@ export function ItemFormModal({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
-  const [minQuantity, setMinQuantity] = useState(EMPTY_MIN_QTY);
+  const [minQuantity, setMinQuantity] = useState(DEFAULT_MIN_QUANTITY);
   const [categoryId, setCategoryId] = useState(
     item?.categoryId ?? defaultCategoryId ?? categories[0]?.id ?? '',
   );
-  const [categoryOpen, setCategoryOpen] = useState(false);
   const [errors, setErrors] = useState<ItemFormErrors>({});
   const submittingRef = useRef(false);
+  // Bounds the category dropdown so its list stays inside this modal card.
+  const sheetRef = useRef<View>(null);
 
   // Every open starts from a clean slate; closing discards any draft.
   useEffect(() => {
@@ -124,13 +126,10 @@ export function ItemFormModal({
     setName(item?.name ?? '');
     setDescription(item?.description ?? '');
     setPrice(item ? String(item.price) : '');
-    setMinQuantity(
-      item?.minQuantity != null ? String(item.minQuantity) : EMPTY_MIN_QTY,
-    );
+    setMinQuantity(item?.minQuantity ?? DEFAULT_MIN_QUANTITY);
     setCategoryId(
       item?.categoryId ?? defaultCategoryId ?? categories[0]?.id ?? '',
     );
-    setCategoryOpen(false);
     setErrors({});
     submittingRef.current = false;
   }, [visible, item, defaultCategoryId, categories]);
@@ -141,9 +140,6 @@ export function ItemFormModal({
     Number.isFinite(numericPrice) &&
     numericPrice > 0 &&
     categoryId.length > 0;
-  // Figma: Edit shows field labels with prefilled values; Add is
-  // placeholder-only.
-  const showLabels = item != null;
 
   function chooseCategory(id: string): void {
     setCategoryId(id);
@@ -153,7 +149,11 @@ export function ItemFormModal({
         ? { ...current, name: undefined }
         : current,
     );
-    setCategoryOpen(false);
+  }
+
+  function changeMinQuantity(next: number): void {
+    setMinQuantity(Math.min(MIN_QTY_CEILING, Math.max(MIN_QTY_FLOOR, next)));
+    setErrors((current) => ({ ...current, minQty: undefined }));
   }
 
   function submit(): void {
@@ -161,7 +161,13 @@ export function ItemFormModal({
       return;
     }
     const nextErrors = validateDraft(
-      { name, description, price, minQuantity, categoryId },
+      {
+        name,
+        description,
+        price,
+        minQuantity: String(minQuantity),
+        categoryId,
+      },
       items,
       item?.id,
     );
@@ -176,25 +182,22 @@ export function ItemFormModal({
       name: name.trim(),
       description: description.trim(),
       price: Math.floor(numericPrice * 100) / 100,
-      minQuantity: Number(minQuantity.trim()),
+      minQuantity,
       categoryId,
     });
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
-      <View style={styles.sheet} testID="item-form-modal">
-        <ScrollView
-          style={styles.sheetScroll}
-          contentContainerStyle={styles.sheetContent}
-          keyboardShouldPersistTaps="handled"
-        >
+    <AppModal visible={visible} onClose={onClose}>
+      <View ref={sheetRef} style={styles.sheet} testID="item-form-modal">
+        {/* Plain view, not a ScrollView: a scrolling ancestor would clip
+            AppSelect's absolutely-anchored option list. */}
+        <View style={styles.sheetContent}>
           <Text style={styles.title}>
             {item ? strings.menu.editItemTitle : strings.menu.addItemTitle}
           </Text>
           <FormField
             label={strings.menu.itemNameLabel}
-            showLabel={showLabels}
             testID="form-item-name"
             errorTestID="form-error-name"
             value={name}
@@ -208,7 +211,6 @@ export function ItemFormModal({
           />
           <FormField
             label={strings.menu.itemDescriptionLabel}
-            showLabel={showLabels}
             testID="form-item-description"
             errorTestID="form-error-description"
             value={description}
@@ -224,7 +226,6 @@ export function ItemFormModal({
             <View style={styles.halfField}>
               <FormField
                 label={strings.menu.itemPriceLabel}
-                showLabel={showLabels}
                 testID="form-item-price"
                 errorTestID="form-error-price"
                 value={price}
@@ -238,82 +239,44 @@ export function ItemFormModal({
               />
             </View>
             <View style={styles.halfField}>
-              <FormField
-                label={strings.menu.itemMinQtyLabel}
-                showLabel={showLabels}
-                testID="form-item-min-qty"
-                errorTestID="form-error-min-qty"
-                value={minQuantity}
-                placeholder={strings.menu.itemMinQtyLabel}
-                error={errors.minQty}
-                keyboardType="number-pad"
-                onChangeText={(text) => {
-                  setMinQuantity(sanitizeCountInput(text));
-                  setErrors((current) => ({ ...current, minQty: undefined }));
-                }}
-              />
+              <View style={styles.fieldBlock}>
+                <Text style={styles.label}>{strings.menu.itemMinQtyLabel}</Text>
+                <View style={styles.stepperSlot}>
+                  <QuantityStepper
+                    testID="form-item-min-qty"
+                    quantity={minQuantity}
+                    min={MIN_QTY_FLOOR}
+                    max={MIN_QTY_CEILING}
+                    onIncrement={() => {
+                      changeMinQuantity(minQuantity + 1);
+                    }}
+                    onDecrement={() => {
+                      changeMinQuantity(minQuantity - 1);
+                    }}
+                  />
+                </View>
+                {errors.minQty ? (
+                  <Text style={styles.errorText} testID="form-error-min-qty">
+                    {errors.minQty}
+                  </Text>
+                ) : null}
+              </View>
             </View>
           </View>
-          {showLabels ? (
-            <Text style={styles.label}>{strings.menu.itemCategoryLabel}</Text>
-          ) : null}
-          <Pressable
-            testID="form-category"
-            accessibilityRole="button"
+          <Text style={styles.label}>{strings.menu.itemCategoryLabel}</Text>
+          <AppSelect
+            triggerTestID="form-category"
             accessibilityLabel={strings.menu.itemCategoryLabel}
-            style={styles.selectTrigger}
-            onPress={() => {
-              setCategoryOpen((open) => !open);
-            }}
-          >
-            <Text
-              style={[
-                styles.selectValue,
-                categoryId.length === 0 && styles.selectPlaceholder,
-              ]}
-            >
-              {categories.find((cat) => cat.id === categoryId)?.label ??
-                strings.menu.itemCategoryLabel}
-            </Text>
-            <Feather
-              name={categoryOpen ? 'chevron-up' : 'chevron-down'}
-              size={theme.typography.size.md}
-              color={theme.colors.textSecondary}
-            />
-          </Pressable>
-          {categoryOpen
-            ? categories.map((category) => {
-                const selected = category.id === categoryId;
-                return (
-                  <Pressable
-                    key={category.id}
-                    testID={`form-category-option-${category.id}`}
-                    accessibilityRole="button"
-                    style={styles.selectOption}
-                    onPress={() => {
-                      chooseCategory(category.id);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.selectValue,
-                        selected && styles.selectValueSelected,
-                      ]}
-                    >
-                      {`${category.emoji} ${category.label}`}
-                    </Text>
-                    {selected ? (
-                      <Feather
-                        name="check"
-                        size={theme.typography.size.md}
-                        color={theme.colors.accent}
-                      />
-                    ) : null}
-                  </Pressable>
-                );
-              })
-            : null}
-        </ScrollView>
+            boundsRef={sheetRef}
+            placeholder={strings.menu.itemCategoryLabel}
+            value={categoryId}
+            options={categories.map((category: MenuCategory) => ({
+              id: category.id,
+              label: category.label,
+            }))}
+            onSelect={chooseCategory}
+          />
+        </View>
         <View style={styles.actionsRow}>
           <Pressable
             testID="form-cancel"
@@ -334,6 +297,6 @@ export function ItemFormModal({
           </Pressable>
         </View>
       </View>
-    </BottomSheet>
+    </AppModal>
   );
 }

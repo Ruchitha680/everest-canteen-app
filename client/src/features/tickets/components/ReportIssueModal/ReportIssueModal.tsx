@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
+import { AppModal } from '../../../../components/AppModal/AppModal';
+import { AppSelect } from '../../../../components/AppSelect/AppSelect';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import {
   TICKET_CATEGORIES,
   type TicketCategoryId,
   type TicketDraft,
 } from '../../types';
-import { BottomSheet } from '../../../menu/components/BottomSheet/BottomSheet';
 import {
   validateReportIssue,
   type ReportIssueErrors,
@@ -26,8 +26,9 @@ const DEFAULT_CATEGORY: TicketCategoryId = 'electrician';
 
 /**
  * Report-an-Issue form (spec 007 US2): Title + Location inputs and a fixed
- * category select, presented in the app's shared bottom-sheet modal.
- * Validation keeps the sheet open; valid submits hand a trimmed draft up.
+ * category select (the shared app-wide dropdown), presented in the app's
+ * shared modal wrapper. Validation keeps the sheet open; valid submits hand
+ * a trimmed draft up.
  */
 export function ReportIssueModal({
   visible,
@@ -39,9 +40,10 @@ export function ReportIssueModal({
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
   const [category, setCategory] = useState<TicketCategoryId>(DEFAULT_CATEGORY);
-  const [categoryOpen, setCategoryOpen] = useState(false);
   const [errors, setErrors] = useState<ReportIssueErrors>({});
   const submittingRef = useRef(false);
+  // Bounds the category dropdown so its list stays inside this modal card.
+  const sheetRef = useRef<View>(null);
   const isFormValid =
     title.trim().length > 0 && location.trim().length > 0 && !!category;
 
@@ -53,15 +55,9 @@ export function ReportIssueModal({
     setTitle('');
     setLocation('');
     setCategory(DEFAULT_CATEGORY);
-    setCategoryOpen(false);
     setErrors({});
     submittingRef.current = false;
   }, [visible]);
-
-  function chooseCategory(id: TicketCategoryId): void {
-    setCategory(id);
-    setCategoryOpen(false);
-  }
 
   function submit(): void {
     if (submittingRef.current) {
@@ -117,13 +113,11 @@ export function ReportIssueModal({
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} maxWidth={520}>
-      <View style={styles.sheet} testID="report-modal">
-        <ScrollView
-          style={styles.sheetScroll}
-          contentContainerStyle={styles.sheetContent}
-          keyboardShouldPersistTaps="handled"
-        >
+    <AppModal visible={visible} onClose={onClose} maxWidth={520}>
+      <View ref={sheetRef} style={styles.sheet} testID="report-modal">
+        {/* Plain view, not a ScrollView: a scrolling ancestor would clip
+            AppSelect's absolutely-anchored option list. */}
+        <View style={styles.sheetContent}>
           <Text style={styles.title}>{strings.tickets.reportTitle}</Text>
           {renderField(
             strings.tickets.titleLabel,
@@ -148,57 +142,20 @@ export function ReportIssueModal({
             },
           )}
           <Text style={styles.label}>{strings.tickets.categoryLabel}</Text>
-          <Pressable
-            testID="report-category"
-            accessibilityRole="button"
+          <AppSelect
+            triggerTestID="report-category"
             accessibilityLabel={strings.tickets.categoryLabel}
-            style={styles.selectTrigger}
-            onPress={() => {
-              setCategoryOpen((open) => !open);
+            boundsRef={sheetRef}
+            value={category}
+            options={TICKET_CATEGORIES.map((option) => ({
+              id: option.id,
+              label: option.label,
+            }))}
+            onSelect={(id) => {
+              setCategory(id as TicketCategoryId);
             }}
-          >
-            <Text style={styles.selectValue}>
-              {TICKET_CATEGORIES.find((c) => c.id === category)?.label}
-            </Text>
-            <Feather
-              name={categoryOpen ? 'chevron-up' : 'chevron-down'}
-              size={theme.typography.size.md}
-              color={theme.colors.textSecondary}
-            />
-          </Pressable>
-          {categoryOpen
-            ? TICKET_CATEGORIES.map((option) => {
-                const selected = option.id === category;
-                return (
-                  <Pressable
-                    key={option.id}
-                    testID={`report-category-option-${option.id}`}
-                    accessibilityRole="button"
-                    style={styles.selectOption}
-                    onPress={() => {
-                      chooseCategory(option.id);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.selectValue,
-                        selected && styles.selectValueSelected,
-                      ]}
-                    >
-                      {`${option.emoji} ${option.label}`}
-                    </Text>
-                    {selected ? (
-                      <Feather
-                        name="check"
-                        size={theme.typography.size.md}
-                        color={theme.colors.accent}
-                      />
-                    ) : null}
-                  </Pressable>
-                );
-              })
-            : null}
-        </ScrollView>
+          />
+        </View>
         <View style={styles.actionsRow}>
           <Pressable
             testID="report-cancel"
@@ -228,6 +185,6 @@ export function ReportIssueModal({
           </Pressable>
         </View>
       </View>
-    </BottomSheet>
+    </AppModal>
   );
 }

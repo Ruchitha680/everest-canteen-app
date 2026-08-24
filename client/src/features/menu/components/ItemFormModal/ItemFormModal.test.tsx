@@ -96,7 +96,7 @@ describe('ItemFormModal', () => {
     expect(
       tree.root.findByProps({ children: strings.menu.addItemTitle }).props.style
         .fontFamily,
-    ).toBe(fonts.extrabold);
+    ).toBe(fonts.nunitoBold);
     for (const testID of [
       'form-item-name',
       'form-item-description',
@@ -113,7 +113,7 @@ describe('ItemFormModal', () => {
   it('defaults Min Qty to 1 and the category to the active tab', async () => {
     const { tree } = await renderModal({ defaultCategoryId: 'lunch' });
 
-    expect(findOne(tree, 'form-item-min-qty').props.value).toBe('1');
+    expect(findOne(tree, 'form-item-min-qty-count').props.children).toBe(1);
     expect(findOne(tree, 'form-category').props.accessibilityLabel).toBe(
       strings.menu.itemCategoryLabel,
     );
@@ -141,6 +141,41 @@ describe('ItemFormModal', () => {
     ).toHaveLength(0);
   });
 
+  it('clamps Min Qty to the 1–20 stepper range', async () => {
+    const drafts: ItemDraft[] = [];
+    const { tree } = await renderModal({
+      onSave: (draft) => {
+        drafts.push(draft);
+      },
+    });
+
+    const increment = () => findOne(tree, 'form-item-min-qty-increment');
+    const decrement = () => findOne(tree, 'form-item-min-qty-decrement');
+
+    // "−" is disabled at the floor of 1.
+    expect(decrement().props.disabled).toBe(true);
+    for (let i = 0; i < 25; i += 1) {
+      await act(async () => {
+        increment().props.onPress();
+      });
+    }
+    expect(findOne(tree, 'form-item-min-qty-count').props.children).toBe(20);
+    // "+" is disabled at the ceiling of 20.
+    expect(increment().props.disabled).toBe(true);
+
+    await act(async () => {
+      findOne(tree, 'form-item-name').props.onChangeText('Honey Tea');
+      findOne(tree, 'form-item-description').props.onChangeText('Warm');
+      findOne(tree, 'form-item-price').props.onChangeText('45');
+    });
+    await act(async () => {
+      findOne(tree, 'form-save').props.onPress();
+    });
+
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.minQuantity).toBe(20);
+  });
+
   it('surfaces all inline errors at once on an empty submit', async () => {
     const drafts: ItemDraft[] = [];
     const { tree } = await renderModal({
@@ -162,7 +197,6 @@ describe('ItemFormModal', () => {
     expect(() => findOne(tree, 'form-error-min-qty')).toThrow();
     expect(drafts).toHaveLength(0);
   });
-
   it('treats a whitespace-only name as empty', async () => {
     const { tree } = await renderModal();
 
@@ -198,22 +232,6 @@ describe('ItemFormModal', () => {
       findOne(tree, 'form-item-price').props.onChangeText('abc');
     });
     expect(() => findOne(tree, 'form-error-price')).toThrow();
-  });
-
-  it('blocks an emptied Min Qty as required', async () => {
-    const { tree } = await renderModal();
-
-    await fillValidItem(tree);
-    await act(async () => {
-      findOne(tree, 'form-item-min-qty').props.onChangeText('');
-    });
-    await act(async () => {
-      findOne(tree, 'form-save').props.onPress();
-    });
-
-    expect(findOne(tree, 'form-error-min-qty').props.children).toBe(
-      strings.menu.minQtyRequired,
-    );
   });
 
   it('clears a field error as soon as the field is edited again', async () => {
@@ -373,7 +391,9 @@ describe('ItemFormModal', () => {
     expect(findOne(session.tree, 'form-item-name').props.value).toBe('');
     expect(findOne(session.tree, 'form-item-description').props.value).toBe('');
     expect(findOne(session.tree, 'form-item-price').props.value).toBe('');
-    expect(findOne(session.tree, 'form-item-min-qty').props.value).toBe('1');
+    expect(
+      findOne(session.tree, 'form-item-min-qty-count').props.children,
+    ).toBe(1);
     expect(() => findOne(session.tree, 'form-error-name')).toThrow();
   });
 
@@ -392,7 +412,7 @@ describe('ItemFormModal', () => {
 
     expect(findOne(tree, 'form-item-name').props.value).toBe('Masala Dosa');
     expect(findOne(tree, 'form-item-price').props.value).toBe('50');
-    expect(findOne(tree, 'form-item-min-qty').props.value).toBe('2');
+    expect(findOne(tree, 'form-item-min-qty-count').props.children).toBe(2);
     expect(
       tree.root.findByProps({ children: strings.menu.editItemTitle }),
     ).toBeDefined();
