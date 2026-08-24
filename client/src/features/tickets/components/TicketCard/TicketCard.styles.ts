@@ -105,4 +105,20 @@ export const createStyles = ({ colors, fonts, spacing, radius }: Theme) =>
       fontSize: 13,
       color: colors.green,
     },
+    editPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.actionBg,
+      borderRadius: radius.button,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+    },
+    editLabel: {
+      fontFamily: fonts.nunitoSemibold,
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
   });
