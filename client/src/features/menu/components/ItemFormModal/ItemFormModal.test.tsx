@@ -7,6 +7,7 @@ import { fonts } from '../../../../theme/fonts';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { MENU_CATEGORIES } from '../../data/menuData';
 import { ItemFormModal, type ItemDraft } from './ItemFormModal';
+import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 
 const CATEGORIES = MENU_CATEGORIES;
 
@@ -118,18 +119,14 @@ describe('ItemFormModal', () => {
       strings.menu.itemCategoryLabel,
     );
 
-    await act(async () => {
-      findOne(tree, 'form-category').props.onPress();
-    });
+    await pressSelectTrigger(tree, 'form-category');
     await act(async () => {
       findOne(tree, 'form-category-option-snacks').props.onPress();
     });
     expect(() => findOne(tree, 'form-category-option-snacks')).toThrow();
 
     // Reopen the picker to verify the selection stuck.
-    await act(async () => {
-      findOne(tree, 'form-category').props.onPress();
-    });
+    await pressSelectTrigger(tree, 'form-category');
     const selectedOption = findOne(tree, 'form-category-option-snacks');
     expect(
       selectedOption.findAllByProps({ name: 'check' }).length,
@@ -305,9 +302,7 @@ describe('ItemFormModal', () => {
     expect(drafts).toHaveLength(0);
 
     // Moving the item to another category clears the duplicate and saves.
-    await act(async () => {
-      findOne(tree, 'form-category').props.onPress();
-    });
+    await pressSelectTrigger(tree, 'form-category');
     await act(async () => {
       findOne(tree, 'form-category-option-drinks').props.onPress();
     });

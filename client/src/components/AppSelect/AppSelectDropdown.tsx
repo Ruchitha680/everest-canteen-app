@@ -1,94 +1,124 @@
-import { useRef } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './AppSelect.styles';
-import type {
-  AppSelectOption,
-  DropdownPlacement,
-} from './AppSelectShared.types';
-import type { DropdownHitArea } from './dropdownDismiss';
+
+export interface DropdownPlacement {
+  dropUp: boolean;
+  maxListHeight: number;
+}
 
 export interface AppSelectDropdownProps {
-  /** Window-space trigger rect; drives web positioning, ignored inline. */
-  anchor: DropdownHitArea | null;
+  /** Window-space trigger rect that positions the floating option list. */
+  anchor: { x: number; y: number; width: number; height: number } | null;
   placement: DropdownPlacement;
-  options: AppSelectOption[];
+  options: { id: string; label: string }[];
   value: string;
   triggerTestID: string;
   onChoose: (id: string) => void;
   onClose: () => void;
-  /** Reports the rendered list rect so hosts can hit-test presses. */
-  onListLayout: (area: DropdownHitArea) => void;
 }
 
 /**
- * Default (native) dropdown surface: the list renders inline inside the
- * select's own stacking context, absolutely anchored to the trigger, so it
- * stays contained within a hosting modal card.
+ * The dropdown renders in its own transparent Modal layer above everything —
+ * including the hosting form modal — so no ancestor scroll view, overflow
+ * rule, or press-capture layer can clip it or dismiss it mid-interaction.
+ * A full-screen invisible backdrop closes it; the option list floats at the
+ * trigger's window position, flipped/clamped by the host so it stays
+ * visually inside the modal card and scrolls internally when tall.
  */
 export function AppSelectDropdown({
+  anchor,
   placement,
   options,
   value,
   triggerTestID,
   onChoose,
   onClose,
-  onListLayout,
 }: AppSelectDropdownProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
-  const layoutRef = useRef<View>(null);
+  const { height: windowHeight } = useWindowDimensions();
 
-  function reportLayout(): void {
-    layoutRef.current?.measureInWindow((x, y, width, height) => {
-      onListLayout({ x, y, width, height });
-    });
+  const gap = theme.spacing.xs;
+  let floatPosition: StyleProp<ViewStyle> = null;
+  if (!anchor) {
+    // Until the trigger has been measured only the (invisible) backdrop
+    // mounts — the list can never flash at an unpositioned spot.
+  } else if (placement.dropUp) {
+    floatPosition = {
+      top: undefined,
+      bottom: windowHeight - anchor.y + gap,
+    };
+  } else {
+    floatPosition = {
+      top: anchor.y + anchor.height + gap,
+      bottom: undefined,
+    };
   }
 
   return (
-    <>
+    <Modal
+      transparent
+      visible
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
       <Pressable
-        style={styles.backdrop}
+        style={styles.dropdownBackdrop}
         onPress={onClose}
         testID={`${triggerTestID}-backdrop`}
       />
-      <View
-        ref={layoutRef}
-        onLayout={reportLayout}
-        style={[styles.list, placement.dropUp && styles.listUp]}
-      >
-        <ScrollView
-          style={[styles.listScroll, { maxHeight: placement.maxListHeight }]}
-          contentContainerStyle={styles.listContent}
-          keyboardShouldPersistTaps="handled"
+      {anchor ? (
+        <View
+          style={[
+            styles.list,
+            styles.listFloating,
+            floatPosition,
+            { left: anchor.x, width: anchor.width },
+          ]}
         >
-          {options.map((option) => {
-            const selected = option.id === value;
-            return (
-              <Pressable
-                key={option.id}
-                testID={`${triggerTestID}-option-${option.id}`}
-                accessibilityRole="button"
-                style={styles.option}
-                onPress={() => {
-                  onChoose(option.id);
-                }}
-              >
-                {selected ? (
-                  <Feather
-                    name="check"
-                    size={theme.typography.size.sm}
-                    color={theme.colors.text}
-                  />
-                ) : null}
-                <Text style={styles.optionLabel}>{option.label}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-    </>
+          <ScrollView
+            style={{ maxHeight: placement.maxListHeight, flexGrow: 0 }}
+            contentContainerStyle={styles.listContent}
+          >
+            {options.map((option) => {
+              const selected = option.id === value;
+              return (
+                <Pressable
+                  key={option.id}
+                  testID={`${triggerTestID}-option-${option.id}`}
+                  accessibilityRole="button"
+                  style={styles.option}
+                  onPress={() => {
+                    onChoose(option.id);
+                  }}
+                >
+                  {selected ? (
+                    <Feather
+                      name="check"
+                      size={theme.typography.size.sm}
+                      color={theme.colors.text}
+                    />
+                  ) : null}
+                  <Text style={styles.optionLabel}>{option.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+    </Modal>
   );
 }

@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { TICKET_CATEGORIES } from '../../types';
 import { ReportIssueModal } from './ReportIssueModal';
+import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() },
@@ -93,7 +94,7 @@ describe('ReportIssueModal', () => {
     const triggerText = trigger.findAllByType(Text)[0]?.props.children;
     expect(triggerText).toContain(TICKET_CATEGORIES[0]!.label);
     // All four options exist when the select opens.
-    await press(trigger);
+    await pressSelectTrigger(tree, 'report-category');
     for (const category of TICKET_CATEGORIES) {
       expect(exists(tree, `report-category-option-${category.id}`)).toBe(true);
     }
@@ -128,7 +129,7 @@ describe('ReportIssueModal', () => {
 
   it('selects a different category from the options list', async () => {
     const { tree, onSubmit } = await renderModal();
-    await press(findOne(tree, 'report-category'));
+    await pressSelectTrigger(tree, 'report-category');
     await press(findOne(tree, 'report-category-option-plumber'));
     await changeText(tree, 'report-title', 'Leaky tap');
     await changeText(tree, 'report-location', 'Kitchen');

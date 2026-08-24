@@ -7,6 +7,7 @@ import { typography } from '../../theme/typography';
 import { dimensions } from '../../theme/dimensions';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { AppSelect, resolvePlacement, type AppSelectOption } from './AppSelect';
+import { pressSelectTrigger } from './testing';
 
 const OPTIONS: AppSelectOption[] = [
   { id: 'breakfast', label: 'Breakfast' },
@@ -58,9 +59,7 @@ describe('AppSelect', () => {
   it('opens a compact overlay with plain labels and a checkmark on the selected row', async () => {
     const { tree } = await renderSelect();
 
-    await act(async () => {
-      findOne(tree, 'select').props.onPress();
-    });
+    await pressSelectTrigger(tree, 'select');
 
     for (const option of OPTIONS) {
       expect(findOne(tree, `select-option-${option.id}`)).toBeDefined();
@@ -85,9 +84,7 @@ describe('AppSelect', () => {
   it('emits the chosen id and closes after picking an option', async () => {
     const { tree, onSelect } = await renderSelect();
 
-    await act(async () => {
-      findOne(tree, 'select').props.onPress();
-    });
+    await pressSelectTrigger(tree, 'select');
     await act(async () => {
       findOne(tree, 'select-option-snacks').props.onPress();
     });
@@ -96,28 +93,36 @@ describe('AppSelect', () => {
     expect(() => findOne(tree, 'select-option-snacks')).toThrow();
   });
 
-  it('closes via backdrop tap or trigger toggle without selecting', async () => {
+  it('stays steady through the opening burst, then closes and reopens freely', async () => {
     const { tree, onSelect } = await renderSelect();
 
-    await act(async () => {
-      findOne(tree, 'select').props.onPress();
-    });
+    await pressSelectTrigger(tree, 'select');
+    // Trailing dispatch of the opening press landing on the backdrop is
+    // swallowed — the list must not blink shut.
     await act(async () => {
       findOne(tree, 'select-backdrop').props.onPress();
     });
+    expect(findOne(tree, 'select-option-lunch')).toBeDefined();
     expect(onSelect).not.toHaveBeenCalled();
 
-    await act(async () => {
-      findOne(tree, 'select').props.onPress();
-    });
-    expect(findOne(tree, 'select-option-lunch')).toBeDefined();
-    // Let the duplicate-close latch window elapse before the closing tap.
+    // A genuine later backdrop tap closes…
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 320));
     });
     await act(async () => {
-      findOne(tree, 'select').props.onPress();
+      findOne(tree, 'select-backdrop').props.onPress();
     });
+    expect(() => findOne(tree, 'select-option-lunch')).toThrow();
+
+    // …and an immediate reopen is never blocked by a dead window.
+    await pressSelectTrigger(tree, 'select');
+    expect(findOne(tree, 'select-option-lunch')).toBeDefined();
+
+    // Trigger toggle closes again once the duplicate window has passed.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 320));
+    });
+    await pressSelectTrigger(tree, 'select');
     expect(() => findOne(tree, 'select-option-lunch')).toThrow();
   });
 
@@ -131,9 +136,7 @@ describe('AppSelect', () => {
   it('keeps compact plain-text styling on option rows', async () => {
     const { tree } = await renderSelect();
 
-    await act(async () => {
-      findOne(tree, 'select').props.onPress();
-    });
+    await pressSelectTrigger(tree, 'select');
 
     const label = findOne(tree, 'select-option-lunch')
       .findAllByType(Text)
@@ -146,41 +149,29 @@ describe('AppSelect', () => {
     );
   });
 
-  it('anchors the open list inside its own stacking context, never a viewport modal', async () => {
+  it('renders the open list in its own modal layer above every host surface', async () => {
     const { tree } = await renderSelect();
 
-    await act(async () => {
-      findOne(tree, 'select').props.onPress();
-    });
-    expect(findOne(tree, 'select-option-lunch')).toBeDefined();
+    // Closed: no dropdown layer exists at all.
     expect(tree.root.findAllByType(Modal)).toHaveLength(0);
 
-    const anchoredList = tree.root.find(
-      (node) =>
-        Array.isArray(node.props.style) &&
-        node.props.style.some(
-          (part: Record<string, unknown>) => part?.top === '100%',
-        ),
-    );
-
-    // Walk up from the anchored list to its nearest positioned ancestor:
-    // some intermediate layers are composites without styles.
-    const stylePartsOf = (
-      node: renderer.ReactTestInstance,
-    ): Record<string, unknown>[] => {
-      const style = node.props.style;
-      return Array.isArray(style) ? style : [style];
-    };
-    const hasRelativeWrap = (
-      node: renderer.ReactTestInstance | null,
-    ): boolean =>
-      !!node &&
-      stylePartsOf(node).some((part) => part?.position === 'relative');
-    let ancestor = anchoredList.parent;
-    while (ancestor && !hasRelativeWrap(ancestor)) {
-      ancestor = ancestor.parent;
+    await pressSelectTrigger(tree, 'select');
+    for (const option of OPTIONS) {
+      expect(findOne(tree, `select-option-${option.id}`)).toBeDefined();
     }
-    expect(hasRelativeWrap(ancestor)).toBe(true);
+    // Exactly one extra transparent modal: the dropdown's own layer.
+    expect(tree.root.findAllByType(Modal)).toHaveLength(1);
+    const layer = tree.root.findAllByType(Modal)[0];
+    expect(layer.props.transparent).toBe(true);
+    expect(findOne(tree, 'select-backdrop')).toBeDefined();
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 320));
+    });
+    await act(async () => {
+      findOne(tree, 'select-backdrop').props.onPress();
+    });
+    expect(tree.root.findAllByType(Modal)).toHaveLength(0);
   });
 });
 

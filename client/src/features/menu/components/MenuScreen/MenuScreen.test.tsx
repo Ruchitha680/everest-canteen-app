@@ -14,6 +14,7 @@ import {
 } from '../../context/MenuDataContext';
 import { MENU_ITEMS } from '../../data/menuData';
 import { MenuScreen } from './MenuScreen';
+import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 
 // The first render compiles the full screen (providers, icons, lists) and
 // can exceed Jest's 5s default on a loaded machine.
@@ -193,9 +194,7 @@ describe('MenuScreen', () => {
       findOne(tree, 'form-item-min-qty-increment').props.onPress();
     });
 
-    await act(async () => {
-      findOne(tree, 'form-category').props.onPress();
-    });
+    await pressSelectTrigger(tree, 'form-category');
     await act(async () => {
       findOne(tree, 'form-category-option-breakfast').props.onPress();
     });

@@ -1,24 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  BackHandler,
-  Platform,
-  Pressable,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import { dimensions } from '../../theme/dimensions';
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './AppSelect.styles';
-import { AppSelectDropdown } from './AppSelectDropdown';
-import type { DropdownPlacement } from './AppSelectShared.types';
-import {
-  registerOpenDropdown,
-  type DropdownHitArea,
-  type OpenDropdownHandle,
-} from './dropdownDismiss';
+import { AppSelectDropdown, type DropdownPlacement } from './AppSelectDropdown';
 
 export interface AppSelectOption {
   id: string;
@@ -55,10 +42,10 @@ const MIN_USEFUL_SPACE_BELOW = 132;
 const MAX_LIST_HEIGHT = dimensions.dropdownListMaxHeight;
 /**
  * RN-web delivers one physical trigger press as multiple events (pointer
- * down, pointer up, click). Each runs the host panel's capture layer: some
- * dismiss, the tail one re-opens — the flicker loop. For a short window
- * after opening, close() is latched off so duplicate deliveries cannot
- * undo the open; only genuine later presses (past the window) close it.
+ * down, pointer up, click). Without a guard the tail delivery re-opens the
+ * list right after a dismissal — the flicker loop. For a short window after
+ * any state change, further toggle presses are dropped; only genuine later
+ * presses (past the window) toggle again.
  */
 const DUPLICATE_PRESS_WINDOW_MS = 300;
 
@@ -74,7 +61,7 @@ export function resolvePlacement(
   boundsTop: number,
   boundsHeight: number,
   margin: number,
-): { dropUp: boolean; maxListHeight: number } {
+): DropdownPlacement {
   const spaceBelow =
     boundsTop + boundsHeight - (triggerTop + triggerHeight) - margin;
   const spaceAbove = triggerTop - boundsTop - margin;
@@ -90,12 +77,11 @@ export function resolvePlacement(
 }
 
 /**
- * Compact native-style select. The trigger stays inline; the option list is
- * delegated to a platform surface — inline-absolute inside the host's
- * stacking context on native, a DOM portal fixed at the trigger on web — so
- * it stays visually contained within a hosting modal card and immune to
- * RN-web press capture. The list scrolls internally past its max height and
- * flips above the trigger when there is no room beneath it.
+ * Compact native-style select. The option list renders inside its own
+ * transparent modal layer (see AppSelectDropdown), so it floats above any
+ * hosting surface, stays steady until an option or outside tap resolves it,
+ * scrolls internally past its max height, and flips above the trigger when
+ * there is no room beneath it.
  */
 export function AppSelect({
   value,
@@ -109,58 +95,41 @@ export function AppSelect({
   const theme = useTheme();
   const styles = createStyles(theme);
   const [open, setOpen] = useState(false);
-  const [anchor, setAnchor] = useState<DropdownHitArea | null>(null);
+  const [anchor, setAnchor] = useState<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const [placement, setPlacement] = useState<DropdownPlacement>({
     dropUp: false,
     maxListHeight: MAX_LIST_HEIGHT,
   });
   const triggerRef = useRef<View>(null);
-  // Latest window-space rects published to the dismissal registry so hosts
-  // can tell presses on the open option list from dismissable outside-taps.
-  const dropdownRef = useRef<OpenDropdownHandle | null>(null);
-  // Until this timestamp, close attempts are latched off so duplicate
-  // deliveries of the opening press cannot flip the list shut again.
-  const ignoreClosesUntilRef = useRef(0);
-  // Last time the trigger actually changed state; further toggle presses
-  // inside the duplicate window are dropped (RN-web multi-dispatch).
+  // Until this timestamp passes since the last state change, extra toggle
+  // deliveries of the same press are ignored (RN-web multi-dispatch).
   const lastToggleAtRef = useRef(0);
+  // Until this timestamp passes after opening, close attempts are latched
+  // off so trailing dispatches of the opening press (which now land on the
+  // dropdown's own backdrop) cannot undo the open. Only genuine later
+  // presses get through — the list stays steady until then.
+  const ignoreClosesUntilRef = useRef(0);
   const { height: windowHeight } = useWindowDimensions();
 
   const selectedLabel =
     options.find((option) => option.id === value)?.label ?? placeholder;
 
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-    const handle = registerOpenDropdown(close);
-    dropdownRef.current = handle;
-    // Hardware back is native-only; registering on web just logs an error.
-    const backHandler =
-      Platform.OS === 'web'
-        ? { remove: () => undefined }
-        : BackHandler.addEventListener('hardwareBackPress', () => {
-            close();
-            return true;
-          });
-    return () => {
-      handle.unregister();
-      dropdownRef.current = null;
-      backHandler.remove();
-    };
-  }, [open]);
-
   function openList(): void {
+    lastToggleAtRef.current = Date.now();
     ignoreClosesUntilRef.current = Date.now() + DUPLICATE_PRESS_WINDOW_MS;
     setOpen(true);
     setAnchor(null);
     setPlacement({ dropUp: false, maxListHeight: MAX_LIST_HEIGHT });
     triggerRef.current?.measureInWindow((x, y, width, height) => {
-      dropdownRef.current?.setTriggerArea({ x, y, width, height });
       setAnchor({ x, y, width, height });
       const bounds = boundsRef?.current;
       if (bounds) {
-        // Contained mode: stay inside the hosting container.
+        // Contained mode: stay visually inside the hosting card.
         bounds.measureInWindow((_bx, by, _bw, bh) => {
           setPlacement(resolvePlacement(y, height, by, bh, theme.spacing.xs));
         });
@@ -177,24 +146,39 @@ export function AppSelect({
     });
   }
 
-  function close(): boolean {
+  /** External close (backdrop tap, Android back). Swallowed while the
+   * opening press's trailing dispatches are still draining; a real close
+   * disarms every guard so an immediate reopen is never blocked. */
+  function close(): void {
     if (Date.now() < ignoreClosesUntilRef.current) {
-      return false;
+      return;
     }
-    lastToggleAtRef.current = Date.now();
-    setOpen(false);
-    return true;
-  }
-
-  function choose(id: string): void {
-    // Selecting is deliberate user intent — never latched.
     ignoreClosesUntilRef.current = 0;
+    lastToggleAtRef.current = 0;
     setOpen(false);
-    onSelect(id);
   }
 
-  function handleListLayout(area: DropdownHitArea): void {
-    dropdownRef.current?.setListAreas([area]);
+  /** Deliberate user intent — never latched, never blocked. */
+  function choose(id: string): void {
+    ignoreClosesUntilRef.current = 0;
+    lastToggleAtRef.current = 0;
+    onSelect(id);
+    setOpen(false);
+  }
+
+  function handleToggle(): void {
+    if (Date.now() - lastToggleAtRef.current < DUPLICATE_PRESS_WINDOW_MS) {
+      return;
+    }
+    if (open) {
+      // Trigger-initiated: rearm the toggle guard so the closing press's
+      // own duplicate dispatches cannot reopen.
+      lastToggleAtRef.current = Date.now();
+      ignoreClosesUntilRef.current = 0;
+      setOpen(false);
+    } else {
+      openList();
+    }
   }
 
   return (
@@ -206,19 +190,7 @@ export function AppSelect({
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ expanded: open }}
         style={styles.trigger}
-        onPress={() => {
-          if (
-            Date.now() - lastToggleAtRef.current <
-            DUPLICATE_PRESS_WINDOW_MS
-          ) {
-            return;
-          }
-          if (open) {
-            close();
-          } else {
-            openList();
-          }
-        }}
+        onPress={handleToggle}
       >
         <Text
           style={[
@@ -243,7 +215,6 @@ export function AppSelect({
           triggerTestID={triggerTestID}
           onChoose={choose}
           onClose={close}
-          onListLayout={handleListLayout}
         />
       ) : null}
     </View>

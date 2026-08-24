@@ -1,6 +1,5 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
-import { dimensions } from '../../theme/dimensions';
 import { fonts } from '../../theme/fonts';
 
 export const createStyles = ({
@@ -35,25 +34,20 @@ export const createStyles = ({
     placeholder: {
       color: colors.muted,
     },
-    /* Transparent press-catcher spanning the select; taps anywhere else in
-       the hosting modal are handled by the modal panel itself. */
-    backdrop: {
+    /* Invisible full-screen press-catcher living in the dropdown's own
+       modal layer; taps anywhere outside the option list close it. */
+    dropdownBackdrop: {
       position: 'absolute',
-      top: -spacing.sm,
-      left: -spacing.sm,
-      right: -spacing.sm,
-      bottom: -spacing.sm,
-      zIndex: 1,
-    },
-    /* Anchored to the trigger inside the surrounding card — never a
-       viewport-fixed overlay — and scrolls internally past its cap. */
-    list: {
-      position: 'absolute',
-      top: '100%',
+      top: 0,
       left: 0,
       right: 0,
-      marginTop: spacing.xs,
-      zIndex: 3,
+      bottom: 0,
+    },
+    /* Floating card positioned at window coordinates inside the dropdown's
+       transparent modal layer — above every host surface — scrolling
+       internally past its cap. */
+    list: {
+      position: 'absolute',
       backgroundColor: colors.card,
       borderWidth: 1,
       borderColor: colors.border,
@@ -62,15 +56,11 @@ export const createStyles = ({
       ...shadow,
       elevation: 8,
     },
-    listUp: {
-      top: undefined,
-      bottom: '100%',
+    /* Neutralizes the inline-anchor leftovers (`right`, margin) since the
+       floating layer positions purely by measured left/width/top|bottom. */
+    listFloating: {
+      right: undefined,
       marginTop: 0,
-      marginBottom: spacing.xs,
-    },
-    listScroll: {
-      flexGrow: 0,
-      maxHeight: dimensions.dropdownListMaxHeight,
     },
     listContent: {
       paddingVertical: spacing.xs,
