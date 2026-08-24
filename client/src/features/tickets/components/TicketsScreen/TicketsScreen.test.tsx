@@ -9,15 +9,25 @@ import { router } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
+import { ApiError } from '../../../../services/api/apiClient';
 import { CartProvider } from '../../../cart/context/CartContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import {
   TicketsDataProvider,
   useTicketsData,
 } from '../../context/TicketsDataContext';
-import { TICKET_CATEGORIES } from '../../types';
+import { TICKET_CATEGORIES, type Ticket } from '../../types';
 import { TicketsScreen } from './TicketsScreen';
 import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
+import {
+  createTicketRequest,
+  fetchTicketDetails,
+  fetchTickets,
+  resolveTicketRequest,
+  updateTicketRequest,
+} from '../../services/ticketApi';
+import { subscribeToTicketUpdates } from '../../services/ticketsRealtime';
+import { remoteSyncEnabled } from '../../../menu/services/menuApi';
 
 jest.mock('expo-status-bar', () => ({
   StatusBar: () => null,
@@ -38,6 +48,19 @@ jest.mock('../../../cart/services/cartApi', () => ({
   setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
 }));
 
+jest.mock('../../../menu/services/menuApi', () => ({
+  remoteSyncEnabled: jest.fn(),
+}));
+jest.mock('../../services/ticketApi', () => ({
+  createTicketRequest: jest.fn(),
+  fetchTicketDetails: jest.fn(),
+  fetchTickets: jest.fn(),
+  resolveTicketRequest: jest.fn(),
+  updateTicketRequest: jest.fn(),
+}));
+jest.mock('../../services/ticketsRealtime', () => ({
+  subscribeToTicketUpdates: jest.fn(),
+}));
 jest.mock('../../../auth/context/SessionContext', () => ({
   useSession: () => ({
     user: null,
@@ -61,6 +84,53 @@ jest.mock('../../../cart/services/cartStorage', () => ({
 }));
 
 const mockPush = router.push as jest.Mock;
+const mockRemoteSyncEnabled = jest.mocked(remoteSyncEnabled);
+const mockFetchTickets = jest.mocked(fetchTickets);
+const mockFetchTicketDetails = jest.mocked(fetchTicketDetails);
+const mockCreateTicket = jest.mocked(createTicketRequest);
+const mockUpdateTicket = jest.mocked(updateTicketRequest);
+const mockResolveTicket = jest.mocked(resolveTicketRequest);
+const mockSubscribe = jest.mocked(subscribeToTicketUpdates);
+
+function makeSession(uid: string | null, role: 'chef' | 'user'): void {
+  const authContext = jest.requireMock('../../../auth/context/SessionContext');
+  const useSession = authContext.useSession as jest.Mock;
+  useSession.mockReturnValue({
+    role,
+    uid,
+    setRole: jest.fn(),
+    clearRole: jest.fn(),
+    getIdToken: jest.fn(),
+  });
+}
+
+function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
+  return {
+    id: 'TKT-100001',
+    title: 'Fan noisy',
+    location: 'Block C / Room 9',
+    category: 'electrician',
+    description: 'Wobbling at high speed',
+    time: 'Today · 10:00 AM',
+    createdAt: '2026-08-25T10:00:00.000Z',
+    raisedByUid: 'user-1',
+    raisedByName: 'Alex Johnson',
+    status: 'Open',
+    ...overrides,
+  };
+}
+
+/** Own electrician pair plus a plumber ticket; "other" stays empty. */
+const USER_LIST = [
+  makeTicket({ id: 'TKT-100001' }),
+  makeTicket({ id: 'TKT-100005', status: 'Resolved' }),
+  makeTicket({
+    id: 'TKT-100002',
+    title: 'Sink clogged',
+    location: 'Pantry',
+    category: 'plumber',
+  }),
+];
 
 async function renderScreen(role: 'chef' | 'user', isCompact = false) {
   let tree!: renderer.ReactTestRenderer;
@@ -104,13 +174,23 @@ function texts(tree: renderer.ReactTestRenderer): unknown[] {
 describe('TicketsScreen', () => {
   beforeEach(() => {
     mockPush.mockClear();
+    mockRemoteSyncEnabled.mockReturnValue(true);
+    makeSession('user-1', 'user');
+    mockFetchTickets.mockResolvedValue(USER_LIST);
+    mockFetchTicketDetails.mockResolvedValue(null);
+    mockCreateTicket.mockResolvedValue(null);
+    mockUpdateTicket.mockResolvedValue(null);
+    mockResolveTicket.mockResolvedValue(null);
+    mockSubscribe.mockImplementation((_options, onTickets) => {
+      void onTickets;
+      return () => undefined;
+    });
   });
 
   it('renders the shared header with tickets as the active tab', async () => {
     const tree = await renderScreen('user');
     expect(exists(tree, 'app-header')).toBe(true);
     expect(exists(tree, 'nav-tickets')).toBe(true);
-    // Greeting comes from existing role strings via AppHeader.
     expect(texts(tree)).toContain(strings.menu.userGreetingTitle);
   });
 
@@ -124,20 +204,16 @@ describe('TicketsScreen', () => {
     expect(first.props.accessibilityState.selected).toBe(true);
   });
 
-  it('lists only the seeded electrician tickets by default', async () => {
+  it('lists the server-provided tickets per selected category', async () => {
     const tree = await renderScreen('user');
-    expect(exists(tree, 'ticket-card-seed-1')).toBe(true);
-    expect(exists(tree, 'ticket-card-seed-5')).toBe(true);
-    expect(exists(tree, 'ticket-card-seed-2')).toBe(false);
-  });
+    expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
+    expect(exists(tree, 'ticket-card-TKT-100002')).toBe(false);
 
-  it('filters the list when another category pill is selected', async () => {
-    const tree = await renderScreen('user');
     await act(async () => {
       findOne(tree, 'category-pill-plumber').props.onPress();
     });
-    expect(exists(tree, 'ticket-card-seed-2')).toBe(true);
-    expect(exists(tree, 'ticket-card-seed-1')).toBe(false);
+    expect(exists(tree, 'ticket-card-TKT-100002')).toBe(true);
+    expect(exists(tree, 'ticket-card-TKT-100001')).toBe(false);
   });
 
   it('shows the empty state for a category without tickets', async () => {
@@ -152,6 +228,7 @@ describe('TicketsScreen', () => {
     const userTree = await renderScreen('user');
     expect(exists(userTree, 'fab-report-ticket')).toBe(true);
 
+    makeSession('chef-1', 'chef');
     const chefTree = await renderScreen('chef');
     expect(exists(chefTree, 'fab-report-ticket')).toBe(true);
   });
@@ -179,25 +256,36 @@ describe('TicketsScreen', () => {
   });
 
   it('opens the report dialog from the fab and creates a ticket on submit', async () => {
+    const created = makeTicket({
+      id: 'TKT-900009',
+      title: 'Leaky tap',
+      location: 'Kitchen sink',
+      category: 'plumber',
+      description: '',
+    });
+    mockCreateTicket.mockResolvedValue(created);
     const tree = await renderScreen('user');
 
-    expect(exists(tree, 'report-modal')).toBe(false);
     await act(async () => {
       findOne(tree, 'fab-report-ticket').props.onPress();
     });
     expect(exists(tree, 'report-modal')).toBe(true);
 
+    // Blank submits surface field errors without calling the API.
     await act(async () => {
       findOne(tree, 'report-submit').props.onPress();
     });
     expect(exists(tree, 'report-error-title')).toBe(true);
-    expect(exists(tree, 'ticket-card-seed-6-new')).toBe(false);
+    expect(mockCreateTicket).not.toHaveBeenCalled();
 
     await act(async () => {
       findOne(tree, 'report-title').props.onChangeText('Leaky tap');
     });
     await act(async () => {
       findOne(tree, 'report-location').props.onChangeText('Kitchen sink');
+    });
+    await act(async () => {
+      findOne(tree, 'report-description').props.onChangeText('Under the sink');
     });
     await pressSelectTrigger(tree, 'report-category');
     await act(async () => {
@@ -207,14 +295,42 @@ describe('TicketsScreen', () => {
       findOne(tree, 'report-submit').props.onPress();
     });
     expect(exists(tree, 'report-modal')).toBe(false);
+    expect(mockCreateTicket).toHaveBeenCalledWith({
+      title: 'Leaky tap',
+      location: 'Kitchen sink',
+      category: 'plumber',
+      description: 'Under the sink',
+    });
 
     await act(async () => {
       findOne(tree, 'category-pill-plumber').props.onPress();
     });
     const cardTexts = texts(tree).map(String).join('|');
     expect(cardTexts).toContain('Leaky tap');
-    expect(cardTexts).toContain(strings.tickets.statusOpen);
-    expect(cardTexts).toContain('Just now');
+  });
+
+  it('keeps the sheet open with an error when creation fails', async () => {
+    mockCreateTicket.mockRejectedValue(new ApiError(0, 'NETWORK', 'down'));
+    const tree = await renderScreen('user');
+
+    await act(async () => {
+      findOne(tree, 'fab-report-ticket').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'report-title').props.onChangeText('Leaky tap');
+    });
+    await act(async () => {
+      findOne(tree, 'report-location').props.onChangeText('Kitchen sink');
+    });
+    await act(async () => {
+      findOne(tree, 'report-submit').props.onPress();
+    });
+
+    expect(exists(tree, 'report-modal')).toBe(true);
+    const error = findOne(tree, 'report-error-submit');
+    expect(error.findByType(Text).props.children).toBe(
+      strings.tickets.reportFailed,
+    );
   });
 
   it('cancel leaves the list unchanged', async () => {
@@ -238,39 +354,241 @@ describe('TicketsScreen', () => {
     }
   });
 
-  it('lets chefs resolve an open ticket from the screen', async () => {
-    const tree = await renderScreen('chef');
-    const openPill = 'resolve-seed-1';
-    expect(exists(tree, openPill)).toBe(true);
-
-    await act(async () => {
-      findOne(tree, openPill).props.onPress();
+  describe('edit ticket (spec 010 US1)', () => {
+    it('offers Edit only on the viewer\u2019s own open tickets', async () => {
+      makeSession('user-1', 'user');
+      const tree = await renderScreen('user');
+      // Own open ticket gets an edit pill…
+      expect(exists(tree, 'edit-TKT-100001')).toBe(true);
+      // …own resolved ticket does not.
+      await act(async () => {
+        findOne(tree, 'category-pill-electrician').props.onPress();
+      });
+      expect(exists(tree, 'edit-TKT-100001')).toBe(true);
+      expect(exists(tree, 'edit-TKT-100005')).toBe(false);
     });
 
-    // Seed-1 is electrician — still on this tab, now Resolved.
-    const badge = findOne(tree, 'ticket-status-seed-1');
-    expect(badge.findByType(Text).props.children).toBe(
-      strings.tickets.statusResolved,
+    it('prefills the form, saves through the API, and updates the card', async () => {
+      const edited = makeTicket({
+        title: 'Rewired fan',
+        category: 'plumber',
+      });
+      mockUpdateTicket.mockResolvedValue(edited);
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'edit-TKT-100001').props.onPress();
+      });
+      expect(findOne(tree, 'report-title').props.value).toBe('Fan noisy');
+      expect(findOne(tree, 'report-location').props.value).toBe(
+        'Block C / Room 9',
+      );
+
+      await act(async () => {
+        findOne(tree, 'report-title').props.onChangeText('Rewired fan');
+      });
+      await pressSelectTrigger(tree, 'report-category');
+      await act(async () => {
+        findOne(tree, 'report-category-option-plumber').props.onPress();
+      });
+      await act(async () => {
+        findOne(tree, 'report-submit').props.onPress();
+      });
+
+      expect(exists(tree, 'report-modal')).toBe(false);
+      expect(mockUpdateTicket).toHaveBeenCalledWith('TKT-100001', {
+        title: 'Rewired fan',
+        location: 'Block C / Room 9',
+        category: 'plumber',
+      });
+      // Category changed electrician -> plumber, so the card moves there.
+      await act(async () => {
+        findOne(tree, 'category-pill-plumber').props.onPress();
+      });
+      const cardTexts = texts(tree).map(String).join('|');
+      expect(cardTexts).toContain('Rewired fan');
+    });
+
+    it('shows an inline failure and keeps original values intact', async () => {
+      mockUpdateTicket.mockRejectedValue(new ApiError(409, 'CONFLICT', 'x'));
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'edit-TKT-100001').props.onPress();
+      });
+      await act(async () => {
+        findOne(tree, 'report-title').props.onChangeText('Changed');
+      });
+      await act(async () => {
+        findOne(tree, 'report-submit').props.onPress();
+      });
+
+      expect(exists(tree, 'report-modal')).toBe(true);
+      expect(findOne(tree, 'report-error-submit')).toBeDefined();
+      // Cancel reopens later showing untouched server values.
+      await act(async () => {
+        findOne(tree, 'report-cancel').props.onPress();
+      });
+      await act(async () => {
+        findOne(tree, 'edit-TKT-100001').props.onPress();
+      });
+      expect(findOne(tree, 'report-title').props.value).toBe('Fan noisy');
+    });
+  });
+
+  describe('view details (spec 010 US2)', () => {
+    it('loads fresh details when a card is pressed', async () => {
+      mockFetchTicketDetails.mockResolvedValue(makeTicket());
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'ticket-card-TKT-100001').props.onPress();
+      });
+      expect(mockFetchTicketDetails).toHaveBeenCalledWith('TKT-100001', false);
+
+      // Mock resolves within the act tick, so content renders immediately.
+      expect(exists(tree, 'ticket-details-content')).toBe(true);
+      const detail = texts(tree).map(String).join('|');
+      expect(detail).toContain('Wobbling at high speed');
+      // Raised-by stays hidden from users.
+      expect(exists(tree, 'ticket-raised-by-TKT-100001')).toBe(false);
+    });
+
+    it('shows the raised-by row to chefs only', async () => {
+      makeSession('chef-1', 'chef');
+      mockFetchTicketDetails.mockResolvedValue(makeTicket());
+      const tree = await renderScreen('chef');
+
+      await act(async () => {
+        findOne(tree, 'ticket-card-TKT-100001').props.onPress();
+      });
+      await act(async () => {});
+
+      const raisedByTexts = findOne(
+        tree,
+        'ticket-raised-by-TKT-100001',
+      ).findAllByType(Text);
+      expect(raisedByTexts[raisedByTexts.length - 1]?.props.children).toBe(
+        'Alex Johnson',
+      );
+    });
+
+    it.each([
+      [
+        'not-found',
+        new ApiError(404, 'NOT_FOUND', 'Ticket not found'),
+        strings.tickets.detailsNotFound,
+      ],
+      [
+        'unauthorized',
+        new ApiError(403, 'FORBIDDEN', 'denied'),
+        strings.tickets.detailsUnauthorized,
+      ],
+      [
+        'load-failure',
+        new ApiError(0, 'NETWORK', 'down'),
+        strings.tickets.detailsLoadFailed,
+      ],
+    ])(
+      'maps %s onto a clear message without leaking data',
+      async (_name, rejection, expectedMessage) => {
+        mockFetchTicketDetails.mockRejectedValue(rejection);
+        const tree = await renderScreen('user');
+
+        await act(async () => {
+          findOne(tree, 'ticket-card-TKT-100001').props.onPress();
+        });
+        await act(async () => {});
+
+        const error = findOne(tree, 'ticket-details-error');
+        expect(error.findByType(Text).props.children).toBe(expectedMessage);
+        expect(exists(tree, 'ticket-details-content')).toBe(false);
+      },
     );
-    // No further resolve action for the resolved ticket.
-    expect(exists(tree, openPill)).toBe(false);
-  });
 
-  it('offers chefs resolve actions only within the visible category', async () => {
-    const tree = await renderScreen('chef');
-    expect(exists(tree, 'resolve-seed-1')).toBe(true); // electrician tab
-    await act(async () => {
-      findOne(tree, 'category-pill-cleaner').props.onPress();
+    it('closes without leaving state behind', async () => {
+      mockFetchTicketDetails.mockResolvedValue(makeTicket());
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'ticket-card-TKT-100001').props.onPress();
+      });
+      await act(async () => {});
+      await act(async () => {
+        findOne(tree, 'ticket-details-close').props.onPress();
+      });
+      expect(exists(tree, 'ticket-details-modal')).toBe(false);
     });
-    expect(exists(tree, 'resolve-seed-1')).toBe(false);
-    // Cleaner seed is Open too — it gets its own scoped resolve pill.
-    expect(exists(tree, 'resolve-seed-3')).toBe(true);
   });
 
-  it('never shows resolve actions to users', async () => {
-    const tree = await renderScreen('user');
-    expect(exists(tree, 'resolve-seed-1')).toBe(false);
-    expect(exists(tree, 'resolve-seed-2')).toBe(false);
+  describe('resolve ticket (spec 010 US3)', () => {
+    it('asks for confirmation before flipping Open \u2192 Resolved', async () => {
+      makeSession('chef-1', 'chef');
+      mockResolveTicket.mockResolvedValue(
+        makeTicket({ id: 'TKT-100001', status: 'Resolved' }),
+      );
+      const tree = await renderScreen('chef');
+
+      await act(async () => {
+        findOne(tree, 'resolve-TKT-100001').props.onPress();
+      });
+      expect(exists(tree, 'confirm-dialog')).toBe(true);
+      expect(mockResolveTicket).not.toHaveBeenCalled();
+
+      // Cancel keeps the ticket Open.
+      await act(async () => {
+        findOne(tree, 'confirm-delete-cancel').props.onPress();
+      });
+      expect(exists(tree, 'confirm-dialog')).toBe(false);
+      expect(
+        findOne(tree, 'ticket-status-TKT-100001').findByType(Text).props
+          .children,
+      ).toBe(strings.tickets.statusOpen);
+
+      await act(async () => {
+        findOne(tree, 'resolve-TKT-100001').props.onPress();
+      });
+      await act(async () => {
+        findOne(tree, 'confirm-delete-accept').props.onPress();
+      });
+
+      expect(mockResolveTicket).toHaveBeenCalledWith('TKT-100001', true);
+      expect(
+        findOne(tree, 'ticket-status-TKT-100001').findByType(Text).props
+          .children,
+      ).toBe(strings.tickets.statusResolved);
+      // No duplicate action once resolved.
+      expect(exists(tree, 'resolve-TKT-100001')).toBe(false);
+      expect(exists(tree, 'confirm-dialog')).toBe(false);
+    });
+
+    it('leaves the ticket Open and surfaces an error when resolve fails', async () => {
+      makeSession('chef-1', 'chef');
+      mockResolveTicket.mockRejectedValue(new ApiError(0, 'NETWORK', 'down'));
+      const tree = await renderScreen('chef');
+
+      await act(async () => {
+        findOne(tree, 'resolve-TKT-100001').props.onPress();
+      });
+      await act(async () => {
+        findOne(tree, 'confirm-delete-accept').props.onPress();
+      });
+
+      expect(
+        findOne(tree, 'ticket-status-TKT-100001').findByType(Text).props
+          .children,
+      ).toBe(strings.tickets.statusOpen);
+      const banner = findOne(tree, 'tickets-action-error');
+      expect(banner.findByType(Text).props.children).toBe(
+        strings.tickets.actionFailed,
+      );
+    });
+
+    it('never offers resolve actions to users', async () => {
+      const tree = await renderScreen('user');
+      expect(exists(tree, 'resolve-TKT-100001')).toBe(false);
+      expect(exists(tree, 'resolve-TKT-100002')).toBe(false);
+    });
   });
 
   it('keeps both roles reading the same collection (shared state)', async () => {
@@ -280,6 +598,14 @@ describe('TicketsScreen', () => {
       reporter = useTicketsData();
       return null;
     }
+    makeSession('chef-1', 'chef');
+    const shared = makeTicket({
+      id: 'TKT-800008',
+      category: 'other',
+      title: 'New crack',
+      raisedByUid: 'user-1',
+    });
+    mockCreateTicket.mockResolvedValue(shared);
     await act(async () => {
       tree = renderer.create(
         <SafeAreaProvider
@@ -300,7 +626,7 @@ describe('TicketsScreen', () => {
       );
     });
     await act(async () => {
-      reporter.reportTicket({
+      await reporter.reportTicket({
         title: 'New crack',
         location: 'Wall',
         category: 'other',
