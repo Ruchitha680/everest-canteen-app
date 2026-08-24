@@ -5,6 +5,7 @@ export const dimensions = {
   categoryPaddingX: 22,
   contentPaddingX: 24,
   menuCardMaxWidth: 900,
+  ordersContentWidth: 926,
   mobileMaxWidth: 900,
   pagePaddingX: 65,
   ticketHeaderHeight: 110,
