@@ -43,9 +43,9 @@ describe('userDirectoryService.userDocumentExists', () => {
   it('queries the users collection by exact lowercased email with a limit of 1', async () => {
     mockSnapshotGet.mockResolvedValue({ empty: false });
 
-    await expect(
-      userDocumentExists('alice@everest.engineering'),
-    ).resolves.toBe(true);
+    await expect(userDocumentExists('alice@everest.engineering')).resolves.toBe(
+      true,
+    );
 
     expect(capturedQuery.collectionId).toBe('users');
     expect(capturedQuery.whereArgs).toStrictEqual([
