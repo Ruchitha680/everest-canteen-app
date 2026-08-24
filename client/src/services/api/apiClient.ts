@@ -3,6 +3,8 @@ export type ApiErrorCode =
   | 'UNAUTHORIZED'
   | 'CONFLICT'
   | 'NOT_FOUND'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
   | 'INTERNAL'
   | 'NETWORK'
   | 'UNKNOWN';
