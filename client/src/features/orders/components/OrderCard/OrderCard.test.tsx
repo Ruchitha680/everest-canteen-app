@@ -57,9 +57,12 @@ describe('OrderCard', () => {
   });
 
   it('labels same-day orders with Today · h:mm A', () => {
+    // Pin the reference to midday so the same-day assertion cannot straddle
+    // midnight when the suite runs late in the day.
     const now = new Date();
+    now.setHours(12, 0, 0, 0);
     const laterToday = new Date(now);
-    laterToday.setHours(now.getHours() + 1);
+    laterToday.setHours(13, 0, 0, 0);
 
     expect(formatOrderTimestamp(laterToday.toISOString(), now)).toMatch(
       /^Today · \d{1,2}:\d{2} (AM|PM)$/,
