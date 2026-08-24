@@ -20,7 +20,7 @@ export interface FoundOrder {
 export async function findOrderByOrderId(
   orderId: string,
 ): Promise<FoundOrder | null> {
-  const db = getFirestore();
+  const db = getCanteenFirestore();
   const snapshot = await db
     .collection('orders')
     .where('orderId', '==', orderId)
@@ -50,7 +50,7 @@ export async function listOrdersByUid(uid: string): Promise<OrderDocument[]> {
 export async function listConfirmedOrdersNewestFirst(): Promise<
   OrderDocument[]
 > {
-  const db = getFirestore();
+  const db = getCanteenFirestore();
   const snapshot = await db
     .collection('orders')
     .where('status', '==', 'Confirmed')
@@ -67,7 +67,7 @@ export async function listConfirmedOrdersNewestFirst(): Promise<
 }
 
 export async function listDoneOrdersDescending(): Promise<OrderDocument[]> {
-  const db = getFirestore();
+  const db = getCanteenFirestore();
   const snapshot = await db
     .collection('orders')
     .where('status', '==', 'Done')
@@ -98,7 +98,7 @@ export async function transitionOrderToDone(
     return 'missing';
   }
 
-  const db = getFirestore();
+  const db = getCanteenFirestore();
   return db.runTransaction(async (tx) => {
     const ref = db.collection('orders').doc(found.id);
     const snapshot = await tx.get(ref);
