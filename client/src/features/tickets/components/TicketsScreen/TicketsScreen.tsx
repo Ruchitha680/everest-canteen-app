@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -9,6 +9,7 @@ import {
   useTheme,
 } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
+import { useSession } from '../../../auth/context/SessionContext';
 import { useCart } from '../../../cart/context/CartContext';
 import { TICKET_CATEGORIES, type TicketCategoryId } from '../../types';
 import { useTicketsData } from '../../context/TicketsDataContext';
@@ -17,8 +18,10 @@ import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
 import { TicketCategoryTabs } from '../TicketCategoryTabs/TicketCategoryTabs';
 import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
+import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
 import { TicketCard } from '../TicketCard/TicketCard';
 import { ReportIssueModal } from '../ReportIssueModal/ReportIssueModal';
+import { TicketDetailsModal } from '../TicketDetailsModal/TicketDetailsModal';
 import { createStyles } from './TicketsScreen.styles';
 
 interface TicketsScreenProps {
@@ -30,27 +33,97 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
   const styles = createStyles(theme, { compact: isCompact });
   const colorScheme = useActiveColorScheme();
-  const { tickets, reportTicket, resolveTicket } = useTicketsData();
+  const { tickets, reportTicket, updateTicket, resolveTicket } =
+    useTicketsData();
+  const { uid: sessionUid } = useSession();
   const cart = useCart();
   const isChef = role === 'chef';
 
   const [selectedCategoryId, setSelectedCategoryId] =
     useState<TicketCategoryId>('electrician');
-  const [isReportModalVisible, setIsReportModalVisible] = useState(false);
+  const [isFormModalVisible, setIsFormModalVisible] = useState(false);
+  /** Present while editing an own ticket; null means raise-report mode. */
+  const [editingTicket, setEditingTicket] = useState<string | null>(null);
+  const [detailsTicketId, setDetailsTicketId] = useState<string | null>(null);
+  const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(
+    null,
+  );
+  const [actionError, setActionError] = useState<string | null>(null);
+  const resolveInFlightRef = useRef(false);
 
   const visibleTickets = useMemo(
     () => ticketsForCategory(tickets, selectedCategoryId),
     [tickets, selectedCategoryId],
   );
-  const selectedCategory =
-    TICKET_CATEGORIES.find((category) => category.id === selectedCategoryId) ??
-    TICKET_CATEGORIES[0];
+  const selectedCategory = TICKET_CATEGORIES.find(
+    (category) => category.id === selectedCategoryId,
+  );
+
+  // Stable prefill so reopening the sheet doesn't reset the form mid-edit.
+  const editInitialValues = useMemo(() => {
+    if (!editingTicket) {
+      return undefined;
+    }
+    const ticket = tickets.find((entry) => entry.id === editingTicket);
+    return ticket
+      ? {
+          title: ticket.title,
+          location: ticket.location,
+          category: ticket.category,
+        }
+      : undefined;
+  }, [editingTicket, tickets]);
 
   function handleTabSelect(tab: 'menu' | 'orders' | 'tickets'): void {
     if (tab === 'tickets') {
       return;
     }
     router.push(`/${tab}`);
+  }
+
+  function openRaiseForm(): void {
+    setActionError(null);
+    setEditingTicket(null);
+    setIsFormModalVisible(true);
+  }
+
+  function openEditForm(ticketId: string): void {
+    setActionError(null);
+    setEditingTicket(ticketId);
+    setIsFormModalVisible(true);
+  }
+
+  async function submitForm(draft: {
+    title: string;
+    location: string;
+    category: TicketCategoryId;
+    description?: string;
+  }): Promise<boolean> {
+    // Edits carry only the mutable fields; description is immutable.
+    const succeeded = editingTicket
+      ? await updateTicket(editingTicket, {
+          title: draft.title,
+          location: draft.location,
+          category: draft.category,
+        })
+      : await reportTicket(draft);
+    if (succeeded) {
+      setEditingTicket(null);
+      setIsFormModalVisible(false);
+    }
+    return succeeded;
+  }
+
+  async function confirmResolve(): Promise<void> {
+    const ticketId = resolvingTicketId;
+    if (!ticketId || resolveInFlightRef.current) {
+      return;
+    }
+    resolveInFlightRef.current = true;
+    const succeeded = await resolveTicket(ticketId);
+    resolveInFlightRef.current = false;
+    setResolvingTicketId(null);
+    setActionError(succeeded ? null : strings.tickets.actionFailed);
   }
 
   return (
@@ -77,6 +150,11 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
           <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
         </View>
+        {actionError ? (
+          <Text style={styles.actionError} testID="tickets-action-error">
+            {actionError}
+          </Text>
+        ) : null}
         {visibleTickets.length === 0 ? (
           <CenteredState
             emoji={selectedCategory?.emoji ?? strings.menu.emptyCategoryEmoji}
@@ -90,7 +168,19 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
                 key={ticket.id}
                 ticket={ticket}
                 role={role}
-                onResolve={isChef ? resolveTicket : undefined}
+                onResolve={
+                  isChef && ticket.status === 'Open'
+                    ? setResolvingTicketId
+                    : undefined
+                }
+                onShowDetails={setDetailsTicketId}
+                onEdit={
+                  ticket.status === 'Open' &&
+                  ticket.raisedByUid.length > 0 &&
+                  ticket.raisedByUid === sessionUid
+                    ? openEditForm
+                    : undefined
+                }
               />
             ))}
           </View>
@@ -101,9 +191,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         accessibilityRole="button"
         accessibilityLabel={strings.tickets.reportTitle}
         style={styles.fab}
-        onPress={() => {
-          setIsReportModalVisible(true);
-        }}
+        onPress={openRaiseForm}
       >
         <Text style={styles.fabIcon}>+</Text>
       </Pressable>
@@ -115,14 +203,33 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         />
       ) : null}
       <ReportIssueModal
-        visible={isReportModalVisible}
+        visible={isFormModalVisible}
         onClose={() => {
-          setIsReportModalVisible(false);
+          setIsFormModalVisible(false);
+          setEditingTicket(null);
         }}
-        onSubmit={(draft) => {
-          reportTicket(draft);
-          setIsReportModalVisible(false);
+        onSubmit={submitForm}
+        mode={editingTicket ? 'edit' : 'report'}
+        initialValues={editInitialValues}
+      />
+      <TicketDetailsModal
+        visible={detailsTicketId !== null}
+        ticketId={detailsTicketId}
+        isChef={isChef}
+        onClose={() => {
+          setDetailsTicketId(null);
         }}
+      />
+      <ConfirmDialog
+        visible={resolvingTicketId !== null}
+        onCancel={() => {
+          setResolvingTicketId(null);
+        }}
+        onConfirm={() => {
+          void confirmResolve();
+        }}
+        title={strings.tickets.resolveConfirmTitle}
+        body={strings.tickets.resolveConfirmBody}
       />
     </View>
   );
