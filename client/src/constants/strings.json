@@ -168,6 +168,7 @@
   },
   "payments": {
     "processing": "Placing order…",
+    "signInRequired": "Please sign in with your Everest email before placing an order.",
     "paymentSuccess": "Payment successful. Order is confirmed.",
     "orderNotConfirmed": "Payment unsuccessful. Order is not confirmed. Please order again.",
     "paymentCancelled": "Payment cancelled. Your cart is safe.",
