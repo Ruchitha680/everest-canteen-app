@@ -12,6 +12,7 @@ const USER_DOMAIN = '@everest.engineering';
 
 const mockFirebaseSignIn = jest.fn();
 const mockGetFirebaseAuth = jest.fn();
+const mockFetch = jest.fn();
 
 jest.mock('firebase/auth', () => ({
   signInWithEmailAndPassword: (...args: unknown[]) =>
@@ -21,14 +22,40 @@ jest.mock('../../../services/firebase/firebase', () => ({
   getFirebaseAuth: (...args: unknown[]) => mockGetFirebaseAuth(...args),
 }));
 
+function authError(code: string): Error {
+  return Object.assign(new Error(code), { code });
+}
+
+function mockUserDirectory(exists: boolean | null): void {
+  if (exists === null) {
+    mockFetch.mockRejectedValue(new Error('network down'));
+    return;
+  }
+  mockFetch.mockResolvedValue({
+    ok: true,
+    json: async () => ({ exists }),
+  });
+}
+
+function mockUserDirectoryCalledWith(): string | null {
+  const url = mockFetch.mock.calls[0]?.[0] as string | undefined;
+  if (typeof url !== 'string') {
+    return null;
+  }
+  return decodeURIComponent(url.split('email=')[1] ?? '');
+}
+
 beforeEach(() => {
   process.env.EXPO_PUBLIC_CHEF_EMAIL = CHEF_EMAIL;
   process.env.EXPO_PUBLIC_CHEF_PASSWORD = CHEF_PASSWORD;
   process.env.EXPO_PUBLIC_USER_DOMAIN = USER_DOMAIN;
   mockFirebaseSignIn.mockReset();
-  mockFirebaseSignIn.mockRejectedValue(new Error('auth/invalid-credential'));
+  mockFirebaseSignIn.mockRejectedValue(authError('auth/invalid-credential'));
   mockGetFirebaseAuth.mockReset();
   mockGetFirebaseAuth.mockReturnValue({});
+  mockFetch.mockReset();
+  mockUserDirectory(true);
+  global.fetch = mockFetch as unknown as typeof fetch;
 });
 
 afterEach(() => {
@@ -140,6 +167,7 @@ describe('signIn', () => {
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
     await expect(pending).resolves.toEqual({ ok: true, role: 'user' });
+    expect(mockUserDirectoryCalledWith()).toBe('chaitanya@everest.engineering');
     expect(mockFirebaseSignIn).toHaveBeenCalledWith(
       {},
       'chaitanya@everest.engineering',
@@ -147,23 +175,42 @@ describe('signIn', () => {
     );
   });
 
-  it('rejects a wrong password with invalidCredentials', async () => {
-    mockFirebaseSignIn.mockRejectedValueOnce(
-      new Error('auth/invalid-credential'),
-    );
+  it.each([['auth/invalid-credential'], ['auth/wrong-password']])(
+    'maps %s to invalidCredentials for a wrong password',
+    async (code) => {
+      mockFirebaseSignIn.mockRejectedValueOnce(authError(code));
 
-    const pending = signIn('chaitanya@everest.engineering', 'wrong-pass');
+      const pending = signIn('chaitanya@everest.engineering', 'wrong-pass');
+
+      jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+      await expect(pending).resolves.toEqual({
+        ok: false,
+        error: 'invalidCredentials',
+      });
+    },
+  );
+
+  it.each([
+    ['auth/too-many-requests', 'tooManyRequests'],
+    ['auth/user-disabled', 'userDisabled'],
+    ['auth/network-request-failed', 'unexpectedError'],
+  ] as const)('maps %s from Firebase to %s', async (code, expectedError) => {
+    mockFirebaseSignIn.mockRejectedValueOnce(authError(code));
+
+    const pending = signIn('chaitanya@everest.engineering', 'some-pass');
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
     await expect(pending).resolves.toEqual({
       ok: false,
-      error: 'invalidCredentials',
+      error: expectedError,
     });
   });
 
-  it('rejects an unknown everest email with invalidCredentials', async () => {
-    mockFirebaseSignIn.mockRejectedValueOnce(new Error('auth/user-not-found'));
+  it('blocks Firebase sign-in when no users profile matches the email', async () => {
+    mockUserDirectory(false);
+    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'uid-x' } });
 
     const pending = signIn('nobody@everest.engineering', 'some-pass');
 
@@ -171,11 +218,28 @@ describe('signIn', () => {
 
     await expect(pending).resolves.toEqual({
       ok: false,
-      error: 'invalidCredentials',
+      error: 'accountNotFound',
     });
+    expect(mockUserDirectoryCalledWith()).toBe('nobody@everest.engineering');
+    expect(mockFirebaseSignIn).not.toHaveBeenCalled();
   });
 
-  it('asks a user for a password before contacting Firebase when it is blank', async () => {
+  it('falls back to Firebase sign-in when the pre-check is inconclusive', async () => {
+    mockUserDirectory(null);
+    mockFirebaseSignIn.mockRejectedValueOnce(authError('auth/user-not-found'));
+
+    const pending = signIn('chaitanya@everest.engineering', 'some-pass');
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: false,
+      error: 'unexpectedError',
+    });
+    expect(mockFirebaseSignIn).toHaveBeenCalled();
+  });
+
+  it('asks a user for a password before contacting anything else when it is blank', async () => {
     const pending = signIn('Chaitanya@EVEREST.engineering', '');
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
@@ -184,6 +248,7 @@ describe('signIn', () => {
       ok: false,
       error: 'passwordRequired',
     });
+    expect(mockFetch).not.toHaveBeenCalled();
     expect(mockFirebaseSignIn).not.toHaveBeenCalled();
   });
 

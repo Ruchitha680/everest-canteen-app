@@ -27,8 +27,12 @@
       "emailRequired": "Email address is required.",
       "passwordRequired": "Password is required.",
       "emailInvalid": "Please enter a valid email address.",
-      "invalidCredentials": "Incorrect password.",
-      "organizationOnly": "Incorrect email. Only organizational email addresses are accepted."
+      "invalidCredentials": "Invalid password.",
+      "organizationOnly": "Incorrect email. Only organizational email addresses are accepted.",
+      "accountNotFound": "No account found. Please register to continue.",
+      "tooManyRequests": "Too many attempts. Please try again later.",
+      "userDisabled": "This account has been disabled. Contact support.",
+      "unexpectedError": "Something went wrong. Please try again."
     },
     "registration": {
       "back": "Back",

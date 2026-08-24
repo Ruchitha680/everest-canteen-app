@@ -15,7 +15,7 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
 import { signIn } from '../../services/authService';
 import type { SignInResult } from '../../types';
-import { LoginScreen } from './LoginScreen';
+import { ACCOUNT_NOT_FOUND_TOAST_MS, LoginScreen } from './LoginScreen';
 
 jest.mock('expo-router', () => ({
   router: {
@@ -31,6 +31,8 @@ jest.mock('expo-status-bar', () => ({
 jest.mock('../../services/authService', () => ({
   SIGN_IN_LATENCY_MS: 500,
   signIn: jest.fn(),
+  validateEmail: (value: string) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()),
 }));
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -196,6 +198,9 @@ describe('LoginScreen validation UX', () => {
     ['ramesh@gmail.com', '', 'passwordRequired'],
     ['ramesh@gmail.com', 'wrong-pass', 'invalidCredentials'],
     ['someone@gmail.com', 'secret-123', 'organizationOnly'],
+    ['chaitanya@everest.engineering', 'secret-123', 'tooManyRequests'],
+    ['chaitanya@everest.engineering', 'secret-123', 'userDisabled'],
+    ['chaitanya@everest.engineering', 'secret-123', 'unexpectedError'],
   ] as const)(
     'blocks submission for email=%j password=%j and shows the exact message',
     async (email, password, errorKey) => {
@@ -222,8 +227,12 @@ describe('LoginScreen validation UX', () => {
       const emailTexts = fieldTexts(strings.auth.emailLabel);
       const passwordTexts = fieldTexts(strings.auth.passwordLabel);
 
-      const passwordFieldError =
-        errorKey === 'invalidCredentials' || errorKey === 'passwordRequired';
+      const passwordFieldError = [
+        'invalidCredentials',
+        'passwordRequired',
+        'tooManyRequests',
+        'unexpectedError',
+      ].includes(errorKey);
 
       if (passwordFieldError) {
         expect(passwordTexts).toContain(message);
@@ -236,6 +245,109 @@ describe('LoginScreen validation UX', () => {
     },
   );
 
+  it('shows both required messages when email and password are empty', async () => {
+    mockSignIn.mockClear();
+    const tree = await renderLoginScreen();
+    const submit = tree.root.findByProps({ testID: 'login-submit' });
+
+    await act(async () => {
+      submit.props.onPress();
+    });
+
+    const fieldTexts = (label: string) =>
+      tree.root
+        .findByProps({ children: label })
+        .parent!.findAllByType(Text)
+        .map((node) => node.props.children);
+    expect(fieldTexts(strings.auth.emailLabel)).toContain(
+      strings.auth.errors.emailRequired,
+    );
+    expect(fieldTexts(strings.auth.passwordLabel)).toContain(
+      strings.auth.errors.passwordRequired,
+    );
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('shows the format error together with the password error for a malformed empty-password attempt', async () => {
+    mockSignIn.mockClear();
+    const tree = await renderLoginScreen();
+    const [emailInput] = textInputs(tree.root);
+    const submit = tree.root.findByProps({ testID: 'login-submit' });
+
+    await act(async () => {
+      emailInput!.props.onChangeText('abc@');
+    });
+    await act(async () => {
+      submit.props.onPress();
+    });
+
+    const rendered = tree.root
+      .findAllByType(Text)
+      .map((node) => node.props.children);
+    expect(rendered).toContain(strings.auth.errors.emailInvalid);
+    expect(rendered).toContain(strings.auth.errors.passwordRequired);
+  });
+
+  it('clears a field error as soon as the user types in that field again', async () => {
+    mockSignIn.mockResolvedValue({ ok: false, error: 'passwordRequired' });
+    const tree = await renderLoginScreen();
+    const [emailInput, passwordInput] = textInputs(tree.root);
+    const submit = tree.root.findByProps({ testID: 'login-submit' });
+
+    await act(async () => {
+      emailInput!.props.onChangeText('chaitanya@everest.engineering');
+      passwordInput!.props.onChangeText('');
+      submit.props.onPress();
+    });
+    expect(
+      tree.root.findByProps({
+        children: strings.auth.errors.passwordRequired,
+      }),
+    ).toBeDefined();
+
+    await act(async () => {
+      passwordInput!.props.onChangeText('n');
+    });
+
+    expect(
+      tree.root.findAllByProps({
+        children: strings.auth.errors.passwordRequired,
+      }),
+    ).toHaveLength(0);
+  });
+
+  it('keeps errors on the other field while typing clears only the edited one', async () => {
+    mockSignIn.mockResolvedValue({
+      ok: false,
+      error: 'organizationOnly',
+    });
+    const tree = await renderLoginScreen();
+    const [emailInput, passwordInput] = textInputs(tree.root);
+    const submit = tree.root.findByProps({ testID: 'login-submit' });
+
+    await act(async () => {
+      emailInput!.props.onChangeText('someone@gmail.com');
+      passwordInput!.props.onChangeText('secret-123');
+    });
+    await act(async () => {
+      submit.props.onPress();
+    });
+    expect(
+      tree.root.findByProps({
+        children: strings.auth.errors.organizationOnly,
+      }),
+    ).toBeDefined();
+
+    await act(async () => {
+      passwordInput!.props.onChangeText('secret-1234');
+    });
+    expect(
+      tree.root.findByProps({
+        children: strings.auth.errors.organizationOnly,
+      }),
+    ).toBeDefined();
+  });
+
   it('lets a corrected resubmission navigate to the menu', async () => {
     mockSignIn
       .mockResolvedValueOnce({ ok: false, error: 'invalidCredentials' })
@@ -244,6 +356,10 @@ describe('LoginScreen validation UX', () => {
     const [emailInput, passwordInput] = textInputs(tree.root);
     const submit = tree.root.findByProps({ testID: 'login-submit' });
 
+    await act(async () => {
+      emailInput!.props.onChangeText('ramesh@gmail.com');
+      passwordInput!.props.onChangeText('wrong-pass');
+    });
     await act(async () => {
       submit.props.onPress();
     });
@@ -270,6 +386,86 @@ describe('LoginScreen validation UX', () => {
       .findAllByType(Text)
       .map((node) => node.props.children);
     expect(rendered).not.toContain(strings.auth.errors.invalidCredentials);
+  });
+});
+
+describe('LoginScreen account-not-found toast', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockReplace.mockClear();
+    mockSignIn.mockReset();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  async function submitUnknownEmail() {
+    mockSignIn.mockResolvedValue({ ok: false, error: 'accountNotFound' });
+    const tree = await renderLoginScreen();
+    const [emailInput, passwordInput] = textInputs(tree.root);
+    await act(async () => {
+      emailInput!.props.onChangeText('nobody123@everest.engineering');
+      passwordInput!.props.onChangeText('whatever-non-empty');
+    });
+    await act(async () => {
+      tree.root.findByProps({ testID: 'login-submit' }).props.onPress();
+    });
+    return tree;
+  }
+
+  it('shows the message as a toast below the register row instead of a field error', async () => {
+    const tree = await submitUnknownEmail();
+    const message = strings.auth.errors.accountNotFound;
+
+    const toast = tree.root.findByProps({ testID: 'login-toast' });
+    expect(toast.props.accessibilityRole).toBe('alert');
+
+    const toastTexts = toast
+      .findAllByType(Text)
+      .map((node) => node.props.children);
+    expect(toastTexts).toContain(message);
+
+    const renderedTexts = tree.root
+      .findAllByType(Text)
+      .map((node) => node.props.children);
+    expect(renderedTexts.indexOf(strings.auth.registerAction)).toBeLessThan(
+      renderedTexts.indexOf(message),
+    );
+
+    const emailFieldTexts = tree.root
+      .findByProps({ children: strings.auth.emailLabel })
+      .parent!.findAllByType(Text)
+      .map((node) => node.props.children);
+    expect(emailFieldTexts).not.toContain(message);
+
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('hides the toast automatically after 4 seconds', async () => {
+    const tree = await submitUnknownEmail();
+
+    await act(async () => {
+      jest.advanceTimersByTime(ACCOUNT_NOT_FOUND_TOAST_MS - 1);
+    });
+    expect(tree.root.findByProps({ testID: 'login-toast' })).toBeDefined();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(tree.root.findAllByProps({ testID: 'login-toast' })).toHaveLength(0);
+  });
+
+  it('dismisses the toast as soon as the user types again', async () => {
+    const tree = await submitUnknownEmail();
+    expect(tree.root.findByProps({ testID: 'login-toast' })).toBeDefined();
+
+    const [emailInput] = textInputs(tree.root);
+    await act(async () => {
+      emailInput!.props.onChangeText('n');
+    });
+
+    expect(tree.root.findAllByProps({ testID: 'login-toast' })).toHaveLength(0);
   });
 });
 
