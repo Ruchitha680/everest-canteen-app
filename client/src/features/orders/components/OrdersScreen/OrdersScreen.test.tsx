@@ -817,6 +817,10 @@ describe('OrdersScreen live status sync (009 US3)', () => {
         children: strings.orders.deliveredEmpty,
       }),
     ).toThrow();
+    expect(
+      tree.root.findByProps({ testID: 'orders-delivered-heading' }).props
+        .children,
+    ).toBe(strings.orders.delivered);
 
     const doneIds = [
       ...new Set(
