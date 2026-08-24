@@ -16,10 +16,13 @@ import {
 } from '../controllers/cartController';
 import { paymentsController } from '../controllers/paymentsController';
 import {
+  kitchenListController,
+  orderStatusUpdateController,
   ordersCreateController,
   ordersListController,
 } from '../controllers/ordersController';
 import { requireAuth } from '../middleware/requireAuth';
+import { requireChef } from '../middleware/requireChef';
 import {
   createMenuItemHandler,
   deleteMenuItemHandler,
@@ -49,6 +52,18 @@ export function createRouter(): Router {
   router.post('/api/v1/payments/order', requireAuth, paymentsController);
   router.post('/api/v1/orders', requireAuth, ordersCreateController);
   router.get('/api/v1/orders', requireAuth, ordersListController);
+  router.get(
+    '/api/v1/kitchen/orders',
+    requireAuth,
+    requireChef,
+    kitchenListController,
+  );
+  router.patch(
+    '/api/v1/orders/:orderId/status',
+    requireAuth,
+    requireChef,
+    orderStatusUpdateController,
+  );
 
   router.get('/api/v1/menu/items', listMenuHandler);
   router.post('/api/v1/menu/items', createMenuItemHandler);
