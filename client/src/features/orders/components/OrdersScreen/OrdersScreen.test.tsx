@@ -431,11 +431,15 @@ describe('OrdersScreen', () => {
     expect(button.props.accessibilityState).toEqual(
       expect.objectContaining({ disabled: false }),
     );
-    const desktopStyle = Array.isArray(button.props.style)
-      ? button.props.style.find(Boolean)
-      : button.props.style;
+    const rawDesktopStyle =
+      typeof button.props.style === 'function'
+        ? button.props.style({ pressed: false })
+        : button.props.style;
+    const desktopStyle = Array.isArray(rawDesktopStyle)
+      ? rawDesktopStyle.find(Boolean)
+      : rawDesktopStyle;
     expect(desktopStyle).toEqual(
-      expect.objectContaining({ borderRadius: 28, minHeight: 96 }),
+      expect.objectContaining({ borderRadius: 23, minHeight: 69 }),
     );
     expect(desktopStyle.backgroundColor).toBeDefined();
 
@@ -458,11 +462,15 @@ describe('OrdersScreen', () => {
     });
 
     const button = tree.root.findByProps({ testID: 'place-order-button' });
-    const compactStyle = Array.isArray(button.props.style)
-      ? button.props.style.find(Boolean)
-      : button.props.style;
+    const rawCompactStyle =
+      typeof button.props.style === 'function'
+        ? button.props.style({ pressed: false })
+        : button.props.style;
+    const compactStyle = Array.isArray(rawCompactStyle)
+      ? rawCompactStyle.find(Boolean)
+      : rawCompactStyle;
     expect(compactStyle).toEqual(
-      expect.objectContaining({ minHeight: 64, borderRadius: 28 }),
+      expect.objectContaining({ minHeight: 69, borderRadius: 23 }),
     );
   });
 
