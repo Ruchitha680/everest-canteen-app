@@ -136,17 +136,32 @@ describe('completeAccount', () => {
   });
 
   it('skips password linking on retry when the account already has a password', async () => {
-    authenticatedUser(true);
+    authenticatedUser();
+    mockLinkWithCredential.mockRejectedValue(
+      firebaseError('auth/provider-already-linked'),
+    );
 
     await completeAccount(validPayload);
 
-    expect(mockLinkWithCredential).not.toHaveBeenCalled();
+    expect(mockLinkWithCredential).toHaveBeenCalledTimes(1);
+    expect(mockSaveUserProfile).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('tolerates credential-already-in-use from a prior partial completion', async () => {
+    authenticatedUser();
+    mockLinkWithCredential.mockRejectedValue(
+      firebaseError('auth/credential-already-in-use'),
+    );
+
+    await completeAccount(validPayload);
+
     expect(mockSaveUserProfile).toHaveBeenCalledTimes(1);
     expect(mockSignOut).toHaveBeenCalledTimes(1);
   });
 
   it('prefers a fresh link sign-in over a stale matching session', async () => {
-    authenticatedUser(true);
+    authenticatedUser();
     const linkUrl =
       'http://localhost:8082/screen/verify?mode=signIn&oobCode=fresh';
     mockConsumePendingAuthLink.mockReturnValue(linkUrl);
@@ -214,24 +229,6 @@ describe('completeAccount', () => {
     );
     expect(mockSaveUserProfile).not.toHaveBeenCalled();
     expect(mockSignOut).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['auth/provider-already-linked'],
-    ['auth/credential-already-in-use'],
-  ])('maps %s to the already-has-a-password message', async (code) => {
-    authenticatedUser();
-    mockLinkWithCredential.mockRejectedValue(firebaseError(code));
-
-    const error = await completeAccount(validPayload).catch(
-      (caught: unknown) => caught,
-    );
-
-    expect(error).toBeInstanceOf(ProfileCompletionError);
-    expect((error as ProfileCompletionError).message).toBe(
-      registration.passwordAlreadySet,
-    );
-    expect(mockSaveUserProfile).not.toHaveBeenCalled();
   });
 
   it('asks the user to retry saving when the profile write fails, keeping them signed in', async () => {

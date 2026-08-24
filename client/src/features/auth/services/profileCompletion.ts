@@ -45,10 +45,15 @@ function firebaseErrorCode(error: unknown): string {
   return '';
 }
 
-function hasPasswordProvider(user: {
-  providerData: ReadonlyArray<{ providerId?: string } | null>;
-}): boolean {
-  return user.providerData.some((entry) => entry?.providerId === 'password');
+// Email-link accounts register under the password provider WITHOUT a
+// password, so providerData cannot tell whether linking is needed. Always
+// attempt the link; "already linked" outcomes are tolerated so retries after
+// a failed profile save simply proceed to the save step.
+function isAlreadyLinkedError(code: string): boolean {
+  return (
+    code === 'auth/provider-already-linked' ||
+    code === 'auth/credential-already-in-use'
+  );
 }
 
 export async function completeAccount(
@@ -82,18 +87,14 @@ export async function completeAccount(
     );
   }
 
-  // Attach the password to the email-link account. Retries after a failed
-  // profile save skip linking: the password is already attached and a second
-  // link attempt would fail as credential-already-in-use.
-  if (!hasPasswordProvider(currentUser)) {
-    const credential = EmailAuthProvider.credential(email, payload.password);
-    try {
-      await linkWithCredential(currentUser, credential);
-    } catch (error) {
-      throw new ProfileCompletionError(
-        'link',
-        messageForAuthErrorCode(firebaseErrorCode(error)),
-      );
+  // Attach the password to the email-link account.
+  const credential = EmailAuthProvider.credential(email, payload.password);
+  try {
+    await linkWithCredential(currentUser, credential);
+  } catch (error) {
+    const code = firebaseErrorCode(error);
+    if (!isAlreadyLinkedError(code)) {
+      throw new ProfileCompletionError('link', messageForAuthErrorCode(code));
     }
   }
 
