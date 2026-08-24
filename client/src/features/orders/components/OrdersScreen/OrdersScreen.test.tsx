@@ -583,12 +583,9 @@ describe('OrdersScreen', () => {
       tree.root.findByProps({ testID: 'order-card-ORD-2633' }),
     ).toBeDefined();
 
-    expect(
-      tree.root.findByProps({
-        testID: 'orders-payment-message',
-        children: strings.payments.paymentSuccess,
-      }),
-    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-payment-message' }),
+    ).toThrow();
 
     expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
   });
@@ -625,16 +622,13 @@ describe('OrdersScreen', () => {
       await flushMicrotasks();
     });
 
-    expect(
-      tree.root.findByProps({
-        testID: 'orders-payment-message',
-        children: strings.payments.signInRequired,
-      }),
-    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-payment-message' }),
+    ).toThrow();
     expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it('keeps the cart intact and shows a cancellation note when the sheet is dismissed', async () => {
+  it('keeps the cart intact without a notice when the sheet is dismissed', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -653,12 +647,9 @@ describe('OrdersScreen', () => {
       await flushMicrotasks();
     });
 
-    expect(
-      tree.root.findByProps({
-        testID: 'orders-payment-message',
-        children: strings.payments.paymentCancelled,
-      }),
-    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-payment-message' }),
+    ).toThrow();
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
 
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
@@ -667,7 +658,7 @@ describe('OrdersScreen', () => {
     expect(button.props.accessibilityState.disabled).toBe(false);
   });
 
-  it('shows a failure note when the provider reports a failed payment', async () => {
+  it('stays silent and keeps the cart when the provider reports a failed payment', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -689,12 +680,9 @@ describe('OrdersScreen', () => {
       await flushMicrotasks();
     });
 
-    expect(
-      tree.root.findByProps({
-        testID: 'orders-payment-message',
-        children: `${strings.payments.orderNotConfirmed} gateway timeout`,
-      }),
-    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-payment-message' }),
+    ).toThrow();
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
 
     act(() => {
@@ -731,12 +719,9 @@ describe('OrdersScreen', () => {
       await flushMicrotasks();
     });
 
-    expect(
-      tree.root.findByProps({
-        testID: 'orders-payment-message',
-        children: strings.payments.orderNotConfirmed,
-      }),
-    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-payment-message' }),
+    ).toThrow();
 
     act(() => {
       tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
