@@ -3,7 +3,7 @@
 Guidance for AI coding agents working in this repository.
 
 <!-- SPECKIT START -->
-- Active feature plan: specs/009-password-reset-flow/plan.md
+- Active feature plan: specs/009-realtime-order-sync/plan.md
 <!-- SPECKIT END -->
 
 ## Project Conventions
