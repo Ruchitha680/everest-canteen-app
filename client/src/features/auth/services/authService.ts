@@ -106,9 +106,19 @@ export async function signIn(
     if (password.trim().length === 0) {
       return { ok: false, error: 'passwordRequired' };
     }
-    return matchesChefCredentials(trimmedEmail, password)
-      ? { ok: true, role: 'chef' as Role }
-      : { ok: false, error: 'invalidCredentials' };
+    if (!matchesChefCredentials(trimmedEmail, password)) {
+      return { ok: false, error: 'invalidCredentials' };
+    }
+    try {
+      await signInWithEmailAndPassword(
+        getFirebaseAuth(),
+        normalizedEmail,
+        password.trim(),
+      );
+      return { ok: true, role: 'chef' as Role };
+    } catch {
+      return { ok: false, error: 'invalidCredentials' };
+    }
   }
 
   if (isUserEmail(trimmedEmail)) {
