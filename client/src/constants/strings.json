@@ -21,6 +21,8 @@
     "signingIn": "Signing in…",
     "registerPrompt": "Don't have an account?",
     "registerAction": "Please Register",
+    "forgotPrompt": "Forgot your password?",
+    "forgotAction": "Reset it here",
     "errors": {
       "emailRequired": "Email address is required.",
       "passwordRequired": "Password is required.",
@@ -62,6 +64,22 @@
       "verificationCheckFailed": "We couldn't confirm your verification just now. Please recheck your status.",
       "verifiedEmailUnavailable": "We couldn't confirm your verified email. Please verify your email again.",
       "recheckStatus": "Recheck status"
+    },
+    "passwordReset": {
+      "backToSignIn": "Back to sign in",
+      "forgotTitle": "Forgot password",
+      "forgotSubtitle": "Enter your registered Everest Engineering email and we'll send you a reset link.",
+      "emailLabel": "Email address",
+      "emailPlaceholder": "Enter email",
+      "sendRequest": "Send reset link",
+      "sendingRequest": "Sending…",
+      "emailRequired": "Email address is required",
+      "emailInvalid": "Enter a valid email address",
+      "everestOnly": "Only Everest Engineering emails are accepted",
+      "noAccount": "No account exists for this email",
+      "requestFailed": "We couldn't send the reset email right now. Please try again.",
+      "sentTitle": "Check your inbox",
+      "sentBody": "We sent a password reset link to your email. Please check your inbox and spam folder."
     }
   },
   "menu": {
