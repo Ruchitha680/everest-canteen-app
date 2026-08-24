@@ -25,6 +25,13 @@ jest.mock('expo-router', () => ({
   },
 }));
 
+jest.mock('../../../cart/services/cartApi', () => ({
+  addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+  setItemQuantity: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+}));
+
 const mockPush = router.push as jest.Mock;
 
 async function renderScreen(role: 'chef' | 'user', isCompact = false) {

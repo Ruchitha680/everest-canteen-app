@@ -63,6 +63,15 @@ export const palette = {
   placeholderDark: '#8C8C8C',
   actionInkDark: '#1F1602',
   dangerSoftDark: '#F2B8B5',
+
+  ordersPageBgLight: '#F8F8F7',
+  ordersBorderWarmLight: '#E9E3DC',
+  ordersBorderSoftLight: '#EDE8E1',
+  ordersPillCreamLight: '#FFF1DC',
+  ordersTotalCreamLight: '#FFF2DE',
+  ordersOrangeDeepLight: '#F2A300',
+  ordersOrangeValueLight: '#E99D00',
+  ordersTrackBgLight: '#FAFAFA',
 } as const;
 
 export const lightColors = {
@@ -121,6 +130,15 @@ export const lightColors = {
   onPrimary: palette.actionInkOnYellow,
   disabledSurface: palette.disabledOnYellow,
   danger: palette.errorText,
+
+  pageBg: palette.ordersPageBgLight,
+  cardBorderWarm: palette.ordersBorderWarmLight,
+  borderSoft: palette.ordersBorderSoftLight,
+  pillCream: palette.ordersPillCreamLight,
+  totalCream: palette.ordersTotalCreamLight,
+  orangeDeep: palette.ordersOrangeDeepLight,
+  orangeValue: palette.ordersOrangeValueLight,
+  trackBg: palette.ordersTrackBgLight,
 } as const;
 
 export const darkColors = {
@@ -180,6 +198,15 @@ export const darkColors = {
   onPrimary: palette.actionInkDark,
   disabledSurface: palette.darkBorder,
   danger: palette.dangerSoftDark,
+
+  pageBg: palette.darkSurface,
+  cardBorderWarm: palette.darkBorder,
+  borderSoft: palette.darkBorder,
+  pillCream: palette.darkAccentSoft,
+  totalCream: palette.darkAccentSoft,
+  orangeDeep: palette.brandYellow,
+  orangeValue: palette.focusTintDark,
+  trackBg: palette.darkCard,
 } as const;
 
 export type ColorToken = keyof typeof lightColors;

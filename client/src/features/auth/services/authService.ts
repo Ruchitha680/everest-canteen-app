@@ -1,3 +1,6 @@
+import { signInWithEmailAndPassword } from 'firebase/auth';
+
+import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import type { Role, SignInResult } from '../types';
 
 export const SIGN_IN_LATENCY_MS = 500;
@@ -48,8 +51,9 @@ export async function signIn(
   password: string,
 ): Promise<SignInResult> {
   const trimmedEmail = email.trim();
+  const normalizedEmail = trimmedEmail.toLowerCase();
 
-  if (trimmedEmail.length === 0) {
+  if (normalizedEmail.length === 0) {
     return { ok: false, error: 'emailRequired' };
   }
   if (!validateEmail(trimmedEmail)) {
@@ -58,20 +62,29 @@ export async function signIn(
 
   await delay(SIGN_IN_LATENCY_MS);
 
-  // TEMPORARY STUB (product decision): every organizational email is a User
-  // and ANY password is accepted — including an empty one. Replace with real
-  // authentication when the backend lands.
-  if (isUserEmail(trimmedEmail)) {
-    return { ok: true, role: 'user' as Role };
-  }
-
-  if (trimmedEmail.toLowerCase() === chefEmail()) {
+  if (normalizedEmail === chefEmail()) {
     if (password.trim().length === 0) {
       return { ok: false, error: 'passwordRequired' };
     }
     return matchesChefCredentials(trimmedEmail, password)
       ? { ok: true, role: 'chef' as Role }
       : { ok: false, error: 'invalidCredentials' };
+  }
+
+  if (isUserEmail(trimmedEmail)) {
+    if (password.trim().length === 0) {
+      return { ok: false, error: 'passwordRequired' };
+    }
+    try {
+      await signInWithEmailAndPassword(
+        getFirebaseAuth(),
+        normalizedEmail,
+        password.trim(),
+      );
+      return { ok: true, role: 'user' as Role };
+    } catch {
+      return { ok: false, error: 'invalidCredentials' };
+    }
   }
 
   return { ok: false, error: 'organizationOnly' };

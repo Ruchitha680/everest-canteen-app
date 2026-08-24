@@ -1,89 +1,105 @@
-import { ApiError, apiGet, apiPost, getApiBaseUrl } from './apiClient';
+import { ApiError, apiGet, apiPost } from './apiClient';
 
-function jsonResponse(status: number, body: unknown) {
+const ORIGINAL_FETCH = global.fetch;
+const ORIGINAL_ENV = process.env.EXPO_PUBLIC_API_BASE_URL;
+
+function mockFetchOnce(implementation: () => Promise<Response>): jest.Mock {
+  const fetchMock = jest.fn().mockImplementation(implementation);
+  global.fetch = fetchMock as unknown as typeof fetch;
+  return fetchMock;
+}
+
+function jsonResponse(status: number, body: unknown): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
     json: async () => body,
-  };
+  } as unknown as Response;
 }
 
-describe('apiClient', () => {
-  const originalBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
-  const fetchMock = jest.fn();
+beforeEach(() => {
+  process.env.EXPO_PUBLIC_API_BASE_URL = 'http://test-api';
+});
 
-  beforeEach(() => {
-    fetchMock.mockReset();
-    process.env.EXPO_PUBLIC_API_BASE_URL = 'http://localhost:5000';
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
-  });
+afterEach(() => {
+  global.fetch = ORIGINAL_FETCH;
+  if (ORIGINAL_ENV === undefined) {
+    delete process.env.EXPO_PUBLIC_API_BASE_URL;
+  } else {
+    process.env.EXPO_PUBLIC_API_BASE_URL = ORIGINAL_ENV;
+  }
+});
 
-  afterAll(() => {
-    process.env.EXPO_PUBLIC_API_BASE_URL = originalBaseUrl;
-  });
+describe('apiClient auth support (008-razorpay-place-order)', () => {
+  it('sends no Authorization header when no token is given', async () => {
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, { ok: 1 }));
 
-  it('posts JSON payloads to the configured base URL and parses the response', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(200, { user: { id: 'u1' } }));
+    await apiGet('/api/v1/orders');
 
-    const result = await apiPost<{ user: { id: string } }>(
-      '/api/users/register',
-      { username: 'Aayush' },
-    );
-
-    expect(result).toEqual({ user: { id: 'u1' } });
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:5000/api/users/register',
-      expect.objectContaining({
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: 'Aayush' }),
-      }),
-    );
-  });
-
-  it('performs GET requests and parses the response', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(200, { status: 'ok' }));
-
-    const result = await apiGet<{ status: string }>('/api/status');
-
-    expect(result).toEqual({ status: 'ok' });
-    expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:5000/api/status',
+      'http://test-api/api/v1/orders',
       expect.objectContaining({ method: 'GET' }),
     );
+    const headers = fetchMock.mock.calls[0][1].headers;
+    expect(headers?.Authorization).toBeUndefined();
   });
 
-  it('maps error envelopes to a typed ApiError carrying status and code', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse(409, {
-        error: {
-          code: 'CONFLICT',
-          message: 'An account with this email already exists',
-        },
+  it('attaches the Bearer token for authenticated GET requests', async () => {
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, []));
+
+    await apiGet('/api/v1/orders', { authToken: 'token-1' });
+
+    const headers = fetchMock.mock.calls[0][1].headers;
+    expect(headers.Authorization).toBe('Bearer token-1');
+  });
+
+  it('attaches the Bearer token alongside JSON content type on POST', async () => {
+    const fetchMock = mockFetchOnce(async () =>
+      jsonResponse(200, { razorpayOrderId: 'order_1' }),
+    );
+
+    await apiPost(
+      '/api/v1/payments/order',
+      { items: [{ itemId: 'a', quantity: 1 }] },
+      { authToken: 'token-2' },
+    );
+
+    const headers = fetchMock.mock.calls[0][1].headers;
+    expect(headers['Content-Type']).toBe('application/json');
+    expect(headers.Authorization).toBe('Bearer token-2');
+    expect(fetchMock.mock.calls[0][1].body).toBe(
+      JSON.stringify({ items: [{ itemId: 'a', quantity: 1 }] }),
+    );
+  });
+
+  it('maps error envelopes to ApiError with server code and message', async () => {
+    mockFetchOnce(async () =>
+      jsonResponse(400, {
+        error: { code: 'VALIDATION', message: 'Invalid payment signature' },
       }),
     );
 
-    const promise = apiPost('/api/users/register', {});
+    await expect(
+      apiPost('/api/v1/orders', {}, { authToken: 't' }),
+    ).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 400,
+      code: 'VALIDATION',
+      message: 'Invalid payment signature',
+    });
+  });
+
+  it('maps transport failures to a NETWORK ApiError', async () => {
+    mockFetchOnce(async () => {
+      throw new Error('offline');
+    });
+
+    const promise = apiGet('/api/v1/orders', { authToken: 't' });
 
     await expect(promise).rejects.toBeInstanceOf(ApiError);
-    await expect(promise).rejects.toMatchObject({
-      status: 409,
-      code: 'CONFLICT',
-      message: 'An account with this email already exists',
-    });
-  });
-
-  it('wraps network failures in an ApiError', async () => {
-    fetchMock.mockRejectedValue(new TypeError('Network request failed'));
-
-    await expect(apiGet('/api/status')).rejects.toMatchObject({
+    await expect(promise.catch((e: ApiError) => e)).resolves.toMatchObject({
       code: 'NETWORK',
+      status: 0,
     });
-  });
-
-  it('reads the base URL from the environment at call time', () => {
-    process.env.EXPO_PUBLIC_API_BASE_URL = 'http://example.com';
-
-    expect(getApiBaseUrl()).toBe('http://example.com');
   });
 });

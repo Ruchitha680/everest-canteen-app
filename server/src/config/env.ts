@@ -69,3 +69,27 @@ export function loadEnv(
     corsOrigins: parseCorsOrigins(env.CORS_ORIGIN),
   };
 }
+
+function requireRazorpayVar(
+  rawValue: string | undefined,
+  variableName: string,
+): string {
+  const value = rawValue?.trim();
+  if (!value) {
+    throw new Error(
+      `Missing required environment variable ${variableName}. Inject it via Infisical.`,
+    );
+  }
+  return value;
+}
+
+export function getRazorpayKeyId(): string {
+  return requireRazorpayVar(process.env.RAZORPAY_KEY_ID, 'RAZORPAY_KEY_ID');
+}
+
+export function getRazorpayKeySecret(): string {
+  return requireRazorpayVar(
+    process.env.RAZORPAY_KEY_SECRET,
+    'RAZORPAY_KEY_SECRET',
+  );
+}

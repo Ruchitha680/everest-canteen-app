@@ -152,12 +152,27 @@
   "orders": {
     "title": "Cart",
     "ongoing": "On going",
+    "active": "Active",
     "delivered": "Delivered",
     "empty": "Your Cart is empty",
     "deliveredEmpty": "No delivered orders yet.",
+    "activeEmpty": "No active orders yet.",
+    "placedOrders": "Your orders",
     "totalLabel": "Total",
+    "orderTotal": "Total",
     "removeItem": "Remove from cart",
     "itemsCountOne": "{count} item",
-    "itemsCountOther": "{count} items"
+    "itemsCountOther": "{count} items",
+    "placeOrder": "Place Order",
+    "confirmed": "Confirmed"
+  },
+  "payments": {
+    "processing": "Placing order…",
+    "signInRequired": "Please sign in with your Everest email before placing an order.",
+    "paymentSuccess": "Payment successful. Order is confirmed.",
+    "orderNotConfirmed": "Payment unsuccessful. Order is not confirmed. Please order again.",
+    "paymentCancelled": "Payment cancelled. Your cart is safe.",
+    "paymentFailed": "Payment failed. Please try again.",
+    "checkoutFailed": "Payment couldn't be completed. Please try again."
   }
 }
