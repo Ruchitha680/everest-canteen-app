@@ -316,6 +316,30 @@ describe('KitchenScreen (009 chef queue)', () => {
     ).toThrow();
   });
 
+  it('keeps Confirmed orders out of the Delivered list even if the history call returns them', async () => {
+    mockFetchCompleted.mockResolvedValue({
+      orders: [{ ...ORDER_A, status: 'Done' }, ORDER_B],
+    });
+    const tree = await renderKitchen();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'kitchen-tab-delivered' })
+        .props.onPress();
+    });
+    await act(async () => {});
+
+    expect(
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-1111' }),
+    ).toThrow();
+  });
+
   it('shows the delivered empty state when nothing is completed', async () => {
     const tree = await renderKitchen();
     act(() => {
