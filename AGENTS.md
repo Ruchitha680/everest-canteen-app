@@ -3,7 +3,7 @@
 Guidance for AI coding agents working in this repository.
 
 <!-- SPECKIT START -->
-- Active feature plan: specs/006-email-link-auto-auth/plan.md
+- Active feature plan: specs/008-razorpay-place-order/plan.md
 <!-- SPECKIT END -->
 
 ## Project Conventions
