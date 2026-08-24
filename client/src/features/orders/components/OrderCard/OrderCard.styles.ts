@@ -5,7 +5,7 @@ export const createStyles = ({ colors, spacing, typography, fonts }: Theme) =>
     card: {
       backgroundColor: colors.card,
       borderRadius: 23,
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderColor: colors.cardBorderWarm,
       overflow: 'hidden',
       paddingTop: spacing.lg,
@@ -29,12 +29,15 @@ export const createStyles = ({ colors, spacing, typography, fonts }: Theme) =>
     },
     badgeRow: {
       flexDirection: 'row',
-      alignItems: 'center',
       gap: 8,
       backgroundColor: colors.pillCream,
-      borderRadius: 22,
-      paddingHorizontal: 16,
+      borderRadius: 24,
+      paddingHorizontal: 20,
       paddingVertical: 9,
+      minWidth: 172,
+      minHeight: 47,
+      alignItems: 'center',
+      justifyContent: 'center',
       alignSelf: 'flex-start',
     },
     badgeDot: {
