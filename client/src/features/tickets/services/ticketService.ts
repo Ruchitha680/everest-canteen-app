@@ -30,7 +30,11 @@ export function createTicket(draft: TicketDraft, id?: string): Ticket {
     title: draft.title.trim(),
     location: draft.location.trim(),
     category: draft.category,
+    description: draft.description?.trim() ?? '',
     time: 'Just now',
+    createdAt: null,
+    raisedByUid: '',
+    raisedByName: '',
     status: 'Open',
   };
 }
@@ -46,4 +50,22 @@ export function resolveTicket(tickets: Ticket[], ticketId: string): Ticket[] {
     return { ...ticket, status: 'Resolved' as const };
   });
   return changed ? next : tickets;
+}
+
+/**
+ * Pure merge of one server-confirmed ticket (from a mutation response or a
+ * realtime snapshot): replaces by id, prepends when unseen. Idempotent, so
+ * snapshot and mutation responses can arrive in any order.
+ */
+export function applyTicketUpdate(
+  tickets: Ticket[],
+  updated: Ticket,
+): Ticket[] {
+  const index = tickets.findIndex((ticket) => ticket.id === updated.id);
+  if (index === -1) {
+    return [updated, ...tickets];
+  }
+  const next = [...tickets];
+  next[index] = updated;
+  return next;
 }
