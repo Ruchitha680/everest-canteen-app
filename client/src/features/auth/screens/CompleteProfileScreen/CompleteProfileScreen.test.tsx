@@ -213,7 +213,6 @@ describe('CompleteProfileScreen', () => {
   });
 
   it('shows the loading state and navigates to Sign In after success', async () => {
-    jest.useFakeTimers();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -234,14 +233,7 @@ describe('CompleteProfileScreen', () => {
       await submission;
     });
 
-    expect(root.findByProps({ testID: 'registration-success' })).toBeTruthy();
-
-    await act(async () => {
-      jest.advanceTimersByTime(1200);
-    });
-
     expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in');
-    jest.useRealTimers();
   });
 
   it('shows inline messages under the offending fields and never completes when invalid', async () => {
@@ -299,13 +291,11 @@ describe('CompleteProfileScreen', () => {
 
   describe('verified-email session flow', () => {
     beforeEach(() => {
-      jest.useFakeTimers();
       clearVerifiedEmail();
     });
 
     afterEach(() => {
       clearVerifiedEmail();
-      jest.useRealTimers();
     });
 
     async function renderSessionScreen(
@@ -350,9 +340,6 @@ describe('CompleteProfileScreen', () => {
       });
 
       expect(complete).toHaveBeenCalledTimes(1);
-      await act(async () => {
-        jest.advanceTimersByTime(1200);
-      });
       expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in');
       await expect(
         sessionVerifiedEmailSource.getVerifiedEmail(),

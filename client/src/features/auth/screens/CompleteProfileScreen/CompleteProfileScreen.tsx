@@ -28,8 +28,6 @@ interface CompleteProfileScreenProps {
   complete?: CompleteAccount;
 }
 
-const SUCCESS_REDIRECT_DELAY_MS = 1200;
-
 export function CompleteProfileScreen({
   verifiedEmailSource = deferredVerifiedEmailSource,
   complete,
@@ -44,7 +42,6 @@ export function CompleteProfileScreen({
     null,
   );
   const [handoffMissing, setHandoffMissing] = useState(false);
-  const [submitSuccess, setSubmitSuccess] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -70,12 +67,7 @@ export function CompleteProfileScreen({
     onComplete: () => {
       clearVerifiedEmail();
       clearPendingRegistrationEmail();
-      setSubmitSuccess(true);
-      // Brief success beat before the redirect so the confirmation is
-      // actually readable; the user then signs in with their new password.
-      setTimeout(() => {
-        router.replace('/(auth)/sign-in');
-      }, SUCCESS_REDIRECT_DELAY_MS);
+      router.replace('/(auth)/sign-in');
     },
   });
 
@@ -158,13 +150,6 @@ export function CompleteProfileScreen({
               {handoffMissing
                 ? strings.auth.registration.verifiedEmailUnavailable
                 : form.errorMessage}
-            </Text>
-          </View>
-        ) : null}
-        {submitSuccess ? (
-          <View style={styles.successBanner} testID="registration-success">
-            <Text style={styles.successBannerText}>
-              {strings.auth.registration.accountCreatedSuccess}
             </Text>
           </View>
         ) : null}

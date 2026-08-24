@@ -81,22 +81,6 @@ export const createStyles = (
       color: colors.delete,
       textAlign: 'center',
     },
-    successBanner: {
-      backgroundColor: colors.lightGreen,
-      borderColor: colors.greenBorder,
-      borderWidth: 1,
-      borderRadius: radius.button,
-      paddingVertical: spacing.md,
-      paddingHorizontal: spacing.lg,
-      marginTop: spacing.sm,
-      marginBottom: spacing.lg,
-    },
-    successBannerText: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.sm,
-      color: colors.green,
-      textAlign: 'center',
-    },
     actions: {
       marginTop: spacing.sm,
     },
