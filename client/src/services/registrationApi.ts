@@ -4,6 +4,7 @@ import type {
   ResendVerificationResult,
 } from './serviceResults';
 import { readEnvString } from '../utils/env';
+import type { ResetEligibility } from '../features/auth/types';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:3000';
 
@@ -92,6 +93,37 @@ export async function checkRegistrationStatus(
       case 'unknown':
       case 'pending':
         return 'unverified';
+      default:
+        return 'error';
+    }
+  } catch {
+    return 'error';
+  }
+}
+
+// Password-reset eligibility needs the raw three-way answer so an
+// unregistered address can be told apart from a pending one (spec FR-008).
+// checkRegistrationStatus deliberately collapses those; keep it untouched.
+export async function fetchResetEligibility(
+  email: string,
+): Promise<ResetEligibility> {
+  const baseUrl = apiBaseUrl();
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/v1/auth/registration-status?email=${encodeURIComponent(email)}`,
+    );
+
+    if (!response.ok) {
+      return 'error';
+    }
+
+    const body = (await response.json()) as { status?: unknown };
+    switch (body.status) {
+      case 'registered':
+      case 'pending':
+      case 'unknown':
+        return body.status;
       default:
         return 'error';
     }
