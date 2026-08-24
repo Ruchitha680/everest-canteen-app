@@ -24,6 +24,7 @@ export type ApiErrorCode =
   | 'EMAIL_NOT_VERIFIED'
   | 'ALREADY_COMPLETED'
   | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
   | 'MENU_STORE_UNAVAILABLE';
 
 export interface ApiErrorResponse {
@@ -35,4 +36,5 @@ export interface ApiErrorResponse {
 
 export interface AuthenticatedRequest extends Request {
   uid?: string;
+  email?: string;
 }
