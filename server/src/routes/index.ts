@@ -4,7 +4,11 @@ import { registrationStatusHandler } from '../controllers/registrationStatusCont
 import { registrationSessionHandler } from '../controllers/registrationSessionController';
 import { resendVerificationHandler } from '../controllers/resendVerificationController';
 import { registerUserHandler } from '../controllers/usersController';
-import { saveUserProfileHandler } from '../controllers/userProfileController';
+import {
+  getUserProfileHandler,
+  patchUserProfileHandler,
+  saveUserProfileHandler,
+} from '../controllers/userProfileController';
 import {
   cartController,
   cartReplaceController,
@@ -35,7 +39,9 @@ export function createRouter(): Router {
   router.post('/api/v1/auth/registration-session', registrationSessionHandler);
   router.post('/api/v1/auth/resend-verification', resendVerificationHandler);
   router.post('/api/users/register', registerUserHandler);
+  router.get('/api/v1/users/profile', getUserProfileHandler);
   router.post('/api/v1/users/profile', saveUserProfileHandler);
+  router.patch('/api/v1/users/profile', patchUserProfileHandler);
   router.post('/api/v1/cart/items', requireAuth, cartController);
   router.put('/api/v1/cart', requireAuth, cartReplaceController);
   router.post('/api/v1/payments/order', requireAuth, paymentsController);
