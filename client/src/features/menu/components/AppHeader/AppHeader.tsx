@@ -1,8 +1,16 @@
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
+import {
+  peekCachedDisplayName,
+  subscribeProfileDisplay,
+} from '../../../profile/services/profileDisplayCache';
+import { useProfile } from '../../../profile/hooks/useProfile';
+import { deriveInitial } from '../../../profile/services/profileService';
 import type { MenuTab, ServiceStatus } from '../../types';
 import { StatusToggle } from '../StatusToggle/StatusToggle';
 import { createStyles } from './AppHeader.styles';
@@ -40,7 +48,21 @@ export function AppHeader({
 }: AppHeaderProps) {
   const theme = useTheme();
   const styles = createStyles(theme, { compact: isCompact ?? false });
+  const router = useRouter();
+  const { state } = useProfile(role);
   const isChef = role === 'chef';
+  // Header mirrors the Profile circle: first character of the signed-in
+  // name. The display cache makes edits made on the Profile screen reflect
+  // here instantly; the hook's own fetch covers a cold app start.
+  const [cachedName, setCachedName] = useState(peekCachedDisplayName());
+  useEffect(() => subscribeProfileDisplay(setCachedName), []);
+  const displayName =
+    cachedName ?? (state.status === 'ready' ? state.profile.displayName : null);
+  const avatarInitial = displayName
+    ? deriveInitial(displayName, role)
+    : isChef
+      ? 'C'
+      : 'U';
 
   return (
     <View style={styles.header} testID="app-header">
@@ -94,9 +116,15 @@ export function AppHeader({
             onToggle={onToggleStatus ?? (() => {})}
           />
         ) : null}
-        <View style={styles.avatar}>
-          <Text style={styles.avatarInitial}>{isChef ? 'C' : 'U'}</Text>
-        </View>
+        <Pressable
+          style={styles.avatar}
+          testID="header-profile-avatar"
+          accessibilityRole="button"
+          accessibilityLabel={strings.profile.avatarAccessibilityLabel}
+          onPress={() => router.push(`/profile?role=${role}`)}
+        >
+          <Text style={styles.avatarInitial}>{avatarInitial}</Text>
+        </Pressable>
       </View>
     </View>
   );
