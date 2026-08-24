@@ -8,7 +8,7 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
   { colors, dimensions, radius, spacing, typography, fonts }: Theme,
-  _isCompact = false,
+  isCompact = false,
 ) =>
   StyleSheet.create({
     screen: {
@@ -53,8 +53,8 @@ export const createStyles = (
     },
 
     heading: {
-      fontFamily: fonts.display,
-      fontSize: 31,
+      fontFamily: fonts.extrabold,
+      fontSize: isCompact ? typography.size.lg : typography.size.xl,
       color: colors.heading,
       marginBottom: spacing.lg,
     },
@@ -87,13 +87,13 @@ export const createStyles = (
       gap: 3,
     },
     name: {
-      fontFamily: typography.family.semibold,
-      fontSize: 19,
+      fontFamily: fonts.bold,
+      fontSize: typography.size.md + 2,
       color: colors.heading,
     },
     qty: {
       fontFamily: typography.family.regular,
-      fontSize: 16,
+      fontSize: typography.size.sm,
       color: colors.muted,
     },
     removeButton: {
@@ -104,8 +104,8 @@ export const createStyles = (
       borderRadius: radius.control,
     },
     price: {
-      fontFamily: typography.family.regular,
-      fontSize: 16,
+      fontFamily: fonts.bold,
+      fontSize: typography.size.md + 2,
       color: colors.muted,
     },
 
@@ -123,7 +123,6 @@ export const createStyles = (
     },
 
     activeOrders: {
-      gap: spacing.lg,
       paddingBottom: spacing.xl,
     },
 
@@ -137,13 +136,13 @@ export const createStyles = (
       gap: spacing.md,
     },
     totalLabel: {
-      fontFamily: fonts.medium,
-      fontSize: 18,
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.md,
       color: colors.textSecondary,
     },
     totalValue: {
-      fontFamily: fonts.display,
-      fontSize: 25,
+      fontFamily: fonts.bold,
+      fontSize: typography.size.md + 2,
       color: colors.orangeValue,
     },
 
