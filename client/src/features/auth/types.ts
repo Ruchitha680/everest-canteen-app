@@ -49,3 +49,13 @@ export class ProfileCompletionError extends Error {
     this.kind = kind;
   }
 }
+
+export type ForgotPasswordFailureKind = 'noAccount' | 'transient';
+
+export type ForgotPasswordState =
+  | { kind: 'idle' }
+  | { kind: 'sending' }
+  | { kind: 'sent' }
+  | { kind: 'failed'; reason: ForgotPasswordFailureKind };
+
+export type ResetEligibility = 'pending' | 'registered' | 'unknown' | 'error';
