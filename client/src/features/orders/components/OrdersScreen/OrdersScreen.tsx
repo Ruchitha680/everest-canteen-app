@@ -49,8 +49,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [statusTab, setStatusTab] = useState<StatusTab>('ongoing');
   const [placing, setPlacing] = useState(false);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
-  const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
-  const [paymentTone, setPaymentTone] = useState<'success' | 'error'>('error');
+
   const [ordersRefresh, setOrdersRefresh] = useState(0);
 
   /**
@@ -161,12 +160,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       return;
     }
     setPlacing(true);
-    setPaymentNotice(null);
-    setPaymentTone('error');
     try {
       const token = await session.getIdToken();
       if (!token) {
-        setPaymentNotice(strings.payments.signInRequired);
         return;
       }
       const checkoutSession = await createCheckoutSession(
@@ -175,27 +171,18 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       );
       const result = await openCheckout(checkoutSession);
       if (result.kind === 'cancelled') {
-        setPaymentNotice(strings.payments.paymentCancelled);
         return;
       }
       if (result.kind === 'failed') {
-        setPaymentNotice(
-          result.message
-            ? `${strings.payments.orderNotConfirmed} ${result.message}`
-            : strings.payments.orderNotConfirmed,
-        );
         return;
       }
       try {
         await confirmAndCreateOrder(result.confirmation, token);
       } catch {
-        setPaymentNotice(strings.payments.orderNotConfirmed);
         return;
       }
       cart.reset();
       setOrdersRefresh((count) => count + 1);
-      setPaymentTone('success');
-      setPaymentNotice(strings.payments.paymentSuccess);
     } finally {
       setPlacing(false);
     }
@@ -346,17 +333,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                 </View>
               </>
             )}
-            {paymentNotice ? (
-              <Text
-                style={[
-                  styles.paymentNotice,
-                  paymentTone === 'success' && styles.paymentNoticeSuccess,
-                ]}
-                testID="orders-payment-message"
-              >
-                {paymentNotice}
-              </Text>
-            ) : null}
             <Text style={[styles.heading, styles.sectionHeading]}>
               {strings.orders.placedOrders}
             </Text>
