@@ -298,6 +298,10 @@ describe('KitchenScreen (009 chef queue)', () => {
 
     expect(mockFetchCompleted).toHaveBeenCalledWith('tok-1');
     expect(
+      tree.root.findByProps({ testID: 'kitchen-delivered-heading' }).props
+        .children,
+    ).toBe(strings.orders.delivered);
+    expect(
       tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
     ).toBeDefined();
     const statusBadge = tree.root.findByProps({
