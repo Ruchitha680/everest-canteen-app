@@ -1,4 +1,5 @@
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
+import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
 interface ServiceAccountJson {
   project_id?: string;
@@ -41,4 +42,19 @@ export function ensureFirebaseAdminApp(): void {
     process.env.GCLOUD_PROJECT;
 
   initializeApp(projectId ? { projectId } : {});
+}
+
+/**
+ * Every canteen document lives in the project's named `canteen` Firestore
+ * database — never in `(default)`. The client hard-codes the same fallback
+ * (EXPO_PUBLIC_FIRESTORE_DATABASE_ID), so both sides always meet in one
+ * database.
+ */
+export const FIRESTORE_DATABASE_ID =
+  process.env.FIRESTORE_DATABASE_ID ?? 'canteen';
+
+/** Admin handle for the named `canteen` Firestore database. */
+export function getCanteenFirestore(): Firestore {
+  ensureFirebaseAdminApp();
+  return getFirestore(getApp(), FIRESTORE_DATABASE_ID);
 }

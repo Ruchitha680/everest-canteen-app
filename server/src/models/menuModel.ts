@@ -1,11 +1,11 @@
-import { getFirestore } from 'firebase-admin/firestore';
+import { getCanteenFirestore } from '../config/firebase';
 
 import type { MenuItemDocument } from '../types/cart';
 
 export async function getMenuItem(
   itemId: string,
 ): Promise<MenuItemDocument | null> {
-  const snapshot = await getFirestore().doc(`menuItems/${itemId}`).get();
+  const snapshot = await getCanteenFirestore().doc(`menuItems/${itemId}`).get();
 
   if (!snapshot.exists) {
     return null;

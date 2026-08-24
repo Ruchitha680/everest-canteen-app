@@ -1,4 +1,4 @@
-import { getFirestore } from 'firebase-admin/firestore';
+import { getCanteenFirestore } from '../config/firebase';
 
 import type { CartDocument, CartItemEntry } from '../types/cart';
 
@@ -6,7 +6,7 @@ export async function addItemAtomic(
   uid: string,
   entry: Omit<CartItemEntry, 'qty'>,
 ): Promise<CartDocument> {
-  const db = getFirestore();
+  const db = getCanteenFirestore();
 
   return db.runTransaction(async (tx) => {
     const ref = db.doc(`carts/${uid}`);

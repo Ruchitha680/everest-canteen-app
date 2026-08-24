@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
+import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
 function ensureApp() {
@@ -28,7 +28,11 @@ const items = JSON.parse(
 );
 
 ensureApp();
-const db = getFirestore();
+// Same named database the app reads/writes — never `(default)`.
+const db = getFirestore(
+  getApp(),
+  process.env.FIRESTORE_DATABASE_ID ?? 'canteen',
+);
 
 let written = 0;
 for (let i = 0; i < items.length; i += 400) {

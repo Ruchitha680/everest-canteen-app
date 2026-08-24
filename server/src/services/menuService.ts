@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { getFirestore } from 'firebase-admin/firestore';
-import { ensureFirebaseAdminApp } from '../config/firebase';
+import {
+  ensureFirebaseAdminApp,
+  getCanteenFirestore,
+} from '../config/firebase';
 import {
   resolveStoreMode,
   resetInMemoryWarningsForTests,
@@ -190,7 +192,7 @@ export async function withFirestore<T>(
 
 async function firestoreList(): Promise<MenuRecord[]> {
   return withFirestore(async () => {
-    const snapshot = await getFirestore()
+    const snapshot = await getCanteenFirestore()
       .collection(COLLECTION_ID)
       .orderBy('createdAt', 'asc')
       .get();
@@ -233,7 +235,10 @@ export async function createMenuItem(
 
   if (resolveStoreMode() === 'firestore') {
     await withFirestore(() =>
-      getFirestore().collection(COLLECTION_ID).doc(record.id).set(record),
+      getCanteenFirestore()
+        .collection(COLLECTION_ID)
+        .doc(record.id)
+        .set(record),
     );
   } else {
     warnInMemoryOnce('menuService');
@@ -250,7 +255,7 @@ export async function updateMenuItem(
 
   if (resolveStoreMode() === 'firestore') {
     await withFirestore(async () => {
-      const docRef = getFirestore().collection(COLLECTION_ID).doc(id);
+      const docRef = getCanteenFirestore().collection(COLLECTION_ID).doc(id);
       const current = await docRef.get();
       if (!current.exists) {
         throw new MenuItemNotFoundError(id);
@@ -269,7 +274,7 @@ export async function updateMenuItem(
   const updated =
     resolveStoreMode() === 'firestore'
       ? await withFirestore(async () => {
-          const doc = await getFirestore()
+          const doc = await getCanteenFirestore()
             .collection(COLLECTION_ID)
             .doc(id)
             .get();
@@ -285,7 +290,7 @@ export async function updateMenuItem(
 export async function deleteMenuItem(id: string): Promise<void> {
   if (resolveStoreMode() === 'firestore') {
     await withFirestore(async () => {
-      const docRef = getFirestore().collection(COLLECTION_ID).doc(id);
+      const docRef = getCanteenFirestore().collection(COLLECTION_ID).doc(id);
       const current = await docRef.get();
       if (!current.exists) {
         throw new MenuItemNotFoundError(id);
@@ -314,7 +319,7 @@ export async function seedMenuItems(
 
   if (resolveStoreMode() === 'firestore') {
     await withFirestore(async () => {
-      const collection = getFirestore().collection(COLLECTION_ID);
+      const collection = getCanteenFirestore().collection(COLLECTION_ID);
       const baseTime = Date.now();
       for (let index = 0; index < items.length; index += 1) {
         const item = items[index];

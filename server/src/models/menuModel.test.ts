@@ -1,13 +1,13 @@
 import { getMenuItem } from './menuModel';
 
-jest.mock('firebase-admin/firestore', () => {
+jest.mock('../config/firebase', () => {
   const doc = jest.fn();
-  return { getFirestore: () => ({ doc }) };
+  return { getCanteenFirestore: () => ({ doc }) };
 });
 
-import { getFirestore } from 'firebase-admin/firestore';
+import { getCanteenFirestore } from '../config/firebase';
 
-const mockDoc = jest.mocked(getFirestore().doc as jest.Mock);
+const mockDoc = jest.mocked(getCanteenFirestore().doc as jest.Mock);
 
 describe('menuModel.getMenuItem', () => {
   beforeEach(() => {
