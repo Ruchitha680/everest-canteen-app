@@ -18,7 +18,11 @@ function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
     title: 'Ceiling fan not working',
     location: 'Block A / Room 101',
     category: 'electrician',
+    description: '',
     time: '2h ago',
+    createdAt: null,
+    raisedByUid: 'user-1',
+    raisedByName: 'Alex Johnson',
     status: 'Open',
     ...overrides,
   };
@@ -135,5 +139,56 @@ describe('TicketCard', () => {
       );
     });
     expect(exists(tree, 'resolve-t-1')).toBe(false);
+  });
+
+  it('shows the edit pill only when onEdit is provided for an open ticket', async () => {
+    const onEdit = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard ticket={makeTicket()} role="user" onEdit={onEdit} />
+        </ThemeProvider>,
+      );
+    });
+    await act(async () => {
+      findOne(tree, 'edit-t-1').props.onPress();
+    });
+    expect(onEdit).toHaveBeenCalledWith('t-1');
+
+    const withoutEdit = await renderCard(makeTicket(), 'user');
+    expect(exists(withoutEdit, 'edit-t-1')).toBe(false);
+
+    const resolvedWithEdit = await renderCard(
+      makeTicket({ status: 'Resolved' }),
+      'user',
+    );
+    expect(exists(resolvedWithEdit, 'edit-t-1')).toBe(false);
+  });
+
+  it('pressing the card body raises the details callback', async () => {
+    const onShowDetails = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard
+            ticket={makeTicket()}
+            role="user"
+            onShowDetails={onShowDetails}
+          />
+        </ThemeProvider>,
+      );
+    });
+    const card = findOne(tree, 'ticket-card-t-1');
+    await act(async () => {
+      card.props.onPress();
+    });
+    expect(onShowDetails).toHaveBeenCalledWith('t-1');
+  });
+
+  it('card press stays inert without a details handler', async () => {
+    const tree = await renderCard(makeTicket());
+    expect(findOne(tree, 'ticket-card-t-1').props.onPress).toBeUndefined();
   });
 });
