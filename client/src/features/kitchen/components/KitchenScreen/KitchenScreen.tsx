@@ -78,9 +78,14 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
   }, [queueTab, session, doneRefresh]);
 
   const deliveredList = useMemo(() => {
+    // Only genuinely completed orders may appear under Delivered, even if a
+    // stale or misbehaving backend slips pending rows into the history call.
+    const completed = [...doneOrders, ...localDone].filter(
+      (order) => order.status === 'Done',
+    );
     const seen = new Set<string>();
     const merged: OrderSummary[] = [];
-    for (const entry of [...doneOrders, ...localDone]) {
+    for (const entry of completed) {
       if (!seen.has(entry.orderId)) {
         seen.add(entry.orderId);
         merged.push(entry);
