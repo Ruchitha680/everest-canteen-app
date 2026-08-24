@@ -7,6 +7,17 @@ import { registerUserHandler } from '../controllers/usersController';
 import { saveUserProfileHandler } from '../controllers/userProfileController';
 import { cartController } from '../controllers/cartController';
 import { requireAuth } from '../middleware/requireAuth';
+import {
+  createMenuItemHandler,
+  deleteMenuItemHandler,
+  listMenuHandler,
+  seedMenuHandler,
+  updateMenuItemHandler,
+} from '../controllers/menuController';
+import {
+  getCanteenStatusHandler,
+  putCanteenStatusHandler,
+} from '../controllers/canteenStatusController';
 
 export function createRouter(): Router {
   const router = Router();
@@ -18,6 +29,15 @@ export function createRouter(): Router {
   router.post('/api/users/register', registerUserHandler);
   router.post('/api/v1/users/profile', saveUserProfileHandler);
   router.post('/api/v1/cart/items', requireAuth, cartController);
+
+  router.get('/api/v1/menu/items', listMenuHandler);
+  router.post('/api/v1/menu/items', createMenuItemHandler);
+  router.patch('/api/v1/menu/items/:id', updateMenuItemHandler);
+  router.delete('/api/v1/menu/items/:id', deleteMenuItemHandler);
+  router.post('/api/v1/menu/seed', seedMenuHandler);
+
+  router.get('/api/v1/canteen/status', getCanteenStatusHandler);
+  router.put('/api/v1/canteen/status', putCanteenStatusHandler);
 
   return router;
 }

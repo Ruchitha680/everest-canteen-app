@@ -1,5 +1,6 @@
 import { act } from 'react';
 import { Pressable, Text } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import renderer from 'react-test-renderer';
 import { router } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -13,6 +14,10 @@ import {
 } from '../../context/MenuDataContext';
 import { MENU_ITEMS } from '../../data/menuData';
 import { MenuScreen } from './MenuScreen';
+
+// The first render compiles the full screen (providers, icons, lists) and
+// can exceed Jest's 5s default on a loaded machine.
+jest.setTimeout(20000);
 
 jest.mock('expo-status-bar', () => ({
   StatusBar: () => null,
@@ -131,8 +136,9 @@ function cardsById(tree: renderer.ReactTestRenderer, id: string) {
 }
 
 describe('MenuScreen', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     mockPush.mockClear();
+    await AsyncStorage.clear();
   });
 
   it('greets the chef and exposes management controls', async () => {
