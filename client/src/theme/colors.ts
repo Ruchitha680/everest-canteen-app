@@ -68,7 +68,7 @@ export const palette = {
   ordersBorderWarmLight: '#E9E3DC',
   ordersBorderSoftLight: '#EDE8E1',
   ordersPillCreamLight: '#FFF1DC',
-  ordersTotalCreamLight: '#FFF3E0',
+  ordersTotalCreamLight: '#FFF2DE',
   ordersOrangeDeepLight: '#F2A300',
   ordersOrangeValueLight: '#E99D00',
   ordersTrackBgLight: '#FAFAFA',
