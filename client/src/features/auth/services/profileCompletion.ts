@@ -11,18 +11,11 @@ function messageForAuthErrorCode(code: string): string {
     return strings.auth.registration.weakPassword;
   }
   if (
-    code === 'auth/provider-already-linked' ||
-    code === 'auth/credential-already-in-use'
-  ) {
-    return strings.auth.registration.passwordAlreadySet;
-  }
-  if (
     code === 'auth/requires-recent-login' ||
-    code === 'auth/invalid-action-code'
+    code === 'auth/invalid-action-code' ||
+    code === 'auth/user-mismatch' ||
+    code === 'auth/no-current-user'
   ) {
-    return strings.auth.registration.sessionExpired;
-  }
-  if (code === 'auth/user-mismatch' || code === 'auth/no-current-user') {
     return strings.auth.registration.sessionExpired;
   }
   return strings.auth.registration.genericError;
