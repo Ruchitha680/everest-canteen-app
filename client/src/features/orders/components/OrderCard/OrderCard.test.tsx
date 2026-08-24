@@ -100,8 +100,9 @@ describe('OrderCard', () => {
   it('styles the Confirmed badge with theme tokens only', async () => {
     const tree = await renderCard(ORDER);
 
+    const badgeRow = tree.root.findByProps({ testID: 'order-status-badge' });
+    expect(badgeRow.props.style.backgroundColor).toBe(colors.pillCream);
     const badge = tree.root.findByProps({ children: strings.orders.confirmed });
-    expect(badge.props.style.backgroundColor).toBe(colors.accentSoft);
-    expect(badge.props.style.color).toBe(colors.accent);
+    expect(badge.props.style.color).toBe(colors.orangeValue);
   });
 });
