@@ -10,15 +10,27 @@ import { createStyles } from './TicketCard.styles';
 interface TicketCardProps {
   ticket: Ticket;
   role: Role;
+  /** Chef-only resolve; absent for users so no resolve UI renders. */
   onResolve?: (ticketId: string) => void;
+  /** Opens the shared details modal; ownership is enforced by the caller. */
+  onShowDetails?: (ticketId: string) => void;
+  /** Provided only for the viewer's own Open tickets (spec 010 US1). */
+  onEdit?: (ticketId: string) => void;
 }
 
 /** One reported issue: copy, relative time, status badge, chef-only resolve. */
-export function TicketCard({ ticket, role, onResolve }: TicketCardProps) {
+export function TicketCard({
+  ticket,
+  role,
+  onResolve,
+  onShowDetails,
+  onEdit,
+}: TicketCardProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
   const isOpen = ticket.status === 'Open';
   const canResolve = role === 'chef' && isOpen && onResolve !== undefined;
+  const canEdit = isOpen && onEdit !== undefined;
 
   const statusBadge = (
     <View
@@ -32,7 +44,12 @@ export function TicketCard({ ticket, role, onResolve }: TicketCardProps) {
   );
 
   return (
-    <View style={styles.card} testID={`ticket-card-${ticket.id}`}>
+    <Pressable
+      style={styles.card}
+      testID={`ticket-card-${ticket.id}`}
+      accessibilityRole="button"
+      onPress={onShowDetails ? () => onShowDetails(ticket.id) : undefined}
+    >
       <View
         style={styles.dotGutter}
         accessible
@@ -62,33 +79,53 @@ export function TicketCard({ ticket, role, onResolve }: TicketCardProps) {
             />
             <Text style={styles.time}>{ticket.time}</Text>
           </View>
-          {canResolve ? (
+          {canResolve || canEdit ? (
             <View style={styles.actionRow}>
               {statusBadge}
-              <Pressable
-                testID={`resolve-${ticket.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={strings.tickets.markResolved}
-                style={styles.resolvePill}
-                onPress={() => {
-                  onResolve(ticket.id);
-                }}
-              >
-                <Feather
-                  name="check-circle"
-                  size={16}
-                  color={theme.colors.green}
-                />
-                <Text style={styles.resolveLabel}>
-                  {strings.tickets.markResolved}
-                </Text>
-              </Pressable>
+              {canEdit ? (
+                <Pressable
+                  testID={`edit-${ticket.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.tickets.editAction}
+                  style={styles.editPill}
+                  onPress={() => {
+                    onEdit?.(ticket.id);
+                  }}
+                >
+                  <Feather
+                    name="edit-2"
+                    size={15}
+                    color={theme.colors.textSecondary}
+                  />
+                  <Text style={styles.editLabel}>{strings.menu.editItem}</Text>
+                </Pressable>
+              ) : null}
+              {canResolve ? (
+                <Pressable
+                  testID={`resolve-${ticket.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.tickets.markResolved}
+                  style={styles.resolvePill}
+                  onPress={() => {
+                    onResolve?.(ticket.id);
+                  }}
+                >
+                  <Feather
+                    name="check-circle"
+                    size={16}
+                    color={theme.colors.green}
+                  />
+                  <Text style={styles.resolveLabel}>
+                    {strings.tickets.markResolved}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : (
             statusBadge
           )}
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
