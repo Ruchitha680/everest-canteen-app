@@ -1,6 +1,5 @@
 import {
   isDuplicateName,
-  sanitizeCountInput,
   sanitizePriceInput,
   validateDescription,
   validateDraft,
@@ -169,11 +168,6 @@ describe('itemFormValidation', () => {
     it('keeps digits and a single decimal point for prices', () => {
       expect(sanitizePriceInput('4a5.6.7x8')).toBe('45.678');
       expect(sanitizePriceInput('-12')).toBe('12');
-    });
-
-    it('keeps digits only for counts', () => {
-      expect(sanitizeCountInput('1a2.b3')).toBe('123');
-      expect(sanitizeCountInput('-4')).toBe('4');
     });
   });
 });

@@ -13,9 +13,6 @@ export const createStyles = ({
       gap: spacing.md,
       paddingBottom: spacing.md,
     },
-    sheetScroll: {
-      flexGrow: 0,
-    },
     sheetContent: {
       gap: spacing.xs + 2,
     },
@@ -23,12 +20,12 @@ export const createStyles = ({
       gap: spacing.xs,
     },
     label: {
-      fontFamily: typography.family.medium,
+      fontFamily: fonts.nunitoMedium,
       fontSize: typography.size.sm,
       color: colors.heading,
     },
     title: {
-      fontFamily: fonts.extrabold,
+      fontFamily: fonts.nunitoBold,
       fontSize: typography.size.lg,
       color: colors.heading,
       marginBottom: spacing.sm,
@@ -41,6 +38,9 @@ export const createStyles = ({
       flex: 1,
       gap: spacing.xs,
     },
+    stepperSlot: {
+      flexDirection: 'row',
+    },
     multiline: {
       minHeight: typography.size.lg * 4,
       textAlignVertical: 'top',
@@ -52,7 +52,7 @@ export const createStyles = ({
       borderRadius: radius.field,
       paddingVertical: spacing.md - 2,
       paddingHorizontal: spacing.lg,
-      fontFamily: typography.family.regular,
+      fontFamily: fonts.nunitoRegular,
       fontSize: typography.size.sm,
       color: colors.text,
     },
@@ -60,44 +60,9 @@ export const createStyles = ({
       borderColor: colors.error,
     },
     errorText: {
-      fontFamily: typography.family.medium,
+      fontFamily: fonts.nunitoMedium,
       fontSize: typography.size.xs,
       color: colors.error,
-    },
-    selectTrigger: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.field,
-      paddingVertical: spacing.md - 2,
-      paddingHorizontal: spacing.lg,
-    },
-    selectOption: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.field,
-      paddingVertical: spacing.sm + 2,
-      paddingHorizontal: spacing.lg,
-    },
-    selectValue: {
-      flex: 1,
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.sm,
-      color: colors.text,
-    },
-    selectValueSelected: {
-      fontFamily: fonts.semibold,
-      color: colors.accent,
-    },
-    selectPlaceholder: {
-      color: colors.muted,
     },
     actionsRow: {
       flexDirection: 'row',
@@ -117,7 +82,7 @@ export const createStyles = ({
       borderColor: colors.accent,
     },
     buttonLabel: {
-      fontFamily: typography.family.semibold,
+      fontFamily: fonts.nunitoSemibold,
       fontSize: typography.size.sm,
       color: colors.textSecondary,
     },

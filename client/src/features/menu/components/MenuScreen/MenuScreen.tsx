@@ -118,18 +118,23 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         keyboardShouldPersistTaps="handled"
         stickyHeaderIndices={showPaused ? undefined : [0]}
       >
+        {/* The filter bar must be a direct element child (never wrapped in
+            a Fragment) so stickyHeaderIndices can pin only it — the item
+            list below stays free to scroll. */}
         {showPaused ? (
           <PausedState />
         ) : (
+          <View style={styles.filterBarSticky}>
+            <SearchInput value={query} onChangeText={setQuery} />
+            <CategoryFilterBar
+              categories={categories}
+              selectedId={selectedCategoryId}
+              onSelect={setSelectedCategoryId}
+            />
+          </View>
+        )}
+        {!showPaused ? (
           <View style={styles.menuColumn}>
-            <View style={styles.filterBarSticky}>
-              <SearchInput value={query} onChangeText={setQuery} />
-              <CategoryFilterBar
-                categories={categories}
-                selectedId={selectedCategoryId}
-                onSelect={setSelectedCategoryId}
-              />
-            </View>
             <View style={styles.sectionHeading} testID="category-heading">
               <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
               <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
@@ -170,7 +175,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
               </View>
             )}
           </View>
-        )}
+        ) : null}
       </ScrollView>
       {isChef ? (
         <Pressable

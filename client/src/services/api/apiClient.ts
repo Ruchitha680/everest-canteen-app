@@ -1,5 +1,11 @@
 export type ApiErrorCode =
-  'VALIDATION' | 'CONFLICT' | 'NOT_FOUND' | 'INTERNAL' | 'NETWORK' | 'UNKNOWN';
+  | 'VALIDATION'
+  | 'UNAUTHORIZED'
+  | 'CONFLICT'
+  | 'NOT_FOUND'
+  | 'INTERNAL'
+  | 'NETWORK'
+  | 'UNKNOWN';
 
 export class ApiError extends Error {
   readonly status: number;

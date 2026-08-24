@@ -54,8 +54,12 @@ export const createStyles = ({
       borderWidth: 1,
       borderColor: colors.border,
     },
+    // Same treatment as the menu card's Delete pill: soft red surface,
+    // red border and red text.
     deleteButton: {
-      backgroundColor: colors.delete,
+      backgroundColor: colors.lightDelete,
+      borderWidth: 1,
+      borderColor: colors.deleteBorder,
     },
     cancelLabel: {
       fontFamily: typography.family.semibold,
@@ -63,8 +67,8 @@ export const createStyles = ({
       color: colors.textSecondary,
     },
     deleteLabel: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
-      color: colors.card,
+      color: colors.delete,
     },
   });

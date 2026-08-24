@@ -1,9 +1,9 @@
-import { getFirestore } from 'firebase-admin/firestore';
+import { getCanteenFirestore } from '../config/firebase';
 
 import type { CartDocument, CartItemEntry } from '../types/cart';
 
 export async function getCart(uid: string): Promise<CartDocument | null> {
-  const db = getFirestore();
+  const db = getCanteenFirestore();
   const snapshot = await db.doc(`carts/${uid}`).get();
   if (!snapshot.exists) {
     return null;
@@ -15,7 +15,7 @@ export async function addItemAtomic(
   uid: string,
   entry: Omit<CartItemEntry, 'qty'>,
 ): Promise<CartDocument> {
-  const db = getFirestore();
+  const db = getCanteenFirestore();
 
   return db.runTransaction(async (tx) => {
     const ref = db.doc(`carts/${uid}`);
@@ -44,7 +44,7 @@ export async function replaceCart(
   uid: string,
   items: CartItemEntry[],
 ): Promise<CartDocument> {
-  const db = getFirestore();
+  const db = getCanteenFirestore();
   const updated: CartDocument = { items, updatedAt: Date.now() };
   await db.doc(`carts/${uid}`).set(updated);
   return updated;

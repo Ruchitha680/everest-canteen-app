@@ -1,9 +1,9 @@
-import { getFirestore } from 'firebase-admin/firestore';
+import { getCanteenFirestore } from '../config/firebase';
 
 import type { OrderDocument } from '../types/order';
 
 export async function orderIdExists(orderId: string): Promise<boolean> {
-  const db = getFirestore();
+  const db = getCanteenFirestore();
   const snapshot = await db
     .collection('orders')
     .where('orderId', '==', orderId)
@@ -13,12 +13,12 @@ export async function orderIdExists(orderId: string): Promise<boolean> {
 }
 
 export async function createOrder(doc: OrderDocument): Promise<void> {
-  const db = getFirestore();
+  const db = getCanteenFirestore();
   await db.collection('orders').add(doc);
 }
 
 export async function listOrdersByUid(uid: string): Promise<OrderDocument[]> {
-  const db = getFirestore();
+  const db = getCanteenFirestore();
   const snapshot = await db.collection('orders').where('uid', '==', uid).get();
   return snapshot.docs.map((entry) => entry.data() as OrderDocument);
 }

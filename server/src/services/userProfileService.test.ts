@@ -1,10 +1,9 @@
-import { getApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
 import { auth } from 'firebase-admin';
 import {
   InvalidSessionTokenError,
   saveUserProfile,
 } from './userProfileService';
+import { getCanteenFirestore } from '../config/firebase';
 
 jest.mock('firebase-admin/app', () => ({
   getApp: jest.fn(() => ({ app: true })),
@@ -22,11 +21,11 @@ jest.mock('firebase-admin', () => ({
 
 jest.mock('../config/firebase', () => ({
   ensureFirebaseAdminApp: jest.fn(),
+  getCanteenFirestore: jest.fn(),
 }));
 
-const mockGetApp = jest.mocked(getApp);
-const mockGetFirestore = jest.mocked(getFirestore);
 const mockAuth = jest.mocked(auth);
+const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
 
 function firestoreHarness() {
   const chain = {
@@ -34,14 +33,13 @@ function firestoreHarness() {
     set: jest.fn().mockResolvedValue(undefined),
   };
   const doc = jest.fn().mockReturnValue(chain);
-  mockGetFirestore.mockReturnValue({ doc } as never);
+  mockGetCanteenFirestore.mockReturnValue({ doc } as never);
   return { chain, doc };
 }
 
 describe('saveUserProfile', () => {
   beforeEach(() => {
     jest.resetAllMocks();
-    mockGetApp.mockReturnValue({ app: true } as never);
     mockAuth.mockReturnValue({
       verifyIdToken: jest
         .fn()
@@ -59,7 +57,7 @@ describe('saveUserProfile', () => {
     });
 
     expect(mockAuth).toHaveBeenCalled();
-    expect(mockGetFirestore).toHaveBeenCalledWith({ app: true }, 'canteen');
+    expect(mockGetCanteenFirestore).toHaveBeenCalled();
     expect(result).toStrictEqual({
       uid: 'uid-1',
       email: 'e2e@everest.engineering',

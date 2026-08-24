@@ -1,13 +1,16 @@
-import { apiPost, apiPut } from '../../../services/api/apiClient';
+import { ApiError, apiPost, apiPut } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { remoteSyncEnabled } from '../../menu/services/menuApi';
+
+export interface ServerCartItem {
+  itemId: string;
+  name: string;
+  unitPrice: number;
+  qty: number;
+}
 
 export interface ServerCart {
-  items: Array<{
-    itemId: string;
-    name: string;
-    unitPrice: number;
-    qty: number;
-  }>;
+  items: ServerCartItem[];
   updatedAt: number;
 }
 
@@ -17,7 +20,33 @@ export interface AddItemResult {
   cart?: ServerCart;
 }
 
-const LOCAL_RESULT: AddItemResult = { ok: true, synced: false };
+const LOCAL_ONLY_RESULT: AddItemResult = { ok: true, synced: false };
+
+/** Validates a server cart payload so malformed responses never reach the
+ * cart context (guards carried over from the raw-fetch implementation). */
+function parseCart(payload: unknown): ServerCart | null {
+  const cart = (payload as { cart?: unknown } | null)?.cart;
+  if (typeof cart !== 'object' || cart === null) {
+    return null;
+  }
+  const raw = cart as { items?: unknown; updatedAt?: unknown };
+  if (!Array.isArray(raw.items) || typeof raw.updatedAt !== 'number') {
+    return null;
+  }
+  const items = raw.items.filter(
+    (entry): entry is ServerCartItem =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      typeof (entry as ServerCartItem).itemId === 'string' &&
+      typeof (entry as ServerCartItem).name === 'string' &&
+      typeof (entry as ServerCartItem).unitPrice === 'number' &&
+      typeof (entry as ServerCartItem).qty === 'number',
+  );
+  if (items.length !== raw.items.length) {
+    return null;
+  }
+  return { items, updatedAt: raw.updatedAt };
+}
 
 async function currentTokenOrNull(): Promise<string | null> {
   try {
@@ -31,18 +60,30 @@ async function currentTokenOrNull(): Promise<string | null> {
   }
 }
 
+function malformedCartError(): ApiError {
+  return new ApiError(200, 'UNKNOWN', 'Malformed cart response');
+}
+
 export async function addItemToCart(itemId: string): Promise<AddItemResult> {
+  if (!remoteSyncEnabled()) {
+    // Env-gated sync stays off — pure local cart behaviour.
+    return LOCAL_ONLY_RESULT;
+  }
   const token = await currentTokenOrNull();
   if (!token) {
     // No authenticated session yet — keep the pre-auth local-cart behaviour.
-    return LOCAL_RESULT;
+    return LOCAL_ONLY_RESULT;
   }
-  const result = await apiPost<{ cart: ServerCart }>(
+  const result = await apiPost<{ cart: unknown }>(
     '/api/v1/cart/items',
     { itemId },
     { authToken: token },
   );
-  return { ok: true, synced: true, cart: result.cart };
+  const cart = parseCart(result);
+  if (!cart) {
+    throw malformedCartError();
+  }
+  return { ok: true, synced: true, cart };
 }
 
 /**
@@ -53,30 +94,37 @@ export async function addItemToCart(itemId: string): Promise<AddItemResult> {
 export async function setCart(
   quantities: Record<string, number>,
 ): Promise<AddItemResult> {
+  if (!remoteSyncEnabled()) {
+    return LOCAL_ONLY_RESULT;
+  }
   const token = await currentTokenOrNull();
   if (!token) {
-    return LOCAL_RESULT;
+    return LOCAL_ONLY_RESULT;
   }
   const items = Object.entries(quantities)
     .filter(([, qty]) => qty > 0)
     .map(([itemId, qty]) => ({ itemId, qty }));
-  const result = await apiPut<{ cart: ServerCart }>(
+  const result = await apiPut<{ cart: unknown }>(
     '/api/v1/cart',
     { items },
     { authToken: token },
   );
-  return { ok: true, synced: true, cart: result.cart };
+  const cart = parseCart(result);
+  if (!cart) {
+    throw malformedCartError();
+  }
+  return { ok: true, synced: true, cart };
 }
 
 export async function setItemQuantity(
   _itemId: string,
   _qty: number,
 ): Promise<AddItemResult> {
-  return LOCAL_RESULT;
+  return LOCAL_ONLY_RESULT;
 }
 
 export async function removeItemFromCart(
   _itemId: string,
 ): Promise<AddItemResult> {
-  return LOCAL_RESULT;
+  return LOCAL_ONLY_RESULT;
 }

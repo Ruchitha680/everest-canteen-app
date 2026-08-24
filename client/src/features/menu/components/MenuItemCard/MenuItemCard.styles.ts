@@ -19,37 +19,41 @@ export const createStyles = ({
       borderColor: colors.cardBorder,
       borderRadius: radius.field,
       overflow: 'hidden',
-      gap: spacing.sm,
       ...shadow,
     },
     body: {
       flexDirection: 'row',
-      gap: spacing.md,
+      gap: spacing.sm,
     },
+    // Flush against the card's top, left and bottom edges; the card's
+    // overflow clipping supplies the matching corner radii.
     thumb: {
-      width: 120,
-      minHeight: 120,
+      width: 116,
     },
     content: {
-      flex: 1,
       gap: spacing.xs,
-      paddingTop: spacing.md,
-      paddingRight: spacing.md,
-      paddingBottom: spacing.md,
+      paddingTop: spacing.xs + 2,
+      paddingRight: spacing.xs + 2,
+      paddingLeft: 0,
+    },
+    /* Right-hand column: copy on top, actions pinned to the bottom,
+       letting the photo span the card's full height. */
+    side: {
+      flex: 1,
     },
     contentMuted: {
       opacity: 0.55,
     },
     name: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.md + 2,
+      fontSize: typography.size.md,
       color: colors.heading,
     },
     description: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.textSecondary,
-      lineHeight: typography.size.sm + 6,
+      lineHeight: typography.size.sm + 4,
     },
     priceRow: {
       flexDirection: 'row',
@@ -58,7 +62,7 @@ export const createStyles = ({
     },
     price: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.md + 2,
+      fontSize: typography.size.md,
       color: colors.price,
     },
     minNote: {
@@ -90,14 +94,18 @@ export const createStyles = ({
       flexDirection: 'row',
       justifyContent: 'flex-end',
       alignItems: 'center',
-      gap: spacing.sm,
-      paddingHorizontal: spacing.md,
-      paddingBottom: spacing.md,
+      flexWrap: 'wrap',
+      gap: spacing.xs,
+      marginTop: 'auto',
+      paddingTop: spacing.xs,
+      paddingRight: spacing.xs + 2,
+      paddingBottom: spacing.xs + 2,
     },
     stepperRow: {
       alignItems: 'flex-end',
-      paddingHorizontal: spacing.md,
-      paddingBottom: spacing.md,
+      marginTop: 'auto',
+      paddingRight: spacing.xs + 2,
+      paddingBottom: spacing.xs + 2,
     },
     actionPill: {
       flexDirection: 'row',
@@ -107,8 +115,8 @@ export const createStyles = ({
       borderWidth: 1,
       borderColor: colors.actionBorder,
       borderRadius: radius.statusPill,
-      paddingVertical: 6,
-      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 1,
+      paddingHorizontal: spacing.xs + 2,
     },
     restorePill: {
       backgroundColor: colors.accentSoft,
@@ -119,7 +127,7 @@ export const createStyles = ({
       borderColor: colors.deleteBorder,
     },
     actionIcon: {
-      fontSize: typography.size.md,
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
     deleteIcon: {

@@ -1,9 +1,8 @@
-import { getApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
 import { auth } from 'firebase-admin';
-import { ensureFirebaseAdminApp } from '../config/firebase';
-
-const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID ?? 'canteen';
+import {
+  ensureFirebaseAdminApp,
+  getCanteenFirestore,
+} from '../config/firebase';
 
 export type RegistrationSessionOutcome =
   | { kind: 'created'; token: string }
@@ -30,9 +29,7 @@ export async function requestRegistrationSessionToken(
     return { kind: 'emailNotVerified' };
   }
 
-  const profile = await getFirestore(getApp(), FIRESTORE_DATABASE_ID)
-    .doc(`users/${user.uid}`)
-    .get();
+  const profile = await getCanteenFirestore().doc(`users/${user.uid}`).get();
   if (profile.exists && profile.get('profileComplete') === true) {
     return { kind: 'alreadyCompleted' };
   }

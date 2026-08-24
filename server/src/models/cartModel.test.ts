@@ -1,17 +1,17 @@
 import { addItemAtomic } from './cartModel';
 
-jest.mock('firebase-admin/firestore', () => {
+jest.mock('../config/firebase', () => {
   const runTransaction = jest.fn();
   const doc = jest.fn();
-  return { getFirestore: () => ({ runTransaction, doc }) };
+  return { getCanteenFirestore: () => ({ runTransaction, doc }) };
 });
 
-import { getFirestore } from 'firebase-admin/firestore';
+import { getCanteenFirestore } from '../config/firebase';
 
 const mockRunTransaction = jest.mocked(
-  getFirestore().runTransaction as jest.Mock,
+  getCanteenFirestore().runTransaction as jest.Mock,
 );
-const mockDoc = jest.mocked(getFirestore().doc as jest.Mock);
+const mockDoc = jest.mocked(getCanteenFirestore().doc as jest.Mock);
 
 const ENTRY = { itemId: 'snacks-samosa', name: 'Samosa', unitPrice: 15 };
 

@@ -13,6 +13,7 @@ import {
 } from '../../context/TicketsDataContext';
 import { TICKET_CATEGORIES } from '../../types';
 import { TicketsScreen } from './TicketsScreen';
+import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 
 jest.mock('expo-status-bar', () => ({
   StatusBar: () => null,
@@ -171,9 +172,7 @@ describe('TicketsScreen', () => {
     await act(async () => {
       findOne(tree, 'report-location').props.onChangeText('Kitchen sink');
     });
-    await act(async () => {
-      findOne(tree, 'report-category').props.onPress();
-    });
+    await pressSelectTrigger(tree, 'report-category');
     await act(async () => {
       findOne(tree, 'report-category-option-plumber').props.onPress();
     });

@@ -21,6 +21,10 @@ interface QuantityStepperProps {
   onIncrement: () => void;
   onDecrement: () => void;
   disabled?: boolean;
+  /** Hard floor: "−" no-ops (and renders disabled) at this count. */
+  min?: number;
+  /** Hard ceiling: "+" no-ops (and renders disabled) at this count. */
+  max?: number;
   testID?: string;
   styleOverrides?: QuantityStepperStyleOverrides;
 }
@@ -28,18 +32,24 @@ interface QuantityStepperProps {
 /**
  * Compact − / count / + pill anchored to the bottom-right of an item card,
  * feeding the shared cart. Quantity is clamped at zero by the cart context,
- * so rapid taps can never go negative (spec 006).
+ * so rapid taps can never go negative (spec 006). Optional min/max bounds
+ * disable the corresponding button at the edges (e.g. the Min Qty field's
+ * 1–20 range) without changing any other behavior.
  */
 export function QuantityStepper({
   quantity,
   onIncrement,
   onDecrement,
   disabled = false,
+  min,
+  max,
   testID = 'quantity-stepper',
   styleOverrides,
 }: QuantityStepperProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
+  const atMin = min !== undefined && quantity <= min;
+  const atMax = max !== undefined && quantity >= max;
 
   return (
     <View
@@ -54,15 +64,16 @@ export function QuantityStepper({
         testID={`${testID}-decrement`}
         accessibilityRole="button"
         accessibilityLabel="Decrease quantity"
-        disabled={disabled}
+        accessibilityState={{ disabled: disabled || atMin }}
+        disabled={disabled || atMin}
         onPress={onDecrement}
-        style={[styles.step, disabled && styles.actionDisabled]}
+        style={[styles.step, (disabled || atMin) && styles.actionDisabled]}
       >
         <Text
           style={[
             styles.symbol,
             styleOverrides?.symbol,
-            disabled && styles.textDisabled,
+            (disabled || atMin) && styles.textDisabled,
           ]}
         >
           −
@@ -82,15 +93,16 @@ export function QuantityStepper({
         testID={`${testID}-increment`}
         accessibilityRole="button"
         accessibilityLabel="Increase quantity"
-        disabled={disabled}
+        accessibilityState={{ disabled: disabled || atMax }}
+        disabled={disabled || atMax}
         onPress={onIncrement}
-        style={[styles.step, disabled && styles.actionDisabled]}
+        style={[styles.step, (disabled || atMax) && styles.actionDisabled]}
       >
         <Text
           style={[
             styles.symbol,
             styleOverrides?.symbol,
-            disabled && styles.textDisabled,
+            (disabled || atMax) && styles.textDisabled,
           ]}
         >
           +

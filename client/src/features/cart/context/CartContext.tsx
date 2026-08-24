@@ -25,6 +25,7 @@ export type CartSyncErrorKey = 'network' | 'unavailable' | 'notFound' | 'auth';
 const ERROR_KEY_BY_CODE: Partial<Record<ApiError['code'], CartSyncErrorKey>> = {
   CONFLICT: 'unavailable',
   NOT_FOUND: 'notFound',
+  UNAUTHORIZED: 'auth',
 };
 
 function errorKeyFor(err: unknown): CartSyncErrorKey {

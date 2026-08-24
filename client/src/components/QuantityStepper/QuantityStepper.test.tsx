@@ -70,4 +70,47 @@ describe('QuantityStepper', () => {
     // Even if a press slips through, nothing fires.
     expect(getCount()).toBe(0);
   });
+
+  it('disables the matching action at the min and max bounds', async () => {
+    let count = 5;
+    let tree!: renderer.ReactTestRenderer;
+    const renderAt = (value: number) =>
+      act(async () => {
+        tree = renderer.create(
+          <ThemeProvider>
+            <QuantityStepper
+              quantity={value}
+              min={1}
+              max={20}
+              onIncrement={() => {}}
+              onDecrement={() => {}}
+            />
+          </ThemeProvider>,
+        );
+        count = value;
+      });
+
+    await renderAt(1);
+    expect(
+      tree.root.findByProps({ testID: 'quantity-stepper-decrement' }).props
+        .disabled,
+    ).toBe(true);
+    expect(
+      tree.root.findByProps({ testID: 'quantity-stepper-increment' }).props
+        .disabled,
+    ).toBe(false);
+
+    await renderAt(20);
+    expect(
+      tree.root.findByProps({ testID: 'quantity-stepper-increment' }).props
+        .disabled,
+    ).toBe(true);
+    expect(
+      tree.root.findByProps({ testID: 'quantity-stepper-decrement' }).props
+        .disabled,
+    ).toBe(false);
+
+    await renderAt(10);
+    expect(count).toBe(10);
+  });
 });

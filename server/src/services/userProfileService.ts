@@ -1,9 +1,8 @@
-import { getApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
 import { auth } from 'firebase-admin';
-import { ensureFirebaseAdminApp } from '../config/firebase';
-
-const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID ?? 'canteen';
+import {
+  ensureFirebaseAdminApp,
+  getCanteenFirestore,
+} from '../config/firebase';
 
 export interface SaveUserProfileInput {
   idToken: string;
@@ -69,9 +68,7 @@ export async function saveUserProfile(
     throw new InvalidSessionTokenError('Session token carries no email claim');
   }
 
-  const docRef = getFirestore(getApp(), FIRESTORE_DATABASE_ID).doc(
-    `users/${uid}`,
-  );
+  const docRef = getCanteenFirestore().doc(`users/${uid}`);
   const existing = await docRef.get();
 
   // E.164 input is stored verbatim; bare national numbers keep legacy

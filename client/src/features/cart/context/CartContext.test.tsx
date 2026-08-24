@@ -184,6 +184,7 @@ describe('CartContext optimistic sync', () => {
     ['NETWORK', 'network'],
     ['CONFLICT', 'unavailable'],
     ['NOT_FOUND', 'notFound'],
+    ['UNAUTHORIZED', 'auth'],
     ['UNKNOWN', 'network'],
     ['INTERNAL', 'network'],
   ])(

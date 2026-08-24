@@ -44,7 +44,7 @@ export function FoodImage({ uri, label, desaturated }: FoodImageProps) {
   const [failed, setFailed] = useState(false);
 
   if (!uri || failed) {
-    return <SkeletonImage desaturated={desaturated} />;
+    return <SkeletonImage desaturated={desaturated} missing />;
   }
 
   return (

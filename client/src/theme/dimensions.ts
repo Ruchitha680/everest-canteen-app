@@ -10,6 +10,7 @@ export const dimensions = {
   ticketHeaderHeight: 110,
   ticketAvatarSize: 56,
   ticketTabHeight: 56,
+  dropdownListMaxHeight: 240,
 } as const;
 
 export type DimensionToken = keyof typeof dimensions;
