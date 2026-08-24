@@ -1,4 +1,5 @@
 import {
+  applyTicketUpdate,
   createTicket,
   resolveTicket,
   ticketsForCategory,
@@ -9,7 +10,11 @@ const base: Omit<Ticket, 'id'> = {
   title: 'Ceiling fan not working',
   location: 'Block A / Room 101',
   category: 'electrician',
+  description: '',
   time: '2h ago',
+  createdAt: null,
+  raisedByUid: '',
+  raisedByName: '',
   status: 'Open',
 };
 
@@ -85,6 +90,27 @@ describe('ticketService', () => {
     it('is a no-op for unknown ids', () => {
       const tickets = [ticket()];
       expect(resolveTicket(tickets, 'missing')).toBe(tickets);
+    });
+  });
+
+  describe('applyTicketUpdate', () => {
+    it('replaces the matching ticket in place', () => {
+      const original = ticket({ id: 'a' });
+      const updated = ticket({ id: 'a', status: 'Resolved' });
+
+      const next = applyTicketUpdate([original, ticket({ id: 'b' })], updated);
+
+      expect(next.map((entry) => entry.status)).toEqual(['Resolved', 'Open']);
+      // Pure helper: original collection untouched.
+      expect(original.status).toBe('Open');
+    });
+
+    it('prepends tickets it has never seen (snapshot race safety)', () => {
+      const incoming = ticket({ id: 'new' });
+
+      expect(applyTicketUpdate([], incoming).map((entry) => entry.id)).toEqual([
+        'new',
+      ]);
     });
   });
 });
