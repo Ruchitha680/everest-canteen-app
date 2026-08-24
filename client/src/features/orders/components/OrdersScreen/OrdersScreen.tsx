@@ -23,7 +23,11 @@ import {
   createCheckoutSession,
 } from '../../../payments/services/paymentsApi';
 import { openCheckout } from '../../../payments/services/razorpayCheckout';
-import { createStyles } from './OrdersScreen.styles';
+import {
+  createSegmentOverrides,
+  createStepperOverrides,
+  createStyles,
+} from './OrdersScreen.styles';
 
 type StatusTab = 'ongoing' | 'delivered';
 
@@ -33,6 +37,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
   const theme = useTheme();
   const styles = createStyles(theme, isCompact);
+  const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
+  const stepperStyles = useMemo(() => createStepperOverrides(theme), [theme]);
   const router = useRouter();
   const cart = useCart();
   const { items } = useMenuData();
@@ -165,6 +171,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           }))}
           activeKey={statusTab}
           onChange={(key) => setStatusTab(key as StatusTab)}
+          styleOverrides={segmentStyles}
           testIDPrefix="status-tab"
         />
 
@@ -215,6 +222,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                         quantity={line.qty}
                         onIncrement={() => cart.increment(line.id)}
                         onDecrement={() => cart.decrement(line.id)}
+                        styleOverrides={stepperStyles}
                         testID={`cart-stepper-${line.id}`}
                       />
                       <Pressable
@@ -242,29 +250,38 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                     </Text>
                   </View>
                 </View>
-                <Pressable
-                  testID="place-order-button"
-                  onPress={() => {
-                    void handlePlaceOrder();
-                  }}
-                  disabled={totals.totalItems === 0 || placing}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
-                  accessibilityState={{
-                    disabled: totals.totalItems === 0 || placing,
-                  }}
-                  style={[
-                    styles.placeOrderButton,
-                    totals.totalItems === 0 && styles.placeOrderButtonDisabled,
-                  ]}
-                >
-                  <Text
-                    style={styles.placeOrderLabel}
-                    testID="place-order-label"
+                <View style={styles.placeOrderArea}>
+                  <Pressable
+                    testID="place-order-button"
+                    onPress={() => {
+                      void handlePlaceOrder();
+                    }}
+                    disabled={totals.totalItems === 0 || placing}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
+                    accessibilityState={{
+                      disabled: totals.totalItems === 0 || placing,
+                    }}
+                    style={(state) => {
+                      const { pressed, hovered } = state as typeof state & {
+                        hovered?: boolean;
+                      };
+                      return [
+                        styles.placeOrderButton,
+                        (hovered || pressed) && styles.placeOrderButtonHovered,
+                        totals.totalItems === 0 &&
+                          styles.placeOrderButtonDisabled,
+                      ];
+                    }}
                   >
-                    {`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
-                  </Text>
-                </Pressable>
+                    <Text
+                      style={styles.placeOrderLabel}
+                      testID="place-order-label"
+                    >
+                      {`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
+                    </Text>
+                  </Pressable>
+                </View>
               </>
             )}
             {paymentNotice ? (
@@ -278,7 +295,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                 {paymentNotice}
               </Text>
             ) : null}
-            <Text style={styles.heading}>{strings.orders.placedOrders}</Text>
+            <Text style={[styles.heading, styles.sectionHeading]}>
+              {strings.orders.placedOrders}
+            </Text>
             {orders.length === 0 ? (
               <CenteredState
                 emoji="🧾"
