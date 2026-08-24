@@ -57,7 +57,7 @@ function toApiError(status: number, body: unknown): ApiError {
 }
 
 async function request<T>(
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH',
   path: string,
   body?: unknown,
   authToken?: string,
@@ -113,4 +113,12 @@ export function apiPut<T>(
   options?: ApiRequestOptions,
 ): Promise<T> {
   return request<T>('PUT', path, payload, options?.authToken);
+}
+
+export function apiPatch<T>(
+  path: string,
+  payload: unknown,
+  options?: ApiRequestOptions,
+): Promise<T> {
+  return request<T>('PATCH', path, payload, options?.authToken);
 }
