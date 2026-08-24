@@ -1,4 +1,5 @@
 import { loadEnv } from './env';
+import { getRazorpayKeyId, getRazorpayKeySecret } from './env';
 
 const ORIGINAL_ENV = { ...process.env };
 const VALID_ENV = { EXPO_PUBLIC_USER_DOMAIN: 'everest.engineering' };
@@ -77,5 +78,42 @@ describe('loadEnv EXPO_PUBLIC_USER_DOMAIN (FR-007)', () => {
     });
 
     expect(loadEnv().everestEmailDomain).toBe('everest.engineering');
+  });
+});
+
+describe('Razorpay credential accessors (008-razorpay-place-order)', () => {
+  function clearRazorpayEnv(): void {
+    delete process.env.RAZORPAY_KEY_ID;
+    delete process.env.RAZORPAY_KEY_SECRET;
+  }
+
+  beforeEach(() => {
+    clearRazorpayEnv();
+  });
+
+  it('returns the trimmed key id when configured', () => {
+    Object.assign(process.env, { RAZORPAY_KEY_ID: '  rzp_test_123  ' });
+
+    expect(getRazorpayKeyId()).toBe('rzp_test_123');
+  });
+
+  it('throws naming RAZORPAY_KEY_ID when it is missing or blank', () => {
+    expect(() => getRazorpayKeyId()).toThrow(/RAZORPAY_KEY_ID/);
+
+    Object.assign(process.env, { RAZORPAY_KEY_ID: '   ' });
+    expect(() => getRazorpayKeyId()).toThrow(/RAZORPAY_KEY_ID/);
+  });
+
+  it('returns the key secret when configured', () => {
+    Object.assign(process.env, { RAZORPAY_KEY_SECRET: 'secret-1' });
+
+    expect(getRazorpayKeySecret()).toBe('secret-1');
+  });
+
+  it('throws naming RAZORPAY_KEY_SECRET when it is missing or blank', () => {
+    expect(() => getRazorpayKeySecret()).toThrow(/RAZORPAY_KEY_SECRET/);
+
+    Object.assign(process.env, { RAZORPAY_KEY_SECRET: '' });
+    expect(() => getRazorpayKeySecret()).toThrow(/RAZORPAY_KEY_SECRET/);
   });
 });

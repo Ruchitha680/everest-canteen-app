@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -9,8 +10,13 @@ import {
 import type { ReactNode } from 'react';
 
 import { ApiError } from '../../../services/api/apiClient';
+import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { clampQuantity } from '../../menu/services/menuService';
-import { addItemToCart, removeItemFromCart } from '../services/cartApi';
+import {
+  addItemToCart,
+  removeItemFromCart,
+  setCart,
+} from '../services/cartApi';
 
 type CartQuantities = Record<string, number>;
 
@@ -40,6 +46,8 @@ interface CartValue {
 }
 
 const CartContext = createContext<CartValue | null>(null);
+
+export const CART_SYNC_DEBOUNCE_MS = 300;
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [quantities, setQuantities] = useState<CartQuantities>({});
@@ -110,6 +118,41 @@ export function CartProvider({ children }: { children: ReactNode }) {
     () => Object.values(quantities).some((qty) => qty > 0),
     [quantities],
   );
+
+  // Mirror the authoritative local cart to the server (debounced) so payment
+  // confirmation can snapshot exactly what the user sees.
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSyncedRef = useRef<string | null>(null);
+  useEffect(() => {
+    const snapshot = JSON.stringify(quantities);
+    if (snapshot === lastSyncedRef.current) {
+      return;
+    }
+    if (syncTimer.current) {
+      clearTimeout(syncTimer.current);
+    }
+    syncTimer.current = setTimeout(() => {
+      let auth: ReturnType<typeof getFirebaseAuth>;
+      try {
+        auth = getFirebaseAuth();
+      } catch {
+        return;
+      }
+      if (!auth.currentUser) {
+        return;
+      }
+      setCart(quantities)
+        .then(() => {
+          lastSyncedRef.current = snapshot;
+        })
+        .catch(() => undefined);
+    }, CART_SYNC_DEBOUNCE_MS);
+    return () => {
+      if (syncTimer.current) {
+        clearTimeout(syncTimer.current);
+      }
+    };
+  }, [quantities]);
 
   const value = useMemo<CartValue>(
     () => ({

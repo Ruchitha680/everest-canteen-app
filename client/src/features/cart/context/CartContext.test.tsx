@@ -7,6 +7,11 @@ import { CartProvider, useCart } from '../context/CartContext';
 
 jest.mock('../services/cartApi', () => ({
   addItemToCart: jest.fn(),
+  removeItemFromCart: jest.fn(),
+  setCart: jest.fn(),
+}));
+jest.mock('../../../services/firebase/firebase', () => ({
+  getFirebaseAuth: () => ({ currentUser: null }),
 }));
 
 const mockAddItemToCart = jest.mocked(addItemToCart);

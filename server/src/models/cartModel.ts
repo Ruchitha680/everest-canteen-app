@@ -2,6 +2,15 @@ import { getCanteenFirestore } from '../config/firebase';
 
 import type { CartDocument, CartItemEntry } from '../types/cart';
 
+export async function getCart(uid: string): Promise<CartDocument | null> {
+  const db = getCanteenFirestore();
+  const snapshot = await db.doc(`carts/${uid}`).get();
+  if (!snapshot.exists) {
+    return null;
+  }
+  return snapshot.data() as CartDocument;
+}
+
 export async function addItemAtomic(
   uid: string,
   entry: Omit<CartItemEntry, 'qty'>,
@@ -29,4 +38,14 @@ export async function addItemAtomic(
 
     return updated;
   });
+}
+
+export async function replaceCart(
+  uid: string,
+  items: CartItemEntry[],
+): Promise<CartDocument> {
+  const db = getCanteenFirestore();
+  const updated: CartDocument = { items, updatedAt: Date.now() };
+  await db.doc(`carts/${uid}`).set(updated);
+  return updated;
 }

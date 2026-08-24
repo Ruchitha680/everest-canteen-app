@@ -1,6 +1,6 @@
 import { ApiError } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
-import { addItemToCart } from './cartApi';
+import { addItemToCart, setCart } from './cartApi';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 
 jest.mock('../../menu/services/menuApi', () => ({
@@ -9,10 +9,6 @@ jest.mock('../../menu/services/menuApi', () => ({
 
 jest.mock('../../../services/firebase/firebase', () => ({
   getFirebaseAuth: jest.fn(),
-}));
-
-jest.mock('../../../services/registrationApi', () => ({
-  apiBaseUrl: jest.fn(() => 'http://localhost:3000'),
 }));
 
 const mockRemoteSyncEnabled = jest.mocked(remoteSyncEnabled);
@@ -33,9 +29,11 @@ const VALID_CART_BODY = {
   },
 };
 
-describe('cartApi.addItemToCart', () => {
+describe('cartApi', () => {
   const fetchMock = jest.fn();
+  const originalFetch = globalThis.fetch;
   const originalGate = process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
+  const originalBase = process.env.EXPO_PUBLIC_API_BASE_URL;
 
   function signedInUser(token: string | null) {
     return {
@@ -52,29 +50,45 @@ describe('cartApi.addItemToCart', () => {
     mockRemoteSyncEnabled.mockReturnValue(true);
     mockGetFirebaseAuth.mockReset();
     mockGetFirebaseAuth.mockReturnValue({
-      currentUser: signedInUser('id-token-1'),
+      currentUser: signedInUser('tok-cart'),
     } as never);
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'http://localhost:3000';
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
   });
 
   afterAll(() => {
     process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = originalGate;
+    process.env.EXPO_PUBLIC_API_BASE_URL = originalBase;
   });
 
   it('stays local-only when the remote sync gate is off', async () => {
     mockRemoteSyncEnabled.mockReturnValue(false);
 
-    const result = await addItemToCart('momo-1');
-
-    expect(result).toEqual({ ok: true, synced: false });
+    await expect(addItemToCart('momo-1')).resolves.toEqual({
+      ok: true,
+      synced: false,
+    });
+    await expect(setCart({ 'momo-1': 2 })).resolves.toEqual({
+      ok: true,
+      synced: false,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('stays local-only when no user is signed in', async () => {
+  it('stays local-only when no user is signed in (pre-auth behaviour)', async () => {
     mockGetFirebaseAuth.mockReturnValue({ currentUser: null } as never);
 
-    const result = await addItemToCart('momo-1');
-
-    expect(result).toEqual({ ok: true, synced: false });
+    await expect(addItemToCart('momo-1')).resolves.toEqual({
+      ok: true,
+      synced: false,
+    });
+    await expect(setCart({ 'momo-1': 2 })).resolves.toEqual({
+      ok: true,
+      synced: false,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -89,22 +103,52 @@ describe('cartApi.addItemToCart', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('posts the bearer-authenticated itemId and returns the parsed cart', async () => {
+  it('posts a single add to the server and reports synced', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, VALID_CART_BODY));
 
-    const result = await addItemToCart('momo-1');
-
-    expect(result.synced).toBe(true);
-    expect(result.cart).toEqual(VALID_CART_BODY.cart);
+    await expect(addItemToCart('momo-1')).resolves.toEqual({
+      ok: true,
+      synced: true,
+      cart: VALID_CART_BODY.cart,
+    });
     expect(fetchMock).toHaveBeenCalledWith(
       'http://localhost:3000/api/v1/cart/items',
       expect.objectContaining({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: 'Bearer id-token-1',
+          Authorization: 'Bearer tok-cart',
         },
         body: JSON.stringify({ itemId: 'momo-1' }),
+      }),
+    );
+  });
+
+  it('mirrors the full quantities map through PUT /api/v1/cart', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { cart: { items: [], updatedAt: 2 } }),
+    );
+
+    await expect(
+      setCart({ 'snacks-samosa': 2, 'breakfast-idli': 0, gone: 3 }),
+    ).resolves.toEqual({
+      ok: true,
+      synced: true,
+      cart: { items: [], updatedAt: 2 },
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.method).toBe('PUT');
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('/api/v1/cart');
+    expect(init.headers).toMatchObject({
+      Authorization: 'Bearer tok-cart',
+    });
+    expect(init.body).toBe(
+      JSON.stringify({
+        items: [
+          { itemId: 'snacks-samosa', qty: 2 },
+          { itemId: 'gone', qty: 3 },
+        ],
       }),
     );
   });
@@ -130,6 +174,22 @@ describe('cartApi.addItemToCart', () => {
       });
     },
   );
+
+  it('surfaces server validation errors instead of pretending success', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(409, {
+        error: { code: 'CONFLICT', message: 'currently unavailable' },
+      }),
+    );
+
+    await expect(addItemToCart('snacks-samosa')).rejects.toBeInstanceOf(
+      ApiError,
+    );
+    await expect(addItemToCart('snacks-samosa')).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'currently unavailable',
+    });
+  });
 
   it('maps transport failures to a NETWORK ApiError', async () => {
     fetchMock.mockRejectedValue(new TypeError('Network request failed'));

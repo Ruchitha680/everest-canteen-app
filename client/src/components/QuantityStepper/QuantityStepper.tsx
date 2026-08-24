@@ -1,7 +1,20 @@
-import { Pressable, Text, View } from 'react-native';
+import {
+  Pressable,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './QuantityStepper.styles';
+
+export interface QuantityStepperStyleOverrides {
+  pill?: StyleProp<ViewStyle>;
+  symbol?: StyleProp<TextStyle>;
+  count?: StyleProp<TextStyle>;
+}
 
 interface QuantityStepperProps {
   quantity: number;
@@ -13,6 +26,7 @@ interface QuantityStepperProps {
   /** Hard ceiling: "+" no-ops (and renders disabled) at this count. */
   max?: number;
   testID?: string;
+  styleOverrides?: QuantityStepperStyleOverrides;
 }
 
 /**
@@ -30,6 +44,7 @@ export function QuantityStepper({
   min,
   max,
   testID = 'quantity-stepper',
+  styleOverrides,
 }: QuantityStepperProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -39,7 +54,11 @@ export function QuantityStepper({
   return (
     <View
       testID={testID}
-      style={[styles.pill, disabled && styles.pillDisabled]}
+      style={[
+        styles.pill,
+        styleOverrides?.pill,
+        disabled && styles.pillDisabled,
+      ]}
     >
       <Pressable
         testID={`${testID}-decrement`}
@@ -51,14 +70,22 @@ export function QuantityStepper({
         style={[styles.step, (disabled || atMin) && styles.actionDisabled]}
       >
         <Text
-          style={[styles.symbol, (disabled || atMin) && styles.textDisabled]}
+          style={[
+            styles.symbol,
+            styleOverrides?.symbol,
+            (disabled || atMin) && styles.textDisabled,
+          ]}
         >
           −
         </Text>
       </Pressable>
       <Text
         testID={`${testID}-count`}
-        style={[styles.count, disabled && styles.textDisabled]}
+        style={[
+          styles.count,
+          styleOverrides?.count,
+          disabled && styles.textDisabled,
+        ]}
       >
         {quantity}
       </Text>
@@ -72,7 +99,11 @@ export function QuantityStepper({
         style={[styles.step, (disabled || atMax) && styles.actionDisabled]}
       >
         <Text
-          style={[styles.symbol, (disabled || atMax) && styles.textDisabled]}
+          style={[
+            styles.symbol,
+            styleOverrides?.symbol,
+            (disabled || atMax) && styles.textDisabled,
+          ]}
         >
           +
         </Text>

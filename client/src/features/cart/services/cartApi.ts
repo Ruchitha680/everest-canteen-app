@@ -1,6 +1,5 @@
-import { ApiError } from '../../../services/api/apiClient';
+import { ApiError, apiPost, apiPut } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
-import { apiBaseUrl } from '../../../services/registrationApi';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 
 export interface ServerCartItem {
@@ -23,25 +22,8 @@ export interface AddItemResult {
 
 const LOCAL_ONLY_RESULT: AddItemResult = { ok: true, synced: false };
 
-interface ErrorEnvelope {
-  error?: {
-    code?: string;
-    message?: string;
-  };
-}
-
-async function bearerToken(): Promise<string | null> {
-  const user = getFirebaseAuth().currentUser;
-  if (!user) {
-    return null;
-  }
-  try {
-    return await user.getIdToken();
-  } catch {
-    return null;
-  }
-}
-
+/** Validates a server cart payload so malformed responses never reach the
+ * cart context (guards carried over from the raw-fetch implementation). */
 function parseCart(payload: unknown): ServerCart | null {
   const cart = (payload as { cart?: unknown } | null)?.cart;
   if (typeof cart !== 'object' || cart === null) {
@@ -66,58 +48,71 @@ function parseCart(payload: unknown): ServerCart | null {
   return { items, updatedAt: raw.updatedAt };
 }
 
-function failureFor(status: number, body: unknown): ApiError {
-  const envelope = (body ?? {}) as ErrorEnvelope;
-  const code =
-    typeof envelope.error?.code === 'string' ? envelope.error.code : 'UNKNOWN';
-  const message =
-    typeof envelope.error?.message === 'string' &&
-    envelope.error.message.length > 0
-      ? envelope.error.message
-      : `Request failed with status ${status}`;
-  return new ApiError(status, code as ApiError['code'], message);
+async function currentTokenOrNull(): Promise<string | null> {
+  try {
+    const user = getFirebaseAuth().currentUser;
+    if (!user) {
+      return null;
+    }
+    return await user.getIdToken();
+  } catch {
+    return null;
+  }
+}
+
+function malformedCartError(): ApiError {
+  return new ApiError(200, 'UNKNOWN', 'Malformed cart response');
 }
 
 export async function addItemToCart(itemId: string): Promise<AddItemResult> {
   if (!remoteSyncEnabled()) {
+    // Env-gated sync stays off — pure local cart behaviour.
     return LOCAL_ONLY_RESULT;
   }
+  const token = await currentTokenOrNull();
+  if (!token) {
+    // No authenticated session yet — keep the pre-auth local-cart behaviour.
+    return LOCAL_ONLY_RESULT;
+  }
+  const result = await apiPost<{ cart: unknown }>(
+    '/api/v1/cart/items',
+    { itemId },
+    { authToken: token },
+  );
+  const cart = parseCart(result);
+  if (!cart) {
+    throw malformedCartError();
+  }
+  return { ok: true, synced: true, cart };
+}
 
-  const token = await bearerToken();
+/**
+ * Mirrors the full local cart to the server so payment confirmation can
+ * snapshot the exact items the user sees. Quantities of 0 remove the item.
+ * Without an authenticated session this is a local no-op.
+ */
+export async function setCart(
+  quantities: Record<string, number>,
+): Promise<AddItemResult> {
+  if (!remoteSyncEnabled()) {
+    return LOCAL_ONLY_RESULT;
+  }
+  const token = await currentTokenOrNull();
   if (!token) {
     return LOCAL_ONLY_RESULT;
   }
-
-  let response: Response;
-  try {
-    response = await fetch(`${apiBaseUrl()}/api/v1/cart/items`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ itemId }),
-    });
-  } catch {
-    throw new ApiError(0, 'NETWORK', 'Network request failed');
-  }
-
-  let body: unknown = null;
-  try {
-    body = await response.json();
-  } catch {
-    body = null;
-  }
-
-  if (!response.ok) {
-    throw failureFor(response.status, body);
-  }
-
-  const cart = parseCart(body);
+  const items = Object.entries(quantities)
+    .filter(([, qty]) => qty > 0)
+    .map(([itemId, qty]) => ({ itemId, qty }));
+  const result = await apiPut<{ cart: unknown }>(
+    '/api/v1/cart',
+    { items },
+    { authToken: token },
+  );
+  const cart = parseCart(result);
   if (!cart) {
-    throw new ApiError(response.status, 'UNKNOWN', 'Malformed cart response');
+    throw malformedCartError();
   }
-
   return { ok: true, synced: true, cart };
 }
 

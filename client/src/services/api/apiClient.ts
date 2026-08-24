@@ -57,16 +57,24 @@ function toApiError(status: number, body: unknown): ApiError {
 }
 
 async function request<T>(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT',
   path: string,
   body?: unknown,
+  authToken?: string,
 ): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
+
   let response: Response;
   try {
     response = await fetch(buildUrl(path), {
       method,
-      headers:
-        body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -80,10 +88,29 @@ async function request<T>(
   return parsed as T;
 }
 
-export function apiGet<T>(path: string): Promise<T> {
-  return request<T>('GET', path);
+export interface ApiRequestOptions {
+  authToken?: string;
 }
 
-export function apiPost<T>(path: string, payload: unknown): Promise<T> {
-  return request<T>('POST', path, payload);
+export function apiGet<T>(
+  path: string,
+  options?: ApiRequestOptions,
+): Promise<T> {
+  return request<T>('GET', path, undefined, options?.authToken);
+}
+
+export function apiPost<T>(
+  path: string,
+  payload: unknown,
+  options?: ApiRequestOptions,
+): Promise<T> {
+  return request<T>('POST', path, payload, options?.authToken);
+}
+
+export function apiPut<T>(
+  path: string,
+  payload: unknown,
+  options?: ApiRequestOptions,
+): Promise<T> {
+  return request<T>('PUT', path, payload, options?.authToken);
 }
