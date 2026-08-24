@@ -1,7 +1,7 @@
 import { ApiError } from '../../../services/api/apiClient';
 import { addItemToCart, setCart } from './cartApi';
 
-const currentUserRef: {
+const mockCurrentUserRef: {
   current: { getIdToken: () => Promise<string> } | null;
 } = {
   current: {
@@ -10,7 +10,7 @@ const currentUserRef: {
 };
 
 jest.mock('../../../services/firebase/firebase', () => ({
-  getFirebaseAuth: () => ({ currentUser: currentUserRef.current }),
+  getFirebaseAuth: () => ({ currentUser: mockCurrentUserRef.current }),
 }));
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -32,7 +32,7 @@ describe('cartApi', () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
-    currentUserRef.current = { getIdToken: async () => 'tok-cart' };
+    mockCurrentUserRef.current = { getIdToken: async () => 'tok-cart' };
   });
 
   afterEach(() => {
@@ -40,7 +40,7 @@ describe('cartApi', () => {
   });
 
   it('stays local without an authenticated session (pre-auth behaviour)', async () => {
-    currentUserRef.current = null;
+    mockCurrentUserRef.current = null;
     const fetchMock = jest.fn();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
