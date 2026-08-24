@@ -1,5 +1,5 @@
 import { loadEnv } from './env';
-import { getRazorpayKeyId, getRazorpayKeySecret } from './env';
+import { getChefEmail, getRazorpayKeyId, getRazorpayKeySecret } from './env';
 
 const ORIGINAL_ENV = { ...process.env };
 const VALID_ENV = { EXPO_PUBLIC_USER_DOMAIN: 'everest.engineering' };
@@ -115,5 +115,27 @@ describe('Razorpay credential accessors (008-razorpay-place-order)', () => {
 
     Object.assign(process.env, { RAZORPAY_KEY_SECRET: '' });
     expect(() => getRazorpayKeySecret()).toThrow(/RAZORPAY_KEY_SECRET/);
+  });
+});
+
+describe('Chef email accessor (009-realtime-order-sync)', () => {
+  beforeEach(() => {
+    delete process.env.CHEF_EMAIL;
+  });
+
+  it('returns the trimmed, lower-cased chef email when configured', () => {
+    Object.assign(process.env, { CHEF_EMAIL: '  Ramesh@Gmail.com  ' });
+
+    expect(getChefEmail()).toBe('ramesh@gmail.com');
+  });
+
+  it('throws naming CHEF_EMAIL when it is missing', () => {
+    expect(() => getChefEmail()).toThrow(/CHEF_EMAIL/);
+  });
+
+  it('throws naming CHEF_EMAIL when it is blank', () => {
+    Object.assign(process.env, { CHEF_EMAIL: '   ' });
+
+    expect(() => getChefEmail()).toThrow(/CHEF_EMAIL/);
   });
 });
