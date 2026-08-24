@@ -1,4 +1,4 @@
-import { addItemAtomic } from '../models/cartModel';
+import { addItemAtomic, replaceCart } from '../models/cartModel';
 import { getMenuItem } from '../models/menuModel';
 import type { CartResponse } from '../types/cart';
 
@@ -60,4 +60,58 @@ export async function addItemToCart(
       updatedAt: stored.updatedAt,
     },
   };
+}
+
+export async function setCart(
+  uid: string,
+  rawItems: unknown,
+): Promise<CartResponse> {
+  if (!Array.isArray(rawItems)) {
+    throw new CartValidationError('items must be a list of {itemId, qty}');
+  }
+
+  const quantities = new Map<string, number>();
+  for (const raw of rawItems) {
+    const entry = (raw ?? {}) as { itemId?: unknown; qty?: unknown };
+    const itemId = typeof entry.itemId === 'string' ? entry.itemId.trim() : '';
+    const qty =
+      typeof entry.qty === 'number' && Number.isInteger(entry.qty)
+        ? entry.qty
+        : NaN;
+    if (!itemId || Number.isNaN(qty) || qty < 0) {
+      throw new CartValidationError(
+        'each item needs a non-empty itemId and an integer qty >= 0',
+      );
+    }
+    quantities.set(itemId, Math.min(qty, (quantities.get(itemId) ?? 0) + qty));
+  }
+
+  const stored: Array<{
+    itemId: string;
+    name: string;
+    unitPrice: number;
+    qty: number;
+  }> = [];
+
+  for (const [itemId, qty] of quantities) {
+    if (qty === 0) {
+      continue;
+    }
+    const item = await getMenuItem(itemId);
+    if (!item) {
+      throw new MenuItemNotFoundError(
+        `Menu item "${itemId}" is not on the menu`,
+      );
+    }
+    if (!item.available) {
+      throw new MenuItemUnavailableError(
+        `${item.name} is currently unavailable`,
+      );
+    }
+    stored.push({ itemId, name: item.name, unitPrice: item.price, qty });
+  }
+
+  await replaceCart(uid.trim(), stored);
+
+  return { cart: { items: stored, updatedAt: Date.now() } };
 }
