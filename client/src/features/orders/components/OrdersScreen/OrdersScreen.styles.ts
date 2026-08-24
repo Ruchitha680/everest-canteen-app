@@ -1,21 +1,27 @@
-import { StyleSheet } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, radius, spacing, typography, dimensions, fonts }: Theme,
-  isCompact = false,
+  { colors, dimensions, radius, spacing, typography, fonts }: Theme,
+  _isCompact = false,
 ) =>
   StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.pageBg,
     },
     body: {
       flex: 1,
       alignSelf: 'center',
       width: '100%',
-      maxWidth: dimensions.menuCardMaxWidth,
+      maxWidth: dimensions.ordersContentWidth,
       paddingHorizontal: spacing.xl,
+      paddingTop: spacing.xl + 4,
     },
     bottomBar: {
       marginTop: 'auto',
@@ -28,7 +34,9 @@ export const createStyles = (
     },
     bigCard: {
       backgroundColor: colors.card,
-      borderRadius: 28,
+      borderRadius: 23,
+      borderWidth: 1.5,
+      borderColor: colors.cardBorderWarm,
       overflow: 'hidden',
     },
     emptyCard: {
@@ -45,10 +53,13 @@ export const createStyles = (
     },
 
     heading: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.lg,
+      fontFamily: fonts.display,
+      fontSize: 31,
       color: colors.heading,
-      marginVertical: spacing.md,
+      marginBottom: spacing.lg,
+    },
+    sectionHeading: {
+      marginTop: spacing.xxl + 11,
     },
     list: {
       flex: 1,
@@ -57,32 +68,32 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
+      paddingVertical: spacing.md + 8,
       gap: spacing.md,
     },
     lineDivider: {
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
+      borderBottomColor: colors.cardBorderWarm,
     },
     imageBox: {
-      width: 56,
-      height: 56,
-      borderRadius: 12,
+      width: 70,
+      height: 70,
+      borderRadius: 17,
       overflow: 'hidden',
       backgroundColor: colors.actionBg,
     },
     lineInfo: {
       flex: 1,
-      gap: 2,
+      gap: 3,
     },
     name: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.md,
-      color: colors.text,
+      fontFamily: typography.family.semibold,
+      fontSize: 19,
+      color: colors.heading,
     },
     qty: {
       fontFamily: typography.family.regular,
-      fontSize: typography.size.sm,
+      fontSize: 16,
       color: colors.muted,
     },
     removeButton: {
@@ -93,9 +104,9 @@ export const createStyles = (
       borderRadius: radius.control,
     },
     price: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
-      color: colors.heading,
+      fontFamily: typography.family.regular,
+      fontSize: 16,
+      color: colors.muted,
     },
 
     paymentNotice: {
@@ -103,7 +114,8 @@ export const createStyles = (
       fontSize: typography.size.sm,
       color: colors.danger,
       textAlign: 'center',
-      marginTop: -spacing.md,
+      marginTop: -spacing.sm,
+      marginBottom: spacing.md,
     },
 
     paymentNoticeSuccess: {
@@ -119,39 +131,127 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      backgroundColor: colors.accentSoft,
+      backgroundColor: colors.totalCream,
       paddingHorizontal: spacing.xl,
-      paddingVertical: spacing.xl,
+      minHeight: 74,
       gap: spacing.md,
     },
     totalLabel: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.lg,
-      color: colors.heading,
+      fontFamily: fonts.medium,
+      fontSize: 18,
+      color: colors.textSecondary,
     },
     totalValue: {
-      fontFamily: fonts.extrabold,
-      fontSize: typography.size.xl,
-      color: colors.accent,
+      fontFamily: fonts.display,
+      fontSize: 25,
+      color: colors.orangeValue,
     },
 
-    placeOrderButton: {
+    placeOrderArea: {
+      backgroundColor: colors.card,
+      paddingHorizontal: 23,
+      paddingTop: 11,
+      paddingBottom: 23,
+      borderRadius: 23,
       marginTop: spacing.lg,
-      marginBottom: spacing.xl,
+      borderWidth: 1.5,
+      borderColor: colors.cardBorderWarm,
+    },
+    placeOrderButton: {
       alignSelf: 'stretch',
-      minHeight: isCompact ? 64 : 96,
+      minHeight: 69,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: spacing.xl,
-      borderRadius: radius.button,
-      backgroundColor: colors.accent,
+      borderRadius: 23,
+      backgroundColor: colors.orangeDeep,
+      ...(Platform.OS === 'web'
+        ? ({ transition: 'background-color 150ms ease' } as ViewStyle)
+        : null),
     },
+    placeOrderButtonHovered:
+      Platform.OS === 'web'
+        ? ({ backgroundColor: colors.orangeValue } as ViewStyle)
+        : {},
     placeOrderButtonDisabled: {
       backgroundColor: colors.disabled,
     },
     placeOrderLabel: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.lg,
-      color: colors.textOnAccent,
+      fontFamily: fonts.semibold,
+      fontSize: 19,
+      color: colors.textPrimary,
     },
   });
+
+export interface SegmentStyleOverrides {
+  track?: ViewStyle;
+  segment?: ViewStyle;
+  segmentActive?: ViewStyle;
+  label?: TextStyle;
+  labelActive?: TextStyle;
+}
+
+export function createSegmentOverrides({
+  colors,
+}: Pick<Theme, 'colors'>): SegmentStyleOverrides {
+  return {
+    track: {
+      height: 68,
+      borderRadius: 23,
+      borderWidth: 2,
+      borderColor: colors.borderSoft,
+      backgroundColor: colors.trackBg,
+      padding: 5,
+    },
+    segment: {
+      borderRadius: 18,
+    },
+    segmentActive: {
+      backgroundColor: colors.card,
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.06,
+      shadowRadius: 5,
+      elevation: 1,
+    },
+    label: {
+      fontSize: 19,
+      fontWeight: '600',
+      color: colors.inactiveTab,
+    },
+    labelActive: {
+      color: colors.text,
+    },
+  };
+}
+
+export interface StepperStyleOverrides {
+  pill?: ViewStyle;
+  symbol?: TextStyle;
+  count?: TextStyle;
+}
+
+export function createStepperOverrides({
+  colors,
+}: Pick<Theme, 'colors'>): StepperStyleOverrides {
+  return {
+    pill: {
+      backgroundColor: colors.pillCream,
+      height: 41,
+      minWidth: 116,
+      borderRadius: 22,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    symbol: {
+      fontSize: 20,
+      fontWeight: '600',
+      color: colors.orangeDeep,
+    },
+    count: {
+      fontSize: 18,
+      fontWeight: '600',
+      color: colors.orangeValue,
+    },
+  };
+}
