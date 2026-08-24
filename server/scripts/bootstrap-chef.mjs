@@ -1,4 +1,4 @@
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
+import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
@@ -58,7 +58,8 @@ try {
   }
 }
 
-await getFirestore()
+// Same named database the app reads/writes — never `(default)`.
+await getFirestore(getApp(), process.env.FIRESTORE_DATABASE_ID ?? 'canteen')
   .collection('config')
   .doc('chefEmail')
   .set({ email }, { merge: true });
