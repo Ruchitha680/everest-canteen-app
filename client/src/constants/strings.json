@@ -60,6 +60,7 @@
       "sessionExpired": "Your session has expired. Please click the email link again to continue.",
       "genericError": "Something went wrong. Please try again.",
       "profileSaveFailed": "Your account is ready, but we could not save your profile. Please retry saving.",
+      "accountCreatedSuccess": "Account created successfully! Please log in.",
       "verificationCheckFailed": "We couldn't confirm your verification just now. Please recheck your status.",
       "verifiedEmailUnavailable": "We couldn't confirm your verified email. Please verify your email again.",
       "recheckStatus": "Recheck status"
