@@ -1,13 +1,10 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  dimensions,
-}: Theme) =>
+export const createStyles = (
+  { colors, radius, spacing, typography, dimensions, fonts }: Theme,
+  isCompact = false,
+) =>
   StyleSheet.create({
     screen: {
       flex: 1,
@@ -101,22 +98,60 @@ export const createStyles = ({
       color: colors.heading,
     },
 
+    paymentNotice: {
+      fontFamily: fonts.medium,
+      fontSize: typography.size.sm,
+      color: colors.danger,
+      textAlign: 'center',
+      marginTop: -spacing.md,
+    },
+
+    paymentNoticeSuccess: {
+      color: colors.green,
+    },
+
+    activeOrders: {
+      gap: spacing.lg,
+      paddingBottom: spacing.xl,
+    },
+
     totalBand: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       backgroundColor: colors.accentSoft,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.xl,
+      paddingVertical: spacing.xl,
+      gap: spacing.md,
     },
     totalLabel: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
+      fontSize: typography.size.lg,
       color: colors.heading,
     },
     totalValue: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
-      color: colors.heading,
+      fontFamily: fonts.extrabold,
+      fontSize: typography.size.xl,
+      color: colors.accent,
+    },
+
+    placeOrderButton: {
+      marginTop: spacing.lg,
+      marginBottom: spacing.xl,
+      alignSelf: 'stretch',
+      minHeight: isCompact ? 64 : 96,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.xl,
+      borderRadius: radius.button,
+      backgroundColor: colors.accent,
+    },
+    placeOrderButtonDisabled: {
+      backgroundColor: colors.disabled,
+    },
+    placeOrderLabel: {
+      fontFamily: fonts.bold,
+      fontSize: typography.size.lg,
+      color: colors.textOnAccent,
     },
   });
