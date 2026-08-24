@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { isRole } from '../../../auth/types';
@@ -15,6 +15,14 @@ import { QuantityStepper } from '../../../../components/QuantityStepper/Quantity
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { OrderCard } from '../OrderCard/OrderCard';
+import type { OrderSummary } from '../../types';
+import { listOrders } from '../../services/ordersApi';
+import {
+  confirmAndCreateOrder,
+  createCheckoutSession,
+} from '../../../payments/services/paymentsApi';
+import { openCheckout } from '../../../payments/services/razorpayCheckout';
 import { createStyles } from './OrdersScreen.styles';
 
 type StatusTab = 'ongoing' | 'delivered';
@@ -24,23 +32,16 @@ const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
 export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = createStyles(theme, isCompact);
   const router = useRouter();
   const cart = useCart();
   const { items } = useMenuData();
   const [statusTab, setStatusTab] = useState<StatusTab>('ongoing');
-
-  if (!isRole(session.role)) {
-    return <Redirect href="/sign-in" />;
-  }
-  const role = session.role;
-
-  function handleTabSelect(tab: 'menu' | 'orders' | 'tickets'): void {
-    if (tab === 'orders') {
-      return;
-    }
-    router.push(`/${tab}`);
-  }
+  const [placing, setPlacing] = useState(false);
+  const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
+  const [paymentTone, setPaymentTone] = useState<'success' | 'error'>('error');
+  const [ordersRefresh, setOrdersRefresh] = useState(0);
 
   const lines =
     statusTab === 'ongoing'
@@ -59,6 +60,92 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           })
           .filter((line): line is NonNullable<typeof line> => line !== null)
       : [];
+
+  const totals = useMemo(() => {
+    const totalItems = lines.reduce((sum, line) => sum + line.qty, 0);
+    const amount = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+    const countLabel =
+      totalItems === 1
+        ? strings.orders.itemsCountOne.replace('{count}', '1')
+        : strings.orders.itemsCountOther.replace('{count}', String(totalItems));
+    return { totalItems, formattedTotal: `₹${amount.toFixed(2)}`, countLabel };
+  }, [lines]);
+
+  useEffect(() => {
+    if (statusTab !== 'ongoing') {
+      return;
+    }
+    let cancelled = false;
+    session
+      .getIdToken()
+      .then((token) => (token ? listOrders(token) : null))
+      .then((response) => {
+        if (!cancelled && response) {
+          setOrders(response.orders);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [statusTab, session, ordersRefresh]);
+
+  if (!isRole(session.role)) {
+    return <Redirect href="/sign-in" />;
+  }
+  const role = session.role;
+
+  function handleTabSelect(tab: 'menu' | 'orders' | 'tickets'): void {
+    if (tab === 'orders') {
+      return;
+    }
+    router.push(`/${tab}`);
+  }
+
+  async function handlePlaceOrder(): Promise<void> {
+    if (placing || totals.totalItems === 0) {
+      return;
+    }
+    setPlacing(true);
+    setPaymentNotice(null);
+    setPaymentTone('error');
+    try {
+      const token = await session.getIdToken();
+      if (!token) {
+        setPaymentNotice(strings.payments.checkoutFailed);
+        return;
+      }
+      const checkoutSession = await createCheckoutSession(
+        lines.map((line) => ({ itemId: line.id, quantity: line.qty })),
+        token,
+      );
+      const result = await openCheckout(checkoutSession);
+      if (result.kind === 'cancelled') {
+        setPaymentNotice(strings.payments.paymentCancelled);
+        return;
+      }
+      if (result.kind === 'failed') {
+        setPaymentNotice(
+          result.message
+            ? `${strings.payments.orderNotConfirmed} ${result.message}`
+            : strings.payments.orderNotConfirmed,
+        );
+        return;
+      }
+      try {
+        await confirmAndCreateOrder(result.confirmation, token);
+      } catch {
+        setPaymentNotice(strings.payments.orderNotConfirmed);
+        return;
+      }
+      cart.reset();
+      setOrdersRefresh((count) => count + 1);
+      setPaymentTone('success');
+      setPaymentNotice(strings.payments.paymentSuccess);
+    } finally {
+      setPlacing(false);
+    }
+  }
 
   return (
     <View style={styles.screen}>
@@ -90,7 +177,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
             />
           </View>
         ) : (
-          <>
+          <ScrollView style={styles.list} testID="orders-history-list">
             <Text style={styles.heading}>{strings.orders.title}</Text>
             {lines.length === 0 ? (
               <View
@@ -106,7 +193,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                 <Text style={styles.emptyText}>{strings.orders.empty}</Text>
               </View>
             ) : (
-              <ScrollView style={styles.list}>
+              <>
                 <View style={styles.bigCard}>
                   {lines.map((line, index) => (
                     <View
@@ -148,26 +235,64 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                   ))}
                   <View style={styles.totalBand}>
                     <Text style={styles.totalLabel}>
-                      {`${strings.orders.totalLabel} · ${
-                        lines.length === 1
-                          ? strings.orders.itemsCountOne.replace('{count}', '1')
-                          : strings.orders.itemsCountOther.replace(
-                              '{count}',
-                              String(lines.length),
-                            )
-                      }`}
+                      {`${strings.orders.totalLabel} · ${totals.countLabel}`}
                     </Text>
                     <Text style={styles.totalValue} testID="orders-grand-total">
-                      {`₹${lines.reduce(
-                        (sum, line) => sum + line.price * line.qty,
-                        0,
-                      )}`}
+                      {totals.formattedTotal}
                     </Text>
                   </View>
                 </View>
-              </ScrollView>
+                <Pressable
+                  testID="place-order-button"
+                  onPress={() => {
+                    void handlePlaceOrder();
+                  }}
+                  disabled={totals.totalItems === 0 || placing}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
+                  accessibilityState={{
+                    disabled: totals.totalItems === 0 || placing,
+                  }}
+                  style={[
+                    styles.placeOrderButton,
+                    totals.totalItems === 0 && styles.placeOrderButtonDisabled,
+                  ]}
+                >
+                  <Text
+                    style={styles.placeOrderLabel}
+                    testID="place-order-label"
+                  >
+                    {`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
+                  </Text>
+                </Pressable>
+              </>
             )}
-          </>
+            {paymentNotice ? (
+              <Text
+                style={[
+                  styles.paymentNotice,
+                  paymentTone === 'success' && styles.paymentNoticeSuccess,
+                ]}
+                testID="orders-payment-message"
+              >
+                {paymentNotice}
+              </Text>
+            ) : null}
+            <Text style={styles.heading}>{strings.orders.placedOrders}</Text>
+            {orders.length === 0 ? (
+              <CenteredState
+                emoji="🧾"
+                message={strings.orders.activeEmpty}
+                testID="orders-active-empty"
+              />
+            ) : (
+              <View style={styles.activeOrders}>
+                {orders.map((order) => (
+                  <OrderCard key={order.orderId} order={order} />
+                ))}
+              </View>
+            )}
+          </ScrollView>
         )}
       </View>
 
