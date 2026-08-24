@@ -1,17 +1,22 @@
-import { addItemAtomic } from '../models/cartModel';
+import { addItemAtomic, replaceCart } from '../models/cartModel';
 import { getMenuItem } from '../models/menuModel';
 import {
   addItemToCart,
   CartValidationError,
   MenuItemNotFoundError,
   MenuItemUnavailableError,
+  setCart,
 } from './cartService';
 
 jest.mock('../models/menuModel', () => ({ getMenuItem: jest.fn() }));
-jest.mock('../models/cartModel', () => ({ addItemAtomic: jest.fn() }));
+jest.mock('../models/cartModel', () => ({
+  addItemAtomic: jest.fn(),
+  replaceCart: jest.fn(),
+}));
 
 const mockGetMenuItem = jest.mocked(getMenuItem);
 const mockAddItemAtomic = jest.mocked(addItemAtomic);
+const mockReplaceCart = jest.mocked(replaceCart);
 
 const SAMOSA = {
   id: 'snacks-samosa',
@@ -92,5 +97,83 @@ describe('cartService.addItemToCart', () => {
     await expect(addItemToCart('user-1', 'snacks-samosa')).rejects.toThrow(
       'firestore down',
     );
+  });
+});
+
+describe('cartService.setCart', () => {
+  beforeEach(() => {
+    mockGetMenuItem.mockReset();
+    mockReplaceCart.mockReset();
+    mockReplaceCart.mockImplementation(async (_uid, items) => ({
+      items,
+      updatedAt: 1_756_000_000_000,
+    }));
+    process.env.FIRESTORE_EMULATOR_HUB = process.env.FIRESTORE_EMULATOR_HUB;
+  });
+
+  it('replaces the cart with validated items and drops zero quantities', async () => {
+    mockGetMenuItem.mockImplementation(async (id: string) =>
+      id === 'snacks-samosa'
+        ? { id, name: 'Samosa', price: 20, available: true }
+        : null,
+    );
+
+    const result = await setCart('user-1', [
+      { itemId: 'snacks-samosa', qty: 2 },
+      { itemId: 'gone-item', qty: 0 },
+    ]);
+
+    expect(result.cart.items).toEqual([
+      { itemId: 'snacks-samosa', name: 'Samosa', unitPrice: 20, qty: 2 },
+    ]);
+    expect(mockReplaceCart).toHaveBeenCalledWith('user-1', [
+      { itemId: 'snacks-samosa', name: 'Samosa', unitPrice: 20, qty: 2 },
+    ]);
+  });
+
+  it('accepts an empty list to clear the cart', async () => {
+    const result = await setCart('user-1', []);
+    expect(result.cart.items).toEqual([]);
+    expect(mockReplaceCart).toHaveBeenCalledWith('user-1', []);
+  });
+
+  it('rejects a non-list payload', async () => {
+    await expect(setCart('user-1', { itemId: 'x' })).rejects.toBeInstanceOf(
+      CartValidationError,
+    );
+  });
+
+  it('rejects entries with missing ids or negative quantities', async () => {
+    await expect(
+      setCart('user-1', [{ itemId: '', qty: 1 }]),
+    ).rejects.toBeInstanceOf(CartValidationError);
+    await expect(
+      setCart('user-1', [{ itemId: 'snacks-samosa', qty: -1 }]),
+    ).rejects.toBeInstanceOf(CartValidationError);
+    await expect(
+      setCart('user-1', [{ itemId: 'snacks-samosa', qty: 1.5 }]),
+    ).rejects.toBeInstanceOf(CartValidationError);
+    expect(mockReplaceCart).not.toHaveBeenCalled();
+  });
+
+  it('maps unknown items to MenuItemNotFoundError', async () => {
+    mockGetMenuItem.mockResolvedValue(null);
+    await expect(
+      setCart('user-1', [{ itemId: 'nope', qty: 1 }]),
+    ).rejects.toBeInstanceOf(MenuItemNotFoundError);
+    expect(mockReplaceCart).not.toHaveBeenCalled();
+  });
+
+  it('maps unavailable items to MenuItemUnavailableError', async () => {
+    mockGetMenuItem.mockResolvedValue({
+      id: 'snacks-samosa',
+      name: 'Samosa',
+      price: 20,
+      available: false,
+    });
+    await expect(
+      setCart('user-1', [{ itemId: 'snacks-samosa', qty: 1 }]),
+    ).rejects.toBeInstanceOf(MenuItemUnavailableError);
+    expect(mockReplaceCart).not.toHaveBeenCalled();
   });
 });
