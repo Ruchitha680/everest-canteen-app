@@ -115,6 +115,9 @@ describe('signIn', () => {
     await expect(pending).resolves.toEqual({ ok: true, role: 'chef' });
   });
 
+  // TEMPORARY STUB (product decision): organizational users sign in with any
+  // password — even a blank one. Update alongside authService when real auth
+  // replaces this branch.
   it('lets any @everest.engineering user in with any non-empty password', async () => {
     const pending = signIn('Chaitanya@EVEREST.engineering', 'whatever-123');
 
@@ -123,9 +126,6 @@ describe('signIn', () => {
     await expect(pending).resolves.toEqual({ ok: true, role: 'user' });
   });
 
-  // TEMPORARY STUB (product decision): organizational users sign in with any
-  // password — even a blank one. Update alongside authService when real auth
-  // replaces this branch.
   it('lets any @everest.engineering user in with a BLANK password too', async () => {
     const pending = signIn('Chaitanya@EVEREST.engineering', '');
 
