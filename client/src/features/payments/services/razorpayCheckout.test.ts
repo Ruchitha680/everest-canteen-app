@@ -1,0 +1,206 @@
+import { Platform } from 'react-native';
+
+import type { CheckoutSession } from '../types';
+import { openCheckout } from './razorpayCheckout';
+
+jest.mock('react-native-razorpay', () => ({
+  __esModule: true,
+  default: { open: jest.fn() },
+}));
+
+import RazorpayNative from 'react-native-razorpay';
+
+const mockNativeOpen = jest.mocked(RazorpayNative.open);
+
+const SESSION: CheckoutSession = {
+  razorpayOrderId: 'order_RB58MiP5SPFYyM',
+  keyId: 'rzp_test_XXXXXXXXXXXX',
+  amountPaise: 2098,
+  currency: 'INR',
+  displayTotal: '₹20.98',
+};
+
+type CapturedOptions = {
+  key?: string;
+  order_id?: string;
+  amount?: number;
+  currency?: string;
+  name?: string;
+  theme?: { color?: string };
+  handler?: (response: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => void;
+  modal?: { ondismiss?: () => void };
+};
+
+let capturedWebOptions: CapturedOptions | null = null;
+
+class FakeWebRazorpay {
+  options: CapturedOptions;
+
+  constructor(options: CapturedOptions) {
+    this.options = options;
+    capturedWebOptions = options;
+  }
+
+  open(): void {}
+}
+
+const ORIGINAL_PLATFORM_OS = Platform.OS;
+
+function setPlatform(os: typeof Platform.OS): void {
+  Object.defineProperty(Platform, 'OS', {
+    value: os,
+    configurable: true,
+    writable: true,
+  });
+}
+
+function setWindowRazorpay(value: unknown): void {
+  (window as unknown as { Razorpay?: unknown }).Razorpay = value;
+}
+
+function flushMicrotasks(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+describe('razorpayCheckout.openCheckout', () => {
+  beforeEach(() => {
+    mockNativeOpen.mockReset();
+    capturedWebOptions = null;
+    setWindowRazorpay(undefined);
+    document.head.innerHTML = '';
+    jest.spyOn(document, 'createElement');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    setPlatform(ORIGINAL_PLATFORM_OS);
+  });
+
+  describe('android (native module)', () => {
+    beforeEach(() => setPlatform('android'));
+
+    it('opens the native sheet with the session options and maps success', async () => {
+      mockNativeOpen.mockResolvedValue({
+        razorpay_order_id: 'order_RB58MiP5SPFYyM',
+        razorpay_payment_id: 'pay_29QQoUBi66xm2f',
+        razorpay_signature: '9ef4ff',
+      } as never);
+
+      const result = await openCheckout(SESSION);
+
+      expect(mockNativeOpen).toHaveBeenCalledTimes(1);
+      expect(mockNativeOpen).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: 'rzp_test_XXXXXXXXXXXX',
+          order_id: 'order_RB58MiP5SPFYyM',
+          amount: 2098,
+          currency: 'INR',
+        }),
+      );
+      expect(result).toStrictEqual({
+        kind: 'success',
+        confirmation: {
+          razorpayOrderId: 'order_RB58MiP5SPFYyM',
+          razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+          razorpaySignature: '9ef4ff',
+        },
+      });
+    });
+
+    it('maps a cancelled native sheet to a cancelled result', async () => {
+      const cancellation = Object.assign(new Error('cancelled'), {
+        code: 'PAYMENT_CANCELLED',
+      });
+      mockNativeOpen.mockRejectedValue(cancellation);
+
+      const result = await openCheckout(SESSION);
+
+      expect(result).toStrictEqual({ kind: 'cancelled' });
+    });
+
+    it('maps provider errors to a failed result carrying the message', async () => {
+      mockNativeOpen.mockRejectedValue(new Error('gateway timeout'));
+
+      const result = await openCheckout(SESSION);
+
+      expect(result).toStrictEqual({
+        kind: 'failed',
+        message: 'gateway timeout',
+      });
+    });
+  });
+
+  describe('web (checkout.js)', () => {
+    beforeEach(() => setPlatform('web'));
+
+    function loadScriptManually(): void {
+      const appended = document.head.lastChild as HTMLScriptElement | null;
+      expect(appended?.src).toContain('checkout.razorpay.com/v1/checkout.js');
+      appended?.onload?.(new Event('load'));
+    }
+
+    it('passes session options to the web sheet and maps handler success', async () => {
+      setWindowRazorpay(FakeWebRazorpay);
+
+      const pending = openCheckout(SESSION);
+      await flushMicrotasks();
+      expect(capturedWebOptions).toEqual(
+        expect.objectContaining({
+          key: 'rzp_test_XXXXXXXXXXXX',
+          order_id: 'order_RB58MiP5SPFYyM',
+          amount: 2098,
+          currency: 'INR',
+        }),
+      );
+      expect(capturedWebOptions?.theme).toBeDefined();
+
+      capturedWebOptions?.handler?.({
+        razorpay_order_id: 'order_RB58MiP5SPFYyM',
+        razorpay_payment_id: 'pay_web_1',
+        razorpay_signature: 'sig_web',
+      });
+
+      expect(await pending).toStrictEqual({
+        kind: 'success',
+        confirmation: {
+          razorpayOrderId: 'order_RB58MiP5SPFYyM',
+          razorpayPaymentId: 'pay_web_1',
+          razorpaySignature: 'sig_web',
+        },
+      });
+    });
+
+    it('maps modal dismissal to a cancelled result without confirming', async () => {
+      setWindowRazorpay(FakeWebRazorpay);
+
+      const pending = openCheckout(SESSION);
+      await flushMicrotasks();
+      capturedWebOptions?.modal?.ondismiss?.();
+
+      expect(await pending).toStrictEqual({ kind: 'cancelled' });
+    });
+
+    it('injects the checkout.js script only once across repeated opens', async () => {
+      const appendSpy = jest.spyOn(document.head, 'appendChild');
+
+      const first = openCheckout(SESSION);
+      loadScriptManually();
+      await first;
+
+      setWindowRazorpay(FakeWebRazorpay);
+      const second = openCheckout(SESSION);
+      await flushMicrotasks();
+      capturedWebOptions?.modal?.ondismiss?.();
+      await second;
+
+      expect(document.createElement).toHaveBeenCalledWith('script');
+      expect(appendSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+});
