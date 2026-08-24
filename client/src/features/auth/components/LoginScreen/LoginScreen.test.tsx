@@ -20,6 +20,7 @@ import { LoginScreen } from './LoginScreen';
 jest.mock('expo-router', () => ({
   router: {
     replace: jest.fn(),
+    push: jest.fn(),
   },
 }));
 
@@ -38,6 +39,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 }));
 
 const mockReplace = router.replace as jest.Mock;
+const mockPush = router.push as jest.Mock;
 const mockSignIn = signIn as jest.Mock;
 const mockDimensions = useWindowDimensions as jest.Mock;
 
@@ -482,5 +484,43 @@ describe('LoginScreen intro typography', () => {
 
     expect(titleStyle.color).toBe(dark.colors.heading);
     expect(subtitleStyle.color).toBe(dark.colors.textSecondary);
+  });
+});
+
+describe('LoginScreen password-reset entry point', () => {
+  beforeEach(() => {
+    mockReplace.mockClear();
+    mockPush.mockClear();
+    mockSignIn.mockReset();
+  });
+
+  it('renders the forgot-password prompt row under the register row', async () => {
+    const tree = await renderLoginScreen();
+
+    const texts = tree.root.findAllByType(Text);
+    const renderedTexts = texts.map((node) => node.props.children);
+
+    expect(renderedTexts).toContain(strings.auth.forgotPrompt);
+    expect(renderedTexts).toContain(strings.auth.forgotAction);
+  });
+
+  it('pushes the forgot-password route when the reset action is tapped', async () => {
+    const tree = await renderLoginScreen();
+
+    const forgotAction = tree.root.findByProps({
+      children: strings.auth.forgotAction,
+    });
+    let node = forgotAction.parent;
+    while (node && typeof node.props.onPress !== 'function') {
+      node = node.parent;
+    }
+
+    await act(async () => {
+      node!.props.onPress();
+    });
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith('/forgot-password');
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });
