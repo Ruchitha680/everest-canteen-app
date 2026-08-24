@@ -60,6 +60,29 @@ jest.mock('../../services/ordersApi', () => ({
   listOrders: jest.fn(),
 }));
 
+import type { OrderSummary } from '../../types';
+
+let mockStoredUserOrders: OrderSummary[] | null;
+let mockPushUserOrders: (() => void) | undefined;
+const mockStopUserOrders = jest.fn();
+
+jest.mock('../../services/userOrdersStorage', () => ({
+  USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
+  loadUserOrders: () => Promise.resolve(mockStoredUserOrders),
+  saveUserOrders: (orders: OrderSummary[]) => {
+    mockStoredUserOrders = orders;
+    return Promise.resolve();
+  },
+  fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
+  subscribeToUserOrders: (
+    handler: () => void,
+    _getAuthToken: () => Promise<string | null>,
+  ) => {
+    mockPushUserOrders = handler;
+    return mockStopUserOrders;
+  },
+}));
+
 const mockCreateCheckoutSession = jest.mocked(createCheckoutSession);
 const mockConfirmAndCreateOrder = jest.mocked(confirmAndCreateOrder);
 const mockOpenCheckout = jest.mocked(openCheckout);
@@ -90,6 +113,9 @@ beforeEach(() => {
   mockConfirmAndCreateOrder.mockReset();
   mockOpenCheckout.mockReset();
   mockListOrders.mockReset();
+  mockStoredUserOrders = null;
+  mockPushUserOrders = undefined;
+  mockStopUserOrders.mockClear();
   mockSessionUserRef.current = {
     uid: 'user-1',
     getIdToken: async () => 'tok-1',
@@ -553,9 +579,9 @@ describe('OrdersScreen', () => {
     );
     expect(mockListOrders).toHaveBeenCalledWith('tok-1');
 
-    expect(tree.root.findByProps({ testID: 'order-id' }).props.children).toBe(
-      'ORD-2633',
-    );
+    expect(
+      tree.root.findByProps({ testID: 'order-card-ORD-2633' }),
+    ).toBeDefined();
 
     expect(
       tree.root.findByProps({
@@ -721,5 +747,127 @@ describe('OrdersScreen', () => {
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
     const button = tree.root.findByProps({ testID: 'place-order-button' });
     expect(button.props.accessibilityState.disabled).toBe(false);
+  });
+});
+
+describe('OrdersScreen live status sync (009 US3)', () => {
+  const CONFIRMED_ORDER: OrderSummary = {
+    orderId: 'ORD-1111',
+    uid: 'user-1',
+    status: 'Confirmed',
+    createdAt: '2026-08-24T03:00:00.000Z',
+    items: [],
+    amountPaise: 2000,
+    currency: 'INR',
+  };
+  const DONE_LATER: OrderSummary = {
+    ...CONFIRMED_ORDER,
+    orderId: 'ORD-3333',
+    status: 'Done',
+    createdAt: '2026-08-24T05:00:00.000Z',
+  };
+  const DONE_EARLIER: OrderSummary = {
+    ...CONFIRMED_ORDER,
+    orderId: 'ORD-2222',
+    status: 'Done',
+    createdAt: '2026-08-24T04:00:00.000Z',
+  };
+
+  async function renderWithHistory(orders: OrderSummary[]) {
+    mockListOrders.mockResolvedValue({ orders });
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+    // Mount + post-role-assignment reconnect both fetch; count from here on.
+    mockListOrders.mockClear();
+    return tree;
+  }
+
+  it('keeps the delivered stub empty state when nothing is Done', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER]);
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({
+        children: strings.orders.deliveredEmpty,
+      }),
+    ).toBeDefined();
+  });
+
+  it('renders Done orders newest-first on the Delivered tab via OrderCard', async () => {
+    const tree = await renderWithHistory([
+      CONFIRMED_ORDER,
+      DONE_LATER,
+      DONE_EARLIER,
+    ]);
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    expect(() =>
+      tree.root.findByProps({
+        children: strings.orders.deliveredEmpty,
+      }),
+    ).toThrow();
+
+    const doneIds = [
+      ...new Set(
+        tree.root
+          .findAll(
+            (node) =>
+              typeof node.props.testID === 'string' &&
+              node.props.testID.startsWith('order-card-'),
+          )
+          .map((node) => node.props.testID.replace('order-card-', '')),
+      ),
+    ];
+    expect(doneIds).toStrictEqual(['ORD-3333', 'ORD-2222']);
+  });
+
+  it('shows only Confirmed orders on the Ongoing tab', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER, DONE_EARLIER]);
+
+    expect(
+      tree.root.findByProps({ testID: 'order-card-ORD-1111' }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-card-ORD-2222' }),
+    ).toThrow();
+  });
+
+  it('flips a card to Delivered from a subscription push without a refetch', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER]);
+
+    await act(async () => {
+      mockStoredUserOrders = [{ ...CONFIRMED_ORDER, status: 'Done' }];
+      mockPushUserOrders?.();
+      await flushMicrotasks();
+    });
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'order-card-ORD-1111' }),
+    ).toBeDefined();
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-ongoing' }).props.onPress();
+    });
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-card-ORD-1111' }),
+    ).toThrow();
+
+    // The flip came from the shared channel, not an authenticated refetch.
+    expect(mockListOrders).not.toHaveBeenCalled();
   });
 });
