@@ -225,7 +225,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
         {statusTab === 'delivered' ? (
           <ScrollView style={styles.list} testID="orders-delivered-list">
-            <Text style={styles.heading}>{strings.orders.title}</Text>
+            <Text style={styles.heading} testID="orders-delivered-heading">
+              {strings.orders.delivered}
+            </Text>
             {doneOrders.length === 0 ? (
               <View style={styles.emptyScreen}>
                 <CenteredState
