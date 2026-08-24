@@ -67,7 +67,7 @@ export function CompleteProfileScreen({
     onComplete: () => {
       clearVerifiedEmail();
       clearPendingRegistrationEmail();
-      router.replace('/(auth)/sign-in');
+      router.replace('/sign-in');
     },
   });
 

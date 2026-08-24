@@ -233,7 +233,7 @@ describe('CompleteProfileScreen', () => {
       await submission;
     });
 
-    expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in');
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
   });
 
   it('shows inline messages under the offending fields and never completes when invalid', async () => {
@@ -340,7 +340,7 @@ describe('CompleteProfileScreen', () => {
       });
 
       expect(complete).toHaveBeenCalledTimes(1);
-      expect(mockReplace).toHaveBeenCalledWith('/(auth)/sign-in');
+      expect(mockReplace).toHaveBeenCalledWith('/sign-in');
       await expect(
         sessionVerifiedEmailSource.getVerifiedEmail(),
       ).resolves.toBeNull();
