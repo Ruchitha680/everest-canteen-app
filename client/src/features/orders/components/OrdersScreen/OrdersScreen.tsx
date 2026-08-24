@@ -112,7 +112,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     try {
       const token = await session.getIdToken();
       if (!token) {
-        setPaymentNotice(strings.payments.checkoutFailed);
+        setPaymentNotice(strings.payments.signInRequired);
         return;
       }
       const checkoutSession = await createCheckoutSession(

@@ -32,13 +32,17 @@ import {
 import { openCheckout } from '../../../payments/services/razorpayCheckout';
 import { listOrders } from '../../services/ordersApi';
 
+const mockSessionUserRef: {
+  current: { uid: string; getIdToken: () => Promise<string> } | null;
+} = {
+  current: {
+    uid: 'user-1',
+    getIdToken: async () => 'tok-1',
+  },
+};
+
 jest.mock('../../../../services/firebase/firebase', () => ({
-  getFirebaseAuth: () => ({
-    currentUser: {
-      uid: 'user-1',
-      getIdToken: async () => 'tok-1',
-    },
-  }),
+  getFirebaseAuth: () => ({ currentUser: mockSessionUserRef.current }),
   getFirebaseFirestore: () => ({}),
 }));
 jest.mock('../../../payments/services/paymentsApi', () => ({
@@ -82,6 +86,10 @@ beforeEach(() => {
   mockConfirmAndCreateOrder.mockReset();
   mockOpenCheckout.mockReset();
   mockListOrders.mockReset();
+  mockSessionUserRef.current = {
+    uid: 'user-1',
+    getIdToken: async () => 'tok-1',
+  };
 });
 
 const mockRouterPush = jest.fn();
@@ -560,6 +568,32 @@ describe('OrdersScreen', () => {
     expect(
       tree.root.findByProps({ children: strings.orders.activeEmpty }),
     ).toBeDefined();
+  });
+
+  it('asks for a real sign-in instead of attempting payment without a session', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+    mockSessionUserRef.current = null;
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(
+      tree.root.findByProps({
+        testID: 'orders-payment-message',
+        children: strings.payments.signInRequired,
+      }),
+    ).toBeDefined();
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
   });
 
   it('keeps the cart intact and shows a cancellation note when the sheet is dismissed', async () => {
