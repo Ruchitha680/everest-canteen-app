@@ -7,8 +7,12 @@ import {
   OrderValidationError,
   confirmPaymentAndCreateOrder,
   listOrders,
+  listPendingOrders,
+  markOrderDone,
 } from '../services/orderService';
 import {
+  kitchenListController,
+  orderStatusUpdateController,
   ordersCreateController,
   ordersListController,
 } from './ordersController';
@@ -16,11 +20,15 @@ import {
 jest.mock('../services/orderService', () => ({
   confirmPaymentAndCreateOrder: jest.fn(),
   listOrders: jest.fn(),
+  listPendingOrders: jest.fn(),
+  markOrderDone: jest.fn(),
   OrderValidationError: class OrderValidationError extends Error {},
 }));
 
 const mockConfirmPayment = jest.mocked(confirmPaymentAndCreateOrder);
 const mockListOrders = jest.mocked(listOrders);
+const mockListPendingOrders = jest.mocked(listPendingOrders);
+const mockMarkOrderDone = jest.mocked(markOrderDone);
 
 const ORDER_RESPONSE: OrderResponse = {
   order: {
@@ -43,6 +51,8 @@ function buildApp(): Express {
   });
   app.post('/api/v1/orders', ordersCreateController);
   app.get('/api/v1/orders', ordersListController);
+  app.get('/api/v1/kitchen/orders', kitchenListController);
+  app.patch('/api/v1/orders/:orderId/status', orderStatusUpdateController);
   app.use(errorHandler);
   return app;
 }
@@ -54,6 +64,84 @@ describe('ordersController', () => {
     app = buildApp();
     mockConfirmPayment.mockReset();
     mockListOrders.mockReset();
+    mockListPendingOrders.mockReset();
+    mockMarkOrderDone.mockReset();
+  });
+
+  describe('status update (009)', () => {
+    it('returns 200 with the completed order payload', async () => {
+      mockMarkOrderDone.mockResolvedValue({
+        kind: 'ok',
+        order: ORDER_RESPONSE.order,
+      });
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-2633/status')
+        .send({ status: 'Done' });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({ order: ORDER_RESPONSE.order });
+      expect(mockMarkOrderDone).toHaveBeenCalledWith('ORD-2633', {
+        status: 'Done',
+      });
+    });
+
+    it('maps a service validation error to 400 VALIDATION', async () => {
+      mockMarkOrderDone.mockRejectedValue(
+        new OrderValidationError('body must be {"status":"Done"}'),
+      );
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-2633/status')
+        .send({ status: 'Shipped' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
+    });
+
+    it('maps the not-found outcome to 404 NOT_FOUND', async () => {
+      mockMarkOrderDone.mockResolvedValue({ kind: 'not-found' });
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-9999/status')
+        .send({ status: 'Done' });
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('maps the conflict outcome to 409 CONFLICT', async () => {
+      mockMarkOrderDone.mockResolvedValue({ kind: 'conflict' });
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-1234/status')
+        .send({ status: 'Done' });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('CONFLICT');
+    });
+  });
+
+  describe('kitchen list (009)', () => {
+    it('returns the pending queue envelope for the chef screen', async () => {
+      mockListPendingOrders.mockResolvedValue({
+        orders: [ORDER_RESPONSE.order],
+      });
+
+      const res = await request(app).get('/api/v1/kitchen/orders');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({ orders: [ORDER_RESPONSE.order] });
+    });
+
+    it('maps an unexpected failure to a 500 INTERNAL error body', async () => {
+      mockListPendingOrders.mockRejectedValue(new Error('firestore down'));
+
+      const res = await request(app).get('/api/v1/kitchen/orders');
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
+    });
   });
 
   describe('create', () => {
