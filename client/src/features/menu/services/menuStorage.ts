@@ -60,6 +60,18 @@ function warnRemoteUnavailableOnce(): void {
   );
 }
 
+let warnedSnapshotFailed = false;
+
+function warnSnapshotFailedOnce(): void {
+  if (warnedSnapshotFailed) {
+    return;
+  }
+  warnedSnapshotFailed = true;
+  console.warn(
+    '[menuStorage] live menu snapshot failed — falling back to API polling.',
+  );
+}
+
 /**
  * Pulls the shared list from the API and refreshes the local cache with it.
  * Returns null when remote sync is off or unreachable (offline tolerance).
@@ -179,8 +191,9 @@ export function subscribeToMenuItems(handler: () => void): () => void {
             (items) => {
               void saveMenuItems(items).then(handler);
             },
-            // Snapshot failed (network/rules): degrade to polling.
+            // Snapshot failed (network/rules): degrade to polling, loudly.
             () => {
+              warnSnapshotFailedOnce();
               stopPolling = stopPolling ?? startPolling();
             },
           ),

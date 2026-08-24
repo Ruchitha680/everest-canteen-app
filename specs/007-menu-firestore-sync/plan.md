@@ -48,6 +48,7 @@ offline    ─▶ AsyncStorage cache renders; pushes retry on next change
 | `EXPO_PUBLIC_MENU_REMOTE_SYNC` | client | `on` enables shared-store sync |
 | `EXPO_PUBLIC_MENU_WRITE_TOKEN` | client | temp write token (optional until spec 003) |
 | `MENU_WRITE_TOKEN` | server | enforcing twin of the above |
+| `MENU_WRITE_ALLOW_OPEN` | server | dev-only `on`: allow writes when no token is set (guard fails closed by default) |
 | `FIREBASE_SERVICE_ACCOUNT` / `FIREBASE_PROJECT_ID` | server | enable durable Firestore mode |
 
 Set dev values via Infisical (`infisical run --env=dev -- ...`). Never commit.

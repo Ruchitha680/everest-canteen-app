@@ -13,6 +13,12 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Web clients live-follow the chef's Open/Paused decision via onSnapshot
+    // (menuRealtime.ts). Single-doc reads only; writes stay server-side.
+    match /config/serviceStatus {
+      allow get: if true;
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;

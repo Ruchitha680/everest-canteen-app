@@ -22,6 +22,8 @@ describe('/api/v1/menu contract', () => {
 
   beforeAll(() => {
     delete process.env.MENU_WRITE_TOKEN;
+    // Demo-mode opt-out so unauthenticated mutation scenarios keep working.
+    process.env.MENU_WRITE_ALLOW_OPEN = 'on';
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
     app = createApp();
   });
@@ -238,6 +240,57 @@ describe('/api/v1/menu contract', () => {
         .set('x-menu-write-token', 'secret-token')
         .send(VALID_ITEM);
       expect(allowed.status).toBe(201);
+    });
+  });
+
+  describe('fail-closed default (PR review)', () => {
+    let closedApp: Express;
+
+    beforeAll(() => {
+      delete process.env.MENU_WRITE_TOKEN;
+      delete process.env.MENU_WRITE_ALLOW_OPEN;
+      closedApp = createApp();
+    });
+
+    afterAll(() => {
+      // Restore the demo opt-out for any later scenarios in this suite.
+      process.env.MENU_WRITE_ALLOW_OPEN = 'on';
+    });
+
+    it('rejects every mutation with 401 when no token is configured', async () => {
+      const created = await request(closedApp)
+        .post('/api/v1/menu/items')
+        .send(VALID_ITEM);
+      expect(created.status).toBe(401);
+      expect(created.body.error.code).toBe('UNAUTHORIZED');
+
+      const patched = await request(closedApp).patch(
+        '/api/v1/menu/items/whatever',
+      );
+      expect(patched.status).toBe(401);
+
+      const deleted = await request(closedApp).delete(
+        '/api/v1/menu/items/whatever',
+      );
+      expect(deleted.status).toBe(401);
+    });
+
+    it('still serves reads while closed', async () => {
+      const res = await request(closedApp).get('/api/v1/menu/items');
+
+      expect(res.status).toBe(200);
+    });
+
+    it('opens up again with the MENU_WRITE_ALLOW_OPEN=on opt-out', async () => {
+      process.env.MENU_WRITE_ALLOW_OPEN = 'on';
+      const openApp = createApp();
+
+      const allowed = await request(openApp)
+        .post('/api/v1/menu/items')
+        .send(VALID_ITEM);
+
+      expect(allowed.status).toBe(201);
+      delete process.env.MENU_WRITE_ALLOW_OPEN;
     });
   });
 });

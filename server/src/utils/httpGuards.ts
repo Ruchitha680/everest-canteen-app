@@ -9,13 +9,14 @@ import { failure } from './responses';
 /**
  * TEMPORARY pre-auth guard (until spec 003 tokens land): when
  * MENU_WRITE_TOKEN is configured, mutating calls must present it in the
- * `x-menu-write-token` header. When unset (local dev), writes are allowed so
- * the feature is demoable without extra setup.
+ * `x-menu-write-token` header. When unset the guard FAILS CLOSED so an
+ * unconfigured deployment never leaves mutations open; local development
+ * must explicitly opt out via MENU_WRITE_ALLOW_OPEN=on (Infisical dev env).
  */
 export function hasChefAuthority(req: Request): boolean {
   const expected = process.env.MENU_WRITE_TOKEN?.trim();
   if (!expected) {
-    return true;
+    return process.env.MENU_WRITE_ALLOW_OPEN === 'on';
   }
   return req.header('x-menu-write-token') === expected;
 }

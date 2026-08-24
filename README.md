@@ -100,6 +100,18 @@ Notes:
 - To add or change a secret, update it in the Infisical dashboard (or `infisical secrets set KEY=value --env=dev`), not in local `.env` files.
 - Never commit real credentials. Use `server/.env.example` as a reference for which variables exist.
 
+#### Chef write guard (menu & canteen status mutations)
+
+Mutating menu/canteen-status API calls are gated by `MENU_WRITE_TOKEN`
+(`x-menu-write-token` header; client twin: `EXPO_PUBLIC_MENU_WRITE_TOKEN`).
+When no token is configured the guard **fails closed** — local development
+must set `MENU_WRITE_ALLOW_OPEN=on` in the Infisical `dev` environment to
+keep chef edits demoable:
+
+        infisical secrets set MENU_WRITE_ALLOW_OPEN=on --env=dev
+
+Deployed environments must instead set a strong `MENU_WRITE_TOKEN`.
+
 ## Usage
 
 ### Client (React Native + Expo — Android & Web)

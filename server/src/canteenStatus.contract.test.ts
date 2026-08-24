@@ -14,6 +14,8 @@ describe('/api/v1/canteen/status contract', () => {
 
   beforeAll(() => {
     delete process.env.MENU_WRITE_TOKEN;
+    // Demo-mode opt-out so unauthenticated mutation scenarios keep working.
+    process.env.MENU_WRITE_ALLOW_OPEN = 'on';
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
     app = createApp();
   });
@@ -93,6 +95,49 @@ describe('/api/v1/canteen/status contract', () => {
         .send({ status: 'paused' });
       expect(allowed.status).toBe(200);
       expect(allowed.body).toStrictEqual({ status: 'paused' });
+    });
+  });
+
+  describe('fail-closed default (PR review)', () => {
+    let closedApp: Express;
+
+    beforeAll(() => {
+      delete process.env.MENU_WRITE_TOKEN;
+      delete process.env.MENU_WRITE_ALLOW_OPEN;
+      closedApp = createApp();
+    });
+
+    afterAll(() => {
+      // Restore the demo opt-out for any later scenarios in this suite.
+      process.env.MENU_WRITE_ALLOW_OPEN = 'on';
+    });
+
+    it('rejects mutations with 401 when no token is configured', async () => {
+      const denied = await request(closedApp)
+        .put('/api/v1/canteen/status')
+        .send({ status: 'paused' });
+
+      expect(denied.status).toBe(401);
+      expect(denied.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('still serves reads while closed', async () => {
+      const res = await request(closedApp).get('/api/v1/canteen/status');
+
+      expect(res.status).toBe(200);
+    });
+
+    it('opens up again with the MENU_WRITE_ALLOW_OPEN=on opt-out', async () => {
+      process.env.MENU_WRITE_ALLOW_OPEN = 'on';
+      const openApp = createApp();
+
+      const allowed = await request(openApp)
+        .put('/api/v1/canteen/status')
+        .send({ status: 'paused' });
+
+      expect(allowed.status).toBe(200);
+      expect(allowed.body).toStrictEqual({ status: 'paused' });
+      delete process.env.MENU_WRITE_ALLOW_OPEN;
     });
   });
 });

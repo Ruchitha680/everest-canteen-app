@@ -12,6 +12,18 @@ import { REMOTE_POLL_INTERVAL_MS } from './menuStorage';
 
 const CANTEEN_STATUS_STORAGE_KEY = 'canteen.status.v1';
 
+let warnedSnapshotFailed = false;
+
+function warnSnapshotFailedOnce(): void {
+  if (warnedSnapshotFailed) {
+    return;
+  }
+  warnedSnapshotFailed = true;
+  console.warn(
+    '[canteenStatusStorage] live status snapshot failed — falling back to API polling.',
+  );
+}
+
 /**
  * Persistence + sync for the canteen Open/Paused toggle, mirroring the
  * menu item machinery in menuStorage.ts: an AsyncStorage cache for
@@ -114,8 +126,9 @@ export function subscribeToCanteenStatus(handler: () => void): () => void {
             (status) => {
               void saveCanteenStatus(status).then(handler);
             },
-            // Snapshot failed (network/rules): degrade to polling.
+            // Snapshot failed (network/rules): degrade to polling, loudly.
             () => {
+              warnSnapshotFailedOnce();
               stopPolling = stopPolling ?? startPolling();
             },
           ),

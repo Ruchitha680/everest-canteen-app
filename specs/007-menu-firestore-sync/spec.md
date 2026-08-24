@@ -198,8 +198,11 @@ survives.
    recorded as a follow-up, not silently dropped.
 2. **Pre-auth write guard** → accepted as a temporary stub: mutating API
    calls require the `x-menu-write-token` header when `MENU_WRITE_TOKEN`
-   (server) / `EXPO_PUBLIC_MENU_WRITE_TOKEN` (client) is configured; unset
-   keeps local dev frictionless. Replaced by spec 003 tokens later.
+   (server) / `EXPO_PUBLIC_MENU_WRITE_TOKEN` (client) is configured. The
+   guard FAILS CLOSED when no token is configured — local development must
+   explicitly opt out via `MENU_WRITE_ALLOW_OPEN=on` (Infisical dev env) —
+   so an unconfigured deployment never leaves mutations open (PR #18
+   review). Replaced by spec 003 tokens later.
 3. **Collection shape** → flat `menuItems` collection now, every record
    carrying a reserved `branchId: "everest-hq"` so multi-branch scoping can
    be added without a migration.
