@@ -4,6 +4,7 @@ import { defineSecret } from 'firebase-functions/params';
 import type { Express } from 'express';
 import { createApp } from './app';
 import { cleanupDoneOrders } from './services/cleanupService';
+import { purgeResolvedTickets } from './services/ticketService';
 
 const chefEmail = defineSecret('CHEF_EMAIL');
 
@@ -32,5 +33,23 @@ export const scheduledCleanup = onSchedule(
     } catch (error) {
       console.error('Cleanup failed:', error);
     }
+  },
+);
+
+/**
+ * Spec 010 — daily 10:00 PM IST sweep of resolved tickets. The service
+ * re-checks each ticket's status inside its delete transaction, so only
+ * documents still marked Resolved are ever removed; open reports survive.
+ */
+export const cleanupResolvedTickets = onSchedule(
+  {
+    schedule: '0 22 * * *',
+    timeZone: 'Asia/Kolkata',
+  },
+  async () => {
+    const deleted = await purgeResolvedTickets();
+    console.log(
+      `cleanupResolvedTickets: removed ${deleted} resolved ticket(s)`,
+    );
   },
 );
