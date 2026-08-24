@@ -6,6 +6,11 @@ import { resendVerificationHandler } from '../controllers/resendVerificationCont
 import { registerUserHandler } from '../controllers/usersController';
 import { saveUserProfileHandler } from '../controllers/userProfileController';
 import { cartController } from '../controllers/cartController';
+import { paymentsController } from '../controllers/paymentsController';
+import {
+  ordersCreateController,
+  ordersListController,
+} from '../controllers/ordersController';
 import { requireAuth } from '../middleware/requireAuth';
 import {
   createMenuItemHandler,
@@ -29,6 +34,10 @@ export function createRouter(): Router {
   router.post('/api/users/register', registerUserHandler);
   router.post('/api/v1/users/profile', saveUserProfileHandler);
   router.post('/api/v1/cart/items', requireAuth, cartController);
+  router.put('/api/v1/cart', requireAuth, cartReplaceController);
+  router.post('/api/v1/payments/order', requireAuth, paymentsController);
+  router.post('/api/v1/orders', requireAuth, ordersCreateController);
+  router.get('/api/v1/orders', requireAuth, ordersListController);
 
   router.get('/api/v1/menu/items', listMenuHandler);
   router.post('/api/v1/menu/items', createMenuItemHandler);
