@@ -109,19 +109,6 @@ export const createStyles = (
       color: colors.muted,
     },
 
-    paymentNotice: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.sm,
-      color: colors.danger,
-      textAlign: 'center',
-      marginTop: -spacing.sm,
-      marginBottom: spacing.md,
-    },
-
-    paymentNoticeSuccess: {
-      color: colors.green,
-    },
-
     activeOrders: {
       paddingBottom: spacing.xl,
     },
