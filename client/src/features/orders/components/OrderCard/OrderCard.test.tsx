@@ -1,4 +1,5 @@
 import renderer, { act } from 'react-test-renderer';
+import { StyleSheet } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { lightColors as colors } from '../../../../theme/colors';
@@ -32,12 +33,15 @@ const ORDER: OrderSummary = {
   currency: 'INR',
 };
 
-async function renderCard(order: OrderSummary) {
+async function renderCard(
+  order: OrderSummary,
+  props: { onMarkDone?: () => void } = {},
+) {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
       <ThemeProvider>
-        <OrderCard order={order} />
+        <OrderCard order={order} {...props} />
       </ThemeProvider>,
     );
   });
@@ -45,22 +49,62 @@ async function renderCard(order: OrderSummary) {
 }
 
 describe('OrderCard', () => {
-  it('shows the ORD reference and the Confirmed badge', async () => {
+  it('shows the ORD reference with the Confirmed badge', async () => {
     const tree = await renderCard(ORDER);
 
-    expect(tree.root.findByProps({ testID: 'order-id' }).props.children).toBe(
-      'ORD-2633',
-    );
+    expect(tree.root.findByProps({ children: 'ORD-2633' })).toBeDefined();
     expect(
       tree.root.findByProps({ children: strings.orders.confirmed }),
     ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'mark-done-ORD-2633' }),
+    ).toThrow();
+  });
+
+  it('renders the chef-only mark-as-done control when a handler is given', async () => {
+    const onMarkDone = jest.fn();
+    const tree = await renderCard(ORDER, { onMarkDone });
+
+    const button = tree.root.findByProps({
+      testID: 'mark-done-ORD-2633',
+    });
+    expect(button.props.accessibilityLabel).toBe(
+      `${strings.kitchen.markAsDone} ORD-2633`,
+    );
+    expect(
+      button.findByProps({ children: strings.kitchen.markAsDone }),
+    ).toBeDefined();
+
+    act(() => {
+      button.props.onPress();
+    });
+    expect(onMarkDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('maps the Done status to the Done badge (FR-012)', async () => {
+    const tree = await renderCard({ ...ORDER, status: 'Done' });
+
+    expect(
+      tree.root.findByProps({ children: strings.orders.done }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ children: strings.orders.confirmed }),
+    ).toThrow();
+
+    const badgeRow = tree.root.findByProps({ testID: 'order-status-badge' });
+    expect(badgeRow.props.style[0].backgroundColor).toBe(colors.pillCream);
+    expect(badgeRow.props.style[1].backgroundColor).toBe(colors.lightGreen);
+    const doneBadge = tree.root.findByProps({ children: strings.orders.done });
+    expect(doneBadge.props.style[0].color).toBe(colors.orangeValue);
+    expect(doneBadge.props.style[1].color).toBe(colors.green);
   });
 
   it('labels same-day orders with Today · h:mm A', () => {
     // Pin the reference to midday so the same-day assertion cannot straddle
     // midnight when the suite runs late in the day.
     const now = new Date();
-    now.setHours(12, 0, 0, 0);
+    // Anchor away from midnight so +1h cannot roll into tomorrow.
+    now.setHours(10, 30, 0, 0);
     const laterToday = new Date(now);
     laterToday.setHours(13, 0, 0, 0);
 
@@ -104,8 +148,11 @@ describe('OrderCard', () => {
     const tree = await renderCard(ORDER);
 
     const badgeRow = tree.root.findByProps({ testID: 'order-status-badge' });
-    expect(badgeRow.props.style.backgroundColor).toBe(colors.pillCream);
+    const rowStyle = StyleSheet.flatten(badgeRow.props.style);
+    expect(rowStyle.backgroundColor).toBe(colors.pillCream);
     const badge = tree.root.findByProps({ children: strings.orders.confirmed });
-    expect(badge.props.style.color).toBe(colors.orangeValue);
+    expect(StyleSheet.flatten(badge.props.style).color).toBe(
+      colors.orangeValue,
+    );
   });
 });

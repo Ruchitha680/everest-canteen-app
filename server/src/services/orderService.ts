@@ -4,8 +4,12 @@ import { getRazorpayKeySecret } from '../config/env';
 import { getCart } from '../models/cartModel';
 import {
   createOrder,
+  findOrderByOrderId,
+  listConfirmedOrdersNewestFirst,
+  listDoneOrdersDescending,
   listOrdersByUid,
   orderIdExists,
+  transitionOrderToDone,
 } from '../models/orderModel';
 import type { ConfirmPaymentRequest } from '../types/payments';
 import type {
@@ -111,4 +115,53 @@ export async function listOrders(uid: string): Promise<OrdersListResponse> {
   const orders = await listOrdersByUid(uid);
   orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return { orders };
+}
+
+export async function listPendingOrders(): Promise<OrdersListResponse> {
+  const orders = await listConfirmedOrdersNewestFirst();
+  return { orders };
+}
+
+export async function listCompletedOrders(): Promise<OrdersListResponse> {
+  const orders = await listDoneOrdersDescending();
+  return { orders };
+}
+
+export type OrderDoneResult =
+  | { kind: 'ok'; order: OrderDocument }
+  | { kind: 'not-found' }
+  | { kind: 'conflict' };
+
+/**
+ * Completes exactly one order (spec 009 US2). The body must be exactly
+ * `{ status: 'Done' }`; outcome unions map 1:1 onto the HTTP contract.
+ */
+export async function markOrderDone(
+  orderId: string,
+  rawBody: unknown,
+): Promise<OrderDoneResult> {
+  const body = rawBody as { status?: unknown } | null | undefined;
+  if (
+    body === null ||
+    typeof body !== 'object' ||
+    Object.keys(body).length !== 1 ||
+    body.status !== 'Done'
+  ) {
+    throw new OrderValidationError('body must be {"status":"Done"}');
+  }
+
+  const outcome = await transitionOrderToDone(orderId);
+  if (outcome === 'missing') {
+    return { kind: 'not-found' };
+  }
+  if (outcome === 'already-done') {
+    return { kind: 'conflict' };
+  }
+
+  const found = await findOrderByOrderId(orderId);
+  if (!found) {
+    // Vanished between the transaction and re-read; treat as completed.
+    return { kind: 'ok', order: { orderId, status: 'Done' } as OrderDocument };
+  }
+  return { kind: 'ok', order: found.data };
 }

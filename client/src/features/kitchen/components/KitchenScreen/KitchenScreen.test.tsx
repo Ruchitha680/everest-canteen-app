@@ -1,0 +1,511 @@
+import { act } from 'react';
+import { Text } from 'react-native';
+import renderer from 'react-test-renderer';
+
+import strings from '../../../../constants/strings.json';
+import { lightColors as colors } from '../../../../theme/colors';
+import {
+  SessionProvider,
+  useSession,
+} from '../../../auth/context/SessionContext';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { ApiError } from '../../../../services/api/apiClient';
+import { KitchenScreen } from './KitchenScreen';
+import type { OrderSummary } from '../../../orders/types';
+
+jest.mock('expo-router', () => ({
+  Redirect: () => null,
+  useRouter: () => ({ push: mockRouterPush }),
+}));
+
+const mockRouterPush = jest.fn();
+
+const mockSessionUserRef: {
+  current: { uid: string; getIdToken: () => Promise<string> } | null;
+} = {
+  current: {
+    uid: 'user-1',
+    getIdToken: async () => 'tok-1',
+  },
+};
+
+jest.mock('../../../../services/firebase/firebase', () => ({
+  getFirebaseAuth: () => ({ currentUser: mockSessionUserRef.current }),
+  getFirebaseFirestore: () => ({}),
+}));
+
+type QueueHandler = (orders: OrderSummary[]) => void;
+
+let mockStoredQueue: OrderSummary[] | null;
+let mockPushOrders: QueueHandler | undefined;
+const mockStopQueue = jest.fn();
+
+jest.mock('../../services/kitchenQueueStorage', () => ({
+  KITCHEN_QUEUE_STORAGE_KEY: 'kitchen.queue.v1',
+  loadKitchenQueue: () => Promise.resolve(mockStoredQueue),
+  saveKitchenQueue: (orders: OrderSummary[]) => {
+    mockStoredQueue = orders;
+    return Promise.resolve();
+  },
+  fetchAndCacheRemoteKitchenQueue: jest.fn().mockResolvedValue(null),
+  optimisticallyRemoveOrder: (orderId: string) => {
+    const queue = mockStoredQueue ?? [];
+    const removed = queue.find((o) => o.orderId === orderId) ?? null;
+    if (removed) {
+      mockStoredQueue = queue.filter((o) => o.orderId !== orderId);
+    }
+    return Promise.resolve(removed);
+  },
+  restoreOrder: (order: OrderSummary) => {
+    const queue = mockStoredQueue ?? [];
+    if (!queue.some((o) => o.orderId === order.orderId)) {
+      mockStoredQueue = [...queue, order];
+    }
+    return Promise.resolve();
+  },
+  subscribeToKitchenQueue: (
+    handler: () => void,
+    _getAuthToken: () => Promise<string | null>,
+  ) => {
+    // Mirrors the real channel: snapshot writes the cache, then notifies.
+    mockPushOrders = (orders) => {
+      mockStoredQueue = orders;
+      handler();
+    };
+    return mockStopQueue;
+  },
+}));
+
+const mockMarkOrderDone = jest.fn();
+const mockFetchCompleted = jest.fn();
+
+jest.mock('../../services/kitchenApi', () => ({
+  fetchPendingKitchenQueue: jest.fn(),
+  fetchCompletedKitchenQueue: (...args: unknown[]) =>
+    mockFetchCompleted(...args),
+  markOrderDone: (...args: unknown[]) => mockMarkOrderDone(...args),
+}));
+
+const ORDER_A: OrderSummary = {
+  orderId: 'ORD-2222',
+  uid: 'user-a',
+  status: 'Confirmed',
+  createdAt: '2026-08-24T04:00:00.000Z',
+  items: [
+    {
+      itemId: 'snacks-samosa',
+      name: 'Samosa',
+      unitPriceRupees: 20,
+      quantity: 2,
+      lineAmountPaise: 4000,
+    },
+  ],
+  amountPaise: 4000,
+  currency: 'INR',
+};
+
+const ORDER_B: OrderSummary = {
+  orderId: 'ORD-1111',
+  uid: 'user-b',
+  status: 'Confirmed',
+  createdAt: '2026-08-24T03:00:00.000Z',
+  items: [
+    {
+      itemId: 'breakfast-aloo-paratha',
+      name: 'Aloo Paratha',
+      unitPriceRupees: 20,
+      quantity: 1,
+      lineAmountPaise: 2000,
+    },
+  ],
+  amountPaise: 2000,
+  currency: 'INR',
+};
+
+function SessionRoleSetter({ role }: { role: 'user' | 'chef' }) {
+  const session = useSession();
+  return (
+    <Text
+      onPress={() => {
+        session.setRole(role);
+      }}
+    >
+      role
+    </Text>
+  );
+}
+
+async function renderKitchen(
+  isCompact = false,
+  role: 'user' | 'chef' = 'chef',
+) {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <ThemeProvider>
+        <SessionProvider>
+          <SessionRoleSetter role={role} />
+          <KitchenScreen isCompact={isCompact} />
+        </SessionProvider>
+      </ThemeProvider>,
+    );
+  });
+  return tree;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockStoredQueue = null;
+  mockPushOrders = undefined;
+  mockFetchCompleted.mockResolvedValue({ orders: [] });
+  mockSessionUserRef.current = {
+    uid: 'user-1',
+    getIdToken: async () => 'tok-1',
+  };
+});
+
+describe('KitchenScreen (009 chef queue)', () => {
+  it('shows the queue heading and empty state for a signed-in chef with no pending orders', async () => {
+    const tree = await renderKitchen();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.kitchen.title }),
+    ).toBeDefined();
+    expect(tree.root.findByProps({ testID: 'kitchen-empty' })).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.kitchen.empty }),
+    ).toBeDefined();
+  });
+
+  it('renders one card per pending order newest-first without cart actions', async () => {
+    const tree = await renderKitchen();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      mockPushOrders?.([ORDER_B, ORDER_A]);
+    });
+
+    const cardIds = [
+      ...new Set(
+        tree.root
+          .findAll(
+            (node) =>
+              typeof node.props.testID === 'string' &&
+              node.props.testID.startsWith('kitchen-order-'),
+          )
+          .map((node) => node.props.testID),
+      ),
+    ];
+    expect(cardIds).toStrictEqual([
+      'kitchen-order-ORD-2222',
+      'kitchen-order-ORD-1111',
+    ]);
+
+    expect(tree.root.findByProps({ children: 'ORD-1111' })).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: `kitchen-amount-ORD-1111` }).props
+        .children,
+    ).toBe('₹20.00');
+    const statusBadge = tree.root.findByProps({
+      testID: 'kitchen-status-ORD-1111',
+    });
+    expect(
+      statusBadge.findByProps({ children: strings.orders.confirmed }),
+    ).toBeDefined();
+    expect(() => tree.root.findByProps({ children: 'user-b' })).toThrow();
+    expect(() =>
+      tree.root.findByProps({ testID: 'place-order-button' }),
+    ).toThrow();
+  });
+
+  it('updates live when the subscription pushes a new queue snapshot', async () => {
+    const tree = await renderKitchen();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      mockPushOrders?.([ORDER_A]);
+    });
+
+    await act(async () => {
+      mockPushOrders?.([ORDER_A, ORDER_B]);
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-1111' }),
+    ).toBeDefined();
+    expect(() => tree.root.findByProps({ testID: 'kitchen-empty' })).toThrow();
+  });
+
+  it('unsubscribes from queue updates on unmount', async () => {
+    const tree = await renderKitchen();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    act(() => {
+      tree.unmount();
+    });
+
+    expect(mockStopQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks signed-out visitors to sign in before seeing the kitchen', async () => {
+    mockSessionUserRef.current = null;
+    const tree = await renderKitchen();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({
+        children: strings.kitchen.signInRequired,
+      }),
+    ).toBeDefined();
+  });
+
+  it('denies non-chef users access to the kitchen view', async () => {
+    const tree = await renderKitchen(false, 'user');
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.kitchen.accessDenied }),
+    ).toBeDefined();
+  });
+
+  it('shows completed orders on the Delivered tab without completion controls', async () => {
+    mockFetchCompleted.mockResolvedValue({
+      orders: [{ ...ORDER_A, status: 'Done' }],
+    });
+    const tree = await renderKitchen();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'kitchen-tab-delivered' })
+        .props.onPress();
+    });
+    await act(async () => {});
+
+    expect(mockFetchCompleted).toHaveBeenCalledWith('tok-1');
+    expect(
+      tree.root.findByProps({ testID: 'kitchen-delivered-heading' }).props
+        .children,
+    ).toBe(strings.orders.delivered);
+    expect(
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+    ).toBeDefined();
+    const statusBadge = tree.root.findByProps({
+      testID: 'kitchen-status-ORD-2222',
+    });
+    expect(
+      statusBadge.findByProps({ children: strings.orders.done }),
+    ).toBeDefined();
+    expect(statusBadge.props.style[1].backgroundColor).toBe(colors.lightGreen);
+    expect(() =>
+      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),
+    ).toThrow();
+  });
+
+  it('keeps Confirmed orders out of the Delivered list even if the history call returns them', async () => {
+    mockFetchCompleted.mockResolvedValue({
+      orders: [{ ...ORDER_A, status: 'Done' }, ORDER_B],
+    });
+    const tree = await renderKitchen();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'kitchen-tab-delivered' })
+        .props.onPress();
+    });
+    await act(async () => {});
+
+    expect(
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-1111' }),
+    ).toThrow();
+  });
+
+  it('shows the delivered empty state when nothing is completed', async () => {
+    const tree = await renderKitchen();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'kitchen-tab-delivered' })
+        .props.onPress();
+    });
+    await act(async () => {});
+
+    expect(
+      tree.root.findByProps({ testID: 'kitchen-delivered-empty' }),
+    ).toBeDefined();
+  });
+});
+
+describe('KitchenScreen mark-as-done (009 US2)', () => {
+  async function renderWithQueue() {
+    const tree = await renderKitchen();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      mockPushOrders?.([ORDER_A]);
+    });
+    return tree;
+  }
+
+  beforeEach(() => {
+    mockMarkOrderDone.mockReset();
+  });
+
+  it('renders a mark-as-done button per pending card', async () => {
+    const tree = await renderWithQueue();
+
+    const button = tree.root.findByProps({
+      testID: 'mark-done-ORD-2222',
+    });
+    expect(button.props.accessibilityLabel).toBe(
+      `${strings.kitchen.markAsDone} ORD-2222`,
+    );
+    expect(
+      button.findByProps({ children: strings.kitchen.markAsDone }),
+    ).toBeDefined();
+  });
+
+  it('optimistically removes the card, completes the order, and lists it under Delivered', async () => {
+    mockMarkOrderDone.mockResolvedValue({
+      order: { ...ORDER_A, status: 'Done' },
+    });
+    const tree = await renderWithQueue();
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+    });
+
+    expect(mockMarkOrderDone).toHaveBeenCalledWith('tok-1', 'ORD-2222');
+    expect(() =>
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+    ).toThrow();
+
+    // The completed order is immediately visible under Delivered.
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'kitchen-tab-delivered' })
+        .props.onPress();
+    });
+    await act(async () => {});
+
+    const doneCard = tree.root.findByProps({
+      testID: 'kitchen-order-ORD-2222',
+    });
+    expect(
+      doneCard.findByProps({ children: strings.orders.done }),
+    ).toBeDefined();
+    expect(() =>
+      doneCard.findByProps({ testID: 'mark-done-ORD-2222' }),
+    ).toThrow();
+  });
+
+  it('restores the card with a failure notice when the network fails', async () => {
+    mockMarkOrderDone.mockRejectedValue(new ApiError(0, 'NETWORK', 'offline'));
+    const tree = await renderWithQueue();
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.kitchen.markDoneFailed }),
+    ).toBeDefined();
+  });
+
+  it('treats a CONFLICT rejection as silent convergence', async () => {
+    mockMarkOrderDone.mockRejectedValue(new ApiError(409, 'CONFLICT', 'done'));
+    const tree = await renderWithQueue();
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+    });
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+    ).toThrow();
+    expect(() =>
+      tree.root.findByProps({ children: strings.kitchen.markDoneFailed }),
+    ).toThrow();
+  });
+
+  it('shows the sign-in notice when the session expires mid-action', async () => {
+    mockMarkOrderDone.mockRejectedValue(
+      new ApiError(401, 'UNAUTHORIZED', 'expired'),
+    );
+    const tree = await renderWithQueue();
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.kitchen.signInRequired }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+    ).toBeDefined();
+  });
+
+  it('shows the access notice when the chef is no longer allow-listed', async () => {
+    mockMarkOrderDone.mockRejectedValue(
+      new ApiError(403, 'FORBIDDEN', 'not chef'),
+    );
+    const tree = await renderWithQueue();
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.kitchen.accessDenied }),
+    ).toBeDefined();
+  });
+
+  it('issues exactly one API call for a double tap while in flight', async () => {
+    let resolveDone!: (value: unknown) => void;
+    mockMarkOrderDone.mockReturnValue(
+      new Promise((resolve) => {
+        resolveDone = resolve;
+      }) as never,
+    );
+    const tree = await renderWithQueue();
+
+    const press = () =>
+      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+    await act(async () => {
+      press();
+      press();
+    });
+    resolveDone({ order: { ...ORDER_A, status: 'Done' } });
+    await act(async () => {});
+
+    expect(mockMarkOrderDone).toHaveBeenCalledTimes(1);
+  });
+});

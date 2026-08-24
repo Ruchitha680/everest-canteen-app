@@ -23,6 +23,8 @@ export function requireAuth(
     .verifyIdToken(token)
     .then((decoded) => {
       (req as AuthenticatedRequest).uid = decoded.uid;
+      (req as AuthenticatedRequest).email =
+        typeof decoded.email === 'string' ? decoded.email : '';
       next();
     })
     .catch(() => {

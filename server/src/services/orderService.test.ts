@@ -2,27 +2,42 @@ import { createHmac } from 'node:crypto';
 import { getCart } from '../models/cartModel';
 import {
   createOrder,
+  findOrderByOrderId,
+  listConfirmedOrdersNewestFirst,
+  listDoneOrdersDescending,
   listOrdersByUid,
   orderIdExists,
+  transitionOrderToDone,
 } from '../models/orderModel';
 import { getRazorpayKeySecret } from '../config/env';
 
 jest.mock('../models/cartModel', () => ({ getCart: jest.fn() }));
 jest.mock('../models/orderModel', () => ({
   createOrder: jest.fn(),
+  findOrderByOrderId: jest.fn(),
+  listConfirmedOrdersNewestFirst: jest.fn(),
+  listDoneOrdersDescending: jest.fn(),
   listOrdersByUid: jest.fn(),
   orderIdExists: jest.fn(),
+  transitionOrderToDone: jest.fn(),
 }));
 jest.mock('../config/env', () => ({ getRazorpayKeySecret: jest.fn() }));
 
 import {
   OrderValidationError,
   confirmPaymentAndCreateOrder,
+  listCompletedOrders,
   listOrders,
+  listPendingOrders,
+  markOrderDone,
 } from './orderService';
 
 const mockGetCart = jest.mocked(getCart);
 const mockCreateOrder = jest.mocked(createOrder);
+const mockFindOrder = jest.mocked(findOrderByOrderId);
+const mockListConfirmed = jest.mocked(listConfirmedOrdersNewestFirst);
+const mockListDone = jest.mocked(listDoneOrdersDescending);
+const mockTransition = jest.mocked(transitionOrderToDone);
 const mockListOrdersByUid = jest.mocked(listOrdersByUid);
 const mockOrderIdExists = jest.mocked(orderIdExists);
 const mockGetKeySecret = jest.mocked(getRazorpayKeySecret);
@@ -219,5 +234,96 @@ describe('orderService.listOrders', () => {
       'ORD-2633',
       'ORD-1001',
     ]);
+  });
+});
+
+describe('orderService.listPendingOrders (kitchen queue)', () => {
+  beforeEach(() => {
+    mockListConfirmed.mockReset();
+  });
+
+  it('returns the newest-first pending queue from the model', async () => {
+    const first = { orderId: 'ORD-1111' };
+    const second = { orderId: 'ORD-2222' };
+    mockListConfirmed.mockResolvedValue([first, second] as never);
+
+    const result = await listPendingOrders();
+
+    expect(mockListConfirmed).toHaveBeenCalledTimes(1);
+    expect(result).toStrictEqual({ orders: [first, second] });
+  });
+});
+
+describe('orderService.listCompletedOrders (kitchen delivered history)', () => {
+  beforeEach(() => {
+    mockListDone.mockReset();
+  });
+
+  it('returns the completed orders from the model', async () => {
+    const done = { orderId: 'ORD-3333', status: 'Done' };
+    mockListDone.mockResolvedValue([done] as never);
+
+    const result = await listCompletedOrders();
+
+    expect(mockListDone).toHaveBeenCalledTimes(1);
+    expect(result).toStrictEqual({ orders: [done] });
+  });
+});
+
+describe('orderService.markOrderDone (009 chef completion)', () => {
+  beforeEach(() => {
+    mockFindOrder.mockReset();
+    mockTransition.mockReset();
+  });
+
+  it('rejects bodies that are not exactly {status:"Done"}', async () => {
+    await expect(
+      markOrderDone('ORD-1234', { status: 'Confirmed' }),
+    ).rejects.toBeInstanceOf(OrderValidationError);
+    await expect(markOrderDone('ORD-1234', {})).rejects.toBeInstanceOf(
+      OrderValidationError,
+    );
+    await expect(
+      markOrderDone('ORD-1234', { status: 'Done', extra: true }),
+    ).rejects.toBeInstanceOf(OrderValidationError);
+    expect(mockTransition).not.toHaveBeenCalled();
+  });
+
+  it('maps a missing order to the not-found outcome', async () => {
+    mockTransition.mockResolvedValue('missing');
+
+    await expect(
+      markOrderDone('ORD-9999', { status: 'Done' }),
+    ).resolves.toStrictEqual({ kind: 'not-found' });
+    expect(mockTransition).toHaveBeenCalledWith('ORD-9999');
+  });
+
+  it('maps an already-done order to the conflict outcome', async () => {
+    mockTransition.mockResolvedValue('already-done');
+
+    await expect(
+      markOrderDone('ORD-1234', { status: 'Done' }),
+    ).resolves.toStrictEqual({ kind: 'conflict' });
+  });
+
+  it('returns the completed order on success', async () => {
+    mockTransition.mockResolvedValue('updated');
+    const completed = {
+      orderId: 'ORD-1234',
+      uid: 'user-1',
+      status: 'Done' as const,
+      createdAt: '2026-08-24T03:00:00.000Z',
+      items: [] as never[],
+      amountPaise: 2000,
+      currency: 'INR' as const,
+    };
+    mockFindOrder.mockResolvedValue({
+      id: 'doc-1',
+      data: completed,
+    } as never);
+
+    await expect(
+      markOrderDone('ORD-1234', { status: 'Done' }),
+    ).resolves.toStrictEqual({ kind: 'ok', order: completed });
   });
 });

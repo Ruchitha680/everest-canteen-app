@@ -13,7 +13,10 @@ import {
 import {
   OrderValidationError,
   confirmPaymentAndCreateOrder,
+  listCompletedOrders,
   listOrders,
+  listPendingOrders,
+  markOrderDone,
 } from './services/orderService';
 
 jest.mock('firebase-admin/auth', () => ({
@@ -29,7 +32,10 @@ jest.mock('./services/paymentsService', () => ({
 }));
 jest.mock('./services/orderService', () => ({
   confirmPaymentAndCreateOrder: jest.fn(),
+  listCompletedOrders: jest.fn(),
   listOrders: jest.fn(),
+  listPendingOrders: jest.fn(),
+  markOrderDone: jest.fn(),
   OrderValidationError: class OrderValidationError extends Error {},
 }));
 
@@ -38,6 +44,9 @@ const mockVerifyIdToken = jest.fn();
 const mockCreateCheckoutSession = jest.mocked(createCheckoutSession);
 const mockConfirmPayment = jest.mocked(confirmPaymentAndCreateOrder);
 const mockListOrders = jest.mocked(listOrders);
+const mockListPendingOrders = jest.mocked(listPendingOrders);
+const mockListCompletedOrders = jest.mocked(listCompletedOrders);
+const mockMarkOrderDone = jest.mocked(markOrderDone);
 
 const AUTH_HEADER = { Authorization: 'Bearer good-token' };
 
@@ -75,6 +84,7 @@ describe('payments & orders contract', () => {
 
   beforeAll(() => {
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
+    process.env.CHEF_EMAIL = 'chef@everest.engineering';
     app = createApp();
   });
 
@@ -86,6 +96,9 @@ describe('payments & orders contract', () => {
     mockCreateCheckoutSession.mockReset();
     mockConfirmPayment.mockReset();
     mockListOrders.mockReset();
+    mockListPendingOrders.mockReset();
+    mockListCompletedOrders.mockReset();
+    mockMarkOrderDone.mockReset();
     mockVerifyIdToken.mockReset().mockResolvedValue({ uid: 'user-1' });
   });
 
@@ -263,6 +276,186 @@ describe('payments & orders contract', () => {
 
       expect(res.status).toBe(401);
       expect(res.body.error.code).toBe('UNAUTHORIZED');
+    });
+  });
+
+  describe('GET /api/v1/kitchen/orders (009 chef queue)', () => {
+    const CHEF_TOKEN = { Authorization: 'Bearer chef-token' };
+
+    it('returns the ascending pending queue for the allow-listed chef', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'chef-1',
+        email: 'chef@everest.engineering',
+      });
+      mockListPendingOrders.mockResolvedValue({
+        orders: [ORDER_RESPONSE.order],
+      } satisfies OrdersListResponse);
+
+      const res = await request(app)
+        .get('/api/v1/kitchen/orders')
+        .set(CHEF_TOKEN);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({ orders: [ORDER_RESPONSE.order] });
+    });
+
+    it('serves the completed history for ?status=Done', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'chef-1',
+        email: 'chef@everest.engineering',
+      });
+      const doneOrder = { ...ORDER_RESPONSE.order, status: 'Done' } as const;
+      mockListCompletedOrders.mockResolvedValue({
+        orders: [doneOrder],
+      } satisfies OrdersListResponse);
+
+      const res = await request(app)
+        .get('/api/v1/kitchen/orders?status=Done')
+        .set(CHEF_TOKEN);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({ orders: [doneOrder] });
+      expect(mockListCompletedOrders).toHaveBeenCalledTimes(1);
+      expect(mockListPendingOrders).not.toHaveBeenCalled();
+    });
+
+    it('returns 401 UNAUTHORIZED without a bearer token', async () => {
+      const res = await request(app).get('/api/v1/kitchen/orders');
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockListPendingOrders).not.toHaveBeenCalled();
+    });
+
+    it('returns 403 FORBIDDEN for an authenticated non-chef user', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'user-1',
+        email: 'student@everest.engineering',
+      });
+
+      const res = await request(app)
+        .get('/api/v1/kitchen/orders')
+        .set(AUTH_HEADER);
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+      expect(mockListPendingOrders).not.toHaveBeenCalled();
+    });
+
+    it('returns 500 INTERNAL when reading the queue fails unexpectedly', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'chef-1',
+        email: 'chef@everest.engineering',
+      });
+      mockListPendingOrders.mockRejectedValue(new Error('firestore down'));
+
+      const res = await request(app)
+        .get('/api/v1/kitchen/orders')
+        .set(CHEF_TOKEN);
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
+    });
+  });
+
+  describe('PATCH /api/v1/orders/:orderId/status (009 mark as done)', () => {
+    const CHEF_TOKEN = { Authorization: 'Bearer chef-token' };
+    const DONE_BODY = { status: 'Done' };
+
+    it('completes exactly one order and returns it for the chef', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'chef-1',
+        email: 'chef@everest.engineering',
+      });
+      mockMarkOrderDone.mockResolvedValue({
+        kind: 'ok',
+        order: { ...ORDER_RESPONSE.order, status: 'Done' },
+      });
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-2633/status')
+        .set(CHEF_TOKEN)
+        .send(DONE_BODY);
+
+      expect(res.status).toBe(200);
+      expect(res.body.order.status).toBe('Done');
+      expect(mockMarkOrderDone).toHaveBeenCalledWith('ORD-2633', DONE_BODY);
+    });
+
+    it('returns 400 VALIDATION for a malformed body', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'chef-1',
+        email: 'chef@everest.engineering',
+      });
+      mockMarkOrderDone.mockRejectedValue(
+        new OrderValidationError('body must be {"status":"Done"}'),
+      );
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-2633/status')
+        .set(CHEF_TOKEN)
+        .send({ status: 'Cancelled' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
+    });
+
+    it('returns 404 NOT_FOUND for an unknown order id', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'chef-1',
+        email: 'chef@everest.engineering',
+      });
+      mockMarkOrderDone.mockResolvedValue({ kind: 'not-found' });
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-9999/status')
+        .set(CHEF_TOKEN)
+        .send(DONE_BODY);
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('returns 409 CONFLICT when the order is already Done', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'chef-1',
+        email: 'chef@everest.engineering',
+      });
+      mockMarkOrderDone.mockResolvedValue({ kind: 'conflict' });
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-2633/status')
+        .set(CHEF_TOKEN)
+        .send(DONE_BODY);
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('CONFLICT');
+    });
+
+    it('returns 401 UNAUTHORIZED without a bearer token', async () => {
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-2633/status')
+        .send(DONE_BODY);
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockMarkOrderDone).not.toHaveBeenCalled();
+    });
+
+    it('returns 403 FORBIDDEN for an authenticated non-chef user', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'user-1',
+        email: 'student@everest.engineering',
+      });
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-2633/status')
+        .set(AUTH_HEADER)
+        .send(DONE_BODY);
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+      expect(mockMarkOrderDone).not.toHaveBeenCalled();
     });
   });
 });

@@ -19,6 +19,10 @@ import { OrderCard } from '../OrderCard/OrderCard';
 import type { OrderSummary } from '../../types';
 import { listOrders } from '../../services/ordersApi';
 import {
+  loadUserOrders,
+  subscribeToUserOrders,
+} from '../../services/userOrdersStorage';
+import {
   confirmAndCreateOrder,
   createCheckoutSession,
 } from '../../../payments/services/paymentsApi';
@@ -45,9 +49,52 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [statusTab, setStatusTab] = useState<StatusTab>('ongoing');
   const [placing, setPlacing] = useState(false);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
-  const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
-  const [paymentTone, setPaymentTone] = useState<'success' | 'error'>('error');
+
   const [ordersRefresh, setOrdersRefresh] = useState(0);
+
+  /**
+   * Live status sync (spec 009 US3): a shared-channel subscription keeps
+   * the history fresh; the authenticated fetch below stays as the
+   * reconnect refresh + payment-success bump.
+   */
+  useEffect(() => {
+    let mounted = true;
+    const refresh = () => {
+      void loadUserOrders().then((cached) => {
+        if (mounted && cached) {
+          setOrders(cached);
+        }
+      });
+    };
+    refresh();
+    const unsubscribe = subscribeToUserOrders(refresh, () =>
+      session.getIdToken(),
+    );
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, [session]);
+
+  // Ongoing = still being prepared; Delivered = chef completed, newest first.
+  const ongoingOrders = useMemo(
+    () => orders.filter((order) => order.status === 'Confirmed'),
+    [orders],
+  );
+  const doneOrders = useMemo(() => {
+    const completed = orders.filter((order) => order.status === 'Done');
+    return completed.sort((a, b) =>
+      a.createdAt !== b.createdAt
+        ? a.createdAt < b.createdAt
+          ? 1
+          : -1
+        : a.orderId < b.orderId
+          ? 1
+          : a.orderId > b.orderId
+            ? -1
+            : 0,
+    );
+  }, [orders]);
 
   const lines =
     statusTab === 'ongoing'
@@ -113,12 +160,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       return;
     }
     setPlacing(true);
-    setPaymentNotice(null);
-    setPaymentTone('error');
     try {
       const token = await session.getIdToken();
       if (!token) {
-        setPaymentNotice(strings.payments.signInRequired);
         return;
       }
       const checkoutSession = await createCheckoutSession(
@@ -127,27 +171,18 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       );
       const result = await openCheckout(checkoutSession);
       if (result.kind === 'cancelled') {
-        setPaymentNotice(strings.payments.paymentCancelled);
         return;
       }
       if (result.kind === 'failed') {
-        setPaymentNotice(
-          result.message
-            ? `${strings.payments.orderNotConfirmed} ${result.message}`
-            : strings.payments.orderNotConfirmed,
-        );
         return;
       }
       try {
         await confirmAndCreateOrder(result.confirmation, token);
       } catch {
-        setPaymentNotice(strings.payments.orderNotConfirmed);
         return;
       }
       cart.reset();
       setOrdersRefresh((count) => count + 1);
-      setPaymentTone('success');
-      setPaymentNotice(strings.payments.paymentSuccess);
     } finally {
       setPlacing(false);
     }
@@ -176,13 +211,26 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         />
 
         {statusTab === 'delivered' ? (
-          <View style={styles.emptyScreen}>
-            <CenteredState
-              emoji="📦"
-              message={strings.orders.deliveredEmpty}
-              testID="orders-delivered-empty"
-            />
-          </View>
+          <ScrollView style={styles.list} testID="orders-delivered-list">
+            <Text style={styles.heading} testID="orders-delivered-heading">
+              {strings.orders.delivered}
+            </Text>
+            {doneOrders.length === 0 ? (
+              <View style={styles.emptyScreen}>
+                <CenteredState
+                  emoji="📦"
+                  message={strings.orders.deliveredEmpty}
+                  testID="orders-delivered-empty"
+                />
+              </View>
+            ) : (
+              <View style={styles.activeOrders}>
+                {doneOrders.map((order) => (
+                  <OrderCard key={order.orderId} order={order} />
+                ))}
+              </View>
+            )}
+          </ScrollView>
         ) : (
           <ScrollView style={styles.list} testID="orders-history-list">
             <Text style={styles.heading}>{strings.orders.title}</Text>
@@ -285,21 +333,10 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                 </View>
               </>
             )}
-            {paymentNotice ? (
-              <Text
-                style={[
-                  styles.paymentNotice,
-                  paymentTone === 'success' && styles.paymentNoticeSuccess,
-                ]}
-                testID="orders-payment-message"
-              >
-                {paymentNotice}
-              </Text>
-            ) : null}
             <Text style={[styles.heading, styles.sectionHeading]}>
               {strings.orders.placedOrders}
             </Text>
-            {orders.length === 0 ? (
+            {ongoingOrders.length === 0 ? (
               <CenteredState
                 emoji="🧾"
                 message={strings.orders.activeEmpty}
@@ -307,7 +344,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
               />
             ) : (
               <View style={styles.activeOrders}>
-                {orders.map((order) => (
+                {ongoingOrders.map((order) => (
                   <OrderCard key={order.orderId} order={order} />
                 ))}
               </View>

@@ -93,3 +93,7 @@ export function getRazorpayKeySecret(): string {
     'RAZORPAY_KEY_SECRET',
   );
 }
+
+export function getChefEmail(): string {
+  return requireRazorpayVar(process.env.CHEF_EMAIL, 'CHEF_EMAIL').toLowerCase();
+}

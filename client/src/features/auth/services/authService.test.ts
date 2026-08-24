@@ -149,12 +149,32 @@ describe('signIn', () => {
     jest.useRealTimers();
   });
 
-  it('lets the configured chef in with their exact credentials', async () => {
+  it('signs the configured chef in through real Firebase auth', async () => {
+    mockFirebaseSignIn.mockResolvedValueOnce({
+      user: { uid: 'chef-uid-1' },
+    });
+
     const pending = signIn(CHEF_EMAIL, CHEF_PASSWORD);
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
     await expect(pending).resolves.toEqual({ ok: true, role: 'chef' });
+    expect(mockFirebaseSignIn).toHaveBeenCalledWith(
+      {},
+      CHEF_EMAIL.toLowerCase(),
+      CHEF_PASSWORD,
+    );
+  });
+
+  it('maps a rejected Firebase sign-in for the chef to invalidCredentials', async () => {
+    const pending = signIn(CHEF_EMAIL, CHEF_PASSWORD);
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: false,
+      error: 'invalidCredentials',
+    });
   });
 
   it('signs a registered user in with the correct email and password', async () => {
@@ -261,6 +281,7 @@ describe('signIn', () => {
       ok: false,
       error: 'invalidCredentials',
     });
+    expect(mockFirebaseSignIn).not.toHaveBeenCalled();
   });
 
   it('answers non-chef, non-org emails with organizationOnly', async () => {
@@ -330,11 +351,20 @@ describe('signIn', () => {
   });
 
   it('trims inputs before every check including credential matching', async () => {
+    mockFirebaseSignIn.mockResolvedValueOnce({
+      user: { uid: 'chef-uid-1' },
+    });
+
     const pending = signIn(`  ${CHEF_EMAIL}  `, `  ${CHEF_PASSWORD}  `);
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
     await expect(pending).resolves.toEqual({ ok: true, role: 'chef' });
+    expect(mockFirebaseSignIn).toHaveBeenCalledWith(
+      {},
+      CHEF_EMAIL.toLowerCase(),
+      CHEF_PASSWORD,
+    );
   });
 
   it('applies precedence email first, then shape, then credentials', async () => {

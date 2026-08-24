@@ -1,44 +1,57 @@
+import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
+import { palette } from '../../../../theme/colors';
 
-export const createStyles = ({ colors, spacing, typography, fonts }: Theme) =>
-  ({
+export const createStyles = ({
+  colors,
+  radius,
+  spacing,
+  typography,
+  fonts,
+  shadow,
+}: Theme) =>
+  StyleSheet.create({
     card: {
+      width: '100%',
       backgroundColor: colors.card,
-      borderRadius: 23,
       borderWidth: 1,
       borderColor: colors.cardBorderWarm,
-      overflow: 'hidden',
-      paddingTop: spacing.lg,
-      paddingHorizontal: spacing.lg,
-      gap: spacing.sm,
+      borderRadius: radius.card,
+      padding: spacing.lg,
+      gap: spacing.md,
+      marginBottom: spacing.lg,
+      ...shadow,
     },
-
     headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: 48,
     },
     orderIdBlock: {
       gap: 3,
     },
     orderId: {
-      fontFamily: fonts.semibold,
-      fontSize: 20,
+      fontFamily: fonts.bold,
+      fontSize: typography.size.md + 6,
       color: colors.heading,
+    },
+    timestamp: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      color: colors.muted,
     },
     badgeRow: {
       flexDirection: 'row',
-      gap: 8,
-      backgroundColor: colors.pillCream,
-      borderRadius: 24,
-      paddingHorizontal: 20,
-      paddingVertical: 9,
-      minWidth: 172,
-      minHeight: 47,
       alignItems: 'center',
-      justifyContent: 'center',
+      gap: spacing.xs + 2,
+      backgroundColor: colors.pillCream,
+      borderRadius: radius.statusPill,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
       alignSelf: 'flex-start',
+    },
+    badgeRowDone: {
+      backgroundColor: colors.lightGreen,
     },
     badgeDot: {
       width: 8,
@@ -46,60 +59,75 @@ export const createStyles = ({ colors, spacing, typography, fonts }: Theme) =>
       borderRadius: 4,
       backgroundColor: colors.orangeDeep,
     },
+    badgeDotDone: {
+      backgroundColor: colors.success,
+    },
     badge: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.sm + 2,
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
       color: colors.orangeValue,
     },
-    timestamp: {
-      fontFamily: fonts.regular,
-      fontSize: 16,
-      color: colors.muted,
-      marginTop: -spacing.xs,
-      marginBottom: spacing.xs,
+    badgeDone: {
+      color: colors.green,
     },
-
+    headerDivider: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.cardBorderWarm,
+      marginHorizontal: -spacing.lg,
+    },
     lines: {
-      marginTop: spacing.xs,
-      gap: spacing.xs,
+      gap: spacing.sm,
     },
     lineRow: {
       flexDirection: 'row',
-      alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: 37,
+      alignItems: 'center',
     },
     lineLabel: {
-      fontFamily: fonts.regular,
-      fontSize: 18,
-      color: colors.textSecondary,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.md + 2,
+      color: colors.text,
+      flexShrink: 1,
     },
     lineAmount: {
-      fontFamily: fonts.regular,
-      fontSize: 17,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.md + 2,
       color: colors.muted,
     },
-
-    totalRow: {
+    totalBand: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       backgroundColor: colors.totalCream,
-      minHeight: 72,
+      borderRadius: 18,
       paddingHorizontal: spacing.lg,
-      marginHorizontal: -spacing.lg,
-      marginTop: spacing.md,
-      marginBottom: 0,
-      gap: spacing.sm,
+      minHeight: 56,
     },
     totalLabel: {
       fontFamily: fonts.medium,
-      fontSize: 18,
-      color: colors.muted,
+      fontSize: typography.size.md + 2,
+      color: colors.textSecondary,
     },
     totalValue: {
-      fontFamily: fonts.display,
-      fontSize: 25,
+      fontFamily: fonts.bold,
+      fontSize: typography.size.lg,
       color: colors.orangeValue,
     },
-  }) as const;
+    markDoneButton: {
+      alignSelf: 'stretch',
+      backgroundColor: palette.brandYellow,
+      borderRadius: radius.field,
+      minHeight: 52,
+      paddingHorizontal: spacing.lg,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    markDonePressed: {
+      opacity: 0.85,
+    },
+    markDoneLabel: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.md,
+      color: '#FFFFFF',
+    },
+  });
