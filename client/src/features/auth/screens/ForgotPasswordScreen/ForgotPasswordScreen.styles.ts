@@ -1,0 +1,81 @@
+import { StyleSheet } from 'react-native';
+import type { Theme } from '../../../../theme/theme';
+import { spacing } from '../../../../theme/spacing';
+
+export const createStyles = ({ colors, fonts, radius, typography }: Theme) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    content: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.xxl,
+    },
+    form: {
+      width: '100%',
+      maxWidth: 420,
+      alignSelf: 'center',
+    },
+    title: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.lg,
+      color: colors.heading,
+      marginBottom: spacing.s,
+    },
+    subtitle: {
+      fontFamily: fonts.regular,
+      fontSize: typography.size.md,
+      color: colors.textSecondary,
+      marginBottom: spacing.xl,
+    },
+    buttonContainer: {
+      marginTop: spacing.m,
+    },
+    failure: {
+      fontFamily: fonts.regular,
+      fontSize: typography.size.sm,
+      lineHeight: 20,
+      color: colors.danger,
+      marginTop: spacing.m,
+      textAlign: 'center',
+    },
+    backLink: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.md,
+      color: colors.accent,
+      textAlign: 'center',
+      paddingVertical: spacing.s,
+      borderRadius: radius.field,
+    },
+    sentCard: {
+      alignItems: 'center',
+      gap: spacing.s,
+    },
+    sentTitle: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.lg,
+      color: colors.heading,
+      textAlign: 'center',
+    },
+    sentBody: {
+      fontFamily: fonts.regular,
+      fontSize: typography.size.md,
+      color: colors.textSecondary,
+      textAlign: 'center',
+    },
+    iconCircle: {
+      width: 64,
+      height: 64,
+      borderRadius: radius.control,
+      backgroundColor: colors.badgeTint,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.s,
+    },
+    iconGlyph: {
+      fontSize: typography.size.xxl,
+    },
+  });

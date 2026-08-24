@@ -144,6 +144,20 @@ export function LoginScreen({ onSignIn }: LoginScreenProps) {
             </Pressable>
             <View style={styles.registerRow}>
               <Text style={styles.registerPrompt}>
+                {strings.auth.forgotPrompt}
+              </Text>
+              <Pressable
+                testID="login-forgot"
+                accessibilityRole="link"
+                onPress={() => router.push('/forgot-password')}
+              >
+                <Text style={styles.registerAction}>
+                  {strings.auth.forgotAction}
+                </Text>
+              </Pressable>
+            </View>
+            <View style={styles.registerRow}>
+              <Text style={styles.registerPrompt}>
                 {strings.auth.registerPrompt}
               </Text>
               <Pressable

@@ -3,7 +3,7 @@
 Guidance for AI coding agents working in this repository.
 
 <!-- SPECKIT START -->
-- Active feature plan: specs/008-razorpay-place-order/plan.md
+- Active feature plan: specs/009-password-reset-flow/plan.md
 <!-- SPECKIT END -->
 
 ## Project Conventions

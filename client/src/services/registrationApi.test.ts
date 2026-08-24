@@ -1,5 +1,6 @@
 import {
   checkRegistrationStatus,
+  fetchResetEligibility,
   requestRegistrationSession,
   requestResendVerification,
 } from './registrationApi';
@@ -217,5 +218,76 @@ describe('checkRegistrationStatus', () => {
     await expect(
       checkRegistrationStatus('x@everest.engineering'),
     ).resolves.toBe('error');
+  });
+});
+
+describe('fetchResetEligibility', () => {
+  const ORIGINAL_ENV = { ...process.env };
+
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://api.test';
+  });
+
+  afterAll(() => {
+    process.env = ORIGINAL_ENV;
+  });
+
+  function mockFetchOnce(status: number, body: unknown): jest.Mock {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: status >= 200 && status < 300,
+      json: async () => body,
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return fetchMock;
+  }
+
+  it('queries the registration-status endpoint with the encoded email', async () => {
+    const fetchMock = mockFetchOnce(200, { status: 'registered' });
+
+    await expect(
+      fetchResetEligibility('alice@everest.engineering'),
+    ).resolves.toBe('registered');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.test/api/v1/auth/registration-status?email=alice%40everest.engineering',
+    );
+  });
+
+  it.each([
+    ['unknown', 'unknown'],
+    ['pending', 'pending'],
+    ['registered', 'registered'],
+  ] as const)('maps server status %s to %s', async (serverStatus, mapped) => {
+    mockFetchOnce(200, { status: serverStatus });
+
+    await expect(fetchResetEligibility('x@everest.engineering')).resolves.toBe(
+      mapped,
+    );
+  });
+
+  it.each([[400], [500]] as const)(
+    'maps HTTP %i to an error outcome',
+    async (status) => {
+      mockFetchOnce(status, {});
+
+      await expect(
+        fetchResetEligibility('x@everest.engineering'),
+      ).resolves.toBe('error');
+    },
+  );
+
+  it('maps a malformed success body to an error outcome', async () => {
+    mockFetchOnce(200, { unexpected: true });
+
+    await expect(fetchResetEligibility('x@everest.engineering')).resolves.toBe(
+      'error',
+    );
+  });
+
+  it('maps a network failure to an error outcome', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
+
+    await expect(fetchResetEligibility('x@everest.engineering')).resolves.toBe(
+      'error',
+    );
   });
 });
