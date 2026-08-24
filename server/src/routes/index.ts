@@ -5,7 +5,10 @@ import { registrationSessionHandler } from '../controllers/registrationSessionCo
 import { resendVerificationHandler } from '../controllers/resendVerificationController';
 import { registerUserHandler } from '../controllers/usersController';
 import { saveUserProfileHandler } from '../controllers/userProfileController';
-import { cartController } from '../controllers/cartController';
+import {
+  cartController,
+  cartReplaceController,
+} from '../controllers/cartController';
 import { paymentsController } from '../controllers/paymentsController';
 import {
   ordersCreateController,
