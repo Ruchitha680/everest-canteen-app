@@ -3,6 +3,10 @@ import {
   ensureFirebaseAdminApp,
   getCanteenFirestore,
 } from '../config/firebase';
+import {
+  assertValidProfileEdits,
+  INDIAN_MOBILE_PATTERN,
+} from '../utils/validators';
 
 export interface SaveUserProfileInput {
   idToken: string;
@@ -15,6 +19,129 @@ export interface SavedUserProfile {
   email: string;
   fullName: string;
   phoneNumber: string;
+}
+
+export interface UserProfileRecord {
+  uid: string;
+  email: string;
+  fullName: string;
+  phoneNumber: string | null;
+}
+
+/**
+ * Fetches the member account for an email via the Admin SDK (bypasses
+ * Firestore rules). Returns null when no account document exists.
+ */
+export async function getProfileByEmail(
+  email: string,
+): Promise<UserProfileRecord | null> {
+  ensureFirebaseAdminApp();
+  const normalized = email.trim().toLowerCase();
+  const snapshot = await getCanteenFirestore()
+    .collection('users')
+    .where('email', '==', normalized)
+    .limit(1)
+    .get();
+  const doc = snapshot.docs[0];
+  if (!doc) {
+    return null;
+  }
+  const data = doc.data() as Record<string, unknown>;
+  return {
+    uid: typeof data.uid === 'string' ? data.uid : doc.id,
+    email: typeof data.email === 'string' ? data.email : normalized,
+    fullName: typeof data.fullName === 'string' ? data.fullName : '',
+    phoneNumber: typeof data.phoneNumber === 'string' ? data.phoneNumber : null,
+  };
+}
+
+export interface UpdateProfileFieldsInput {
+  uid: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+}
+
+export class ProfileNotFoundError extends Error {
+  constructor(message = 'Profile account not found') {
+    super(message);
+    this.name = 'ProfileNotFoundError';
+  }
+}
+
+/**
+ * Applies profile edits for an existing account via the Admin SDK
+ * (bypasses Firestore rules). Email changes are reflected in both the
+ * Firestore document and the Firebase Auth user.
+ */
+export async function updateProfileFields(
+  input: UpdateProfileFieldsInput,
+): Promise<UserProfileRecord> {
+  ensureFirebaseAdminApp();
+
+  const uid = input.uid.trim();
+  const fullName = input.fullName.trim();
+  const email = input.email.trim().toLowerCase();
+  const rawPhoneNumber = input.phoneNumber.trim();
+
+  if (!uid) {
+    throw new ProfileValidationError('Account id is required');
+  }
+  if (!EMAIL_INPUT_PATTERN.test(email)) {
+    throw new ProfileValidationError('A valid email address is required');
+  }
+  // Edit flow enforces the stricter Indian mobile + letters-only rules
+  // (registration keeps its legacy phone handling).
+  assertValidProfileEdits(fullName, rawPhoneNumber);
+  const storedPhone: string | null = INDIAN_MOBILE_PATTERN.test(rawPhoneNumber)
+    ? rawPhoneNumber
+    : null;
+
+  const db = getCanteenFirestore();
+  const docRef = db.doc(`users/${uid}`);
+  const existing = await docRef.get();
+  if (!existing.exists) {
+    throw new ProfileNotFoundError();
+  }
+
+  const currentEmail =
+    typeof existing.get('email') === 'string'
+      ? String(existing.get('email')).trim().toLowerCase()
+      : '';
+  const emailChanged = email !== currentEmail;
+  if (emailChanged) {
+    try {
+      await auth().updateUser(uid, { email });
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code: unknown }).code)
+          : '';
+      if (code.includes('email-already-exists')) {
+        throw new ProfileValidationError('Email is already in use');
+      }
+      throw error;
+    }
+  }
+
+  const now = new Date();
+  await docRef.set(
+    {
+      uid,
+      fullName,
+      ...(storedPhone !== null ? { phoneNumber: storedPhone } : {}),
+      email,
+      updatedAt: now,
+    },
+    { merge: true },
+  );
+
+  return {
+    uid,
+    email,
+    fullName,
+    phoneNumber: storedPhone ?? existing.get('phoneNumber') ?? null,
+  };
 }
 
 export class InvalidSessionTokenError extends Error {
@@ -32,6 +159,7 @@ export class ProfileValidationError extends Error {
 }
 
 const PHONE_PATTERN = /^\d{7,15}$/;
+const EMAIL_INPUT_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function saveUserProfile(
   input: SaveUserProfileInput,
