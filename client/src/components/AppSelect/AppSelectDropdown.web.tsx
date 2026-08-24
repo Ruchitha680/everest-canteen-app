@@ -87,7 +87,6 @@ export function AppSelectDropdown({
                   onChoose(option.id);
                 }}
               >
-                <Text style={styles.optionLabel}>{option.label}</Text>
                 {selected ? (
                   <Feather
                     name="check"
@@ -95,6 +94,7 @@ export function AppSelectDropdown({
                     color={theme.colors.text}
                   />
                 ) : null}
+                <Text style={styles.optionLabel}>{option.label}</Text>
               </Pressable>
             );
           })}

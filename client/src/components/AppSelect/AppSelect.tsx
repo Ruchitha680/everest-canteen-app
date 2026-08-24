@@ -46,6 +46,11 @@ interface AppSelectProps {
 
 /** The open list always keeps at least this many points visible. */
 const MIN_LIST_HEIGHT = 160;
+/**
+ * Reference behavior: the list opens BELOW the field whenever that side can
+ * show about three rows; flipping up is a last resort for tight cards.
+ */
+const MIN_USEFUL_SPACE_BELOW = 132;
 /** Hard cap for the internal scroll area when no bounds are provided. */
 const MAX_LIST_HEIGHT = dimensions.dropdownListMaxHeight;
 /**
@@ -58,9 +63,10 @@ const MAX_LIST_HEIGHT = dimensions.dropdownListMaxHeight;
 const DUPLICATE_PRESS_WINDOW_MS = 300;
 
 /**
- * Pure placement math shared by the bounded flip logic: choose the direction
- * with more room (preferring "down" when both fit) and cap the list height to
- * the chosen side, keeping a usable minimum even in tight containers.
+ * Pure placement math shared by the bounded flip logic: prefer opening
+ * below the trigger while that side has useful room (clamping the list
+ * height so it stays inside the container), otherwise flip toward whichever
+ * side fits. A floor keeps the list usable even in very tight containers.
  */
 export function resolvePlacement(
   triggerTop: number,
@@ -72,12 +78,13 @@ export function resolvePlacement(
   const spaceBelow =
     boundsTop + boundsHeight - (triggerTop + triggerHeight) - margin;
   const spaceAbove = triggerTop - boundsTop - margin;
-  const dropUp = spaceAbove > spaceBelow && spaceAbove >= MIN_LIST_HEIGHT;
+  const dropUp =
+    spaceBelow < MIN_USEFUL_SPACE_BELOW && spaceAbove >= MIN_USEFUL_SPACE_BELOW;
   return {
     dropUp,
     maxListHeight: Math.min(
       MAX_LIST_HEIGHT,
-      Math.max(MIN_LIST_HEIGHT / 2, dropUp ? spaceAbove : spaceBelow),
+      Math.max(MIN_USEFUL_SPACE_BELOW, dropUp ? spaceAbove : spaceBelow),
     ),
   };
 }

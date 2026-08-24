@@ -135,7 +135,9 @@ describe('AppSelect', () => {
       findOne(tree, 'select').props.onPress();
     });
 
-    const label = findOne(tree, 'select-option-lunch').findAllByType(Text)[0]!;
+    const label = findOne(tree, 'select-option-lunch')
+      .findAllByType(Text)
+      .find((node) => node.props.children === 'Lunch')!;
     expect(label.props.style).toEqual(
       expect.objectContaining({
         fontFamily: fonts.nunitoRegular,
@@ -190,7 +192,16 @@ describe('resolvePlacement', () => {
     expect(placement.maxListHeight).toBe(dimensions.dropdownListMaxHeight);
   });
 
-  it('flips up and clamps when the trigger sits near a modal bottom edge', () => {
+  it('prefers dropping down with a clamped height while that side stays useful', () => {
+    // ~140px below, plenty above: reference design keeps the list anchored
+    // under the field and scrolls internally instead of flipping up.
+    const placement = resolvePlacement(410, 44, 0, 600, 4);
+
+    expect(placement.dropUp).toBe(false);
+    expect(placement.maxListHeight).toBe(142);
+  });
+
+  it('flips up only when the space below cannot show useful rows', () => {
     const placement = resolvePlacement(340, 44, 0, 400, 4);
 
     expect(placement.dropUp).toBe(true);

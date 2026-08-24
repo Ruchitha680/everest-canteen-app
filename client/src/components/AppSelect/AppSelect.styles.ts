@@ -78,7 +78,6 @@ export const createStyles = ({
     option: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
       gap: spacing.sm,
       paddingVertical: spacing.sm,
       paddingHorizontal: spacing.lg,
