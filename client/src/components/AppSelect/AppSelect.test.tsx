@@ -161,7 +161,7 @@ describe('AppSelect', () => {
     }
     // Exactly one extra transparent modal: the dropdown's own layer.
     expect(tree.root.findAllByType(Modal)).toHaveLength(1);
-    const layer = tree.root.findAllByType(Modal)[0];
+    const layer = tree.root.findAllByType(Modal)[0]!;
     expect(layer.props.transparent).toBe(true);
     expect(findOne(tree, 'select-backdrop')).toBeDefined();
 
