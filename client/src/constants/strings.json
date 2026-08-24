@@ -174,5 +174,42 @@
     "paymentCancelled": "Payment cancelled. Your cart is safe.",
     "paymentFailed": "Payment failed. Please try again.",
     "checkoutFailed": "Payment couldn't be completed. Please try again."
+  },
+  "profile": {
+    "title": "Profile",
+    "backAccessibilityLabel": "Go back",
+    "roleBadge": {
+      "chef": "🧑‍🍳 Chef",
+      "user": "👤 User"
+    },
+    "userDetails": {
+      "chef": "Chef Details",
+      "user": "User Details"
+    },
+    "editValidation": {
+      "nameRequired": "Please enter your full name.",
+      "nameInvalid": "Name should contain letters only.",
+      "nameSpacing": "Please remove extra spaces in the name.",
+      "phoneRequired": "Please enter your mobile number.",
+      "phoneInvalid": "Enter a valid 10-digit mobile number starting with 6-9."
+    },
+    "rows": {
+      "fullName": "Full Name",
+      "email": "Email",
+      "phone": "Phone",
+      "notifications": "Notifications"
+    },
+    "notificationsOn": "Enabled",
+    "notificationsOff": "Disabled",
+    "editAccessibilityLabel": "Edit profile",
+    "errorTitle": "We couldn't load your profile",
+    "errorRetry": "Retry",
+    "signOut": "Sign Out",
+    "deleteAccount": "Delete Account",
+    "avatarAccessibilityLabel": "Open profile",
+    "editSheetTitle": "Edit Profile",
+    "editSave": "Save",
+    "editCancel": "Cancel",
+    "editSaveError": "We couldn't save your changes. Please try again."
   }
 }
