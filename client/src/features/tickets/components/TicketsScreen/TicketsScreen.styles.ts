@@ -45,6 +45,12 @@ export const createStyles = (
       gap: spacing.xl - 4,
       marginTop: spacing.xl + 1,
     },
+    actionError: {
+      marginTop: spacing.lg,
+      fontFamily: fonts.nunitoMedium,
+      fontSize: typography.size.sm,
+      color: colors.error,
+    },
     fab: {
       position: 'absolute',
       right: spacing.xl,
