@@ -1,6 +1,14 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import { type Auth, getAuth } from 'firebase/auth';
+import {
+  type Auth,
+  getAuth,
+  initializeAuth,
+  type Persistence,
+} from 'firebase/auth';
 import { type Firestore, getFirestore } from 'firebase/firestore';
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as firebaseAuth from 'firebase/auth';
 
 function requiredEnv(name: string): string {
   const value = process.env[name];
@@ -35,7 +43,28 @@ function ensureApp() {
 
 export function getFirebaseAuth(): Auth {
   if (!cachedAuth) {
-    cachedAuth = getAuth(ensureApp());
+    const app = ensureApp();
+    if (Platform.OS === 'web') {
+      cachedAuth = getAuth(app);
+    } else {
+      // Native has no default persistence: without AsyncStorage the session
+      // lives in memory only and dies on every reload. The helper ships in
+      // the react-native build of firebase/auth, which TypeScript's web
+      // resolution cannot see — hence the typed accessor.
+      const rnAuth = firebaseAuth as unknown as {
+        getReactNativePersistence: (
+          storage: typeof AsyncStorage,
+        ) => Persistence;
+      };
+      try {
+        cachedAuth = initializeAuth(app, {
+          persistence: rnAuth.getReactNativePersistence(AsyncStorage),
+        });
+      } catch {
+        // Already initialized earlier in this session (e.g. fast refresh).
+        cachedAuth = getAuth(app);
+      }
+    }
   }
   return cachedAuth;
 }
