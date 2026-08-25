@@ -1,6 +1,7 @@
 import { auth } from 'firebase-admin';
 import {
   DuplicateProfileEmailError,
+  getProfileByEmail,
   InvalidSessionTokenError,
   saveUserProfile,
 } from './userProfileService';
@@ -228,5 +229,73 @@ describe('saveUserProfile', () => {
     ).resolves.toMatchObject({ uid: 'uid-1' });
 
     expect(docChain.set).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('getProfileByEmail', () => {
+  function collectionHarness(
+    docs: Array<{ id: string; data: () => Record<string, unknown> }>,
+  ) {
+    const snapshot = { docs, empty: docs.length === 0 };
+    const chain = {
+      where: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      get: jest.fn().mockResolvedValue(snapshot),
+    };
+    const collection = jest.fn().mockReturnValue(chain);
+    mockGetCanteenFirestore.mockReturnValue({
+      doc: jest.fn(),
+      collection,
+    } as never);
+    return { chain, collection };
+  }
+
+  it('returns the stored registration role with the profile', async () => {
+    collectionHarness([
+      {
+        id: 'uid-1',
+        data: () => ({
+          uid: 'uid-1',
+          email: 'member@everest.engineering',
+          fullName: 'Member One',
+          phoneNumber: null,
+          role: 'user',
+        }),
+      },
+    ]);
+
+    const profile = await getProfileByEmail('Member@Everest.Engineering');
+
+    expect(profile?.role).toBe('user');
+    expect(profile?.email).toBe('member@everest.engineering');
+  });
+
+  it('omits the role field for legacy documents without one', async () => {
+    collectionHarness([
+      {
+        id: 'uid-2',
+        data: () => ({
+          uid: 'uid-2',
+          email: 'legacy@everest.engineering',
+          fullName: 'Legacy Member',
+          phoneNumber: null,
+        }),
+      },
+    ]);
+
+    const profile = await getProfileByEmail('legacy@everest.engineering');
+
+    expect(profile).not.toBeNull();
+    expect('role' in (profile as unknown as Record<string, unknown>)).toBe(
+      false,
+    );
+  });
+
+  it('returns null when no account document exists', async () => {
+    collectionHarness([]);
+
+    const profile = await getProfileByEmail('ghost@everest.engineering');
+
+    expect(profile).toBeNull();
   });
 });
