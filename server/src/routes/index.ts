@@ -44,6 +44,10 @@ import {
   ticketsResolveController,
   ticketsUpdateController,
 } from '../controllers/ticketsController';
+import {
+  registerFCMTokenHandler,
+  removeFCMTokenHandler,
+} from '../controllers/fcmTokenController';
 
 export function createRouter(): Router {
   const router = Router();
@@ -58,17 +62,22 @@ export function createRouter(): Router {
   router.patch('/api/v1/users/profile', patchUserProfileHandler);
   router.delete('/api/v1/users/profile', requireAuth, deleteUserProfileHandler);
   router.get('/api/v1/users/exists', userExistsHandler);
+
   router.post('/api/v1/cart/items', requireAuth, cartController);
   router.put('/api/v1/cart', requireAuth, cartReplaceController);
+
   router.post('/api/v1/payments/order', requireAuth, paymentsController);
+
   router.post('/api/v1/orders', requireAuth, ordersCreateController);
   router.get('/api/v1/orders', requireAuth, ordersListController);
+
   router.get(
     '/api/v1/kitchen/orders',
     requireAuth,
     requireChef,
     kitchenListController,
   );
+
   router.patch(
     '/api/v1/orders/:orderId/status',
     requireAuth,
@@ -85,6 +94,7 @@ export function createRouter(): Router {
   router.get('/api/v1/canteen/status', getCanteenStatusHandler);
   router.put('/api/v1/canteen/status', putCanteenStatusHandler);
 
+  // Ticket routes
   router.get('/api/v1/tickets', requireAuth, ticketsListController);
   router.post('/api/v1/tickets', requireAuth, ticketsCreateController);
   router.get('/api/v1/tickets/:ticketId', requireAuth, ticketsGetController);
@@ -104,6 +114,9 @@ export function createRouter(): Router {
     requireAuth,
     resolveNamesController,
   );
+
+  router.post('/api/v1/users/fcm-token', requireAuth, registerFCMTokenHandler);
+  router.delete('/api/v1/users/fcm-token', requireAuth, removeFCMTokenHandler);
 
   return router;
 }
