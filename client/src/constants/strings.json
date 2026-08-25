@@ -256,5 +256,14 @@
     "editSave": "Save",
     "editCancel": "Cancel",
     "editSaveError": "We couldn't save your changes. Please try again."
+  },
+  "legal": {
+    "sectionTitle": "Legal & Support",
+    "privacyPolicy": "Privacy Policy",
+    "termsOfService": "Terms of Service",
+    "refundCancellation": "Refund & Cancellation Policy",
+    "contactSupport": "Contact & Support",
+    "placeholderContent": "Content coming soon.",
+    "backAccessibilityLabel": "Go back"
   }
 }

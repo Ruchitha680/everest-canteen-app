@@ -25,16 +25,24 @@ interface ProfileScreenProps {
   role: Role;
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({
+  label,
+  value,
+  isLast,
+}: {
+  label: string;
+  value: string;
+  isLast?: boolean;
+}) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, isLast && styles.rowLast]}>
       <AppText variant="subtitle" style={styles.rowLabel}>
         {label}
       </AppText>
-      <AppText variant="description" style={styles.rowValue}>
+      <AppText variant="description" style={styles.rowValue} numberOfLines={1}>
         {value}
       </AppText>
     </View>
@@ -92,19 +100,28 @@ function IdentityBlock({
 }
 
 function AccountCard({ profile }: { profile: ProfileView }) {
+  const hasEmail = Boolean(profile.email);
+  const hasPhone = Boolean(profile.phoneNumber);
+
   return (
     <Card testID="profile-card-account" padding="tight" radius={radius.field}>
       <InfoRow
         label={strings.profile.rows.fullName}
         value={profile.displayName}
+        isLast={!hasEmail && !hasPhone}
       />
-      {profile.email ? (
-        <InfoRow label={strings.profile.rows.email} value={profile.email} />
+      {hasEmail ? (
+        <InfoRow
+          label={strings.profile.rows.email}
+          value={profile.email!}
+          isLast={!hasPhone}
+        />
       ) : null}
-      {profile.phoneNumber ? (
+      {hasPhone ? (
         <InfoRow
           label={strings.profile.rows.phone}
-          value={profile.phoneNumber}
+          value={profile.phoneNumber!}
+          isLast
         />
       ) : null}
     </Card>
@@ -126,6 +143,91 @@ function NotificationsCard({ profile }: { profile: ProfileView }) {
             : strings.profile.notificationsOff
         }
       />
+    </Card>
+  );
+}
+
+interface LegalItem {
+  icon: React.ComponentProps<typeof Feather>['name'];
+  title: string;
+  route: string;
+  testId: string;
+  iconBg: string;
+  iconColor: string;
+}
+
+const LEGAL_ITEMS: LegalItem[] = [
+  {
+    icon: 'shield',
+    title: strings.legal.privacyPolicy,
+    route: '/privacy-policy',
+    testId: 'legal-privacy-policy',
+    iconBg: '#EBF5FF',
+    iconColor: '#4A90D9',
+  },
+  {
+    icon: 'file-text',
+    title: strings.legal.termsOfService,
+    route: '/terms-of-service',
+    testId: 'legal-terms-of-service',
+    iconBg: '#E8F8F0',
+    iconColor: '#2E9E6A',
+  },
+  {
+    icon: 'rotate-ccw',
+    title: strings.legal.refundCancellation,
+    route: '/refund-cancellation',
+    testId: 'legal-refund-cancellation',
+    iconBg: '#FFF3E6',
+    iconColor: '#D4883A',
+  },
+  {
+    icon: 'headphones',
+    title: strings.legal.contactSupport,
+    route: '/contact-support',
+    testId: 'legal-contact-support',
+    iconBg: '#F0EBF8',
+    iconColor: '#7B5EA7',
+  },
+];
+
+function LegalSupportCard() {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const router = useRouter();
+
+  return (
+    <Card testID="profile-card-legal" padding="tight" radius={radius.field}>
+      {LEGAL_ITEMS.map((item, index) => {
+        const isLast = index === LEGAL_ITEMS.length - 1;
+        return (
+          <Pressable
+            key={item.testId}
+            onPress={() => router.push(item.route as '/privacy-policy')}
+            accessibilityRole="button"
+            testID={item.testId}
+          >
+            <View style={[styles.legalRow, isLast && styles.rowLast]}>
+              <View
+                style={[
+                  styles.legalIconContainer,
+                  { backgroundColor: item.iconBg },
+                ]}
+              >
+                <Feather name={item.icon} size={20} color={item.iconColor} />
+              </View>
+              <AppText variant="description" style={styles.legalText}>
+                {item.title}
+              </AppText>
+              <Feather
+                name="chevron-right"
+                size={20}
+                color={theme.colors.muted}
+              />
+            </View>
+          </Pressable>
+        );
+      })}
     </Card>
   );
 }
@@ -159,6 +261,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
         />
         <AccountCard profile={state.profile} />
         <NotificationsCard profile={state.profile} />
+        <LegalSupportCard />
       </>
     );
   } else if (state.status === 'error') {
