@@ -8,6 +8,7 @@ import {
   listAllTickets,
   listTicketIdsByStatus,
   listTicketsByUid,
+  patchTicketRaisedByName,
   resolveOpenTicketAtomically,
   ticketIdExists,
   updateTicketFields,
@@ -140,14 +141,26 @@ function sortByNewest(tickets: TicketDocument[]): void {
   tickets.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+const UNKNOWN_MEMBER = 'Unknown member';
+
+async function ensureRaisedByName(ticket: TicketDocument): Promise<TicketDocument> {
+  if (ticket.raisedByName === UNKNOWN_MEMBER || !ticket.raisedByName) {
+    const name = await getUserDisplayName(ticket.uid);
+    await patchTicketRaisedByName(ticket.ticketId, name);
+    return { ...ticket, raisedByName: name };
+  }
+  return ticket;
+}
+
 /** Chefs see every ticket; everyone else is scoped to their own reports. */
 export async function listTicketsForViewer(
   uid: string,
   isChef: boolean,
 ): Promise<TicketsListResponse> {
   const tickets = isChef ? await listAllTickets() : await listTicketsByUid(uid);
-  sortByNewest(tickets);
-  return { tickets };
+  const resolved = await Promise.all(tickets.map(ensureRaisedByName));
+  sortByNewest(resolved);
+  return { tickets: resolved };
 }
 
 async function requireVisibleTicket(
@@ -170,7 +183,8 @@ export async function getTicketDetails(
   uid: string,
   isChef: boolean,
 ): Promise<TicketResponse> {
-  return { ticket: await requireVisibleTicket(ticketId, uid, isChef) };
+  const ticket = await requireVisibleTicket(ticketId, uid, isChef);
+  return { ticket: await ensureRaisedByName(ticket) };
 }
 
 /**
@@ -189,10 +203,10 @@ export async function editOwnTicket(
     );
   }
   const fields = parseTicketFields(rawBody);
-  await updateTicketFields(ticketId, fields);
-  return {
-    ticket: { ...ticket, ...fields, updatedAt: new Date().toISOString() },
-  };
+  const description = readOptionalDescription(rawBody);
+  await updateTicketFields(ticketId, { ...fields, description });
+  const updated = { ...ticket, ...fields, description, updatedAt: new Date().toISOString() };
+  return { ticket: await ensureRaisedByName(updated) };
 }
 
 function outcomeToTicket(
