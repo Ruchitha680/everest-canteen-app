@@ -4,7 +4,7 @@ import {
   resolveTicket,
   ticketsForCategory,
 } from './ticketService';
-import type { Ticket } from '../types';
+import { ALL_CATEGORY_ID, type Ticket } from '../types';
 
 const base: Omit<Ticket, 'id'> = {
   title: 'Ceiling fan not working',
@@ -37,6 +37,15 @@ describe('ticketService', () => {
 
     it('returns an empty array when no tickets match', () => {
       expect(ticketsForCategory([ticket()], 'cleaner')).toEqual([]);
+    });
+
+    it('returns all tickets when category is "all"', () => {
+      const tickets = [
+        ticket({ id: 'a', category: 'electrician' }),
+        ticket({ id: 'b', category: 'plumber' }),
+        ticket({ id: 'c', category: 'cleaner' }),
+      ];
+      expect(ticketsForCategory(tickets, ALL_CATEGORY_ID)).toEqual(tickets);
     });
   });
 
