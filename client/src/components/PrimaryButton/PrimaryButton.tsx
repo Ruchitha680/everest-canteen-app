@@ -35,7 +35,7 @@ export function PrimaryButton({
       accessibilityState={{ disabled: inactive, busy: loading }}
     >
       {loading ? (
-        <ActivityIndicator color={theme.colors.textPrimary} />
+        <ActivityIndicator color={theme.palette.white} />
       ) : (
         <Text style={styles.title}>{title}</Text>
       )}

@@ -102,22 +102,25 @@ describe('PrimaryButton', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it('uses the disabled surface while busy or disabled and accent otherwise', async () => {
+  it('keeps the accent surface and dims like the sign-in submit while busy or disabled', async () => {
     const theme = getTheme('light');
 
     const activeRoot = await renderButton();
     const activeStyle = StyleSheet.flatten(findButton(activeRoot).props.style);
     expect(activeStyle.backgroundColor).toBe(theme.colors.accent);
+    expect(activeStyle.opacity).toBeUndefined();
 
     const busyRoot = await renderButton({ loading: true });
     const busyStyle = StyleSheet.flatten(findButton(busyRoot).props.style);
-    expect(busyStyle.backgroundColor).toBe(theme.colors.disabled);
+    expect(busyStyle.backgroundColor).toBe(theme.colors.accent);
+    expect(busyStyle.opacity).toBe(0.7);
 
     const disabledRoot = await renderButton({ disabled: true });
     const disabledStyle = StyleSheet.flatten(
       findButton(disabledRoot).props.style,
     );
-    expect(disabledStyle.backgroundColor).toBe(theme.colors.disabled);
+    expect(disabledStyle.backgroundColor).toBe(theme.colors.accent);
+    expect(disabledStyle.opacity).toBe(0.7);
   });
 
   it('exposes button semantics with busy/disabled accessibility state', async () => {
