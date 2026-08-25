@@ -1,21 +1,13 @@
 import { useMemo } from 'react';
-import { View } from 'react-native';
 
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from '../LegalPage/LegalPage.styles';
+import { Bullets } from '../Bullets/Bullets';
 
 export function PrivacyPolicyContent() {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-
-  const bullets = (items: string[]) =>
-    items.map((item, i) => (
-      <View key={i} style={styles.bulletRow}>
-        <AppText style={styles.bullet}>{'\u2022'}</AppText>
-        <AppText style={styles.bulletText}>{item}</AppText>
-      </View>
-    ));
 
   return (
     <>
@@ -32,13 +24,15 @@ export function PrivacyPolicyContent() {
         To operate and improve the application, we may collect the following
         categories of information:
       </AppText>
-      {bullets([
-        'User Account Details: Email address, username, and phone number submitted during account registration.',
-        'Order Details: Food items ordered, order amount, and previous order information.',
-        'Payment References: Razorpay transaction IDs and order-related payment references.',
-        'Device Information: Push notification tokens where notifications are enabled.',
-        'Support and Ticket Information: When you submit a support ticket, we may collect the information contained in the ticket, including descriptions, contact information, and other details you voluntarily provide.',
-      ])}
+      <Bullets
+        items={[
+          'User Account Details: Email address, username, and phone number submitted during account registration.',
+          'Order Details: Food items ordered, order amount, and previous order information.',
+          'Payment References: Razorpay transaction IDs and order-related payment references.',
+          'Device Information: Push notification tokens where notifications are enabled.',
+          'Support and Ticket Information: When you submit a support ticket, we may collect the information contained in the ticket, including descriptions, contact information, and other details you voluntarily provide.',
+        ]}
+      />
       <AppText style={styles.body}>
         Everest Canteen does not store credit card numbers, debit card numbers,
         or other card information on its servers.
@@ -48,10 +42,12 @@ export function PrivacyPolicyContent() {
       <AppText style={styles.body}>
         The information collected is used for operational purposes, including:
       </AppText>
-      {bullets([
-        'Completing and managing food orders.',
-        'Supporting canteen operations such as order preparation and menu availability.',
-      ])}
+      <Bullets
+        items={[
+          'Completing and managing food orders.',
+          'Supporting canteen operations such as order preparation and menu availability.',
+        ]}
+      />
 
       <AppText style={styles.sectionTitle}>Payment Services</AppText>
       <AppText style={styles.body}>
@@ -68,18 +64,20 @@ export function PrivacyPolicyContent() {
       <AppText style={styles.body}>
         Information may only be shared in the following circumstances:
       </AppText>
-      {bullets(['When required by Razorpay to process payments.'])}
+      <Bullets items={['When required by Razorpay to process payments.']} />
 
       <AppText style={styles.sectionTitle}>Protection of Information</AppText>
       <AppText style={styles.body}>
         Reasonable industry-standard security practices are used to safeguard
         user information. These include:
       </AppText>
-      {bullets([
-        'HTTPS-encrypted communication.',
-        'Secure authentication mechanisms.',
-        'Role-based access controls.',
-      ])}
+      <Bullets
+        items={[
+          'HTTPS-encrypted communication.',
+          'Secure authentication mechanisms.',
+          'Role-based access controls.',
+        ]}
+      />
 
       <AppText style={styles.sectionTitle}>Privacy Questions</AppText>
       <AppText style={styles.body}>
