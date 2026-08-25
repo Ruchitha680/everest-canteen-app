@@ -14,8 +14,10 @@ import { createStyles } from './TicketDetailsModal.styles';
 interface TicketDetailsModalProps {
   visible: boolean;
   ticketId: string | null;
-  /** Chefs see every ticket plus the "Raised by" row (spec 010 US2). */
+  /** Chefs see every ticket; users see own only. */
   isChef: boolean;
+  /** Viewer's uid for "Raised by you" distinction. */
+  sessionUid?: string;
   onClose: () => void;
 }
 
@@ -43,6 +45,7 @@ export function TicketDetailsModal({
   visible,
   ticketId,
   isChef,
+  sessionUid,
   onClose,
 }: TicketDetailsModalProps) {
   const theme = useTheme();
@@ -123,13 +126,17 @@ export function TicketDetailsModal({
                     : state.ticket.time
                 }
               />
-              {isChef ? (
-                <DetailRow
-                  label={strings.tickets.raisedByLabel}
-                  value={state.ticket.raisedByName}
-                  testID={`ticket-raised-by-${state.ticket.id}`}
-                />
-              ) : null}
+              <DetailRow
+                label={strings.tickets.raisedByLabel}
+                value={
+                  sessionUid &&
+                  state.ticket.raisedByUid === sessionUid &&
+                  state.ticket.raisedByUid.length > 0
+                    ? `${state.ticket.raisedByName} (${strings.tickets.raisedByYou ?? 'you'})`
+                    : state.ticket.raisedByName
+                }
+                testID={`ticket-raised-by-${state.ticket.id}`}
+              />
             </View>
             <View
               style={[
