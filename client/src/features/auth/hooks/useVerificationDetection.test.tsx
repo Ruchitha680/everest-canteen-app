@@ -1,6 +1,9 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
-import { checkRegistrationStatus } from '../../../services/registrationApi';
+import {
+  checkEmailAvailability,
+  checkRegistrationStatus,
+} from '../../../services/registrationApi';
 import {
   stashEmailLinkForDeferredAuthentication,
   confirmVerificationCode,
@@ -22,6 +25,7 @@ import {
 
 jest.mock('../../../services/registrationApi', () => ({
   checkRegistrationStatus: jest.fn(),
+  checkEmailAvailability: jest.fn(),
 }));
 
 jest.mock('../services/verificationSession', () => ({
@@ -47,6 +51,7 @@ const mockClearPendingRegistrationEmail = jest.mocked(
 );
 
 const mockCheckRegistrationStatus = jest.mocked(checkRegistrationStatus);
+const mockCheckEmailAvailability = jest.mocked(checkEmailAvailability);
 const mockConfirmVerificationCode = jest.mocked(confirmVerificationCode);
 const mockEstablishRegistrationSession = jest.mocked(
   establishRegistrationSession,
@@ -115,6 +120,8 @@ describe('useVerificationDetection landing path', () => {
     mockPeekPendingRegistrationEmail.mockReset();
     mockPeekPendingRegistrationEmail.mockReturnValue(null);
     mockCheckRegistrationStatus.mockReset();
+    mockCheckEmailAvailability.mockReset();
+    mockCheckEmailAvailability.mockResolvedValue({ status: 'available' });
   });
 
   it('confirms, establishes, stores the handoff, and signals verified exactly once', async () => {
@@ -207,6 +214,8 @@ describe('useVerificationDetection recovery path', () => {
     mockPeekPendingRegistrationEmail.mockReset();
     mockPeekPendingRegistrationEmail.mockReturnValue(null);
     mockCheckRegistrationStatus.mockReset();
+    mockCheckEmailAvailability.mockReset();
+    mockCheckEmailAvailability.mockResolvedValue({ status: 'available' });
   });
 
   it('classifies a transient establish outcome without storing the handoff', async () => {
@@ -237,6 +246,22 @@ describe('useVerificationDetection recovery path', () => {
     expect(mockClearVerifiedEmail).toHaveBeenCalledTimes(1);
     expect(onUnrecoverable).toHaveBeenCalledTimes(1);
     expect(latest.state).toBe('unrecoverable');
+  });
+
+  it('stops an already-completed account with the duplicate state and no navigation', async () => {
+    mockConfirmVerificationCode.mockResolvedValue('alice@everest.engineering');
+    mockEstablishRegistrationSession.mockResolvedValue({
+      ok: false,
+      kind: 'alreadyCompleted',
+    });
+
+    await renderHook();
+    await landWith('oob-duplicate');
+
+    expect(mockSetVerifiedEmail).not.toHaveBeenCalled();
+    expect(onVerified).not.toHaveBeenCalled();
+    expect(onUnrecoverable).not.toHaveBeenCalled();
+    expect(latest.state).toBe('alreadyRegistered');
   });
 
   it('keeps idle when reCheck finds the email still unverified', async () => {
@@ -309,6 +334,8 @@ describe('useVerificationDetection hosted-page fallback', () => {
     mockPeekPendingRegistrationEmail.mockReset();
     mockPeekPendingRegistrationEmail.mockReturnValue(null);
     mockCheckRegistrationStatus.mockReset();
+    mockCheckEmailAvailability.mockReset();
+    mockCheckEmailAvailability.mockResolvedValue({ status: 'available' });
   });
 
   it('resolves through the status flow when the code was already applied elsewhere', async () => {
@@ -366,6 +393,8 @@ describe('useVerificationDetection awaited-verification polling', () => {
     mockPeekPendingRegistrationEmail.mockReset();
     mockPeekPendingRegistrationEmail.mockReturnValue(null);
     mockCheckRegistrationStatus.mockReset();
+    mockCheckEmailAvailability.mockReset();
+    mockCheckEmailAvailability.mockResolvedValue({ status: 'available' });
     mockClearPendingRegistrationEmail.mockReset();
     mockMarkUnverifiedObservation.mockReset();
     mockHasObservedUnverified.mockReset();
@@ -464,6 +493,8 @@ describe('useVerificationDetection email-link sign-in landing', () => {
     mockPeekPendingRegistrationEmail.mockReset();
     mockPeekPendingRegistrationEmail.mockReturnValue(null);
     mockCheckRegistrationStatus.mockReset();
+    mockCheckEmailAvailability.mockReset();
+    mockCheckEmailAvailability.mockResolvedValue({ status: 'available' });
     mockClearPendingRegistrationEmail.mockReset();
   });
 
@@ -489,5 +520,24 @@ describe('useVerificationDetection email-link sign-in landing', () => {
     expect(mockStashEmailLinkForDeferredAuthentication).not.toHaveBeenCalled();
     expect(onVerified).not.toHaveBeenCalled();
     expect(latest.state).toBe('unrecoverable');
+  });
+
+  it('blocks a completed account at the landing with alreadyRegistered and never navigates', async () => {
+    mockCheckEmailAvailability.mockResolvedValue({
+      status: 'alreadyRegistered',
+    });
+
+    await renderHook();
+    await landSignIn('sig-duplicate');
+
+    expect(mockCheckEmailAvailability).toHaveBeenCalledWith(
+      'alice@everest.engineering',
+    );
+    expect(mockStashEmailLinkForDeferredAuthentication).not.toHaveBeenCalled();
+    expect(mockEstablishRegistrationSession).not.toHaveBeenCalled();
+    expect(mockSetVerifiedEmail).not.toHaveBeenCalled();
+    expect(onVerified).not.toHaveBeenCalled();
+    expect(onUnrecoverable).not.toHaveBeenCalled();
+    expect(latest.state).toBe('alreadyRegistered');
   });
 });
