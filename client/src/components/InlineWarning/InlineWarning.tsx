@@ -1,0 +1,24 @@
+import { Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+
+import { useTheme } from '../../theme/ThemeProvider';
+import { createStyles } from './InlineWarning.styles';
+
+interface InlineWarningProps {
+  message: string;
+  testID?: string;
+}
+
+export function InlineWarning({ message, testID }: InlineWarningProps) {
+  const theme = useTheme();
+  const styles = createStyles(theme);
+
+  return (
+    <View style={styles.container} testID={testID} accessibilityRole="alert">
+      <MaterialIcons name="warning" size={14} color={theme.colors.warning} />
+      <Text style={styles.message} numberOfLines={3}>
+        {message}
+      </Text>
+    </View>
+  );
+}
