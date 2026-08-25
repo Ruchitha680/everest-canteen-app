@@ -34,7 +34,7 @@ async function renderModal(
     onClose: jest.Mock;
     onSubmit: jest.Mock;
     mode: 'report' | 'edit';
-    initialValues: { title: string; location: string; category: string };
+    initialValues: { title: string; location: string; category: string; description?: string };
   }> = {},
 ) {
   const onClose = props.onClose ?? jest.fn();
@@ -50,7 +50,7 @@ async function renderModal(
           mode={props.mode}
           initialValues={
             props.initialValues as
-              | { title: string; location: string; category: 'electrician' }
+              | { title: string; location: string; category: 'electrician'; description?: string }
               | undefined
           }
         />,
@@ -102,13 +102,16 @@ describe('ReportIssueModal', () => {
     expect(findOne(tree, 'report-location').props.placeholder).toBe(
       strings.tickets.locationPlaceholder,
     );
-    // Trigger shows the default category label.
+    // Trigger shows the default category label (electrician).
     const trigger = findOne(tree, 'report-category');
     const triggerText = trigger.findAllByType(Text)[0]?.props.children;
-    expect(triggerText).toContain(TICKET_CATEGORIES[0]!.label);
+    const defaultCategory = TICKET_CATEGORIES.find(
+      (c) => c.id === 'electrician',
+    );
+    expect(triggerText).toContain(defaultCategory!.label);
     // All four options exist when the select opens.
     await pressSelectTrigger(tree, 'report-category');
-    for (const category of TICKET_CATEGORIES) {
+    for (const category of TICKET_CATEGORIES.filter((c) => c.id !== 'all')) {
       expect(exists(tree, `report-category-option-${category.id}`)).toBe(true);
     }
   });
@@ -126,6 +129,7 @@ describe('ReportIssueModal', () => {
     const { tree, onSubmit } = await renderModal();
     await changeText(tree, 'report-title', '   ');
     await changeText(tree, 'report-location', ' \u00A0 ');
+    await changeText(tree, 'report-description', '   ');
     await press(findOne(tree, 'report-submit'));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(exists(tree, 'report-error-location')).toBe(true);
@@ -146,13 +150,14 @@ describe('ReportIssueModal', () => {
     await press(findOne(tree, 'report-category-option-plumber'));
     await changeText(tree, 'report-title', 'Leaky tap');
     await changeText(tree, 'report-location', 'Kitchen');
+    await changeText(tree, 'report-description', 'Water dripping');
     await press(findOne(tree, 'report-submit'));
 
     expect(onSubmit).toHaveBeenCalledWith({
       title: 'Leaky tap',
       location: 'Kitchen',
       category: 'plumber',
-      description: '',
+      description: 'Water dripping',
     });
   });
 
@@ -160,6 +165,7 @@ describe('ReportIssueModal', () => {
     const { tree, onSubmit } = await renderModal();
     await changeText(tree, 'report-title', '  Fan noisy  ');
     await changeText(tree, 'report-location', ' Block C / Room 9 ');
+    await changeText(tree, 'report-description', ' Wobbling ');
     await press(findOne(tree, 'report-submit'));
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -167,7 +173,7 @@ describe('ReportIssueModal', () => {
       title: 'Fan noisy',
       location: 'Block C / Room 9',
       category: 'electrician',
-      description: '',
+      description: 'Wobbling',
     });
   });
 
@@ -176,6 +182,7 @@ describe('ReportIssueModal', () => {
     const { tree } = await renderModal({ onSubmit: failing });
     await changeText(tree, 'report-title', 'Fan noisy');
     await changeText(tree, 'report-location', 'Room 9');
+    await changeText(tree, 'report-description', 'Wobbling');
     await press(findOne(tree, 'report-submit'));
 
     expect(exists(tree, 'report-modal')).toBe(true);
@@ -208,12 +215,14 @@ describe('ReportIssueModal', () => {
       'Block C / Room 9',
     );
 
+    await changeText(tree, 'report-location', 'Block C / Room 12');
+    await changeText(tree, 'report-description', 'Updated details');
     await press(findOne(tree, 'report-submit'));
     expect(onSubmit).toHaveBeenCalledWith({
       title: 'Fan noisy',
-      location: 'Block C / Room 9',
+      location: 'Block C / Room 12',
       category: 'plumber',
-      description: '',
+      description: 'Updated details',
     });
   });
 
@@ -224,6 +233,29 @@ describe('ReportIssueModal', () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('shows no-changes error in edit mode when fields are unchanged', async () => {
+    const onSubmit = resolvingSubmit();
+    const { tree } = await renderModal({
+      mode: 'edit',
+      initialValues: {
+        title: 'Fan noisy',
+        location: 'Block C / Room 9',
+        category: 'electrician',
+        description: 'Description only',
+      },
+      onSubmit,
+    });
+
+    await changeText(tree, 'report-description', 'Description only');
+    await press(findOne(tree, 'report-submit'));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    const error = findOne(tree, 'report-error-submit');
+    expect(error.findByType(Text).props.children).toBe(
+      strings.tickets.noChanges,
+    );
   });
 
   it('resets to defaults each time it reopens', async () => {
