@@ -2,6 +2,7 @@ import {
   createOrder,
   listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
+  listDoneOrdersForDeletion,
   listOrdersByUid,
   orderIdExists,
   transitionOrderToDone,
@@ -280,6 +281,53 @@ describe('orderModel', () => {
       const outcomes = [first, second].sort();
       expect(outcomes).toStrictEqual(['already-done', 'updated']);
       expect(harness.txUpdate).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('listDoneOrdersForDeletion (011 order cleanup)', () => {
+    it('returns document references for Done orders limited to the batch size', async () => {
+      const done1 = { ...ORDER, orderId: 'ORD-1111', status: 'Done' as const };
+      const done2 = { ...ORDER, orderId: 'ORD-2222', status: 'Done' as const };
+      const docRef1 = { id: 'firestore-doc-1' };
+      const docRef2 = { id: 'firestore-doc-2' };
+      const where = jest.fn().mockReturnThis();
+      const limit = jest.fn().mockReturnThis();
+      const get = jest.fn().mockResolvedValue({
+        docs: [
+          { data: () => done1, ref: docRef1 },
+          { data: () => done2, ref: docRef2 },
+        ],
+      });
+      mockCollection.mockReturnValue({ where, limit, get } as never);
+
+      const refs = await listDoneOrdersForDeletion(500);
+
+      expect(mockCollection).toHaveBeenCalledWith('orders');
+      expect(where).toHaveBeenCalledWith('status', '==', 'Done');
+      expect(limit).toHaveBeenCalledWith(500);
+      expect(refs).toStrictEqual([docRef1, docRef2]);
+    });
+
+    it('returns an empty array when no Done orders exist', async () => {
+      const where = jest.fn().mockReturnThis();
+      const limit = jest.fn().mockReturnThis();
+      const get = jest.fn().mockResolvedValue({ docs: [] });
+      mockCollection.mockReturnValue({ where, limit, get } as never);
+
+      const refs = await listDoneOrdersForDeletion(500);
+
+      expect(refs).toStrictEqual([]);
+    });
+
+    it('applies the configurable batch size limit', async () => {
+      const where = jest.fn().mockReturnThis();
+      const limit = jest.fn().mockReturnThis();
+      const get = jest.fn().mockResolvedValue({ docs: [] });
+      mockCollection.mockReturnValue({ where, limit, get } as never);
+
+      await listDoneOrdersForDeletion(100);
+
+      expect(limit).toHaveBeenCalledWith(100);
     });
   });
 });
