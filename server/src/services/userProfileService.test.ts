@@ -1,5 +1,6 @@
 import { auth } from 'firebase-admin';
 import {
+  DuplicateProfileEmailError,
   InvalidSessionTokenError,
   saveUserProfile,
 } from './userProfileService';
@@ -27,14 +28,53 @@ jest.mock('../config/firebase', () => ({
 const mockAuth = jest.mocked(auth);
 const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
 
-function firestoreHarness() {
-  const chain = {
-    get: jest.fn().mockResolvedValue({ exists: false, get: jest.fn() }),
+interface ProfileSnapshot {
+  exists: boolean;
+  get(key: string): unknown;
+}
+
+function firestoreHarness(options?: {
+  existingProfile?: ProfileSnapshot;
+  emailLookupDocs?: Array<{ id: string; data: () => Record<string, unknown> }>;
+}) {
+  const docChain = {
+    get:
+      options?.existingProfile !== undefined
+        ? jest.fn().mockResolvedValue(options.existingProfile)
+        : jest.fn().mockResolvedValue({ exists: false, get: jest.fn() }),
     set: jest.fn().mockResolvedValue(undefined),
   };
-  const doc = jest.fn().mockReturnValue(chain);
-  mockGetCanteenFirestore.mockReturnValue({ doc } as never);
-  return { chain, doc };
+  const doc = jest.fn().mockReturnValue(docChain);
+
+  const queryChain = {
+    where: jest.fn().mockReturnThis(),
+    limit: jest.fn().mockReturnThis(),
+    get: jest.fn().mockResolvedValue({
+      empty: (options?.emailLookupDocs ?? []).length === 0,
+      docs: options?.emailLookupDocs ?? [],
+    }),
+  };
+  const collection = jest.fn().mockReturnValue(queryChain);
+
+  mockGetCanteenFirestore.mockReturnValue({
+    doc,
+    collection,
+  } as never);
+  return { docChain, queryChain, doc, collection };
+}
+
+function ownedProfileDoc(uid: string) {
+  return [
+    {
+      id: uid,
+      data: () => ({
+        uid,
+        email: 'e2e@everest.engineering',
+        fullName: 'Existing User',
+        phoneNumber: '+19876543210',
+      }),
+    },
+  ];
 }
 
 describe('saveUserProfile', () => {
@@ -48,7 +88,7 @@ describe('saveUserProfile', () => {
   });
 
   it('verifies the token and writes the profile document into the canteen database', async () => {
-    const { chain } = firestoreHarness();
+    const { docChain } = firestoreHarness();
 
     const result = await saveUserProfile({
       idToken: 'token-abc',
@@ -64,8 +104,8 @@ describe('saveUserProfile', () => {
       fullName: 'E2E Test User',
       phoneNumber: '+19876543210',
     });
-    expect(chain.set).toHaveBeenCalledTimes(1);
-    const written = chain.set.mock.calls[0]![0] as Record<string, unknown>;
+    expect(docChain.set).toHaveBeenCalledTimes(1);
+    const written = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
     expect(written.uid).toBe('uid-1');
     expect(written.fullName).toBe('E2E Test User');
     expect(written.email).toBe('e2e@everest.engineering');
@@ -78,7 +118,7 @@ describe('saveUserProfile', () => {
   });
 
   it('stores a submitted E.164 phone number verbatim', async () => {
-    const { chain } = firestoreHarness();
+    const { docChain } = firestoreHarness();
 
     const result = await saveUserProfile({
       idToken: 'token-abc',
@@ -87,7 +127,7 @@ describe('saveUserProfile', () => {
     });
 
     expect(result.phoneNumber).toBe('+919876543210');
-    const written = chain.set.mock.calls[0]![0] as Record<string, unknown>;
+    const written = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
     expect(written.phoneNumber).toBe('+919876543210');
   });
 
@@ -139,10 +179,8 @@ describe('saveUserProfile', () => {
   });
 
   it('keeps the original createdAt when the profile already exists', async () => {
-    const { chain } = firestoreHarness();
-    chain.get.mockResolvedValue({
-      exists: true,
-      get: () => 'ORIGINAL_TIMESTAMP',
+    const { docChain } = firestoreHarness({
+      existingProfile: { exists: true, get: () => 'ORIGINAL_TIMESTAMP' },
     });
 
     await saveUserProfile({
@@ -151,7 +189,44 @@ describe('saveUserProfile', () => {
       phoneNumber: '9876543210',
     });
 
-    const written = chain.set.mock.calls[0]![0] as Record<string, unknown>;
+    const written = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
     expect(written.createdAt).toBe('ORIGINAL_TIMESTAMP');
+  });
+
+  it('refuses to create a profile when another account already owns the email', async () => {
+    const { docChain, queryChain } = firestoreHarness({
+      emailLookupDocs: ownedProfileDoc('uid-other'),
+    });
+
+    await expect(
+      saveUserProfile({
+        idToken: 'token-abc',
+        fullName: 'Duplicate Attempt',
+        phoneNumber: '9876543210',
+      }),
+    ).rejects.toBeInstanceOf(DuplicateProfileEmailError);
+
+    expect(queryChain.where).toHaveBeenCalledWith(
+      'email',
+      '==',
+      'e2e@everest.engineering',
+    );
+    expect(docChain.set).not.toHaveBeenCalled();
+  });
+
+  it('allows a retrying save when the existing email owner is the same uid', async () => {
+    const { docChain } = firestoreHarness({
+      emailLookupDocs: ownedProfileDoc('uid-1'),
+    });
+
+    await expect(
+      saveUserProfile({
+        idToken: 'token-abc',
+        fullName: 'Retry Save',
+        phoneNumber: '9876543210',
+      }),
+    ).resolves.toMatchObject({ uid: 'uid-1' });
+
+    expect(docChain.set).toHaveBeenCalledTimes(1);
   });
 });
