@@ -156,10 +156,10 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
                     role={role}
                     quantity={cart.quantityOf(item.id)}
                     onIncrement={() => {
-                      cart.increment(item.id);
+                      cart.increment(item.id, item.minQuantity ?? undefined);
                     }}
                     onDecrement={() => {
-                      cart.decrement(item.id);
+                      cart.decrement(item.id, item.minQuantity ?? undefined);
                     }}
                     onEdit={() => {
                       setFormItem(item.id);

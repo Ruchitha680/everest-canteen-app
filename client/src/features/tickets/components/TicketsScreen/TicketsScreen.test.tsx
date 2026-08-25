@@ -38,6 +38,28 @@ jest.mock('../../../cart/services/cartApi', () => ({
   setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
 }));
 
+jest.mock('../../../auth/context/SessionContext', () => ({
+  useSession: () => ({
+    user: null,
+    uid: null,
+    role: null,
+    isLoading: false,
+    isAuthenticated: false,
+    sessionEndedReason: null,
+    setRole: jest.fn(),
+    getIdToken: jest.fn(),
+    clearSession: jest.fn(),
+    dismissSessionEndedNotice: jest.fn(),
+    retryRestore: jest.fn(),
+  }),
+}));
+
+jest.mock('../../../cart/services/cartStorage', () => ({
+  loadCartQuantities: jest.fn().mockResolvedValue({}),
+  saveCartQuantities: jest.fn().mockResolvedValue(undefined),
+  clearCartQuantities: jest.fn().mockResolvedValue(undefined),
+}));
+
 const mockPush = router.push as jest.Mock;
 
 async function renderScreen(role: 'chef' | 'user', isCompact = false) {
