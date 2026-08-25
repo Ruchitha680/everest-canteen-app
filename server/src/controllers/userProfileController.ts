@@ -3,10 +3,12 @@ import {
   DuplicateProfileEmailError,
   getProfileByEmail,
   InvalidSessionTokenError,
+  OngoingOrdersError,
   ProfileNotFoundError,
   ProfileValidationError,
   saveUserProfile,
   updateProfileFields,
+  deleteUserProfile,
 } from '../services/userProfileService';
 import { created, failure, ok } from '../utils/responses';
 
@@ -117,6 +119,33 @@ export async function saveUserProfileHandler(
       }
       if (error instanceof InvalidSessionTokenError) {
         failure(res, 401, 'VALIDATION', error.message);
+        return;
+      }
+      throw error;
+    }
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteUserProfileHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const uid = (req as { uid?: string }).uid;
+    if (!uid) {
+      failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+      return;
+    }
+
+    try {
+      await deleteUserProfile(uid);
+      ok(res, { deleted: true });
+    } catch (error) {
+      if (error instanceof OngoingOrdersError) {
+        failure(res, 409, 'ONGOING_ORDERS', error.message);
         return;
       }
       throw error;

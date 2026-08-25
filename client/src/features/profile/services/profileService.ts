@@ -1,28 +1,17 @@
-import { Platform } from 'react-native';
-
-import { apiGet, apiPatch } from '../../../services/api/apiClient';
+import { apiDelete, apiGet, apiPatch } from '../../../services/api/apiClient';
 import { getAuthenticatedEmail } from '../../../services/firebase/firebase';
 import { peekPendingRegistrationEmail } from '../../auth/services/verifiedEmailSource';
 import type { Role } from '../../auth/types';
 import { readEnvString } from '../../../utils/env';
 import type { ProfileView } from '../types';
 
-const EMULATOR_API_BASE_URL = 'http://10.0.2.2:3000';
-
 /**
- * Web requests stay relative so the page origin (Metro via scripts/dev-proxy)
- * serves the API too — browsers block localhost calls from LAN-IP origins.
- * Native builds talk to the host machine directly; the Android emulator
- * reaches it through its loopback alias 10.0.2.2.
+ * Native and web both return relative paths — apiClient.buildUrl() already
+ * prepends EXPO_PUBLIC_API_BASE_URL. Returning the full URL on native caused
+ * a double prefix (e.g. http://localhost:3000http://localhost:3000/api/...).
  */
 function profileApiBaseUrl(): string {
-  if (Platform.OS === 'web') {
-    return '';
-  }
-  const configured = readEnvString('EXPO_PUBLIC_API_BASE_URL')?.trim();
-  return configured && configured.length > 0
-    ? configured
-    : EMULATOR_API_BASE_URL;
+  return '';
 }
 
 interface UserProfileApiResponse {
@@ -172,4 +161,10 @@ export async function fetchProfileByEmail(
     )}`,
   );
   return toProfileView(role, normalizedEmail, body.user);
+}
+
+export async function deleteAccount(authToken: string): Promise<void> {
+  await apiDelete(`${profileApiBaseUrl()}/api/v1/users/profile`, {
+    authToken,
+  });
 }

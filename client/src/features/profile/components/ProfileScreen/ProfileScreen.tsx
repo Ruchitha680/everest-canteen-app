@@ -11,9 +11,13 @@ import { Card } from '../../../../components/Card/Card';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
 import type { Role } from '../../../auth/types';
+import { useSession } from '../../../auth/context/SessionContext';
+import { ApiError } from '../../../../services/api/apiClient';
 import { useProfile } from '../../hooks/useProfile';
 import { useSignOut } from '../../hooks/useSignOut';
+import { deleteAccount } from '../../services/profileService';
 import type { ProfileView } from '../../types';
+import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
 import { EditProfileModal } from '../EditProfileModal/EditProfileModal';
 import { createStyles } from './ProfileScreen.styles';
 
@@ -137,7 +141,11 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const { state, retry } = useProfile(role);
+  const { getIdToken, clearSession } = useSession();
   const [editVisible, setEditVisible] = useState(false);
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   let content: ReactNode;
   if (state.status === 'ready') {
@@ -187,7 +195,13 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
         <View style={styles.headerInner}>
           <View style={styles.headerGroup} testID="profile-header-group">
             <Pressable
-              onPress={() => router.back()}
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace(`/menu?role=${role}`);
+                }
+              }}
               hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel={strings.profile.backAccessibilityLabel}
@@ -220,7 +234,10 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
             />
             <AppButton
               label={strings.profile.deleteAccount}
-              onPress={() => {}}
+              onPress={() => {
+                setDeleteError(null);
+                setDeleteModalVisible(true);
+              }}
               variant="destructiveOutline"
             />
           </View>
@@ -237,6 +254,45 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           }}
         />
       ) : null}
+      <ConfirmDialog
+        visible={deleteModalVisible}
+        title={strings.profile.deleteConfirmTitle}
+        message={strings.profile.deleteConfirmBody}
+        confirmLabel={strings.profile.deleteConfirmAction}
+        cancelLabel={strings.profile.deleteCancelAction}
+        loading={deleteLoading}
+        error={deleteError}
+        icon="alert-circle"
+        onConfirm={async () => {
+          setDeleteLoading(true);
+          setDeleteError(null);
+          try {
+            const token = await getIdToken();
+            if (!token) {
+              setDeleteError(strings.profile.deleteError);
+              return;
+            }
+            await deleteAccount(token);
+            clearSession();
+            router.replace('/sign-in');
+          } catch (err: unknown) {
+            if (err instanceof ApiError && err.status === 409) {
+              setDeleteError(strings.profile.deleteOngoingOrders);
+            } else {
+              setDeleteError(strings.profile.deleteError);
+            }
+          } finally {
+            setDeleteLoading(false);
+          }
+        }}
+        onCancel={() => {
+          setDeleteModalVisible(false);
+          setDeleteError(null);
+        }}
+        onOk={() => {
+          setDeleteError(null);
+        }}
+      />
     </ScrollView>
   );
 }

@@ -5,13 +5,47 @@ import renderer from 'react-test-renderer';
 const mockBack = jest.fn();
 
 const mockReplace = jest.fn();
+const mockCanGoBack = jest.fn().mockReturnValue(true);
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: mockBack, replace: mockReplace }),
+  useRouter: () => ({
+    back: mockBack,
+    replace: mockReplace,
+    canGoBack: mockCanGoBack,
+  }),
 }));
 
 const mockClearSession = jest.fn();
 jest.mock('../../../auth/context/SessionContext', () => ({
-  useSession: () => ({ clearSession: mockClearSession }),
+  useSession: () => ({
+    clearSession: mockClearSession,
+    getIdToken: jest.fn().mockResolvedValue('mock-token'),
+  }),
+}));
+
+jest.mock('../../../../components/AppModal/AppModal', () => ({
+  AppModal: ({
+    children,
+    visible,
+  }: {
+    children: React.ReactNode;
+    visible: boolean;
+  }) => (visible ? <>{children}</> : null),
+}));
+
+jest.mock('../../services/profileService', () => ({
+  deleteAccount: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock('../../../../services/api/apiClient', () => ({
+  ApiError: class ApiError extends Error {
+    status: number;
+    code: string;
+    constructor(status: number, code: string, message: string) {
+      super(message);
+      this.status = status;
+      this.code = code;
+    }
+  },
 }));
 
 const mockAuthSignOut = jest.fn(() => Promise.resolve());
