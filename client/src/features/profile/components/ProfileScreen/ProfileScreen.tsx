@@ -143,6 +143,91 @@ function NotificationsCard({ profile }: { profile: ProfileView }) {
   );
 }
 
+interface LegalItem {
+  icon: React.ComponentProps<typeof Feather>['name'];
+  title: string;
+  route: string;
+  testId: string;
+  iconBg: string;
+  iconColor: string;
+}
+
+const LEGAL_ITEMS: LegalItem[] = [
+  {
+    icon: 'shield',
+    title: strings.legal.privacyPolicy,
+    route: '/privacy-policy',
+    testId: 'legal-privacy-policy',
+    iconBg: '#EBF5FF',
+    iconColor: '#4A90D9',
+  },
+  {
+    icon: 'file-text',
+    title: strings.legal.termsOfService,
+    route: '/terms-of-service',
+    testId: 'legal-terms-of-service',
+    iconBg: '#E8F8F0',
+    iconColor: '#2E9E6A',
+  },
+  {
+    icon: 'rotate-ccw',
+    title: strings.legal.refundCancellation,
+    route: '/refund-cancellation',
+    testId: 'legal-refund-cancellation',
+    iconBg: '#FFF3E6',
+    iconColor: '#D4883A',
+  },
+  {
+    icon: 'headphones',
+    title: strings.legal.contactSupport,
+    route: '/contact-support',
+    testId: 'legal-contact-support',
+    iconBg: '#F0EBF8',
+    iconColor: '#7B5EA7',
+  },
+];
+
+function LegalSupportCard() {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const router = useRouter();
+
+  return (
+    <Card testID="profile-card-legal" padding="tight" radius={radius.field}>
+      {LEGAL_ITEMS.map((item, index) => {
+        const isLast = index === LEGAL_ITEMS.length - 1;
+        return (
+          <Pressable
+            key={item.testId}
+            onPress={() => router.push(item.route as '/privacy-policy')}
+            accessibilityRole="button"
+            testID={item.testId}
+          >
+            <View style={[styles.legalRow, isLast && styles.rowLast]}>
+              <View
+                style={[
+                  styles.legalIconContainer,
+                  { backgroundColor: item.iconBg },
+                ]}
+              >
+                <Feather name={item.icon} size={20} color={item.iconColor} />
+              </View>
+              <AppText variant="description" style={styles.legalText}>
+                {item.title}
+              </AppText>
+              <Feather
+                name="chevron-right"
+                size={20}
+                color={theme.colors.muted}
+              />
+            </View>
+          </Pressable>
+        );
+      })}
+    </Card>
+  );
+}
+
 /**
  * Shared role-aware Profile screen (spec 008, revision 2). Reads the
  * signed-in identity's account information; shows loading / error-retry
@@ -168,6 +253,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
         />
         <AccountCard profile={state.profile} />
         <NotificationsCard profile={state.profile} />
+        <LegalSupportCard />
       </>
     );
   } else if (state.status === 'error') {
