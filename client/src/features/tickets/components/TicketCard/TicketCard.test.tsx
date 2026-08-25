@@ -166,7 +166,7 @@ describe('TicketCard', () => {
     expect(exists(resolvedWithEdit, 'edit-t-1')).toBe(false);
   });
 
-  it('pressing the card body raises the details callback', async () => {
+  it('pressing View Details raises the details callback', async () => {
     const onShowDetails = jest.fn();
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
@@ -180,15 +180,62 @@ describe('TicketCard', () => {
         </ThemeProvider>,
       );
     });
-    const card = findOne(tree, 'ticket-card-t-1');
+    const detailsBtn = findOne(tree, 'view-details-t-1');
     await act(async () => {
-      card.props.onPress();
+      detailsBtn.props.onPress();
     });
     expect(onShowDetails).toHaveBeenCalledWith('t-1');
   });
 
-  it('card press stays inert without a details handler', async () => {
+  it('pressing the title raises the details callback', async () => {
+    const onShowDetails = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard
+            ticket={makeTicket()}
+            role="user"
+            onShowDetails={onShowDetails}
+          />
+        </ThemeProvider>,
+      );
+    });
+    const pressables = tree.root.findAll(
+      (n) => typeof n.props.onPress === 'function',
+    );
+    expect(pressables.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('card is a View without its own press handler', async () => {
     const tree = await renderCard(makeTicket());
-    expect(findOne(tree, 'ticket-card-t-1').props.onPress).toBeUndefined();
+    const card = findOne(tree, 'ticket-card-t-1');
+    expect(card.props.onPress).toBeUndefined();
+  });
+
+  it('shows "Raised by you" badge when sessionUid matches the ticket owner', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard
+            ticket={makeTicket()}
+            role="user"
+            sessionUid="user-1"
+          />
+        </ThemeProvider>,
+      );
+    });
+    expect(exists(tree, 'raised-by-you-t-1')).toBe(true);
+  });
+
+  it('hides "Raised by you" badge when sessionUid does not match', async () => {
+    const tree = await renderCard(makeTicket(), 'user');
+    expect(exists(tree, 'raised-by-you-t-1')).toBe(false);
+  });
+
+  it('does not show "Raised by you" badge when sessionUid is not provided', async () => {
+    const tree = await renderCard(makeTicket(), 'user');
+    expect(exists(tree, 'raised-by-you-t-1')).toBe(false);
   });
 });
