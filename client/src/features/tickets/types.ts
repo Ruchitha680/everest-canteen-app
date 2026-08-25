@@ -2,12 +2,11 @@ export type TicketStatus = 'Open' | 'Resolved';
 
 export type TicketCategoryId = 'electrician' | 'plumber' | 'cleaner' | 'other';
 
-/**
- * Same `{ id, label, emoji }` shape as menu's MenuCategory so the existing
- * CategoryFilterBar/CategoryPill render ticket tabs unchanged.
- */
+/** Pseudo-category for the "All" tab — not a Firestore value. */
+export const ALL_CATEGORY_ID = 'all';
+
 export interface TicketCategory {
-  id: TicketCategoryId;
+  id: string;
   label: string;
   emoji: string;
 }
@@ -44,12 +43,13 @@ export interface TicketDraft {
 /** Fields the edit form may change (spec 010 US1). */
 export type TicketEditDraft = Pick<
   TicketDraft,
-  'title' | 'location' | 'category'
+  'title' | 'location' | 'category' | 'description'
 >;
 
 export const TICKET_CATEGORIES: TicketCategory[] = [
+  { id: ALL_CATEGORY_ID, label: 'All', emoji: '📋' },
   { id: 'electrician', label: 'Electrician', emoji: '⚡' },
   { id: 'plumber', label: 'Plumber', emoji: '🔧' },
   { id: 'cleaner', label: 'Cleaner', emoji: '🧹' },
-  { id: 'other', label: 'Other', emoji: '📋' },
+  { id: 'other', label: 'Other', emoji: '📦' },
 ];
