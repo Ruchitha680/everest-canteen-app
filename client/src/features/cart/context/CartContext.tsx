@@ -17,8 +17,13 @@ import {
   removeItemFromCart,
   setCart,
 } from '../services/cartApi';
+import {
+  loadCartQuantities,
+  saveCartQuantities,
+} from '../services/cartStorage';
+import { useSession } from '../../auth/context/SessionContext';
 
-type CartQuantities = Record<string, number>;
+export type CartQuantities = Record<string, number>;
 
 export type CartSyncErrorKey = 'network' | 'unavailable' | 'notFound' | 'auth';
 
@@ -37,8 +42,8 @@ interface CartValue {
   quantities: CartQuantities;
   quantityOf: (itemId: string) => number;
   hasItems: boolean;
-  increment: (itemId: string) => void;
-  decrement: (itemId: string) => void;
+  increment: (itemId: string, minQuantity?: number) => void;
+  decrement: (itemId: string, minQuantity?: number) => void;
   remove: (itemId: string) => void;
   reset: () => void;
   errorKey: CartSyncErrorKey | null;
@@ -50,11 +55,74 @@ const CartContext = createContext<CartValue | null>(null);
 export const CART_SYNC_DEBOUNCE_MS = 300;
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { uid } = useSession();
   const [quantities, setQuantities] = useState<CartQuantities>({});
   const [errorKey, setErrorKey] = useState<CartSyncErrorKey | null>(null);
 
   const pendingAdds = useRef(0);
   const lastRemoved = useRef<{ itemId: string; qty: number } | null>(null);
+  const lastPersistedRef = useRef<string | null>(null);
+
+  // Hydrate from local storage on mount (silent — font gate masks timing).
+  // Track the uid that was last hydrated so we re-load when auth resolves
+  // (uid goes from null → real value after Firebase init).
+  const hydratedUidRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (hydratedUidRef.current === uid) {
+      return;
+    }
+    hydratedUidRef.current = uid;
+    loadCartQuantities(uid).then((loaded) => {
+      if (Object.keys(loaded).length > 0) {
+        setQuantities(loaded);
+        lastPersistedRef.current = JSON.stringify(loaded);
+      }
+    });
+  }, [uid]);
+
+  // Persist to local storage on every mutation (debounced).
+  const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestQuantitiesRef = useRef(quantities);
+  latestQuantitiesRef.current = quantities;
+  const latestUidRef = useRef(uid);
+  latestUidRef.current = uid;
+  useEffect(() => {
+    const snapshot = JSON.stringify(quantities);
+    if (snapshot === lastPersistedRef.current) {
+      return;
+    }
+    if (persistTimer.current) {
+      clearTimeout(persistTimer.current);
+    }
+    persistTimer.current = setTimeout(() => {
+      saveCartQuantities(uid, quantities).then(() => {
+        lastPersistedRef.current = snapshot;
+      });
+    }, CART_SYNC_DEBOUNCE_MS);
+    return () => {
+      if (persistTimer.current) {
+        clearTimeout(persistTimer.current);
+      }
+    };
+  }, [quantities, uid]);
+
+  // Browser page unload (refresh / close) fires beforeunload, NOT React
+  // cleanup. Save synchronously via AsyncStorage (which maps to localStorage
+  // on web and is synchronous under the hood).
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      const pendingSnapshot = JSON.stringify(latestQuantitiesRef.current);
+      if (pendingSnapshot !== lastPersistedRef.current) {
+        saveCartQuantities(latestUidRef.current, latestQuantitiesRef.current)
+          .then(() => {
+            lastPersistedRef.current = pendingSnapshot;
+          })
+          .catch(() => undefined);
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, []);
 
   const mutate = useCallback((itemId: string, delta: number) => {
     setQuantities((current) => ({
@@ -72,22 +140,34 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setErrorKey(errorKeyFor(err));
   }, []);
 
-  const increment = useCallback(
-    (itemId: string) => {
-      mutate(itemId, 1);
-      pendingAdds.current += 1;
+  const quantitiesRef = useRef(quantities);
+  quantitiesRef.current = quantities;
 
-      addItemToCart(itemId)
-        .then((result) => {
-          if (!result.synced) {
+  const increment = useCallback(
+    (itemId: string, minQuantity?: number) => {
+      const currentQty = quantitiesRef.current[itemId] ?? 0;
+      const delta =
+        currentQty === 0 &&
+        typeof minQuantity === 'number' &&
+        minQuantity > 1
+          ? minQuantity
+          : 1;
+      mutate(itemId, delta);
+      pendingAdds.current += delta;
+
+      for (let i = 0; i < delta; i += 1) {
+        addItemToCart(itemId)
+          .then((result) => {
+            if (!result.synced) {
+              pendingAdds.current = Math.max(0, pendingAdds.current - 1);
+              return;
+            }
             pendingAdds.current = Math.max(0, pendingAdds.current - 1);
-            return;
-          }
-          pendingAdds.current = Math.max(0, pendingAdds.current - 1);
-        })
-        .catch((err: unknown) => {
-          handleIncrementFailure(itemId, err);
-        });
+          })
+          .catch((err: unknown) => {
+            handleIncrementFailure(itemId, err);
+          });
+      }
     },
     [mutate, handleIncrementFailure],
   );
@@ -160,7 +240,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       quantityOf: (itemId) => clampQuantity(quantities[itemId] ?? 0),
       hasItems,
       increment,
-      decrement: (itemId) => {
+      decrement: (itemId, minQuantity?: number) => {
+        const currentQty = quantitiesRef.current[itemId] ?? 0;
+        if (
+          typeof minQuantity === 'number' &&
+          minQuantity > 1 &&
+          currentQty === minQuantity
+        ) {
+          remove(itemId);
+          return;
+        }
         mutate(itemId, -1);
       },
       remove,
