@@ -1,21 +1,13 @@
 import { useMemo } from 'react';
-import { View } from 'react-native';
 
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from '../LegalPage/LegalPage.styles';
+import { Bullets } from '../Bullets/Bullets';
 
 export function TermsOfServiceContent() {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-
-  const bullets = (items: string[]) =>
-    items.map((item, i) => (
-      <View key={i} style={styles.bulletRow}>
-        <AppText style={styles.bullet}>{'\u2022'}</AppText>
-        <AppText style={styles.bulletText}>{item}</AppText>
-      </View>
-    ));
 
   return (
     <>
@@ -44,23 +36,27 @@ export function TermsOfServiceContent() {
         information.
       </AppText>
       <AppText style={styles.body}>Users are responsible for:</AppText>
-      {bullets([
-        'Keeping their login credentials confidential.',
-        'Protecting access to their account.',
-        'Ensuring that the information provided during registration is accurate.',
-      ])}
+      <Bullets
+        items={[
+          'Keeping their login credentials confidential.',
+          'Protecting access to their account.',
+          'Ensuring that the information provided during registration is accurate.',
+        ]}
+      />
 
       <AppText style={styles.sectionTitle}>Food Orders and Payments</AppText>
       <AppText style={styles.body}>
         The following conditions apply to orders placed through the application:
       </AppText>
-      {bullets([
-        'Orders depend on the availability of menu items.',
-        'Payments are processed through Razorpay.',
-        'By confirming an order, the user authorizes Razorpay to process the corresponding payment.',
-        'Users are responsible for checking order information before confirmation.',
-        'Order confirmations are provided through the application.',
-      ])}
+      <Bullets
+        items={[
+          'Orders depend on the availability of menu items.',
+          'Payments are processed through Razorpay.',
+          'By confirming an order, the user authorizes Razorpay to process the corresponding payment.',
+          'Users are responsible for checking order information before confirmation.',
+          'Order confirmations are provided through the application.',
+        ]}
+      />
 
       <AppText style={styles.sectionTitle}>Contact</AppText>
       <AppText style={styles.body}>
