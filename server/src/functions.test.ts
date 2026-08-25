@@ -56,7 +56,7 @@ describe('functions exports', () => {
     const handlers = schedulerMock.getCapturedHandlers() as Array<
       () => Promise<void>
     >;
-    await handlers[0]();
+    await handlers[0]!();
 
     expect(mockCleanup).toHaveBeenCalledTimes(1);
     expect(consoleSpy).toHaveBeenCalledWith(
@@ -72,7 +72,7 @@ describe('functions exports', () => {
     const handlers = schedulerMock.getCapturedHandlers() as Array<
       () => Promise<void>
     >;
-    await expect(handlers[0]()).resolves.not.toThrow();
+    await expect(handlers[0]!()).resolves.not.toThrow();
     expect(consoleSpy).toHaveBeenCalledWith(
       expect.stringContaining('Cleanup failed'),
       expect.any(Error),
