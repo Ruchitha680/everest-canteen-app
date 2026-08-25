@@ -1,3 +1,4 @@
+import { getAuth } from 'firebase-admin/auth';
 import { getCanteenFirestore } from '../config/firebase';
 import type { TicketDocument, TicketStatus } from '../types/ticket';
 
@@ -39,10 +40,10 @@ export async function listAllTickets(): Promise<TicketDocument[]> {
   return snapshot.docs.map((entry) => entry.data() as TicketDocument);
 }
 
-/** Plain field patch (title/location/category edits); caller owns validation. */
+/** Plain field patch (title/location/category/description edits); caller owns validation. */
 export async function updateTicketFields(
   ticketId: string,
-  fields: Partial<Pick<TicketDocument, 'title' | 'location' | 'category'>>,
+  fields: Partial<Pick<TicketDocument, 'title' | 'location' | 'category' | 'description'>>,
 ): Promise<void> {
   await tickets()
     .doc(ticketId)
@@ -122,7 +123,37 @@ export async function listTicketIdsByStatus(
 export async function getUserDisplayName(uid: string): Promise<string> {
   const snapshot = await getCanteenFirestore().doc(`users/${uid}`).get();
   const fullName = snapshot.get('fullName');
-  return typeof fullName === 'string' && fullName.trim().length > 0
-    ? fullName.trim()
-    : 'Unknown member';
+  if (typeof fullName === 'string' && fullName.trim().length > 0) {
+    return fullName.trim();
+  }
+  const email: unknown = snapshot.get('email');
+  if (typeof email === 'string' && email.trim().length > 0) {
+    return email.trim().split('@')[0] ?? 'Unknown member';
+  }
+  try {
+    const authUser = await getAuth().getUser(uid);
+    if (
+      typeof authUser.displayName === 'string' &&
+      authUser.displayName.trim().length > 0
+    ) {
+      return authUser.displayName.trim();
+    }
+    if (
+      typeof authUser.email === 'string' &&
+      authUser.email.trim().length > 0
+    ) {
+      return authUser.email.trim().split('@')[0] ?? 'Unknown member';
+    }
+  } catch {
+    // Auth lookup failed — fall through to default.
+  }
+  return 'Unknown member';
+}
+
+/** Backfill raisedByName on a ticket so onSnapshot readers see the real name. */
+export async function patchTicketRaisedByName(
+  ticketId: string,
+  raisedByName: string,
+): Promise<void> {
+  await tickets().doc(ticketId).update({ raisedByName });
 }
