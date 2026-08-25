@@ -30,6 +30,8 @@ describe('menuModel.getMenuItem', () => {
       name: 'Samosa',
       price: 15,
       available: true,
+      minQuantity: null,
+      categoryId: '',
     });
   });
 

@@ -2,6 +2,7 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
 import { getRazorpayKeySecret } from '../config/env';
 import { getCart } from '../models/cartModel';
+import { getMenuItem } from '../models/menuModel';
 import {
   createOrder,
   findOrderByOrderId,
@@ -77,19 +78,47 @@ export async function confirmPaymentAndCreateOrder(
   }
 
   const cart = await getCart(uid);
-  const items: OrderLineItem[] = (cart?.items ?? []).map((entry) => ({
-    itemId: entry.itemId,
-    name: entry.name,
-    unitPriceRupees: entry.unitPrice,
-    quantity: entry.qty,
-    lineAmountPaise: Math.round(entry.unitPrice * 100) * entry.qty,
-  }));
+  const rawItems = cart?.items ?? [];
 
-  if (items.length === 0) {
+  if (rawItems.length === 0) {
     throw new OrderValidationError(
       'Cannot place an order without items in the cart',
     );
   }
+
+  const validatedItems: OrderLineItem[] = [];
+  for (const entry of rawItems) {
+    const menuItem = await getMenuItem(entry.itemId);
+
+    if (!menuItem) {
+      throw new OrderValidationError(
+        `Item "${entry.name}" is no longer available`,
+      );
+    }
+
+    if (!menuItem.available) {
+      throw new OrderValidationError(
+        `Item "${menuItem.name}" is currently unavailable`,
+      );
+    }
+
+    const minQty = menuItem.minQuantity ?? 1;
+    if (entry.qty < minQty) {
+      throw new OrderValidationError(
+        `Item "${menuItem.name}" requires a minimum of ${minQty} units (you have ${entry.qty})`,
+      );
+    }
+
+    validatedItems.push({
+      itemId: entry.itemId,
+      name: menuItem.name,
+      unitPriceRupees: menuItem.price,
+      quantity: entry.qty,
+      lineAmountPaise: Math.round(menuItem.price * 100) * entry.qty,
+    });
+  }
+
+  const items = validatedItems;
 
   const amountPaise = items.reduce(
     (sum, line) => sum + line.lineAmountPaise,

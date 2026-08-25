@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { getCart } from '../models/cartModel';
+import { getMenuItem } from '../models/menuModel';
 import {
   createOrder,
   findOrderByOrderId,
@@ -12,6 +13,7 @@ import {
 import { getRazorpayKeySecret } from '../config/env';
 
 jest.mock('../models/cartModel', () => ({ getCart: jest.fn() }));
+jest.mock('../models/menuModel', () => ({ getMenuItem: jest.fn() }));
 jest.mock('../models/orderModel', () => ({
   createOrder: jest.fn(),
   findOrderByOrderId: jest.fn(),
@@ -33,6 +35,7 @@ import {
 } from './orderService';
 
 const mockGetCart = jest.mocked(getCart);
+const mockGetMenuItem = jest.mocked(getMenuItem);
 const mockCreateOrder = jest.mocked(createOrder);
 const mockFindOrder = jest.mocked(findOrderByOrderId);
 const mockListConfirmed = jest.mocked(listConfirmedOrdersNewestFirst);
@@ -72,11 +75,20 @@ function setupHappyPath(): void {
   mockGetKeySecret.mockReturnValue(SECRET);
   mockOrderIdExists.mockResolvedValue(false);
   mockGetCart.mockResolvedValue(CART);
+  mockGetMenuItem.mockImplementation(async (itemId: string) => {
+    const items: Record<string, { name: string; price: number; available: boolean }> = {
+      'breakfast-aloo-paratha': { name: 'Aloo Paratha', price: 20, available: true },
+      'drinks-lassi': { name: 'Lassi', price: 30, available: true },
+    };
+    const item = items[itemId];
+    return item ? { id: itemId, ...item, minQuantity: null, categoryId: '' } : null;
+  });
 }
 
 describe('orderService.confirmPaymentAndCreateOrder', () => {
   beforeEach(() => {
     mockGetCart.mockReset();
+    mockGetMenuItem.mockReset();
     mockCreateOrder.mockReset();
     mockOrderIdExists.mockReset();
     mockGetKeySecret.mockReset();

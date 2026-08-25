@@ -46,6 +46,8 @@ describe('paymentsService.createCheckoutSession', () => {
             name: 'Egg & Veggie Plate',
             price: 10.49,
             available: true,
+            minQuantity: null,
+            categoryId: 'lunch',
           }
         : null,
     );
@@ -94,6 +96,8 @@ describe('paymentsService.createCheckoutSession', () => {
       name: 'Egg Biryani',
       price: 80,
       available: false,
+      minQuantity: null,
+      categoryId: 'lunch',
     });
 
     await expect(
@@ -109,6 +113,8 @@ describe('paymentsService.createCheckoutSession', () => {
       name: 'Egg & Veggie Plate',
       price: 10.49,
       available: true,
+      minQuantity: null,
+      categoryId: 'lunch',
     });
     mockGetKeyId.mockReturnValue('rzp_test_key1234');
     mockGetKeySecret.mockReturnValue('secret');
@@ -125,6 +131,8 @@ describe('paymentsService.createCheckoutSession', () => {
       name: 'Egg & Veggie Plate',
       price: 10.49,
       available: true,
+      minQuantity: null,
+      categoryId: 'lunch',
     });
     mockGetKeyId.mockReturnValue('rzp_test_key1234');
     mockGetKeySecret.mockReturnValue('secret');
@@ -143,6 +151,8 @@ describe('paymentsService.createCheckoutSession', () => {
       name: 'Egg & Veggie Plate',
       price: 10.49,
       available: true,
+      minQuantity: null,
+      categoryId: 'lunch',
     });
     mockGetKeyId.mockImplementation(() => {
       throw new Error('Missing required environment variable RAZORPAY_KEY_ID.');

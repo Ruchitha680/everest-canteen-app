@@ -12,10 +12,13 @@ export async function getMenuItem(
   }
 
   const data = snapshot.data() ?? {};
+
   return {
     id: snapshot.id,
     name: data.name as string,
     price: data.price as number,
     available: (data.isAvailable ?? data.available) as boolean,
+    minQuantity: (data.minQuantity as number | null) ?? null,
+    categoryId: (data.categoryId as string) ?? '',
   };
 }
