@@ -6,9 +6,7 @@ function storageKey(userId: string | null): string {
   return userId ? `cart:${userId}` : 'cart:guest';
 }
 
-export function isValidCartQuantities(
-  value: unknown,
-): value is CartQuantities {
+export function isValidCartQuantities(value: unknown): value is CartQuantities {
   if (typeof value !== 'object' || value === null) {
     return false;
   }

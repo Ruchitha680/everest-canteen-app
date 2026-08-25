@@ -147,9 +147,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     (itemId: string, minQuantity?: number) => {
       const currentQty = quantitiesRef.current[itemId] ?? 0;
       const delta =
-        currentQty === 0 &&
-        typeof minQuantity === 'number' &&
-        minQuantity > 1
+        currentQty === 0 && typeof minQuantity === 'number' && minQuantity > 1
           ? minQuantity
           : 1;
       mutate(itemId, delta);

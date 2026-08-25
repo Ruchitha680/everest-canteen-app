@@ -117,9 +117,7 @@ describe('loadCartQuantities', () => {
   });
 
   it('returns empty object when values are Infinity', async () => {
-    mockGetItem.mockResolvedValue(
-      JSON.stringify({ 'item-1': Infinity }),
-    );
+    mockGetItem.mockResolvedValue(JSON.stringify({ 'item-1': Infinity }));
 
     const result = await loadCartQuantities('user-1');
     expect(result).toStrictEqual({});
