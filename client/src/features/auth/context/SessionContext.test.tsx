@@ -124,6 +124,31 @@ describe('SessionContext', () => {
     );
   });
 
+  it('a null after a role-less verification session stays silent (registration flow)', async () => {
+    let captured!: ReturnType<typeof useSession>;
+    const tree = await renderProvider((s) => {
+      captured = s;
+    });
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValueOnce({ ok: false });
+
+    // Email-link verification materializes a user whose role cannot load.
+    await act(async () => {
+      listener.emit({ uid: 'uid-new', email: 'new@everest.engineering' });
+    });
+    await settle(tree);
+    expect(captured.isAuthenticated).toBe(false);
+
+    // Create Account signs the Firebase session out internally.
+    await act(async () => {
+      listener.emit(null);
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:null',
+    );
+  });
+
   it('first null determination clears state without an expiry notice', async () => {
     const tree = await renderProvider();
     await act(async () => {

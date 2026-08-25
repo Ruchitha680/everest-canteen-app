@@ -79,6 +79,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const mountedRef = useRef(true);
   const signingOutRef = useRef(false);
   const resolvedOnceRef = useRef(false);
+  // True only while the member holds a role-bearing session; losing a mere
+  // pre-app verification session (e.g. right after Create Account) is not a
+  // revocation and must stay silent.
+  const wasAuthenticatedRef = useRef(false);
   const userRef = useRef<SessionUser | null>(null);
 
   useEffect(() => {
@@ -100,8 +104,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           ? null
           : signingOutRef.current
             ? 'signedOut'
-            : 'expired';
+            : wasAuthenticatedRef.current
+              ? 'expired'
+              : null;
         signingOutRef.current = false;
+        wasAuthenticatedRef.current = false;
         userRef.current = null;
         if (mountedRef.current) {
           setState({ ...IDLE_STATE, reason });
@@ -110,6 +117,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       userRef.current = user;
       signingOutRef.current = false;
+      wasAuthenticatedRef.current = false;
       if (mountedRef.current) {
         setState({ user, role: null, isLoading: true, reason: null });
       }
@@ -118,6 +126,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (!mountedRef.current || userRef.current !== user) {
           return;
         }
+        wasAuthenticatedRef.current = result.ok;
         setState({
           user,
           role: result.ok ? result.role : null,
