@@ -21,16 +21,24 @@ interface ProfileScreenProps {
   role: Role;
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({
+  label,
+  value,
+  isLast,
+}: {
+  label: string;
+  value: string;
+  isLast?: boolean;
+}) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, isLast && styles.rowLast]}>
       <AppText variant="subtitle" style={styles.rowLabel}>
         {label}
       </AppText>
-      <AppText variant="description" style={styles.rowValue}>
+      <AppText variant="description" style={styles.rowValue} numberOfLines={1}>
         {value}
       </AppText>
     </View>
@@ -88,19 +96,28 @@ function IdentityBlock({
 }
 
 function AccountCard({ profile }: { profile: ProfileView }) {
+  const hasEmail = Boolean(profile.email);
+  const hasPhone = Boolean(profile.phoneNumber);
+
   return (
     <Card testID="profile-card-account" padding="tight" radius={radius.field}>
       <InfoRow
         label={strings.profile.rows.fullName}
         value={profile.displayName}
+        isLast={!hasEmail && !hasPhone}
       />
-      {profile.email ? (
-        <InfoRow label={strings.profile.rows.email} value={profile.email} />
+      {hasEmail ? (
+        <InfoRow
+          label={strings.profile.rows.email}
+          value={profile.email!}
+          isLast={!hasPhone}
+        />
       ) : null}
-      {profile.phoneNumber ? (
+      {hasPhone ? (
         <InfoRow
           label={strings.profile.rows.phone}
-          value={profile.phoneNumber}
+          value={profile.phoneNumber!}
+          isLast
         />
       ) : null}
     </Card>

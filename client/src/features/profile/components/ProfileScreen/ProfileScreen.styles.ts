@@ -79,6 +79,9 @@ export function createStyles(theme: Theme) {
     },
     roleBadge: {
       marginTop: spacing.sm,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
       backgroundColor: colors.accentSoft,
       borderRadius: 999,
       paddingHorizontal: spacing.m,
@@ -106,6 +109,9 @@ export function createStyles(theme: Theme) {
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
       paddingVertical: spacing.md,
+    },
+    rowLast: {
+      borderBottomWidth: 0,
     },
     rowLabel: {
       flexShrink: 1,
