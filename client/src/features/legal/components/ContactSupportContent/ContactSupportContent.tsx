@@ -27,8 +27,7 @@ export function ContactSupportContent() {
 
       <AppText style={styles.sectionTitle}>Email Assistance</AppText>
       <AppText style={styles.body}>
-        For the following types of queries, contact:
-        rameshsankhua7@gmail.com
+        For the following types of queries, contact: rameshsankhua7@gmail.com
       </AppText>
       {bullets([
         'General questions',
@@ -70,9 +69,7 @@ export function ContactSupportContent() {
         details.
       </AppText>
 
-      <AppText style={styles.subLabel}>
-        Login or Registration Problems
-      </AppText>
+      <AppText style={styles.subLabel}>Login or Registration Problems</AppText>
       <AppText style={styles.body}>
         If you are unable to access your account or complete registration,
         contact the support team through the provided email address.

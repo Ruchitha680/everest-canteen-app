@@ -49,9 +49,7 @@ export function RefundCancellationContent() {
         For questions concerning refunds or payment-related concerns, users can
         contact:
       </AppText>
-      {bullets([
-        'Email: rameshsankhua7@gmail.com',
-      ])}
+      {bullets(['Email: rameshsankhua7@gmail.com'])}
       <AppText style={styles.body}>
         Users may also refer to the Contact & Support section for additional
         assistance.

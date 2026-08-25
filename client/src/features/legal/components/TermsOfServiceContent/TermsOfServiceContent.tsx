@@ -50,9 +50,7 @@ export function TermsOfServiceContent() {
         'Ensuring that the information provided during registration is accurate.',
       ])}
 
-      <AppText style={styles.sectionTitle}>
-        Food Orders and Payments
-      </AppText>
+      <AppText style={styles.sectionTitle}>Food Orders and Payments</AppText>
       <AppText style={styles.body}>
         The following conditions apply to orders placed through the application:
       </AppText>

@@ -70,9 +70,7 @@ export function PrivacyPolicyContent() {
       </AppText>
       {bullets(['When required by Razorpay to process payments.'])}
 
-      <AppText style={styles.sectionTitle}>
-        Protection of Information
-      </AppText>
+      <AppText style={styles.sectionTitle}>Protection of Information</AppText>
       <AppText style={styles.body}>
         Reasonable industry-standard security practices are used to safeguard
         user information. These include:
