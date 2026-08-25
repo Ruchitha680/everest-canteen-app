@@ -1,0 +1,57 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import type { CartQuantities } from '../context/CartContext';
+
+function storageKey(userId: string | null): string {
+  return userId ? `cart:${userId}` : 'cart:guest';
+}
+
+export function isValidCartQuantities(
+  value: unknown,
+): value is CartQuantities {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  if (Array.isArray(value)) {
+    return false;
+  }
+  return Object.values(value).every(
+    (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0,
+  );
+}
+
+export async function loadCartQuantities(
+  userId: string | null,
+): Promise<CartQuantities> {
+  try {
+    const raw = await AsyncStorage.getItem(storageKey(userId));
+    if (raw === null) {
+      return {};
+    }
+    const parsed: unknown = JSON.parse(raw);
+    return isValidCartQuantities(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveCartQuantities(
+  userId: string | null,
+  quantities: CartQuantities,
+): Promise<void> {
+  try {
+    await AsyncStorage.setItem(storageKey(userId), JSON.stringify(quantities));
+  } catch {
+    // Best-effort: swallow storage errors.
+  }
+}
+
+export async function clearCartQuantities(
+  userId: string | null,
+): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(storageKey(userId));
+  } catch {
+    // Best-effort: swallow storage errors.
+  }
+}
