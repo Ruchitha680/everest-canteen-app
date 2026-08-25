@@ -7,7 +7,7 @@ interface TicketsScreenStyleParams {
 }
 
 export const createStyles = (
-  { colors, spacing, typography, fonts, dimensions }: Theme,
+  { colors, spacing, typography, fonts, dimensions, radius }: Theme,
   { compact }: TicketsScreenStyleParams,
 ) =>
   StyleSheet.create({
@@ -26,11 +26,14 @@ export const createStyles = (
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
     },
+    searchBar: {
+      marginTop: spacing.xl,
+    },
     sectionHeading: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md - 4,
-      marginTop: spacing.xxl + 24,
+      marginTop: spacing.xxl + 8,
     },
     sectionEmoji: {
       fontSize: 28,
@@ -72,5 +75,22 @@ export const createStyles = (
       lineHeight: 28,
       color: colors.textOnAccent,
       fontWeight: '600',
+    },
+    toast: {
+      position: 'absolute',
+      bottom: 100,
+      alignSelf: 'center',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.field,
+      backgroundColor: colors.lightGreen,
+    },
+    toastText: {
+      fontFamily: fonts.nunitoSemibold,
+      fontSize: typography.size.sm,
+      color: colors.green,
     },
   });
