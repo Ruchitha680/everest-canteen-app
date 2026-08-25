@@ -1,5 +1,12 @@
 export type Role = 'user' | 'chef';
 
+/**
+ * Why the last signed-in session ended. Drives the Sign-In screen notice:
+ * `'expired'` shows the notice (involuntary revocation), `'signedOut'` lands
+ * silently, `null` means no session end has been observed yet.
+ */
+export type SessionEndReason = 'expired' | 'signedOut' | null;
+
 export type ValidationError =
   | 'emailRequired'
   | 'passwordRequired'
@@ -12,7 +19,8 @@ export type ValidationError =
   | 'unexpectedError';
 
 export type SignInResult =
-  { ok: true; role: Role } | { ok: false; error: ValidationError };
+  | { ok: true; role: Role; sessionPersisted: boolean }
+  | { ok: false; error: ValidationError };
 
 export function isRole(value: unknown): value is Role {
   return value === 'user' || value === 'chef';

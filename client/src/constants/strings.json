@@ -23,6 +23,10 @@
     "registerAction": "Please Register",
     "forgotPrompt": "Forgot your password?",
     "forgotAction": "Reset it here",
+    "sessionExpiredNotice": "Your session has expired. Please sign in again.",
+    "restoreErrorTitle": "We couldn't load your account",
+    "restoreErrorMessage": "Check your connection and try again.",
+    "retryAction": "Retry",
     "errors": {
       "emailRequired": "Email address is required.",
       "passwordRequired": "Password is required.",
