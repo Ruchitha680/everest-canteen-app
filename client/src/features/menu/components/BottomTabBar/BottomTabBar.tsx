@@ -15,6 +15,7 @@ interface BottomTabBarProps {
   activeTab: MenuTab;
   onSelect: (tab: MenuTab) => void;
   ordersDot?: boolean;
+  ordersDotWarning?: boolean;
 }
 
 /** Mobile-only bottom navigation shared by both roles (spec 006). */
@@ -22,6 +23,7 @@ export function BottomTabBar({
   activeTab,
   onSelect,
   ordersDot = false,
+  ordersDotWarning = false,
 }: BottomTabBarProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -42,7 +44,13 @@ export function BottomTabBar({
             <View style={styles.emojiWrap}>
               <Text style={styles.emoji}>{tab.emoji}</Text>
               {tab.id === 'orders' && ordersDot ? (
-                <View style={styles.ordersDot} testID="orders-dot" />
+                <View
+                  style={[
+                    styles.ordersDot,
+                    ordersDotWarning && styles.ordersDotWarning,
+                  ]}
+                  testID="orders-dot"
+                />
               ) : null}
             </View>
             <Text style={[styles.label, active && styles.labelActive]}>

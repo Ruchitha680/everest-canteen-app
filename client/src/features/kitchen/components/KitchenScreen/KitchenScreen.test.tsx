@@ -18,6 +18,11 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockRouterPush }),
 }));
 
+jest.mock('../../../menu/context/MenuDataContext', () => ({
+  MenuDataProvider: ({ children }: { children: React.ReactNode }) => children,
+  useMenuData: () => ({ items: [] }),
+}));
+
 // The real SessionProvider subscribes via the modular SDK; isolate it here
 // (the provider under test stays real, only the Firebase transport fakes).
 jest.mock('firebase/auth', () => ({

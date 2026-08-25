@@ -77,6 +77,33 @@ jest.mock('../../services/ordersApi', () => ({
   listOrders: jest.fn(),
 }));
 
+jest.mock('../../../cart/hooks/useCartValidation', () => ({
+  useCartValidation: () => ({
+    hasUnavailableItems: false,
+    hasQuantityViolations: false,
+    canPlaceOrder: true,
+    itemValidations: [],
+  }),
+}));
+
+jest.mock('../../../cart/hooks/useHasUnavailableInCart', () => ({
+  useHasUnavailableInCart: () => false,
+}));
+
+jest.mock('../../../cart/context/CartWarningContext', () => ({
+  CartWarningProvider: ({ children }: { children: React.ReactNode }) => children,
+  useCartWarning: () => ({
+    pendingRemovals: [],
+    recordRemoval: jest.fn(),
+    consumeRemovals: jest.fn(() => []),
+  }),
+}));
+
+jest.mock('../../../toast/context/ToastContext', () => ({
+  useToast: () => ({ show: jest.fn(), dismiss: jest.fn() }),
+  ToastProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 import type { OrderSummary } from '../../types';
 
 let mockStoredUserOrders: OrderSummary[] | null;
@@ -323,7 +350,10 @@ describe('OrdersScreen', () => {
     });
 
     const dot = empty.root.findByProps({ testID: 'orders-dot' });
-    expect(dot.props.style).toEqual(
+    const flatStyle = Array.isArray(dot.props.style)
+      ? Object.assign({}, ...dot.props.style.filter(Boolean))
+      : dot.props.style;
+    expect(flatStyle).toEqual(
       expect.objectContaining({
         backgroundColor: expect.any(String),
       }),

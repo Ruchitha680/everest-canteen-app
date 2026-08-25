@@ -89,6 +89,27 @@ export const createStyles = ({
       color: colors.text,
       flexShrink: 1,
     },
+    lineLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      flexShrink: 1,
+    },
+    lineLabelUnavailable: {
+      textDecorationLine: 'line-through',
+      color: colors.muted,
+    },
+    unavailableBadge: {
+      backgroundColor: colors.lightDelete,
+      borderRadius: 6,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 2,
+    },
+    unavailableBadgeText: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
+      color: colors.delete,
+    },
     lineAmount: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.md + 2,

@@ -23,8 +23,11 @@ import { StatusBar } from 'expo-status-bar';
 
 import { buildAutofillResetCss } from '../src/theme/autofill';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
+import { ToastProvider } from '../src/features/toast/context/ToastContext';
 import { SessionProvider } from '../src/features/auth/context/SessionContext';
 import { CartProvider } from '../src/features/cart/context/CartContext';
+import { CartWarningProvider } from '../src/features/cart/context/CartWarningContext';
+import { CartMenuSync } from '../src/features/cart/context/CartMenuSync';
 import { MenuDataProvider } from '../src/features/menu/context/MenuDataContext';
 import { TicketsDataProvider } from '../src/features/tickets/context/TicketsDataContext';
 
@@ -65,16 +68,21 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider>
-      <SessionProvider>
-        <CartProvider>
-          <MenuDataProvider>
-            <TicketsDataProvider>
-              <StatusBar style="light" />
-              <Stack screenOptions={{ headerShown: false }} />
-            </TicketsDataProvider>
-          </MenuDataProvider>
-        </CartProvider>
-      </SessionProvider>
+      <ToastProvider>
+        <SessionProvider>
+          <CartProvider>
+            <MenuDataProvider>
+              <CartWarningProvider>
+                <CartMenuSync />
+                <TicketsDataProvider>
+                  <StatusBar style="light" />
+                  <Stack screenOptions={{ headerShown: false }} />
+                </TicketsDataProvider>
+              </CartWarningProvider>
+            </MenuDataProvider>
+          </CartProvider>
+        </SessionProvider>
+      </ToastProvider>
     </ThemeProvider>
   );
 }

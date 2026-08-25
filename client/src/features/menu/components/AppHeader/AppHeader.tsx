@@ -27,6 +27,7 @@ interface AppHeaderProps {
   activeTab?: MenuTab;
   onSelectTab?: (tab: MenuTab) => void;
   ordersDot?: boolean;
+  ordersDotWarning?: boolean;
   status?: ServiceStatus;
   isSavingStatus?: boolean;
   onToggleStatus?: () => void;
@@ -42,6 +43,7 @@ export function AppHeader({
   activeTab = 'menu',
   onSelectTab,
   ordersDot = false,
+  ordersDotWarning = false,
   status,
   isSavingStatus = false,
   onToggleStatus,
@@ -104,7 +106,13 @@ export function AppHeader({
                     {tab.label}
                   </Text>
                   {tab.id === 'orders' && ordersDot ? (
-                    <View style={styles.ordersDot} testID="orders-dot" />
+                    <View
+                      style={[
+                        styles.ordersDot,
+                        ordersDotWarning && styles.ordersDotWarning,
+                      ]}
+                      testID="orders-dot"
+                    />
                   ) : null}
                 </Pressable>
               );

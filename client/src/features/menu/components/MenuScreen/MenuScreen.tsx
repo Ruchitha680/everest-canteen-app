@@ -12,6 +12,7 @@ import type { Role } from '../../../auth/types';
 import type { ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
 import { useCart } from '../../../cart/context/CartContext';
+import { useHasUnavailableInCart } from '../../../cart/hooks/useHasUnavailableInCart';
 import { useMenuData } from '../../context/MenuDataContext';
 import { AppHeader } from '../AppHeader/AppHeader';
 import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
@@ -35,6 +36,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const theme = useTheme();
   const styles = createStyles(theme, { compact: isCompact });
   const cart = useCart();
+  const hasUnavailable = useHasUnavailableInCart();
   const colorScheme = useActiveColorScheme();
   const {
     items,
@@ -106,6 +108,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         activeTab="menu"
         onSelectTab={handleTabSelect}
         ordersDot={cart.hasItems}
+        ordersDotWarning={hasUnavailable}
         status={isChef ? status : undefined}
         isSavingStatus={isChef ? isSavingStatus : false}
         onToggleStatus={toggleStatus}
@@ -198,6 +201,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
               handleTabSelect(tab as 'menu' | 'orders' | 'tickets');
             }}
             ordersDot={cart.hasItems}
+            ordersDotWarning={hasUnavailable}
           />
         </View>
       ) : null}

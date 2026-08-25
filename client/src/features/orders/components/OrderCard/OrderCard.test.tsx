@@ -7,6 +7,21 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { OrderSummary } from '../../types';
 import { formatOrderTimestamp } from './formatOrderTimestamp';
 import { OrderCard } from './OrderCard';
+import { useMenuData } from '../../../menu/context/MenuDataContext';
+
+jest.mock('../../../menu/context/MenuDataContext', () => {
+  const actual = jest.requireActual(
+    '../../../menu/context/MenuDataContext',
+  );
+  const mockItems = [
+    { id: 'breakfast-aloo-paratha', name: 'Aloo Paratha', isAvailable: true },
+    { id: 'drinks-lassi', name: 'Lassi', isAvailable: true },
+  ];
+  return {
+    ...actual,
+    useMenuData: jest.fn(() => ({ items: mockItems })),
+  };
+});
 
 const ORDER: OrderSummary = {
   orderId: 'ORD-2633',
@@ -154,5 +169,53 @@ describe('OrderCard', () => {
     expect(StyleSheet.flatten(badge.props.style).color).toBe(
       colors.orangeValue,
     );
+  });
+
+  it('shows UNAVAILABLE badge and strikethrough for unavailable items', async () => {
+    const unavailableOrder: OrderSummary = {
+      ...ORDER,
+      items: [
+        {
+          itemId: 'snacks-samosa',
+          name: 'Samosa',
+          unitPriceRupees: 15,
+          quantity: 2,
+          lineAmountPaise: 3000,
+        },
+      ],
+      amountPaise: 3000,
+    };
+
+    jest.mocked(useMenuData).mockReturnValueOnce({
+      items: [
+        { id: 'snacks-samosa', name: 'Samosa', isAvailable: false },
+      ],
+    } as ReturnType<typeof useMenuData>);
+
+    const tree = await renderCard(unavailableOrder);
+
+    const label = tree.root.findByProps({ children: '2× Samosa' });
+    expect(label).toBeDefined();
+    expect(label.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ textDecorationLine: 'line-through' }),
+      ]),
+    );
+
+    expect(
+      tree.root.findByProps({
+        children: strings.realtimeSync.unavailableBadge,
+      }),
+    ).toBeDefined();
+  });
+
+  it('shows no badge when all items are available', async () => {
+    const tree = await renderCard(ORDER);
+
+    expect(() =>
+      tree.root.findByProps({
+        children: strings.realtimeSync.unavailableBadge,
+      }),
+    ).toThrow();
   });
 });

@@ -18,6 +18,12 @@ export interface Palette {
   deleteAccent: string;
   /** Border for outline-style destructive actions. */
   deleteEdge: string;
+  /** Warning icon color. */
+  warning: string;
+  /** Warning background fill. */
+  warningBackground: string;
+  /** Warning text color. */
+  warningText: string;
 }
 
 export const palette = {
@@ -145,6 +151,10 @@ export const lightColors = {
   orangeDeep: palette.ordersOrangeDeepLight,
   orangeValue: palette.ordersOrangeValueLight,
   trackBg: palette.ordersTrackBgLight,
+
+  warning: palette.brandYellow,
+  warningBackground: palette.ordersPillCreamLight,
+  warningText: palette.focusDeep,
 } as const;
 
 export const darkColors = {
@@ -213,6 +223,10 @@ export const darkColors = {
   orangeDeep: palette.brandYellow,
   orangeValue: palette.focusTintDark,
   trackBg: palette.darkCard,
+
+  warning: palette.brandYellow,
+  warningBackground: palette.darkAccentSoft,
+  warningText: palette.focusTintDark,
 } as const;
 
 export type ColorToken = keyof typeof lightColors;
@@ -235,6 +249,9 @@ export const light: Palette = {
   deleteSoft: '#F9E2E2',
   deleteAccent: '#DE615D',
   deleteEdge: '#EFA7A6',
+  warning: '#E99D00',
+  warningBackground: '#FFF1DC',
+  warningText: '#92600A',
 };
 
 export const dark: Palette = {
@@ -254,6 +271,9 @@ export const dark: Palette = {
   deleteSoft: '#3A2220',
   deleteAccent: '#F2B8B5',
   deleteEdge: '#DE615D',
+  warning: '#F6D07F',
+  warningBackground: '#3B3223',
+  warningText: '#F6D07F',
 };
 
 export const colors = {

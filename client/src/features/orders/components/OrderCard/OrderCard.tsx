@@ -1,6 +1,7 @@
 import { Pressable, View, Text } from 'react-native';
 
 import type { OrderSummary } from '../../types';
+import { useMenuData } from '../../../menu/context/MenuDataContext';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './OrderCard.styles';
@@ -27,7 +28,13 @@ interface OrderCardProps {
 export function OrderCard({ order, onMarkDone, testIDs }: OrderCardProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
+  const { items: menuItems } = useMenuData();
   const isDone = order.status === 'Done';
+
+  function isItemUnavailable(itemId: string): boolean {
+    const menuItem = menuItems.find((m) => m.id === itemId);
+    return menuItem ? !menuItem.isAvailable : false;
+  }
 
   return (
     <View
@@ -53,16 +60,31 @@ export function OrderCard({ order, onMarkDone, testIDs }: OrderCardProps) {
       </View>
       <View style={styles.headerDivider} />
       <View style={styles.lines}>
-        {order.items.map((line) => (
-          <View key={line.itemId} style={styles.lineRow}>
-            <Text
-              style={styles.lineLabel}
-            >{`${line.quantity}× ${line.name}`}</Text>
-            <Text
-              style={styles.lineAmount}
-            >{`₹${(line.lineAmountPaise / 100).toFixed(2)}`}</Text>
-          </View>
-        ))}
+        {order.items.map((line) => {
+          const unavailable = isItemUnavailable(line.itemId);
+          return (
+            <View key={line.itemId} style={styles.lineRow}>
+              <View style={styles.lineLabelRow}>
+                <Text
+                  style={[
+                    styles.lineLabel,
+                    unavailable && styles.lineLabelUnavailable,
+                  ]}
+                >{`${line.quantity}× ${line.name}`}</Text>
+                {unavailable ? (
+                  <View style={styles.unavailableBadge}>
+                    <Text style={styles.unavailableBadgeText}>
+                      {strings.realtimeSync.unavailableBadge}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text
+                style={styles.lineAmount}
+              >{`₹${(line.lineAmountPaise / 100).toFixed(2)}`}</Text>
+            </View>
+          );
+        })}
       </View>
       <View style={styles.totalBand}>
         <Text style={styles.totalLabel}>{strings.orders.totalLabel}</Text>
