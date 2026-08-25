@@ -146,7 +146,7 @@ export function createStyles(theme: Theme) {
     legalText: {
       flex: 1,
       fontFamily: fonts.semibold,
-      fontSize: 17,
+      fontSize: typography.size.md,
       color: colors.heading,
     },
     actions: {
