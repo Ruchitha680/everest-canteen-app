@@ -2,6 +2,7 @@ import {
   isUserEmail,
   matchesChefCredentials,
   signIn,
+  signOut,
   SIGN_IN_LATENCY_MS,
   validateEmail,
 } from './authService';
@@ -11,12 +12,14 @@ const CHEF_PASSWORD = '31@aug26';
 const USER_DOMAIN = '@everest.engineering';
 
 const mockFirebaseSignIn = jest.fn();
+const mockFirebaseSignOut = jest.fn();
 const mockGetFirebaseAuth = jest.fn();
 const mockFetch = jest.fn();
 
 jest.mock('firebase/auth', () => ({
   signInWithEmailAndPassword: (...args: unknown[]) =>
     mockFirebaseSignIn(...args),
+  signOut: (...args: unknown[]) => mockFirebaseSignOut(...args),
 }));
 jest.mock('../../../services/firebase/firebase', () => ({
   getFirebaseAuth: (...args: unknown[]) => mockGetFirebaseAuth(...args),
@@ -445,3 +448,26 @@ describe('signIn chef persistence (spec 010 R3)', () => {
   });
 });
 
+describe('signOut (spec 010)', () => {
+  beforeEach(() => {
+    mockFirebaseSignOut.mockReset();
+    mockGetFirebaseAuth.mockReset().mockReturnValue({ appId: 'test-auth' });
+  });
+
+  it('ends the persisted Firebase session', async () => {
+    mockFirebaseSignOut.mockResolvedValueOnce(undefined);
+
+    await expect(signOut()).resolves.toBeUndefined();
+
+    const [authArg] = mockFirebaseSignOut.mock.calls[0] ?? [];
+    expect(authArg).toEqual({ appId: 'test-auth' });
+  });
+
+  it('resolves even when the underlying revoke fails (best-effort)', async () => {
+    mockFirebaseSignOut.mockRejectedValueOnce(
+      authError('auth/no-current-user'),
+    );
+
+    await expect(signOut()).resolves.toBeUndefined();
+  });
+});

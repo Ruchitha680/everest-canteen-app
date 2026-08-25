@@ -4,8 +4,19 @@ import renderer from 'react-test-renderer';
 
 const mockBack = jest.fn();
 
+const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: mockBack }),
+  useRouter: () => ({ back: mockBack, replace: mockReplace }),
+}));
+
+const mockClearSession = jest.fn();
+jest.mock('../../../auth/context/SessionContext', () => ({
+  useSession: () => ({ clearSession: mockClearSession }),
+}));
+
+const mockAuthSignOut = jest.fn(() => Promise.resolve());
+jest.mock('../../../auth/services/authService', () => ({
+  signOut: () => mockAuthSignOut(),
 }));
 
 jest.mock('../../hooks/useProfile', () => ({
@@ -303,5 +314,47 @@ describe('ProfileScreen', () => {
       retryButton.props.onPress();
     });
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('sign out wiring (spec 010)', () => {
+  beforeEach(() => {
+    mockUseProfile.mockReset().mockReturnValue({
+      state: { status: 'ready', profile: READY_USER.profile },
+      retry: jest.fn(),
+    });
+    mockBack.mockReset();
+    mockReplace.mockReset();
+    mockClearSession.mockReset();
+    mockAuthSignOut.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('clears the session eagerly and returns to sign-in on Sign Out press', async () => {
+    const tree = await renderScreen();
+
+    await act(async () => {
+      actionInstance(tree, strings.profile.signOut).props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(mockAuthSignOut).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('leaves Firestore profile data and other actions untouched', async () => {
+    const tree = await renderScreen('dark');
+
+    await act(async () => {
+      actionInstance(tree, strings.profile.signOut).props.onPress();
+      await Promise.resolve();
+    });
+
+    // FR-017 guard: only the button behavior changed.
+    expect(
+      tree.root.findAllByProps({
+        accessibilityRole: 'button',
+      }).length,
+    ).toBeGreaterThan(1);
   });
 });

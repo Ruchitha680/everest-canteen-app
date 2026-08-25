@@ -152,3 +152,15 @@ export async function signIn(
   return { ok: false, error: 'organizationOnly' };
 }
 
+/**
+ * Ends a persisted Firebase session (spec 010, US5). Best-effort by design:
+ * the caller clears local state eagerly, so a failed revoke must never trap
+ * the member on a screen they can no longer use.
+ */
+export async function signOut(): Promise<void> {
+  try {
+    await firebaseSignOut(getFirebaseAuth());
+  } catch {
+    // Already signed out, offline, or no Auth backing: nothing to recover.
+  }
+}
