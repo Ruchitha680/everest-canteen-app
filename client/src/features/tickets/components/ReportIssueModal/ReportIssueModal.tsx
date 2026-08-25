@@ -6,6 +6,7 @@ import { AppModal } from '../../../../components/AppModal/AppModal';
 import { AppSelect } from '../../../../components/AppSelect/AppSelect';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import {
+  ALL_CATEGORY_ID,
   TICKET_CATEGORIES,
   type TicketCategoryId,
   type TicketDraft,
@@ -20,25 +21,13 @@ import { createStyles } from './ReportIssueModal.styles';
 interface ReportIssueModalProps {
   visible: boolean;
   onClose: () => void;
-  /**
-   * Resolves to true once the draft persisted. A false outcome keeps the
-   * sheet open with an inline error so the entered data survives (spec 010:
-   * failed saves never lose or corrupt the ticket).
-   */
   onSubmit: (draft: TicketDraft) => Promise<boolean>;
-  /** Edit mode reuses this sheet prefilled; only title/location/category. */
   mode?: 'report' | 'edit';
   initialValues?: TicketEditDraft;
 }
 
 const DEFAULT_CATEGORY: TicketCategoryId = 'electrician';
 
-/**
- * Raise/Edit-Ticket form (spec 007 US2, spec 010 US1): Title + Location
- * inputs, optional multiline description and the shared category select,
- * presented in the app's shared modal wrapper. Validation keeps the sheet
- * open; a rejected submit surfaces an inline error instead of closing.
- */
 export function ReportIssueModal({
   visible,
   onClose,
@@ -56,39 +45,42 @@ export function ReportIssueModal({
   const [errors, setErrors] = useState<ReportIssueErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const submittingRef = useRef(false);
-  // Bounds the category dropdown so its list stays inside this modal card.
   const sheetRef = useRef<View>(null);
-  const isFormValid =
-    title.trim().length > 0 && location.trim().length > 0 && !!category;
 
-  // Every open starts from a clean slate (edit mode from the given values);
-  // closing discards any unsubmitted draft.
+  const prevVisibleRef = useRef(false);
   useEffect(() => {
-    if (!visible) {
-      return;
+    if (visible && !prevVisibleRef.current) {
+      setTitle(initialValues?.title ?? '');
+      setLocation(initialValues?.location ?? '');
+      setDescription(initialValues?.description ?? '');
+      setCategory(initialValues?.category ?? DEFAULT_CATEGORY);
+      setErrors({});
+      setSubmitError(null);
+      submittingRef.current = false;
     }
-    setTitle(initialValues?.title ?? '');
-    setLocation(initialValues?.location ?? '');
-    setDescription('');
-    setCategory(initialValues?.category ?? DEFAULT_CATEGORY);
-    setErrors({});
-    setSubmitError(null);
-    submittingRef.current = false;
+    prevVisibleRef.current = visible;
   }, [visible, initialValues]);
 
   async function submit(): Promise<void> {
     if (submittingRef.current) {
       return;
     }
-    const nextErrors = validateReportIssue({ title, location });
+    const nextErrors = validateReportIssue({ title, location, description, category });
     if (Object.values(nextErrors).some(Boolean)) {
       setErrors(nextErrors);
       return;
     }
-    if (!isFormValid) {
+    if (
+      isEditMode &&
+      initialValues &&
+      title.trim() === initialValues.title &&
+      location.trim() === initialValues.location &&
+      category === initialValues.category &&
+      description.trim() === (initialValues.description ?? '').trim()
+    ) {
+      setSubmitError(strings.tickets.noChanges);
       return;
     }
-    // Latch against rapid double-taps creating duplicate tickets.
     submittingRef.current = true;
     setSubmitError(null);
     const succeeded = await onSubmit({
@@ -145,8 +137,6 @@ export function ReportIssueModal({
   return (
     <AppModal visible={visible} onClose={onClose} maxWidth={520}>
       <View ref={sheetRef} style={styles.sheet} testID="report-modal">
-        {/* Plain view, not a ScrollView: a scrolling ancestor would clip
-            AppSelect's absolutely-anchored option list. */}
         <View style={styles.sheetContent}>
           <Text style={styles.title}>
             {isEditMode
@@ -182,23 +172,36 @@ export function ReportIssueModal({
             placeholder: strings.tickets.descriptionPlaceholder,
             testID: 'report-description',
             value: description,
-            onChangeText: setDescription,
+            error: errors.description,
+            errorTestID: 'report-error-description',
+            onChangeText: (text) => {
+              setDescription(text);
+              setErrors((current) => ({ ...current, description: undefined }));
+            },
             multiline: true,
           })}
-          <Text style={styles.label}>{strings.tickets.categoryLabel}</Text>
-          <AppSelect
-            triggerTestID="report-category"
-            accessibilityLabel={strings.tickets.categoryLabel}
-            boundsRef={sheetRef}
-            value={category}
-            options={TICKET_CATEGORIES.map((option) => ({
-              id: option.id,
-              label: option.label,
-            }))}
-            onSelect={(id) => {
-              setCategory(id as TicketCategoryId);
-            }}
-          />
+          <View style={styles.fieldBlock}>
+            <Text style={styles.label}>{strings.tickets.categoryLabel}</Text>
+            <AppSelect
+              triggerTestID="report-category"
+              accessibilityLabel={strings.tickets.categoryLabel}
+              boundsRef={sheetRef}
+              value={category}
+              options={TICKET_CATEGORIES.filter((c) => c.id !== ALL_CATEGORY_ID).map((option) => ({
+                id: option.id,
+                label: option.label,
+              }))}
+              onSelect={(id) => {
+                setCategory(id as TicketCategoryId);
+                setErrors((current) => ({ ...current, category: undefined }));
+              }}
+            />
+            {errors.category ? (
+              <Text style={styles.errorText} testID="report-error-category">
+                {errors.category}
+              </Text>
+            ) : null}
+          </View>
         </View>
         {submitError ? (
           <Text style={styles.errorText} testID="report-error-submit">
@@ -221,16 +224,11 @@ export function ReportIssueModal({
             accessibilityLabel={
               isEditMode ? strings.tickets.saveChanges : strings.tickets.submit
             }
-            disabled={!isFormValid}
-            accessibilityState={{ disabled: !isFormValid }}
+            accessibilityState={{ disabled: false }}
             onPress={() => {
               void submit();
             }}
-            style={[
-              styles.button,
-              styles.primaryButton,
-              isFormValid ? null : styles.primaryButtonDisabled,
-            ]}
+            style={[styles.button, styles.primaryButton]}
           >
             <Text style={[styles.buttonLabel, styles.primaryLabel]}>
               {isEditMode
