@@ -2,6 +2,7 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
 import { getCanteenFirestore } from '../config/firebase';
 import { getRazorpayKeySecret } from '../config/env';
+import { getCanteenFirestore } from '../config/firebase';
 import { getCart } from '../models/cartModel';
 import { getMenuItem } from '../models/menuModel';
 import { normalizeIndianPhone } from '../utils/phone';
@@ -21,6 +22,8 @@ import type {
   OrderResponse,
   OrdersListResponse,
 } from '../types/order';
+import type { UserDocument } from '../types/user';
+import { sendOrderPlacedNotification } from './notificationService';
 
 export class OrderValidationError extends Error {
   constructor(message: string) {
@@ -213,6 +216,18 @@ export async function confirmPaymentAndCreateOrder(
   };
 
   await createOrder(order);
+
+  getCanteenFirestore()
+    .collection('users')
+    .doc(uid)
+    .get()
+    .then((userDoc) => {
+      if (userDoc.exists) {
+        const user = userDoc.data() as UserDocument;
+        return sendOrderPlacedNotification(order, user);
+      }
+    })
+    .catch(() => {});
 
   return { order };
 }
