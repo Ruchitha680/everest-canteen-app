@@ -9,9 +9,11 @@ import {
   editOwnTicket,
   getTicketDetails,
   listTicketsForViewer,
+  purgeResolvedTickets,
   reportTicket,
   resolveTicketAsChef,
 } from '../services/ticketService';
+import { getUserDisplayName } from '../models/ticketModel';
 import { hasChefAuthority } from '../utils/httpGuards';
 import { created, failure, ok } from '../utils/responses';
 
@@ -145,4 +147,35 @@ export function ticketsResolveController(
         next(err);
       }
     });
+}
+
+export function ticketsCleanupController(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  purgeResolvedTickets()
+    .then((deleted) => ok(res, { deleted }))
+    .catch(next);
+}
+
+export async function resolveNamesController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const uids = Array.isArray(body.uids) ? body.uids : [];
+    const validUids = uids.filter((u): u is string => typeof u === 'string' && u.length > 0);
+    const names: Record<string, string> = {};
+    await Promise.all(
+      validUids.map(async (uid) => {
+        names[uid] = await getUserDisplayName(uid);
+      }),
+    );
+    ok(res, { names });
+  } catch (error) {
+    next(error);
+  }
 }
