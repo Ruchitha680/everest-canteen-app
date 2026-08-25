@@ -50,7 +50,7 @@ try {
       email,
       password,
       emailVerified: true,
-      displayName: 'Kitchen Chef',
+      displayName: 'Ramesh',
     });
     console.log(`Created chef auth user ${user.uid} (${email}).`);
   } else {
