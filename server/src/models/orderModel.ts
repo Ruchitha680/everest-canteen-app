@@ -1,4 +1,5 @@
 import { getCanteenFirestore } from '../config/firebase';
+import type { DocumentReference } from 'firebase-admin/firestore';
 
 import type { OrderDocument } from '../types/order';
 
@@ -126,4 +127,20 @@ export async function transitionOrderToDone(
     tx.update(ref, { status: 'Done' });
     return 'updated';
   });
+}
+
+/**
+ * Returns document references for Done orders, limited to the given batch
+ * size. Used by the cleanup service to delete completed orders in batches.
+ */
+export async function listDoneOrdersForDeletion(
+  limit: number,
+): Promise<DocumentReference[]> {
+  const db = getCanteenFirestore();
+  const snapshot = await db
+    .collection('orders')
+    .where('status', '==', 'Done')
+    .limit(limit)
+    .get();
+  return snapshot.docs.map((entry) => entry.ref);
 }
