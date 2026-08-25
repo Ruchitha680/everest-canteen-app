@@ -62,6 +62,7 @@
       "confirmPasswordRequired": "Confirm Password is required",
       "passwordsDoNotMatch": "Passwords do not match",
       "weakPassword": "Password is too weak. Please choose a stronger password.",
+      "emailAlreadyRegistered": "This email is already registered. You already have an account — try signing in instead.",
       "sessionExpired": "Your session has expired. Please click the email link again to continue.",
       "genericError": "Something went wrong. Please try again.",
       "profileSaveFailed": "Your account is ready, but we could not save your profile. Please retry saving.",
