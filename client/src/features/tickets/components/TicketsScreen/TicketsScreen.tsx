@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 
@@ -11,9 +12,15 @@ import {
 import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import { useCart } from '../../../cart/context/CartContext';
-import { TICKET_CATEGORIES, type TicketCategoryId } from '../../types';
+import {
+  ALL_CATEGORY_ID,
+  TICKET_CATEGORIES,
+  type TicketCategoryId,
+} from '../../types';
 import { useTicketsData } from '../../context/TicketsDataContext';
 import { ticketsForCategory } from '../../services/ticketService';
+import { useTicketSearch } from '../../hooks/useTicketSearch';
+import { SearchInput } from '../../../menu/components/SearchInput/SearchInput';
 import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
 import { TicketCategoryTabs } from '../TicketCategoryTabs/TicketCategoryTabs';
 import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
@@ -36,11 +43,11 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const { tickets, reportTicket, updateTicket, resolveTicket } =
     useTicketsData();
   const { uid: sessionUid } = useSession();
+  const sessionUidOpt = sessionUid ?? undefined;
   const cart = useCart();
   const isChef = role === 'chef';
 
-  const [selectedCategoryId, setSelectedCategoryId] =
-    useState<TicketCategoryId>('electrician');
+  const [selectedCategoryId, setSelectedCategoryId] = useState(ALL_CATEGORY_ID);
   const [isFormModalVisible, setIsFormModalVisible] = useState(false);
   /** Present while editing an own ticket; null means raise-report mode. */
   const [editingTicket, setEditingTicket] = useState<string | null>(null);
@@ -49,15 +56,43 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     null,
   );
   const [actionError, setActionError] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resolveInFlightRef = useRef(false);
 
-  const visibleTickets = useMemo(
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  function showToast(message: string): void {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToastMessage(message);
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMessage(null);
+    }, 3000);
+  }
+
+  const categoryTickets = useMemo(
     () => ticketsForCategory(tickets, selectedCategoryId),
     [tickets, selectedCategoryId],
   );
+  const { query, setQuery, results: visibleTickets } =
+    useTicketSearch(categoryTickets);
   const selectedCategory = TICKET_CATEGORIES.find(
     (category) => category.id === selectedCategoryId,
   );
+
+  // Reset search when switching category tabs.
+  useEffect(() => {
+    setQuery('');
+  }, [selectedCategoryId, setQuery]);
 
   // Stable prefill so reopening the sheet doesn't reset the form mid-edit.
   const editInitialValues = useMemo(() => {
@@ -70,6 +105,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           title: ticket.title,
           location: ticket.location,
           category: ticket.category,
+          description: ticket.description ?? '',
         }
       : undefined;
   }, [editingTicket, tickets]);
@@ -99,17 +135,23 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     category: TicketCategoryId;
     description?: string;
   }): Promise<boolean> {
-    // Edits carry only the mutable fields; description is immutable.
+    const isEdit = editingTicket !== null;
     const succeeded = editingTicket
       ? await updateTicket(editingTicket, {
           title: draft.title,
           location: draft.location,
           category: draft.category,
+          description: draft.description ?? '',
         })
       : await reportTicket(draft);
     if (succeeded) {
       setEditingTicket(null);
       setIsFormModalVisible(false);
+      showToast(
+        isEdit
+          ? strings.tickets.updateSuccess
+          : strings.tickets.reportSuccess,
+      );
     }
     return succeeded;
   }
@@ -143,9 +185,16 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         <TicketCategoryTabs
           categories={TICKET_CATEGORIES}
           selectedId={selectedCategoryId}
-          onSelect={(id) => setSelectedCategoryId(id as TicketCategoryId)}
+          onSelect={setSelectedCategoryId}
           isCompact={isCompact}
         />
+        <View style={styles.searchBar}>
+          <SearchInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={strings.tickets.searchPlaceholder}
+          />
+        </View>
         <View style={styles.sectionHeading} testID="category-heading">
           <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
           <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
@@ -157,9 +206,9 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         ) : null}
         {visibleTickets.length === 0 ? (
           <CenteredState
-            emoji={selectedCategory?.emoji ?? strings.menu.emptyCategoryEmoji}
-            message={strings.tickets.emptyMessage}
-            testID="empty-category-state"
+            emoji={query.length > 0 ? '🔍' : (selectedCategory?.emoji ?? strings.menu.emptyCategoryEmoji)}
+            message={query.length > 0 ? strings.tickets.searchNoResults : strings.tickets.emptyMessage}
+            testID={query.length > 0 ? 'search-empty-state' : 'empty-category-state'}
           />
         ) : (
           <View style={styles.cardList}>
@@ -168,6 +217,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
                 key={ticket.id}
                 ticket={ticket}
                 role={role}
+                sessionUid={sessionUidOpt}
                 onResolve={
                   isChef && ticket.status === 'Open'
                     ? setResolvingTicketId
@@ -216,6 +266,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         visible={detailsTicketId !== null}
         ticketId={detailsTicketId}
         isChef={isChef}
+        sessionUid={sessionUidOpt}
         onClose={() => {
           setDetailsTicketId(null);
         }}
@@ -230,7 +281,14 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         }}
         title={strings.tickets.resolveConfirmTitle}
         body={strings.tickets.resolveConfirmBody}
+        variant="resolve"
       />
+      {toastMessage ? (
+        <View style={styles.toast} testID="tickets-toast" accessibilityRole="alert">
+          <Feather name="check-circle" size={18} color={theme.colors.green} />
+          <Text style={styles.toastText}>{toastMessage}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
