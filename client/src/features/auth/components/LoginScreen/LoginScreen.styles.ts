@@ -120,6 +120,21 @@ export const createStyles = (
       fontSize: typography.size.md,
       color: colors.accent,
     },
+    sessionNotice: {
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginBottom: spacing.md,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.field,
+      backgroundColor: colors.badgeTint,
+    },
+    sessionNoticeText: {
+      fontFamily: fonts.regular,
+      fontSize: typography.size.sm,
+      color: colors.accent,
+      textAlign: 'center',
+    },
     toast: {
       flexDirection: 'row',
       alignItems: 'center',

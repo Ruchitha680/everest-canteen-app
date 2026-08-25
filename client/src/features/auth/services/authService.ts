@@ -1,4 +1,7 @@
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import {
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+} from 'firebase/auth';
 
 import { apiBaseUrl } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
@@ -109,13 +112,16 @@ export async function signIn(
     if (!matchesChefCredentials(trimmedEmail, password)) {
       return { ok: false, error: 'invalidCredentials' };
     }
+    // Spec 010: mark successful chef sessions as persisted so callers can
+    // rely on built-in storage restoring them; failures stay an error per
+    // the strict chef login contract.
     try {
       await signInWithEmailAndPassword(
         getFirebaseAuth(),
         normalizedEmail,
         password.trim(),
       );
-      return { ok: true, role: 'chef' as Role };
+      return { ok: true, role: 'chef' as Role, sessionPersisted: true };
     } catch {
       return { ok: false, error: 'invalidCredentials' };
     }
@@ -137,7 +143,7 @@ export async function signIn(
         normalizedEmail,
         password.trim(),
       );
-      return { ok: true, role: 'user' as Role };
+      return { ok: true, role: 'user' as Role, sessionPersisted: true };
     } catch (error) {
       return { ok: false, error: mapFirebaseAuthError(error) };
     }
@@ -145,3 +151,4 @@ export async function signIn(
 
   return { ok: false, error: 'organizationOnly' };
 }
+

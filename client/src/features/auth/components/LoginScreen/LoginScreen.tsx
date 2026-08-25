@@ -41,9 +41,11 @@ const ERROR_FIELD: Record<
 
 interface LoginScreenProps {
   onSignIn?: (role: Role) => void;
+  /** True right after an involuntary session revocation (spec 010, Q2). */
+  sessionExpired?: boolean;
 }
 
-export function LoginScreen({ onSignIn }: LoginScreenProps) {
+export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const isCompact = width <= dimensions.mobileMaxWidth;
@@ -135,7 +137,12 @@ export function LoginScreen({ onSignIn }: LoginScreenProps) {
       .then((result) => {
         if (result.ok) {
           setFieldErrors({});
-          onSignIn?.(result.role);
+          // Spec 010: Firebase-backed sessions get their role reactively via
+          // SessionContext; the callback exists for the simulated-chef
+          // fallback where no platform event will fire.
+          if (!result.sessionPersisted) {
+            onSignIn?.(result.role);
+          }
           router.replace({ pathname: '/menu', params: { role: result.role } });
           return;
         }
@@ -175,6 +182,16 @@ export function LoginScreen({ onSignIn }: LoginScreenProps) {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.form} testID="login-form">
+            {sessionExpired ? (
+              <View
+                style={styles.sessionNotice}
+                testID="session-expired-notice"
+              >
+                <Text style={styles.sessionNoticeText}>
+                  {strings.auth.sessionExpiredNotice}
+                </Text>
+              </View>
+            ) : null}
             <Text style={styles.welcomeTitle}>{strings.auth.welcomeTitle}</Text>
             <Text style={styles.welcomeSubtitle}>
               {strings.auth.welcomeSubtitle}

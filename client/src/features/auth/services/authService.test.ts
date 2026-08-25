@@ -158,7 +158,11 @@ describe('signIn', () => {
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
-    await expect(pending).resolves.toEqual({ ok: true, role: 'chef' });
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      role: 'chef',
+      sessionPersisted: true,
+    });
     expect(mockFirebaseSignIn).toHaveBeenCalledWith(
       {},
       CHEF_EMAIL.toLowerCase(),
@@ -186,7 +190,11 @@ describe('signIn', () => {
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
-    await expect(pending).resolves.toEqual({ ok: true, role: 'user' });
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      role: 'user',
+      sessionPersisted: true,
+    });
     expect(mockUserDirectoryCalledWith()).toBe('chaitanya@everest.engineering');
     expect(mockFirebaseSignIn).toHaveBeenCalledWith(
       {},
@@ -359,7 +367,11 @@ describe('signIn', () => {
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
-    await expect(pending).resolves.toEqual({ ok: true, role: 'chef' });
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      role: 'chef',
+      sessionPersisted: true,
+    });
     expect(mockFirebaseSignIn).toHaveBeenCalledWith(
       {},
       CHEF_EMAIL.toLowerCase(),
@@ -378,3 +390,58 @@ describe('signIn', () => {
     });
   });
 });
+
+describe('signIn chef persistence (spec 010 R3)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('signs the chef into Firebase first when the account exists', async () => {
+    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'chef-uid-1' } });
+
+    const pending = signIn(CHEF_EMAIL, CHEF_PASSWORD);
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      role: 'chef',
+      sessionPersisted: true,
+    });
+    expect(mockFirebaseSignIn).toHaveBeenCalledWith(
+      {},
+      CHEF_EMAIL,
+      CHEF_PASSWORD,
+    );
+  });
+
+  it('rejects unknown Firebase chef accounts instead of simulating', async () => {
+    mockFirebaseSignIn.mockRejectedValueOnce(
+      authError('auth/invalid-credential'),
+    );
+
+    const pending = signIn(CHEF_EMAIL, CHEF_PASSWORD);
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: false,
+      error: 'invalidCredentials',
+    });
+  });
+
+  it('reports persisted sessions for users', async () => {
+    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'uid-x' } });
+
+    const pending = signIn('chaitanya@everest.engineering', 'test@123');
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toMatchObject({
+      ok: true,
+      sessionPersisted: true,
+    });
+  });
+});
+
