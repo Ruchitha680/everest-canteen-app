@@ -36,6 +36,8 @@ import {
   putCanteenStatusHandler,
 } from '../controllers/canteenStatusController';
 import {
+  resolveNamesController,
+  ticketsCleanupController,
   ticketsCreateController,
   ticketsGetController,
   ticketsListController,
@@ -96,6 +98,8 @@ export function createRouter(): Router {
     requireAuth,
     ticketsResolveController,
   );
+  router.post('/api/v1/tickets/cleanup', ticketsCleanupController);
+  router.post('/api/v1/users/resolve-names', requireAuth, resolveNamesController);
 
   return router;
 }
