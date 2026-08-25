@@ -202,6 +202,7 @@ describe('ticketService', () => {
         title: 'New title',
         location: 'New location',
         category: 'plumber',
+        description: '',
       });
       expect(result.ticket.title).toBe('New title');
       expect(result.ticket.category).toBe('plumber');
