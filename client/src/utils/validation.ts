@@ -1,8 +1,8 @@
-import type { ValidationMessageKey } from '../types';
+import type { EmailFormatErrorKey } from '../types';
 
 export interface EmailValidationResult {
   valid: boolean;
-  errorKey?: ValidationMessageKey;
+  errorKey?: EmailFormatErrorKey;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
