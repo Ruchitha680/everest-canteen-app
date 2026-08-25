@@ -195,7 +195,13 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
         <View style={styles.headerInner}>
           <View style={styles.headerGroup} testID="profile-header-group">
             <Pressable
-              onPress={() => router.back()}
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace(`/menu?role=${role}`);
+                }
+              }}
               hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel={strings.profile.backAccessibilityLabel}

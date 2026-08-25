@@ -5,8 +5,9 @@ import renderer from 'react-test-renderer';
 const mockBack = jest.fn();
 
 const mockReplace = jest.fn();
+const mockCanGoBack = jest.fn().mockReturnValue(true);
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: mockBack, replace: mockReplace }),
+  useRouter: () => ({ back: mockBack, replace: mockReplace, canGoBack: mockCanGoBack }),
 }));
 
 const mockClearSession = jest.fn();
