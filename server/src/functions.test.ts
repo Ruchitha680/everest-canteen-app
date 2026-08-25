@@ -2,16 +2,16 @@ jest.mock('firebase-functions/v2/https', () => ({
   onRequest: jest.fn(() => 'api-stub'),
 }));
 jest.mock('firebase-functions/v2/scheduler', () => {
-  let capturedConfig: unknown;
-  let capturedHandler: unknown;
+  const configs: unknown[] = [];
+  const handlers: unknown[] = [];
   return {
     onSchedule: jest.fn((config: unknown, handler: unknown) => {
-      capturedConfig = config;
-      capturedHandler = handler;
+      configs.push(config);
+      handlers.push(handler);
       return { config, handler };
     }),
-    getCapturedConfig: () => capturedConfig,
-    getCapturedHandler: () => capturedHandler,
+    getCapturedConfigs: () => configs,
+    getCapturedHandlers: () => handlers,
   };
 });
 jest.mock('firebase-functions/params', () => ({
@@ -20,9 +20,12 @@ jest.mock('firebase-functions/params', () => ({
 jest.mock('./services/cleanupService', () => ({
   cleanupDoneOrders: jest.fn().mockResolvedValue({ deleted: 0 }),
 }));
+jest.mock('./services/ticketService', () => ({
+  purgeResolvedTickets: jest.fn().mockResolvedValue(0),
+}));
 
 import { cleanupDoneOrders } from './services/cleanupService';
-import { scheduledCleanup } from './functions';
+import { scheduledCleanup, cleanupResolvedTickets } from './functions';
 
 // Access the captured config/handler from the mock factory
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -37,8 +40,10 @@ describe('functions exports', () => {
   it('exports scheduledCleanup configured with 10:00 PM IST cron', () => {
     expect(scheduledCleanup).toBeDefined();
 
-    const config = schedulerMock.getCapturedConfig();
-    expect(config).toMatchObject({
+    const configs = schedulerMock.getCapturedConfigs() as Array<
+      Record<string, unknown>
+    >;
+    expect(configs[0]).toMatchObject({
       schedule: '30 16 * * *',
       timeZone: 'Asia/Kolkata',
     });
@@ -48,8 +53,10 @@ describe('functions exports', () => {
     mockCleanup.mockResolvedValueOnce({ deleted: 5 });
     const consoleSpy = jest.spyOn(console, 'log').mockImplementation();
 
-    const handler = schedulerMock.getCapturedHandler() as () => Promise<void>;
-    await handler();
+    const handlers = schedulerMock.getCapturedHandlers() as Array<
+      () => Promise<void>
+    >;
+    await handlers[0]();
 
     expect(mockCleanup).toHaveBeenCalledTimes(1);
     expect(consoleSpy).toHaveBeenCalledWith(
@@ -62,8 +69,10 @@ describe('functions exports', () => {
     mockCleanup.mockRejectedValueOnce(new Error('Firestore unavailable'));
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
 
-    const handler = schedulerMock.getCapturedHandler() as () => Promise<void>;
-    await expect(handler()).resolves.not.toThrow();
+    const handlers = schedulerMock.getCapturedHandlers() as Array<
+      () => Promise<void>
+    >;
+    await expect(handlers[0]()).resolves.not.toThrow();
     expect(consoleSpy).toHaveBeenCalledWith(
       expect.stringContaining('Cleanup failed'),
       expect.any(Error),

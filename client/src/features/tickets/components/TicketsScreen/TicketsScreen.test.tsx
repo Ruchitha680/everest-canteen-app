@@ -62,7 +62,7 @@ jest.mock('../../services/ticketsRealtime', () => ({
   subscribeToTicketUpdates: jest.fn(),
 }));
 jest.mock('../../../auth/context/SessionContext', () => ({
-  useSession: () => ({
+  useSession: jest.fn().mockReturnValue({
     user: null,
     uid: null,
     role: null,
