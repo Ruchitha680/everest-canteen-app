@@ -1,9 +1,13 @@
-import type { Ticket, TicketDraft } from '../types';
+import { ALL_CATEGORY_ID, type Ticket, type TicketDraft } from '../types';
+import { resolveNamesBatch } from './userNameResolver';
 
 export function ticketsForCategory(
   tickets: Ticket[],
-  categoryId: Ticket['category'],
+  categoryId: string,
 ): Ticket[] {
+  if (categoryId === ALL_CATEGORY_ID) {
+    return tickets;
+  }
   return tickets.filter((ticket) => ticket.category === categoryId);
 }
 
@@ -68,4 +72,40 @@ export function applyTicketUpdate(
   const next = [...tickets];
   next[index] = updated;
   return next;
+}
+
+const UNKNOWN_MEMBER = 'Unknown member';
+
+/**
+ * Replaces every "Unknown member" display name with the real name fetched
+ * from the server.  The lookup is cached so repeated calls for the same uid
+ * are instant.  Only touched tickets are re-rendered; the rest keep their
+ * object identity so React skips them.
+ */
+export async function resolveUnknownNames(
+  tickets: Ticket[],
+): Promise<Ticket[]> {
+  const needs = new Set<string>();
+  for (const t of tickets) {
+    if (t.raisedByName === UNKNOWN_MEMBER && t.raisedByUid) {
+      needs.add(t.raisedByUid);
+    }
+  }
+  if (needs.size === 0) {
+    return tickets;
+  }
+  const names = await resolveNamesBatch([...needs]);
+  let changed = false;
+  const next = tickets.map((t) => {
+    if (t.raisedByName !== UNKNOWN_MEMBER) {
+      return t;
+    }
+    const resolved = names.get(t.raisedByUid);
+    if (!resolved || resolved === UNKNOWN_MEMBER) {
+      return t;
+    }
+    changed = true;
+    return { ...t, raisedByName: resolved };
+  });
+  return changed ? next : tickets;
 }
