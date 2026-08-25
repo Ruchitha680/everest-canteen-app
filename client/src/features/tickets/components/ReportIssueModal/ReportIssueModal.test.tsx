@@ -34,7 +34,12 @@ async function renderModal(
     onClose: jest.Mock;
     onSubmit: jest.Mock;
     mode: 'report' | 'edit';
-    initialValues: { title: string; location: string; category: string; description?: string };
+    initialValues: {
+      title: string;
+      location: string;
+      category: string;
+      description?: string;
+    };
   }> = {},
 ) {
   const onClose = props.onClose ?? jest.fn();
@@ -50,7 +55,12 @@ async function renderModal(
           mode={props.mode}
           initialValues={
             props.initialValues as
-              | { title: string; location: string; category: 'electrician'; description?: string }
+              | {
+                  title: string;
+                  location: string;
+                  category: 'electrician';
+                  description?: string;
+                }
               | undefined
           }
         />,

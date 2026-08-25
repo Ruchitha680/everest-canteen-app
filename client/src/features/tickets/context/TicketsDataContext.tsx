@@ -17,7 +17,10 @@ import {
   updateTicketRequest,
 } from '../services/ticketApi';
 import { subscribeToTicketUpdates } from '../services/ticketsRealtime';
-import { applyTicketUpdate, resolveUnknownNames } from '../services/ticketService';
+import {
+  applyTicketUpdate,
+  resolveUnknownNames,
+} from '../services/ticketService';
 import type { Ticket, TicketDraft, TicketEditDraft } from '../types';
 
 interface TicketsDataContextValue {

@@ -83,8 +83,11 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     () => ticketsForCategory(tickets, selectedCategoryId),
     [tickets, selectedCategoryId],
   );
-  const { query, setQuery, results: visibleTickets } =
-    useTicketSearch(categoryTickets);
+  const {
+    query,
+    setQuery,
+    results: visibleTickets,
+  } = useTicketSearch(categoryTickets);
   const selectedCategory = TICKET_CATEGORIES.find(
     (category) => category.id === selectedCategoryId,
   );
@@ -148,9 +151,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
       setEditingTicket(null);
       setIsFormModalVisible(false);
       showToast(
-        isEdit
-          ? strings.tickets.updateSuccess
-          : strings.tickets.reportSuccess,
+        isEdit ? strings.tickets.updateSuccess : strings.tickets.reportSuccess,
       );
     }
     return succeeded;
@@ -206,9 +207,19 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         ) : null}
         {visibleTickets.length === 0 ? (
           <CenteredState
-            emoji={query.length > 0 ? '🔍' : (selectedCategory?.emoji ?? strings.menu.emptyCategoryEmoji)}
-            message={query.length > 0 ? strings.tickets.searchNoResults : strings.tickets.emptyMessage}
-            testID={query.length > 0 ? 'search-empty-state' : 'empty-category-state'}
+            emoji={
+              query.length > 0
+                ? '🔍'
+                : (selectedCategory?.emoji ?? strings.menu.emptyCategoryEmoji)
+            }
+            message={
+              query.length > 0
+                ? strings.tickets.searchNoResults
+                : strings.tickets.emptyMessage
+            }
+            testID={
+              query.length > 0 ? 'search-empty-state' : 'empty-category-state'
+            }
           />
         ) : (
           <View style={styles.cardList}>
@@ -284,7 +295,11 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         variant="resolve"
       />
       {toastMessage ? (
-        <View style={styles.toast} testID="tickets-toast" accessibilityRole="alert">
+        <View
+          style={styles.toast}
+          testID="tickets-toast"
+          accessibilityRole="alert"
+        >
           <Feather name="check-circle" size={18} color={theme.colors.green} />
           <Text style={styles.toastText}>{toastMessage}</Text>
         </View>

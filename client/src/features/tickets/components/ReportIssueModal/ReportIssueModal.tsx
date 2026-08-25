@@ -65,7 +65,12 @@ export function ReportIssueModal({
     if (submittingRef.current) {
       return;
     }
-    const nextErrors = validateReportIssue({ title, location, description, category });
+    const nextErrors = validateReportIssue({
+      title,
+      location,
+      description,
+      category,
+    });
     if (Object.values(nextErrors).some(Boolean)) {
       setErrors(nextErrors);
       return;
@@ -187,7 +192,9 @@ export function ReportIssueModal({
               accessibilityLabel={strings.tickets.categoryLabel}
               boundsRef={sheetRef}
               value={category}
-              options={TICKET_CATEGORIES.filter((c) => c.id !== ALL_CATEGORY_ID).map((option) => ({
+              options={TICKET_CATEGORIES.filter(
+                (c) => c.id !== ALL_CATEGORY_ID,
+              ).map((option) => ({
                 id: option.id,
                 label: option.label,
               }))}

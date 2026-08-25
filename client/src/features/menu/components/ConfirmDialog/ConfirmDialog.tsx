@@ -31,7 +31,9 @@ export function ConfirmDialog({
   const iconName = isResolve ? 'check-circle' : 'trash-2';
   const iconColor = isResolve ? theme.colors.accent : theme.colors.delete;
   const iconBg = isResolve ? theme.colors.accentSoft : theme.colors.lightDelete;
-  const buttonLabel = confirmLabel ?? (isResolve ? strings.menu.confirm : strings.menu.deleteItem);
+  const buttonLabel =
+    confirmLabel ??
+    (isResolve ? strings.menu.confirm : strings.menu.deleteItem);
 
   return (
     <AppModal visible={visible} onClose={onCancel}>
@@ -59,7 +61,10 @@ export function ConfirmDialog({
             testID="confirm-delete-accept"
             accessibilityRole="button"
             accessibilityLabel={buttonLabel}
-            style={[styles.button, isResolve ? styles.resolveButton : styles.deleteButton]}
+            style={[
+              styles.button,
+              isResolve ? styles.resolveButton : styles.deleteButton,
+            ]}
             onPress={onConfirm}
           >
             <Text style={isResolve ? styles.resolveLabel : styles.deleteLabel}>

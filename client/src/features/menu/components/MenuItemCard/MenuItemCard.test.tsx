@@ -51,7 +51,9 @@ describe('MenuItemCard', () => {
       />,
     );
     expect(chefTree.root.findByProps({ testID: `edit-${availableItem.id}` }));
-    expect(chefTree.root.findByProps({ testID: 'lucide-icon-SquarePen' })).toBeDefined();
+    expect(
+      chefTree.root.findByProps({ testID: 'lucide-icon-SquarePen' }),
+    ).toBeDefined();
     expect(chefTree.root.findByProps({ testID: `hide-${availableItem.id}` }));
     expect(chefTree.root.findByProps({ testID: `delete-${availableItem.id}` }));
 

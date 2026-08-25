@@ -74,10 +74,7 @@ export function TicketCard({
               onEdit?.(ticket.id);
             }}
           >
-            <SquarePen
-              size={18}
-              color={theme.colors.textSecondary}
-            />
+            <SquarePen size={18} color={theme.colors.textSecondary} />
           </Pressable>
         ) : null}
         <Pressable

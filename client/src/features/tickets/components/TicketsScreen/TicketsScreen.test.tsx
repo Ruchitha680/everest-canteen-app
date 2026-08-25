@@ -400,7 +400,9 @@ describe('TicketsScreen', () => {
         findOne(tree, 'report-title').props.onChangeText('Rewired fan');
       });
       await act(async () => {
-        findOne(tree, 'report-description').props.onChangeText('Wobbling fixed');
+        findOne(tree, 'report-description').props.onChangeText(
+          'Wobbling fixed',
+        );
       });
       await pressSelectTrigger(tree, 'report-category');
       await act(async () => {
@@ -695,8 +697,16 @@ describe('TicketsScreen', () => {
       makeSession('chef-1', 'chef');
       const chefTickets = [
         makeTicket({ id: 'TKT-100001', category: 'electrician' }),
-        makeTicket({ id: 'TKT-100002', title: 'Fan replacement', category: 'electrician' }),
-        makeTicket({ id: 'TKT-100003', title: 'Sink leak', category: 'plumber' }),
+        makeTicket({
+          id: 'TKT-100002',
+          title: 'Fan replacement',
+          category: 'electrician',
+        }),
+        makeTicket({
+          id: 'TKT-100003',
+          title: 'Sink leak',
+          category: 'plumber',
+        }),
       ];
       mockFetchTickets.mockResolvedValue(chefTickets);
       const tree = await renderScreen('chef');

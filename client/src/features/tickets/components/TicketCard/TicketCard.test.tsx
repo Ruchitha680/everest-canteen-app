@@ -218,11 +218,7 @@ describe('TicketCard', () => {
     await act(async () => {
       tree = renderer.create(
         <ThemeProvider>
-          <TicketCard
-            ticket={makeTicket()}
-            role="user"
-            sessionUid="user-1"
-          />
+          <TicketCard ticket={makeTicket()} role="user" sessionUid="user-1" />
         </ThemeProvider>,
       );
     });
