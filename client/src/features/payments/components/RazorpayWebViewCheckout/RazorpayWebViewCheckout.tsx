@@ -1,0 +1,154 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { Modal, StyleSheet, View } from 'react-native';
+import { WebView } from 'react-native-webview';
+import type { WebViewMessageEvent } from 'react-native-webview';
+
+import { palette } from '../../../../theme/colors';
+import type { CheckoutResult, CheckoutSession } from '../../types';
+
+interface Props {
+  session: CheckoutSession;
+  onResult: (result: CheckoutResult) => void;
+}
+
+function buildCheckoutHtml(session: CheckoutSession): string {
+  const escaped = JSON.stringify({
+    key: session.keyId,
+    order_id: session.razorpayOrderId,
+    amount: session.amountPaise,
+    currency: session.currency,
+    name: 'E-Canteen',
+    theme: { color: palette.brandYellow },
+  });
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<style>
+  body { margin: 0; background: #fff; display: flex; justify-content: center; align-items: center; height: 100vh; font-family: -apple-system, sans-serif; }
+  .loading { color: #666; font-size: 16px; }
+</style>
+</head>
+<body>
+<div class="loading">Loading payment...</div>
+<script>
+(function() {
+  var options = ${escaped};
+  options.handler = function(response) {
+    window.ReactNativeWebView.postMessage(JSON.stringify({
+      kind: 'success',
+      razorpay_order_id: response.razorpay_order_id,
+      razorpay_payment_id: response.razorpay_payment_id,
+      razorpay_signature: response.razorpay_signature
+    }));
+  };
+  options.modal = options.modal || {};
+  options.modal.ondismiss = function() {
+    window.ReactNativeWebView.postMessage(JSON.stringify({ kind: 'cancelled' }));
+  };
+  var rzp = new Razorpay(options);
+  rzp.on('payment.failed', function(response) {
+    window.ReactNativeWebView.postMessage(JSON.stringify({
+      kind: 'failed',
+      message: response.error ? response.error.description : 'Payment failed'
+    }));
+  });
+  rzp.open();
+})();
+</script>
+</body>
+</html>`;
+}
+
+export function RazorpayWebViewCheckout({ session, onResult }: Props) {
+  const resolvedRef = useRef(false);
+
+  const handleMessage = useCallback(
+    (event: WebViewMessageEvent) => {
+      if (resolvedRef.current) {
+        return;
+      }
+      try {
+        const data = JSON.parse(event.nativeEvent.data) as {
+          kind: string;
+          razorpay_order_id?: string;
+          razorpay_payment_id?: string;
+          razorpay_signature?: string;
+          message?: string;
+        };
+        resolvedRef.current = true;
+        if (data.kind === 'success') {
+          onResult({
+            kind: 'success',
+            confirmation: {
+              razorpayOrderId: data.razorpay_order_id ?? '',
+              razorpayPaymentId: data.razorpay_payment_id ?? '',
+              razorpaySignature: data.razorpay_signature ?? '',
+            },
+          });
+        } else if (data.kind === 'cancelled') {
+          onResult({ kind: 'cancelled' });
+        } else {
+          onResult({ kind: 'failed', message: data.message });
+        }
+      } catch {
+        if (!resolvedRef.current) {
+          resolvedRef.current = true;
+          onResult({ kind: 'failed', message: 'Unexpected payment response' });
+        }
+      }
+    },
+    [onResult],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (!resolvedRef.current) {
+        resolvedRef.current = true;
+        onResult({ kind: 'cancelled' });
+      }
+    };
+  }, [onResult]);
+
+  const html = buildCheckoutHtml(session);
+
+  return (
+    <Modal
+      visible
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={() => {
+        if (!resolvedRef.current) {
+          resolvedRef.current = true;
+          onResult({ kind: 'cancelled' });
+        }
+      }}
+    >
+      <View style={styles.container}>
+        <WebView
+          source={{ html }}
+          onMessage={handleMessage}
+          style={styles.webview}
+          javaScriptEnabled
+          domStorageEnabled
+          startInLoadingState
+          mixedContentMode="always"
+          originWhitelist={['*']}
+        />
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  webview: {
+    flex: 1,
+  },
+});
