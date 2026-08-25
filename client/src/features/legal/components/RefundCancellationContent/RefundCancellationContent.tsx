@@ -1,21 +1,13 @@
 import { useMemo } from 'react';
-import { View } from 'react-native';
 
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from '../LegalPage/LegalPage.styles';
+import { Bullets } from '../Bullets/Bullets';
 
 export function RefundCancellationContent() {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-
-  const bullets = (items: string[]) =>
-    items.map((item, i) => (
-      <View key={i} style={styles.bulletRow}>
-        <AppText style={styles.bullet}>{'\u2022'}</AppText>
-        <AppText style={styles.bulletText}>{item}</AppText>
-      </View>
-    ));
 
   return (
     <>
@@ -49,7 +41,7 @@ export function RefundCancellationContent() {
         For questions concerning refunds or payment-related concerns, users can
         contact:
       </AppText>
-      {bullets(['Email: rameshsankhua7@gmail.com'])}
+      <Bullets items={['Email: rameshsankhua7@gmail.com']} />
       <AppText style={styles.body}>
         Users may also refer to the Contact & Support section for additional
         assistance.
