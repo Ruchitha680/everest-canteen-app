@@ -1,0 +1,91 @@
+import { StyleSheet } from 'react-native';
+
+import type { Theme } from '../../../../theme/theme';
+import { dimensions } from '../../../../theme/dimensions';
+
+export function createStyles(theme: Theme) {
+  const { colors, fonts, spacing, typography } = theme;
+
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.surface,
+    },
+    container: {
+      flexGrow: 1,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.s,
+      backgroundColor: colors.card,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      paddingVertical: spacing.m,
+      paddingHorizontal: spacing.l,
+    },
+    backCircle: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.actionBg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerTitle: {
+      fontFamily: fonts.bold,
+      fontSize: typography.size.lg,
+      color: colors.heading,
+    },
+    content: {
+      flexGrow: 1,
+      maxWidth: dimensions.menuCardMaxWidth,
+      width: '100%',
+      alignSelf: 'center',
+      paddingHorizontal: spacing.l,
+      paddingTop: spacing.xl,
+      paddingBottom: spacing.xxl,
+    },
+    sectionTitle: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.md,
+      color: colors.heading,
+      marginTop: spacing.xl,
+      marginBottom: spacing.sm,
+    },
+    body: {
+      fontFamily: fonts.regular,
+      fontSize: typography.size.sm,
+      color: colors.text,
+      lineHeight: 22,
+      marginBottom: spacing.md,
+    },
+    bulletRow: {
+      flexDirection: 'row',
+      marginBottom: spacing.xs,
+      paddingLeft: spacing.s,
+    },
+    bullet: {
+      fontFamily: fonts.regular,
+      fontSize: typography.size.sm,
+      color: colors.text,
+      marginRight: spacing.s,
+      lineHeight: 22,
+    },
+    bulletText: {
+      flex: 1,
+      fontFamily: fonts.regular,
+      fontSize: typography.size.sm,
+      color: colors.text,
+      lineHeight: 22,
+    },
+    subLabel: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.sm,
+      color: colors.text,
+      lineHeight: 22,
+    },
+  });
+}
