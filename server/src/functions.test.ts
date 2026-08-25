@@ -25,7 +25,7 @@ jest.mock('./services/ticketService', () => ({
 }));
 
 import { cleanupDoneOrders } from './services/cleanupService';
-import { scheduledCleanup, cleanupResolvedTickets } from './functions';
+import { scheduledCleanup } from './functions';
 
 // Access the captured config/handler from the mock factory
 // eslint-disable-next-line @typescript-eslint/no-require-imports
