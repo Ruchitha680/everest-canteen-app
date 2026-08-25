@@ -16,6 +16,6 @@ export async function getMenuItem(
     id: snapshot.id,
     name: data.name as string,
     price: data.price as number,
-    available: data.available as boolean,
+    available: (data.isAvailable ?? data.available) as boolean,
   };
 }
