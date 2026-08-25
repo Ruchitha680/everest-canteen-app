@@ -17,7 +17,7 @@ import {
   updateTicketRequest,
 } from '../services/ticketApi';
 import { subscribeToTicketUpdates } from '../services/ticketsRealtime';
-import { applyTicketUpdate } from '../services/ticketService';
+import { applyTicketUpdate, resolveUnknownNames } from '../services/ticketService';
 import type { Ticket, TicketDraft, TicketEditDraft } from '../types';
 
 interface TicketsDataContextValue {
@@ -54,17 +54,17 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
     }
     let active = true;
     void fetchTickets(isChef)
-      .then((remote) => {
+      .then(async (remote) => {
         if (active && remote) {
-          setTickets(remote);
+          setTickets(await resolveUnknownNames(remote));
         }
       })
       .catch(() => undefined);
     const unsubscribe = subscribeToTicketUpdates(
       { isChef, sessionUid: uid },
-      (next) => {
+      async (next) => {
         if (active) {
-          setTickets(next);
+          setTickets(await resolveUnknownNames(next));
         }
       },
     );
@@ -75,23 +75,42 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
   }, [isChef, uid]);
 
   const reportTicket = useCallback(async (draft: TicketDraft) => {
-    const created = await createTicketRequest(draft).catch(() => null);
+    const created = await createTicketRequest(draft).catch((error: unknown) => {
+      console.error('[TicketsDataContext] reportTicket failed:', error);
+      return null;
+    });
     if (!created) {
+      console.warn(
+        '[TicketsDataContext] reportTicket returned no result — check remoteSyncEnabled, auth token, or server',
+      );
       return false;
     }
     setTickets((current) => applyTicketUpdate(current, created));
+    resolveUnknownNames([created]).then((resolved) => {
+      if (resolved[0]?.raisedByName !== created.raisedByName) {
+        setTickets((current) => applyTicketUpdate(current, resolved[0]!));
+      }
+    });
     return true;
   }, []);
 
   const updateTicket = useCallback(
     async (ticketId: string, draft: TicketEditDraft) => {
       const updated = await updateTicketRequest(ticketId, draft).catch(
-        () => null,
+        (error: unknown) => {
+          console.error('[TicketsDataContext] updateTicket failed:', error);
+          return null;
+        },
       );
       if (!updated) {
         return false;
       }
       setTickets((current) => applyTicketUpdate(current, updated));
+      resolveUnknownNames([updated]).then((resolved) => {
+        if (resolved[0]?.raisedByName !== updated.raisedByName) {
+          setTickets((current) => applyTicketUpdate(current, resolved[0]!));
+        }
+      });
       return true;
     },
     [],
@@ -100,7 +119,10 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
   const resolveTicket = useCallback(
     async (ticketId: string) => {
       const resolved = await resolveTicketRequest(ticketId, isChef).catch(
-        () => null,
+        (error: unknown) => {
+          console.error('[TicketsDataContext] resolveTicket failed:', error);
+          return null;
+        },
       );
       if (!resolved) {
         return false;
