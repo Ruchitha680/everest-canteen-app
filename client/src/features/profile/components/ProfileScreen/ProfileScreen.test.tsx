@@ -7,17 +7,29 @@ const mockBack = jest.fn();
 const mockReplace = jest.fn();
 const mockCanGoBack = jest.fn().mockReturnValue(true);
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: mockBack, replace: mockReplace, canGoBack: mockCanGoBack }),
+  useRouter: () => ({
+    back: mockBack,
+    replace: mockReplace,
+    canGoBack: mockCanGoBack,
+  }),
 }));
 
 const mockClearSession = jest.fn();
 jest.mock('../../../auth/context/SessionContext', () => ({
-  useSession: () => ({ clearSession: mockClearSession, getIdToken: jest.fn().mockResolvedValue('mock-token') }),
+  useSession: () => ({
+    clearSession: mockClearSession,
+    getIdToken: jest.fn().mockResolvedValue('mock-token'),
+  }),
 }));
 
 jest.mock('../../../../components/AppModal/AppModal', () => ({
-  AppModal: ({ children, visible }: { children: React.ReactNode; visible: boolean }) =>
-    visible ? <>{children}</> : null,
+  AppModal: ({
+    children,
+    visible,
+  }: {
+    children: React.ReactNode;
+    visible: boolean;
+  }) => (visible ? <>{children}</> : null),
 }));
 
 jest.mock('../../services/profileService', () => ({
