@@ -2,6 +2,10 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
   useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
 }));
 
+jest.mock('react-native-webview', () => ({
+  WebView: 'WebView',
+}));
+
 // The real SessionProvider subscribes via the modular SDK; isolate it here
 // (the provider under test stays real, only the Firebase transport fakes).
 jest.mock('firebase/auth', () => ({

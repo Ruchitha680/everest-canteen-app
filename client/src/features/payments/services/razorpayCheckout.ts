@@ -32,6 +32,24 @@ declare global {
 
 let checkoutScriptPromise: Promise<void> | null = null;
 
+let nativeModuleAvailable: boolean | null = null;
+
+export function isNativeRazorpayAvailable(): boolean {
+  if (nativeModuleAvailable !== null) {
+    return nativeModuleAvailable;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('react-native-razorpay') as {
+      default: { open: (...args: unknown[]) => unknown } | null;
+    };
+    nativeModuleAvailable = Boolean(mod?.default);
+  } catch {
+    nativeModuleAvailable = false;
+  }
+  return nativeModuleAvailable;
+}
+
 function pickString(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
@@ -58,9 +76,23 @@ function nativeErrorToResult(err: unknown): CheckoutResult {
   if (code === 'PAYMENT_CANCELLED') {
     return { kind: 'cancelled' };
   }
+  const msg = err instanceof Error ? err.message : '';
+  if (
+    msg.includes('react-native-razorpay') ||
+    msg.includes('Module not found') ||
+    msg.includes('Cannot find module') ||
+    msg.includes("Cannot read property 'open'") ||
+    msg.includes('Cannot read properties of null')
+  ) {
+    return {
+      kind: 'failed',
+      message:
+        'Payment module is not available in Expo Go. Please use a development build to test payments.',
+    };
+  }
   return {
     kind: 'failed',
-    message: err instanceof Error ? err.message : undefined,
+    message: msg || undefined,
   };
 }
 
@@ -73,8 +105,15 @@ async function openNativeCheckout(
     const RazorpayNative = require('react-native-razorpay') as {
       default: {
         open: (options: Record<string, unknown>) => Promise<unknown>;
-      };
+      } | null;
     };
+    if (!RazorpayNative?.default) {
+      return {
+        kind: 'failed',
+        message:
+          'Payment module is not available in Expo Go. Please use a development build to test payments.',
+      };
+    }
     const response = await RazorpayNative.default.open({
       key: session.keyId,
       order_id: session.razorpayOrderId,

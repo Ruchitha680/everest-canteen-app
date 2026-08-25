@@ -1,6 +1,13 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { isRole } from '../../../auth/types';
@@ -27,6 +34,8 @@ import {
   createCheckoutSession,
 } from '../../../payments/services/paymentsApi';
 import { openCheckout } from '../../../payments/services/razorpayCheckout';
+import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
+import type { CheckoutResult, CheckoutSession } from '../../../payments/types';
 import {
   createSegmentOverrides,
   createStepperOverrides,
@@ -49,6 +58,13 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [statusTab, setStatusTab] = useState<StatusTab>('ongoing');
   const [placing, setPlacing] = useState(false);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [webviewCheckout, setWebviewCheckout] = useState<{
+    session: CheckoutSession;
+    resolve: (result: CheckoutResult) => void;
+  } | null>(null);
+  const webviewResolveRef = useRef<((result: CheckoutResult) => void) | null>(
+    null,
+  );
 
   const [ordersRefresh, setOrdersRefresh] = useState(0);
 
@@ -143,6 +159,12 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     };
   }, [statusTab, session, ordersRefresh]);
 
+  const handleWebViewResult = useCallback((result: CheckoutResult) => {
+    webviewResolveRef.current?.(result);
+    webviewResolveRef.current = null;
+    setWebviewCheckout(null);
+  }, []);
+
   if (!isRole(session.role)) {
     return <Redirect href="/sign-in" />;
   }
@@ -163,22 +185,44 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     try {
       const token = await session.getIdToken();
       if (!token) {
+        Alert.alert(strings.payments.signInRequired);
         return;
       }
-      const checkoutSession = await createCheckoutSession(
-        lines.map((line) => ({ itemId: line.id, quantity: line.qty })),
-        token,
-      );
-      const result = await openCheckout(checkoutSession);
+      let checkoutSession;
+      try {
+        checkoutSession = await createCheckoutSession(
+          lines.map((line) => ({ itemId: line.id, quantity: line.qty })),
+          token,
+        );
+      } catch {
+        Alert.alert(strings.payments.checkoutFailed);
+        return;
+      }
+
+      let result: CheckoutResult;
+      if (Platform.OS === 'android') {
+        result = await new Promise<CheckoutResult>((resolve) => {
+          webviewResolveRef.current = resolve;
+          setWebviewCheckout({ session: checkoutSession, resolve });
+        });
+        setWebviewCheckout(null);
+        webviewResolveRef.current = null;
+      } else {
+        result = await openCheckout(checkoutSession);
+      }
+
       if (result.kind === 'cancelled') {
+        Alert.alert(strings.payments.paymentCancelled);
         return;
       }
       if (result.kind === 'failed') {
+        Alert.alert(result.message || strings.payments.paymentFailed);
         return;
       }
       try {
         await confirmAndCreateOrder(result.confirmation, token);
       } catch {
+        Alert.alert(strings.payments.orderNotConfirmed);
         return;
       }
       cart.reset();
@@ -364,6 +408,13 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           />
         </View>
       ) : null}
+
+      {webviewCheckout && (
+        <RazorpayWebViewCheckout
+          session={webviewCheckout.session}
+          onResult={handleWebViewResult}
+        />
+      )}
     </View>
   );
 }
