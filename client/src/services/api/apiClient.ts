@@ -124,7 +124,6 @@ export function apiPatch<T>(
 ): Promise<T> {
   return request<T>('PATCH', path, payload, options?.authToken);
 }
-
 export function apiDelete<T>(
   path: string,
   options?: ApiRequestOptions,
