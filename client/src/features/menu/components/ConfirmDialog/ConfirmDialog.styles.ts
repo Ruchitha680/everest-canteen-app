@@ -61,6 +61,12 @@ export const createStyles = ({
       borderWidth: 1,
       borderColor: colors.deleteBorder,
     },
+    // Resolve variant: brand accent surface, accent border and accent text.
+    resolveButton: {
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accent,
+    },
     cancelLabel: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
@@ -70,5 +76,10 @@ export const createStyles = ({
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.delete,
+    },
+    resolveLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
+      color: colors.accent,
     },
   });
