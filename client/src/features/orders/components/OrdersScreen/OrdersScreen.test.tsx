@@ -2,6 +2,16 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
   useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
 }));
 
+jest.mock('react-native-webview', () => {
+  const React = require('react');
+  return {
+    WebView: React.forwardRef((_props: unknown, ref: unknown) => {
+      React.useImperativeHandle(ref, () => ({}));
+      return null;
+    }),
+  };
+});
+
 // The real SessionProvider subscribes via the modular SDK; isolate it here
 // (the provider under test stays real, only the Firebase transport fakes).
 jest.mock('firebase/auth', () => ({
