@@ -116,7 +116,9 @@ describe('SessionContext', () => {
     expect(probeLabel(last)).toContain('loading:true');
     expect(probeLabel(last)).toContain('auth:false');
 
-    listener.emit(null);
+    await act(async () => {
+      listener.emit(null);
+    });
     expect(await settle(tree)).toBe(
       'loading:false|auth:false|role:null|user:null|reason:null',
     );
@@ -138,7 +140,9 @@ describe('SessionContext', () => {
     const listener = captureListener();
     mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
 
-    listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
 
     expect(await settle(tree)).toBe(
       'loading:false|auth:true|role:user|user:uid-9|reason:null',
@@ -153,7 +157,9 @@ describe('SessionContext', () => {
     const listener = captureListener();
     mockFetchUserRole.mockResolvedValue({ ok: false });
 
-    listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
 
     expect(await settle(tree)).toBe(
       'loading:false|auth:false|role:null|user:uid-9|reason:null',
@@ -168,7 +174,9 @@ describe('SessionContext', () => {
     const listener = captureListener();
     mockFetchUserRole.mockResolvedValueOnce({ ok: false });
 
-    listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
     await settle(tree);
 
     mockFetchUserRole.mockResolvedValueOnce({ ok: true, role: 'chef' });
@@ -186,7 +194,9 @@ describe('SessionContext', () => {
     const listener = captureListener();
     mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
 
-    listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
     await settle(tree);
 
     await act(async () => {
@@ -206,7 +216,9 @@ describe('SessionContext', () => {
     const listener = captureListener();
     mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
 
-    listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
     await settle(tree);
 
     await act(async () => {
@@ -217,7 +229,9 @@ describe('SessionContext', () => {
       'loading:false|auth:false|role:null|user:null|reason:signedOut',
     );
 
-    listener.emit(null);
+    await act(async () => {
+      listener.emit(null);
+    });
     expect(await settle(tree)).toBe(
       'loading:false|auth:false|role:null|user:null|reason:signedOut',
     );
@@ -231,9 +245,13 @@ describe('SessionContext', () => {
     const listener = captureListener();
     mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
 
-    listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
     await settle(tree);
-    listener.emit(null);
+    await act(async () => {
+      listener.emit(null);
+    });
     await settle(tree);
 
     await act(async () => {
