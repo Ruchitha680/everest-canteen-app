@@ -101,12 +101,9 @@ describe('ticketModel', () => {
 
     // Falls back to email local-part when fullName is empty
     mockDoc.mockReturnValue({
-      get: jest
-        .fn()
-        .mockResolvedValue({
-          get: (field: string) =>
-            field === 'email' ? 'ravi@example.com' : '',
-        }),
+      get: jest.fn().mockResolvedValue({
+        get: (field: string) => (field === 'email' ? 'ravi@example.com' : ''),
+      }),
     } as never);
     expect(await getUserDisplayName('user-3')).toBe('ravi');
   });

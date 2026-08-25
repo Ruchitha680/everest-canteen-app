@@ -167,7 +167,9 @@ export async function resolveNamesController(
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const uids = Array.isArray(body.uids) ? body.uids : [];
-    const validUids = uids.filter((u): u is string => typeof u === 'string' && u.length > 0);
+    const validUids = uids.filter(
+      (u): u is string => typeof u === 'string' && u.length > 0,
+    );
     const names: Record<string, string> = {};
     await Promise.all(
       validUids.map(async (uid) => {

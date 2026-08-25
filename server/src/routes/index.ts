@@ -99,7 +99,11 @@ export function createRouter(): Router {
     ticketsResolveController,
   );
   router.post('/api/v1/tickets/cleanup', ticketsCleanupController);
-  router.post('/api/v1/users/resolve-names', requireAuth, resolveNamesController);
+  router.post(
+    '/api/v1/users/resolve-names',
+    requireAuth,
+    resolveNamesController,
+  );
 
   return router;
 }

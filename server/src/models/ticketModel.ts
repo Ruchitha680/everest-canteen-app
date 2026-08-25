@@ -43,7 +43,9 @@ export async function listAllTickets(): Promise<TicketDocument[]> {
 /** Plain field patch (title/location/category/description edits); caller owns validation. */
 export async function updateTicketFields(
   ticketId: string,
-  fields: Partial<Pick<TicketDocument, 'title' | 'location' | 'category' | 'description'>>,
+  fields: Partial<
+    Pick<TicketDocument, 'title' | 'location' | 'category' | 'description'>
+  >,
 ): Promise<void> {
   await tickets()
     .doc(ticketId)

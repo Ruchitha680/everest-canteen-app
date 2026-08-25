@@ -143,7 +143,9 @@ function sortByNewest(tickets: TicketDocument[]): void {
 
 const UNKNOWN_MEMBER = 'Unknown member';
 
-async function ensureRaisedByName(ticket: TicketDocument): Promise<TicketDocument> {
+async function ensureRaisedByName(
+  ticket: TicketDocument,
+): Promise<TicketDocument> {
   if (ticket.raisedByName === UNKNOWN_MEMBER || !ticket.raisedByName) {
     const name = await getUserDisplayName(ticket.uid);
     await patchTicketRaisedByName(ticket.ticketId, name);
@@ -205,7 +207,12 @@ export async function editOwnTicket(
   const fields = parseTicketFields(rawBody);
   const description = readOptionalDescription(rawBody);
   await updateTicketFields(ticketId, { ...fields, description });
-  const updated = { ...ticket, ...fields, description, updatedAt: new Date().toISOString() };
+  const updated = {
+    ...ticket,
+    ...fields,
+    description,
+    updatedAt: new Date().toISOString(),
+  };
   return { ticket: await ensureRaisedByName(updated) };
 }
 
