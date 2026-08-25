@@ -9,6 +9,8 @@ module.exports = {
       moduleNameMapper: {
         '^@react-native-async-storage/async-storage$':
           '@react-native-async-storage/async-storage/jest/async-storage-mock',
+        '^lucide-react-native$':
+          '<rootDir>/__mocks__/lucide-react-native.js',
       },
       testPathIgnorePatterns: ['/node_modules/', '/dist/'],
       collectCoverageFrom: [
@@ -16,7 +18,7 @@ module.exports = {
         'client/app/**/*.{ts,tsx}',
       ],
       transformIgnorePatterns: [
-        'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg)',
+        'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|lucide-react-native)',
       ],
     },
     {
