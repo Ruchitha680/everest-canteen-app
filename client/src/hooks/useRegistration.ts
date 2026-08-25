@@ -15,6 +15,7 @@ export function useRegistration() {
 
   const onEmailChange = useCallback((text: string) => {
     setEmail(text);
+    setValidationErrorKey(null);
   }, []);
 
   const submit = useCallback(async () => {
