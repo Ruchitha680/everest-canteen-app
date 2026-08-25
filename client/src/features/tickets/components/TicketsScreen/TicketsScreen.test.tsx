@@ -129,6 +129,7 @@ const USER_LIST = [
     title: 'Sink clogged',
     location: 'Pantry',
     category: 'plumber',
+    description: 'Water overflow',
   }),
 ];
 
@@ -194,18 +195,26 @@ describe('TicketsScreen', () => {
     expect(texts(tree)).toContain(strings.menu.userGreetingTitle);
   });
 
-  it('renders one filter pill per ticket category with Electrician first', async () => {
+  it('renders one filter pill per ticket category with All selected by default', async () => {
     const tree = await renderScreen('user');
     for (const category of TICKET_CATEGORIES) {
       expect(exists(tree, `category-pill-${category.id}`)).toBe(true);
     }
     const firstCategory = TICKET_CATEGORIES[0]!;
+    expect(firstCategory.id).toBe('all');
     const first = findOne(tree, `category-pill-${firstCategory.id}`);
     expect(first.props.accessibilityState.selected).toBe(true);
   });
 
-  it('lists the server-provided tickets per selected category', async () => {
+  it('lists all tickets on the All tab, then filters per category', async () => {
     const tree = await renderScreen('user');
+    // All tab is default — all three tickets visible.
+    expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
+    expect(exists(tree, 'ticket-card-TKT-100002')).toBe(true);
+
+    await act(async () => {
+      findOne(tree, 'category-pill-electrician').props.onPress();
+    });
     expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
     expect(exists(tree, 'ticket-card-TKT-100002')).toBe(false);
 
@@ -323,6 +332,9 @@ describe('TicketsScreen', () => {
       findOne(tree, 'report-location').props.onChangeText('Kitchen sink');
     });
     await act(async () => {
+      findOne(tree, 'report-description').props.onChangeText('Dripping');
+    });
+    await act(async () => {
       findOne(tree, 'report-submit').props.onPress();
     });
 
@@ -387,6 +399,9 @@ describe('TicketsScreen', () => {
       await act(async () => {
         findOne(tree, 'report-title').props.onChangeText('Rewired fan');
       });
+      await act(async () => {
+        findOne(tree, 'report-description').props.onChangeText('Wobbling fixed');
+      });
       await pressSelectTrigger(tree, 'report-category');
       await act(async () => {
         findOne(tree, 'report-category-option-plumber').props.onPress();
@@ -400,6 +415,7 @@ describe('TicketsScreen', () => {
         title: 'Rewired fan',
         location: 'Block C / Room 9',
         category: 'plumber',
+        description: 'Wobbling fixed',
       });
       // Category changed electrician -> plumber, so the card moves there.
       await act(async () => {
@@ -418,6 +434,9 @@ describe('TicketsScreen', () => {
       });
       await act(async () => {
         findOne(tree, 'report-title').props.onChangeText('Changed');
+      });
+      await act(async () => {
+        findOne(tree, 'report-description').props.onChangeText('Updated');
       });
       await act(async () => {
         findOne(tree, 'report-submit').props.onPress();
@@ -442,7 +461,7 @@ describe('TicketsScreen', () => {
       const tree = await renderScreen('user');
 
       await act(async () => {
-        findOne(tree, 'ticket-card-TKT-100001').props.onPress();
+        findOne(tree, 'view-details-TKT-100001').props.onPress();
       });
       expect(mockFetchTicketDetails).toHaveBeenCalledWith('TKT-100001', false);
 
@@ -450,17 +469,38 @@ describe('TicketsScreen', () => {
       expect(exists(tree, 'ticket-details-content')).toBe(true);
       const detail = texts(tree).map(String).join('|');
       expect(detail).toContain('Wobbling at high speed');
-      // Raised-by stays hidden from users.
-      expect(exists(tree, 'ticket-raised-by-TKT-100001')).toBe(false);
+      // Raised-by is visible to all users.
+      expect(exists(tree, 'ticket-raised-by-TKT-100001')).toBe(true);
     });
 
-    it('shows the raised-by row to chefs only', async () => {
+    it('shows raised-by with (you) suffix for own ticket', async () => {
+      makeSession('user-1', 'user');
+      mockFetchTicketDetails.mockResolvedValue(makeTicket());
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'view-details-TKT-100001').props.onPress();
+      });
+      await act(async () => {});
+
+      const raisedByTexts = findOne(
+        tree,
+        'ticket-raised-by-TKT-100001',
+      ).findAllByType(Text);
+      const lastText = String(
+        raisedByTexts[raisedByTexts.length - 1]?.props.children,
+      );
+      expect(lastText).toContain('Alex Johnson');
+      expect(lastText).toContain(strings.tickets.raisedByYou ?? 'you');
+    });
+
+    it('shows the raised-by row to chefs', async () => {
       makeSession('chef-1', 'chef');
       mockFetchTicketDetails.mockResolvedValue(makeTicket());
       const tree = await renderScreen('chef');
 
       await act(async () => {
-        findOne(tree, 'ticket-card-TKT-100001').props.onPress();
+        findOne(tree, 'view-details-TKT-100001').props.onPress();
       });
       await act(async () => {});
 
@@ -496,7 +536,7 @@ describe('TicketsScreen', () => {
         const tree = await renderScreen('user');
 
         await act(async () => {
-          findOne(tree, 'ticket-card-TKT-100001').props.onPress();
+          findOne(tree, 'view-details-TKT-100001').props.onPress();
         });
         await act(async () => {});
 
@@ -511,7 +551,7 @@ describe('TicketsScreen', () => {
       const tree = await renderScreen('user');
 
       await act(async () => {
-        findOne(tree, 'ticket-card-TKT-100001').props.onPress();
+        findOne(tree, 'view-details-TKT-100001').props.onPress();
       });
       await act(async () => {});
       await act(async () => {
@@ -588,6 +628,98 @@ describe('TicketsScreen', () => {
       const tree = await renderScreen('user');
       expect(exists(tree, 'resolve-TKT-100001')).toBe(false);
       expect(exists(tree, 'resolve-TKT-100002')).toBe(false);
+    });
+  });
+
+  describe('search tickets', () => {
+    it('renders a search bar between tabs and heading', async () => {
+      const tree = await renderScreen('user');
+      expect(exists(tree, 'menu-search')).toBe(true);
+    });
+
+    it('filters tickets by title across all categories', async () => {
+      const tree = await renderScreen('user');
+      // All tab shows everything initially.
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
+      expect(exists(tree, 'ticket-card-TKT-100002')).toBe(true);
+
+      await act(async () => {
+        findOne(tree, 'menu-search-input').props.onChangeText('Fan');
+      });
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
+      expect(exists(tree, 'ticket-card-TKT-100002')).toBe(false);
+    });
+
+    it('filters by location', async () => {
+      const tree = await renderScreen('user');
+      await act(async () => {
+        findOne(tree, 'menu-search-input').props.onChangeText('Pantry');
+      });
+      expect(exists(tree, 'ticket-card-TKT-100002')).toBe(true);
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(false);
+    });
+
+    it('filters by description', async () => {
+      const tree = await renderScreen('user');
+      await act(async () => {
+        findOne(tree, 'menu-search-input').props.onChangeText('Wobbling');
+      });
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
+      expect(exists(tree, 'ticket-card-TKT-100002')).toBe(false);
+    });
+
+    it('shows search-no-results when nothing matches', async () => {
+      const tree = await renderScreen('user');
+      await act(async () => {
+        findOne(tree, 'menu-search-input').props.onChangeText('zzz');
+      });
+      expect(exists(tree, 'search-empty-state')).toBe(true);
+      expect(exists(tree, 'empty-category-state')).toBe(false);
+    });
+
+    it('resets search when switching category tabs', async () => {
+      const tree = await renderScreen('user');
+      await act(async () => {
+        findOne(tree, 'menu-search-input').props.onChangeText('Fan');
+      });
+      expect(exists(tree, 'ticket-card-TKT-100002')).toBe(false);
+
+      await act(async () => {
+        findOne(tree, 'category-pill-plumber').props.onPress();
+      });
+      // Search reset — plumber ticket is visible.
+      expect(exists(tree, 'ticket-card-TKT-100002')).toBe(true);
+    });
+
+    it('searches within a specific category tab', async () => {
+      makeSession('chef-1', 'chef');
+      const chefTickets = [
+        makeTicket({ id: 'TKT-100001', category: 'electrician' }),
+        makeTicket({ id: 'TKT-100002', title: 'Fan replacement', category: 'electrician' }),
+        makeTicket({ id: 'TKT-100003', title: 'Sink leak', category: 'plumber' }),
+      ];
+      mockFetchTickets.mockResolvedValue(chefTickets);
+      const tree = await renderScreen('chef');
+
+      await act(async () => {
+        findOne(tree, 'category-pill-electrician').props.onPress();
+      });
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
+      expect(exists(tree, 'ticket-card-TKT-100002')).toBe(true);
+
+      await act(async () => {
+        findOne(tree, 'menu-search-input').props.onChangeText('replacement');
+      });
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(false);
+      expect(exists(tree, 'ticket-card-TKT-100002')).toBe(true);
+    });
+
+    it('is case-insensitive', async () => {
+      const tree = await renderScreen('user');
+      await act(async () => {
+        findOne(tree, 'menu-search-input').props.onChangeText('FAN');
+      });
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
     });
   });
 
