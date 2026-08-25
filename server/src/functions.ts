@@ -47,9 +47,11 @@ export const cleanupResolvedTickets = onSchedule(
     timeZone: 'Asia/Kolkata',
   },
   async () => {
+    const startTime = new Date().toISOString();
+    console.log(`cleanupResolvedTickets: started at ${startTime}`);
     const deleted = await purgeResolvedTickets();
     console.log(
-      `cleanupResolvedTickets: removed ${deleted} resolved ticket(s)`,
+      `cleanupResolvedTickets: finished at ${new Date().toISOString()}, removed ${deleted} resolved ticket(s)`,
     );
   },
 );
