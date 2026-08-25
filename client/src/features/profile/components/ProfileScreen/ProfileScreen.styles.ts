@@ -123,6 +123,32 @@ export function createStyles(theme: Theme) {
       fontSize: typography.size.md,
       color: colors.text,
     },
+    legalSectionTitle: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.sm,
+      color: colors.muted,
+      alignSelf: 'flex-start',
+      marginBottom: spacing.xs,
+    },
+    legalRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: spacing.md,
+    },
+    legalIconContainer: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: spacing.md,
+    },
+    legalText: {
+      flex: 1,
+      fontFamily: fonts.semibold,
+      fontSize: 17,
+      color: colors.heading,
+    },
     actions: {
       alignSelf: 'stretch',
       gap: spacing.md,
