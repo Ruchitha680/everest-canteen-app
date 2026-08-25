@@ -99,10 +99,13 @@ function parseTickets(payload: unknown): Ticket[] {
 }
 
 function parseTicket(payload: unknown): Ticket {
-  const ticket = toTicket(
-    ((payload as { ticket?: unknown } | null) ?? {}) as ServerTicket,
-  );
+  const raw = (payload as { ticket?: unknown } | null)?.ticket;
+  const ticket = toTicket((raw ?? {}) as ServerTicket);
   if (!ticket) {
+    console.error(
+      '[ticketApi] parseTicket: expected { ticket: ServerTicket }, got:',
+      JSON.stringify(payload),
+    );
     throw new ApiError(200, 'UNKNOWN', 'Malformed ticket response');
   }
   return ticket;
@@ -112,15 +115,18 @@ async function request<T>(
   run: (authToken: string) => Promise<T>,
 ): Promise<T | null> {
   if (!remoteSyncEnabled()) {
+    console.warn('[ticketApi] remoteSyncEnabled=false — skipping request');
     return null;
   }
   const token = await currentTokenOrNull();
   if (!token) {
+    console.warn('[ticketApi] no auth token — skipping request');
     return null;
   }
   try {
     return await run(token);
   } catch (error) {
+    console.error('[ticketApi] request failed:', error);
     throw error instanceof ApiError
       ? error
       : new ApiError(0, 'NETWORK', 'Network request failed');
