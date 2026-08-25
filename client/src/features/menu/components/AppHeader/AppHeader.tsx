@@ -64,15 +64,17 @@ export function AppHeader({
       ? 'C'
       : 'U';
 
+  const greetingName = displayName ?? (isChef ? 'Chef' : 'User');
+  const greetingText = strings.profile.greetingTemplate.replace(
+    '{name}',
+    greetingName,
+  );
+
   return (
     <View style={styles.header} testID="app-header">
       <View style={[styles.row, styles.maxWidth]}>
         <View style={styles.greetingBlock}>
-          <Text style={styles.greeting}>
-            {isChef
-              ? strings.menu.chefGreetingTitle
-              : strings.menu.userGreetingTitle}
-          </Text>
+          <Text style={styles.greeting}>{greetingText}</Text>
           <Text style={styles.subtitle}>
             {isChef
               ? strings.menu.chefGreetingSubtitle

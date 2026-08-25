@@ -8,6 +8,7 @@ import {
   getUserProfileHandler,
   patchUserProfileHandler,
   saveUserProfileHandler,
+  deleteUserProfileHandler,
 } from '../controllers/userProfileController';
 import { userExistsHandler } from '../controllers/userExistsController';
 import {
@@ -46,6 +47,7 @@ export function createRouter(): Router {
   router.get('/api/v1/users/profile', getUserProfileHandler);
   router.post('/api/v1/users/profile', saveUserProfileHandler);
   router.patch('/api/v1/users/profile', patchUserProfileHandler);
+  router.delete('/api/v1/users/profile', requireAuth, deleteUserProfileHandler);
   router.get('/api/v1/users/exists', userExistsHandler);
   router.post('/api/v1/cart/items', requireAuth, cartController);
   router.put('/api/v1/cart', requireAuth, cartReplaceController);

@@ -1,4 +1,4 @@
-import { apiGet, apiPatch } from '../../../services/api/apiClient';
+import { apiDelete, apiGet, apiPatch } from '../../../services/api/apiClient';
 import { getAuthenticatedEmail } from '../../../services/firebase/firebase';
 import { peekPendingRegistrationEmail } from '../../auth/services/verifiedEmailSource';
 import type { Role } from '../../auth/types';
@@ -161,4 +161,10 @@ export async function fetchProfileByEmail(
     )}`,
   );
   return toProfileView(role, normalizedEmail, body.user);
+}
+
+export async function deleteAccount(authToken: string): Promise<void> {
+  await apiDelete(`${profileApiBaseUrl()}/api/v1/users/profile`, {
+    authToken,
+  });
 }

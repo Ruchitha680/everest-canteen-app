@@ -59,7 +59,7 @@ function toApiError(status: number, body: unknown): ApiError {
 }
 
 async function request<T>(
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
   authToken?: string,
@@ -123,4 +123,11 @@ export function apiPatch<T>(
   options?: ApiRequestOptions,
 ): Promise<T> {
   return request<T>('PATCH', path, payload, options?.authToken);
+}
+
+export function apiDelete<T>(
+  path: string,
+  options?: ApiRequestOptions,
+): Promise<T> {
+  return request<T>('DELETE', path, undefined, options?.authToken);
 }

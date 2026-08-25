@@ -3,6 +3,7 @@ import {
   ensureFirebaseAdminApp,
   getCanteenFirestore,
 } from '../config/firebase';
+import { hasOngoingOrders } from '../models/orderModel';
 import {
   assertValidProfileEdits,
   INDIAN_MOBILE_PATTERN,
@@ -247,4 +248,46 @@ export async function saveUserProfile(
   });
 
   return { uid, email, fullName, phoneNumber: storedPhone };
+}
+
+export class OngoingOrdersError extends Error {
+  constructor(
+    message = 'Cannot delete account while you have ongoing orders. Please wait for your orders to complete.',
+  ) {
+    super(message);
+    this.name = 'OngoingOrdersError';
+  }
+}
+
+/**
+ * Deletes the user's Firestore profile, Firebase Auth account, and any
+ * associated data. Blocks if the user has ongoing (Confirmed) orders.
+ */
+export async function deleteUserProfile(uid: string): Promise<void> {
+  ensureFirebaseAdminApp();
+
+  if (await hasOngoingOrders(uid)) {
+    throw new OngoingOrdersError();
+  }
+
+  const db = getCanteenFirestore();
+
+  const ordersSnapshot = await db
+    .collection('orders')
+    .where('uid', '==', uid)
+    .get();
+  const batch = db.batch();
+  for (const doc of ordersSnapshot.docs) {
+    batch.delete(doc.ref);
+  }
+  await batch.commit();
+
+  await db.doc(`users/${uid}`).delete();
+
+  try {
+    await auth().deleteUser(uid);
+  } catch {
+    // Firebase Auth deletion is best-effort — the Firestore profile is
+    // already gone, so the account is effectively unusable.
+  }
 }

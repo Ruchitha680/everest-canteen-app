@@ -47,6 +47,17 @@ export async function listOrdersByUid(uid: string): Promise<OrderDocument[]> {
   return snapshot.docs.map((entry) => entry.data() as OrderDocument);
 }
 
+export async function hasOngoingOrders(uid: string): Promise<boolean> {
+  const db = getCanteenFirestore();
+  const snapshot = await db
+    .collection('orders')
+    .where('uid', '==', uid)
+    .where('status', '==', 'Confirmed')
+    .limit(1)
+    .get();
+  return !snapshot.empty;
+}
+
 export async function listConfirmedOrdersNewestFirst(): Promise<
   OrderDocument[]
 > {
