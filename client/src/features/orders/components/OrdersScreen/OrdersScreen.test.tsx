@@ -29,6 +29,12 @@ jest.mock('../../../cart/services/cartApi', () => ({
   setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
 }));
 
+jest.mock('../../../cart/services/cartStorage', () => ({
+  loadCartQuantities: jest.fn().mockResolvedValue({}),
+  saveCartQuantities: jest.fn().mockResolvedValue(undefined),
+  clearCartQuantities: jest.fn().mockResolvedValue(undefined),
+}));
+
 import strings from '../../../../constants/strings.json';
 import {
   SessionProvider,
