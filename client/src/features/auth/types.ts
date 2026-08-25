@@ -23,10 +23,15 @@ export interface VerifiedEmailSource {
 }
 
 export type DetectionState =
-  'idle' | 'verified' | 'transientError' | 'unrecoverable';
+  | 'idle'
+  | 'verified'
+  | 'transientError'
+  | 'unrecoverable'
+  | 'alreadyRegistered';
 
 export type RegistrationSessionResult =
-  { ok: true } | { ok: false; kind: 'transient' | 'unrecoverable' };
+  | { ok: true }
+  | { ok: false; kind: 'transient' | 'unrecoverable' | 'alreadyCompleted' };
 
 export interface VerificationLandingParameters {
   mode?: string;

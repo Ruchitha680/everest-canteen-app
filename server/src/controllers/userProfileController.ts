@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
+  DuplicateProfileEmailError,
   getProfileByEmail,
   InvalidSessionTokenError,
   ProfileNotFoundError,
@@ -103,6 +104,15 @@ export async function saveUserProfileHandler(
     } catch (error) {
       if (error instanceof ProfileValidationError) {
         failure(res, 400, 'VALIDATION', error.message);
+        return;
+      }
+      if (error instanceof DuplicateProfileEmailError) {
+        failure(
+          res,
+          409,
+          'EMAIL_ALREADY_REGISTERED',
+          'This email is already registered. You already have an account — try signing in instead.',
+        );
         return;
       }
       if (error instanceof InvalidSessionTokenError) {

@@ -3,11 +3,14 @@ import request from 'supertest';
 import {
   getUserProfileHandler,
   patchUserProfileHandler,
+  saveUserProfileHandler,
 } from './userProfileController';
 import {
+  DuplicateProfileEmailError,
   getProfileByEmail,
   ProfileNotFoundError,
   ProfileValidationError,
+  saveUserProfile,
   updateProfileFields,
 } from '../services/userProfileService';
 
@@ -15,16 +18,19 @@ jest.mock('../services/userProfileService', () => ({
   ...jest.requireActual('../services/userProfileService'),
   getProfileByEmail: jest.fn(),
   updateProfileFields: jest.fn(),
+  saveUserProfile: jest.fn(),
 }));
 
 const mockGetProfileByEmail = jest.mocked(getProfileByEmail);
 const mockUpdateProfileFields = jest.mocked(updateProfileFields);
+const mockSaveUserProfile = jest.mocked(saveUserProfile);
 
 function buildApp(): Express {
   const app = express();
   app.use(express.json());
   app.get('/api/v1/users/profile', getUserProfileHandler);
   app.patch('/api/v1/users/profile', patchUserProfileHandler);
+  app.post('/api/v1/users/profile', saveUserProfileHandler);
   return app;
 }
 
@@ -181,5 +187,57 @@ describe('getUserProfileHandler', () => {
       .query({ email: 'divya@everest.engineering' });
 
     expect(response.status).toBe(500);
+  });
+});
+
+describe('saveUserProfileHandler', () => {
+  let app: Express;
+
+  beforeEach(() => {
+    app = buildApp();
+    mockSaveUserProfile.mockReset();
+  });
+
+  it('rejects requests without a session token', async () => {
+    const response = await request(app)
+      .post('/api/v1/users/profile')
+      .send({ fullName: 'X', phoneNumber: '9876543210' });
+
+    expect(response.status).toBe(401);
+    expect(mockSaveUserProfile).not.toHaveBeenCalled();
+  });
+
+  it('creates the profile on success', async () => {
+    mockSaveUserProfile.mockResolvedValue({
+      uid: 'uid-1',
+      email: 'new@everest.engineering',
+      fullName: 'New User',
+      phoneNumber: '+919876543210',
+    });
+
+    const response = await request(app).post('/api/v1/users/profile').send({
+      idToken: 'token-1',
+      fullName: 'New User',
+      phoneNumber: '+919876543210',
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.user.email).toBe('new@everest.engineering');
+  });
+
+  it('maps a duplicate email rejection to a 409 EMAIL_ALREADY_REGISTERED envelope', async () => {
+    mockSaveUserProfile.mockRejectedValue(new DuplicateProfileEmailError());
+
+    const response = await request(app).post('/api/v1/users/profile').send({
+      idToken: 'token-1',
+      fullName: 'Duplicate Attempt',
+      phoneNumber: '9876543210',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EMAIL_ALREADY_REGISTERED');
+    expect(response.body.error.message).toBe(
+      'This email is already registered. You already have an account — try signing in instead.',
+    );
   });
 });

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DetectionState, VerificationLandingParameters } from '../types';
-import { checkRegistrationStatus } from '../../../services/registrationApi';
+import {
+  checkEmailAvailability,
+  checkRegistrationStatus,
+} from '../../../services/registrationApi';
 import {
   clearPendingRegistrationEmail,
   clearVerifiedEmail,
@@ -73,6 +76,37 @@ export function useVerificationDetection({
     optionsRef.current.onVerified();
   }, []);
 
+  // Duplicate registration guard: a completed account already owns this
+  // email, so the flow stops right here with the clear duplicate message —
+  // no handoff to Create Account and never a navigation to Sign In.
+  const settleAlreadyRegistered = useCallback((): void => {
+    if (settledRef.current) {
+      return;
+    }
+    settledRef.current = true;
+    setState('alreadyRegistered');
+  }, []);
+
+  const resolveRegistrationSessionOutcome = useCallback(
+    async (email: string): Promise<void> => {
+      const outcome = await establishRegistrationSession(email);
+      if (outcome.ok) {
+        settleVerified(email);
+        return;
+      }
+      if (outcome.kind === 'transient') {
+        setState('transientError');
+        return;
+      }
+      if (outcome.kind === 'alreadyCompleted') {
+        settleAlreadyRegistered();
+        return;
+      }
+      settleUnrecoverable();
+    },
+    [settleAlreadyRegistered, settleUnrecoverable, settleVerified],
+  );
+
   const resolveStatusFlow = useCallback(
     async (email: string): Promise<void> => {
       const status = await checkRegistrationStatus(email);
@@ -87,19 +121,12 @@ export function useVerificationDetection({
         return;
       }
       try {
-        const outcome = await establishRegistrationSession(email);
-        if (outcome.ok) {
-          settleVerified(email);
-        } else if (outcome.kind === 'transient') {
-          setState('transientError');
-        } else {
-          settleUnrecoverable();
-        }
+        await resolveRegistrationSessionOutcome(email);
       } catch {
         setState('transientError');
       }
     },
-    [settleUnrecoverable, settleVerified],
+    [resolveRegistrationSessionOutcome],
   );
 
   const runLanding = useCallback(
@@ -133,25 +160,19 @@ export function useVerificationDetection({
       }
 
       try {
-        const outcome = await establishRegistrationSession(resolved);
-        if (outcome.ok) {
-          settleVerified(resolved);
-        } else if (outcome.kind === 'transient') {
-          setState('transientError');
-        } else {
-          settleUnrecoverable();
-        }
+        await resolveRegistrationSessionOutcome(resolved);
       } catch {
         setState('transientError');
       }
     },
-    [resolveStatusFlow, settleUnrecoverable, settleVerified],
+    [resolveRegistrationSessionOutcome, resolveStatusFlow, settleUnrecoverable],
   );
 
   // The emailed SIGN-IN link landing directly on the app proves inbox
   // ownership without provisioning anything: the raw link is stashed for the
   // deferred Create Account step, and the claimed email carries over to the
-  // registration screen.
+  // registration screen. A completed account reusing this landing is a
+  // duplicate registration attempt — blocked before any handoff happens.
   const runSignInLanding = useCallback(async (): Promise<void> => {
     const resolved =
       optionsRef.current.pendingEmail?.trim() ||
@@ -161,11 +182,19 @@ export function useVerificationDetection({
       settleUnrecoverable();
       return;
     }
+    const availability = await checkEmailAvailability(resolved.toLowerCase());
+    if (settledRef.current) {
+      return;
+    }
+    if (availability.status === 'alreadyRegistered') {
+      settleAlreadyRegistered();
+      return;
+    }
     await stashEmailLinkForDeferredAuthentication();
     if (!settledRef.current) {
       settleVerified(resolved);
     }
-  }, [settleUnrecoverable, settleVerified]);
+  }, [settleAlreadyRegistered, settleUnrecoverable, settleVerified]);
 
   const handleLandingParameters = useCallback(
     (parameters: VerificationLandingParameters): void => {
@@ -226,20 +255,15 @@ export function useVerificationDetection({
         seenVerifiedRef.current = true;
         return;
       }
-      const outcome = await establishRegistrationSession(email);
-      if (outcome.ok) {
-        settleVerified(email);
-      } else if (outcome.kind === 'transient') {
-        setState('transientError');
-      } else {
-        settleUnrecoverable();
+      try {
+        await resolveRegistrationSessionOutcome(email);
+      } catch {
+        // Transient failure — keep waiting for the next poll.
       }
-    } catch {
-      // Transient failure — keep waiting for the next poll.
     } finally {
       inFlightRef.current = false;
     }
-  }, [settleUnrecoverable, settleVerified]);
+  }, [resolveRegistrationSessionOutcome]);
 
   useEffect(() => {
     if (!active || state !== 'idle') {

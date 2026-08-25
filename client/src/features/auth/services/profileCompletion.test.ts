@@ -216,4 +216,25 @@ describe('completeAccount', () => {
     expect(mockUpdatePassword).toHaveBeenCalledTimes(1);
     expect(mockSignOut).not.toHaveBeenCalled();
   });
+
+  it('reports a duplicate email verbatim and never signs out or completes', async () => {
+    authenticatedUser();
+    mockSaveUserProfile.mockResolvedValue({
+      ok: false,
+      retryable: false,
+      alreadyRegistered: true,
+    });
+
+    const error = await completeAccount(validPayload).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(ProfileCompletionError);
+    expect((error as ProfileCompletionError).kind).toBe('save');
+    expect((error as ProfileCompletionError).message).toBe(
+      registration.emailAlreadyRegistered,
+    );
+    expect(mockUpdatePassword).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).not.toHaveBeenCalled();
+  });
 });

@@ -79,6 +79,9 @@ export async function completeAccount(
     );
   }
 
+  // Server refused the write because a completed account already claims this
+  // email: show why and stop here — never navigate on to Sign In.
+  let rejectedAsDuplicate = false;
   try {
     const idToken = await currentUser.getIdToken();
     const outcome = await saveUserProfile({
@@ -87,6 +90,10 @@ export async function completeAccount(
       phoneNumber: `+91${payload.phoneNumber.trim()}`,
     });
     if (!outcome.ok) {
+      if (outcome.alreadyRegistered) {
+        rejectedAsDuplicate = true;
+        throw new Error('email-already-registered');
+      }
       throw new Error('profile-save-rejected');
     }
   } catch (error) {
@@ -95,7 +102,9 @@ export async function completeAccount(
     // on this screen so they can simply retry the profile save.
     throw new ProfileCompletionError(
       'save',
-      strings.auth.registration.profileSaveFailed,
+      rejectedAsDuplicate
+        ? strings.auth.registration.emailAlreadyRegistered
+        : strings.auth.registration.profileSaveFailed,
     );
   }
 

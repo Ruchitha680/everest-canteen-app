@@ -17,7 +17,12 @@ const FAILURE_COPY: Record<ForgotPasswordFailureKind, string> = {
   transient: strings.auth.passwordReset.requestFailed,
 };
 
-const FIELD_ERROR_COPY: Record<ValidationMessageKey, string> = {
+// Password reset only ever surfaces format/domain issues; the duplicate-email
+// key belongs exclusively to the registration flow.
+const FIELD_ERROR_COPY: Record<
+  Exclude<ValidationMessageKey, 'errorEmailAlreadyRegistered'>,
+  string
+> = {
   errorRequired: strings.auth.passwordReset.emailRequired,
   errorInvalidFormat: strings.auth.passwordReset.emailInvalid,
   errorWrongDomain: strings.auth.passwordReset.everestOnly,

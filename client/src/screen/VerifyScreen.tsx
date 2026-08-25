@@ -91,6 +91,12 @@ export function VerifyScreen() {
     (detection.state === 'idle' || detection.state === 'verified');
   const showForm = !resolvingEmailReturn;
 
+  // Duplicate registration is blocked right here on the verify screen —
+  // before any link is sent and without leaving this screen.
+  const blockedAsAlreadyRegistered =
+    registration.validationErrorKey === 'errorEmailAlreadyRegistered' ||
+    detection.state === 'alreadyRegistered';
+
   return (
     <View style={styles.screen}>
       {showForm ? (
@@ -171,6 +177,22 @@ export function VerifyScreen() {
                   <Text style={styles.hint}>
                     {strings.auth.registration.verifiedEmailUnavailable}
                   </Text>
+                ) : null}
+                {blockedAsAlreadyRegistered ? (
+                  <View testID="verify-already-registered">
+                    <Text style={styles.hint}>
+                      {strings.auth.registration.emailAlreadyRegistered}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="link"
+                      testID="verify-go-signin"
+                      onPress={() => router.replace('/sign-in')}
+                    >
+                      <Text style={styles.recheckLink}>
+                        {strings.auth.signIn}
+                      </Text>
+                    </Pressable>
+                  </View>
                 ) : null}
               </View>
             </View>

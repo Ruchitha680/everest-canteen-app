@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { sendRegistrationLink } from '../services/authService';
+import { checkEmailAvailability } from '../services/registrationApi';
 import type { FlowError, SubmitState, ValidationMessageKey } from '../types';
 import { validateEverestEmail } from '../utils/validation';
 import { rememberPendingRegistrationEmail } from '../features/auth/services/verifiedEmailSource';
@@ -14,6 +15,7 @@ export function useRegistration() {
 
   const onEmailChange = useCallback((text: string) => {
     setEmail(text);
+    setValidationErrorKey(null);
   }, []);
 
   const submit = useCallback(async () => {
@@ -34,6 +36,19 @@ export function useRegistration() {
 
     try {
       setSubmitState('sending');
+
+      // Duplicate guard: an email that already owns a completed account can
+      // never start registration. Blocked BEFORE any link is sent or account
+      // is provisioned, with a clear inline error and no navigation.
+      const availability = await checkEmailAvailability(
+        email.trim().toLowerCase(),
+      );
+      if (availability.status === 'alreadyRegistered') {
+        setValidationErrorKey('errorEmailAlreadyRegistered');
+        setSubmitState('idle');
+        return;
+      }
+
       const sendResult = await sendRegistrationLink(email.trim());
 
       if (sendResult.kind === 'sent') {

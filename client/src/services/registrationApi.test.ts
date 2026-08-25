@@ -1,8 +1,10 @@
 import {
+  checkEmailAvailability,
   checkRegistrationStatus,
   fetchResetEligibility,
   requestRegistrationSession,
   requestResendVerification,
+  saveUserProfile,
 } from './registrationApi';
 
 describe('requestResendVerification', () => {
@@ -124,6 +126,18 @@ describe('requestRegistrationSession', () => {
       expect(result).toEqual({ ok: false, kind: 'unrecoverable' });
     },
   );
+
+  it('maps a 409 ALREADY_COMPLETED body to the alreadyCompleted outcome', async () => {
+    mockFetchOnce(409, {
+      error: { code: 'ALREADY_COMPLETED', message: 'already done' },
+    });
+
+    const result = await requestRegistrationSession(
+      'alice@everest.engineering',
+    );
+
+    expect(result).toEqual({ ok: false, kind: 'alreadyCompleted' });
+  });
 
   it.each([[400], [500]] as const)(
     'maps HTTP %i to a transient outcome',
@@ -289,5 +303,206 @@ describe('fetchResetEligibility', () => {
     await expect(fetchResetEligibility('x@everest.engineering')).resolves.toBe(
       'error',
     );
+  });
+});
+
+describe('checkEmailAvailability', () => {
+  const ORIGINAL_ENV = { ...process.env };
+
+  beforeAll(() => {
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://api.test';
+  });
+
+  afterAll(() => {
+    process.env = ORIGINAL_ENV;
+  });
+
+  type MockEntry = { status: number; body: unknown } | 'offline';
+
+  function mockFetchSequence(entries: MockEntry[]): jest.Mock {
+    let fn = jest.fn();
+    for (const entry of entries) {
+      if (entry === 'offline') {
+        fn = fn.mockRejectedValueOnce(new Error('offline'));
+      } else {
+        fn = fn.mockResolvedValueOnce({
+          ok: entry.status >= 200 && entry.status < 300,
+          status: entry.status,
+          json: async () => entry.body,
+        });
+      }
+    }
+    global.fetch = fn as unknown as typeof fetch;
+    return fn;
+  }
+
+  it('blocks a profile that already exists in Firestore', async () => {
+    const fn = mockFetchSequence([{ status: 200, body: { exists: true } }]);
+
+    await expect(
+      checkEmailAvailability('taken@everest.engineering'),
+    ).resolves.toEqual({ status: 'alreadyRegistered' });
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(fn).toHaveBeenCalledWith(
+      'https://api.test/api/v1/users/exists?email=taken%40everest.engineering',
+    );
+  });
+
+  it('blocks a verified Auth account that has no Firestore profile yet', async () => {
+    const fn = mockFetchSequence([
+      { status: 200, body: { exists: false } },
+      { status: 200, body: { status: 'registered' } },
+    ]);
+
+    await expect(
+      checkEmailAvailability('verified@everest.engineering'),
+    ).resolves.toEqual({ status: 'alreadyRegistered' });
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(fn).toHaveBeenLastCalledWith(
+      expect.stringContaining('/api/v1/auth/registration-status?email='),
+    );
+  });
+
+  it.each([
+    ['pending', 'unverified' as const],
+    ['unknown', 'unverified' as const],
+  ] as const)(
+    'allows a %s Auth account without a profile (mid-flow resume)',
+    async (_status, _mapped) => {
+      mockFetchSequence([
+        { status: 200, body: { exists: false } },
+        { status: 200, body: { status: _status } },
+      ]);
+
+      await expect(
+        checkEmailAvailability('mid-flow@everest.engineering'),
+      ).resolves.toEqual({ status: 'available' });
+    },
+  );
+
+  it('falls back to the Auth status lookup when the profile check errors', async () => {
+    mockFetchSequence([
+      { status: 500, body: {} },
+      { status: 200, body: { status: 'registered' } },
+    ]);
+
+    await expect(
+      checkEmailAvailability('auth-only@everest.engineering'),
+    ).resolves.toEqual({ status: 'alreadyRegistered' });
+  });
+
+  it('falls back to the Auth status lookup when the profile check is unreachable', async () => {
+    mockFetchSequence([
+      'offline',
+      { status: 200, body: { status: 'pending' } },
+    ]);
+
+    await expect(
+      checkEmailAvailability('maybe@everest.engineering'),
+    ).resolves.toEqual({ status: 'available' });
+  });
+
+  it('allows a completely new email when both lookups succeed and find nothing', async () => {
+    mockFetchSequence([
+      { status: 200, body: { exists: false } },
+      { status: 200, body: { status: 'unknown' } },
+    ]);
+
+    await expect(
+      checkEmailAvailability('brandnew@everest.engineering'),
+    ).resolves.toEqual({ status: 'available' });
+  });
+
+  it('allows registration when both endpoints are unreachable (fail-open)', async () => {
+    mockFetchSequence(['offline', 'offline']);
+
+    await expect(
+      checkEmailAvailability('offline@everest.engineering'),
+    ).resolves.toEqual({ status: 'available' });
+  });
+
+  it('allows registration when both endpoints error (fail-open)', async () => {
+    mockFetchSequence([
+      { status: 500, body: {} },
+      { status: 500, body: {} },
+    ]);
+
+    await expect(
+      checkEmailAvailability('errors@everest.engineering'),
+    ).resolves.toEqual({ status: 'available' });
+  });
+});
+
+describe('saveUserProfile', () => {
+  const ORIGINAL_ENV = { ...process.env };
+
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://api.test';
+  });
+
+  afterAll(() => {
+    process.env = ORIGINAL_ENV;
+  });
+
+  const input = {
+    idToken: 'token-1',
+    fullName: 'Alice',
+    phoneNumber: '+919876543210',
+  };
+
+  function mockFetchOnce(status: number, body: unknown): void {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => body,
+    }) as unknown as typeof fetch;
+  }
+
+  it('reports success on a 201 response', async () => {
+    mockFetchOnce(201, { user: {} });
+
+    await expect(saveUserProfile(input)).resolves.toEqual({
+      ok: true,
+      retryable: false,
+    });
+  });
+
+  it('flags a 409 EMAIL_ALREADY_REGISTERED as non-retryable duplicate', async () => {
+    mockFetchOnce(409, {
+      error: { code: 'EMAIL_ALREADY_REGISTERED', message: 'taken' },
+    });
+
+    await expect(saveUserProfile(input)).resolves.toEqual({
+      ok: false,
+      retryable: false,
+      alreadyRegistered: true,
+    });
+  });
+
+  it('keeps other 409 responses generic', async () => {
+    mockFetchOnce(409, { error: { code: 'VALIDATION', message: 'nope' } });
+
+    await expect(saveUserProfile(input)).resolves.toEqual({
+      ok: false,
+      retryable: false,
+    });
+  });
+
+  it('treats server errors as retryable failures', async () => {
+    mockFetchOnce(500, {});
+
+    await expect(saveUserProfile(input)).resolves.toEqual({
+      ok: false,
+      retryable: true,
+    });
+  });
+
+  it('treats network failures as retryable failures', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
+
+    await expect(saveUserProfile(input)).resolves.toEqual({
+      ok: false,
+      retryable: true,
+    });
   });
 });

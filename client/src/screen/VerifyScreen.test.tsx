@@ -191,6 +191,30 @@ describe('VerifyScreen', () => {
     ).toBeTruthy();
   });
 
+  it('blocks a taken email at the verify screen with the duplicate message and a sign-in link', async () => {
+    mockRegistration({ validationErrorKey: 'errorEmailAlreadyRegistered' });
+
+    const root = await renderScreen();
+
+    expect(
+      root.findByProps({
+        children: strings.auth.registration.emailAlreadyRegistered,
+      }),
+    ).toBeTruthy();
+
+    // Blocked in place: no navigation fires automatically for a duplicate.
+    expect(mockRouterReplace).not.toHaveBeenCalled();
+    expect(mockRouterBack).not.toHaveBeenCalled();
+
+    // The user can choose to go sign in from the message itself.
+    const signInLink = root.findByProps({ testID: 'verify-go-signin' });
+    await act(async () => {
+      signInLink.props.onPress();
+    });
+    expect(mockRouterReplace).toHaveBeenCalledTimes(1);
+    expect(mockRouterReplace).toHaveBeenCalledWith('/sign-in');
+  });
+
   it('returns to the login screen when the back link is pressed', async () => {
     const root = await renderScreen();
 
@@ -259,7 +283,12 @@ describe('VerifyScreen', () => {
     const registration = strings.auth.registration;
 
     function mockDetectionState(
-      state: 'idle' | 'verified' | 'transientError' | 'unrecoverable',
+      state:
+        | 'idle'
+        | 'verified'
+        | 'transientError'
+        | 'unrecoverable'
+        | 'alreadyRegistered',
       overrides: Partial<ReturnType<typeof useVerificationDetection>> = {},
     ): void {
       mockUseVerificationDetection.mockReset();
@@ -401,6 +430,23 @@ describe('VerifyScreen', () => {
         detectionOptions().onUnrecoverable();
       });
       expect(mockRouterReplace).toHaveBeenCalledWith('/screen/verify');
+    });
+
+    it('blocks a duplicate landing with the already-registered message and no navigation', async () => {
+      mockDetectionState('alreadyRegistered');
+
+      const root = await renderScreen();
+
+      const texts = root.findAllByType(Text).map((node) => node.props.children);
+      expect(texts).toContain(registration.emailAlreadyRegistered);
+      expect(root.findByProps({ testID: 'register-email-input' })).toBeTruthy();
+      expect(mockRouterReplace).not.toHaveBeenCalled();
+
+      const signInLink = root.findByProps({ testID: 'verify-go-signin' });
+      await act(async () => {
+        signInLink.props.onPress();
+      });
+      expect(mockRouterReplace).toHaveBeenCalledWith('/sign-in');
     });
   });
 });

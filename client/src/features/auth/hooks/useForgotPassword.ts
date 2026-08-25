@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { validateEverestEmail } from '../../../utils/validation';
-import type { ValidationMessageKey } from '../../../types';
+import type { EmailFormatErrorKey } from '../../../types';
 import type { ForgotPasswordState } from '../types';
 import {
   requestPasswordReset,
@@ -14,7 +14,7 @@ interface UseForgotPasswordOptions {
 export function useForgotPassword(options: UseForgotPasswordOptions = {}): {
   email: string;
   onEmailChange: (text: string) => void;
-  fieldErrorKey?: ValidationMessageKey;
+  fieldErrorKey?: EmailFormatErrorKey;
   state: ForgotPasswordState;
   submit: () => Promise<void>;
 } {
@@ -24,7 +24,7 @@ export function useForgotPassword(options: UseForgotPasswordOptions = {}): {
   const [email, setEmail] = useState('');
   const [state, setState] = useState<ForgotPasswordState>({ kind: 'idle' });
   const [fieldErrorKey, setFieldErrorKey] = useState<
-    ValidationMessageKey | undefined
+    EmailFormatErrorKey | undefined
   >(undefined);
   const submittingRef = useRef(false);
 
