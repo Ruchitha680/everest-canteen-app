@@ -158,6 +158,15 @@ export class ProfileValidationError extends Error {
   }
 }
 
+export class DuplicateProfileEmailError extends Error {
+  constructor(
+    message = 'This email is already registered. You already have an account — try signing in instead.',
+  ) {
+    super(message);
+    this.name = 'DuplicateProfileEmailError';
+  }
+}
+
 const PHONE_PATTERN = /^\d{7,15}$/;
 const EMAIL_INPUT_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -194,6 +203,14 @@ export async function saveUserProfile(
       : '';
   if (!email) {
     throw new InvalidSessionTokenError('Session token carries no email claim');
+  }
+
+  // Uniqueness guard: another account already claims this email, so refuse
+  // to create a second profile record for it. Re-saves for the SAME uid
+  // (retry after a partial completion) keep working.
+  const existingByEmail = await getProfileByEmail(email);
+  if (existingByEmail && existingByEmail.uid !== uid) {
+    throw new DuplicateProfileEmailError();
   }
 
   const docRef = getCanteenFirestore().doc(`users/${uid}`);
