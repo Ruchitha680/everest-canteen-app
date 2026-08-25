@@ -1,21 +1,13 @@
 import { useMemo } from 'react';
-import { View } from 'react-native';
 
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from '../LegalPage/LegalPage.styles';
+import { Bullets } from '../Bullets/Bullets';
 
 export function ContactSupportContent() {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-
-  const bullets = (items: string[]) =>
-    items.map((item, i) => (
-      <View key={i} style={styles.bulletRow}>
-        <AppText style={styles.bullet}>{'\u2022'}</AppText>
-        <AppText style={styles.bulletText}>{item}</AppText>
-      </View>
-    ));
 
   return (
     <>
@@ -29,11 +21,13 @@ export function ContactSupportContent() {
       <AppText style={styles.body}>
         For the following types of queries, contact: rameshsankhua7@gmail.com
       </AppText>
-      {bullets([
-        'General questions',
-        'Order-related problems',
-        'Refund-related requests',
-      ])}
+      <Bullets
+        items={[
+          'General questions',
+          'Order-related problems',
+          'Refund-related requests',
+        ]}
+      />
 
       <AppText style={styles.sectionTitle}>Telephone Support</AppText>
       <AppText style={styles.body}>Phone: 9590905719</AppText>
