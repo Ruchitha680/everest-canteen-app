@@ -148,7 +148,7 @@ describe('profileService', () => {
       );
 
       expect(mockApiGet).toHaveBeenCalledWith(
-        'http://10.0.2.2:3000/api/v1/users/profile?email=divya%40everest.engineering',
+        '/api/v1/users/profile?email=divya%40everest.engineering',
       );
       expect(view).toEqual({
         role: 'user',
@@ -161,12 +161,7 @@ describe('profileService', () => {
       });
     });
 
-    it('keeps web requests relative so the dev proxy serves the API', async () => {
-      const nativeOs = Platform.OS;
-      Object.defineProperty(Platform, 'OS', {
-        value: 'web',
-        configurable: true,
-      });
+    it('keeps requests relative so apiClient can prepend the base URL', async () => {
       mockApiGet.mockResolvedValue({
         user: {
           uid: 'u1',
@@ -181,10 +176,6 @@ describe('profileService', () => {
       expect(mockApiGet).toHaveBeenCalledWith(
         '/api/v1/users/profile?email=divya%40everest.engineering',
       );
-      Object.defineProperty(Platform, 'OS', {
-        value: nativeOs,
-        configurable: true,
-      });
     });
 
     it('falls back to the email local-part when fullName is missing', async () => {
@@ -251,15 +242,12 @@ describe('profileService', () => {
         phoneNumber: ' +911234567890 ',
       });
 
-      expect(mockApiPatch).toHaveBeenCalledWith(
-        'http://10.0.2.2:3000/api/v1/users/profile',
-        {
-          uid: 'uid-9',
-          fullName: 'Divya Swarupa',
-          email: 'divya@everest.engineering',
-          phoneNumber: '+911234567890',
-        },
-      );
+      expect(mockApiPatch).toHaveBeenCalledWith('/api/v1/users/profile', {
+        uid: 'uid-9',
+        fullName: 'Divya Swarupa',
+        email: 'divya@everest.engineering',
+        phoneNumber: '+911234567890',
+      });
     });
   });
 
