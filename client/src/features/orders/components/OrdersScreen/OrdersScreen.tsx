@@ -1,4 +1,11 @@
-import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -26,9 +33,7 @@ import {
   confirmAndCreateOrder,
   createCheckoutSession,
 } from '../../../payments/services/paymentsApi';
-import {
-  openCheckout,
-} from '../../../payments/services/razorpayCheckout';
+import { openCheckout } from '../../../payments/services/razorpayCheckout';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 import type { CheckoutResult, CheckoutSession } from '../../../payments/types';
 import {
