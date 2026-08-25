@@ -18,6 +18,13 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockRouterPush }),
 }));
 
+// The real SessionProvider subscribes via the modular SDK; isolate it here
+// (the provider under test stays real, only the Firebase transport fakes).
+jest.mock('firebase/auth', () => ({
+  onAuthStateChanged: jest.fn(() => jest.fn()),
+  signOut: jest.fn(),
+}));
+
 const mockRouterPush = jest.fn();
 
 const mockSessionUserRef: {

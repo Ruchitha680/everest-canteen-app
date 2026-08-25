@@ -26,6 +26,8 @@ export interface UserProfileRecord {
   email: string;
   fullName: string;
   phoneNumber: string | null;
+  /** Stored registration role; omitted for legacy documents without one. */
+  role?: 'user' | 'chef';
 }
 
 /**
@@ -47,12 +49,19 @@ export async function getProfileByEmail(
     return null;
   }
   const data = doc.data() as Record<string, unknown>;
-  return {
+  const profile: UserProfileRecord = {
     uid: typeof data.uid === 'string' ? data.uid : doc.id,
     email: typeof data.email === 'string' ? data.email : normalized,
     fullName: typeof data.fullName === 'string' ? data.fullName : '',
     phoneNumber: typeof data.phoneNumber === 'string' ? data.phoneNumber : null,
   };
+  // Spec 010: pass the stored registration role through for session
+  // restoration; legacy documents without it simply omit the field so
+  // clients fail safe instead of guessing.
+  if (data.role === 'user' || data.role === 'chef') {
+    profile.role = data.role;
+  }
+  return profile;
 }
 
 export interface UpdateProfileFieldsInput {

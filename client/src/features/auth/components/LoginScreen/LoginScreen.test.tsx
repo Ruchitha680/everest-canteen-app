@@ -47,12 +47,15 @@ const mockDimensions = useWindowDimensions as jest.Mock;
 
 const theme = getTheme('light');
 
-async function renderLoginScreen(colorScheme: 'light' | 'dark' = 'light') {
+async function renderLoginScreen(
+  colorScheme: 'light' | 'dark' = 'light',
+  props: { sessionExpired?: boolean } = {},
+) {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
       <ThemeProvider colorScheme={colorScheme}>
-        <LoginScreen />
+        <LoginScreen sessionExpired={props.sessionExpired} />
       </ThemeProvider>,
     );
   });
@@ -156,7 +159,11 @@ describe('LoginScreen', () => {
   });
 
   it('navigates to the menu with the user role after a successful sign-in', async () => {
-    mockSignIn.mockResolvedValue({ ok: true, role: 'user' });
+    mockSignIn.mockResolvedValue({
+      ok: true,
+      role: 'user',
+      sessionPersisted: true,
+    });
     const tree = await renderLoginScreen();
 
     await submitWith(tree.root, 'chaitanya@everest.engineering');
@@ -173,7 +180,11 @@ describe('LoginScreen', () => {
   });
 
   it('navigates to the menu with the chef role for any other valid email', async () => {
-    mockSignIn.mockResolvedValue({ ok: true, role: 'chef' });
+    mockSignIn.mockResolvedValue({
+      ok: true,
+      role: 'chef',
+      sessionPersisted: true,
+    });
     const tree = await renderLoginScreen();
 
     await submitWith(tree.root, 'chef@gmail.com');
@@ -351,7 +362,11 @@ describe('LoginScreen validation UX', () => {
   it('lets a corrected resubmission navigate to the menu', async () => {
     mockSignIn
       .mockResolvedValueOnce({ ok: false, error: 'invalidCredentials' })
-      .mockResolvedValueOnce({ ok: true, role: 'user' });
+      .mockResolvedValueOnce({
+        ok: true,
+        role: 'user',
+        sessionPersisted: true,
+      });
     const tree = await renderLoginScreen();
     const [emailInput, passwordInput] = textInputs(tree.root);
     const submit = tree.root.findByProps({ testID: 'login-submit' });
@@ -508,7 +523,7 @@ describe('LoginScreen submission trust', () => {
     expect(submit.props.accessibilityState).toMatchObject({ disabled: true });
 
     await act(async () => {
-      resolveSignIn({ ok: true, role: 'user' });
+      resolveSignIn({ ok: true, role: 'user', sessionPersisted: true });
     });
 
     expect(mockReplace).toHaveBeenCalledTimes(1);
@@ -718,5 +733,36 @@ describe('LoginScreen password-reset entry point', () => {
     expect(mockPush).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledWith('/forgot-password');
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe('session-expired notice (spec 010)', () => {
+  it('shows the centralized expired-session notice when flagged', async () => {
+    const tree = await renderLoginScreen('light', { sessionExpired: true });
+
+    const banner = tree.root.findByProps({
+      testID: 'session-expired-notice',
+    });
+    const texts = banner.findAllByType(Text);
+    expect(texts[0]?.props.children).toBe(strings.auth.sessionExpiredNotice);
+  });
+
+  it('hides the notice for ordinary visits and member-initiated sign-outs', async () => {
+    const tree = await renderLoginScreen('light');
+
+    expect(
+      tree.root.findAllByProps({ testID: 'session-expired-notice' }),
+    ).toHaveLength(0);
+  });
+
+  it('styles the notice from theme tokens in both modes', async () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const tree = await renderLoginScreen(mode, { sessionExpired: true });
+      const banner = tree.root.findByProps({
+        testID: 'session-expired-notice',
+      });
+      const style = StyleSheet.flatten(banner.props.style);
+      expect(style.backgroundColor).toBe(getTheme(mode).colors.badgeTint);
+    }
   });
 });

@@ -12,6 +12,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
 import type { Role } from '../../../auth/types';
 import { useProfile } from '../../hooks/useProfile';
+import { useSignOut } from '../../hooks/useSignOut';
 import type { ProfileView } from '../../types';
 import { EditProfileModal } from '../EditProfileModal/EditProfileModal';
 import { createStyles } from './ProfileScreen.styles';
@@ -131,6 +132,7 @@ function NotificationsCard({ profile }: { profile: ProfileView }) {
  * states per FR-015/FR-011 and skips missing rows per FR-010.
  */
 export function ProfileScreen({ role }: ProfileScreenProps) {
+  const { signOut } = useSignOut();
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
@@ -211,7 +213,9 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           <View style={styles.actions}>
             <AppButton
               label={strings.profile.signOut}
-              onPress={() => {}}
+              onPress={() => {
+                void signOut();
+              }}
               variant="destructiveSoft"
             />
             <AppButton

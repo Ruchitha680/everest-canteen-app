@@ -13,7 +13,7 @@ export const createStyles = ({ colors, spacing, radius, typography }: Theme) =>
       justifyContent: 'center',
     },
     disabled: {
-      backgroundColor: colors.disabled,
+      opacity: 0.7,
     },
     title: {
       fontFamily: typography.family.semibold,

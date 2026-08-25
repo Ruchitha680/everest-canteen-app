@@ -7,10 +7,25 @@ import { ThemeProvider } from '../../theme/ThemeProvider';
 import { SplashScreen } from './SplashScreen';
 
 const mockReplace = jest.fn();
+const mockRetryRestore = jest.fn();
+
+const mockSessionState = {
+  isLoading: true,
+  isAuthenticated: false,
+  role: null as string | null,
+  user: null as { uid: string; email: string } | null,
+};
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     replace: mockReplace,
+  }),
+}));
+
+jest.mock('../../features/auth/context/SessionContext', () => ({
+  useSession: () => ({
+    ...mockSessionState,
+    retryRestore: mockRetryRestore,
   }),
 }));
 
@@ -23,17 +38,18 @@ async function renderSplash(colorScheme?: 'light' | 'dark' | null) {
       </ThemeProvider>,
     );
   });
+  treeRoots = [tree!];
   return tree!;
 }
 
 describe('SplashScreen', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
     mockReplace.mockClear();
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
+    mockRetryRestore.mockClear();
+    mockSessionState.isLoading = true;
+    mockSessionState.isAuthenticated = false;
+    mockSessionState.role = null;
+    mockSessionState.user = null;
   });
 
   it('renders the centralized app name and tagline', async () => {
@@ -114,30 +130,112 @@ describe('SplashScreen', () => {
     );
   });
 
-  it('replaces onto the sign-in route once after two seconds', async () => {
+  it('keeps the brand visuals and navigates nowhere while loading', async () => {
+    await renderSplash();
+
+    // Awaiting the render already flushed every microtask; a fixed timer
+    // would have fired by now if one still existed.
     expect(mockReplace).not.toHaveBeenCalled();
+    expect(
+      rootHasText(strings.app.name) && rootHasText(strings.app.tagline),
+    ).toBe(true);
+  });
+
+  it('exits to the role home exactly once when authenticated', async () => {
+    mockSessionState.isLoading = false;
+    mockSessionState.isAuthenticated = true;
+    mockSessionState.role = 'user';
+    mockSessionState.user = { uid: 'uid-9', email: 'm@everest.engineering' };
 
     await renderSplash();
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/menu?role=user');
+  });
+
+  it('exits to sign-in when there is no valid session', async () => {
+    mockSessionState.isLoading = false;
+
+    await renderSplash();
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('transitions from loading to sign-in exactly once with no premature flash', async () => {
+    const first = await renderSplash();
     expect(mockReplace).not.toHaveBeenCalled();
 
+    mockSessionState.isLoading = false;
     await act(async () => {
-      jest.advanceTimersByTime(2000);
+      first.update(
+        <ThemeProvider>
+          <SplashScreen />
+        </ThemeProvider>,
+      );
     });
 
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/sign-in');
   });
 
-  it('cancels the pending handoff when unmounted early', async () => {
-    const tree = await renderSplash();
+  it('repeated rapid remounts stay stable without duplicate navigation', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      await renderSplash();
+    }
+    // Every mount is still unresolved: nothing navigates prematurely.
+    expect(mockReplace).not.toHaveBeenCalled();
 
-    await act(async () => {
-      tree.unmount();
-    });
-    await act(async () => {
-      jest.advanceTimersByTime(5000);
-    });
+    mockSessionState.isLoading = false;
+    mockSessionState.isAuthenticated = true;
+    mockSessionState.role = 'chef';
+    const last = await renderSplash();
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/menu?role=chef');
+    void last;
+  });
+
+  it('shows the restore error with retry when a user is stuck without a role', async () => {
+    mockSessionState.isLoading = false;
+    mockSessionState.user = { uid: 'uid-9', email: 'm@everest.engineering' };
+
+    await renderSplash();
 
     expect(mockReplace).not.toHaveBeenCalled();
+    expect(rootHasText(strings.auth.restoreErrorTitle)).toBe(true);
+    expect(rootHasText(strings.auth.restoreErrorMessage)).toBe(true);
+    const retry = findPressableByText(strings.auth.retryAction);
+    expect(retry).toBeDefined();
+
+    await act(async () => {
+      retry?.props.onPress?.();
+    });
+    expect(mockRetryRestore).toHaveBeenCalledTimes(1);
   });
 });
+
+function rootHasText(text: string): boolean {
+  return treeRoots.some((root) =>
+    root.root.findAllByType(Text).some((node) => node.props.children === text),
+  );
+}
+
+let treeRoots: renderer.ReactTestRenderer[] = [];
+
+function findPressableByText(
+  text: string,
+): { props: { onPress?: () => void } } | undefined {
+  for (const root of treeRoots) {
+    const candidates = root.root.findAll(
+      (node) => typeof node.props.onPress === 'function',
+    );
+    for (const node of candidates) {
+      const children = node.findAllByType(Text);
+      if (children.some((child) => child.props.children === text)) {
+        return node;
+      }
+    }
+  }
+  return undefined;
+}
