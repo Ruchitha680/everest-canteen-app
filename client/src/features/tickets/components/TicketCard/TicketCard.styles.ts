@@ -31,6 +31,14 @@ export const createStyles = ({ colors, fonts, spacing, radius }: Theme) =>
     cardBody: {
       flex: 1,
     },
+    editIconButton: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      padding: spacing.sm,
+      borderRadius: radius.button,
+      zIndex: 1,
+    },
     title: {
       fontFamily: fonts.nunitoBold,
       fontSize: 22,
@@ -45,7 +53,8 @@ export const createStyles = ({ colors, fonts, spacing, radius }: Theme) =>
     actionRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.md,
+      flexWrap: 'wrap',
+      gap: spacing.sm,
     },
     metaLine: {
       flexDirection: 'row',
@@ -104,5 +113,31 @@ export const createStyles = ({ colors, fonts, spacing, radius }: Theme) =>
       fontFamily: fonts.nunitoSemibold,
       fontSize: 13,
       color: colors.green,
+    },
+    actionPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.actionBg,
+      borderRadius: radius.button,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+    },
+    actionLabel: {
+      fontFamily: fonts.nunitoSemibold,
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    raisedByBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    raisedByText: {
+      fontFamily: fonts.nunitoRegular,
+      fontSize: 13,
+      color: colors.textSecondary,
     },
   });

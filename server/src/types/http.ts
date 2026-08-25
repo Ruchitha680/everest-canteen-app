@@ -20,6 +20,7 @@ export type ApiErrorCode =
   | 'INVALID_DOMAIN'
   | 'VALIDATION'
   | 'CONFLICT'
+  | 'FORBIDDEN'
   | 'USER_NOT_FOUND'
   | 'EMAIL_NOT_VERIFIED'
   | 'ALREADY_COMPLETED'

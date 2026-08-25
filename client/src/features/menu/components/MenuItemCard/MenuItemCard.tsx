@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
-import { Feather, MaterialIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
+import { SquarePen } from 'lucide-react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -79,8 +80,7 @@ export function MenuItemCard({
                 onPress={onEdit}
                 style={styles.actionPill}
               >
-                <MaterialIcons
-                  name="edit"
+                <SquarePen
                   size={styles.actionIcon.fontSize}
                   color={theme.colors.textSecondary}
                 />

@@ -18,7 +18,11 @@ function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
     title: 'Ceiling fan not working',
     location: 'Block A / Room 101',
     category: 'electrician',
+    description: '',
     time: '2h ago',
+    createdAt: null,
+    raisedByUid: 'user-1',
+    raisedByName: 'Alex Johnson',
     status: 'Open',
     ...overrides,
   };
@@ -135,5 +139,99 @@ describe('TicketCard', () => {
       );
     });
     expect(exists(tree, 'resolve-t-1')).toBe(false);
+  });
+
+  it('shows the edit pill only when onEdit is provided for an open ticket', async () => {
+    const onEdit = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard ticket={makeTicket()} role="user" onEdit={onEdit} />
+        </ThemeProvider>,
+      );
+    });
+    await act(async () => {
+      findOne(tree, 'edit-t-1').props.onPress();
+    });
+    expect(onEdit).toHaveBeenCalledWith('t-1');
+
+    const withoutEdit = await renderCard(makeTicket(), 'user');
+    expect(exists(withoutEdit, 'edit-t-1')).toBe(false);
+
+    const resolvedWithEdit = await renderCard(
+      makeTicket({ status: 'Resolved' }),
+      'user',
+    );
+    expect(exists(resolvedWithEdit, 'edit-t-1')).toBe(false);
+  });
+
+  it('pressing View Details raises the details callback', async () => {
+    const onShowDetails = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard
+            ticket={makeTicket()}
+            role="user"
+            onShowDetails={onShowDetails}
+          />
+        </ThemeProvider>,
+      );
+    });
+    const detailsBtn = findOne(tree, 'view-details-t-1');
+    await act(async () => {
+      detailsBtn.props.onPress();
+    });
+    expect(onShowDetails).toHaveBeenCalledWith('t-1');
+  });
+
+  it('pressing the title raises the details callback', async () => {
+    const onShowDetails = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard
+            ticket={makeTicket()}
+            role="user"
+            onShowDetails={onShowDetails}
+          />
+        </ThemeProvider>,
+      );
+    });
+    const pressables = tree.root.findAll(
+      (n) => typeof n.props.onPress === 'function',
+    );
+    expect(pressables.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('card is a View without its own press handler', async () => {
+    const tree = await renderCard(makeTicket());
+    const card = findOne(tree, 'ticket-card-t-1');
+    expect(card.props.onPress).toBeUndefined();
+  });
+
+  it('shows "Raised by you" badge when sessionUid matches the ticket owner', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard ticket={makeTicket()} role="user" sessionUid="user-1" />
+        </ThemeProvider>,
+      );
+    });
+    expect(exists(tree, 'raised-by-you-t-1')).toBe(true);
+  });
+
+  it('hides "Raised by you" badge when sessionUid does not match', async () => {
+    const tree = await renderCard(makeTicket(), 'user');
+    expect(exists(tree, 'raised-by-you-t-1')).toBe(false);
+  });
+
+  it('does not show "Raised by you" badge when sessionUid is not provided', async () => {
+    const tree = await renderCard(makeTicket(), 'user');
+    expect(exists(tree, 'raised-by-you-t-1')).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 export type ApiErrorCode =
   | 'VALIDATION'
   | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
   | 'CONFLICT'
   | 'NOT_FOUND'
   | 'UNAUTHORIZED'

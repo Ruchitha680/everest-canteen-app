@@ -44,6 +44,11 @@ export const createStyles = ({
       fontSize: typography.size.sm,
       color: colors.text,
     },
+    multilineInput: {
+      minHeight: 88,
+      paddingTop: spacing.md - 2,
+      textAlignVertical: 'top',
+    },
     inputError: {
       borderColor: colors.error,
     },

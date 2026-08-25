@@ -12,31 +12,37 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   title: string;
   body: string;
+  variant?: 'delete' | 'resolve';
+  confirmLabel?: string;
 }
 
-/**
- * Shared destructive-action confirmation rendered inside the same shared
- * modal wrapper as Add/Edit Item (Figma delete-item reference).
- * Keeps the warning icon, heading, body copy and Cancel/Delete actions.
- */
 export function ConfirmDialog({
   visible,
   onCancel,
   onConfirm,
   title,
   body,
+  variant = 'delete',
+  confirmLabel,
 }: ConfirmDialogProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
+  const isResolve = variant === 'resolve';
+  const iconName = isResolve ? 'check-circle' : 'trash-2';
+  const iconColor = isResolve ? theme.colors.accent : theme.colors.delete;
+  const iconBg = isResolve ? theme.colors.accentSoft : theme.colors.lightDelete;
+  const buttonLabel =
+    confirmLabel ??
+    (isResolve ? strings.menu.confirm : strings.menu.deleteItem);
 
   return (
     <AppModal visible={visible} onClose={onCancel}>
       <View style={styles.content} testID="confirm-dialog">
-        <View style={styles.iconCircle}>
+        <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
           <Feather
-            name="trash-2"
+            name={iconName}
             size={theme.typography.size.lg}
-            color={theme.colors.delete}
+            color={iconColor}
           />
         </View>
         <Text style={styles.title}>{title}</Text>
@@ -54,11 +60,16 @@ export function ConfirmDialog({
           <Pressable
             testID="confirm-delete-accept"
             accessibilityRole="button"
-            accessibilityLabel={strings.menu.deleteItem}
-            style={[styles.button, styles.deleteButton]}
+            accessibilityLabel={buttonLabel}
+            style={[
+              styles.button,
+              isResolve ? styles.resolveButton : styles.deleteButton,
+            ]}
             onPress={onConfirm}
           >
-            <Text style={styles.deleteLabel}>{strings.menu.deleteItem}</Text>
+            <Text style={isResolve ? styles.resolveLabel : styles.deleteLabel}>
+              {buttonLabel}
+            </Text>
           </Pressable>
         </View>
       </View>

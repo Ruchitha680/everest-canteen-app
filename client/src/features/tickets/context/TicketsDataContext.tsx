@@ -1,48 +1,149 @@
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react';
 
-import { INITIAL_TICKETS } from '../data/ticketData';
-import { createTicket, resolveTicket } from '../services/ticketService';
-import type { Ticket, TicketDraft } from '../types';
+import { useSession } from '../../auth/context/SessionContext';
+import { remoteSyncEnabled } from '../../menu/services/menuApi';
+import {
+  createTicketRequest,
+  fetchTickets,
+  resolveTicketRequest,
+  updateTicketRequest,
+} from '../services/ticketApi';
+import { subscribeToTicketUpdates } from '../services/ticketsRealtime';
+import {
+  applyTicketUpdate,
+  resolveUnknownNames,
+} from '../services/ticketService';
+import type { Ticket, TicketDraft, TicketEditDraft } from '../types';
 
 interface TicketsDataContextValue {
   tickets: Ticket[];
-  reportTicket: (draft: TicketDraft) => void;
-  resolveTicket: (ticketId: string) => void;
+  /**
+   * Mutations return whether they persisted; false keeps the caller's form
+   * open with an error while the stored data stays untouched (spec 010).
+   */
+  reportTicket: (draft: TicketDraft) => Promise<boolean>;
+  updateTicket: (ticketId: string, draft: TicketEditDraft) => Promise<boolean>;
+  resolveTicket: (ticketId: string) => Promise<boolean>;
 }
 
 /**
- * Single shared ticket collection for both roles (spec 007 FR-012): users
- * report into it, chefs resolve within it. Mounted at the app root so the
- * collection survives tab navigation and role switches during a session.
+ * Shared ticket collection for both roles. State is fully server-driven
+ * (spec 010): the initial list loads from the API and stays live through the
+ * snapshot/poll subscription in ticketsRealtime; mutation responses merge in
+ * immediately so the actor sees their own change without waiting for sync.
  */
 const TicketsDataContext = createContext<TicketsDataContextValue | undefined>(
   undefined,
 );
 
 export function TicketsDataProvider({ children }: { children: ReactNode }) {
-  const [tickets, setTickets] = useState<Ticket[]>(INITIAL_TICKETS);
+  const { role, uid } = useSession();
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const isChef = role === 'chef';
 
-  function reportTicket(draft: TicketDraft): void {
-    setTickets((current) => [createTicket(draft), ...current]);
-  }
+  // Live list for the current viewer; no session or remote sync means an
+  // intentionally empty collection (no static seed data).
+  useEffect(() => {
+    if (!remoteSyncEnabled() || !uid) {
+      return undefined;
+    }
+    let active = true;
+    void fetchTickets(isChef)
+      .then(async (remote) => {
+        if (active && remote) {
+          setTickets(await resolveUnknownNames(remote));
+        }
+      })
+      .catch(() => undefined);
+    const unsubscribe = subscribeToTicketUpdates(
+      { isChef, sessionUid: uid },
+      async (next) => {
+        if (active) {
+          setTickets(await resolveUnknownNames(next));
+        }
+      },
+    );
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [isChef, uid]);
 
-  function resolveTicketById(ticketId: string): void {
-    setTickets((current) => resolveTicket(current, ticketId));
-  }
+  const reportTicket = useCallback(async (draft: TicketDraft) => {
+    const created = await createTicketRequest(draft).catch((error: unknown) => {
+      console.error('[TicketsDataContext] reportTicket failed:', error);
+      return null;
+    });
+    if (!created) {
+      console.warn(
+        '[TicketsDataContext] reportTicket returned no result — check remoteSyncEnabled, auth token, or server',
+      );
+      return false;
+    }
+    setTickets((current) => applyTicketUpdate(current, created));
+    resolveUnknownNames([created]).then((resolved) => {
+      if (resolved[0]?.raisedByName !== created.raisedByName) {
+        setTickets((current) => applyTicketUpdate(current, resolved[0]!));
+      }
+    });
+    return true;
+  }, []);
+
+  const updateTicket = useCallback(
+    async (ticketId: string, draft: TicketEditDraft) => {
+      const updated = await updateTicketRequest(ticketId, draft).catch(
+        (error: unknown) => {
+          console.error('[TicketsDataContext] updateTicket failed:', error);
+          return null;
+        },
+      );
+      if (!updated) {
+        return false;
+      }
+      setTickets((current) => applyTicketUpdate(current, updated));
+      resolveUnknownNames([updated]).then((resolved) => {
+        if (resolved[0]?.raisedByName !== updated.raisedByName) {
+          setTickets((current) => applyTicketUpdate(current, resolved[0]!));
+        }
+      });
+      return true;
+    },
+    [],
+  );
+
+  const resolveTicket = useCallback(
+    async (ticketId: string) => {
+      const resolved = await resolveTicketRequest(ticketId, isChef).catch(
+        (error: unknown) => {
+          console.error('[TicketsDataContext] resolveTicket failed:', error);
+          return null;
+        },
+      );
+      if (!resolved) {
+        return false;
+      }
+      setTickets((current) => applyTicketUpdate(current, resolved));
+      return true;
+    },
+    [isChef],
+  );
 
   const value = useMemo(
     () => ({
       tickets,
       reportTicket,
-      resolveTicket: resolveTicketById,
+      updateTicket,
+      resolveTicket,
     }),
-    [tickets],
+    [tickets, reportTicket, updateTicket, resolveTicket],
   );
 
   return (

@@ -35,6 +35,15 @@ import {
   getCanteenStatusHandler,
   putCanteenStatusHandler,
 } from '../controllers/canteenStatusController';
+import {
+  resolveNamesController,
+  ticketsCleanupController,
+  ticketsCreateController,
+  ticketsGetController,
+  ticketsListController,
+  ticketsResolveController,
+  ticketsUpdateController,
+} from '../controllers/ticketsController';
 
 export function createRouter(): Router {
   const router = Router();
@@ -75,6 +84,26 @@ export function createRouter(): Router {
 
   router.get('/api/v1/canteen/status', getCanteenStatusHandler);
   router.put('/api/v1/canteen/status', putCanteenStatusHandler);
+
+  router.get('/api/v1/tickets', requireAuth, ticketsListController);
+  router.post('/api/v1/tickets', requireAuth, ticketsCreateController);
+  router.get('/api/v1/tickets/:ticketId', requireAuth, ticketsGetController);
+  router.patch(
+    '/api/v1/tickets/:ticketId',
+    requireAuth,
+    ticketsUpdateController,
+  );
+  router.post(
+    '/api/v1/tickets/:ticketId/resolve',
+    requireAuth,
+    ticketsResolveController,
+  );
+  router.post('/api/v1/tickets/cleanup', ticketsCleanupController);
+  router.post(
+    '/api/v1/users/resolve-names',
+    requireAuth,
+    resolveNamesController,
+  );
 
   return router;
 }
