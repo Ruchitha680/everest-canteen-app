@@ -10,9 +10,7 @@ import { OrderCard } from './OrderCard';
 import { useMenuData } from '../../../menu/context/MenuDataContext';
 
 jest.mock('../../../menu/context/MenuDataContext', () => {
-  const actual = jest.requireActual(
-    '../../../menu/context/MenuDataContext',
-  );
+  const actual = jest.requireActual('../../../menu/context/MenuDataContext');
   const mockItems = [
     { id: 'breakfast-aloo-paratha', name: 'Aloo Paratha', isAvailable: true },
     { id: 'drinks-lassi', name: 'Lassi', isAvailable: true },
@@ -187,9 +185,7 @@ describe('OrderCard', () => {
     };
 
     jest.mocked(useMenuData).mockReturnValueOnce({
-      items: [
-        { id: 'snacks-samosa', name: 'Samosa', isAvailable: false },
-      ],
+      items: [{ id: 'snacks-samosa', name: 'Samosa', isAvailable: false }],
     } as ReturnType<typeof useMenuData>);
 
     const tree = await renderCard(unavailableOrder);

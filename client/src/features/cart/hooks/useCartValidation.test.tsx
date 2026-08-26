@@ -32,7 +32,8 @@ jest.mock('../../menu/context/MenuDataContext', () => ({
 function setup(cartQuantities: Record<string, number>, menuItems: MenuItem[]) {
   mockUseCart.mockReturnValue({
     quantities: cartQuantities,
-    quantityOf: (id: string) => Math.max(0, Math.floor(cartQuantities[id] ?? 0)),
+    quantityOf: (id: string) =>
+      Math.max(0, Math.floor(cartQuantities[id] ?? 0)),
     hasItems: Object.values(cartQuantities).some((qty) => qty > 0),
     increment: jest.fn(),
     decrement: jest.fn(),
@@ -84,13 +85,10 @@ describe('useCartValidation', () => {
   });
 
   it('marks canPlaceOrder true when cart has items and all are valid', async () => {
-    setup(
-      { 'item-1': 2, 'item-2': 1 },
-      [
-        makeMenuItem({ id: 'item-1', isAvailable: true, minQuantity: null }),
-        makeMenuItem({ id: 'item-2', isAvailable: true, minQuantity: 1 }),
-      ],
-    );
+    setup({ 'item-1': 2, 'item-2': 1 }, [
+      makeMenuItem({ id: 'item-1', isAvailable: true, minQuantity: null }),
+      makeMenuItem({ id: 'item-2', isAvailable: true, minQuantity: 1 }),
+    ]);
     const hook = await renderValidation();
     expect(hook.state().hasUnavailableItems).toBe(false);
     expect(hook.state().hasQuantityViolations).toBe(false);
@@ -98,13 +96,10 @@ describe('useCartValidation', () => {
   });
 
   it('detects unavailable items', async () => {
-    setup(
-      { 'item-1': 1, 'item-2': 2 },
-      [
-        makeMenuItem({ id: 'item-1', isAvailable: true }),
-        makeMenuItem({ id: 'item-2', isAvailable: false }),
-      ],
-    );
+    setup({ 'item-1': 1, 'item-2': 2 }, [
+      makeMenuItem({ id: 'item-1', isAvailable: true }),
+      makeMenuItem({ id: 'item-2', isAvailable: false }),
+    ]);
     const hook = await renderValidation();
     expect(hook.state().hasUnavailableItems).toBe(true);
     expect(hook.state().canPlaceOrder).toBe(false);
@@ -115,10 +110,9 @@ describe('useCartValidation', () => {
   });
 
   it('detects below-minimum quantity violations', async () => {
-    setup(
-      { 'item-1': 3 },
-      [makeMenuItem({ id: 'item-1', isAvailable: true, minQuantity: 5 })],
-    );
+    setup({ 'item-1': 3 }, [
+      makeMenuItem({ id: 'item-1', isAvailable: true, minQuantity: 5 }),
+    ]);
     const hook = await renderValidation();
     expect(hook.state().hasQuantityViolations).toBe(true);
     expect(hook.state().canPlaceOrder).toBe(false);
@@ -131,10 +125,9 @@ describe('useCartValidation', () => {
   });
 
   it('marks item valid when quantity meets minimum', async () => {
-    setup(
-      { 'item-1': 5 },
-      [makeMenuItem({ id: 'item-1', isAvailable: true, minQuantity: 5 })],
-    );
+    setup({ 'item-1': 5 }, [
+      makeMenuItem({ id: 'item-1', isAvailable: true, minQuantity: 5 }),
+    ]);
     const hook = await renderValidation();
     expect(hook.state().hasQuantityViolations).toBe(false);
     expect(hook.state().canPlaceOrder).toBe(true);
@@ -156,17 +149,15 @@ describe('useCartValidation', () => {
   });
 
   it('recomputes when menu items change', async () => {
-    setup(
-      { 'item-1': 1 },
-      [makeMenuItem({ id: 'item-1', isAvailable: true, minQuantity: null })],
-    );
+    setup({ 'item-1': 1 }, [
+      makeMenuItem({ id: 'item-1', isAvailable: true, minQuantity: null }),
+    ]);
     const hook = await renderValidation();
     expect(hook.state().canPlaceOrder).toBe(true);
 
-    setup(
-      { 'item-1': 1 },
-      [makeMenuItem({ id: 'item-1', isAvailable: false })],
-    );
+    setup({ 'item-1': 1 }, [
+      makeMenuItem({ id: 'item-1', isAvailable: false }),
+    ]);
     let latest!: CartValidationResult;
     function Probe() {
       latest = useCartValidation();

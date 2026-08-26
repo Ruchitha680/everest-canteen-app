@@ -28,7 +28,11 @@ export function Toast({ message, onDismiss, testID }: ToastProps) {
       accessibilityRole="alert"
     >
       <View style={styles.iconCircle}>
-        <MaterialIcons name="error" size={14} color={theme.colors.textPrimary} />
+        <MaterialIcons
+          name="error"
+          size={14}
+          color={theme.colors.textPrimary}
+        />
       </View>
       <Text style={styles.message} numberOfLines={3}>
         {message}
@@ -41,7 +45,11 @@ export function Toast({ message, onDismiss, testID }: ToastProps) {
         hitSlop={8}
         testID={testID ? `${testID}-dismiss` : undefined}
       >
-        <MaterialIcons name="close" size={14} color={theme.colors.textPrimary} />
+        <MaterialIcons
+          name="close"
+          size={14}
+          color={theme.colors.textPrimary}
+        />
       </Pressable>
     </View>
   );

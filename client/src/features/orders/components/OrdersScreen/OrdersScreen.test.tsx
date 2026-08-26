@@ -91,7 +91,8 @@ jest.mock('../../../cart/hooks/useHasUnavailableInCart', () => ({
 }));
 
 jest.mock('../../../cart/context/CartWarningContext', () => ({
-  CartWarningProvider: ({ children }: { children: React.ReactNode }) => children,
+  CartWarningProvider: ({ children }: { children: React.ReactNode }) =>
+    children,
   useCartWarning: () => ({
     pendingRemovals: [],
     recordRemoval: jest.fn(),

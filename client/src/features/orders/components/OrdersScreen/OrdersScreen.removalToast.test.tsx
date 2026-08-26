@@ -62,7 +62,8 @@ let mockLastConsumeResult: { id: string; name: string }[] = [];
 const mockRecordRemoval = jest.fn();
 const mockConsumeRemovals = jest.fn(() => mockLastConsumeResult);
 jest.mock('../../../cart/context/CartWarningContext', () => ({
-  CartWarningProvider: ({ children }: { children: React.ReactNode }) => children,
+  CartWarningProvider: ({ children }: { children: React.ReactNode }) =>
+    children,
   useCartWarning: () => ({
     pendingRemovals: [],
     recordRemoval: mockRecordRemoval,
@@ -87,9 +88,7 @@ import { OrdersScreen } from './OrdersScreen';
 
 function SessionRoleSetter() {
   const session = useSession();
-  return (
-    <Text onPress={() => session.setRole('user')}>role</Text>
-  );
+  return <Text onPress={() => session.setRole('user')}>role</Text>;
 }
 
 async function renderOrdersScreen() {
@@ -118,7 +117,8 @@ function findBanner(tree: renderer.ReactTestRenderer): string | null {
   try {
     const banner = tree.root.findByProps({ testID: 'removal-banner' });
     const textNode = banner.findAll(
-      (n) => n.props.testID === undefined && typeof n.props.children === 'string',
+      (n) =>
+        n.props.testID === undefined && typeof n.props.children === 'string',
     );
     return textNode.length > 0 ? textNode[0]!.props.children : null;
   } catch {

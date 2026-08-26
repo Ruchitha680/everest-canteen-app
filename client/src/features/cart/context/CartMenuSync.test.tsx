@@ -53,10 +53,7 @@ function Wrapper({ children }: { children: React.ReactNode }) {
   );
 }
 
-function setup(
-  cartQuantities: Record<string, number>,
-  menuItems: MenuItem[],
-) {
+function setup(cartQuantities: Record<string, number>, menuItems: MenuItem[]) {
   mockUseCart.mockReturnValue({
     quantities: cartQuantities,
     quantityOf: (id: string) =>

@@ -265,9 +265,7 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
     });
 
     const originalCount = state.items.length;
-    const item = state.items.find(
-      (i) => i.id === 'breakfast-aloo-paratha',
-    );
+    const item = state.items.find((i) => i.id === 'breakfast-aloo-paratha');
     expect(item).toBeDefined();
     expect(item!.categoryId).toBe('breakfast');
 
@@ -285,15 +283,11 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
     });
 
     expect(state.items.length).toBe(originalCount);
-    const updated = state.items.find(
-      (i) => i.id === 'breakfast-aloo-paratha',
-    );
+    const updated = state.items.find((i) => i.id === 'breakfast-aloo-paratha');
     expect(updated?.categoryId).toBe('snacks');
     expect(updated?.name).toBe(item!.name);
 
-    const duplicates = state.items.filter(
-      (i) => i.name === item!.name,
-    );
+    const duplicates = state.items.filter((i) => i.name === item!.name);
     expect(duplicates).toHaveLength(1);
 
     await act(async () => {

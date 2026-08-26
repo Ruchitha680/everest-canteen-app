@@ -1,10 +1,7 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
 
-import {
-  CartWarningProvider,
-  useCartWarning,
-} from './CartWarningContext';
+import { CartWarningProvider, useCartWarning } from './CartWarningContext';
 
 function Consumer({
   onState,
@@ -21,11 +18,22 @@ async function mountProvider() {
   await act(async () => {
     tree = renderer.create(
       <CartWarningProvider>
-        <Consumer onState={(v) => { state = v; }} />
+        <Consumer
+          onState={(v) => {
+            state = v;
+          }}
+        />
       </CartWarningProvider>,
     );
   });
-  return { tree, stateRef: { get current() { return state; } } };
+  return {
+    tree,
+    stateRef: {
+      get current() {
+        return state;
+      },
+    },
+  };
 }
 
 describe('CartWarningContext', () => {

@@ -36,10 +36,7 @@ export function CartMenuSync() {
         continue;
       }
 
-      if (
-        current.minQuantity !== null &&
-        qty < current.minQuantity
-      ) {
+      if (current.minQuantity !== null && qty < current.minQuantity) {
         const clamped = clampQuantity(current.minQuantity);
         if (clamped > qty) {
           const diff = clamped - qty;

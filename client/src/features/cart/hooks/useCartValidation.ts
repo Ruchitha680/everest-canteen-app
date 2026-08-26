@@ -40,8 +40,7 @@ export function useCartValidation(): CartValidationResult {
       const isUnavailable = menuItem ? !menuItem.isAvailable : true;
       const minQty = menuItem?.minQuantity ?? null;
       const currentQuantity = quantityOf(itemId);
-      const isBelowMinimum =
-        minQty !== null ? currentQuantity < minQty : false;
+      const isBelowMinimum = minQty !== null ? currentQuantity < minQty : false;
 
       return {
         itemId,
@@ -54,9 +53,7 @@ export function useCartValidation(): CartValidationResult {
     });
 
     const hasUnavailableItems = itemValidations.some((v) => v.isUnavailable);
-    const hasQuantityViolations = itemValidations.some(
-      (v) => v.isBelowMinimum,
-    );
+    const hasQuantityViolations = itemValidations.some((v) => v.isBelowMinimum);
     const canPlaceOrder = !hasUnavailableItems && !hasQuantityViolations;
 
     return {

@@ -59,7 +59,8 @@ jest.mock('../../../cart/hooks/useHasUnavailableInCart', () => ({
 }));
 
 jest.mock('../../../cart/context/CartWarningContext', () => ({
-  CartWarningProvider: ({ children }: { children: React.ReactNode }) => children,
+  CartWarningProvider: ({ children }: { children: React.ReactNode }) =>
+    children,
   useCartWarning: () => ({
     pendingRemovals: [],
     recordRemoval: jest.fn(),
@@ -84,16 +85,12 @@ import { OrdersScreen } from './OrdersScreen';
 
 function SessionRoleSetter() {
   const session = useSession();
-  return (
-    <Text onPress={() => session.setRole('user')}>role</Text>
-  );
+  return <Text onPress={() => session.setRole('user')}>role</Text>;
 }
 
 function TapToAdd({ itemId }: { itemId: string }) {
   const { increment } = useCart();
-  return (
-    <Text onPress={() => increment(itemId)}>add</Text>
-  );
+  return <Text onPress={() => increment(itemId)}>add</Text>;
 }
 
 async function renderWithValidation(
@@ -173,10 +170,9 @@ describe('OrdersScreen — minimum quantity warnings', () => {
       testID: 'warning-breakfast-aloo-paratha',
     });
     expect(warning).toBeTruthy();
-    const expectedMessage =
-      strings.realtimeSync.minQuantityWarning
-        .replace('{itemName}', 'Aloo Paratha')
-        .replace('{minQty}', '5');
+    const expectedMessage = strings.realtimeSync.minQuantityWarning
+      .replace('{itemName}', 'Aloo Paratha')
+      .replace('{minQty}', '5');
     expect(warning.props.message).toBe(expectedMessage);
   });
 
