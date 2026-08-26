@@ -63,14 +63,13 @@ jest.mock('../../../cart/hooks/useHasUnavailableInCart', () => ({
 }));
 
 let mockLastConsumeResult: { id: string; name: string }[] = [];
-let mockPendingRemovals: { id: string; name: string }[] = [];
 const mockRecordRemoval = jest.fn();
 const mockConsumeRemovals = jest.fn(() => mockLastConsumeResult);
 jest.mock('../../../cart/context/CartWarningContext', () => ({
   CartWarningProvider: ({ children }: { children: React.ReactNode }) =>
     children,
   useCartWarning: () => ({
-    pendingRemovals: mockPendingRemovals,
+    pendingRemovals: [],
     recordRemoval: mockRecordRemoval,
     consumeRemovals: mockConsumeRemovals,
   }),
@@ -81,19 +80,55 @@ jest.mock('../../../toast/context/ToastContext', () => ({
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+const MAGGIE_ITEM = {
+  id: 'item-1',
+  name: 'Maggie',
+  price: 40,
+  imageUrl: null,
+  isAvailable: true,
+  minQuantity: null,
+  categoryId: 'cat-1',
+  description: '',
+};
+
+let mockMenuItems: typeof MAGGIE_ITEM[] = [MAGGIE_ITEM];
+
+jest.mock('../../../menu/context/MenuDataContext', () => ({
+  MenuDataProvider: ({ children }: { children: React.ReactNode }) => children,
+  useMenuData: () => ({
+    items: mockMenuItems,
+    categories: [],
+    status: 'open',
+    isSavingStatus: false,
+    toggleStatus: jest.fn(),
+    toggleItemAvailability: jest.fn(),
+    saveItem: jest.fn(),
+    deleteItem: jest.fn(),
+  }),
+}));
+
 import strings from '../../../../constants/strings.json';
 import {
   SessionProvider,
   useSession,
 } from '../../../auth/context/SessionContext';
-import { CartProvider } from '../../../cart/context/CartContext';
-import { MenuDataProvider } from '../../../menu/context/MenuDataContext';
+import { CartProvider, useCart } from '../../../cart/context/CartContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { OrdersScreen } from './OrdersScreen';
 
 function SessionRoleSetter() {
   const session = useSession();
   return <Text onPress={() => session.setRole('user')}>role</Text>;
+}
+
+function CartItemAdder() {
+  const { increment } = useCart();
+  return <Text onPress={() => increment('item-1')}>add</Text>;
+}
+
+function CartItemRemover() {
+  const { remove } = useCart();
+  return <Text onPress={() => remove('item-1')}>remove</Text>;
 }
 
 async function renderOrdersScreen() {
@@ -103,10 +138,10 @@ async function renderOrdersScreen() {
       <ThemeProvider>
         <SessionProvider>
           <CartProvider>
-            <MenuDataProvider>
-              <OrdersScreen />
-              <SessionRoleSetter />
-            </MenuDataProvider>
+            <OrdersScreen />
+            <SessionRoleSetter />
+            <CartItemAdder />
+            <CartItemRemover />
           </CartProvider>
         </SessionProvider>
       </ThemeProvider>,
@@ -134,7 +169,7 @@ function findBanner(tree: renderer.ReactTestRenderer): string | null {
 describe('OrdersScreen removal banner', () => {
   beforeEach(() => {
     mockLastConsumeResult = [];
-    mockPendingRemovals = [];
+    mockMenuItems = [{ ...MAGGIE_ITEM }];
     mockRecordRemoval.mockClear();
     mockConsumeRemovals.mockClear();
     mockConsumeRemovals.mockImplementation(() => mockLastConsumeResult);
@@ -185,35 +220,42 @@ describe('OrdersScreen removal banner', () => {
     expect(findBanner(tree)).toBeNull();
   });
 
-  it('shows banner when removal arrives after component is already mounted', async () => {
+  it('shows banner when chef hides item while user is already on orders screen', async () => {
     mockLastConsumeResult = [];
 
     const tree = await renderOrdersScreen();
 
     expect(findBanner(tree)).toBeNull();
 
-    mockLastConsumeResult = [{ id: 'item-1', name: 'Fried Rice' }];
-    mockPendingRemovals = [{ id: 'item-1', name: 'Fried Rice' }];
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(findBanner(tree)).toBeNull();
+
+    mockMenuItems = [
+      {
+        id: 'item-1',
+        name: 'Maggie',
+        price: 40,
+        imageUrl: null,
+        isAvailable: false,
+        minQuantity: null,
+        categoryId: 'cat-1',
+        description: '',
+      },
+    ];
+    mockLastConsumeResult = [{ id: 'item-1', name: 'Maggie' }];
 
     await act(async () => {
-      tree.update(
-        <ThemeProvider>
-          <SessionProvider>
-            <CartProvider>
-              <MenuDataProvider>
-                <OrdersScreen />
-              </MenuDataProvider>
-            </CartProvider>
-          </SessionProvider>
-        </ThemeProvider>,
-      );
+      tree.root.findByProps({ children: 'add' }).props.onPress();
     });
 
     const bannerText = findBanner(tree);
     expect(bannerText).toBe(
       strings.realtimeSync.singleItemRemovedFromCart.replace(
         '{itemName}',
-        'Fried Rice',
+        'Maggie',
       ),
     );
   });

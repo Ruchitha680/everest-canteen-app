@@ -64,7 +64,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   cartRemoveRef.current = cart.remove;
 
   const hasUnavailable = useHasUnavailableInCart();
-  const { pendingRemovals, consumeRemovals } = useCartWarning();
+  const { consumeRemovals } = useCartWarning();
   const { items } = useMenuData();
   const validation = useCartValidation();
 
@@ -123,7 +123,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     }, 5000);
 
     return () => clearTimeout(timer);
-  }, [consumeRemovals, pendingRemovals]);
+  }, [consumeRemovals, items]);
 
   /**
    * Live status sync (spec 009 US3): a shared-channel subscription keeps
