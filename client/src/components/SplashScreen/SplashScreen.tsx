@@ -21,7 +21,10 @@ export function SplashScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isLoading, isAuthenticated, role, user, retryRestore } = useSession();
-  const styles = useMemo(() => createStyles(theme, insets.top), [theme, insets.top]);
+  const styles = useMemo(
+    () => createStyles(theme, insets.top),
+    [theme, insets.top],
+  );
   const restoreFailed = !isLoading && user !== null && role === null;
 
   useEffect(() => {

@@ -2,7 +2,10 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 import { spacing } from '../../../../theme/spacing';
 
-export const createStyles = ({ colors, fonts, radius, typography }: Theme, topInset: number = 0) =>
+export const createStyles = (
+  { colors, fonts, radius, typography }: Theme,
+  topInset: number = 0,
+) =>
   StyleSheet.create({
     screen: {
       flex: 1,

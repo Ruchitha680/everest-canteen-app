@@ -32,7 +32,10 @@ const FIELD_ERROR_COPY: Record<
 export function ForgotPasswordScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const styles = useMemo(() => createStyles(theme, insets.top), [theme, insets.top]);
+  const styles = useMemo(
+    () => createStyles(theme, insets.top),
+    [theme, insets.top],
+  );
   const { email, onEmailChange, fieldErrorKey, state, submit } =
     useForgotPassword();
 

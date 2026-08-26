@@ -51,7 +51,10 @@ export function AppHeader({
 }: AppHeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const styles = createStyles(theme, { compact: isCompact ?? false, topInset: insets.top });
+  const styles = createStyles(theme, {
+    compact: isCompact ?? false,
+    topInset: insets.top,
+  });
   const router = useRouter();
   const { state } = useProfile(role);
   const isChef = role === 'chef';
