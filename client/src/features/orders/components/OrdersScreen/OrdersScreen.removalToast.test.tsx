@@ -88,7 +88,7 @@ const MAGGIE_ITEM = {
   description: '',
 };
 
-let mockMenuItems: typeof MAGGIE_ITEM[] = [MAGGIE_ITEM];
+let mockMenuItems: (typeof MAGGIE_ITEM)[] = [MAGGIE_ITEM];
 
 jest.mock('../../../menu/context/MenuDataContext', () => ({
   MenuDataProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -163,7 +163,10 @@ function findBanner(tree: renderer.ReactTestRenderer): string | null {
   }
 }
 
-function isItemInCart(tree: renderer.ReactTestRenderer, itemId: string): boolean {
+function isItemInCart(
+  tree: renderer.ReactTestRenderer,
+  itemId: string,
+): boolean {
   try {
     tree.root.findByProps({ testID: `order-line-${itemId}` });
     return true;

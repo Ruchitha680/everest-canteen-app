@@ -116,9 +116,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         const prev = prevItems.get(itemId);
 
         const isDeleted = !current;
-        const isHidden =
-          current !== undefined &&
-          !current.isAvailable;
+        const isHidden = current !== undefined && !current.isAvailable;
 
         if (isDeleted) {
           deletedNames.push(prev?.name ?? itemId);
