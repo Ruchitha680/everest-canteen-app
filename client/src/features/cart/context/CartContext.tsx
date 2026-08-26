@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
+import { Platform } from 'react-native';
 
 import { ApiError } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
@@ -110,6 +111,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // cleanup. Save synchronously via AsyncStorage (which maps to localStorage
   // on web and is synchronous under the hood).
   useEffect(() => {
+    if (Platform.OS !== 'web') return undefined;
     const handleBeforeUnload = () => {
       const pendingSnapshot = JSON.stringify(latestQuantitiesRef.current);
       if (pendingSnapshot !== lastPersistedRef.current) {
