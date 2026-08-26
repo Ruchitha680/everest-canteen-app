@@ -20,6 +20,7 @@ import renderer from 'react-test-renderer';
 jest.mock('expo-router', () => ({
   Redirect: () => null,
   useRouter: () => ({ push: mockRouterPush }),
+  useIsFocused: () => true,
 }));
 
 jest.mock('../../../cart/services/cartApi', () => ({
