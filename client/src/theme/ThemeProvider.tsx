@@ -1,5 +1,5 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { useColorScheme, type ColorSchemeName } from 'react-native';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Platform, useColorScheme, type ColorSchemeName } from 'react-native';
 import { getTheme, type Theme } from './theme';
 
 const ThemeContext = createContext<Theme | undefined>(undefined);
@@ -12,7 +12,22 @@ interface ThemeProviderProps {
 
 export function ThemeProvider({ children, colorScheme }: ThemeProviderProps) {
   const systemScheme = useColorScheme();
-  const activeScheme = colorScheme ?? systemScheme;
+  const [webScheme, setWebScheme] = useState<ColorSchemeName | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e: MediaQueryListEvent) => {
+      setWebScheme(e.matches ? 'dark' : 'light');
+    };
+    mq.addEventListener('change', handler);
+    setWebScheme(mq.matches ? 'dark' : 'light');
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  const resolvedScheme =
+    colorScheme ?? (Platform.OS === 'web' ? webScheme : systemScheme);
+  const activeScheme = resolvedScheme ?? systemScheme;
   const theme = useMemo(() => getTheme(activeScheme), [activeScheme]);
 
   return (
