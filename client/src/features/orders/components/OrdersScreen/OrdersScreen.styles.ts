@@ -227,7 +227,7 @@ export const createStyles = (
       textAlign: 'center',
       fontFamily: fonts.nunitoSemibold,
       fontSize: typography.size.sm,
-      color: colors.accent,
+      color: colors.delete,
       marginTop: spacing.sm,
     },
   });
