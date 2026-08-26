@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import renderer from 'react-test-renderer';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import strings from '../../constants/strings.json';
 import { getTheme } from '../../theme/theme';
 import { ThemeProvider } from '../../theme/ThemeProvider';
@@ -33,9 +34,16 @@ async function renderSplash(colorScheme?: 'light' | 'dark' | null) {
   let tree: renderer.ReactTestRenderer | undefined;
   await act(async () => {
     tree = renderer.create(
-      <ThemeProvider colorScheme={colorScheme}>
-        <SplashScreen />
-      </ThemeProvider>,
+      <SafeAreaProvider
+        initialMetrics={{
+          insets: { top: 0, bottom: 0, left: 0, right: 0 },
+          frame: { x: 0, y: 0, width: 0, height: 0 },
+        }}
+      >
+        <ThemeProvider colorScheme={colorScheme}>
+          <SplashScreen />
+        </ThemeProvider>
+      </SafeAreaProvider>,
     );
   });
   treeRoots = [tree!];
