@@ -153,7 +153,7 @@ describe('ProfileScreen', () => {
       const initial = tree.root.findByProps({ testID: 'profile-initial' });
       expect(initial.props.children).toBe('D');
       const json = JSON.stringify(tree.toJSON());
-      expect(json).toContain('"backgroundColor":"#ECA508"');
+      expect(json).toContain('"backgroundColor":"#E3A73B"');
       expect(json).toContain('"color":"#FFFFFF"');
     });
 

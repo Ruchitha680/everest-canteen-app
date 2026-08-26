@@ -11,6 +11,7 @@ import { AppText } from '../../../../components/AppText/AppText';
 import { Card } from '../../../../components/Card/Card';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
+import type { ColorToken } from '../../../../theme/colors';
 import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import { ApiError } from '../../../../services/api/apiClient';
@@ -153,8 +154,8 @@ interface LegalItem {
   title: string;
   route: string;
   testId: string;
-  iconBg: string;
-  iconColor: string;
+  iconBg: ColorToken;
+  iconColor: ColorToken;
 }
 
 const LEGAL_ITEMS: LegalItem[] = [
@@ -163,32 +164,32 @@ const LEGAL_ITEMS: LegalItem[] = [
     title: strings.legal.privacyPolicy,
     route: '/privacy-policy',
     testId: 'legal-privacy-policy',
-    iconBg: '#EBF5FF',
-    iconColor: '#4A90D9',
+    iconBg: 'legalBlueBg',
+    iconColor: 'legalBlueIcon',
   },
   {
     icon: 'file-text',
     title: strings.legal.termsOfService,
     route: '/terms-of-service',
     testId: 'legal-terms-of-service',
-    iconBg: '#E8F8F0',
-    iconColor: '#2E9E6A',
+    iconBg: 'legalGreenBg',
+    iconColor: 'legalGreenIcon',
   },
   {
     icon: 'rotate-ccw',
     title: strings.legal.refundCancellation,
     route: '/refund-cancellation',
     testId: 'legal-refund-cancellation',
-    iconBg: '#FFF3E6',
-    iconColor: '#D4883A',
+    iconBg: 'legalOrangeBg',
+    iconColor: 'legalOrangeIcon',
   },
   {
     icon: 'headphones',
     title: strings.legal.contactSupport,
     route: '/contact-support',
     testId: 'legal-contact-support',
-    iconBg: '#F0EBF8',
-    iconColor: '#7B5EA7',
+    iconBg: 'legalPurpleBg',
+    iconColor: 'legalPurpleIcon',
   },
 ];
 
@@ -212,10 +213,10 @@ function LegalSupportCard() {
               <View
                 style={[
                   styles.legalIconContainer,
-                  { backgroundColor: item.iconBg },
+                  { backgroundColor: theme.colors[item.iconBg] },
                 ]}
               >
-                <Feather name={item.icon} size={20} color={item.iconColor} />
+                <Feather name={item.icon} size={20} color={theme.colors[item.iconColor]} />
               </View>
               <AppText variant="description" style={styles.legalText}>
                 {item.title}
