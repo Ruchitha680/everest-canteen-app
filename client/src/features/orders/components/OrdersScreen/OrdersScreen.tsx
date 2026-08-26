@@ -602,17 +602,15 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       {`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
                     </Text>
                   </Pressable>
-                  {canteenStatus === 'paused' ? (
-                    <Text
-                      style={styles.pausedMessage}
-                      testID="orders-paused-message"
-                    >
-                      {strings.orders.servicePausedMessage}
-                    </Text>
-                  ) : null}
                 </View>
               </View>
             )}
+
+            {canteenStatus === 'paused' ? (
+              <Text style={styles.pausedMessage} testID="orders-paused-message">
+                {strings.orders.servicePausedMessage}
+              </Text>
+            ) : null}
 
             <Text style={[styles.heading, styles.sectionHeading]}>
               {strings.orders.placedOrders}
