@@ -1,14 +1,13 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-interface TicketCategoryTabsStyleParams {
-  compact: boolean;
-}
-
-export const createStyles = (
-  { colors, radius, spacing, fonts, typography }: Theme,
-  { compact }: TicketCategoryTabsStyleParams,
-) =>
+export const createStyles = ({
+  colors,
+  radius,
+  spacing,
+  fonts,
+  typography,
+}: Theme) =>
   StyleSheet.create({
     row: {
       flexDirection: 'row',
