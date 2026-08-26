@@ -2,6 +2,7 @@ import { act } from 'react';
 import type { ComponentProps } from 'react';
 import { Text, TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
+import { ThemeProvider } from '../../theme/ThemeProvider';
 import { AppTextInput } from './AppTextInput';
 
 describe('AppTextInput', () => {
@@ -15,12 +16,14 @@ describe('AppTextInput', () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
-        <AppTextInput
-          label={label}
-          value="alice@everest.engineering"
-          onChangeText={onChangeText}
-          {...props}
-        />,
+        <ThemeProvider colorScheme="light">
+          <AppTextInput
+            label={label}
+            value="alice@everest.engineering"
+            onChangeText={onChangeText}
+            {...props}
+          />
+        </ThemeProvider>,
       );
     });
     return { root: tree.root, onChangeText };

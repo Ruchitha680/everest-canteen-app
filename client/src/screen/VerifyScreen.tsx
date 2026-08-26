@@ -4,15 +4,15 @@ import { router, useLocalSearchParams } from 'expo-router';
 import strings from '../constants/strings.json';
 import { AppTextInput } from '../components/AppTextInput/AppTextInput';
 import { AppButton } from '../components/AppButton/AppButton';
-import { useThemeColors } from '../theme/useThemeColors';
+import { useTheme } from '../theme/ThemeProvider';
 import { useRegistration } from '../hooks/useRegistration';
 import { useVerificationDetection } from '../features/auth/hooks/useVerificationDetection';
 import { peekPendingRegistrationEmail } from '../features/auth/services/verifiedEmailSource';
 import { createStyles } from './VerifyScreen.styles';
 
 export function VerifyScreen() {
-  const palette = useThemeColors();
-  const styles = useMemo(() => createStyles(palette), [palette]);
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const registration = useRegistration();
   const landingParameters = useLocalSearchParams<{
     mode?: string;

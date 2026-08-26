@@ -6,7 +6,7 @@ interface MenuScreenStyleParams {
 }
 
 export const createStyles = (
-  { colors, spacing, typography, fonts, dimensions }: Theme,
+  { colors, spacing, typography, fonts, dimensions, shadow }: Theme,
   { compact }: MenuScreenStyleParams,
 ) =>
   StyleSheet.create({
@@ -67,7 +67,7 @@ export const createStyles = (
       backgroundColor: colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: '#000000',
+      shadowColor: shadow.shadowColor,
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.2,
       shadowRadius: 8,

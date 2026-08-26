@@ -7,7 +7,7 @@ interface TicketsScreenStyleParams {
 }
 
 export const createStyles = (
-  { colors, spacing, typography, fonts, dimensions, radius }: Theme,
+  { colors, spacing, typography, fonts, dimensions, radius, shadow }: Theme,
   { compact }: TicketsScreenStyleParams,
 ) =>
   StyleSheet.create({
@@ -64,7 +64,7 @@ export const createStyles = (
       backgroundColor: colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: '#000000',
+      shadowColor: shadow.shadowColor,
       shadowOffset: { width: 0, height: 6 },
       shadowOpacity: 0.15,
       shadowRadius: 12,

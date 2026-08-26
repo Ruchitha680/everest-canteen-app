@@ -1,16 +1,16 @@
 import { StyleSheet } from 'react-native';
-import type { Palette } from '../theme/colors';
+import type { Theme } from '../theme/theme';
 import { radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
-export const createStyles = (palette: Palette) =>
+export const createStyles = (theme: Theme) =>
   StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: palette.background,
+      backgroundColor: theme.colors.surface,
     },
     header: {
-      backgroundColor: palette.primary,
+      backgroundColor: theme.colors.accent,
       alignItems: 'center',
       paddingTop: spacing.l * 2 + spacing.m,
       paddingBottom: 50,
@@ -20,7 +20,7 @@ export const createStyles = (palette: Palette) =>
       width: 64,
       height: 64,
       borderRadius: radius.m,
-      backgroundColor: palette.focusE,
+      backgroundColor: theme.colors.focusE,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -30,7 +30,7 @@ export const createStyles = (palette: Palette) =>
     brandName: {
       fontFamily: typography.family.semibold,
       fontSize: 30,
-      color: palette.onPrimary,
+      color: theme.colors.textOnAccent,
     },
     content: {
       flex: 1,
@@ -46,19 +46,19 @@ export const createStyles = (palette: Palette) =>
     backLink: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
-      color: palette.textSecondary,
+      color: theme.colors.textSecondary,
       marginBottom: spacing.l,
     },
     title: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.lg,
-      color: palette.textOnSurface,
+      color: theme.colors.textOnSurface,
       marginBottom: spacing.s,
     },
     subtitle: {
       fontFamily: typography.family.regular,
       fontSize: 14,
-      color: palette.placeholder,
+      color: theme.colors.placeholder,
       marginBottom: spacing.l,
     },
     buttonContainer: {
@@ -72,14 +72,14 @@ export const createStyles = (palette: Palette) =>
       fontFamily: typography.family.regular,
       fontSize: 11,
       lineHeight: 20,
-      color: palette.textSecondary,
+      color: theme.colors.textSecondary,
       textAlign: 'center',
       marginTop: spacing.s,
     },
     recheckLink: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
-      color: palette.danger,
+      color: theme.colors.error,
       textAlign: 'center',
       marginTop: spacing.m,
     },
@@ -91,7 +91,7 @@ export const createStyles = (palette: Palette) =>
     completingText: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
-      color: palette.textSecondary,
+      color: theme.colors.textSecondary,
       textAlign: 'center',
     },
   });

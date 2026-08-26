@@ -121,6 +121,10 @@ describe('theme', () => {
     const paletteValues = new Set<string>(Object.values(theme.palette));
     [theme.colors, getTheme('dark').colors].forEach((map) => {
       Object.entries(map).forEach(([name, value]) => {
+        if (name === 'overlay') {
+          expect(value).toMatch(/^rgba\(/);
+          return;
+        }
         expect([name, value]).toEqual([name, expect.stringMatching(HEX)]);
         expect(paletteValues.has(value)).toBe(true);
       });

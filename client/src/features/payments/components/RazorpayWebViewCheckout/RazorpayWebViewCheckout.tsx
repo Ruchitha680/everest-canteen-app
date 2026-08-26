@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
-import { palette } from '../../../../theme/colors';
+import { useTheme } from '../../../../theme/ThemeProvider';
 import type { CheckoutResult, CheckoutSession } from '../../types';
 
 interface Props {
@@ -11,14 +11,19 @@ interface Props {
   onResult: (result: CheckoutResult) => void;
 }
 
-function buildCheckoutHtml(session: CheckoutSession): string {
+function buildCheckoutHtml(
+  session: CheckoutSession,
+  brandColor: string,
+  bgColor: string,
+  textColor: string,
+): string {
   const escaped = JSON.stringify({
     key: session.keyId,
     order_id: session.razorpayOrderId,
     amount: session.amountPaise,
     currency: session.currency,
     name: 'E-Canteen',
-    theme: { color: palette.brandYellow },
+    theme: { color: brandColor },
   });
 
   return `<!DOCTYPE html>
@@ -28,8 +33,8 @@ function buildCheckoutHtml(session: CheckoutSession): string {
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <style>
-  body { margin: 0; background: #fff; display: flex; justify-content: center; align-items: center; height: 100vh; font-family: -apple-system, sans-serif; }
-  .loading { color: #666; font-size: 16px; }
+  body { margin: 0; background: ${bgColor}; display: flex; justify-content: center; align-items: center; height: 100vh; font-family: -apple-system, sans-serif; }
+  .loading { color: ${textColor}; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -65,6 +70,7 @@ function buildCheckoutHtml(session: CheckoutSession): string {
 
 export function RazorpayWebViewCheckout({ session, onResult }: Props) {
   const resolvedRef = useRef(false);
+  const theme = useTheme();
 
   const handleMessage = useCallback(
     (event: WebViewMessageEvent) => {
@@ -113,7 +119,30 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
     };
   }, [onResult]);
 
-  const html = buildCheckoutHtml(session);
+  const html = useMemo(
+    () =>
+      buildCheckoutHtml(
+        session,
+        theme.colors.accent,
+        theme.colors.card,
+        theme.colors.textSecondary,
+      ),
+    [session, theme],
+  );
+
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        container: {
+          flex: 1,
+          backgroundColor: theme.colors.card,
+        },
+        webview: {
+          flex: 1,
+        },
+      }),
+    [theme],
+  );
 
   return (
     <Modal
@@ -142,13 +171,3 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  webview: {
-    flex: 1,
-  },
-});

@@ -69,7 +69,8 @@ export interface SegmentStyleOverrides {
 /** Mirrors the customer orders tab bar so both screens share one look. */
 export function createSegmentOverrides({
   colors,
-}: Pick<Theme, 'colors'>): SegmentStyleOverrides {
+  shadow,
+}: Pick<Theme, 'colors' | 'shadow'>): SegmentStyleOverrides {
   return {
     track: {
       height: 68,
@@ -84,7 +85,7 @@ export function createSegmentOverrides({
     },
     segmentActive: {
       backgroundColor: colors.card,
-      shadowColor: '#000000',
+      shadowColor: shadow.shadowColor,
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.06,
       shadowRadius: 5,

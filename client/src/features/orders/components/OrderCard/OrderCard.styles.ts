@@ -149,6 +149,6 @@ export const createStyles = ({
     markDoneLabel: {
       fontFamily: fonts.semibold,
       fontSize: typography.size.md,
-      color: '#FFFFFF',
+      color: colors.textOnAccent,
     },
   });

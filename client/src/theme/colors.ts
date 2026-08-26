@@ -84,6 +84,24 @@ export const palette = {
   ordersOrangeDeepLight: '#F2A300',
   ordersOrangeValueLight: '#E99D00',
   ordersTrackBgLight: '#FAFAFA',
+
+  legalBlueBg: '#EBF5FF',
+  legalBlueIcon: '#4A90D9',
+  legalGreenBg: '#E8F8F0',
+  legalGreenIcon: '#2E9E6A',
+  legalOrangeBg: '#FFF3E6',
+  legalOrangeIcon: '#D4883A',
+  legalPurpleBg: '#F0EBF8',
+  legalPurpleIcon: '#7B5EA7',
+
+  darkLegalBlueBg: '#1A2A3D',
+  darkLegalBlueIcon: '#6AADE4',
+  darkLegalGreenBg: '#152E24',
+  darkLegalGreenIcon: '#4DBF8A',
+  darkLegalOrangeBg: '#332818',
+  darkLegalOrangeIcon: '#E8A85C',
+  darkLegalPurpleBg: '#262038',
+  darkLegalPurpleIcon: '#9B7EC7',
 } as const;
 
 export const lightColors = {
@@ -155,6 +173,16 @@ export const lightColors = {
   warning: palette.brandYellow,
   warningBackground: palette.ordersPillCreamLight,
   warningText: palette.focusDeep,
+
+  overlay: 'rgba(0,0,0,0.4)',
+  legalBlueBg: palette.legalBlueBg,
+  legalBlueIcon: palette.legalBlueIcon,
+  legalGreenBg: palette.legalGreenBg,
+  legalGreenIcon: palette.legalGreenIcon,
+  legalOrangeBg: palette.legalOrangeBg,
+  legalOrangeIcon: palette.legalOrangeIcon,
+  legalPurpleBg: palette.legalPurpleBg,
+  legalPurpleIcon: palette.legalPurpleIcon,
 } as const;
 
 export const darkColors = {
@@ -227,10 +255,20 @@ export const darkColors = {
   warning: palette.brandYellow,
   warningBackground: palette.darkAccentSoft,
   warningText: palette.focusTintDark,
+
+  overlay: 'rgba(0,0,0,0.6)',
+  legalBlueBg: palette.darkLegalBlueBg,
+  legalBlueIcon: palette.darkLegalBlueIcon,
+  legalGreenBg: palette.darkLegalGreenBg,
+  legalGreenIcon: palette.darkLegalGreenIcon,
+  legalOrangeBg: palette.darkLegalOrangeBg,
+  legalOrangeIcon: palette.darkLegalOrangeIcon,
+  legalPurpleBg: palette.darkLegalPurpleBg,
+  legalPurpleIcon: palette.darkLegalPurpleIcon,
 } as const;
 
 export type ColorToken = keyof typeof lightColors;
-export type ColorTokenMap = Record<ColorToken, `#${string}`>;
+export type ColorTokenMap = Record<ColorToken, string>;
 
 export const light: Palette = {
   background: '#F7F7F7',

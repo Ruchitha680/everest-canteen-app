@@ -2,6 +2,7 @@ import { act } from 'react';
 import type { ComponentProps } from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
+import { ThemeProvider } from '../../theme/ThemeProvider';
 import { AppButton } from './AppButton';
 
 describe('AppButton', () => {
@@ -15,7 +16,9 @@ describe('AppButton', () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
-        <AppButton label={label} onPress={onPress} {...props} />,
+        <ThemeProvider colorScheme="light">
+          <AppButton label={label} onPress={onPress} {...props} />
+        </ThemeProvider>,
       );
     });
     return { root: tree.root, onPress };

@@ -1,12 +1,12 @@
 import { StyleSheet } from 'react-native';
-import type { Palette } from '../../theme/colors';
+import type { Theme } from '../../theme/theme';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
-export const createStyles = (palette: Palette) =>
+export const createStyles = (theme: Theme) =>
   StyleSheet.create({
     button: {
-      backgroundColor: palette.primary,
+      backgroundColor: theme.colors.accent,
       borderRadius: 16,
       paddingVertical: 12,
       paddingHorizontal: spacing.m,
@@ -19,25 +19,25 @@ export const createStyles = (palette: Palette) =>
       opacity: 0.5,
     },
     buttonDestructiveSoft: {
-      backgroundColor: palette.deleteSoft,
+      backgroundColor: theme.colors.lightDelete,
       borderWidth: 0,
     },
     buttonDestructiveOutline: {
       backgroundColor: 'transparent',
       borderWidth: 1,
-      borderColor: palette.deleteEdge,
+      borderColor: theme.colors.deleteBorder,
     },
     label: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
-      color: palette.onPrimary,
+      color: theme.colors.textOnAccent,
     },
     labelDestructive: {
-      color: palette.deleteAccent,
+      color: theme.colors.delete,
     },
     labelDisabled: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
-      color: palette.textSecondary,
+      color: theme.colors.textSecondary,
     },
   });
