@@ -1,21 +1,25 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  shadow,
-  fonts,
-}: Theme) =>
+export const createStyles = (
+  {
+    colors,
+    radius,
+    spacing,
+    typography,
+    shadow,
+    fonts,
+  }: Theme,
+  bottomInset: number = 0,
+) =>
   StyleSheet.create({
     bar: {
       flexDirection: 'row',
       backgroundColor: colors.card,
       borderTopWidth: 1,
       borderTopColor: colors.tabBorder,
-      paddingVertical: spacing.sm + 2,
+      paddingTop: spacing.sm + 2,
+      paddingBottom: spacing.sm + 2 + bottomInset,
       paddingHorizontal: spacing.md,
       gap: spacing.sm,
       ...shadow,
