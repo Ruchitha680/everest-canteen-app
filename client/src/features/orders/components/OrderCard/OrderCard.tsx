@@ -59,6 +59,14 @@ export function OrderCard({ order, onMarkDone, testIDs }: OrderCardProps) {
         </View>
       </View>
       <View style={styles.headerDivider} />
+      {order.userName ? (
+        <View style={styles.userRow}>
+          <Text style={styles.userName}>{order.userName}</Text>
+          {order.userPhone ? (
+            <Text style={styles.userPhone}>{order.userPhone}</Text>
+          ) : null}
+        </View>
+      ) : null}
       <View style={styles.lines}>
         {order.items.map((line) => {
           const unavailable = isItemUnavailable(line.itemId);

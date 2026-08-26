@@ -1,5 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
+import { getCanteenFirestore } from '../config/firebase';
 import { getRazorpayKeySecret } from '../config/env';
 import { getCart } from '../models/cartModel';
 import { getMenuItem } from '../models/menuModel';
@@ -46,6 +47,29 @@ async function mintOrderId(): Promise<string> {
     }
   }
   throw new Error('Unable to allocate a unique order reference');
+}
+
+async function getUserProfileForOrder(uid: string): Promise<{
+  userName?: string;
+  userPhone?: string;
+}> {
+  try {
+    const snapshot = await getCanteenFirestore().doc(`users/${uid}`).get();
+    const fullName = snapshot.get('fullName');
+    const phoneNumber = snapshot.get('phoneNumber');
+    return {
+      userName:
+        typeof fullName === 'string' && fullName.trim().length > 0
+          ? fullName.trim()
+          : undefined,
+      userPhone:
+        typeof phoneNumber === 'string' && phoneNumber.trim().length > 0
+          ? phoneNumber.trim()
+          : undefined,
+    };
+  } catch {
+    return {};
+  }
 }
 
 export async function confirmPaymentAndCreateOrder(
@@ -125,9 +149,13 @@ export async function confirmPaymentAndCreateOrder(
     0,
   );
 
+  const userProfile = await getUserProfileForOrder(uid);
+
   const order: OrderDocument = {
     orderId: await mintOrderId(),
     uid,
+    ...(userProfile.userName ? { userName: userProfile.userName } : {}),
+    ...(userProfile.userPhone ? { userPhone: userProfile.userPhone } : {}),
     status: 'Confirmed',
     createdAt: new Date().toISOString(),
     items,

@@ -11,6 +11,8 @@ export interface OrderLineItem {
 export interface OrderDocument {
   orderId: string;
   uid: string;
+  userName?: string;
+  userPhone?: string;
   status: OrderStatus;
   createdAt: string;
   items: OrderLineItem[];

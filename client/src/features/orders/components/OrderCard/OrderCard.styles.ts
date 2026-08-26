@@ -75,6 +75,21 @@ export const createStyles = ({
       borderBottomColor: colors.cardBorderWarm,
       marginHorizontal: -spacing.lg,
     },
+    userRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    userName: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
+      color: colors.text,
+    },
+    userPhone: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      color: colors.muted,
+    },
     lines: {
       gap: spacing.sm,
     },
