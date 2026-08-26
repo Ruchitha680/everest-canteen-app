@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -15,7 +15,6 @@ import { useSession } from '../../../auth/context/SessionContext';
 import { useCart } from '../../../cart/context/CartContext';
 import { useCartValidation } from '../../../cart/hooks/useCartValidation';
 import { useHasUnavailableInCart } from '../../../cart/hooks/useHasUnavailableInCart';
-import { useCartWarning } from '../../../cart/context/CartWarningContext';
 import { useMenuData } from '../../../menu/context/MenuDataContext';
 import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
 import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
@@ -60,11 +59,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const router = useRouter();
 
   const cart = useCart();
-  const cartRemoveRef = useRef(cart.remove);
-  cartRemoveRef.current = cart.remove;
 
   const hasUnavailable = useHasUnavailableInCart();
-  const { consumeRemovals } = useCartWarning();
   const { items } = useMenuData();
   const validation = useCartValidation();
 
@@ -82,48 +78,93 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     null,
   );
 
-  // Banner shown when realtime menu sync removes unavailable items from cart.
-  const [removalBanner, setRemovalBanner] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevItemsRef = useRef<
+    Map<string, { name: string; isAvailable: boolean }>
+  >(new Map());
+  const isFocused = useIsFocused();
 
   const [ordersRefresh, setOrdersRefresh] = useState(0);
 
+  // Cleanup toast timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   /**
-   * Show consolidated inline banner for items that were removed from the
-   * cart while the user was on a different screen.
-   * Auto-dismisses after 5 seconds.
+   * Detect items that became unavailable or were deleted while the user
+   * is already on the Orders screen. Directly removes them from the cart
+   * and shows a toast notification.
    */
   useEffect(() => {
-    const entries = consumeRemovals();
+    if (isFocused) {
+      const prevItems = prevItemsRef.current;
+      const cartItemIds = Object.keys(cart.quantities).filter(
+        (id) => (cart.quantities[id] ?? 0) > 0,
+      );
 
-    if (entries.length === 0) {
-      return;
+      const hiddenNames: string[] = [];
+      const deletedNames: string[] = [];
+
+      for (const itemId of cartItemIds) {
+        const current = items.find((i) => i.id === itemId);
+        const prev = prevItems.get(itemId);
+
+        const isDeleted = !current;
+        const isHidden = current !== undefined && !current.isAvailable;
+
+        if (isDeleted) {
+          deletedNames.push(prev?.name ?? itemId);
+          cart.remove(itemId);
+        } else if (isHidden) {
+          hiddenNames.push(current!.name);
+          cart.remove(itemId);
+        }
+      }
+
+      const removedNames = [...hiddenNames, ...deletedNames];
+      if (removedNames.length > 0) {
+        const namesStr = removedNames.join(', ');
+        let msg: string;
+        if (hiddenNames.length > 0 && deletedNames.length > 0) {
+          msg = strings.orders.itemsHidden.replace('{names}', namesStr);
+        } else if (deletedNames.length > 0) {
+          msg =
+            deletedNames.length === 1
+              ? strings.orders.itemDeleted.replace('{name}', deletedNames[0]!)
+              : strings.orders.itemsDeleted.replace('{names}', namesStr);
+        } else {
+          msg =
+            hiddenNames.length === 1
+              ? strings.orders.itemHidden.replace('{name}', hiddenNames[0]!)
+              : strings.orders.itemsHidden.replace('{names}', namesStr);
+        }
+
+        if (toastTimerRef.current) {
+          clearTimeout(toastTimerRef.current);
+        }
+        setToastMessage(msg);
+        toastTimerRef.current = setTimeout(() => {
+          toastTimerRef.current = null;
+          setToastMessage(null);
+        }, 4000);
+      }
+
+      const next = new Map<string, { name: string; isAvailable: boolean }>();
+      for (const item of items) {
+        const qty = cart.quantities[item.id] ?? 0;
+        if (qty > 0) {
+          next.set(item.id, { name: item.name, isAvailable: item.isAvailable });
+        }
+      }
+      prevItemsRef.current = next;
     }
-
-    for (const entry of entries) {
-      cartRemoveRef.current(entry.id);
-    }
-
-    const names = entries.map((entry) => entry.name);
-
-    const message =
-      names.length === 1
-        ? strings.realtimeSync.singleItemRemovedFromCart.replace(
-            '{itemName}',
-            names[0]!,
-          )
-        : strings.realtimeSync.itemsRemovedFromCart.replace(
-            '{itemNames}',
-            names.join(' and '),
-          );
-
-    setRemovalBanner(message);
-
-    const timer = setTimeout(() => {
-      setRemovalBanner(null);
-    }, 5000);
-
-    return () => clearTimeout(timer);
-  }, [consumeRemovals]);
+  }, [items, cart, isFocused]);
 
   /**
    * Live status sync (spec 009 US3): a shared-channel subscription keeps
@@ -362,8 +403,12 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           testIDPrefix="status-tab"
         />
 
-        {removalBanner ? (
-          <View style={styles.removalBanner} testID="removal-banner">
+        {toastMessage ? (
+          <View
+            style={styles.removalBanner}
+            testID="removal-banner"
+            accessibilityRole="alert"
+          >
             <View style={styles.removalBannerIcon}>
               <MaterialIcons
                 name="error"
@@ -372,7 +417,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
               />
             </View>
 
-            <Text style={styles.removalBannerText}>{removalBanner}</Text>
+            <Text style={styles.removalBannerText}>{toastMessage}</Text>
           </View>
         ) : null}
 

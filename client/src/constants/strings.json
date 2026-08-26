@@ -236,7 +236,11 @@
     "itemsCountOther": "{count} items",
     "placeOrder": "Place Order",
     "confirmed": "Confirmed",
-    "done": "Delivered"
+    "done": "Delivered",
+    "itemHidden": "{name} is no longer available and was removed from your cart.",
+    "itemsHidden": "{names} are no longer available and were removed from your cart.",
+    "itemDeleted": "{name} was removed from the menu and your cart.",
+    "itemsDeleted": "{names} were removed from the menu and your cart."
   },
 
   "kitchen": {

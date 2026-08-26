@@ -18,6 +18,7 @@ import renderer from 'react-test-renderer';
 jest.mock('expo-router', () => ({
   Redirect: () => null,
   useRouter: () => ({ push: jest.fn() }),
+  useIsFocused: () => true,
 }));
 
 jest.mock('../../../cart/services/cartApi', () => ({
@@ -44,10 +45,9 @@ jest.mock('../../services/ordersApi', () => ({
   listOrders: jest.fn(),
 }));
 
-const mockStoredUserOrders: unknown[] | null = null;
 jest.mock('../../services/userOrdersStorage', () => ({
   USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
-  loadUserOrders: () => Promise.resolve(mockStoredUserOrders),
+  loadUserOrders: () => Promise.resolve(null),
   saveUserOrders: () => Promise.resolve(),
   fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
   subscribeToUserOrders: () => jest.fn(),
@@ -62,16 +62,13 @@ jest.mock('../../../cart/hooks/useHasUnavailableInCart', () => ({
   useHasUnavailableInCart: () => false,
 }));
 
-let mockLastConsumeResult: { id: string; name: string }[] = [];
-const mockRecordRemoval = jest.fn();
-const mockConsumeRemovals = jest.fn(() => mockLastConsumeResult);
 jest.mock('../../../cart/context/CartWarningContext', () => ({
   CartWarningProvider: ({ children }: { children: React.ReactNode }) =>
     children,
   useCartWarning: () => ({
     pendingRemovals: [],
-    recordRemoval: mockRecordRemoval,
-    consumeRemovals: mockConsumeRemovals,
+    recordRemoval: jest.fn(),
+    consumeRemovals: jest.fn(() => []),
   }),
 }));
 
@@ -80,19 +77,55 @@ jest.mock('../../../toast/context/ToastContext', () => ({
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+const MAGGIE_ITEM = {
+  id: 'item-1',
+  name: 'Maggie',
+  price: 40,
+  imageUrl: null,
+  isAvailable: true,
+  minQuantity: null,
+  categoryId: 'cat-1',
+  description: '',
+};
+
+let mockMenuItems: (typeof MAGGIE_ITEM)[] = [MAGGIE_ITEM];
+
+jest.mock('../../../menu/context/MenuDataContext', () => ({
+  MenuDataProvider: ({ children }: { children: React.ReactNode }) => children,
+  useMenuData: () => ({
+    items: mockMenuItems,
+    categories: [],
+    status: 'open',
+    isSavingStatus: false,
+    toggleStatus: jest.fn(),
+    toggleItemAvailability: jest.fn(),
+    saveItem: jest.fn(),
+    deleteItem: jest.fn(),
+  }),
+}));
+
 import strings from '../../../../constants/strings.json';
 import {
   SessionProvider,
   useSession,
 } from '../../../auth/context/SessionContext';
-import { CartProvider } from '../../../cart/context/CartContext';
-import { MenuDataProvider } from '../../../menu/context/MenuDataContext';
+import { CartProvider, useCart } from '../../../cart/context/CartContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { OrdersScreen } from './OrdersScreen';
 
 function SessionRoleSetter() {
   const session = useSession();
   return <Text onPress={() => session.setRole('user')}>role</Text>;
+}
+
+function CartItemAdder() {
+  const { increment } = useCart();
+  return <Text onPress={() => increment('item-1')}>add</Text>;
+}
+
+function CartItemRemover() {
+  const { remove } = useCart();
+  return <Text onPress={() => remove('item-1')}>remove</Text>;
 }
 
 async function renderOrdersScreen() {
@@ -102,10 +135,10 @@ async function renderOrdersScreen() {
       <ThemeProvider>
         <SessionProvider>
           <CartProvider>
-            <MenuDataProvider>
-              <OrdersScreen />
-              <SessionRoleSetter />
-            </MenuDataProvider>
+            <OrdersScreen />
+            <SessionRoleSetter />
+            <CartItemAdder />
+            <CartItemRemover />
           </CartProvider>
         </SessionProvider>
       </ThemeProvider>,
@@ -130,12 +163,21 @@ function findBanner(tree: renderer.ReactTestRenderer): string | null {
   }
 }
 
-describe('OrdersScreen removal banner', () => {
+function isItemInCart(
+  tree: renderer.ReactTestRenderer,
+  itemId: string,
+): boolean {
+  try {
+    tree.root.findByProps({ testID: `order-line-${itemId}` });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe('OrdersScreen reactive item removal', () => {
   beforeEach(() => {
-    mockLastConsumeResult = [];
-    mockRecordRemoval.mockClear();
-    mockConsumeRemovals.mockClear();
-    mockConsumeRemovals.mockImplementation(() => mockLastConsumeResult);
+    mockMenuItems = [{ ...MAGGIE_ITEM }];
     mockUseCartValidation.mockReturnValue({
       hasUnavailableItems: false,
       hasQuantityViolations: false,
@@ -144,41 +186,82 @@ describe('OrdersScreen removal banner', () => {
     });
   });
 
-  it('shows single-item banner when one item was removed', async () => {
-    mockLastConsumeResult = [{ id: 'item-1', name: 'Maggie' }];
-
+  it('removes a hidden item from cart and shows a toast', async () => {
     const tree = await renderOrdersScreen();
 
-    const bannerText = findBanner(tree);
-    expect(bannerText).toBe(
-      strings.realtimeSync.singleItemRemovedFromCart.replace(
-        '{itemName}',
-        'Maggie',
-      ),
-    );
-  });
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
 
-  it('shows multi-item banner when multiple items were removed', async () => {
-    mockLastConsumeResult = [
-      { id: 'item-1', name: 'Maggie' },
-      { id: 'item-2', name: 'Egg Rice' },
+    expect(isItemInCart(tree, 'item-1')).toBe(true);
+    expect(
+      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
+    ).toBe('₹40.00');
+
+    mockMenuItems = [
+      {
+        id: 'item-1',
+        name: 'Maggie',
+        price: 40,
+        imageUrl: null,
+        isAvailable: false,
+        minQuantity: null,
+        categoryId: 'cat-1',
+        description: '',
+      },
     ];
 
-    const tree = await renderOrdersScreen();
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
 
-    const bannerText = findBanner(tree);
-    expect(bannerText).toBe(
-      strings.realtimeSync.itemsRemovedFromCart.replace(
-        '{itemNames}',
-        'Maggie and Egg Rice',
-      ),
+    expect(isItemInCart(tree, 'item-1')).toBe(false);
+
+    const toast = tree.root.findByProps({ testID: 'removal-banner' });
+    expect(toast).toBeDefined();
+    const toastTexts = toast.findAllByType(Text);
+    const toastText = toastTexts.find(
+      (t) => typeof t.props.children === 'string',
+    );
+    expect(toastText!.props.children).toBe(
+      strings.orders.itemHidden.replace('{name}', 'Maggie'),
     );
   });
 
-  it('does not show banner when no items were removed', async () => {
-    mockLastConsumeResult = [];
-
+  it('removes a deleted item from cart and shows a toast', async () => {
     const tree = await renderOrdersScreen();
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(isItemInCart(tree, 'item-1')).toBe(true);
+
+    mockMenuItems = [];
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(isItemInCart(tree, 'item-1')).toBe(false);
+
+    const toast = tree.root.findByProps({ testID: 'removal-banner' });
+    expect(toast).toBeDefined();
+    const toastTexts = toast.findAllByType(Text);
+    const toastText = toastTexts.find(
+      (t) => typeof t.props.children === 'string',
+    );
+    expect(toastText!.props.children).toBe(
+      strings.orders.itemDeleted.replace('{name}', 'Maggie'),
+    );
+  });
+
+  it('does not show toast when items have not changed', async () => {
+    const tree = await renderOrdersScreen();
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
 
     expect(findBanner(tree)).toBeNull();
   });
