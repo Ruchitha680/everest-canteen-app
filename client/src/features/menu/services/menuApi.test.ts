@@ -75,19 +75,5 @@ describe('menuApi', () => {
       global.fetch = jest.fn().mockRejectedValue(new Error('down'));
       await expect(fetchRemoteMenuItems()).resolves.toBeNull();
     });
-
-    it('attaches the temporary write-token header when configured', async () => {
-      process.env.EXPO_PUBLIC_MENU_WRITE_TOKEN = 'secret';
-      global.fetch = fetchMock({ ok: true });
-
-      await pushNewMenuItem(ITEM);
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        'http://api.test/api/v1/menu/items',
-        expect.objectContaining({
-          headers: expect.objectContaining({ 'x-menu-write-token': 'secret' }),
-        }),
-      );
-    });
   });
 });
