@@ -225,9 +225,10 @@ export const createStyles = (
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.sm,
       textAlign: 'center',
-      fontFamily: fonts.nunitoMedium,
+      fontFamily: fonts.nunitoSemibold,
       fontSize: typography.size.sm,
-      color: colors.muted,
+      color: colors.accent,
+      marginTop: spacing.sm,
     },
   });
 

@@ -527,15 +527,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                   </View>
                 ))}
 
-                {canteenStatus === 'paused' ? (
-                  <Text
-                    style={styles.pausedMessage}
-                    testID="orders-paused-message"
-                  >
-                    {strings.orders.servicePausedMessage}
-                  </Text>
-                ) : null}
-
                 {lines
                   .filter((line) => line.isBelowMinimum)
                   .map((line) => (
