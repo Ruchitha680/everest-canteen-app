@@ -2,7 +2,6 @@ import { apiDelete, apiGet, apiPatch } from '../../../services/api/apiClient';
 import { getAuthenticatedEmail } from '../../../services/firebase/firebase';
 import { peekPendingRegistrationEmail } from '../../auth/services/verifiedEmailSource';
 import type { Role } from '../../auth/types';
-import { readEnvString } from '../../../utils/env';
 import type { ProfileView } from '../types';
 
 /**
@@ -47,7 +46,7 @@ export function resolveIdentityEmail(role: Role): string | null {
   if (pending && pending.trim().length > 0) {
     return pending.trim().toLowerCase();
   }
-  const devProfileEmail = readEnvString('EXPO_PUBLIC_DEV_PROFILE_EMAIL');
+  const devProfileEmail = process.env.EXPO_PUBLIC_DEV_PROFILE_EMAIL;
   if (__DEV__ && devProfileEmail && devProfileEmail.trim().length > 0) {
     return devProfileEmail.trim().toLowerCase();
   }

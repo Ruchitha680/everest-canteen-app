@@ -1,6 +1,5 @@
 import type { MenuItem, ServiceStatus } from '../types';
 import { apiBaseUrl } from '../../../services/registrationApi';
-import { readEnvString } from '../../../utils/env';
 
 /**
  * Remote menu sync over the Express API (spec 007). All failures are
@@ -10,7 +9,7 @@ import { readEnvString } from '../../../utils/env';
  * so plain dev runs and unit tests never hit the network by accident.
  */
 export function remoteSyncEnabled(): boolean {
-  return readEnvString('EXPO_PUBLIC_MENU_REMOTE_SYNC') === 'on';
+  return process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC === 'on';
 }
 
 function writeHeaders(): Record<string, string> {
@@ -18,7 +17,7 @@ function writeHeaders(): Record<string, string> {
     'Content-Type': 'application/json',
   };
   // TEMPORARY pre-auth stub until spec 003 tokens land.
-  const token = readEnvString('EXPO_PUBLIC_MENU_WRITE_TOKEN')?.trim();
+  const token = process.env.EXPO_PUBLIC_MENU_WRITE_TOKEN?.trim();
   if (token) {
     headers['x-menu-write-token'] = token;
   }

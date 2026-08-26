@@ -20,3 +20,6 @@ client/package-lock.json
 serviceAccount*.json
 
 service-account*.json
+
+# Firebase deployment cache
+.firebase/

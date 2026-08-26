@@ -1,3 +1,5 @@
+import { apiBaseUrl } from '../registrationApi';
+
 export type ApiErrorCode =
   | 'VALIDATION'
   | 'UNAUTHORIZED'
@@ -30,7 +32,7 @@ interface ErrorEnvelope {
 }
 
 export function getApiBaseUrl(): string {
-  return process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
+  return apiBaseUrl();
 }
 
 function buildUrl(path: string): string {
@@ -64,6 +66,7 @@ async function request<T>(
   path: string,
   body?: unknown,
   authToken?: string,
+  extraHeaders?: Record<string, string>,
 ): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) {
@@ -71,6 +74,9 @@ async function request<T>(
   }
   if (authToken) {
     headers.Authorization = `Bearer ${authToken}`;
+  }
+  if (extraHeaders) {
+    Object.assign(headers, extraHeaders);
   }
 
   let response: Response;
@@ -93,13 +99,14 @@ async function request<T>(
 
 export interface ApiRequestOptions {
   authToken?: string;
+  headers?: Record<string, string>;
 }
 
 export function apiGet<T>(
   path: string,
   options?: ApiRequestOptions,
 ): Promise<T> {
-  return request<T>('GET', path, undefined, options?.authToken);
+  return request<T>('GET', path, undefined, options?.authToken, options?.headers);
 }
 
 export function apiPost<T>(
@@ -107,7 +114,7 @@ export function apiPost<T>(
   payload: unknown,
   options?: ApiRequestOptions,
 ): Promise<T> {
-  return request<T>('POST', path, payload, options?.authToken);
+  return request<T>('POST', path, payload, options?.authToken, options?.headers);
 }
 
 export function apiPut<T>(
@@ -115,7 +122,7 @@ export function apiPut<T>(
   payload: unknown,
   options?: ApiRequestOptions,
 ): Promise<T> {
-  return request<T>('PUT', path, payload, options?.authToken);
+  return request<T>('PUT', path, payload, options?.authToken, options?.headers);
 }
 
 export function apiPatch<T>(
@@ -123,11 +130,11 @@ export function apiPatch<T>(
   payload: unknown,
   options?: ApiRequestOptions,
 ): Promise<T> {
-  return request<T>('PATCH', path, payload, options?.authToken);
+  return request<T>('PATCH', path, payload, options?.authToken, options?.headers);
 }
 export function apiDelete<T>(
   path: string,
   options?: ApiRequestOptions,
 ): Promise<T> {
-  return request<T>('DELETE', path, undefined, options?.authToken);
+  return request<T>('DELETE', path, undefined, options?.authToken, options?.headers);
 }

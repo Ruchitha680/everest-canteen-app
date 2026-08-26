@@ -33,6 +33,7 @@ import {
   confirmAndCreateOrder,
   createCheckoutSession,
 } from '../../../payments/services/paymentsApi';
+import { setCart } from '../../../cart/services/cartApi';
 import { openCheckout } from '../../../payments/services/razorpayCheckout';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 import type { CheckoutResult, CheckoutSession } from '../../../payments/types';
@@ -220,6 +221,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         return;
       }
       try {
+        await setCart(cart.quantities);
         await confirmAndCreateOrder(result.confirmation, token);
       } catch {
         Alert.alert(strings.payments.orderNotConfirmed);
