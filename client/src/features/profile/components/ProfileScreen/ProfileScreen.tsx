@@ -216,7 +216,11 @@ function LegalSupportCard() {
                   { backgroundColor: theme.colors[item.iconBg] },
                 ]}
               >
-                <Feather name={item.icon} size={20} color={theme.colors[item.iconColor]} />
+                <Feather
+                  name={item.icon}
+                  size={20}
+                  color={theme.colors[item.iconColor]}
+                />
               </View>
               <AppText variant="description" style={styles.legalText}>
                 {item.title}

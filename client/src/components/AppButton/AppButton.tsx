@@ -49,9 +49,7 @@ export function AppButton({
       accessibilityState={{ disabled: busy }}
       testID={testID}
     >
-      {loading ? (
-        <ActivityIndicator color={theme.colors.textOnAccent} />
-      ) : null}
+      {loading ? <ActivityIndicator color={theme.colors.textOnAccent} /> : null}
       <Text
         style={[
           styles.label,

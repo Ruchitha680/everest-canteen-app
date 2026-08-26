@@ -7,7 +7,7 @@ import {
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, dimensions, radius, spacing, typography, fonts, shadow }: Theme,
+  { colors, dimensions, radius, spacing, typography, fonts }: Theme,
   isCompact = false,
 ) =>
   StyleSheet.create({

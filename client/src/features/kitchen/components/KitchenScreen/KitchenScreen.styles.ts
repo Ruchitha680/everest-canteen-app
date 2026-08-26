@@ -2,7 +2,7 @@ import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, dimensions, radius, spacing, typography, fonts, shadow }: Theme,
+  { colors, dimensions, radius, spacing, typography, fonts }: Theme,
   _isCompact = false,
 ) =>
   StyleSheet.create({
