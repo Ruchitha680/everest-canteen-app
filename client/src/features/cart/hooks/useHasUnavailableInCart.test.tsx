@@ -1,5 +1,4 @@
 import { act } from 'react';
-import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import { useHasUnavailableInCart } from './useHasUnavailableInCart';

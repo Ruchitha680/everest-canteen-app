@@ -78,7 +78,7 @@ describe('ToastProvider', () => {
       toastApi.show('Test message');
     });
 
-    let toast = tree.root.findByProps({ testID: 'global-toast' });
+    const toast = tree.root.findByProps({ testID: 'global-toast' });
     expect(toast).toBeTruthy();
 
     await act(async () => {
@@ -153,7 +153,7 @@ describe('ToastProvider', () => {
       toastApi.show('Will be dismissed');
     });
 
-    let toast = tree.root.findByProps({ testID: 'global-toast' });
+    const toast = tree.root.findByProps({ testID: 'global-toast' });
     expect(toast).toBeTruthy();
 
     await act(async () => {

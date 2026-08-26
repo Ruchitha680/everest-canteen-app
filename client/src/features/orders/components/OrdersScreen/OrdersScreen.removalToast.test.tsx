@@ -40,7 +40,7 @@ jest.mock('../../services/ordersApi', () => ({
   listOrders: jest.fn(),
 }));
 
-let mockStoredUserOrders: unknown[] | null = null;
+const mockStoredUserOrders: unknown[] | null = null;
 jest.mock('../../services/userOrdersStorage', () => ({
   USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
   loadUserOrders: () => Promise.resolve(mockStoredUserOrders),

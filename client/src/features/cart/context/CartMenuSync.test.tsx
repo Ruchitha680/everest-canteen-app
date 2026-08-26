@@ -176,9 +176,8 @@ describe('CartMenuSync', () => {
     const items = [makeMenuItem({ id: 'item-1', isAvailable: true })];
     setup({ 'item-1': 2 }, items);
 
-    let tree!: renderer.ReactTestRenderer;
     await act(async () => {
-      tree = renderer.create(
+      renderer.create(
         <Wrapper>
           <CartMenuSync />
         </Wrapper>,

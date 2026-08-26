@@ -35,7 +35,7 @@ export function useCartValidation(): CartValidationResult {
       };
     }
 
-    const itemValidations: ItemValidation[] = entries.map(([itemId, qty]) => {
+    const itemValidations: ItemValidation[] = entries.map(([itemId, _qty]) => {
       const menuItem = items.find((m) => m.id === itemId);
       const isUnavailable = menuItem ? !menuItem.isAvailable : true;
       const minQty = menuItem?.minQuantity ?? null;
