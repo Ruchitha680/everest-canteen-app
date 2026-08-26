@@ -227,7 +227,7 @@ describe('ProfileScreen', () => {
       ).toHaveLength(0);
       expect(
         tree.root.findByProps({ testID: 'profile-name-row' }).findAllByProps({
-          children: strings.profile.userDetails.user,
+          children: 'Divya Swarupa',
         }).length,
       ).toBeGreaterThanOrEqual(1);
       expect(tree.root.findAllByType(TextInput)).toHaveLength(0);

@@ -272,17 +272,12 @@
       "user": "👤 User"
     },
 
-    "userDetails": {
-      "chef": "Chef Details",
-      "user": "User Details"
-    },
-
     "editValidation": {
       "nameRequired": "Please enter your full name.",
       "nameInvalid": "Name should contain letters only.",
       "nameSpacing": "Please remove extra spaces in the name.",
       "phoneRequired": "Please enter your mobile number.",
-      "phoneInvalid": "Enter a valid 10-digit mobile number starting with 6-9."
+      "phoneInvalid": "Enter a valid number with country code (e.g. +91XXXXXXXXXX)."
     },
 
     "rows": {

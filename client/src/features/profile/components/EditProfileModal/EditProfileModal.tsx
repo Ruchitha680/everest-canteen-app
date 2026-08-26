@@ -10,8 +10,8 @@ import type { ProfileView } from '../../types';
 import { saveProfileEdits } from '../../services/profileService';
 import { createStyles } from './EditProfileModal.styles';
 
-// Indian mobile: exactly 10 digits, first digit 6-9, nothing else.
-const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
+// Indian mobile with country code: +91 followed by 10 digits starting with 6-9.
+const INDIAN_MOBILE_PATTERN = /^\+91[6-9]\d{9}$/;
 const PERSON_NAME_PATTERN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
 
 /** Per-field copy shown directly beneath the offending input. */
@@ -203,6 +203,7 @@ export function EditProfileModal({
               value={phoneNumber}
               onChangeText={updatePhone}
               keyboardType="phone-pad"
+              placeholder="+91XXXXXXXXXX"
               placeholderTextColor={theme.colors.textSecondary}
               editable={!saving}
               testID="edit-input-phone"

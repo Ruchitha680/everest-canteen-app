@@ -1,4 +1,5 @@
 import {
+  ActivityIndicator,
   Alert,
   Platform,
   Pressable,
@@ -585,12 +586,19 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       ];
                     }}
                   >
-                    <Text
-                      style={styles.placeOrderLabel}
-                      testID="place-order-label"
-                    >
-                      {`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
-                    </Text>
+                    {placing ? (
+                      <ActivityIndicator
+                        color={theme.colors.textPrimary}
+                        testID="place-order-spinner"
+                      />
+                    ) : (
+                      <Text
+                        style={styles.placeOrderLabel}
+                        testID="place-order-label"
+                      >
+                        {`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
+                      </Text>
+                    )}
                   </Pressable>
                 </View>
               </View>

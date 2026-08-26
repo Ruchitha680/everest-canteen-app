@@ -108,7 +108,7 @@ describe('EditProfileModal', () => {
         'Divya S' as never,
       );
       inputByTestId(tree, 'edit-input-phone').props.onChangeText!(
-        '9876543210' as never,
+        '+919876543210' as never,
       );
     });
     await act(async () => {
@@ -119,7 +119,7 @@ describe('EditProfileModal', () => {
       uid: 'uid-1',
       fullName: 'Divya S',
       email: 'divya@everest.engineering',
-      phoneNumber: '9876543210',
+      phoneNumber: '+919876543210',
     });
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
@@ -201,10 +201,11 @@ describe('EditProfileModal', () => {
   });
 
   it.each([
-    ['1234567890', 'starts with 1'],
+    ['1234567890', 'no country code'],
     ['98765432', 'too short'],
     ['98765432109', 'too long'],
-    ['+919876543210', 'country code'],
+    ['+915876543210', 'first digit not 6-9'],
+    ['+929876543210', 'wrong country code'],
     ['98765O4321', 'letter inside'],
   ])('rejects invalid mobile %p (%s)', async (number) => {
     const tree = await renderModal();
@@ -285,7 +286,7 @@ describe('EditProfileModal', () => {
 
     await act(async () => {
       inputByTestId(tree, 'edit-input-phone').props.onChangeText!(
-        '9876543210' as never,
+        '+919876543210' as never,
       );
     });
     await act(async () => {

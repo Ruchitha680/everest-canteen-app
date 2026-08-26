@@ -74,9 +74,7 @@ function IdentityBlock({
       </View>
       <View style={styles.nameRow} testID="profile-name-row">
         <AppText variant="sectionHeading" style={styles.identityName}>
-          {profile.role === 'chef'
-            ? strings.profile.userDetails.chef
-            : strings.profile.userDetails.user}
+          {profile.displayName}
         </AppText>
         {onEditPress ? (
           <Pressable
