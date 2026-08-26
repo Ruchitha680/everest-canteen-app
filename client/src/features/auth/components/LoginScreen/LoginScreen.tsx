@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
@@ -47,11 +48,12 @@ interface LoginScreenProps {
 
 export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isCompact = width <= dimensions.mobileMaxWidth;
   const styles = useMemo(
-    () => createStyles(theme, isCompact),
-    [theme, isCompact],
+    () => createStyles(theme, isCompact, insets.top),
+    [theme, isCompact, insets.top],
   );
 
   const [email, setEmail] = useState('');

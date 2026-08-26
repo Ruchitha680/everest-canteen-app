@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -49,7 +50,11 @@ export function AppHeader({
   onToggleStatus,
 }: AppHeaderProps) {
   const theme = useTheme();
-  const styles = createStyles(theme, { compact: isCompact ?? false });
+  const insets = useSafeAreaInsets();
+  const styles = createStyles(theme, {
+    compact: isCompact ?? false,
+    topInset: insets.top,
+  });
   const router = useRouter();
   const { state } = useProfile(role);
   const isChef = role === 'chef';

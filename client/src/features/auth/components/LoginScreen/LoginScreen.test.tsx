@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import renderer from 'react-test-renderer';
 import { router } from 'expo-router';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import strings from '../../../../constants/strings.json';
 import { getTheme } from '../../../../theme/theme';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
@@ -54,9 +55,16 @@ async function renderLoginScreen(
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
-      <ThemeProvider colorScheme={colorScheme}>
-        <LoginScreen sessionExpired={props.sessionExpired} />
-      </ThemeProvider>,
+      <SafeAreaProvider
+        initialMetrics={{
+          insets: { top: 0, bottom: 0, left: 0, right: 0 },
+          frame: { x: 0, y: 0, width: 0, height: 0 },
+        }}
+      >
+        <ThemeProvider colorScheme={colorScheme}>
+          <LoginScreen sessionExpired={props.sessionExpired} />
+        </ThemeProvider>
+      </SafeAreaProvider>,
     );
   });
   return tree;

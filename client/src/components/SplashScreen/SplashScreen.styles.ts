@@ -7,13 +7,17 @@ const LOGO_DISPLAY = {
   height: 220,
 } as const;
 
-export const createStyles = ({ colors, spacing, typography }: Theme) =>
+export const createStyles = (
+  { colors, spacing, typography }: Theme,
+  topInset: number = 0,
+) =>
   StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.splashBackground,
       alignItems: 'center',
       justifyContent: 'center',
+      paddingTop: topInset,
     },
     logo: {
       width: LOGO_DISPLAY.width,

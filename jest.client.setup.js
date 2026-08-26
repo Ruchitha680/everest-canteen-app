@@ -21,3 +21,15 @@ try {
 } finally {
   console.warn = originalWarn;
 }
+
+const React = require('react');
+const defaultInsets = { top: 0, bottom: 0, left: 0, right: 0 };
+jest.mock('react-native-safe-area-context', () => {
+  const inset = { ...defaultInsets };
+  return {
+    ...jest.requireActual('react-native-safe-area-context'),
+    SafeAreaProvider: ({ children }) => children,
+    useSafeAreaInsets: () => inset,
+    useSafeAreaFrame: () => ({ x: 0, y: 0, width: 393, height: 852, ...defaultInsets }),
+  };
+});

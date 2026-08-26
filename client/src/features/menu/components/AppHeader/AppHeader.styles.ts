@@ -3,15 +3,16 @@ import type { Theme } from '../../../../theme/theme';
 
 interface AppHeaderStyleParams {
   compact: boolean;
+  topInset: number;
 }
 
 export const createStyles = (
   { colors, radius, spacing, typography, fonts, dimensions }: Theme,
-  { compact }: AppHeaderStyleParams,
+  { compact, topInset }: AppHeaderStyleParams,
 ) =>
   StyleSheet.create({
     header: {
-      paddingTop: compact ? spacing.md : spacing.xl,
+      paddingTop: (compact ? spacing.md : spacing.xl) + topInset,
       paddingHorizontal: spacing.xl,
       paddingBottom: spacing.md,
     },
