@@ -2,7 +2,13 @@ import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({ colors, fonts, spacing, radius }: Theme) =>
+export const createStyles = ({
+  colors,
+  dimensions,
+  fonts,
+  spacing,
+  radius,
+}: Theme) =>
   StyleSheet.create({
     card: {
       flexDirection: 'row',
@@ -12,6 +18,9 @@ export const createStyles = ({ colors, fonts, spacing, radius }: Theme) =>
       borderWidth: 1,
       padding: spacing.lg + 6,
       minHeight: 140,
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
+      alignSelf: 'center',
     },
     dotGutter: {
       marginRight: spacing.md,

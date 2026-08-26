@@ -7,8 +7,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { ReactNode } from 'react';
 import { Platform } from 'react-native';
+import type { ReactNode } from 'react';
 
 import { ApiError } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
@@ -49,6 +49,7 @@ interface CartValue {
   reset: () => void;
   errorKey: CartSyncErrorKey | null;
   dismissError: () => void;
+  adjustMinQuantities: (mins: Record<string, number>) => void;
 }
 
 const CartContext = createContext<CartValue | null>(null);
@@ -111,7 +112,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // cleanup. Save synchronously via AsyncStorage (which maps to localStorage
   // on web and is synchronous under the hood).
   useEffect(() => {
-    if (Platform.OS !== 'web') return undefined;
+    if (Platform.OS !== 'web') {
+      return undefined;
+    }
     const handleBeforeUnload = () => {
       const pendingSnapshot = JSON.stringify(latestQuantitiesRef.current);
       if (pendingSnapshot !== lastPersistedRef.current) {
@@ -194,6 +197,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
       });
   }, []);
 
+  const adjustMinQuantities = useCallback((mins: Record<string, number>) => {
+    setQuantities((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const [itemId, minQty] of Object.entries(mins)) {
+        const currentQty = current[itemId] ?? 0;
+        if (currentQty > 0 && minQty > 1 && currentQty < minQty) {
+          next[itemId] = clampQuantity(minQty);
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, []);
+
   const hasItems = useMemo(
     () => Object.values(quantities).some((qty) => qty > 0),
     [quantities],
@@ -253,13 +271,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
         mutate(itemId, -1);
       },
       remove,
+      adjustMinQuantities,
       reset: () => {
         setQuantities({});
       },
       errorKey,
       dismissError: () => setErrorKey(null),
     }),
-    [quantities, hasItems, increment, mutate, remove, errorKey],
+    [
+      quantities,
+      hasItems,
+      increment,
+      mutate,
+      remove,
+      adjustMinQuantities,
+      errorKey,
+    ],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

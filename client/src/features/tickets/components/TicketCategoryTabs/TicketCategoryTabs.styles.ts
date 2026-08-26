@@ -1,27 +1,26 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-interface TicketCategoryTabsStyleParams {
-  compact: boolean;
-}
-
-export const createStyles = (
-  { colors, radius, spacing, fonts, dimensions }: Theme,
-  { compact }: TicketCategoryTabsStyleParams,
-) =>
+export const createStyles = ({
+  colors,
+  radius,
+  spacing,
+  fonts,
+  typography,
+}: Theme) =>
   StyleSheet.create({
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.md,
+      gap: spacing.sm + 2,
     },
     pill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      height: compact ? 48 : dimensions.ticketTabHeight,
-      borderRadius: radius.statusPill,
-      paddingHorizontal: 24,
+      borderRadius: radius.category,
+      paddingVertical: spacing.sm + 2,
+      paddingHorizontal: spacing.lg,
       backgroundColor: colors.card,
       borderWidth: 1,
       borderColor: colors.inactiveCategoryBorder,
@@ -31,18 +30,18 @@ export const createStyles = (
       borderColor: colors.accent,
     },
     pillPressed: {
-      opacity: 0.85,
+      opacity: 0.8,
     },
     emoji: {
-      fontSize: 18,
+      fontSize: typography.size.sm,
     },
     label: {
-      fontFamily: fonts.nunitoSemibold,
-      fontSize: 18,
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
     labelActive: {
-      fontFamily: fonts.nunitoBold,
+      fontFamily: fonts.bold,
       color: colors.textOnAccent,
     },
   });

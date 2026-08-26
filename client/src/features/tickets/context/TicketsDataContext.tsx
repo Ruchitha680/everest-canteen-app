@@ -20,6 +20,7 @@ import { subscribeToTicketUpdates } from '../services/ticketsRealtime';
 import {
   applyTicketUpdate,
   resolveUnknownNames,
+  sortTickets,
 } from '../services/ticketService';
 import type { Ticket, TicketDraft, TicketEditDraft } from '../types';
 
@@ -138,7 +139,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
-      tickets,
+      tickets: sortTickets(tickets),
       reportTicket,
       updateTicket,
       resolveTicket,

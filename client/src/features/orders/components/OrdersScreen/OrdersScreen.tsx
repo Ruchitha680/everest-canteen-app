@@ -61,7 +61,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const cart = useCart();
 
   const hasUnavailable = useHasUnavailableInCart();
-  const { items } = useMenuData();
+  const { items, status: canteenStatus } = useMenuData();
   const validation = useCartValidation();
 
   const [statusTab, setStatusTab] = useState<StatusTab>('ongoing');
@@ -558,7 +558,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                     disabled={
                       totals.totalItems === 0 ||
                       placing ||
-                      !validation.canPlaceOrder
+                      !validation.canPlaceOrder ||
+                      canteenStatus === 'paused'
                     }
                     accessibilityRole="button"
                     accessibilityLabel={`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
@@ -566,7 +567,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       disabled:
                         totals.totalItems === 0 ||
                         placing ||
-                        !validation.canPlaceOrder,
+                        !validation.canPlaceOrder ||
+                        canteenStatus === 'paused',
                     }}
                     style={(state) => {
                       const { pressed, hovered } = state as typeof state & {
@@ -577,7 +579,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                         styles.placeOrderButton,
                         (hovered || pressed) && styles.placeOrderButtonHovered,
                         (totals.totalItems === 0 ||
-                          !validation.canPlaceOrder) &&
+                          !validation.canPlaceOrder ||
+                          canteenStatus === 'paused') &&
                           styles.placeOrderButtonDisabled,
                       ];
                     }}
@@ -592,6 +595,12 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                 </View>
               </View>
             )}
+
+            {canteenStatus === 'paused' ? (
+              <Text style={styles.pausedMessage} testID="orders-paused-message">
+                {strings.orders.servicePausedMessage}
+              </Text>
+            ) : null}
 
             <Text style={[styles.heading, styles.sectionHeading]}>
               {strings.orders.placedOrders}

@@ -1,6 +1,23 @@
 import { ALL_CATEGORY_ID, type Ticket, type TicketDraft } from '../types';
 import { resolveNamesBatch } from './userNameResolver';
 
+/**
+ * Sorts tickets: Open first, then Resolved; within each group, newest first.
+ * Returns a new array (never mutates the input).
+ */
+export function sortTickets(tickets: Ticket[]): Ticket[] {
+  return [...tickets].sort((a, b) => {
+    const aOpen = a.status === 'Open' ? 0 : 1;
+    const bOpen = b.status === 'Open' ? 0 : 1;
+    if (aOpen !== bOpen) {
+      return aOpen - bOpen;
+    }
+    const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return bTime - aTime;
+  });
+}
+
 export function ticketsForCategory(
   tickets: Ticket[],
   categoryId: string,

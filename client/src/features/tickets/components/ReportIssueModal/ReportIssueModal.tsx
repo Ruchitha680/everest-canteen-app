@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
@@ -44,6 +50,7 @@ export function ReportIssueModal({
   const [category, setCategory] = useState<TicketCategoryId>(DEFAULT_CATEGORY);
   const [errors, setErrors] = useState<ReportIssueErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const sheetRef = useRef<View>(null);
 
@@ -87,6 +94,7 @@ export function ReportIssueModal({
       return;
     }
     submittingRef.current = true;
+    setSubmitting(true);
     setSubmitError(null);
     const succeeded = await onSubmit({
       title: title.trim(),
@@ -100,8 +108,9 @@ export function ReportIssueModal({
           ? strings.tickets.updateFailed
           : strings.tickets.reportFailed,
       );
-      submittingRef.current = false;
     }
+    submittingRef.current = false;
+    setSubmitting(false);
   }
 
   function renderField(options: {
@@ -231,17 +240,26 @@ export function ReportIssueModal({
             accessibilityLabel={
               isEditMode ? strings.tickets.saveChanges : strings.tickets.submit
             }
-            accessibilityState={{ disabled: false }}
+            accessibilityState={{ disabled: submitting }}
+            disabled={submitting}
             onPress={() => {
               void submit();
             }}
-            style={[styles.button, styles.primaryButton]}
+            style={[
+              styles.button,
+              styles.primaryButton,
+              submitting ? styles.primaryButtonDisabled : null,
+            ]}
           >
-            <Text style={[styles.buttonLabel, styles.primaryLabel]}>
-              {isEditMode
-                ? strings.tickets.saveChanges
-                : strings.tickets.submit}
-            </Text>
+            {submitting ? (
+              <ActivityIndicator color={theme.colors.textOnAccent} />
+            ) : (
+              <Text style={[styles.buttonLabel, styles.primaryLabel]}>
+                {isEditMode
+                  ? strings.tickets.saveChanges
+                  : strings.tickets.submit}
+              </Text>
+            )}
           </Pressable>
         </View>
       </View>

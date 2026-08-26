@@ -15,10 +15,10 @@ export function TicketCategoryTabs({
   categories,
   selectedId,
   onSelect,
-  isCompact = false,
+  isCompact: _isCompact,
 }: TicketCategoryTabsProps) {
   const theme = useTheme();
-  const styles = createStyles(theme, { compact: isCompact });
+  const styles = createStyles(theme);
 
   return (
     <View testID="category-filter-bar">

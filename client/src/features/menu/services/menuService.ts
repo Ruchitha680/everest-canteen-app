@@ -1,9 +1,13 @@
 import type { MenuItem } from '../types';
+import { ALL_CATEGORY_ID } from '../data/menuData';
 
 export function itemsForCategory(
   items: MenuItem[],
   categoryId: string,
 ): MenuItem[] {
+  if (categoryId === ALL_CATEGORY_ID) {
+    return items;
+  }
   return items.filter((item) => item.categoryId === categoryId);
 }
 

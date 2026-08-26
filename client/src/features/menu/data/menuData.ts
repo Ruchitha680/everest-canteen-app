@@ -64,7 +64,10 @@ const FOOD_IMAGES: Record<string, string> = {
   'drinks-mosambi-juice': '/images/food/drinks-mosambi-juice.jpg',
 };
 
+export const ALL_CATEGORY_ID = 'all';
+
 export const MENU_CATEGORIES: MenuCategory[] = [
+  { id: ALL_CATEGORY_ID, label: 'All', emoji: '📋' },
   { id: 'breakfast', label: 'Breakfast', emoji: '🍳' },
   { id: 'lunch', label: 'Lunch', emoji: '🥗' },
   { id: 'snacks', label: 'Snacks', emoji: '🍪' },

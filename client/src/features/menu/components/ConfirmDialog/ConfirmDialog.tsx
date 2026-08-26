@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
@@ -14,6 +14,7 @@ interface ConfirmDialogProps {
   body: string;
   variant?: 'delete' | 'resolve';
   confirmLabel?: string;
+  loading?: boolean;
 }
 
 export function ConfirmDialog({
@@ -24,6 +25,7 @@ export function ConfirmDialog({
   body,
   variant = 'delete',
   confirmLabel,
+  loading = false,
 }: ConfirmDialogProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -61,15 +63,27 @@ export function ConfirmDialog({
             testID="confirm-delete-accept"
             accessibilityRole="button"
             accessibilityLabel={buttonLabel}
+            accessibilityState={{ disabled: loading }}
+            disabled={loading}
             style={[
               styles.button,
               isResolve ? styles.resolveButton : styles.deleteButton,
+              loading ? styles.confirmButtonDisabled : null,
             ]}
             onPress={onConfirm}
           >
-            <Text style={isResolve ? styles.resolveLabel : styles.deleteLabel}>
-              {buttonLabel}
-            </Text>
+            {loading ? (
+              <ActivityIndicator
+                color={isResolve ? theme.colors.accent : theme.colors.delete}
+                size="small"
+              />
+            ) : (
+              <Text
+                style={isResolve ? styles.resolveLabel : styles.deleteLabel}
+              >
+                {buttonLabel}
+              </Text>
+            )}
           </Pressable>
         </View>
       </View>

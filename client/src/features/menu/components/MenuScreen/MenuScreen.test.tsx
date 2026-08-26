@@ -342,6 +342,10 @@ describe('MenuScreen', () => {
   it('filters items by the selected category', async () => {
     const tree = await renderMenu('user');
 
+    await act(async () => {
+      findOne(tree, 'category-pill-breakfast').props.onPress('breakfast');
+    });
+
     const breakfastCount = MENU_ITEMS.filter(
       (item) => item.categoryId === 'breakfast',
     ).length;
@@ -371,6 +375,10 @@ describe('MenuScreen', () => {
 
   it('filters items live from the search bar within the category', async () => {
     const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-breakfast').props.onPress('breakfast');
+    });
 
     await act(async () => {
       findOne(tree, 'menu-search-input').props.onChangeText('EGG');
