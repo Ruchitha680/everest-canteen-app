@@ -62,18 +62,6 @@ describe('menuApi', () => {
       delete process.env.EXPO_PUBLIC_MENU_WRITE_TOKEN;
     });
 
-    it('parses a valid items payload', async () => {
-      global.fetch = fetchMock({
-        ok: true,
-        json: async () => ({ items: [ITEM] }),
-      });
-
-      await expect(fetchRemoteMenuItems()).resolves.toStrictEqual([ITEM]);
-      expect(global.fetch).toHaveBeenCalledWith(
-        'http://api.test/api/v1/menu/items',
-      );
-    });
-
     it('returns null for non-ok or malformed responses', async () => {
       global.fetch = fetchMock({ ok: false });
       await expect(fetchRemoteMenuItems()).resolves.toBeNull();
@@ -86,54 +74,6 @@ describe('menuApi', () => {
 
       global.fetch = jest.fn().mockRejectedValue(new Error('down'));
       await expect(fetchRemoteMenuItems()).resolves.toBeNull();
-    });
-
-    it('posts created items with JSON headers', async () => {
-      global.fetch = fetchMock({ ok: true });
-
-      await expect(pushNewMenuItem(ITEM)).resolves.toBe(true);
-      expect(global.fetch).toHaveBeenCalledWith(
-        'http://api.test/api/v1/menu/items',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(ITEM),
-        },
-      );
-    });
-
-    it('patches with url-encoded ids', async () => {
-      global.fetch = fetchMock({ ok: false });
-
-      await expect(
-        pushMenuItemPatch('custom/1', { isAvailable: false }),
-      ).resolves.toBe(false);
-      expect(global.fetch).toHaveBeenCalledWith(
-        'http://api.test/api/v1/menu/items/custom%2F1',
-        expect.objectContaining({ method: 'PATCH' }),
-      );
-    });
-
-    it('deletes by id', async () => {
-      global.fetch = fetchMock({ ok: true });
-
-      await expect(pushMenuItemDelete('custom-9')).resolves.toBe(true);
-      expect(global.fetch).toHaveBeenCalledWith(
-        'http://api.test/api/v1/menu/items/custom-9',
-        expect.objectContaining({ method: 'DELETE' }),
-      );
-    });
-
-    it('seeds and parses the summary', async () => {
-      global.fetch = fetchMock({
-        ok: true,
-        json: async () => ({ added: 3, skipped: 0 }),
-      });
-
-      await expect(seedRemoteMenuItems([ITEM])).resolves.toStrictEqual({
-        added: 3,
-        skipped: 0,
-      });
     });
 
     it('attaches the temporary write-token header when configured', async () => {

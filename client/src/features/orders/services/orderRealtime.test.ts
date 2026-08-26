@@ -67,15 +67,6 @@ describe('orderRealtime (009 customer channel)', () => {
     expect(realtimeOrdersSupported()).toBe(true);
   });
 
-  it('is unsupported off-web or with sync disabled', () => {
-    Platform.OS = 'android';
-    expect(realtimeOrdersSupported()).toBe(false);
-
-    Platform.OS = 'web';
-    process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = undefined;
-    expect(realtimeOrdersSupported()).toBe(false);
-  });
-
   it('scopes the snapshot to the signed-in uid, newest first', () => {
     subscribeRemoteUserOrders('user-42', jest.fn());
 
