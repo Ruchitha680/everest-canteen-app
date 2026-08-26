@@ -20,6 +20,7 @@ import {
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { buildAutofillResetCss } from '../src/theme/autofill';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
@@ -67,22 +68,24 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider>
-      <ToastProvider>
-        <SessionProvider>
-          <CartProvider>
-            <MenuDataProvider>
-              <CartWarningProvider>
-                <CartMenuSync />
-                <TicketsDataProvider>
-                  <StatusBar style="light" />
-                  <Stack screenOptions={{ headerShown: false }} />
-                </TicketsDataProvider>
-              </CartWarningProvider>
-            </MenuDataProvider>
-          </CartProvider>
-        </SessionProvider>
-      </ToastProvider>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <ToastProvider>
+          <SessionProvider>
+            <CartProvider>
+              <MenuDataProvider>
+                <CartWarningProvider>
+                  <CartMenuSync />
+                  <TicketsDataProvider>
+                    <StatusBar style="light" />
+                    <Stack screenOptions={{ headerShown: false }} />
+                  </TicketsDataProvider>
+                </CartWarningProvider>
+              </MenuDataProvider>
+            </CartProvider>
+          </SessionProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }
