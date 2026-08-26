@@ -193,7 +193,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
           <Text style={styles.fabIcon}>+</Text>
         </Pressable>
       ) : null}
-      {isCompact && !showPaused ? (
+      {isCompact ? (
         <View>
           <BottomTabBar
             activeTab="menu"
