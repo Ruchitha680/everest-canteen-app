@@ -49,6 +49,7 @@ interface CartValue {
   reset: () => void;
   errorKey: CartSyncErrorKey | null;
   dismissError: () => void;
+  adjustMinQuantities: (mins: Record<string, number>) => void;
 }
 
 const CartContext = createContext<CartValue | null>(null);
@@ -194,6 +195,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
       });
   }, []);
 
+  const adjustMinQuantities = useCallback((mins: Record<string, number>) => {
+    setQuantities((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const [itemId, minQty] of Object.entries(mins)) {
+        const currentQty = current[itemId] ?? 0;
+        if (currentQty > 0 && minQty > 1 && currentQty < minQty) {
+          next[itemId] = clampQuantity(minQty);
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, []);
+
   const hasItems = useMemo(
     () => Object.values(quantities).some((qty) => qty > 0),
     [quantities],
@@ -253,13 +269,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
         mutate(itemId, -1);
       },
       remove,
+      adjustMinQuantities,
       reset: () => {
         setQuantities({});
       },
       errorKey,
       dismissError: () => setErrorKey(null),
     }),
-    [quantities, hasItems, increment, mutate, remove, errorKey],
+    [
+      quantities,
+      hasItems,
+      increment,
+      mutate,
+      remove,
+      adjustMinQuantities,
+      errorKey,
+    ],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
