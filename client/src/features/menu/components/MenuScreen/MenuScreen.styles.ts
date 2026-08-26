@@ -82,4 +82,7 @@ export const createStyles = (
     tabBarSpacer: {
       height: 76,
     },
+    tabBar: {
+      marginTop: 'auto',
+    },
   });
