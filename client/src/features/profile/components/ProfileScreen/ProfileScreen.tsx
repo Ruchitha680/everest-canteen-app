@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
 import { AppButton } from '../../../../components/AppButton/AppButton';
@@ -240,7 +241,8 @@ function LegalSupportCard() {
 export function ProfileScreen({ role }: ProfileScreenProps) {
   const { signOut } = useSignOut();
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(() => createStyles(theme, insets.top), [theme, insets.top]);
   const router = useRouter();
   const { state, retry } = useProfile(role);
   const { getIdToken, clearSession } = useSession();
