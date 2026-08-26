@@ -222,7 +222,8 @@ export const createStyles = (
       color: colors.textPrimary,
     },
     pausedMessage: {
-      marginTop: spacing.sm,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
       textAlign: 'center',
       fontFamily: fonts.nunitoMedium,
       fontSize: typography.size.sm,

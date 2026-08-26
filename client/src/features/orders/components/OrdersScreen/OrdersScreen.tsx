@@ -524,16 +524,17 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                         color={theme.colors.muted}
                       />
                     </Pressable>
-                    {canteenStatus === 'paused' ? (
-                      <Text
-                        style={styles.pausedMessage}
-                        testID="orders-paused-message"
-                      >
-                        {strings.orders.servicePausedMessage}
-                      </Text>
-                    ) : null}
                   </View>
                 ))}
+
+                {canteenStatus === 'paused' ? (
+                  <Text
+                    style={styles.pausedMessage}
+                    testID="orders-paused-message"
+                  >
+                    {strings.orders.servicePausedMessage}
+                  </Text>
+                ) : null}
 
                 {lines
                   .filter((line) => line.isBelowMinimum)
