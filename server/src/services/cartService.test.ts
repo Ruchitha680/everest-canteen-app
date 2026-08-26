@@ -116,7 +116,14 @@ describe('cartService.setCart', () => {
   it('replaces the cart with validated items and drops zero quantities', async () => {
     mockGetMenuItem.mockImplementation(async (id: string) =>
       id === 'snacks-samosa'
-        ? { id, name: 'Samosa', price: 20, available: true, minQuantity: null, categoryId: 'snacks' }
+        ? {
+            id,
+            name: 'Samosa',
+            price: 20,
+            available: true,
+            minQuantity: null,
+            categoryId: 'snacks',
+          }
         : null,
     );
 

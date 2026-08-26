@@ -76,12 +76,21 @@ function setupHappyPath(): void {
   mockOrderIdExists.mockResolvedValue(false);
   mockGetCart.mockResolvedValue(CART);
   mockGetMenuItem.mockImplementation(async (itemId: string) => {
-    const items: Record<string, { name: string; price: number; available: boolean }> = {
-      'breakfast-aloo-paratha': { name: 'Aloo Paratha', price: 20, available: true },
+    const items: Record<
+      string,
+      { name: string; price: number; available: boolean }
+    > = {
+      'breakfast-aloo-paratha': {
+        name: 'Aloo Paratha',
+        price: 20,
+        available: true,
+      },
       'drinks-lassi': { name: 'Lassi', price: 30, available: true },
     };
     const item = items[itemId];
-    return item ? { id: itemId, ...item, minQuantity: null, categoryId: '' } : null;
+    return item
+      ? { id: itemId, ...item, minQuantity: null, categoryId: '' }
+      : null;
   });
 }
 

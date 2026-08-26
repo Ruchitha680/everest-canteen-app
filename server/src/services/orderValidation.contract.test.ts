@@ -2,10 +2,7 @@ import { createHmac } from 'node:crypto';
 
 import { getCart } from '../models/cartModel';
 import { getMenuItem } from '../models/menuModel';
-import {
-  createOrder,
-  orderIdExists,
-} from '../models/orderModel';
+import { createOrder, orderIdExists } from '../models/orderModel';
 import { getRazorpayKeySecret } from '../config/env';
 
 jest.mock('../models/cartModel', () => ({ getCart: jest.fn() }));
@@ -46,7 +43,10 @@ const CONFIRMATION = {
 };
 
 function validSignature() {
-  return signatureFor(CONFIRMATION.razorpayOrderId, CONFIRMATION.razorpayPaymentId);
+  return signatureFor(
+    CONFIRMATION.razorpayOrderId,
+    CONFIRMATION.razorpayPaymentId,
+  );
 }
 
 beforeEach(() => {
@@ -66,15 +66,25 @@ describe('orderService — cart validation against menu', () => {
       updatedAt: 1,
     });
     mockGetMenuItem.mockResolvedValue({
-      id: 'item-1', name: 'Egg Biryani', price: 80, available: false,
-      minQuantity: null, categoryId: 'lunch',
+      id: 'item-1',
+      name: 'Egg Biryani',
+      price: 80,
+      available: false,
+      minQuantity: null,
+      categoryId: 'lunch',
     });
 
     await expect(
-      confirmPaymentAndCreateOrder('user-1', { ...CONFIRMATION, razorpaySignature: validSignature() }),
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: validSignature(),
+      }),
     ).rejects.toThrow(OrderValidationError);
     await expect(
-      confirmPaymentAndCreateOrder('user-1', { ...CONFIRMATION, razorpaySignature: validSignature() }),
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: validSignature(),
+      }),
     ).rejects.toThrow(/unavailable/i);
     expect(mockCreateOrder).not.toHaveBeenCalled();
   });
@@ -85,15 +95,25 @@ describe('orderService — cart validation against menu', () => {
       updatedAt: 1,
     });
     mockGetMenuItem.mockResolvedValue({
-      id: 'item-1', name: 'Samosa', price: 15, available: true,
-      minQuantity: 5, categoryId: 'snacks',
+      id: 'item-1',
+      name: 'Samosa',
+      price: 15,
+      available: true,
+      minQuantity: 5,
+      categoryId: 'snacks',
     });
 
     await expect(
-      confirmPaymentAndCreateOrder('user-1', { ...CONFIRMATION, razorpaySignature: validSignature() }),
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: validSignature(),
+      }),
     ).rejects.toThrow(OrderValidationError);
     await expect(
-      confirmPaymentAndCreateOrder('user-1', { ...CONFIRMATION, razorpaySignature: validSignature() }),
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: validSignature(),
+      }),
     ).rejects.toThrow(/minimum/i);
     expect(mockCreateOrder).not.toHaveBeenCalled();
   });
@@ -106,10 +126,16 @@ describe('orderService — cart validation against menu', () => {
     mockGetMenuItem.mockResolvedValue(null);
 
     await expect(
-      confirmPaymentAndCreateOrder('user-1', { ...CONFIRMATION, razorpaySignature: validSignature() }),
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: validSignature(),
+      }),
     ).rejects.toThrow(OrderValidationError);
     await expect(
-      confirmPaymentAndCreateOrder('user-1', { ...CONFIRMATION, razorpaySignature: validSignature() }),
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: validSignature(),
+      }),
     ).rejects.toThrow(/no longer available/i);
   });
 
@@ -119,8 +145,12 @@ describe('orderService — cart validation against menu', () => {
       updatedAt: 1,
     });
     mockGetMenuItem.mockResolvedValue({
-      id: 'item-1', name: 'Vada Pav', price: 20, available: true,
-      minQuantity: null, categoryId: 'snacks',
+      id: 'item-1',
+      name: 'Vada Pav',
+      price: 20,
+      available: true,
+      minQuantity: null,
+      categoryId: 'snacks',
     });
 
     const result = await confirmPaymentAndCreateOrder('user-1', {
