@@ -20,7 +20,7 @@ export function createStyles(theme: Theme) {
       borderLeftColor: theme.colors.delete,
       borderWidth: 1,
       borderColor: theme.colors.deleteBorder,
-      shadowColor: '#000000',
+      shadowColor: theme.shadow.shadowColor,
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.08,
       shadowRadius: 8,
