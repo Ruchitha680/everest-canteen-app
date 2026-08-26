@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Platform } from 'react-native';
 import type { ReactNode } from 'react';
 import { Platform } from 'react-native';
 
@@ -112,7 +113,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // cleanup. Save synchronously via AsyncStorage (which maps to localStorage
   // on web and is synchronous under the hood).
   useEffect(() => {
-    if (Platform.OS !== 'web') return undefined;
+    if (Platform.OS !== 'web') {
+      return undefined;
+    }
     const handleBeforeUnload = () => {
       const pendingSnapshot = JSON.stringify(latestQuantitiesRef.current);
       if (pendingSnapshot !== lastPersistedRef.current) {
