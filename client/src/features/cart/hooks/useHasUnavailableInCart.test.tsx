@@ -7,10 +7,7 @@ import { act } from 'react';
 import renderer from 'react-test-renderer';
 
 import { useHasUnavailableInCart } from './useHasUnavailableInCart';
-import {
-  SessionProvider,
-  useSession,
-} from '../../auth/context/SessionContext';
+import { SessionProvider } from '../../auth/context/SessionContext';
 import { CartProvider } from '../context/CartContext';
 import { MenuDataProvider } from '../../menu/context/MenuDataContext';
 
