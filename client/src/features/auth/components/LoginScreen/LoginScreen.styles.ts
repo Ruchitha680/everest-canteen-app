@@ -24,6 +24,7 @@ const SUBMIT_LABEL_SIZE = 18;
 export const createStyles = (
   { colors, fonts, palette, radius, spacing, typography }: Theme,
   isCompact: boolean,
+  topInset: number = 0,
 ) =>
   StyleSheet.create({
     screen: {
@@ -33,7 +34,7 @@ export const createStyles = (
     header: {
       backgroundColor: colors.brandHeader,
       alignItems: 'center',
-      paddingTop: spacing.l * 2 + spacing.m,
+      paddingTop: spacing.l * 2 + spacing.m + topInset,
       paddingBottom: HEADER_BOTTOM_PADDING,
       gap: spacing.m,
     },
