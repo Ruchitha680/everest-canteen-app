@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Pressable, View, Text } from 'react-native';
 
 import type { OrderSummary } from '../../types';
 import { useMenuData } from '../../../menu/context/MenuDataContext';
+import { resolveUserName } from '../../../tickets/services/userNameResolver';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './OrderCard.styles';
@@ -31,6 +33,22 @@ export function OrderCard({ order, onMarkDone, testIDs }: OrderCardProps) {
   const { items: menuItems } = useMenuData();
   const isDone = order.status === 'Done';
 
+  const [resolvedName, setResolvedName] = useState<string | undefined>(
+    order.userName,
+  );
+
+  useEffect(() => {
+    if (!order.userName && order.uid) {
+      void resolveUserName(order.uid).then((name) => {
+        if (name && name !== 'Unknown member') {
+          setResolvedName(name);
+        }
+      });
+    }
+  }, [order.userName, order.uid]);
+
+  const displayName = order.userName ?? resolvedName;
+
   function isItemUnavailable(itemId: string): boolean {
     const menuItem = menuItems.find((m) => m.id === itemId);
     return menuItem ? !menuItem.isAvailable : false;
@@ -59,9 +77,9 @@ export function OrderCard({ order, onMarkDone, testIDs }: OrderCardProps) {
         </View>
       </View>
       <View style={styles.headerDivider} />
-      {order.userName ? (
+      {displayName ? (
         <View style={styles.userRow}>
-          <Text style={styles.userName}>{order.userName}</Text>
+          <Text style={styles.userName}>{displayName}</Text>
           {order.userPhone ? (
             <Text style={styles.userPhone}>{order.userPhone}</Text>
           ) : null}

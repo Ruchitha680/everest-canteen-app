@@ -306,7 +306,8 @@
     "editSheetTitle": "Edit Profile",
     "editSave": "Save",
     "editCancel": "Cancel",
-    "editSaveError": "We couldn't save your changes. Please try again."
+    "editSaveError": "We couldn't save your changes. Please try again.",
+    "editNoChanges": "Please edit at least one field before saving."
   },
 
   "legal": {

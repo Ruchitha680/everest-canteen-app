@@ -77,7 +77,8 @@ export function EditProfileModal({
     if (visible) {
       setFullName(profile.displayName);
       setEmail(profile.email ?? '');
-      setPhoneNumber(profile.phoneNumber ?? '');
+      const raw = profile.phoneNumber ?? '';
+      setPhoneNumber(raw && !raw.startsWith('+91') ? `+91${raw}` : raw);
       setFieldErrors({});
       setSaveFailed(false);
       setSaving(false);
@@ -99,6 +100,19 @@ export function EditProfileModal({
   }
 
   async function handleSave(): Promise<void> {
+    // Check if anything actually changed.
+    const originalPhone = profile.phoneNumber ?? '';
+    const normalizedOriginal =
+      originalPhone && !originalPhone.startsWith('+91')
+        ? `+91${originalPhone}`
+        : originalPhone;
+    const nameChanged = fullName.trim() !== (profile.displayName ?? '').trim();
+    const phoneChanged = phoneNumber.trim() !== normalizedOriginal.trim();
+    if (!nameChanged && !phoneChanged) {
+      setFieldErrors({ phoneNumber: strings.profile.editNoChanges });
+      return;
+    }
+
     // Validate every field independently so all problems surface at once,
     // each directly beneath its own input (real-world form behaviour).
     const nextErrors: FieldErrors = {};
