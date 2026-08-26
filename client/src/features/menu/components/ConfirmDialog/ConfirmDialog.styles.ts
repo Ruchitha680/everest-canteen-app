@@ -82,4 +82,7 @@ export const createStyles = ({
       fontSize: typography.size.sm,
       color: colors.accent,
     },
+    confirmButtonDisabled: {
+      opacity: 0.6,
+    },
   });
