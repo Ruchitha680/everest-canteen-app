@@ -189,10 +189,11 @@ async function openWebCheckout(
         resolve({ kind: 'success', confirmation: toConfirmation(response) }),
       modal: { ondismiss: () => resolve({ kind: 'cancelled' }) },
     });
-    checkout.on('payment.failed', (response: { error?: { description?: string } }) => {
+    checkout.on('payment.failed', (response: unknown) => {
+      const res = response as { error?: { description?: string } };
       resolve({
         kind: 'failed',
-        message: response.error?.description ?? 'Payment failed',
+        message: res.error?.description ?? 'Payment failed',
       });
     });
     checkout.open();
