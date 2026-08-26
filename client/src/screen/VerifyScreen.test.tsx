@@ -9,6 +9,7 @@ import {
   peekPendingRegistrationEmail,
   rememberPendingRegistrationEmail,
 } from '../features/auth/services/verifiedEmailSource';
+import { ThemeProvider } from '../theme/ThemeProvider';
 import type { SubmitState } from '../types';
 import { VerifyScreen } from './VerifyScreen';
 
@@ -68,7 +69,11 @@ function mockRegistration(
 async function renderScreen() {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
-    tree = renderer.create(<VerifyScreen />);
+    tree = renderer.create(
+      <ThemeProvider colorScheme="light">
+        <VerifyScreen />
+      </ThemeProvider>,
+    );
   });
   return tree.root;
 }
