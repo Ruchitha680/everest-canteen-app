@@ -106,7 +106,13 @@ export function apiGet<T>(
   path: string,
   options?: ApiRequestOptions,
 ): Promise<T> {
-  return request<T>('GET', path, undefined, options?.authToken, options?.headers);
+  return request<T>(
+    'GET',
+    path,
+    undefined,
+    options?.authToken,
+    options?.headers,
+  );
 }
 
 export function apiPost<T>(
@@ -114,7 +120,13 @@ export function apiPost<T>(
   payload: unknown,
   options?: ApiRequestOptions,
 ): Promise<T> {
-  return request<T>('POST', path, payload, options?.authToken, options?.headers);
+  return request<T>(
+    'POST',
+    path,
+    payload,
+    options?.authToken,
+    options?.headers,
+  );
 }
 
 export function apiPut<T>(
@@ -130,11 +142,23 @@ export function apiPatch<T>(
   payload: unknown,
   options?: ApiRequestOptions,
 ): Promise<T> {
-  return request<T>('PATCH', path, payload, options?.authToken, options?.headers);
+  return request<T>(
+    'PATCH',
+    path,
+    payload,
+    options?.authToken,
+    options?.headers,
+  );
 }
 export function apiDelete<T>(
   path: string,
   options?: ApiRequestOptions,
 ): Promise<T> {
-  return request<T>('DELETE', path, undefined, options?.authToken, options?.headers);
+  return request<T>(
+    'DELETE',
+    path,
+    undefined,
+    options?.authToken,
+    options?.headers,
+  );
 }
