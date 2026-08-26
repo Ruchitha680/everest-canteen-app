@@ -103,3 +103,38 @@ describe('apiClient auth support (008-razorpay-place-order)', () => {
     });
   });
 });
+
+describe('apiClient URL construction (regression: base-url doubling on Android)', () => {
+  it('prepends the base URL exactly once to a relative path', async () => {
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://api.example.com';
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, {}));
+
+    await apiGet('/api/v1/users/profile?email=test%40example.com');
+
+    const calledUrl = fetchMock.mock.calls[0][0] as string;
+    expect(calledUrl).toBe(
+      'https://api.example.com/api/v1/users/profile?email=test%40example.com',
+    );
+  });
+
+  it('strips trailing slashes from the base URL before joining', async () => {
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://api.example.com///';
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, {}));
+
+    await apiGet('/api/v1/users/profile');
+
+    const calledUrl = fetchMock.mock.calls[0][0] as string;
+    expect(calledUrl).toBe('https://api.example.com/api/v1/users/profile');
+  });
+
+  it('never produces a URL where the base appears twice', async () => {
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://api.example.com';
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, {}));
+
+    await apiGet('/api/v1/users/profile?email=a%40b.co');
+
+    const calledUrl = fetchMock.mock.calls[0][0] as string;
+    const baseCount = calledUrl.split('https://api.example.com').length - 1;
+    expect(baseCount).toBe(1);
+  });
+});

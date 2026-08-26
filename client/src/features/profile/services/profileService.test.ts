@@ -1,5 +1,6 @@
 import {
   buildPlaceholderProfile,
+  deleteAccount,
   deriveInitial,
   fetchProfileByEmail,
   resolveIdentityEmail,
@@ -10,10 +11,12 @@ const mockGetAuthenticatedEmail = jest.fn((): string | null => null);
 const mockPeekPendingRegistrationEmail = jest.fn((): string | null => null);
 const mockApiGet = jest.fn();
 const mockApiPatch = jest.fn();
+const mockApiDelete = jest.fn();
 
 jest.mock('../../../services/api/apiClient', () => ({
   apiGet: (...args: unknown[]) => mockApiGet(...args),
   apiPatch: (...args: unknown[]) => mockApiPatch(...args),
+  apiDelete: (...args: unknown[]) => mockApiDelete(...args),
 }));
 
 const mockReadEnvString = jest.fn(
@@ -40,6 +43,8 @@ describe('profileService', () => {
     mockPeekPendingRegistrationEmail.mockReset();
     mockPeekPendingRegistrationEmail.mockReturnValue(null);
     mockApiGet.mockReset();
+    mockApiPatch.mockReset();
+    mockApiDelete.mockReset();
     mockReadEnvString.mockReset();
     mockReadEnvString.mockImplementation(() => undefined);
   });
@@ -236,6 +241,45 @@ describe('profileService', () => {
         email: 'divya@everest.engineering',
         phoneNumber: '+911234567890',
       });
+    });
+  });
+
+  describe('native URL safety (regression: base-url doubling on Android)', () => {
+    const BASE_URL = 'https://api-o6bdwpcrxq-uc.a.run.app';
+
+    it('fetchProfileByEmail passes a relative path that never contains the base URL', async () => {
+      mockApiGet.mockResolvedValue({ user: null });
+
+      await fetchProfileByEmail('test@everest.engineering', 'user');
+
+      const path = mockApiGet.mock.calls[0][0] as string;
+      expect(path).toMatch(/^\/api\//);
+      expect(path).not.toContain(BASE_URL);
+    });
+
+    it('saveProfileEdits passes a relative path that never contains the base URL', async () => {
+      mockApiPatch.mockResolvedValue(undefined);
+
+      await saveProfileEdits({
+        uid: 'u1',
+        fullName: 'Test',
+        email: 'test@everest.engineering',
+        phoneNumber: '9876543210',
+      });
+
+      const path = mockApiPatch.mock.calls[0][0] as string;
+      expect(path).toMatch(/^\/api\//);
+      expect(path).not.toContain(BASE_URL);
+    });
+
+    it('deleteAccount passes a relative path that never contains the base URL', async () => {
+      mockApiDelete.mockResolvedValue(undefined);
+
+      await deleteAccount('mock-token');
+
+      const path = mockApiDelete.mock.calls[0][0] as string;
+      expect(path).toMatch(/^\/api\//);
+      expect(path).not.toContain(BASE_URL);
     });
   });
 
