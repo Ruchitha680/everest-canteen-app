@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
-import { useThemeColors } from '../../theme/useThemeColors';
+import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './AppTextInput.styles';
 
 interface AppTextInputProps {
@@ -24,8 +24,8 @@ export function AppTextInput({
   autoCapitalize,
   testID,
 }: AppTextInputProps) {
-  const palette = useThemeColors();
-  const styles = useMemo(() => createStyles(palette), [palette]);
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [focused, setFocused] = useState(false);
 
   return (
@@ -40,7 +40,7 @@ export function AppTextInput({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={palette.placeholder}
+        placeholderTextColor={theme.colors.placeholder}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
         onFocus={() => setFocused(true)}

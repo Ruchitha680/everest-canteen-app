@@ -1,9 +1,9 @@
 import { StyleSheet } from 'react-native';
-import type { Palette } from '../../theme/colors';
+import type { Theme } from '../../theme/theme';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
-export const createStyles = (palette: Palette) =>
+export const createStyles = (theme: Theme) =>
   StyleSheet.create({
     container: {
       width: '100%',
@@ -11,30 +11,30 @@ export const createStyles = (palette: Palette) =>
     label: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
-      color: palette.textPrimary,
+      color: theme.colors.text,
       marginBottom: spacing.s,
     },
     input: {
       borderWidth: 1,
-      borderColor: palette.border,
+      borderColor: theme.colors.border,
       borderRadius: 16,
-      backgroundColor: palette.surface,
-      color: palette.textOnSurface,
+      backgroundColor: theme.colors.card,
+      color: theme.colors.textOnSurface,
       paddingHorizontal: 10,
       paddingVertical: 12,
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
     },
     inputError: {
-      borderColor: palette.danger,
+      borderColor: theme.colors.error,
     },
     inputFocused: {
-      borderColor: palette.focus,
+      borderColor: theme.colors.focus,
     },
     error: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
-      color: palette.danger,
+      color: theme.colors.error,
       marginTop: spacing.s,
     },
   });
