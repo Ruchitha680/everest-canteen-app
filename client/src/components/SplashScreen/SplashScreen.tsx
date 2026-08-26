@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../../constants/strings.json';
 import { useSession } from '../../features/auth/context/SessionContext';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -17,9 +18,10 @@ import { createStyles } from './SplashScreen.styles';
  */
 export function SplashScreen() {
   const theme: Theme = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isLoading, isAuthenticated, role, user, retryRestore } = useSession();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme, insets.top), [theme, insets.top]);
   const restoreFailed = !isLoading && user !== null && role === null;
 
   useEffect(() => {
