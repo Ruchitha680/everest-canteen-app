@@ -71,6 +71,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resolveInFlightRef = useRef(false);
+  const [resolving, setResolving] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -188,10 +189,12 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     }
 
     resolveInFlightRef.current = true;
+    setResolving(true);
 
     const succeeded = await resolveTicket(ticketId);
 
     resolveInFlightRef.current = false;
+    setResolving(false);
     setResolvingTicketId(null);
     setActionError(succeeded ? null : strings.tickets.actionFailed);
   }
@@ -334,6 +337,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         title={strings.tickets.resolveConfirmTitle}
         body={strings.tickets.resolveConfirmBody}
         variant="resolve"
+        loading={resolving}
       />
 
       {toastMessage ? (
