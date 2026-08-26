@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 import { spacing } from '../../../../theme/spacing';
 
-export const createStyles = ({ colors, fonts, radius, typography }: Theme) =>
+export const createStyles = ({ colors, fonts, radius, typography }: Theme, topInset: number = 0) =>
   StyleSheet.create({
     screen: {
       flex: 1,
@@ -12,7 +12,8 @@ export const createStyles = ({ colors, fonts, radius, typography }: Theme) =>
       flexGrow: 1,
       justifyContent: 'center',
       paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.xxl,
+      paddingTop: spacing.xxl + topInset,
+      paddingBottom: spacing.xxl,
     },
     form: {
       width: '100%',
