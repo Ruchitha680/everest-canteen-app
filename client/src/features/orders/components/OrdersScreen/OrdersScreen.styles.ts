@@ -221,6 +221,13 @@ export const createStyles = (
       fontSize: 19,
       color: colors.textPrimary,
     },
+    pausedMessage: {
+      marginTop: spacing.sm,
+      textAlign: 'center',
+      fontFamily: fonts.nunitoMedium,
+      fontSize: typography.size.sm,
+      color: colors.muted,
+    },
   });
 
 export interface SegmentStyleOverrides {
