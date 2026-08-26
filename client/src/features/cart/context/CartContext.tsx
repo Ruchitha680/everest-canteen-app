@@ -9,7 +9,6 @@ import {
 } from 'react';
 import { Platform } from 'react-native';
 import type { ReactNode } from 'react';
-import { Platform } from 'react-native';
 
 import { ApiError } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';

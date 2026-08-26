@@ -61,7 +61,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const cart = useCart();
 
   const hasUnavailable = useHasUnavailableInCart();
-  const { consumeRemovals } = useCartWarning();
   const { items, status: canteenStatus } = useMenuData();
   const validation = useCartValidation();
 
