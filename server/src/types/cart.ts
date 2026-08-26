@@ -15,6 +15,8 @@ export interface MenuItemDocument {
   name: string;
   price: number;
   available: boolean;
+  minQuantity: number | null;
+  categoryId: string;
 }
 
 export type AddCartItemRequest = { itemId?: unknown };

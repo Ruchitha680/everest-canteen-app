@@ -3,10 +3,12 @@
     "name": "E. Canteen",
     "tagline": "Your canteen simplified"
   },
+
   "home": {
     "greeting": "Welcome E.Canteen",
     "subtitle": "Your canteen simplified"
   },
+
   "auth": {
     "appName": "E. Canteen",
     "welcomeTitle": "Welcome back",
@@ -27,6 +29,7 @@
     "restoreErrorTitle": "We couldn't load your account",
     "restoreErrorMessage": "Check your connection and try again.",
     "retryAction": "Retry",
+
     "errors": {
       "emailRequired": "Email address is required.",
       "passwordRequired": "Password is required.",
@@ -38,6 +41,7 @@
       "userDisabled": "This account has been disabled. Contact support.",
       "unexpectedError": "Something went wrong. Please try again."
     },
+
     "registration": {
       "back": "Back",
       "title": "Complete Profile",
@@ -74,6 +78,7 @@
       "verifiedEmailUnavailable": "We couldn't confirm your verified email. Please verify your email again.",
       "recheckStatus": "Recheck status"
     },
+
     "passwordReset": {
       "backToSignIn": "Back to sign in",
       "forgotTitle": "Forgot password",
@@ -91,14 +96,17 @@
       "sentBody": "We sent a password reset link to your email. Please check your inbox and spam folder."
     }
   },
+
   "menu": {
     "welcomeTemplate": "Welcome {role}",
     "headingTemplate": "{role} Menu",
     "roleLabel": "Role:",
+
     "cards": {
       "user": ["Menu Item", "Orders", "Profile"],
       "chef": ["Manage Menu", "Orders", "Profile"]
     },
+
     "chefGreetingTitle": "Hi, Chef",
     "chefGreetingSubtitle": "Let's make it a great service today!",
     "userGreetingTitle": "Hi, User",
@@ -152,6 +160,7 @@
     "ordersStub": "Orders are on the way.",
     "ticketsStub": "Tickets are on the way."
   },
+
   "tickets": {
     "sectionHeadingTemplate": "{category} Tickets",
     "reportTitle": "Report an Issue",
@@ -201,6 +210,7 @@
     "reportSuccess": "Ticket submitted successfully",
     "updateSuccess": "Ticket updated successfully"
   },
+
   "cart": {
     "errors": {
       "network": "Couldn't reach the kitchen. Check your connection and try again.",
@@ -209,6 +219,7 @@
       "auth": "Your session ended. Please sign in again."
     }
   },
+
   "orders": {
     "title": "Cart",
     "ongoing": "On going",
@@ -227,6 +238,7 @@
     "confirmed": "Confirmed",
     "done": "Delivered"
   },
+
   "kitchen": {
     "title": "Incoming Orders",
     "empty": "No pending orders right now.",
@@ -236,6 +248,7 @@
     "accessDenied": "You don't have access to the kitchen queue.",
     "signInRequired": "Please sign in as the chef to view the kitchen queue."
   },
+
   "payments": {
     "processing": "Placing order…",
     "signInRequired": "Please sign in with your Everest email before placing an order.",
@@ -245,17 +258,21 @@
     "paymentFailed": "Payment failed. Please try again.",
     "checkoutFailed": "Payment couldn't be completed. Please try again."
   },
+
   "profile": {
     "title": "Profile",
     "backAccessibilityLabel": "Go back",
+
     "roleBadge": {
       "chef": "🧑‍🍳 Chef",
       "user": "👤 User"
     },
+
     "userDetails": {
       "chef": "Chef Details",
       "user": "User Details"
     },
+
     "editValidation": {
       "nameRequired": "Please enter your full name.",
       "nameInvalid": "Name should contain letters only.",
@@ -263,12 +280,14 @@
       "phoneRequired": "Please enter your mobile number.",
       "phoneInvalid": "Enter a valid 10-digit mobile number starting with 6-9."
     },
+
     "rows": {
       "fullName": "Full Name",
       "email": "Email",
       "phone": "Phone",
       "notifications": "Notifications"
     },
+
     "notificationsOn": "Enabled",
     "notificationsOff": "Disabled",
     "editAccessibilityLabel": "Edit profile",
@@ -290,6 +309,7 @@
     "editCancel": "Cancel",
     "editSaveError": "We couldn't save your changes. Please try again."
   },
+
   "legal": {
     "sectionTitle": "Legal & Support",
     "privacyPolicy": "Privacy Policy",
@@ -298,5 +318,17 @@
     "contactSupport": "Contact & Support",
     "placeholderContent": "Content coming soon.",
     "backAccessibilityLabel": "Go back"
+  },
+
+  "realtimeSync": {
+    "itemRemovedFromCart": "{itemName} is no longer available and has been removed from your cart",
+    "itemPriceUpdated": "{itemName} price has been updated to ₹{price}",
+    "unavailableLabel": "Unavailable",
+    "unavailableBadge": "UNAVAILABLE",
+    "minQuantityWarning": "{itemName} requires minimum {minQty} units",
+    "placeOrderDisabled": "Place Order",
+    "orderValidationError": "Could not place order: {message}",
+    "itemsRemovedFromCart": "{itemNames} no longer available and removed from cart",
+    "singleItemRemovedFromCart": "{itemName} is no longer available and has been removed from your cart"
   }
 }

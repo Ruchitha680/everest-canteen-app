@@ -64,6 +64,9 @@ export const createStyles = (
       borderRadius: 4,
       backgroundColor: colors.splashBackground,
     },
+    ordersDotWarning: {
+      backgroundColor: colors.danger,
+    },
     navLabelActive: {
       fontFamily: fonts.bold,
       color: colors.accent,

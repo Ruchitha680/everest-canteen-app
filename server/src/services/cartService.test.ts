@@ -23,6 +23,8 @@ const SAMOSA = {
   name: 'Samosa',
   price: 15,
   available: true,
+  minQuantity: null,
+  categoryId: 'snacks',
 };
 
 describe('cartService.addItemToCart', () => {
@@ -114,7 +116,14 @@ describe('cartService.setCart', () => {
   it('replaces the cart with validated items and drops zero quantities', async () => {
     mockGetMenuItem.mockImplementation(async (id: string) =>
       id === 'snacks-samosa'
-        ? { id, name: 'Samosa', price: 20, available: true }
+        ? {
+            id,
+            name: 'Samosa',
+            price: 20,
+            available: true,
+            minQuantity: null,
+            categoryId: 'snacks',
+          }
         : null,
     );
 
@@ -170,6 +179,8 @@ describe('cartService.setCart', () => {
       name: 'Samosa',
       price: 20,
       available: false,
+      minQuantity: null,
+      categoryId: 'snacks',
     });
     await expect(
       setCart('user-1', [{ itemId: 'snacks-samosa', qty: 1 }]),

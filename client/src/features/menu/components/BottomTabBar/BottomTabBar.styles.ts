@@ -46,6 +46,9 @@ export const createStyles = ({
       borderRadius: 4,
       backgroundColor: colors.splashBackground,
     },
+    ordersDotWarning: {
+      backgroundColor: colors.danger,
+    },
     label: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.xs,

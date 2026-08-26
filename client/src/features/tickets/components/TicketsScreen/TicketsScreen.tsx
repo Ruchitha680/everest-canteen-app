@@ -12,6 +12,7 @@ import {
 import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import { useCart } from '../../../cart/context/CartContext';
+import { useHasUnavailableInCart } from '../../../cart/hooks/useHasUnavailableInCart';
 import {
   ALL_CATEGORY_ID,
   TICKET_CATEGORIES,
@@ -40,23 +41,34 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
   const styles = createStyles(theme, { compact: isCompact });
   const colorScheme = useActiveColorScheme();
+
   const { tickets, reportTicket, updateTicket, resolveTicket } =
     useTicketsData();
+
   const { uid: sessionUid } = useSession();
   const sessionUidOpt = sessionUid ?? undefined;
+
   const cart = useCart();
+  const hasUnavailable = useHasUnavailableInCart();
   const isChef = role === 'chef';
 
   const [selectedCategoryId, setSelectedCategoryId] = useState(ALL_CATEGORY_ID);
+
   const [isFormModalVisible, setIsFormModalVisible] = useState(false);
+
   /** Present while editing an own ticket; null means raise-report mode. */
   const [editingTicket, setEditingTicket] = useState<string | null>(null);
+
   const [detailsTicketId, setDetailsTicketId] = useState<string | null>(null);
+
   const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(
     null,
   );
+
   const [actionError, setActionError] = useState<string | null>(null);
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resolveInFlightRef = useRef(false);
 
@@ -72,7 +84,9 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
     }
+
     setToastMessage(message);
+
     toastTimerRef.current = setTimeout(() => {
       toastTimerRef.current = null;
       setToastMessage(null);
@@ -83,11 +97,13 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     () => ticketsForCategory(tickets, selectedCategoryId),
     [tickets, selectedCategoryId],
   );
+
   const {
     query,
     setQuery,
     results: visibleTickets,
   } = useTicketSearch(categoryTickets);
+
   const selectedCategory = TICKET_CATEGORIES.find(
     (category) => category.id === selectedCategoryId,
   );
@@ -102,7 +118,9 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     if (!editingTicket) {
       return undefined;
     }
+
     const ticket = tickets.find((entry) => entry.id === editingTicket);
+
     return ticket
       ? {
           title: ticket.title,
@@ -117,6 +135,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     if (tab === 'tickets') {
       return;
     }
+
     router.push(`/${tab}`);
   }
 
@@ -139,6 +158,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     description?: string;
   }): Promise<boolean> {
     const isEdit = editingTicket !== null;
+
     const succeeded = editingTicket
       ? await updateTicket(editingTicket, {
           title: draft.title,
@@ -147,23 +167,30 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           description: draft.description ?? '',
         })
       : await reportTicket(draft);
+
     if (succeeded) {
       setEditingTicket(null);
       setIsFormModalVisible(false);
+
       showToast(
         isEdit ? strings.tickets.updateSuccess : strings.tickets.reportSuccess,
       );
     }
+
     return succeeded;
   }
 
   async function confirmResolve(): Promise<void> {
     const ticketId = resolvingTicketId;
+
     if (!ticketId || resolveInFlightRef.current) {
       return;
     }
+
     resolveInFlightRef.current = true;
+
     const succeeded = await resolveTicket(ticketId);
+
     resolveInFlightRef.current = false;
     setResolvingTicketId(null);
     setActionError(succeeded ? null : strings.tickets.actionFailed);
@@ -172,12 +199,16 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   return (
     <View style={styles.screen}>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+
       <AppHeader
         role={role}
         isCompact={isCompact}
         activeTab="tickets"
         onSelectTab={handleTabSelect}
+        ordersDot={cart.hasItems}
+        ordersDotWarning={hasUnavailable}
       />
+
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -189,6 +220,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           onSelect={setSelectedCategoryId}
           isCompact={isCompact}
         />
+
         <View style={styles.searchBar}>
           <SearchInput
             value={query}
@@ -196,15 +228,18 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
             placeholder={strings.tickets.searchPlaceholder}
           />
         </View>
+
         <View style={styles.sectionHeading} testID="category-heading">
           <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
           <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
         </View>
+
         {actionError ? (
           <Text style={styles.actionError} testID="tickets-action-error">
             {actionError}
           </Text>
         ) : null}
+
         {visibleTickets.length === 0 ? (
           <CenteredState
             emoji={
@@ -247,6 +282,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           </View>
         )}
       </ScrollView>
+
       <Pressable
         testID="fab-report-ticket"
         accessibilityRole="button"
@@ -256,13 +292,16 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
       >
         <Text style={styles.fabIcon}>+</Text>
       </Pressable>
+
       {isCompact ? (
         <BottomTabBar
           activeTab="tickets"
           onSelect={handleTabSelect}
           ordersDot={cart.hasItems}
+          ordersDotWarning={hasUnavailable}
         />
       ) : null}
+
       <ReportIssueModal
         visible={isFormModalVisible}
         onClose={() => {
@@ -273,6 +312,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         mode={editingTicket ? 'edit' : 'report'}
         initialValues={editInitialValues}
       />
+
       <TicketDetailsModal
         visible={detailsTicketId !== null}
         ticketId={detailsTicketId}
@@ -282,6 +322,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           setDetailsTicketId(null);
         }}
       />
+
       <ConfirmDialog
         visible={resolvingTicketId !== null}
         onCancel={() => {
@@ -294,6 +335,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         body={strings.tickets.resolveConfirmBody}
         variant="resolve"
       />
+
       {toastMessage ? (
         <View
           style={styles.toast}

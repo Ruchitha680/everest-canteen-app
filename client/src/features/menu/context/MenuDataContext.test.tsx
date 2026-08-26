@@ -257,4 +257,41 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
       tree.unmount();
     });
   });
+
+  it('updates categoryId without creating duplicates', async () => {
+    let state!: MenuDataContextValue;
+    const tree = await mountProbe((value) => {
+      state = value;
+    });
+
+    const originalCount = state.items.length;
+    const item = state.items.find((i) => i.id === 'breakfast-aloo-paratha');
+    expect(item).toBeDefined();
+    expect(item!.categoryId).toBe('breakfast');
+
+    act(() => {
+      state.saveItem(
+        {
+          name: item!.name,
+          description: item!.description,
+          price: item!.price,
+          minQuantity: item!.minQuantity,
+          categoryId: 'snacks',
+        },
+        'breakfast-aloo-paratha',
+      );
+    });
+
+    expect(state.items.length).toBe(originalCount);
+    const updated = state.items.find((i) => i.id === 'breakfast-aloo-paratha');
+    expect(updated?.categoryId).toBe('snacks');
+    expect(updated?.name).toBe(item!.name);
+
+    const duplicates = state.items.filter((i) => i.name === item!.name);
+    expect(duplicates).toHaveLength(1);
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
 });
