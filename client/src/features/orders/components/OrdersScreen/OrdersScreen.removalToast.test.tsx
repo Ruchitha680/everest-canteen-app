@@ -63,13 +63,14 @@ jest.mock('../../../cart/hooks/useHasUnavailableInCart', () => ({
 }));
 
 let mockLastConsumeResult: { id: string; name: string }[] = [];
+let mockPendingRemovals: { id: string; name: string }[] = [];
 const mockRecordRemoval = jest.fn();
 const mockConsumeRemovals = jest.fn(() => mockLastConsumeResult);
 jest.mock('../../../cart/context/CartWarningContext', () => ({
   CartWarningProvider: ({ children }: { children: React.ReactNode }) =>
     children,
   useCartWarning: () => ({
-    pendingRemovals: [],
+    pendingRemovals: mockPendingRemovals,
     recordRemoval: mockRecordRemoval,
     consumeRemovals: mockConsumeRemovals,
   }),
@@ -133,6 +134,7 @@ function findBanner(tree: renderer.ReactTestRenderer): string | null {
 describe('OrdersScreen removal banner', () => {
   beforeEach(() => {
     mockLastConsumeResult = [];
+    mockPendingRemovals = [];
     mockRecordRemoval.mockClear();
     mockConsumeRemovals.mockClear();
     mockConsumeRemovals.mockImplementation(() => mockLastConsumeResult);
@@ -181,5 +183,38 @@ describe('OrdersScreen removal banner', () => {
     const tree = await renderOrdersScreen();
 
     expect(findBanner(tree)).toBeNull();
+  });
+
+  it('shows banner when removal arrives after component is already mounted', async () => {
+    mockLastConsumeResult = [];
+
+    const tree = await renderOrdersScreen();
+
+    expect(findBanner(tree)).toBeNull();
+
+    mockLastConsumeResult = [{ id: 'item-1', name: 'Fried Rice' }];
+    mockPendingRemovals = [{ id: 'item-1', name: 'Fried Rice' }];
+
+    await act(async () => {
+      tree.update(
+        <ThemeProvider>
+          <SessionProvider>
+            <CartProvider>
+              <MenuDataProvider>
+                <OrdersScreen />
+              </MenuDataProvider>
+            </CartProvider>
+          </SessionProvider>
+        </ThemeProvider>,
+      );
+    });
+
+    const bannerText = findBanner(tree);
+    expect(bannerText).toBe(
+      strings.realtimeSync.singleItemRemovedFromCart.replace(
+        '{itemName}',
+        'Fried Rice',
+      ),
+    );
   });
 });
