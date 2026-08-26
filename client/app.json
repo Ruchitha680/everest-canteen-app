@@ -19,7 +19,8 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon-foreground.png",
         "backgroundColor": "#000000"
-      }
+      },
+      "statusBarStyle": "light"
     },
     "plugins": [
       [
