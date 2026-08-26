@@ -115,14 +115,13 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         const current = items.find((i) => i.id === itemId);
         const prev = prevItems.get(itemId);
 
-        const isDeleted = !current && prev !== undefined;
+        const isDeleted = !current;
         const isHidden =
           current !== undefined &&
-          !current.isAvailable &&
-          prev?.isAvailable === true;
+          !current.isAvailable;
 
         if (isDeleted) {
-          deletedNames.push(prev!.name);
+          deletedNames.push(prev?.name ?? itemId);
           cart.remove(itemId);
         } else if (isHidden) {
           hiddenNames.push(current!.name);
