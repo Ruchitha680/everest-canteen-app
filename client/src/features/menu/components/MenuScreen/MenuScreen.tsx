@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -55,6 +55,29 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   );
   const [formItem, setFormItem] = useState<'new' | null | string>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
+  // When the chef edits minQuantity for any item, bump the user's cart
+  // quantity up to the new floor so the stepper never shows a value below
+  // the current minimum.
+  const prevItemsRef = useRef(items);
+  useEffect(() => {
+    const prev = prevItemsRef.current;
+    prevItemsRef.current = items;
+    const mins: Record<string, number> = {};
+    for (const item of items) {
+      const prevItem = prev.find((p) => p.id === item.id);
+      if (
+        item.minQuantity != null &&
+        item.minQuantity > 1 &&
+        (prevItem == null || item.minQuantity !== prevItem.minQuantity)
+      ) {
+        mins[item.id] = item.minQuantity;
+      }
+    }
+    if (Object.keys(mins).length > 0) {
+      cart.adjustMinQuantities(mins);
+    }
+  }, [items, cart]);
 
   const editingItem =
     formItem === 'new' || formItem === null
