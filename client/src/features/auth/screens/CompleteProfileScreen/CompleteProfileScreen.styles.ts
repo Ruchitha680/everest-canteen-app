@@ -5,7 +5,7 @@ const DESKTOP_BREAKPOINT = 768;
 const CONTENT_MAX_WIDTH = 640;
 
 export const createStyles = (
-  { colors, fonts, spacing, typography, radius, palette }: Theme,
+  { colors, fonts, spacing, typography, radius, palette, shadow }: Theme,
   windowWidth: number,
 ) => {
   const isDesktop = windowWidth >= DESKTOP_BREAKPOINT;
@@ -94,7 +94,7 @@ export const createStyles = (
       backgroundColor: palette.white,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: '#000000',
+      shadowColor: shadow.shadowColor,
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.12,
       shadowRadius: 8,
