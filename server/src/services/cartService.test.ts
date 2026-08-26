@@ -173,7 +173,7 @@ describe('cartService.setCart', () => {
     expect(mockReplaceCart).not.toHaveBeenCalled();
   });
 
-  it('maps unavailable items to MenuItemUnavailableError', async () => {
+  it('skips unavailable items instead of rejecting the cart', async () => {
     mockGetMenuItem.mockResolvedValue({
       id: 'snacks-samosa',
       name: 'Samosa',
@@ -182,9 +182,10 @@ describe('cartService.setCart', () => {
       minQuantity: null,
       categoryId: 'snacks',
     });
-    await expect(
-      setCart('user-1', [{ itemId: 'snacks-samosa', qty: 1 }]),
-    ).rejects.toBeInstanceOf(MenuItemUnavailableError);
-    expect(mockReplaceCart).not.toHaveBeenCalled();
+    const result = await setCart('user-1', [
+      { itemId: 'snacks-samosa', qty: 1 },
+    ]);
+    expect(result.cart.items).toEqual([]);
+    expect(mockReplaceCart).toHaveBeenCalledWith('user-1', []);
   });
 });

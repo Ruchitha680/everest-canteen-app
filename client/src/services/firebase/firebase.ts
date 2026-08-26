@@ -10,17 +10,6 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as firebaseAuth from 'firebase/auth';
 
-function requiredEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(
-      `Missing required Firebase environment variable: ${name}. ` +
-        'Inject it via Infisical (see client/.env.example).',
-    );
-  }
-  return value;
-}
-
 let cachedApp: ReturnType<typeof initializeApp> | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
@@ -30,12 +19,12 @@ function ensureApp() {
     return cachedApp;
   }
   const config = {
-    apiKey: requiredEnv('EXPO_PUBLIC_FIREBASE_API_KEY'),
-    authDomain: requiredEnv('EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN'),
-    projectId: requiredEnv('EXPO_PUBLIC_FIREBASE_PROJECT_ID'),
-    storageBucket: requiredEnv('EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET'),
-    messagingSenderId: requiredEnv('EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID'),
-    appId: requiredEnv('EXPO_PUBLIC_FIREBASE_APP_ID'),
+    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+    authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+    storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
   };
   cachedApp = getApps().length > 0 ? getApp() : initializeApp(config);
   return cachedApp;

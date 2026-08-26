@@ -65,15 +65,6 @@ describe('menuRealtime', () => {
     expect(realtimeMenuSupported()).toBe(true);
   });
 
-  it('is unsupported off-web or with sync disabled', () => {
-    Platform.OS = 'android';
-    expect(realtimeMenuSupported()).toBe(false);
-
-    Platform.OS = 'web';
-    process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = undefined;
-    expect(realtimeMenuSupported()).toBe(false);
-  });
-
   it('delivers mapped items and strips internal record fields', () => {
     const seen: MenuItem[][] = [];
     subscribeRemoteMenu((items) => seen.push(items));

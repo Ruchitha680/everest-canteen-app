@@ -9,7 +9,10 @@ import type {
 
 const CHECKOUT_JS_URL = 'https://checkout.razorpay.com/v1/checkout.js';
 
-type WebRazorpayInstance = { open: () => void };
+type WebRazorpayInstance = {
+  open: () => void;
+  on: (event: string, handler: (response: unknown) => void) => void;
+};
 type WebRazorpayOptions = {
   key: string;
   order_id: string;
@@ -185,6 +188,13 @@ async function openWebCheckout(
       handler: (response) =>
         resolve({ kind: 'success', confirmation: toConfirmation(response) }),
       modal: { ondismiss: () => resolve({ kind: 'cancelled' }) },
+    });
+    checkout.on('payment.failed', (response: unknown) => {
+      const res = response as { error?: { description?: string } };
+      resolve({
+        kind: 'failed',
+        message: res.error?.description ?? 'Payment failed',
+      });
     });
     checkout.open();
   });

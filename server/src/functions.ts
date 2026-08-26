@@ -7,15 +7,20 @@ import { cleanupDoneOrders } from './services/cleanupService';
 import { purgeResolvedTickets } from './services/ticketService';
 
 const chefEmail = defineSecret('CHEF_EMAIL');
+const razorpayKeyId = defineSecret('RAZORPAY_KEY_ID');
+const razorpayKeySecret = defineSecret('RAZORPAY_KEY_SECRET');
 
 // The app is created lazily: `firebase deploy` imports this module locally
 // to analyse the codebase, where runtime environment variables are absent.
 let cachedApp: Express | undefined;
 
-export const api = onRequest({ secrets: [chefEmail] }, (req, res) => {
-  cachedApp ??= createApp();
-  cachedApp(req, res);
-});
+export const api = onRequest(
+  { secrets: [chefEmail, razorpayKeyId, razorpayKeySecret] },
+  (req, res) => {
+    cachedApp ??= createApp();
+    cachedApp(req, res);
+  },
+);
 
 /**
  * Scheduled function that runs daily at 10:00 PM IST (16:30 UTC) to delete

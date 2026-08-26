@@ -5,15 +5,10 @@ import type {
   ResendVerificationResult,
   SaveUserProfileResult,
 } from './serviceResults';
-import { readEnvString } from '../utils/env';
 import type { ResetEligibility } from '../features/auth/types';
 
-const DEFAULT_API_BASE_URL = 'http://localhost:3000';
-
 export function apiBaseUrl(): string {
-  return (
-    readEnvString('EXPO_PUBLIC_API_BASE_URL') ?? DEFAULT_API_BASE_URL
-  ).trim();
+  return (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').trim();
 }
 
 export async function requestResendVerification(

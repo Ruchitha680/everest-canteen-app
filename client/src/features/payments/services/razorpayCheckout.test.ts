@@ -39,6 +39,7 @@ let capturedWebOptions: CapturedOptions | null = null;
 
 class FakeWebRazorpay {
   options: CapturedOptions;
+  private handlers: Record<string, (...args: unknown[]) => void> = {};
 
   constructor(options: CapturedOptions) {
     this.options = options;
@@ -46,6 +47,14 @@ class FakeWebRazorpay {
   }
 
   open(): void {}
+
+  on(event: string, handler: (...args: unknown[]) => void): void {
+    this.handlers[event] = handler;
+  }
+
+  emit(event: string, ...args: unknown[]): void {
+    this.handlers[event]?.(...args);
+  }
 }
 
 const ORIGINAL_PLATFORM_OS = Platform.OS;

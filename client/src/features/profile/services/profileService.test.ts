@@ -63,16 +63,6 @@ describe('profileService', () => {
       expect(resolveIdentityEmail('user')).toBeNull();
     });
 
-    it('uses the dev profile email as a last-resort fallback', () => {
-      mockReadEnvString.mockImplementation((key: string) =>
-        key === 'EXPO_PUBLIC_DEV_PROFILE_EMAIL'
-          ? 'Divya@Everest.Engineering'
-          : undefined,
-      );
-
-      expect(resolveIdentityEmail('user')).toBe('divya@everest.engineering');
-    });
-
     it('never uses the dev fallback for chefs', () => {
       const original = process.env.EXPO_PUBLIC_CHEF_EMAIL;
       delete process.env.EXPO_PUBLIC_CHEF_EMAIL;

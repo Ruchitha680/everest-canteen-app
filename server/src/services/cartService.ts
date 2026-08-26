@@ -104,9 +104,7 @@ export async function setCart(
       );
     }
     if (!item.available) {
-      throw new MenuItemUnavailableError(
-        `${item.name} is currently unavailable`,
-      );
+      continue;
     }
     stored.push({ itemId, name: item.name, unitPrice: item.price, qty });
   }
