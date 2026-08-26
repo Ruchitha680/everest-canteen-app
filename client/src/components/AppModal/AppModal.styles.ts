@@ -5,7 +5,7 @@ export const createStyles = ({ colors, radius, spacing, shadow }: Theme) =>
   StyleSheet.create({
     overlay: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.4)',
+      backgroundColor: colors.overlay,
       justifyContent: 'flex-end',
     },
     overlayCentered: {
