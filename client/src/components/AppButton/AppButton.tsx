@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, Text } from 'react-native';
-import { useThemeColors } from '../../theme/useThemeColors';
+import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './AppButton.styles';
 
 interface AppButtonProps {
@@ -23,8 +23,8 @@ export function AppButton({
   loadingLabel,
   variant = 'primary',
 }: AppButtonProps) {
-  const palette = useThemeColors();
-  const styles = useMemo(() => createStyles(palette), [palette]);
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const busy = disabled || loading;
   const isSoftDestructive = variant === 'destructiveSoft';
   const isOutlineDestructive = variant === 'destructiveOutline';
@@ -49,7 +49,9 @@ export function AppButton({
       accessibilityState={{ disabled: busy }}
       testID={testID}
     >
-      {loading ? <ActivityIndicator color={palette.onPrimary} /> : null}
+      {loading ? (
+        <ActivityIndicator color={theme.colors.textOnAccent} />
+      ) : null}
       <Text
         style={[
           styles.label,
