@@ -217,7 +217,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         </Pressable>
       ) : null}
       {isCompact ? (
-        <View>
+        <View style={styles.tabBar}>
           <BottomTabBar
             activeTab="menu"
             onSelect={(tab) => {
