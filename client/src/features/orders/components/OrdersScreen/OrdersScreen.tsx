@@ -61,7 +61,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const cart = useCart();
 
   const hasUnavailable = useHasUnavailableInCart();
-  const { items } = useMenuData();
+  const { consumeRemovals } = useCartWarning();
+  const { items, status: canteenStatus } = useMenuData();
   const validation = useCartValidation();
 
   const [statusTab, setStatusTab] = useState<StatusTab>('ongoing');
@@ -523,6 +524,14 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                         color={theme.colors.muted}
                       />
                     </Pressable>
+                    {canteenStatus === 'paused' ? (
+                      <Text
+                        style={styles.pausedMessage}
+                        testID="orders-paused-message"
+                      >
+                        {strings.orders.servicePausedMessage}
+                      </Text>
+                    ) : null}
                   </View>
                 ))}
 
@@ -558,7 +567,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                     disabled={
                       totals.totalItems === 0 ||
                       placing ||
-                      !validation.canPlaceOrder
+                      !validation.canPlaceOrder ||
+                      canteenStatus === 'paused'
                     }
                     accessibilityRole="button"
                     accessibilityLabel={`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
@@ -566,7 +576,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       disabled:
                         totals.totalItems === 0 ||
                         placing ||
-                        !validation.canPlaceOrder,
+                        !validation.canPlaceOrder ||
+                        canteenStatus === 'paused',
                     }}
                     style={(state) => {
                       const { pressed, hovered } = state as typeof state & {
@@ -577,7 +588,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                         styles.placeOrderButton,
                         (hovered || pressed) && styles.placeOrderButtonHovered,
                         (totals.totalItems === 0 ||
-                          !validation.canPlaceOrder) &&
+                          !validation.canPlaceOrder ||
+                          canteenStatus === 'paused') &&
                           styles.placeOrderButtonDisabled,
                       ];
                     }}
@@ -589,6 +601,14 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       {`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
                     </Text>
                   </Pressable>
+                  {canteenStatus === 'paused' ? (
+                    <Text
+                      style={styles.pausedMessage}
+                      testID="orders-paused-message"
+                    >
+                      {strings.orders.servicePausedMessage}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
             )}
