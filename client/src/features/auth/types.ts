@@ -20,7 +20,14 @@ export type ValidationError =
 
 export type SignInResult =
   | { ok: true; role: Role; sessionPersisted: boolean }
-  | { ok: false; error: ValidationError };
+  | { ok: false; error: ValidationError }
+  | {
+      ok: true;
+      role: Role;
+      sessionPersisted: boolean;
+      sessionConflict: true;
+      conflictInfo: SessionConflictInfo;
+    };
 
 export function isRole(value: unknown): value is Role {
   return value === 'user' || value === 'chef';
@@ -76,3 +83,35 @@ export type ForgotPasswordState =
   | { kind: 'failed'; reason: ForgotPasswordFailureKind };
 
 export type ResetEligibility = 'pending' | 'registered' | 'unknown' | 'error';
+
+export type SessionCheckStatus = 'registered' | 'conflict';
+
+export type SessionCheckResult =
+  | { ok: true; status: 'registered'; sessionId: string }
+  | {
+      ok: true;
+      status: 'conflict';
+      sessionId: string;
+      existingSession: {
+        sessionId: string;
+        createdAt: string;
+        lastActiveAt: string;
+      };
+    }
+  | { ok: false; error: ValidationError };
+
+export type SessionInvalidationResult =
+  | { ok: true; sessionId: string }
+  | { ok: false; error: ValidationError };
+
+export type SessionStatus = 'active' | 'invalidated' | 'none';
+
+export type SessionStatusResult =
+  | { ok: true; status: SessionStatus; sessionId?: string }
+  | { ok: false; error: ValidationError };
+
+export interface SessionConflictInfo {
+  sessionId: string;
+  createdAt: string;
+  lastActiveAt: string;
+}

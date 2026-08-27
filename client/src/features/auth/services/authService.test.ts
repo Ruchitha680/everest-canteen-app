@@ -15,6 +15,7 @@ const mockFirebaseSignIn = jest.fn();
 const mockFirebaseSignOut = jest.fn();
 const mockGetFirebaseAuth = jest.fn();
 const mockFetch = jest.fn();
+const mockCheckSession = jest.fn();
 
 jest.mock('firebase/auth', () => ({
   signInWithEmailAndPassword: (...args: unknown[]) =>
@@ -23,6 +24,9 @@ jest.mock('firebase/auth', () => ({
 }));
 jest.mock('../../../services/firebase/firebase', () => ({
   getFirebaseAuth: (...args: unknown[]) => mockGetFirebaseAuth(...args),
+}));
+jest.mock('./sessionService', () => ({
+  checkSession: (...args: unknown[]) => mockCheckSession(...args),
 }));
 
 function authError(code: string): Error {
@@ -57,6 +61,12 @@ beforeEach(() => {
   mockGetFirebaseAuth.mockReset();
   mockGetFirebaseAuth.mockReturnValue({});
   mockFetch.mockReset();
+  mockCheckSession.mockReset();
+  mockCheckSession.mockResolvedValue({
+    ok: true,
+    status: 'registered',
+    sessionId: 'test-session-id',
+  });
   mockUserDirectory(true);
   global.fetch = mockFetch as unknown as typeof fetch;
 });

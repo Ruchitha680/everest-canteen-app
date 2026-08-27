@@ -42,6 +42,17 @@
       "unexpectedError": "Something went wrong. Please try again."
     },
 
+    "session": {
+      "conflictTitle": "Already logged in",
+      "conflictMessage": "You are already logged in on another device. Would you like to continue here or go back?",
+      "continueHere": "Continue here",
+      "goBack": "Go back",
+      "invalidating": "Signing out other device…",
+      "invalidationFailed": "Could not sign out the other device. Please try again.",
+      "invalidatedNotice": "Your session was ended because you logged in from another device.",
+      "checking": "Checking session…"
+    },
+
     "registration": {
       "back": "Back",
       "title": "Complete Profile",
