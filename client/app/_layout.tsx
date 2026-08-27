@@ -1,6 +1,8 @@
 import './global.css';
+
 import { useEffect } from 'react';
 import { Platform, useColorScheme } from 'react-native';
+
 import {
   Poppins_400Regular,
   Poppins_500Medium,
@@ -32,6 +34,49 @@ import { CartWarningProvider } from '../src/features/cart/context/CartWarningCon
 import { CartMenuSync } from '../src/features/cart/context/CartMenuSync';
 import { MenuDataProvider } from '../src/features/menu/context/MenuDataContext';
 import { TicketsDataProvider } from '../src/features/tickets/context/TicketsDataContext';
+import { useFCMToken } from '../src/features/notifications/hooks/useFCMToken';
+import {
+  configureNotificationHandler,
+  addNotificationListeners,
+} from '../src/features/notifications/services/notificationHandler';
+
+function RootLayoutInner(): React.ReactElement {
+  useFCMToken();
+
+  useEffect(() => {
+    configureNotificationHandler();
+
+    const cleanup = addNotificationListeners(
+      (notification) => {
+        console.log(
+          '[Notification] Foreground notification received:',
+          notification,
+        );
+      },
+      (response) => {
+        console.log('[Notification] Notification tapped:', response);
+      },
+    );
+
+    return cleanup;
+  }, []);
+
+  return (
+    <ToastProvider>
+      <CartProvider>
+        <MenuDataProvider>
+          <CartWarningProvider>
+            <CartMenuSync />
+            <TicketsDataProvider>
+              <StatusBar style="light" />
+              <Stack screenOptions={{ headerShown: false }} />
+            </TicketsDataProvider>
+          </CartWarningProvider>
+        </MenuDataProvider>
+      </CartProvider>
+    </ToastProvider>
+  );
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -48,6 +93,7 @@ export default function RootLayout() {
     Nunito_700Bold,
     MaterialSymbols_400Regular,
   });
+
   const colorScheme = useColorScheme();
 
   useEffect(() => {
@@ -60,11 +106,15 @@ export default function RootLayout() {
       );
       return () => sub.remove();
     }
+
     const style = document.createElement('style');
+
     style.textContent = buildAutofillResetCss(
       colorScheme === 'dark' ? 'dark' : 'light',
     );
+
     document.head.appendChild(style);
+
     return () => {
       style.remove();
     };
@@ -77,21 +127,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <ToastProvider>
-          <SessionProvider>
-            <CartProvider>
-              <MenuDataProvider>
-                <CartWarningProvider>
-                  <CartMenuSync />
-                  <TicketsDataProvider>
-                    <StatusBar style="light" />
-                    <Stack screenOptions={{ headerShown: false }} />
-                  </TicketsDataProvider>
-                </CartWarningProvider>
-              </MenuDataProvider>
-            </CartProvider>
-          </SessionProvider>
-        </ToastProvider>
+        <SessionProvider>
+          <RootLayoutInner />
+        </SessionProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

@@ -4,6 +4,8 @@ import { getCart } from '../models/cartModel';
 import { getMenuItem } from '../models/menuModel';
 import { createOrder, orderIdExists } from '../models/orderModel';
 import { getRazorpayKeySecret } from '../config/env';
+import { getCanteenFirestore } from '../config/firebase';
+import { sendOrderPlacedNotification } from './notificationService';
 
 jest.mock('../models/cartModel', () => ({ getCart: jest.fn() }));
 jest.mock('../models/menuModel', () => ({ getMenuItem: jest.fn() }));
@@ -17,6 +19,7 @@ jest.mock('../models/orderModel', () => ({
   transitionOrderToDone: jest.fn(),
 }));
 jest.mock('../config/env', () => ({ getRazorpayKeySecret: jest.fn() }));
+
 jest.mock('../config/firebase', () => ({
   getCanteenFirestore: jest.fn(() => ({
     doc: jest.fn(() => ({
@@ -25,6 +28,10 @@ jest.mock('../config/firebase', () => ({
       }),
     })),
   })),
+}));
+
+jest.mock('./notificationService', () => ({
+  sendOrderPlacedNotification: jest.fn(),
 }));
 
 import {
@@ -37,6 +44,10 @@ const mockGetMenuItem = jest.mocked(getMenuItem);
 const mockCreateOrder = jest.mocked(createOrder);
 const mockOrderIdExists = jest.mocked(orderIdExists);
 const mockGetKeySecret = jest.mocked(getRazorpayKeySecret);
+const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
+const mockSendOrderPlacedNotification = jest.mocked(
+  sendOrderPlacedNotification,
+);
 
 const SECRET = 'rzp_secret_test';
 
@@ -58,22 +69,49 @@ function validSignature() {
   );
 }
 
+function mockUserNotificationPath(): void {
+  mockSendOrderPlacedNotification.mockResolvedValue(undefined);
+
+  mockGetCanteenFirestore.mockReturnValue({
+    collection: () => ({
+      doc: () => ({
+        get: async () => ({
+          exists: true,
+          data: () => ({ uid: 'user-1', username: 'Chef' }),
+        }),
+      }),
+    }),
+  } as unknown as ReturnType<typeof getCanteenFirestore>);
+}
+
 beforeEach(() => {
   mockGetCart.mockReset();
   mockGetMenuItem.mockReset();
   mockCreateOrder.mockReset();
   mockOrderIdExists.mockReset();
   mockGetKeySecret.mockReset();
+  mockGetCanteenFirestore.mockReset();
+  mockSendOrderPlacedNotification.mockReset();
+
   mockGetKeySecret.mockReturnValue(SECRET);
   mockOrderIdExists.mockResolvedValue(false);
+  mockUserNotificationPath();
 });
 
 describe('orderService — cart validation against menu', () => {
   it('rejects order when cart has an unavailable item', async () => {
     mockGetCart.mockResolvedValue({
-      items: [{ itemId: 'item-1', name: 'Egg Biryani', unitPrice: 80, qty: 1 }],
+      items: [
+        {
+          itemId: 'item-1',
+          name: 'Egg Biryani',
+          unitPrice: 80,
+          qty: 1,
+        },
+      ],
       updatedAt: 1,
     });
+
     mockGetMenuItem.mockResolvedValue({
       id: 'item-1',
       name: 'Egg Biryani',
@@ -89,20 +127,30 @@ describe('orderService — cart validation against menu', () => {
         razorpaySignature: validSignature(),
       }),
     ).rejects.toThrow(OrderValidationError);
+
     await expect(
       confirmPaymentAndCreateOrder('user-1', {
         ...CONFIRMATION,
         razorpaySignature: validSignature(),
       }),
     ).rejects.toThrow(/unavailable/i);
+
     expect(mockCreateOrder).not.toHaveBeenCalled();
   });
 
   it('rejects order when cart qty is below minimum', async () => {
     mockGetCart.mockResolvedValue({
-      items: [{ itemId: 'item-1', name: 'Samosa', unitPrice: 15, qty: 3 }],
+      items: [
+        {
+          itemId: 'item-1',
+          name: 'Samosa',
+          unitPrice: 15,
+          qty: 3,
+        },
+      ],
       updatedAt: 1,
     });
+
     mockGetMenuItem.mockResolvedValue({
       id: 'item-1',
       name: 'Samosa',
@@ -118,20 +166,30 @@ describe('orderService — cart validation against menu', () => {
         razorpaySignature: validSignature(),
       }),
     ).rejects.toThrow(OrderValidationError);
+
     await expect(
       confirmPaymentAndCreateOrder('user-1', {
         ...CONFIRMATION,
         razorpaySignature: validSignature(),
       }),
     ).rejects.toThrow(/minimum/i);
+
     expect(mockCreateOrder).not.toHaveBeenCalled();
   });
 
   it('rejects order when item no longer exists in menu', async () => {
     mockGetCart.mockResolvedValue({
-      items: [{ itemId: 'deleted-item', name: 'Ghost', unitPrice: 10, qty: 1 }],
+      items: [
+        {
+          itemId: 'deleted-item',
+          name: 'Ghost',
+          unitPrice: 10,
+          qty: 1,
+        },
+      ],
       updatedAt: 1,
     });
+
     mockGetMenuItem.mockResolvedValue(null);
 
     await expect(
@@ -140,6 +198,7 @@ describe('orderService — cart validation against menu', () => {
         razorpaySignature: validSignature(),
       }),
     ).rejects.toThrow(OrderValidationError);
+
     await expect(
       confirmPaymentAndCreateOrder('user-1', {
         ...CONFIRMATION,
@@ -150,9 +209,17 @@ describe('orderService — cart validation against menu', () => {
 
   it('succeeds when all items are valid and uses current menu price', async () => {
     mockGetCart.mockResolvedValue({
-      items: [{ itemId: 'item-1', name: 'Vada Pav', unitPrice: 15, qty: 2 }],
+      items: [
+        {
+          itemId: 'item-1',
+          name: 'Vada Pav',
+          unitPrice: 15,
+          qty: 2,
+        },
+      ],
       updatedAt: 1,
     });
+
     mockGetMenuItem.mockResolvedValue({
       id: 'item-1',
       name: 'Vada Pav',

@@ -23,3 +23,8 @@ export interface UserCredential {
 export interface StoredUser extends UserRecord {
   credential: UserCredential;
 }
+
+export interface UserDocument extends UserRecord {
+  fcmTokens?: string[];
+  notificationsEnabled?: boolean;
+}

@@ -266,6 +266,14 @@
     "checkoutFailed": "Payment couldn't be completed. Please try again."
   },
 
+  "notifications": {
+    "orderConfirmed": "Order Confirmed",
+    "orderConfirmedBody": "Order #{orderId} placed successfully",
+    "newOrder": "New Order",
+    "newOrderBody": "Order #{orderId} from {username}",
+    "permissionDenied": "Notifications are disabled. Enable them in your device settings."
+  },
+
   "profile": {
     "title": "Profile",
     "backAccessibilityLabel": "Go back",

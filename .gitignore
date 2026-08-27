@@ -23,3 +23,7 @@ service-account*.json
 
 # Firebase deployment cache
 .firebase/
+
+# Generated FCM web assets (regenerated on `npm run dev:client`)
+client/public/firebase-messaging-sw.js
+client/public/firebase-config.json

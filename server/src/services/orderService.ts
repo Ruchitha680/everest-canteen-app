@@ -21,6 +21,8 @@ import type {
   OrderResponse,
   OrdersListResponse,
 } from '../types/order';
+import type { UserDocument } from '../types/user';
+import { sendOrderPlacedNotification } from './notificationService';
 
 export class OrderValidationError extends Error {
   constructor(message: string) {
@@ -213,6 +215,28 @@ export async function confirmPaymentAndCreateOrder(
   };
 
   await createOrder(order);
+
+  // Trigger the notification BEFORE the HTTP response is returned. Firebase
+  // Cloud Functions terminates a request as soon as the response is sent, so a
+  // fire-and-forget promise (with its 1-4s retry backoff) may never complete
+  // and no notification would be delivered. Awaited here, notification
+  // failures are swallowed so they never fail or roll back the order (FR-008).
+  try {
+    const userDoc = await getCanteenFirestore()
+      .collection('users')
+      .doc(uid)
+      .get();
+    if (userDoc.exists) {
+      const user = userDoc.data() as UserDocument;
+      await sendOrderPlacedNotification(order, user);
+    } else {
+      console.warn(
+        `[Order] User doc not found for uid ${uid}, skipping notification`,
+      );
+    }
+  } catch (err) {
+    console.error('[Order] Error triggering notification:', err);
+  }
 
   return { order };
 }

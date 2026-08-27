@@ -26,9 +26,9 @@ export type ApiErrorCode =
   | 'ALREADY_COMPLETED'
   | 'EMAIL_ALREADY_REGISTERED'
   | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
   | 'MENU_STORE_UNAVAILABLE'
-  | 'ONGOING_ORDERS';
+  | 'ONGOING_ORDERS'
+  | 'INVALID_TOKEN';
 
 export interface ApiErrorResponse {
   error: {
