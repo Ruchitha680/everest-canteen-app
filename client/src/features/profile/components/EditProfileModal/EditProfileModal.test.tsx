@@ -200,8 +200,23 @@ describe('EditProfileModal', () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
+  it('shows a neutral "no changes" notice without saving when nothing changed', async () => {
+    const tree = await renderModal();
+
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.editNoChanges,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
   it.each([
-    ['1234567890', 'no country code'],
+    ['3234567890', 'first digit not 6-9'],
     ['98765432', 'too short'],
     ['98765432109', 'too long'],
     ['+915876543210', 'first digit not 6-9'],
