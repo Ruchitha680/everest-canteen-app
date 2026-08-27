@@ -153,7 +153,11 @@ describe('ordersController', () => {
       expect(res.status).toBe(201);
       expect(Object.keys(res.body)).toStrictEqual(['order']);
       expect(res.body.order.orderId).toBe('ORD-2633');
-      expect(mockConfirmPayment).toHaveBeenCalledWith('user-1', { sig: 'x' });
+      expect(mockConfirmPayment).toHaveBeenCalledWith(
+        'user-1',
+        { sig: 'x' },
+        undefined,
+      );
     });
 
     it('maps validation failures (invalid signature) to 400 without writing', async () => {

@@ -9,10 +9,11 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import type { ProfileView } from '../../types';
 import { saveProfileEdits } from '../../services/profileService';
 import { createStyles } from './EditProfileModal.styles';
-
-// Indian mobile: exactly 10 digits, first digit 6-9, nothing else.
-const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
-const PERSON_NAME_PATTERN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
+import {
+  validatePersonName,
+  validateIndianMobile,
+  stripPhonePrefix,
+} from '../../../../utils/validation';
 
 /** Per-field copy shown directly beneath the offending input. */
 interface FieldErrors {
@@ -21,17 +22,7 @@ interface FieldErrors {
 }
 
 function validateFullName(value: string): string | undefined {
-  const name = value.trim();
-  if (name.length === 0) {
-    return strings.profile.editValidation.nameRequired;
-  }
-  if (/ {2}/.test(name)) {
-    return strings.profile.editValidation.nameSpacing;
-  }
-  if (!PERSON_NAME_PATTERN.test(name)) {
-    return strings.profile.editValidation.nameInvalid;
-  }
-  return undefined;
+  return validatePersonName(value) ?? undefined;
 }
 
 function validatePhoneNumber(value: string): string | undefined {
@@ -39,10 +30,8 @@ function validatePhoneNumber(value: string): string | undefined {
   if (phone.length === 0) {
     return strings.profile.editValidation.phoneRequired;
   }
-  if (!INDIAN_MOBILE_PATTERN.test(phone)) {
-    return strings.profile.editValidation.phoneInvalid;
-  }
-  return undefined;
+  const sharedError = validateIndianMobile(stripPhonePrefix(phone));
+  return sharedError ? strings.profile.editValidation.phoneInvalid : undefined;
 }
 
 interface EditProfileModalProps {
@@ -70,6 +59,7 @@ export function EditProfileModal({
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -77,8 +67,10 @@ export function EditProfileModal({
     if (visible) {
       setFullName(profile.displayName);
       setEmail(profile.email ?? '');
-      setPhoneNumber(profile.phoneNumber ?? '');
+      const raw = profile.phoneNumber ?? '';
+      setPhoneNumber(raw && !raw.startsWith('+91') ? `+91${raw}` : raw);
       setFieldErrors({});
+      setInfoMessage(null);
       setSaveFailed(false);
       setSaving(false);
     }
@@ -89,16 +81,45 @@ export function EditProfileModal({
     if (fieldErrors.fullName) {
       setFieldErrors((current) => ({ ...current, fullName: undefined }));
     }
+    if (infoMessage) {
+      setInfoMessage(null);
+    }
   }
 
   function updatePhone(value: string): void {
-    setPhoneNumber(value);
+    const hasPrefix = value.startsWith('+');
+    const mobile = value.replace(/\D+/g, '');
+    const next =
+      mobile.length === 0
+        ? ''
+        : hasPrefix
+          ? `+${mobile}`
+          : mobile.startsWith('91')
+            ? `+${mobile}`
+            : `+91${mobile}`;
+    setPhoneNumber(next);
     if (fieldErrors.phoneNumber) {
       setFieldErrors((current) => ({ ...current, phoneNumber: undefined }));
+    }
+    if (infoMessage) {
+      setInfoMessage(null);
     }
   }
 
   async function handleSave(): Promise<void> {
+    // Check if anything actually changed.
+    const originalPhone = profile.phoneNumber ?? '';
+    const normalizedOriginal =
+      originalPhone && !originalPhone.startsWith('+91')
+        ? `+91${originalPhone}`
+        : originalPhone;
+    const nameChanged = fullName.trim() !== (profile.displayName ?? '').trim();
+    const phoneChanged = phoneNumber.trim() !== normalizedOriginal.trim();
+    if (!nameChanged && !phoneChanged) {
+      setInfoMessage(strings.profile.editNoChanges);
+      return;
+    }
+
     // Validate every field independently so all problems surface at once,
     // each directly beneath its own input (real-world form behaviour).
     const nextErrors: FieldErrors = {};
@@ -203,6 +224,7 @@ export function EditProfileModal({
               value={phoneNumber}
               onChangeText={updatePhone}
               keyboardType="phone-pad"
+              placeholder="+91XXXXXXXXXX"
               placeholderTextColor={theme.colors.textSecondary}
               editable={!saving}
               testID="edit-input-phone"
@@ -213,6 +235,12 @@ export function EditProfileModal({
               </AppText>
             ) : null}
           </View>
+
+          {infoMessage ? (
+            <AppText variant="description" style={styles.infoText}>
+              {infoMessage}
+            </AppText>
+          ) : null}
 
           {saveFailed ? (
             <AppText variant="description" style={styles.errorText}>

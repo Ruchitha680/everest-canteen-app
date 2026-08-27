@@ -227,7 +227,7 @@ describe('ProfileScreen', () => {
       ).toHaveLength(0);
       expect(
         tree.root.findByProps({ testID: 'profile-name-row' }).findAllByProps({
-          children: strings.profile.userDetails.user,
+          children: 'Divya Swarupa',
         }).length,
       ).toBeGreaterThanOrEqual(1);
       expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
@@ -398,5 +398,66 @@ describe('sign out wiring (spec 010)', () => {
         accessibilityRole: 'button',
       }).length,
     ).toBeGreaterThan(1);
+  });
+});
+
+describe('delete account double confirmation (spec 010)', () => {
+  beforeEach(() => {
+    mockUseProfile.mockReset().mockReturnValue({
+      state: { status: 'ready', profile: READY_USER.profile },
+      retry: jest.fn(),
+    });
+    mockClearSession.mockReset();
+    mockReplace.mockReset();
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    profileService.deleteAccount.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('requires a second confirmation before deleting the account', async () => {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    const { deleteAccount } = profileService;
+    const tree = await renderScreen();
+
+    await act(async () => {
+      actionInstance(tree, strings.profile.deleteAccount).props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.profile.deleteConfirmTitle }),
+    ).toBeTruthy();
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'confirm-dialog-confirm' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(deleteAccount).not.toHaveBeenCalled();
+    expect(
+      tree.root.findByProps({
+        children: strings.profile.deleteFinalConfirmTitle,
+      }),
+    ).toBeTruthy();
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'confirm-dialog-confirm' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
   });
 });

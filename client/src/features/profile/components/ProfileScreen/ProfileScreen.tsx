@@ -74,9 +74,7 @@ function IdentityBlock({
       </View>
       <View style={styles.nameRow} testID="profile-name-row">
         <AppText variant="sectionHeading" style={styles.identityName}>
-          {profile.role === 'chef'
-            ? strings.profile.userDetails.chef
-            : strings.profile.userDetails.user}
+          {profile.displayName}
         </AppText>
         {onEditPress ? (
           <Pressable
@@ -256,6 +254,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   const { getIdToken, clearSession } = useSession();
   const [editVisible, setEditVisible] = useState(false);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [deleteFinalVisible, setDeleteFinalVisible] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -373,6 +372,27 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
         message={strings.profile.deleteConfirmBody}
         confirmLabel={strings.profile.deleteConfirmAction}
         cancelLabel={strings.profile.deleteCancelAction}
+        loading={false}
+        error={null}
+        icon="alert-circle"
+        onConfirm={() => {
+          setDeleteModalVisible(false);
+          setDeleteFinalVisible(true);
+        }}
+        onCancel={() => {
+          setDeleteModalVisible(false);
+          setDeleteError(null);
+        }}
+        onOk={() => {
+          setDeleteError(null);
+        }}
+      />
+      <ConfirmDialog
+        visible={deleteFinalVisible}
+        title={strings.profile.deleteFinalConfirmTitle}
+        message={strings.profile.deleteFinalConfirmBody}
+        confirmLabel={strings.profile.deleteFinalConfirmAction}
+        cancelLabel={strings.profile.deleteFinalCancelAction}
         loading={deleteLoading}
         error={deleteError}
         icon="alert-circle"
@@ -399,7 +419,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           }
         }}
         onCancel={() => {
-          setDeleteModalVisible(false);
+          setDeleteFinalVisible(false);
           setDeleteError(null);
         }}
         onOk={() => {

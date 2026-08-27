@@ -24,6 +24,15 @@ jest.mock('../models/orderModel', () => ({
   transitionOrderToDone: jest.fn(),
 }));
 jest.mock('../config/env', () => ({ getRazorpayKeySecret: jest.fn() }));
+jest.mock('../config/firebase', () => ({
+  getCanteenFirestore: jest.fn(() => ({
+    doc: jest.fn(() => ({
+      get: jest.fn().mockResolvedValue({
+        get: jest.fn().mockReturnValue(undefined),
+      }),
+    })),
+  })),
+}));
 
 import {
   OrderValidationError,

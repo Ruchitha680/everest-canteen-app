@@ -16,14 +16,14 @@ export function ordersCreateController(
   res: Response,
   next: NextFunction,
 ): void {
-  const { uid } = req as AuthenticatedRequest;
+  const { uid, email } = req as AuthenticatedRequest;
 
   if (!uid) {
     failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
     return;
   }
 
-  confirmPaymentAndCreateOrder(uid, req.body)
+  confirmPaymentAndCreateOrder(uid, req.body, email)
     .then((result) => created(res, result))
     .catch((err: unknown) => {
       if (err instanceof OrderValidationError) {

@@ -11,6 +11,8 @@ export type OrderStatus = 'Confirmed' | 'Done';
 export interface OrderSummary {
   orderId: string;
   uid: string;
+  userName?: string;
+  userPhone?: string;
   status: OrderStatus;
   createdAt: string;
   items: OrderLineItem[];

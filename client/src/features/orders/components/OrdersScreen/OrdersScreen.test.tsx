@@ -639,6 +639,43 @@ describe('OrdersScreen', () => {
     expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
   });
 
+  it('shows the loader immediately after payment succeeds so the cart never flashes back', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'success',
+      confirmation: CONFIRMATION,
+    });
+    // Leave the order-creation promise pending so we can observe the
+    // transition while it is still in flight (the state that used to flash).
+    mockConfirmAndCreateOrder.mockReturnValue(new Promise(() => {}));
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    // Full-screen loader visible.
+    expect(tree.root.findByProps({ testID: 'order-processing' })).toBeDefined();
+
+    // Cart content + Place Order button must NOT be visible during the
+    // transition — the exact flash this regression guards against.
+    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
+    expect(() =>
+      tree.root.findByProps({ testID: 'place-order-button' }),
+    ).toThrow();
+  });
+
   it('shows the placed-orders empty state on the Ongoing tab when history is empty', async () => {
     mockListOrders.mockResolvedValue({ orders: [] });
     const tree = await renderOrders();

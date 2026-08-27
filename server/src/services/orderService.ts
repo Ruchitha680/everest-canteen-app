@@ -1,8 +1,10 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
+import { getCanteenFirestore } from '../config/firebase';
 import { getRazorpayKeySecret } from '../config/env';
 import { getCart } from '../models/cartModel';
 import { getMenuItem } from '../models/menuModel';
+import { normalizeIndianPhone } from '../utils/phone';
 import {
   createOrder,
   findOrderByOrderId,
@@ -48,9 +50,62 @@ async function mintOrderId(): Promise<string> {
   throw new Error('Unable to allocate a unique order reference');
 }
 
+async function getUserProfileForOrder(
+  uid: string,
+  email?: string,
+): Promise<{
+  userName?: string;
+  userPhone?: string;
+}> {
+  let fullName: unknown;
+  let phoneNumber: unknown;
+  try {
+    const snapshot = await getCanteenFirestore().doc(`users/${uid}`).get();
+    fullName = snapshot.get('fullName');
+    phoneNumber = snapshot.get('phoneNumber');
+  } catch (error) {
+    console.error(
+      `[orderService] Failed to resolve profile for uid=${uid} at order time`,
+      error,
+    );
+    fullName = undefined;
+    phoneNumber = undefined;
+  }
+
+  const name =
+    typeof fullName === 'string' && fullName.trim().length > 0
+      ? fullName.trim()
+      : undefined;
+
+  // If the profile document is missing/empty we still want a resolvable link
+  // on the order so an authenticated member never shows as "Unknown member".
+  // Fall back to the verified token's email local-part, which is always
+  // available for an authenticated caller.
+  const fallbackName =
+    name ??
+    (typeof email === 'string' && email.includes('@')
+      ? email.slice(0, email.indexOf('@')).trim()
+      : undefined);
+
+  if (!name && !fallbackName) {
+    console.warn(
+      `[orderService] No resolvable profile for uid=${uid} (email=${email ?? 'n/a'}) at order time — order will lack a member snapshot`,
+    );
+  }
+
+  return {
+    userName: fallbackName,
+    userPhone:
+      typeof phoneNumber === 'string' && phoneNumber.trim().length > 0
+        ? (normalizeIndianPhone(phoneNumber.trim()) ?? phoneNumber.trim())
+        : undefined,
+  };
+}
+
 export async function confirmPaymentAndCreateOrder(
   uid: string,
   rawConfirmation: unknown,
+  email?: string,
 ): Promise<OrderResponse> {
   const body = (rawConfirmation ?? {}) as Partial<ConfirmPaymentRequest>;
   const razorpayOrderId =
@@ -125,9 +180,31 @@ export async function confirmPaymentAndCreateOrder(
     0,
   );
 
+  const userProfile = await getUserProfileForOrder(uid, email);
+
+  const customerName =
+    typeof body.customerName === 'string' ? body.customerName.trim() : '';
+  const customerPhone =
+    typeof body.customerPhone === 'string' ? body.customerPhone.trim() : '';
+
   const order: OrderDocument = {
     orderId: await mintOrderId(),
     uid,
+    ...(userProfile.userName ? { userName: userProfile.userName } : {}),
+    ...(userProfile.userPhone ? { userPhone: userProfile.userPhone } : {}),
+    // Fall back to the caller-provided snapshot when the server-side profile
+    // lookup found nothing, so an authenticated member's order is never left
+    // without a resolvable name/phone in Firestore.
+    ...(userProfile.userName
+      ? {}
+      : customerName
+        ? { userName: customerName }
+        : {}),
+    ...(userProfile.userPhone
+      ? {}
+      : customerPhone
+        ? { userPhone: customerPhone }
+        : {}),
     status: 'Confirmed',
     createdAt: new Date().toISOString(),
     items,

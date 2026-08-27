@@ -32,7 +32,7 @@ export const createStyles = ({
     },
     orderId: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.md + 6,
+      fontSize: typography.size.md,
       color: colors.heading,
     },
     timestamp: {
@@ -75,6 +75,19 @@ export const createStyles = ({
       borderBottomColor: colors.cardBorderWarm,
       marginHorizontal: -spacing.lg,
     },
+    userRow: {
+      gap: 2,
+    },
+    userName: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
+      color: colors.text,
+    },
+    userPhone: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      color: colors.muted,
+    },
     lines: {
       gap: spacing.sm,
     },
@@ -88,27 +101,6 @@ export const createStyles = ({
       fontSize: typography.size.md + 2,
       color: colors.text,
       flexShrink: 1,
-    },
-    lineLabelRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      flexShrink: 1,
-    },
-    lineLabelUnavailable: {
-      textDecorationLine: 'line-through',
-      color: colors.muted,
-    },
-    unavailableBadge: {
-      backgroundColor: colors.lightDelete,
-      borderRadius: 6,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: 2,
-    },
-    unavailableBadgeText: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
-      color: colors.delete,
     },
     lineAmount: {
       fontFamily: typography.family.regular,
