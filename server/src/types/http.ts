@@ -28,7 +28,9 @@ export type ApiErrorCode =
   | 'UNAUTHORIZED'
   | 'MENU_STORE_UNAVAILABLE'
   | 'ONGOING_ORDERS'
-  | 'INVALID_TOKEN';
+  | 'INVALID_TOKEN'
+  | 'SESSION_NOT_FOUND'
+  | 'SESSION_INVALIDATED';
 
 export interface ApiErrorResponse {
   error: {

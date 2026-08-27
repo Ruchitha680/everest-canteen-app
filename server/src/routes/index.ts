@@ -48,6 +48,13 @@ import {
   registerFCMTokenHandler,
   removeFCMTokenHandler,
 } from '../controllers/fcmTokenController';
+import {
+  checkSessionHandler,
+  invalidateSessionHandler,
+  logoutSessionHandler,
+  sessionStatusHandler,
+  heartbeatHandler,
+} from '../controllers/sessionController';
 
 export function createRouter(): Router {
   const router = Router();
@@ -117,6 +124,16 @@ export function createRouter(): Router {
 
   router.post('/api/v1/users/fcm-token', requireAuth, registerFCMTokenHandler);
   router.delete('/api/v1/users/fcm-token', requireAuth, removeFCMTokenHandler);
+
+  router.post('/api/v1/sessions/check', requireAuth, checkSessionHandler);
+  router.post(
+    '/api/v1/sessions/invalidate',
+    requireAuth,
+    invalidateSessionHandler,
+  );
+  router.post('/api/v1/sessions/logout', requireAuth, logoutSessionHandler);
+  router.get('/api/v1/sessions/status', requireAuth, sessionStatusHandler);
+  router.post('/api/v1/sessions/heartbeat', requireAuth, heartbeatHandler);
 
   return router;
 }
