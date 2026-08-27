@@ -12,6 +12,11 @@ import type { ReactNode } from 'react';
 
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { fetchUserRole } from '../services/roleService';
+import {
+  subscribeToSessionInvalidation,
+  startSessionStatusPolling,
+  startHeartbeatPolling,
+} from '../services/sessionTracker';
 import type { Role, SessionEndReason } from '../types';
 
 interface SessionUser {
@@ -149,6 +154,39 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     return unsubscribe;
   }, [handleAuthEvent]);
+
+  useEffect(() => {
+    const user = state.user;
+    if (!user) {
+      return;
+    }
+
+    const unsubInvalidation = subscribeToSessionInvalidation(user.uid, () => {
+      if (mountedRef.current) {
+        signingOutRef.current = true;
+        wasAuthenticatedRef.current = false;
+        userRef.current = null;
+        setState({ ...IDLE_STATE, reason: 'expired' });
+      }
+    });
+
+    const unsubPolling = startSessionStatusPolling(user.uid, () => {
+      if (mountedRef.current) {
+        signingOutRef.current = true;
+        wasAuthenticatedRef.current = false;
+        userRef.current = null;
+        setState({ ...IDLE_STATE, reason: 'expired' });
+      }
+    });
+
+    const unsubHeartbeat = startHeartbeatPolling();
+
+    return () => {
+      unsubInvalidation();
+      unsubPolling();
+      unsubHeartbeat();
+    };
+  }, [state.user]);
 
   const setRole = useCallback((next: Role) => {
     setState((prev) => ({ ...prev, role: next }));

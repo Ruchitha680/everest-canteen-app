@@ -20,7 +20,9 @@ import { dimensions } from '../../../../theme/dimensions';
 import { scale as scaleByWidth } from '../../../../utils/responsive';
 import type { Role, ValidationError } from '../../types';
 import { signIn, validateEmail } from '../../services/authService';
+import { useSessionConflict } from '../../hooks/useSessionConflict';
 import { AuthField } from '../AuthField/AuthField';
+import { SessionConflictPrompt } from '../SessionConflictPrompt/SessionConflictPrompt';
 import { createStyles } from './LoginScreen.styles';
 
 type FieldName = 'email' | 'password';
@@ -73,6 +75,16 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const {
+    isInvalidating,
+    conflictInfo,
+    error: conflictError,
+    setConflictInfo,
+    continueHere,
+    goBack,
+    reset: resetConflict,
+  } = useSessionConflict();
 
   useEffect(() => {
     return () => {
@@ -147,6 +159,12 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
       .then((result) => {
         if (result.ok) {
           setFieldErrors({});
+
+          if ('sessionConflict' in result && result.sessionConflict) {
+            setConflictInfo(result.conflictInfo);
+            return;
+          }
+
           // Spec 010: Firebase-backed sessions get their role reactively via
           // SessionContext; the callback exists for the simulated-chef
           // fallback where no platform event will fire.
@@ -171,6 +189,48 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
         submittingRef.current = false;
         setIsSubmitting(false);
       });
+  }
+
+  async function handleContinueHere(): Promise<void> {
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      const result = await continueHere();
+      if (result.ok) {
+        resetConflict();
+        const signInResult = await signIn(email, password);
+        if (signInResult.ok) {
+          if ('sessionConflict' in signInResult && signInResult.sessionConflict) {
+            setConflictInfo(signInResult.conflictInfo);
+            return;
+          }
+          router.replace({
+            pathname: '/menu',
+            params: { role: signInResult.role },
+          });
+        } else {
+          setFieldErrors({
+            [ERROR_FIELD[signInResult.error]]:
+              strings.auth.errors[signInResult.error],
+          });
+        }
+      }
+    } catch {
+      // Handled by hook error state
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleGoBack(): Promise<void> {
+    setIsSubmitting(true);
+    try {
+      await goBack();
+      resetConflict();
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -289,6 +349,16 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {conflictInfo ? (
+        <SessionConflictPrompt
+          conflictInfo={conflictInfo}
+          onContinueHere={handleContinueHere}
+          onGoBack={handleGoBack}
+          isInvalidating={isInvalidating}
+          error={conflictError}
+        />
+      ) : null}
     </View>
   );
 }

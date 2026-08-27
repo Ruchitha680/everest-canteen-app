@@ -36,6 +36,23 @@ jest.mock('../../services/authService', () => ({
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()),
 }));
 
+jest.mock('../../services/sessionService', () => ({
+  checkSession: jest.fn(),
+  invalidateSession: jest.fn(),
+}));
+
+jest.mock('../../hooks/useSessionConflict', () => ({
+  useSessionConflict: () => ({
+    isInvalidating: false,
+    conflictInfo: null,
+    error: null,
+    setConflictInfo: jest.fn(),
+    continueHere: jest.fn().mockResolvedValue({ ok: true }),
+    goBack: jest.fn().mockResolvedValue(),
+    reset: jest.fn(),
+  }),
+}));
+
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: jest.fn(() => ({ width: 1280, height: 800 })),
