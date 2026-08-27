@@ -13,7 +13,7 @@ import {
   reportTicket,
   resolveTicketAsChef,
 } from '../services/ticketService';
-import { getUserDisplayName } from '../models/ticketModel';
+import { getUserContact } from '../models/ticketModel';
 import { hasChefAuthority } from '../utils/httpGuards';
 import { created, failure, ok } from '../utils/responses';
 
@@ -171,12 +171,19 @@ export async function resolveNamesController(
       (u): u is string => typeof u === 'string' && u.length > 0,
     );
     const names: Record<string, string> = {};
+    const phones: Record<string, string> = {};
     await Promise.all(
       validUids.map(async (uid) => {
-        names[uid] = await getUserDisplayName(uid);
+        const contact = await getUserContact(uid);
+        if (contact.name) {
+          names[uid] = contact.name;
+        }
+        if (contact.phone) {
+          phones[uid] = contact.phone;
+        }
       }),
     );
-    ok(res, { names });
+    ok(res, { names, phones });
   } catch (error) {
     next(error);
   }
