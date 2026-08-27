@@ -7,19 +7,13 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { OrderSummary } from '../../types';
 import { formatOrderTimestamp } from './formatOrderTimestamp';
 import { OrderCard } from './OrderCard';
-import { useMenuData } from '../../../menu/context/MenuDataContext';
+import { resolveUserContact } from '../../../tickets/services/userNameResolver';
 
-jest.mock('../../../menu/context/MenuDataContext', () => {
-  const actual = jest.requireActual('../../../menu/context/MenuDataContext');
-  const mockItems = [
-    { id: 'breakfast-aloo-paratha', name: 'Aloo Paratha', isAvailable: true },
-    { id: 'drinks-lassi', name: 'Lassi', isAvailable: true },
-  ];
-  return {
-    ...actual,
-    useMenuData: jest.fn(() => ({ items: mockItems })),
-  };
-});
+jest.mock('../../../tickets/services/userNameResolver', () => ({
+  resolveUserContact: jest.fn(),
+}));
+
+const mockResolveUserContact = jest.mocked(resolveUserContact);
 
 const ORDER: OrderSummary = {
   orderId: 'ORD-2633',
@@ -48,7 +42,10 @@ const ORDER: OrderSummary = {
 
 async function renderCard(
   order: OrderSummary,
-  props: { onMarkDone?: () => void } = {},
+  props: {
+    onMarkDone?: () => void;
+    contact?: import('../../../tickets/services/userNameResolver').UserContact;
+  } = {},
 ) {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
@@ -60,6 +57,11 @@ async function renderCard(
   });
   return tree;
 }
+
+beforeEach(() => {
+  mockResolveUserContact.mockReset();
+  mockResolveUserContact.mockResolvedValue({});
+});
 
 describe('OrderCard', () => {
   it('shows the ORD reference with the Confirmed badge', async () => {
@@ -169,49 +171,94 @@ describe('OrderCard', () => {
     );
   });
 
-  it('shows UNAVAILABLE badge and strikethrough for unavailable items', async () => {
-    const unavailableOrder: OrderSummary = {
-      ...ORDER,
-      items: [
-        {
-          itemId: 'snacks-samosa',
-          name: 'Samosa',
-          unitPriceRupees: 15,
-          quantity: 2,
-          lineAmountPaise: 3000,
-        },
-      ],
-      amountPaise: 3000,
-    };
+  it('shows placed order items without menu availability styling', async () => {
+    const tree = await renderCard(ORDER);
 
-    jest.mocked(useMenuData).mockReturnValueOnce({
-      items: [{ id: 'snacks-samosa', name: 'Samosa', isAvailable: false }],
-    } as ReturnType<typeof useMenuData>);
-
-    const tree = await renderCard(unavailableOrder);
-
-    const label = tree.root.findByProps({ children: '2× Samosa' });
+    const label = tree.root.findByProps({ children: '2× Aloo Paratha' });
     expect(label).toBeDefined();
-    expect(label.props.style).toEqual(
+    expect(label.props.style).not.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ textDecorationLine: 'line-through' }),
       ]),
     );
-
-    expect(
-      tree.root.findByProps({
-        children: strings.realtimeSync.unavailableBadge,
-      }),
-    ).toBeDefined();
-  });
-
-  it('shows no badge when all items are available', async () => {
-    const tree = await renderCard(ORDER);
 
     expect(() =>
       tree.root.findByProps({
         children: strings.realtimeSync.unavailableBadge,
       }),
     ).toThrow();
+  });
+
+  it('shows the snapshotted user name and phone below the header', async () => {
+    const tree = await renderCard({
+      ...ORDER,
+      userName: 'UMA MAHESWARI GUDE',
+      userPhone: '+91 8123674699',
+    });
+
+    expect(
+      tree.root.findByProps({ children: 'UMA MAHESWARI GUDE' }),
+    ).toBeDefined();
+    expect(tree.root.findByProps({ children: '+91 8123674699' })).toBeDefined();
+    expect(mockResolveUserContact).not.toHaveBeenCalled();
+  });
+
+  it('resolves missing contact from the order uid in a single lookup', async () => {
+    mockResolveUserContact.mockResolvedValue({
+      name: 'UMA MAHESWARI GUDE',
+      phone: '+91 8123674699',
+    });
+    const tree = await renderCard({ ...ORDER, userName: undefined });
+
+    expect(mockResolveUserContact).toHaveBeenCalledWith('user-1');
+    expect(
+      tree.root.findByProps({ children: 'UMA MAHESWARI GUDE' }),
+    ).toBeDefined();
+    expect(tree.root.findByProps({ children: '+91 8123674699' })).toBeDefined();
+  });
+
+  it('prefers an explicit contact prop over snapshotted order data', async () => {
+    const tree = await renderCard(
+      {
+        ...ORDER,
+        userName: 'Different Name',
+        userPhone: '9999999999',
+      },
+      {
+        contact: { name: 'Ruchithaa', phone: '+91 8123674699' },
+      },
+    );
+
+    expect(tree.root.findByProps({ children: 'Ruchithaa' })).toBeDefined();
+    expect(tree.root.findByProps({ children: '+91 8123674699' })).toBeDefined();
+    expect(
+      tree.root.findAllByProps({ children: 'Different Name' }),
+    ).toHaveLength(0);
+  });
+
+  it('shows a "No phone on file" fallback when resolution finds no phone', async () => {
+    mockResolveUserContact.mockResolvedValue({ name: 'Only A Name' });
+    const tree = await renderCard({ ...ORDER, userName: 'Only A Name' });
+
+    expect(tree.root.findByProps({ children: 'Only A Name' })).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: 'No phone on file' }),
+    ).toBeDefined();
+  });
+
+  it('keeps a user line with fallbacks when the order has no identity at all', async () => {
+    mockResolveUserContact.mockResolvedValue({});
+    const tree = await renderCard({
+      ...ORDER,
+      userName: undefined,
+      userPhone: undefined,
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.orders.unknownCustomer }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: 'No phone on file' }),
+    ).toBeDefined();
   });
 });
