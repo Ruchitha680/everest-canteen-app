@@ -10,6 +10,8 @@ export default [
       '**/coverage/',
       '.ci-android-bundle/',
       '**/*.min.js',
+      'client/public/firebase-messaging-sw.js',
+      'client/public/firebase-config.json',
     ],
   },
   ...tseslint.configs.recommended,
