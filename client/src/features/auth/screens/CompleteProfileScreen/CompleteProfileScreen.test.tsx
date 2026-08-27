@@ -48,6 +48,7 @@ jest.mock('expo-router', () => ({
     back: () => mockBack(),
     replace: (path: string) => mockReplace(path),
   }),
+  useLocalSearchParams: () => ({}),
 }));
 
 function createSource(email: string | null): VerifiedEmailSource {

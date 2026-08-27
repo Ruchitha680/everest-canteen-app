@@ -159,4 +159,28 @@ describe('stashEmailLinkForDeferredAuthentication', () => {
 
     expect(peekPendingAuthLink()).toBe(window.location.href);
   });
+
+  it('reconstructs Firebase email link URL when oobCode is provided', async () => {
+    process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN =
+      'everest-canteen-71e5a.firebaseapp.com';
+    process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'test-api-key';
+
+    await stashEmailLinkForDeferredAuthentication('test-oob-code');
+
+    expect(peekPendingAuthLink()).toBe(
+      'https://everest-canteen-71e5a.firebaseapp.com/__/auth/action' +
+        '?mode=signIn&oobCode=test-oob-code&apiKey=test-api-key',
+    );
+  });
+
+  it('overwrites previously stashed link with reconstructed URL', async () => {
+    process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN =
+      'everest-canteen-71e5a.firebaseapp.com';
+    process.env.EXPO_PUBLIC_FIREBASE_API_KEY = 'test-api-key';
+
+    await stashEmailLinkForDeferredAuthentication('first-oob');
+    await stashEmailLinkForDeferredAuthentication('second-oob');
+
+    expect(peekPendingAuthLink()).toContain('oobCode=second-oob');
+  });
 });

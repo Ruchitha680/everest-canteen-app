@@ -36,7 +36,7 @@ describe('sendRegistrationLink', () => {
 
     const [, , settings] = mockSendSignInLinkToEmail.mock.calls[0]!;
     expect((settings as { url: string }).url).toBe(
-      `${window.location.origin}/screen/verify?src=verify-return`,
+      `${window.location.origin}/complete-profile?src=verify-return`,
     );
   });
 
@@ -56,7 +56,7 @@ describe('sendRegistrationLink', () => {
 
       const [, , settings] = mockSendSignInLinkToEmail.mock.calls[0]!;
       expect((settings as { url: string }).url).toBe(
-        'http://localhost:8081/screen/verify?src=verify-return',
+        'everestcanteen://complete-profile?src=verify-return',
       );
     } finally {
       Object.defineProperty(globalThis, 'window', {
