@@ -2,7 +2,6 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
 import { getCanteenFirestore } from '../config/firebase';
 import { getRazorpayKeySecret } from '../config/env';
-import { getCanteenFirestore } from '../config/firebase';
 import { getCart } from '../models/cartModel';
 import { getMenuItem } from '../models/menuModel';
 import { normalizeIndianPhone } from '../utils/phone';
