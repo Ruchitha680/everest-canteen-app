@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPatch } from '../../../services/api/apiClient';
+import { stripPhonePrefix } from '../../../utils/validation';
 import { getAuthenticatedEmail } from '../../../services/firebase/firebase';
 import { peekPendingRegistrationEmail } from '../../auth/services/verifiedEmailSource';
 import type { Role } from '../../auth/types';
@@ -134,7 +135,7 @@ export async function saveProfileEdits(
     uid: input.uid.trim(),
     fullName: input.fullName.trim(),
     email: input.email.trim().toLowerCase(),
-    phoneNumber: input.phoneNumber.trim(),
+    phoneNumber: stripPhonePrefix(input.phoneNumber),
   });
 }
 
