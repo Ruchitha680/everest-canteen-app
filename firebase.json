@@ -4,6 +4,10 @@
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
       {
+        "source": "/auth-action-redirect",
+        "destination": "/auth-action-redirect.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
