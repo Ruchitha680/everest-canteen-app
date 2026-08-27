@@ -240,7 +240,10 @@
     "itemHidden": "{name} is no longer available and was removed from your cart.",
     "itemsHidden": "{names} are no longer available and were removed from your cart.",
     "itemDeleted": "{name} was removed from the menu and your cart.",
-    "itemsDeleted": "{names} were removed from the menu and your cart."
+    "itemsDeleted": "{names} were removed from the menu and your cart.",
+    "processingOrder": "Processing your order…",
+    "noPhoneOnFile": "No phone on file",
+    "unknownCustomer": "Unknown member"
   },
 
   "kitchen": {
@@ -277,7 +280,7 @@
       "nameInvalid": "Name should contain letters only.",
       "nameSpacing": "Please remove extra spaces in the name.",
       "phoneRequired": "Please enter your mobile number.",
-      "phoneInvalid": "Enter a valid number with country code (e.g. +91XXXXXXXXXX)."
+      "phoneInvalid": "Mobile number should start with 6-9 and be 10 digits (e.g. +91 98765 43210)."
     },
 
     "rows": {
@@ -298,6 +301,10 @@
     "deleteConfirmBody": "This will permanently delete your account and all associated data. This action cannot be undone.",
     "deleteConfirmAction": "Delete",
     "deleteCancelAction": "Cancel",
+    "deleteFinalConfirmTitle": "Are you sure you want to delete the account permanently?",
+    "deleteFinalConfirmBody": "This will permanently delete your account and all your orders. This action cannot be undone.",
+    "deleteFinalConfirmAction": "Delete",
+    "deleteFinalCancelAction": "Cancel",
     "deleteOngoingOrders": "You have ongoing orders that haven't been delivered yet. Please wait for them to complete before deleting your account.",
     "deleteError": "Something went wrong while deleting your account. Please try again.",
     "deleteSuccess": "Your account has been deleted successfully.",
@@ -307,7 +314,7 @@
     "editSave": "Save",
     "editCancel": "Cancel",
     "editSaveError": "We couldn't save your changes. Please try again.",
-    "editNoChanges": "Please edit at least one field before saving."
+    "editNoChanges": "No changes to save."
   },
 
   "legal": {
