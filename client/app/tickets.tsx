@@ -4,6 +4,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { AuthGuard } from '../src/features/auth/components/AuthGuard/AuthGuard';
 import { isRole, type Role } from '../src/features/auth/types';
 import { useSession } from '../src/features/auth/context/SessionContext';
+import { ErrorBoundary } from '../src/components/ErrorBoundary/ErrorBoundary';
 import { TicketsScreen } from '../src/features/tickets/components/TicketsScreen/TicketsScreen';
 import { dimensions } from '../src/theme/dimensions';
 
@@ -37,9 +38,11 @@ function TicketsGate() {
   }
 
   return (
-    <TicketsScreen
-      role={sessionRole}
-      isCompact={width <= dimensions.mobileMaxWidth}
-    />
+    <ErrorBoundary>
+      <TicketsScreen
+        role={sessionRole}
+        isCompact={width <= dimensions.mobileMaxWidth}
+      />
+    </ErrorBoundary>
   );
 }

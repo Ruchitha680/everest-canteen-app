@@ -19,23 +19,27 @@ async function fetchNamesFromServer(
   if (!token) {
     return result;
   }
-  const base = apiBaseUrl();
-  const response = await fetch(`${base}/api/v1/users/resolve-names`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ uids }),
-  });
-  if (!response.ok) {
-    return result;
-  }
-  const body = (await response.json()) as { names?: Record<string, string> };
-  if (body.names) {
-    for (const [uid, name] of Object.entries(body.names)) {
-      result.set(uid, name);
+  try {
+    const base = apiBaseUrl();
+    const response = await fetch(`${base}/api/v1/users/resolve-names`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ uids }),
+    });
+    if (!response.ok) {
+      return result;
     }
+    const body = (await response.json()) as { names?: Record<string, string> };
+    if (body.names) {
+      for (const [uid, name] of Object.entries(body.names)) {
+        result.set(uid, name);
+      }
+    }
+  } catch {
+    // Network failure — keep empty map so names stay as "Unknown member".
   }
   return result;
 }

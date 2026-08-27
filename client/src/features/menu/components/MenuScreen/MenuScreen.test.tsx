@@ -248,11 +248,11 @@ describe('MenuScreen', () => {
   });
 
   it('moves the service status through a saving state into paused and back', async () => {
+    const tree = await renderMenu('chef');
+
+    expect(exists(tree, 'status-dot-open')).toBe(true);
     jest.useFakeTimers();
     try {
-      const tree = await renderMenu('chef');
-
-      expect(exists(tree, 'status-dot-open')).toBe(true);
       await act(async () => {
         findOne(tree, 'status-toggle').props.onPress();
       });
@@ -278,16 +278,16 @@ describe('MenuScreen', () => {
   });
 
   it('replaces the user browsing area with the paused message and restores it', async () => {
+    const tree = await renderTree('user', false, true);
+
+    // Put something in the cart first; pausing must not wipe it.
+    await act(async () => {
+      findOne(tree, 'quantity-stepper-increment').props.onPress();
+    });
+    expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(1);
+
     jest.useFakeTimers();
     try {
-      const tree = await renderTree('user', false, true);
-
-      // Put something in the cart first; pausing must not wipe it.
-      await act(async () => {
-        findOne(tree, 'quantity-stepper-increment').props.onPress();
-      });
-      expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(1);
-
       await act(async () => {
         findOne(tree, 'flip-status').props.onPress();
       });
@@ -319,9 +319,9 @@ describe('MenuScreen', () => {
   });
 
   it('keeps the chef browsing area intact while paused', async () => {
+    const tree = await renderTree('user', false, true);
     jest.useFakeTimers();
     try {
-      const tree = await renderTree('user', false, true);
       await act(async () => {
         findOne(tree, 'flip-status').props.onPress();
       });
@@ -330,13 +330,13 @@ describe('MenuScreen', () => {
       });
       const userPausedCards = distinctCardIds(tree).length;
       expect(userPausedCards).toBe(0);
-
-      const chefTree = await renderMenu('chef');
-      expect(exists(chefTree, 'category-filter-bar')).toBe(true);
-      expect(distinctCardIds(chefTree).length).toBeGreaterThan(0);
     } finally {
       jest.useRealTimers();
     }
+
+    const chefTree = await renderMenu('chef');
+    expect(exists(chefTree, 'category-filter-bar')).toBe(true);
+    expect(distinctCardIds(chefTree).length).toBeGreaterThan(0);
   });
 
   it('filters items by the selected category', async () => {

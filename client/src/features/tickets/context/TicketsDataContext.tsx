@@ -60,7 +60,11 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
     void fetchTickets(isChef)
       .then(async (remote) => {
         if (active && remote) {
-          setTickets(await resolveUnknownNames(remote));
+          try {
+            setTickets(await resolveUnknownNames(remote));
+          } catch {
+            // Keep the previous ticket list when name resolution fails.
+          }
         }
       })
       .catch(() => undefined);
@@ -68,7 +72,11 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
       { isChef, sessionUid: uid },
       async (next) => {
         if (active) {
-          setTickets(await resolveUnknownNames(next));
+          try {
+            setTickets(await resolveUnknownNames(next));
+          } catch {
+            // Keep the previous ticket list when name resolution fails.
+          }
         }
       },
     );
@@ -90,11 +98,13 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
       return false;
     }
     setTickets((current) => applyTicketUpdate(current, created));
-    resolveUnknownNames([created]).then((resolved) => {
-      if (resolved[0]?.raisedByName !== created.raisedByName) {
-        setTickets((current) => applyTicketUpdate(current, resolved[0]!));
-      }
-    });
+    resolveUnknownNames([created])
+      .then((resolved) => {
+        if (resolved[0]?.raisedByName !== created.raisedByName) {
+          setTickets((current) => applyTicketUpdate(current, resolved[0]!));
+        }
+      })
+      .catch(() => undefined);
     return true;
   }, []);
 
@@ -110,11 +120,13 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
         return false;
       }
       setTickets((current) => applyTicketUpdate(current, updated));
-      resolveUnknownNames([updated]).then((resolved) => {
-        if (resolved[0]?.raisedByName !== updated.raisedByName) {
-          setTickets((current) => applyTicketUpdate(current, resolved[0]!));
-        }
-      });
+      resolveUnknownNames([updated])
+        .then((resolved) => {
+          if (resolved[0]?.raisedByName !== updated.raisedByName) {
+            setTickets((current) => applyTicketUpdate(current, resolved[0]!));
+          }
+        })
+        .catch(() => undefined);
       return true;
     },
     [],
