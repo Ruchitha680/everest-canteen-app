@@ -24,7 +24,9 @@ function generateUnusablePassword(): string {
 // giving the app an unambiguous "user returned from the email link" signal.
 function actionCodeSettings() {
   const base = (
-    process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ?? defaultContinueUrl()
+    isWebPlatform()
+      ? webContinueUrl()
+      : process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ?? nativeContinueUrl()
   ).trim();
   return {
     url: `${base}${base.includes('?') ? '&' : '?'}src=verify-return`,
@@ -32,20 +34,29 @@ function actionCodeSettings() {
   };
 }
 
-// Web must return to whichever origin requested the link: the claimed-email
-// handoff lives in origin-scoped storage, so a hardcoded port breaks any
-// non-default bundler port and would strand the user on the verify screen.
 // Probed off `window` rather than Platform.OS because the Expo compiler
 // resolves the latter statically per bundle.
 function isWebPlatform(): boolean {
   return typeof window !== 'undefined';
 }
 
-function defaultContinueUrl(): string {
-  if (isWebPlatform()) {
-    return `${window.location.origin}/screen/verify`;
-  }
-  return 'http://localhost:8081/screen/verify';
+// Web lands directly on the Complete Profile screen. It must return to
+// whichever origin requested the link: the claimed-email handoff lives in
+// origin-scoped storage, so pointing at a fixed domain (e.g. the production
+// bridge) would strand a local dev build — the email stored on localhost
+// would not be found on web.app. Origin-relative keeps every environment
+// self-consistent. Expo Router already parses mode/oobCode from the query on
+// a fresh load, so no bridge page is needed here.
+function webContinueUrl(): string {
+  return `${window.location.origin}/complete-profile`;
+}
+
+// Native deep links into the app via the hosted bridge page. The env var
+// points at the deployed bridge (everest-canteen-71e5a.web.app/
+// auth-action-redirect), which redirects to the everestcanteen:// scheme.
+// The custom-scheme value is only a dev fallback when the env var is absent.
+function nativeContinueUrl(): string {
+  return 'everestcanteen://complete-profile';
 }
 
 export async function sendRegistrationLink(
