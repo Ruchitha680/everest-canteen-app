@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState } from 'react';
+import { checkEmailAvailability } from '../../../services/registrationApi';
+import {
+  peekPendingRegistrationEmail,
+  setVerifiedEmail,
+} from '../services/verifiedEmailSource';
+import { rememberPendingAuthLink } from '../services/verifiedEmailSource';
+
+interface UseDeepLinkVerificationParams {
+  mode?: string;
+  oobCode?: string;
+}
+
+interface UseDeepLinkVerificationResult {
+  isProcessing: boolean;
+  error: string | null;
+  verifiedEmail: string | null;
+}
+
+export function useDeepLinkVerification({
+  mode,
+  oobCode,
+}: UseDeepLinkVerificationParams): UseDeepLinkVerificationResult {
+  const [isProcessing, setIsProcessing] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [verifiedEmail, setVerifiedEmailState] = useState<string | null>(null);
+  const settledRef = useRef(false);
+
+  useEffect(() => {
+    if (settledRef.current) {
+      return;
+    }
+
+    if (mode !== 'signIn' || !oobCode) {
+      settledRef.current = true;
+      setIsProcessing(false);
+      setError('Invalid verification link');
+      return;
+    }
+
+    const email = peekPendingRegistrationEmail();
+    if (!email) {
+      settledRef.current = true;
+      setIsProcessing(false);
+      setError('Session expired. Please try registering again.');
+      return;
+    }
+
+    let cancelled = false;
+
+    async function process(): Promise<void> {
+      try {
+        const availability = await checkEmailAvailability(email.toLowerCase());
+        if (cancelled) {
+          return;
+        }
+
+        if (availability.status === 'alreadyRegistered') {
+          settledRef.current = true;
+          setIsProcessing(false);
+          setError('This email is already registered.');
+          return;
+        }
+
+        const authDomain = (
+          process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN ?? ''
+        ).trim();
+        const apiKey = (
+          process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? ''
+        ).trim();
+        const link =
+          `https://${authDomain}/__/auth/action` +
+          `?mode=signIn` +
+          `&oobCode=${encodeURIComponent(oobCode)}` +
+          `&apiKey=${encodeURIComponent(apiKey)}`;
+        rememberPendingAuthLink(link);
+
+        setVerifiedEmail(email);
+        settledRef.current = true;
+        setIsProcessing(false);
+        setVerifiedEmailState(email);
+      } catch {
+        if (!cancelled) {
+          settledRef.current = true;
+          setIsProcessing(false);
+          setError(
+            'Something went wrong. Please try registering again.',
+          );
+        }
+      }
+    }
+
+    void process();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, oobCode]);
+
+  return { isProcessing, error, verifiedEmail };
+}

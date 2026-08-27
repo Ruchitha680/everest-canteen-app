@@ -173,6 +173,8 @@ export function useVerificationDetection({
   // deferred Create Account step, and the claimed email carries over to the
   // registration screen. A completed account reusing this landing is a
   // duplicate registration attempt — blocked before any handoff happens.
+  const pendingOobCodeRef = useRef<string | undefined>(undefined);
+
   const runSignInLanding = useCallback(async (): Promise<void> => {
     const resolved =
       optionsRef.current.pendingEmail?.trim() ||
@@ -190,7 +192,7 @@ export function useVerificationDetection({
       settleAlreadyRegistered();
       return;
     }
-    await stashEmailLinkForDeferredAuthentication();
+    await stashEmailLinkForDeferredAuthentication(pendingOobCodeRef.current);
     if (!settledRef.current) {
       settleVerified(resolved);
     }
@@ -206,6 +208,7 @@ export function useVerificationDetection({
         return;
       }
       if (parameters.mode === 'signIn') {
+        pendingOobCodeRef.current = oobCode;
         inFlightRef.current = true;
         void runSignInLanding().finally(() => {
           inFlightRef.current = false;
