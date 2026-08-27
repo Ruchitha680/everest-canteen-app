@@ -38,17 +38,19 @@ export function useDeepLinkVerification({
       return;
     }
 
-    const email = peekPendingRegistrationEmail();
-    if (!email) {
+    const pendingEmail = peekPendingRegistrationEmail();
+    if (!pendingEmail) {
       settledRef.current = true;
       setIsProcessing(false);
       setError('Session expired. Please try registering again.');
       return;
     }
 
+    const email = pendingEmail;
+    const code = oobCode;
     let cancelled = false;
 
-    async function process(): Promise<void> {
+    async function processLink(): Promise<void> {
       try {
         const availability = await checkEmailAvailability(email.toLowerCase());
         if (cancelled) {
@@ -65,13 +67,11 @@ export function useDeepLinkVerification({
         const authDomain = (
           process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN ?? ''
         ).trim();
-        const apiKey = (
-          process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? ''
-        ).trim();
+        const apiKey = (process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '').trim();
         const link =
           `https://${authDomain}/__/auth/action` +
           `?mode=signIn` +
-          `&oobCode=${encodeURIComponent(oobCode)}` +
+          `&oobCode=${encodeURIComponent(code)}` +
           `&apiKey=${encodeURIComponent(apiKey)}`;
         rememberPendingAuthLink(link);
 
@@ -83,14 +83,12 @@ export function useDeepLinkVerification({
         if (!cancelled) {
           settledRef.current = true;
           setIsProcessing(false);
-          setError(
-            'Something went wrong. Please try registering again.',
-          );
+          setError('Something went wrong. Please try registering again.');
         }
       }
     }
 
-    void process();
+    void processLink();
 
     return () => {
       cancelled = true;

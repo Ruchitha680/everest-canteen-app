@@ -27,10 +27,7 @@ describe('sendRegistrationLink', () => {
   // pipeline, so its override path cannot be exercised at test runtime.
   beforeEach(() => {
     mockSendSignInLinkToEmail.mockReset();
-  });
-
-  afterEach(() => {
-    delete (Platform as { OS: string }).OS;
+    (Platform as { OS: string }).OS = 'ios';
   });
 
   it('returns to the active web origin on web', async () => {
