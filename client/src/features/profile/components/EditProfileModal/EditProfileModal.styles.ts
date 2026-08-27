@@ -58,6 +58,10 @@ export function createStyles(theme: Theme) {
     fieldErrorText: {
       color: colors.error,
     },
+    infoText: {
+      color: colors.textSecondary,
+      textAlign: 'center',
+    },
     errorText: {
       color: colors.error,
       textAlign: 'center',
