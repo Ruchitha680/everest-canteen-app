@@ -409,14 +409,18 @@ describe('delete account double confirmation (spec 010)', () => {
     });
     mockClearSession.mockReset();
     mockReplace.mockReset();
-    const profileService = jest.requireMock('../../services/profileService') as {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
       deleteAccount: jest.Mock;
     };
     profileService.deleteAccount.mockReset().mockResolvedValue(undefined);
   });
 
   it('requires a second confirmation before deleting the account', async () => {
-    const profileService = jest.requireMock('../../services/profileService') as {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
       deleteAccount: jest.Mock;
     };
     const { deleteAccount } = profileService;
