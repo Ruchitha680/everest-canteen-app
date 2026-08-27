@@ -22,6 +22,10 @@ import {
   restoreOrder,
 } from '../../services/kitchenQueueStorage';
 import { createSegmentOverrides, createStyles } from './KitchenScreen.styles';
+import {
+  resolveContactsViaApi,
+  type UserContact,
+} from '../../../tickets/services/userNameResolver';
 
 const CONVERGED_CODES = new Set(['CONFLICT', 'NOT_FOUND']);
 
@@ -102,6 +106,31 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
   const { orders: queue, refresh } = useKitchenQueue(() =>
     session.getIdToken(),
   );
+
+  const [contacts, setContacts] = useState<Map<string, UserContact>>(
+    () => new Map(),
+  );
+
+  useEffect(() => {
+    const uids = [...new Set(queue.map((order) => order.uid).filter(Boolean))];
+    if (uids.length === 0 || !session.uid) {
+      setContacts(new Map());
+      return;
+    }
+    let cancelled = false;
+    session
+      .getIdToken()
+      .then((token) => (token ? resolveContactsViaApi(uids, token) : null))
+      .then((resolved) => {
+        if (!cancelled && resolved) {
+          setContacts(resolved);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [queue, session]);
 
   async function handleMarkDone(order: OrderSummary): Promise<void> {
     if (!session.uid || inFlightRef.current.has(order.orderId)) {
@@ -216,6 +245,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
                 <OrderCard
                   key={order.orderId}
                   order={order}
+                  contact={contacts.get(order.uid)}
                   testIDs={{
                     root: `kitchen-order-${order.orderId}`,
                     status: `kitchen-status-${order.orderId}`,
@@ -245,6 +275,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
                 <OrderCard
                   key={order.orderId}
                   order={order}
+                  contact={contacts.get(order.uid)}
                   onMarkDone={() => void handleMarkDone(order)}
                   testIDs={{
                     root: `kitchen-order-${order.orderId}`,
