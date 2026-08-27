@@ -4,10 +4,7 @@ import type { UserDocument } from '../types/user';
 const USERS_COLLECTION = 'users';
 const MAX_FCM_TOKENS = 5;
 
-export async function registerToken(
-  uid: string,
-  token: string,
-): Promise<void> {
+export async function registerToken(uid: string, token: string): Promise<void> {
   const db = getCanteenFirestore();
   const userRef = db.collection(USERS_COLLECTION).doc(uid);
   const userDoc = await userRef.get();
@@ -31,10 +28,7 @@ export async function registerToken(
   await userRef.update({ fcmTokens: updatedTokens });
 }
 
-export async function removeToken(
-  uid: string,
-  token: string,
-): Promise<void> {
+export async function removeToken(uid: string, token: string): Promise<void> {
   const db = getCanteenFirestore();
   const userRef = db.collection(USERS_COLLECTION).doc(uid);
   const userDoc = await userRef.get();
@@ -62,9 +56,7 @@ export async function getTokensByUid(uid: string): Promise<string[]> {
   return userData.fcmTokens ?? [];
 }
 
-export async function removeTokenFromAllUsers(
-  token: string,
-): Promise<void> {
+export async function removeTokenFromAllUsers(token: string): Promise<void> {
   const db = getCanteenFirestore();
   const usersSnapshot = await db
     .collection(USERS_COLLECTION)

@@ -1,10 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
 import type { AuthenticatedRequest } from '../types/http';
-import {
-  registerToken,
-  removeToken,
-} from '../services/fcmTokenService';
+import { registerToken, removeToken } from '../services/fcmTokenService';
 import { failure, ok } from '../utils/responses';
 
 export async function registerFCMTokenHandler(
