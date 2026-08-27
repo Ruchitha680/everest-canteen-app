@@ -157,9 +157,14 @@ export const createStyles = (
     removeButton: {
       alignItems: 'center',
       justifyContent: 'center',
-      width: 32,
-      height: 32,
+      width: 24,
+      height: 24,
       borderRadius: radius.control,
+    },
+    stepperRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
     },
     price: {
       fontFamily: fonts.bold,
@@ -229,6 +234,18 @@ export const createStyles = (
       fontSize: typography.size.sm,
       color: colors.delete,
       marginTop: spacing.sm,
+    },
+    processingOverlayFull: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.lg,
+    },
+    processingText: {
+      fontFamily: fonts.medium,
+      fontSize: typography.size.md,
+      color: colors.muted,
+      textAlign: 'center',
     },
   });
 
