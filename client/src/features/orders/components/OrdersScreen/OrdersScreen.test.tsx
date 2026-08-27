@@ -670,9 +670,7 @@ describe('OrdersScreen', () => {
 
     // Cart content + Place Order button must NOT be visible during the
     // transition — the exact flash this regression guards against.
-    expect(() =>
-      tree.root.findByProps({ children: 'Aloo Paratha' }),
-    ).toThrow();
+    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
     expect(() =>
       tree.root.findByProps({ testID: 'place-order-button' }),
     ).toThrow();
