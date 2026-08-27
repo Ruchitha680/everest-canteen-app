@@ -1,9 +1,11 @@
+import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SquarePen } from 'lucide-react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 import type { MenuItem } from '../../types';
 import { createStyles } from './MenuItemCard.styles';
 import { FoodImage } from '../FoodImage/FoodImage';
@@ -31,7 +33,11 @@ export function MenuItemCard({
   onDelete,
 }: MenuItemCardProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const responsive = useResponsive();
+  const styles = useMemo(
+    () => createStyles(theme, { scale: responsive.scale }),
+    [theme, responsive.scale],
+  );
   const isChef = role === 'chef';
   const unavailable = !item.isAvailable;
 

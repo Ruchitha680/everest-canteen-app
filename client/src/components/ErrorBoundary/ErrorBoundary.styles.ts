@@ -12,7 +12,7 @@ export const createStyles = ({ colors, fonts, radius, spacing }: Theme) =>
       backgroundColor: colors.surface,
     },
     title: {
-      fontFamily: fonts.slab,
+      fontFamily: fonts.bold,
       fontSize: 24,
       color: colors.heading,
       marginBottom: spacing.md,
@@ -25,7 +25,7 @@ export const createStyles = ({ colors, fonts, radius, spacing }: Theme) =>
       flexGrow: 1,
     },
     message: {
-      fontFamily: fonts.nunitoRegular,
+      fontFamily: fonts.regular,
       fontSize: 16,
       color: colors.error,
       textAlign: 'center',
@@ -38,7 +38,7 @@ export const createStyles = ({ colors, fonts, radius, spacing }: Theme) =>
       backgroundColor: colors.accent,
     },
     buttonLabel: {
-      fontFamily: fonts.nunitoSemibold,
+      fontFamily: fonts.semibold,
       fontSize: 16,
       color: colors.textOnAccent,
     },

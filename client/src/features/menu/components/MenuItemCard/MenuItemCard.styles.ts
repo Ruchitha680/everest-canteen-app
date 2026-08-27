@@ -1,16 +1,14 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  shadow,
-  fonts,
-  dimensions,
-}: Theme) =>
-  StyleSheet.create({
+export const createStyles = (
+  { colors, radius, spacing, typography, shadow, fonts, dimensions }: Theme,
+  sizes: { scale: (base: number) => number } = {
+    scale: (base: number) => Math.round(base),
+  },
+) => {
+  const s = sizes.scale;
+  return StyleSheet.create({
     card: {
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
@@ -28,7 +26,7 @@ export const createStyles = ({
     // Flush against the card's top, left and bottom edges; the card's
     // overflow clipping supplies the matching corner radii.
     thumb: {
-      width: 116,
+      width: s(116),
     },
     content: {
       gap: spacing.xs,
@@ -46,14 +44,14 @@ export const createStyles = ({
     },
     name: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.md,
+      fontSize: s(typography.size.md),
       color: colors.heading,
     },
     description: {
       fontFamily: typography.family.regular,
-      fontSize: typography.size.sm,
+      fontSize: s(typography.size.sm),
       color: colors.textSecondary,
-      lineHeight: typography.size.sm + 4,
+      lineHeight: s(typography.size.sm + 4),
     },
     priceRow: {
       flexDirection: 'row',
@@ -62,12 +60,12 @@ export const createStyles = ({
     },
     price: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.md,
+      fontSize: s(typography.size.md),
       color: colors.price,
     },
     minNote: {
       fontFamily: typography.family.regular,
-      fontSize: typography.size.xs,
+      fontSize: s(typography.size.xs),
       color: colors.muted,
     },
     badgeRow: {
@@ -87,7 +85,7 @@ export const createStyles = ({
     },
     unavailableText: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.xs,
+      fontSize: s(typography.size.xs),
       color: colors.textSecondary,
     },
     footer: {
@@ -127,7 +125,7 @@ export const createStyles = ({
       borderColor: colors.deleteBorder,
     },
     actionIcon: {
-      fontSize: typography.size.sm,
+      fontSize: s(typography.size.sm),
       color: colors.textSecondary,
     },
     deleteIcon: {
@@ -135,7 +133,7 @@ export const createStyles = ({
     },
     actionLabel: {
       fontFamily: typography.family.medium,
-      fontSize: typography.size.xs,
+      fontSize: s(typography.size.xs),
       color: colors.textSecondary,
     },
     restoreLabel: {
@@ -145,3 +143,4 @@ export const createStyles = ({
       color: colors.delete,
     },
   });
+};

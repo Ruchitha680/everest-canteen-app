@@ -9,8 +9,12 @@ import type { Theme } from '../../../../theme/theme';
 export const createStyles = (
   { colors, dimensions, radius, spacing, typography, fonts }: Theme,
   isCompact = false,
-) =>
-  StyleSheet.create({
+  sizes: { scale: (base: number) => number } = {
+    scale: (base: number) => Math.round(base),
+  },
+) => {
+  const s = sizes.scale;
+  return StyleSheet.create({
     screen: {
       flex: 1,
       backgroundColor: colors.pageBg,
@@ -34,7 +38,7 @@ export const createStyles = (
     },
     bigCard: {
       backgroundColor: colors.card,
-      borderRadius: 30,
+      borderRadius: s(30),
       borderWidth: 1,
       borderColor: colors.cardBorderWarm,
       overflow: 'hidden',
@@ -76,9 +80,9 @@ export const createStyles = (
       borderBottomColor: colors.cardBorderWarm,
     },
     imageBox: {
-      width: 70,
-      height: 70,
-      borderRadius: 17,
+      width: s(70),
+      height: s(70),
+      borderRadius: s(17),
       overflow: 'hidden',
       backgroundColor: colors.actionBg,
     },
@@ -204,11 +208,11 @@ export const createStyles = (
     },
     placeOrderButton: {
       alignSelf: 'stretch',
-      minHeight: 69,
+      minHeight: s(69),
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: spacing.xl,
-      borderRadius: 23,
+      borderRadius: s(23),
       backgroundColor: colors.orangeDeep,
       ...(Platform.OS === 'web'
         ? ({ transition: 'background-color 150ms ease' } as ViewStyle)
@@ -230,7 +234,7 @@ export const createStyles = (
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.sm,
       textAlign: 'center',
-      fontFamily: fonts.nunitoSemibold,
+      fontFamily: fonts.semibold,
       fontSize: typography.size.sm,
       color: colors.delete,
       marginTop: spacing.sm,
@@ -248,6 +252,7 @@ export const createStyles = (
       textAlign: 'center',
     },
   });
+};
 
 export interface SegmentStyleOverrides {
   track?: ViewStyle;

@@ -33,8 +33,8 @@ export function ForgotPasswordScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(
-    () => createStyles(theme, insets.top),
-    [theme, insets.top],
+    () => createStyles(theme, insets.top, insets.bottom),
+    [theme, insets.top, insets.bottom],
   );
   const { email, onEmailChange, fieldErrorKey, state, submit } =
     useForgotPassword();

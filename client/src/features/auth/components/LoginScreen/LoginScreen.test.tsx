@@ -650,14 +650,14 @@ describe('LoginScreen intro typography', () => {
     return currentTree!.root;
   }
 
-  it('styles the heading as a bold left-aligned serif at 34px #4A4A4A', async () => {
+  it('styles the heading as a bold left-aligned Poppins at 34px #4A4A4A', async () => {
     currentTree = await renderLoginScreen('light');
 
     const style = StyleSheet.flatten(
       findText(strings.auth.welcomeTitle).props.style,
     );
 
-    expect(style.fontFamily).toBe('Georgia');
+    expect(style.fontFamily).toBe('Poppins_700Bold');
     expect(style.fontWeight).toBe('700');
     expect(style.fontSize).toBe(34);
     expect(style.lineHeight).toBe(41);

@@ -39,7 +39,7 @@ export const createStyles = (
       fontSize: 28,
     },
     sectionTitle: {
-      fontFamily: fonts.slab,
+      fontFamily: fonts.bold,
       fontSize: compact ? typography.size.xl : 36,
       lineHeight: compact ? 34 : 40,
       color: colors.heading,
@@ -50,7 +50,7 @@ export const createStyles = (
     },
     actionError: {
       marginTop: spacing.lg,
-      fontFamily: fonts.nunitoMedium,
+      fontFamily: fonts.medium,
       fontSize: typography.size.sm,
       color: colors.error,
     },
@@ -89,7 +89,7 @@ export const createStyles = (
       backgroundColor: colors.lightGreen,
     },
     toastText: {
-      fontFamily: fonts.nunitoSemibold,
+      fontFamily: fonts.semibold,
       fontSize: typography.size.sm,
       color: colors.green,
     },

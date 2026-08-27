@@ -43,6 +43,7 @@ import { setCart } from '../../../cart/services/cartApi';
 import { openCheckout } from '../../../payments/services/razorpayCheckout';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 import type { CheckoutResult, CheckoutSession } from '../../../payments/types';
+import { useResponsive } from '../../../../utils/responsive';
 import {
   createSegmentOverrides,
   createStepperOverrides,
@@ -56,7 +57,8 @@ const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
 export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
   const theme = useTheme();
-  const styles = createStyles(theme, isCompact);
+  const responsive = useResponsive();
+  const styles = createStyles(theme, isCompact, { scale: responsive.scale });
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
   const stepperStyles = useMemo(() => createStepperOverrides(theme), [theme]);
   const router = useRouter();

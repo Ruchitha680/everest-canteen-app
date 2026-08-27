@@ -1,14 +1,16 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
+import { dimensions } from '../../../../theme/dimensions';
 
-const DESKTOP_BREAKPOINT = 768;
 const CONTENT_MAX_WIDTH = 640;
 
 export const createStyles = (
   { colors, fonts, spacing, typography, radius, palette, shadow }: Theme,
   windowWidth: number,
+  topInset: number = 0,
+  bottomInset: number = 0,
 ) => {
-  const isDesktop = windowWidth >= DESKTOP_BREAKPOINT;
+  const isDesktop = windowWidth >= dimensions.desktopBreakpoint;
 
   return StyleSheet.create({
     container: {
@@ -17,7 +19,7 @@ export const createStyles = (
     },
     header: {
       backgroundColor: colors.background,
-      paddingTop: 64,
+      paddingTop: 64 + topInset,
       paddingBottom: isDesktop ? 40 : 32,
       paddingHorizontal: spacing.xl,
       alignItems: 'center',
@@ -43,7 +45,7 @@ export const createStyles = (
       alignSelf: 'center',
       paddingHorizontal: spacing.xl,
       paddingTop: spacing.lg,
-      paddingBottom: spacing.xxl * 2,
+      paddingBottom: spacing.xxl * 2 + bottomInset,
     },
     backRow: {
       flexDirection: 'row',
@@ -87,7 +89,7 @@ export const createStyles = (
     helpButton: {
       position: 'absolute',
       right: spacing.xl,
-      bottom: spacing.xl,
+      bottom: spacing.xl + bottomInset,
       width: 56,
       height: 56,
       borderRadius: 28,

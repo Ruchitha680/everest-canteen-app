@@ -25,7 +25,7 @@ export const createStyles = (
       flex: 1,
     },
     heading: {
-      fontFamily: fonts.display,
+      fontFamily: fonts.bold,
       fontSize: typography.size.xl,
       color: colors.heading,
       marginBottom: spacing.lg,

@@ -4,6 +4,7 @@ import { SquarePen } from 'lucide-react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 import type { Role } from '../../../auth/types';
 import type { Ticket } from '../../types';
 import { createStyles } from './TicketCard.styles';
@@ -26,7 +27,8 @@ export function TicketCard({
   sessionUid,
 }: TicketCardProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const responsive = useResponsive();
+  const styles = createStyles(theme, { scale: responsive.scale });
   const isOpen = ticket.status === 'Open';
   const canResolve = role === 'chef' && isOpen && onResolve !== undefined;
   const canEdit = isOpen && onEdit !== undefined;
@@ -91,12 +93,7 @@ export function TicketCard({
           <View style={styles.metaLine}>
             <Feather name="map-pin" size={16} color={theme.colors.muted} />
             <Text style={styles.location}>{ticket.location}</Text>
-            <Feather
-              name="clock"
-              size={15}
-              color={theme.colors.muted}
-              style={styles.clockIcon}
-            />
+            <Feather name="clock" size={15} color={theme.colors.muted} />
             <Text style={styles.time}>{ticket.time}</Text>
           </View>
           {isOwnTicket ? (
