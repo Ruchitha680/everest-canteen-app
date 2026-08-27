@@ -60,7 +60,11 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
     void fetchTickets(isChef)
       .then(async (remote) => {
         if (active && remote) {
-          setTickets(await resolveUnknownNames(remote));
+          try {
+            setTickets(await resolveUnknownNames(remote));
+          } catch {
+            // Keep the previous ticket list when name resolution fails.
+          }
         }
       })
       .catch(() => undefined);
@@ -68,7 +72,11 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
       { isChef, sessionUid: uid },
       async (next) => {
         if (active) {
-          setTickets(await resolveUnknownNames(next));
+          try {
+            setTickets(await resolveUnknownNames(next));
+          } catch {
+            // Keep the previous ticket list when name resolution fails.
+          }
         }
       },
     );
