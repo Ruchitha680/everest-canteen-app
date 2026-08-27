@@ -1,6 +1,7 @@
 import {
   createTicket,
   deleteResolvedTicketAtomically,
+  getUserContact,
   getUserDisplayName,
   listTicketsByUid,
   resolveOpenTicketAtomically,
@@ -106,6 +107,24 @@ describe('ticketModel', () => {
       }),
     } as never);
     expect(await getUserDisplayName('user-3')).toBe('ravi');
+  });
+
+  it('getUserContact returns name and phone in a single read', async () => {
+    mockDoc.mockReturnValue({
+      get: jest.fn().mockResolvedValue({
+        get: (field: string) =>
+          field === 'fullName'
+            ? '  UMA MAHESWARI GUDE '
+            : field === 'phoneNumber'
+              ? ' +91 8123674699 '
+              : '',
+      }),
+    } as never);
+
+    expect(await getUserContact('user-4')).toEqual({
+      name: 'UMA MAHESWARI GUDE',
+      phone: '+918123674699',
+    });
   });
 
   describe('transactional guards', () => {
