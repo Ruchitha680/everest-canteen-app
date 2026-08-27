@@ -1,45 +1,31 @@
 import { Platform } from 'react-native';
 
-interface NotificationModule {
-  setNotificationHandler: (handler: {
-    handleNotification: () => Promise<{
-      shouldShowAlert: boolean;
-      shouldPlaySound: boolean;
-      shouldSetBadge: boolean;
-    }>;
-  }) => void;
-  addNotificationReceivedListener: (
-    callback: (notification: unknown) => void,
-  ) => { remove: () => void };
-  addNotificationResponseReceivedListener: (
-    callback: (response: unknown) => void,
-  ) => { remove: () => void };
-}
+import {
+  onNativeForegroundMessage,
+  onNativeNotificationOpenedApp,
+  setNativeBackgroundMessageHandler,
+} from './nativeMessaging';
 
-function getNotifications(): NotificationModule | null {
-  if (Platform.OS === 'web') {
-    return null;
-  }
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-notifications') as NotificationModule;
-  } catch {
-    return null;
-  }
-}
+/**
+ * Web keeps using the Firebase JS SDK (firebase/messaging); Android uses the
+ * native FCM SDK (@react-native-firebase/messaging).
+ */
 
 export function configureNotificationHandler(): void {
-  const Notifications = getNotifications();
-  if (!Notifications) {
-    return;
-  }
+  // Android: onMessage/notification-click are wired up in
+  // addNotificationListeners() below. Nothing to configure eagerly on Web —
+  // the service worker / onMessage listener handles both foreground and
+  // background delivery there. Intentionally a no-op on iOS (unsupported).
+}
 
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowAlert: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+// The background handler must be registered OUTSIDE any component lifecycle so
+// it is in place before the JS runtime hands control over a cold-start push.
+if (Platform.OS === 'android') {
+  setNativeBackgroundMessageHandler(async (message) => {
+    console.log(
+      '[Notification] Background message received:',
+      message?.notificationId ?? '',
+    );
   });
 }
 
@@ -50,27 +36,19 @@ export function addNotificationListeners(
   if (Platform.OS === 'web') {
     return addWebNotificationListeners(onReceived);
   }
-
-  const Notifications = getNotifications();
-  if (!Notifications) {
-    return () => {};
-  }
-
-  const receivedSubscription = Notifications.addNotificationReceivedListener(
-    (notification) => {
-      onReceived(notification);
-    },
-  );
-
-  const responseSubscription =
-    Notifications.addNotificationResponseReceivedListener((response) => {
-      onTapped(response);
+  if (Platform.OS === 'android') {
+    const removeReceived = onNativeForegroundMessage((message) => {
+      onReceived(message);
     });
-
-  return () => {
-    receivedSubscription.remove();
-    responseSubscription.remove();
-  };
+    const removeOpened = onNativeNotificationOpenedApp((message) => {
+      onTapped(message);
+    });
+    return () => {
+      removeReceived();
+      removeOpened();
+    };
+  }
+  return () => {};
 }
 
 function addWebNotificationListeners(

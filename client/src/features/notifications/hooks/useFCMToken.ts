@@ -3,21 +3,10 @@ import { Platform } from 'react-native';
 
 import { useSession } from '../../auth/context/SessionContext';
 import { registerFCMToken } from '../services/fcmTokenService';
-
-interface ExpoNotifications {
-  getPermissionsAsync: () => Promise<{ status: string; granted: boolean }>;
-  requestPermissionsAsync: () => Promise<{ status: string; granted: boolean }>;
-  getDevicePushTokenAsync: () => Promise<{ data: string }>;
-}
-
-function getNotifications(): ExpoNotifications | null {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-notifications') as ExpoNotifications;
-  } catch {
-    return null;
-  }
-}
+import {
+  getNativeDeviceToken,
+  onNativeTokenRefresh,
+} from '../services/nativeMessaging';
 
 async function getWebFCMToken(): Promise<string | null> {
   try {
@@ -112,9 +101,34 @@ async function requestWebPermission(): Promise<boolean> {
   return result === 'granted';
 }
 
+async function registerCurrentToken(
+  onToken: (token: string) => Promise<void>,
+  isCancelled: () => boolean,
+): Promise<void> {
+  let fcmToken: string | null = null;
+
+  if (Platform.OS === 'web') {
+    const granted = await requestWebPermission();
+    if (!granted) {
+      return;
+    }
+    fcmToken = await getWebFCMToken();
+  } else {
+    // Android uses the native FCM SDK (@react-native-firebase/messaging);
+    // it returns null when the native module is unavailable (e.g. Expo Go).
+    fcmToken = await getNativeDeviceToken();
+  }
+
+  if (!fcmToken || isCancelled()) {
+    return;
+  }
+  await onToken(fcmToken);
+}
+
 export function useFCMToken(): void {
   const { getIdToken, isAuthenticated } = useSession();
   const tokenRef = useRef<string | null>(null);
+  const idTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -124,65 +138,41 @@ export function useFCMToken(): void {
     console.log('[FCM] Authenticated, registering token...');
     let cancelled = false;
 
-    async function registerToken(): Promise<void> {
-      try {
-        console.log('[FCM] registerToken called, platform:', Platform.OS);
-        const idToken = await getIdToken();
-        if (!idToken) {
-          return;
-        }
-
-        let fcmToken: string | null = null;
-
-        if (Platform.OS === 'web') {
-          const granted = await requestWebPermission();
-          if (!granted) {
-            return;
-          }
-          fcmToken = await getWebFCMToken();
-        } else {
-          const Notifications = getNotifications();
-          if (!Notifications) {
-            return;
-          }
-
-          const { status: existingStatus } =
-            await Notifications.getPermissionsAsync();
-          let finalStatus = existingStatus;
-
-          if (existingStatus !== 'granted') {
-            const { status } = await Notifications.requestPermissionsAsync();
-            finalStatus = status;
-          }
-
-          if (finalStatus !== 'granted') {
-            return;
-          }
-
-          const tokenData = await Notifications.getDevicePushTokenAsync();
-          fcmToken = tokenData.data;
-        }
-
-        if (!fcmToken || cancelled) {
-          return;
-        }
-
-        if (tokenRef.current === fcmToken) {
-          return;
-        }
-
-        await registerFCMToken(fcmToken, idToken);
-        tokenRef.current = fcmToken;
-        console.log('[FCM] Token registered successfully');
-      } catch (err) {
-        console.error('[FCM] Registration error:', err);
+    async function onToken(token: string): Promise<void> {
+      if (tokenRef.current === token || cancelled) {
+        return;
       }
+      const idToken = idTokenRef.current ?? (await getIdToken());
+      if (!idToken) {
+        return;
+      }
+      idTokenRef.current = idToken;
+      await registerFCMToken(token, idToken);
+      tokenRef.current = token;
+      console.log('[FCM] Token registered successfully');
     }
 
-    registerToken();
+    // Register the current (initial) token for this platform.
+    registerCurrentToken(
+      (token) => onToken(token),
+      () => cancelled,
+    ).catch((err) => {
+      console.error('[FCM] Registration error:', err);
+    });
+
+    // On Android, FCM rotates tokens periodically; re-register fresh ones.
+    const unsubscribeTokenRefresh =
+      Platform.OS === 'web'
+        ? () => {}
+        : onNativeTokenRefresh((token) => {
+            onToken(token).catch((err) => {
+              console.error('[FCM] Token refresh registration error:', err);
+            });
+          });
 
     return () => {
       cancelled = true;
+      unsubscribeTokenRefresh();
     };
   }, [getIdToken, isAuthenticated]);
 }
