@@ -19,6 +19,7 @@ import {
 } from '@expo-google-fonts/nunito';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { Stack } from 'expo-router';
+import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -51,7 +52,13 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
-      return;
+      const sub = Linking.addEventListener('url', (e) => {
+        console.warn('[DEEPLINK-DEBUG] RN url event:', e?.url);
+      });
+      Linking.getInitialURL().then((u) =>
+        console.warn('[DEEPLINK-DEBUG] initialURL:', u),
+      );
+      return () => sub.remove();
     }
     const style = document.createElement('style');
     style.textContent = buildAutofillResetCss(

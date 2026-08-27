@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PasswordInputField } from '../../../../components/PasswordInputField/PasswordInputField';
 import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButton';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
@@ -15,6 +16,7 @@ import { getAuthenticatedEmail } from '../../../../services/firebase/firebase';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { CompleteAccount, VerifiedEmailSource } from '../../types';
 import { EmailAddressField } from '../../components/EmailAddressField/EmailAddressField';
+import { useDeepLinkVerification } from '../../hooks/useDeepLinkVerification';
 import { useRegistrationForm } from '../../hooks/useRegistrationForm';
 import {
   clearPendingRegistrationEmail,
@@ -36,6 +38,13 @@ export function CompleteProfileScreen({
   const { width } = useWindowDimensions();
   const styles = useMemo(() => createStyles(theme, width), [theme, width]);
   const router = useRouter();
+  const { mode, oobCode } = useLocalSearchParams<{
+    mode?: string;
+    oobCode?: string;
+  }>();
+
+  const deepLink = useDeepLinkVerification({ mode, oobCode });
+  const hasDeepLinkParams = !!(mode && oobCode);
 
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   const [authenticatedEmail, setAuthenticatedEmail] = useState<string | null>(
@@ -44,6 +53,9 @@ export function CompleteProfileScreen({
   const [handoffMissing, setHandoffMissing] = useState(false);
 
   useEffect(() => {
+    if (hasDeepLinkParams) {
+      return;
+    }
     let active = true;
     verifiedEmailSource.getVerifiedEmail().then((email) => {
       if (active) {
@@ -58,10 +70,20 @@ export function CompleteProfileScreen({
     return () => {
       active = false;
     };
-  }, [verifiedEmailSource]);
+  }, [hasDeepLinkParams, verifiedEmailSource]);
+
+  const effectiveVerifiedEmail = hasDeepLinkParams
+    ? deepLink.verifiedEmail
+    : verifiedEmail;
+
+  useEffect(() => {
+    if (hasDeepLinkParams && deepLink.verifiedEmail) {
+      setAuthenticatedEmail(getAuthenticatedEmail());
+    }
+  }, [hasDeepLinkParams, deepLink.verifiedEmail]);
 
   const form = useRegistrationForm({
-    verifiedEmail,
+    verifiedEmail: effectiveVerifiedEmail,
     authenticatedEmail,
     ...(complete ? { complete } : {}),
     onComplete: () => {
@@ -72,13 +94,50 @@ export function CompleteProfileScreen({
   });
 
   const handleSubmit = useCallback(() => {
-    if (!verifiedEmail) {
+    if (!effectiveVerifiedEmail) {
       setHandoffMissing(true);
       router.replace('/screen/verify');
       return;
     }
     void form.submit();
-  }, [form, router, verifiedEmail]);
+  }, [form, router, effectiveVerifiedEmail]);
+
+  if (hasDeepLinkParams && deepLink.isProcessing) {
+    return (
+      <View
+        style={[
+          styles.container,
+          { alignItems: 'center', justifyContent: 'center' },
+        ]}
+      >
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={[styles.subtitle, { marginTop: 16, textAlign: 'center' }]}>
+          {strings.auth.registration.completingSignIn}
+        </Text>
+      </View>
+    );
+  }
+
+  if (hasDeepLinkParams && deepLink.error) {
+    return (
+      <View
+        style={[
+          styles.container,
+          { alignItems: 'center', justifyContent: 'center', padding: 24 },
+        ]}
+      >
+        <Text
+          style={[styles.subtitle, { textAlign: 'center', marginBottom: 16 }]}
+        >
+          {deepLink.error}
+        </Text>
+        <PrimaryButton
+          title={strings.auth.signIn}
+          onPress={() => router.replace('/sign-in')}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -115,7 +174,7 @@ export function CompleteProfileScreen({
         />
         <EmailAddressField
           label={strings.auth.registration.emailLabel}
-          value={verifiedEmail ?? ''}
+          value={effectiveVerifiedEmail ?? ''}
           error={form.errors.email}
         />
         <TextInputField

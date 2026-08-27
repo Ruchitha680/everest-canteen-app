@@ -20,7 +20,33 @@
         "foregroundImage": "./assets/images/icon-foreground.png",
         "backgroundColor": "#000000"
       },
-      "statusBarStyle": "light"
+      "statusBarStyle": "light",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "everest-canteen-71e5a.web.app",
+              "pathPrefix": "/auth-action-redirect"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "everest-canteen-71e5a.web.app",
+              "pathPrefix": "/__/auth/action"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "plugins": [
       [
