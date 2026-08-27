@@ -55,7 +55,9 @@ export default function RootLayout() {
       const sub = Linking.addEventListener('url', (e) => {
         console.warn('[DEEPLINK-DEBUG] RN url event:', e?.url);
       });
-      Linking.getInitialURL().then((u) => console.warn('[DEEPLINK-DEBUG] initialURL:', u));
+      Linking.getInitialURL().then((u) =>
+        console.warn('[DEEPLINK-DEBUG] initialURL:', u),
+      );
       return () => sub.remove();
     }
     const style = document.createElement('style');

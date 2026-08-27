@@ -111,12 +111,7 @@ export function CompleteProfileScreen({
         ]}
       >
         <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text
-          style={[
-            styles.subtitle,
-            { marginTop: 16, textAlign: 'center' },
-          ]}
-        >
+        <Text style={[styles.subtitle, { marginTop: 16, textAlign: 'center' }]}>
           {strings.auth.registration.completingSignIn}
         </Text>
       </View>
@@ -132,10 +127,7 @@ export function CompleteProfileScreen({
         ]}
       >
         <Text
-          style={[
-            styles.subtitle,
-            { textAlign: 'center', marginBottom: 16 },
-          ]}
+          style={[styles.subtitle, { textAlign: 'center', marginBottom: 16 }]}
         >
           {deepLink.error}
         </Text>
