@@ -1,6 +1,7 @@
 import { getAuth } from 'firebase-admin/auth';
 import { getCanteenFirestore } from '../config/firebase';
 import type { TicketDocument, TicketStatus } from '../types/ticket';
+import { normalizeIndianPhone } from '../utils/phone';
 
 const TICKETS_COLLECTION = 'tickets';
 
@@ -121,35 +122,60 @@ export async function listTicketIdsByStatus(
   return snapshot.docs.map((entry) => entry.data().ticketId as string);
 }
 
+export interface UserContactInfo {
+  name?: string;
+  phone?: string;
+}
+
 /** Display name for the "Raised by" field; falls back when profile missing. */
 export async function getUserDisplayName(uid: string): Promise<string> {
+  const contact = await getUserContact(uid);
+  return contact.name ?? 'Unknown member';
+}
+
+/**
+ * Resolves a user's display name and phone number from their profile in a
+ * single Firestore read, so order cards and tickets can show contact details
+ * without issuing a separate lookup per field.
+ */
+export async function getUserContact(uid: string): Promise<UserContactInfo> {
   const snapshot = await getCanteenFirestore().doc(`users/${uid}`).get();
-  const fullName = snapshot.get('fullName');
-  if (typeof fullName === 'string' && fullName.trim().length > 0) {
-    return fullName.trim();
-  }
+  const fullName: unknown = snapshot.get('fullName');
+  const phone: unknown = snapshot.get('phoneNumber');
   const email: unknown = snapshot.get('email');
-  if (typeof email === 'string' && email.trim().length > 0) {
-    return email.trim().split('@')[0] ?? 'Unknown member';
+
+  let name: string | undefined;
+  if (typeof fullName === 'string' && fullName.trim().length > 0) {
+    name = fullName.trim();
+  } else if (typeof email === 'string' && email.trim().length > 0) {
+    name = email.trim().split('@')[0];
   }
-  try {
-    const authUser = await getAuth().getUser(uid);
-    if (
-      typeof authUser.displayName === 'string' &&
-      authUser.displayName.trim().length > 0
-    ) {
-      return authUser.displayName.trim();
+
+  if (!name) {
+    try {
+      const authUser = await getAuth().getUser(uid);
+      if (
+        typeof authUser.displayName === 'string' &&
+        authUser.displayName.trim().length > 0
+      ) {
+        name = authUser.displayName.trim();
+      } else if (
+        typeof authUser.email === 'string' &&
+        authUser.email.trim().length > 0
+      ) {
+        name = authUser.email.trim().split('@')[0];
+      }
+    } catch {
+      // Auth lookup failed — name stays undefined (falls back to Unknown).
     }
-    if (
-      typeof authUser.email === 'string' &&
-      authUser.email.trim().length > 0
-    ) {
-      return authUser.email.trim().split('@')[0] ?? 'Unknown member';
-    }
-  } catch {
-    // Auth lookup failed — fall through to default.
   }
-  return 'Unknown member';
+
+  return {
+    ...(name ? { name } : {}),
+    ...(typeof phone === 'string' && phone.trim().length > 0
+      ? { phone: normalizeIndianPhone(phone.trim()) ?? phone.trim() }
+      : {}),
+  };
 }
 
 /** Backfill raisedByName on a ticket so onSnapshot readers see the real name. */
