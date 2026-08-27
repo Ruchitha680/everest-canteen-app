@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import {
   createUserWithEmailAndPassword,
   sendSignInLinkToEmail,
@@ -26,7 +27,8 @@ function actionCodeSettings() {
   const base = (
     isWebPlatform()
       ? webContinueUrl()
-      : process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ?? nativeContinueUrl()
+      : (process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ??
+        nativeContinueUrl())
   ).trim();
   return {
     url: `${base}${base.includes('?') ? '&' : '?'}src=verify-return`,
@@ -34,10 +36,13 @@ function actionCodeSettings() {
   };
 }
 
-// Probed off `window` rather than Platform.OS because the Expo compiler
-// resolves the latter statically per bundle.
+// Reads react-native Platform.OS rather than probing `window`, because the
+// standalone Android app still defines a truthy `window` global — probing it
+// misclassifies native as web and points the email-link continue URL at the
+// localhost web origin, which Android cannot resolve (it has no App Links
+// entry) so the link opens in the browser instead of the app.
 function isWebPlatform(): boolean {
-  return typeof window !== 'undefined';
+  return Platform.OS === 'web';
 }
 
 // Web lands directly on the Complete Profile screen. It must return to

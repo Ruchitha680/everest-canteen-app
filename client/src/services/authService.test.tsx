@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 jest.mock('firebase/auth', () => ({
   createUserWithEmailAndPassword: jest.fn(),
   sendSignInLinkToEmail: jest.fn(),
@@ -27,7 +29,12 @@ describe('sendRegistrationLink', () => {
     mockSendSignInLinkToEmail.mockReset();
   });
 
-  it('returns to the active web origin when a window is present', async () => {
+  afterEach(() => {
+    delete (Platform as { OS: string }).OS;
+  });
+
+  it('returns to the active web origin on web', async () => {
+    (Platform as { OS: string }).OS = 'web';
     mockSendSignInLinkToEmail.mockResolvedValue(undefined as never);
 
     await expect(
@@ -40,31 +47,18 @@ describe('sendRegistrationLink', () => {
     );
   });
 
-  it('falls back to the bundler port when no window exists', async () => {
-    const originalWindow = globalThis.window;
-    Object.defineProperty(globalThis, 'window', {
-      value: undefined,
-      configurable: true,
-      writable: true,
-    });
-    try {
-      mockSendSignInLinkToEmail.mockResolvedValue(undefined as never);
+  it('falls back to the custom scheme on Android', async () => {
+    (Platform as { OS: string }).OS = 'android';
+    mockSendSignInLinkToEmail.mockResolvedValue(undefined as never);
 
-      await expect(
-        sendRegistrationLink('alice@everest.engineering'),
-      ).resolves.toStrictEqual({ kind: 'sent' });
+    await expect(
+      sendRegistrationLink('alice@everest.engineering'),
+    ).resolves.toStrictEqual({ kind: 'sent' });
 
-      const [, , settings] = mockSendSignInLinkToEmail.mock.calls[0]!;
-      expect((settings as { url: string }).url).toBe(
-        'everestcanteen://complete-profile?src=verify-return',
-      );
-    } finally {
-      Object.defineProperty(globalThis, 'window', {
-        value: originalWindow,
-        configurable: true,
-        writable: true,
-      });
-    }
+    const [, , settings] = mockSendSignInLinkToEmail.mock.calls[0]!;
+    expect((settings as { url: string }).url).toBe(
+      'everestcanteen://complete-profile?src=verify-return',
+    );
   });
 });
 
