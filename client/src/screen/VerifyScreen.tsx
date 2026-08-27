@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import strings from '../constants/strings.json';
 import { AppTextInput } from '../components/AppTextInput/AppTextInput';
@@ -148,14 +149,22 @@ export function VerifyScreen() {
                 />
               </View>
               <View style={styles.hints}>
-                <Text style={styles.hint}>
-                  We&apos;ll send a verification link to your email spam, then
-                  you can complete your profile.
-                </Text>
                 {linkSent ? (
-                  <Text style={styles.hint}>
-                    If you haven&apos;t got the link, please recheck the email.
-                  </Text>
+                  <View style={styles.linkSentWrap} testID="verify-link-sent">
+                    <View style={styles.linkSentBanner}>
+                      <View style={styles.linkSentIcon}>
+                        <Feather name="check" size={14} color="#fff" />
+                      </View>
+                      <Text style={styles.linkSentText}>
+                        Verification link sent. Please check in the spam to
+                        complete your profile.
+                      </Text>
+                    </View>
+                    <Text style={styles.hint}>
+                      If you haven&apos;t got the link, please recheck the
+                      email.
+                    </Text>
+                  </View>
                 ) : null}
                 {detection.state === 'transientError' ? (
                   <View>
