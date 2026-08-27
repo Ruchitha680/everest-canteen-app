@@ -90,11 +90,13 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
       return false;
     }
     setTickets((current) => applyTicketUpdate(current, created));
-    resolveUnknownNames([created]).then((resolved) => {
-      if (resolved[0]?.raisedByName !== created.raisedByName) {
-        setTickets((current) => applyTicketUpdate(current, resolved[0]!));
-      }
-    });
+    resolveUnknownNames([created])
+      .then((resolved) => {
+        if (resolved[0]?.raisedByName !== created.raisedByName) {
+          setTickets((current) => applyTicketUpdate(current, resolved[0]!));
+        }
+      })
+      .catch(() => undefined);
     return true;
   }, []);
 
@@ -110,11 +112,13 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
         return false;
       }
       setTickets((current) => applyTicketUpdate(current, updated));
-      resolveUnknownNames([updated]).then((resolved) => {
-        if (resolved[0]?.raisedByName !== updated.raisedByName) {
-          setTickets((current) => applyTicketUpdate(current, resolved[0]!));
-        }
-      });
+      resolveUnknownNames([updated])
+        .then((resolved) => {
+          if (resolved[0]?.raisedByName !== updated.raisedByName) {
+            setTickets((current) => applyTicketUpdate(current, resolved[0]!));
+          }
+        })
+        .catch(() => undefined);
       return true;
     },
     [],
