@@ -1,7 +1,14 @@
 import { useState } from 'react';
-import { Image, Platform, StyleSheet, View } from 'react-native';
+import {
+  Image,
+  type ImageSourcePropType,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native';
 import Constants from 'expo-constants';
 
+import localAssets from '../../data/foodImageAssets';
 import { SkeletonImage } from '../SkeletonImage/SkeletonImage';
 import { createStyles } from './FoodImage.styles';
 
@@ -14,10 +21,21 @@ interface FoodImageProps {
 const FALLBACK_ORIGIN = 'http://localhost:8081';
 
 /**
- * Repo-relative public assets cannot be fetched by native Image components.
- * Derive the dev-server origin from the host the JS bundle itself came from
- * (Constants.hostUri mirrors it — e.g. 10.0.2.2:8081 on an emulator or the
- * LAN/tunnel host on devices); absolute/remote URIs pass through untouched.
+ * On web / in the Expo dev-server, repo-relative paths resolve fine via the
+ * dev-server origin.  In a release APK there is no dev-server, so we try
+ * the bundled local asset first; only fall back to a URL when no bundle
+ * asset exists (e.g. absolute remote URLs).
+ */
+function resolveLocalAsset(uri: string): ImageSourcePropType | null {
+  if (Platform.OS === 'web' || !uri.startsWith('/')) {
+    return null;
+  }
+  return localAssets[uri] ?? null;
+}
+
+/**
+ * Build a network URL from a repo-relative path (used when no local asset
+ * is available, or on web where the dev-server serves public/).
  */
 function resolveUri(uri: string): string {
   if (Platform.OS === 'web' || !uri.startsWith('/')) {
@@ -47,12 +65,14 @@ export function FoodImage({ uri, label, desaturated }: FoodImageProps) {
     return <SkeletonImage desaturated={desaturated} missing />;
   }
 
+  const localSource = resolveLocalAsset(uri);
+
   return (
     <View style={StyleSheet.absoluteFill}>
       {!loaded ? <SkeletonImage /> : null}
       <Image
         testID="food-image"
-        source={{ uri: resolveUri(uri) }}
+        source={localSource ?? { uri: resolveUri(uri) }}
         accessibilityLabel={label}
         accessibilityRole="image"
         resizeMode="cover"
