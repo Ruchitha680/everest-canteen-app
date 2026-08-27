@@ -131,7 +131,7 @@ describe('profileService', () => {
           uid: 'uid-1',
           fullName: 'Divya Swarupa',
           email: 'divya@everest.engineering',
-        phoneNumber: '+911234567890',
+          phoneNumber: '+911234567890',
         },
       });
 
