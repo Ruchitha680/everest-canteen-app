@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Pressable, View, Text } from 'react-native';
 
 import type { OrderSummary } from '../../types';
-import { useMenuData } from '../../../menu/context/MenuDataContext';
-import { resolveUserName } from '../../../tickets/services/userNameResolver';
+import {
+  resolveUserContact,
+  type UserContact,
+} from '../../../tickets/services/userNameResolver';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './OrderCard.styles';
@@ -20,6 +22,11 @@ export interface OrderCardTestIds {
 interface OrderCardProps {
   order: OrderSummary;
   /**
+   * Known contact to prefer (e.g. the signed-in user's own profile on the
+   * customer side). Falls back to resolving from the order's uid server-side.
+   */
+  contact?: UserContact;
+  /**
    * Chef-only completion control (FR-005): customer surfaces never pass
    * it, so the button simply does not exist there.
    */
@@ -27,31 +34,47 @@ interface OrderCardProps {
   testIDs?: OrderCardTestIds;
 }
 
-export function OrderCard({ order, onMarkDone, testIDs }: OrderCardProps) {
+export function OrderCard({
+  order,
+  contact,
+  onMarkDone,
+  testIDs,
+}: OrderCardProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
-  const { items: menuItems } = useMenuData();
   const isDone = order.status === 'Done';
 
-  const [resolvedName, setResolvedName] = useState<string | undefined>(
-    order.userName,
-  );
+  const [resolved, setResolved] = useState<UserContact>({});
+  const [resolutionDone, setResolutionDone] = useState(false);
 
   useEffect(() => {
-    if (!order.userName && order.uid) {
-      void resolveUserName(order.uid).then((name) => {
-        if (name && name !== 'Unknown member') {
-          setResolvedName(name);
-        }
-      });
+    const hasPhone = order.userPhone || contact?.phone;
+    if (!order.uid || hasPhone) {
+      setResolutionDone(true);
+      return;
     }
-  }, [order.userName, order.uid]);
+    let cancelled = false;
+    void resolveUserContact(order.uid).then((entry) => {
+      if (!cancelled) {
+        setResolved(entry);
+        setResolutionDone(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [order.uid, order.userPhone, contact?.phone]);
 
-  const displayName = order.userName ?? resolvedName;
+  const resolvedName = contact?.name ?? order.userName ?? resolved.name;
+  const resolvedPhone = contact?.phone ?? order.userPhone ?? resolved.phone;
+  const displayName = resolvedName || strings.orders.unknownCustomer;
+  const displayPhone = resolvedPhone || strings.orders.noPhoneOnFile;
 
-  function isItemUnavailable(itemId: string): boolean {
-    const menuItem = menuItems.find((m) => m.id === itemId);
-    return menuItem ? !menuItem.isAvailable : false;
+  if (__DEV__ && resolutionDone && !resolvedPhone) {
+    console.warn(
+      `[OrderCard] No phone on file for order ${order.orderId} (uid=${order.uid}); ` +
+        `snapshot=${order.userPhone ?? 'none'}, resolved=${resolved.phone ?? 'none'}`,
+    );
   }
 
   return (
@@ -77,40 +100,21 @@ export function OrderCard({ order, onMarkDone, testIDs }: OrderCardProps) {
         </View>
       </View>
       <View style={styles.headerDivider} />
-      {displayName ? (
-        <View style={styles.userRow}>
-          <Text style={styles.userName}>{displayName}</Text>
-          {order.userPhone ? (
-            <Text style={styles.userPhone}>{order.userPhone}</Text>
-          ) : null}
-        </View>
-      ) : null}
+      <View style={styles.userRow}>
+        <Text style={styles.userName}>{displayName}</Text>
+        <Text style={styles.userPhone}>{displayPhone}</Text>
+      </View>
       <View style={styles.lines}>
-        {order.items.map((line) => {
-          const unavailable = isItemUnavailable(line.itemId);
-          return (
-            <View key={line.itemId} style={styles.lineRow}>
-              <View style={styles.lineLabelRow}>
-                <Text
-                  style={[
-                    styles.lineLabel,
-                    unavailable && styles.lineLabelUnavailable,
-                  ]}
-                >{`${line.quantity}× ${line.name}`}</Text>
-                {unavailable ? (
-                  <View style={styles.unavailableBadge}>
-                    <Text style={styles.unavailableBadgeText}>
-                      {strings.realtimeSync.unavailableBadge}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text
-                style={styles.lineAmount}
-              >{`₹${(line.lineAmountPaise / 100).toFixed(2)}`}</Text>
-            </View>
-          );
-        })}
+        {order.items.map((line) => (
+          <View key={line.itemId} style={styles.lineRow}>
+            <Text style={styles.lineLabel}>
+              {`${line.quantity}× ${line.name}`}
+            </Text>
+            <Text
+              style={styles.lineAmount}
+            >{`₹${(line.lineAmountPaise / 100).toFixed(2)}`}</Text>
+          </View>
+        ))}
       </View>
       <View style={styles.totalBand}>
         <Text style={styles.totalLabel}>{strings.orders.totalLabel}</Text>
