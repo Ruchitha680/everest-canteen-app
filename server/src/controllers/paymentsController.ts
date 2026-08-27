@@ -39,9 +39,11 @@ export function paymentsController(
         return;
       }
       if (err instanceof PaymentProviderError) {
+        console.error(`[Payment] Provider error: ${err.message}`);
         failure(res, 500, 'INTERNAL', err.message);
         return;
       }
+      console.error('[Payment] Unexpected error:', err);
       next(err);
     });
 }

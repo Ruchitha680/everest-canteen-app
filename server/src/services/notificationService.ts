@@ -1,6 +1,9 @@
 import { getMessaging } from 'firebase-admin/messaging';
 
-import { ensureFirebaseAdminApp, getCanteenFirestore } from '../config/firebase';
+import {
+  ensureFirebaseAdminApp,
+  getCanteenFirestore,
+} from '../config/firebase';
 import { getChefEmail } from '../config/env';
 import { getTokensByUid, removeTokenFromAllUsers } from './fcmTokenService';
 import type { OrderDocument } from '../types/order';
@@ -86,17 +89,19 @@ async function sendWithRetry(
       } else {
         const errorCode = response.error?.code ?? '';
 
-        if (
-          RETRYABLE_ERRORS.includes(errorCode) &&
-          attempt < MAX_RETRIES
-        ) {
+        if (RETRYABLE_ERRORS.includes(errorCode) && attempt < MAX_RETRIES) {
           failedMessages.push(originalMessage);
         } else {
           totalFailures++;
 
           if (errorCode === 'messaging/registration-token-not-registered') {
             await removeTokenFromAllUsers(originalMessage.token).catch(
-              () => {},
+              (cleanupErr) => {
+                console.error(
+                  '[Notification] Failed to remove stale token:',
+                  cleanupErr,
+                );
+              },
             );
           }
         }
@@ -121,11 +126,15 @@ export async function sendOrderPlacedNotification(
 ): Promise<void> {
   try {
     const userTokens = await getTokensByUid(order.uid);
+    console.log(
+      `[Notification] User ${order.uid}: ${userTokens.length} tokens`,
+    );
 
     let chefTokens: string[] = [];
     try {
       const db = getCanteenFirestore();
       const chefEmail = getChefEmail();
+      console.log(`[Notification] Looking up chef: ${chefEmail}`);
       const usersRef = db.collection('users');
       const chefSnapshot = await usersRef
         .where('email', '==', chefEmail)
@@ -137,10 +146,13 @@ export async function sendOrderPlacedNotification(
         if (chefDoc) {
           const chefData = chefDoc.data() as UserDocument;
           chefTokens = chefData.fcmTokens ?? [];
+          console.log(`[Notification] Chef tokens: ${chefTokens.length}`);
         }
+      } else {
+        console.warn(`[Notification] No chef found with email: ${chefEmail}`);
       }
-    } catch {
-      // Chef lookup failed - continue with user notification only
+    } catch (err) {
+      console.error('[Notification] Chef lookup failed:', err);
     }
 
     const messages: Array<{ token: string; payload: NotificationPayload }> = [];
@@ -160,9 +172,17 @@ export async function sendOrderPlacedNotification(
     }
 
     if (messages.length > 0) {
-      await sendWithRetry(messages);
+      console.log(`[Notification] Sending ${messages.length} notifications`);
+      const result = await sendWithRetry(messages);
+      console.log(
+        `[Notification] Result: ${result.successCount} success, ${result.failureCount} failures`,
+      );
+    } else {
+      console.warn(
+        `[Notification] No tokens to send to for order ${order.orderId}`,
+      );
     }
-  } catch {
-    // Notification failure must not affect order creation
+  } catch (err) {
+    console.error('[Notification] Error sending notification:', err);
   }
 }

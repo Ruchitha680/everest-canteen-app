@@ -11,6 +11,8 @@ import {
   transitionOrderToDone,
 } from '../models/orderModel';
 import { getRazorpayKeySecret } from '../config/env';
+import { getCanteenFirestore } from '../config/firebase';
+import { sendOrderPlacedNotification } from './notificationService';
 
 jest.mock('../models/cartModel', () => ({ getCart: jest.fn() }));
 jest.mock('../models/menuModel', () => ({ getMenuItem: jest.fn() }));
@@ -24,6 +26,7 @@ jest.mock('../models/orderModel', () => ({
   transitionOrderToDone: jest.fn(),
 }));
 jest.mock('../config/env', () => ({ getRazorpayKeySecret: jest.fn() }));
+
 jest.mock('../config/firebase', () => ({
   getCanteenFirestore: jest.fn(() => ({
     doc: jest.fn(() => ({
@@ -32,6 +35,10 @@ jest.mock('../config/firebase', () => ({
       }),
     })),
   })),
+}));
+
+jest.mock('./notificationService', () => ({
+  sendOrderPlacedNotification: jest.fn(),
 }));
 
 import {
@@ -53,6 +60,10 @@ const mockTransition = jest.mocked(transitionOrderToDone);
 const mockListOrdersByUid = jest.mocked(listOrdersByUid);
 const mockOrderIdExists = jest.mocked(orderIdExists);
 const mockGetKeySecret = jest.mocked(getRazorpayKeySecret);
+const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
+const mockSendOrderPlacedNotification = jest.mocked(
+  sendOrderPlacedNotification,
+);
 
 const SECRET = 'rzp_secret_test';
 
@@ -75,7 +86,12 @@ const CART = {
       unitPrice: 20,
       qty: 2,
     },
-    { itemId: 'drinks-lassi', name: 'Lassi', unitPrice: 30, qty: 1 },
+    {
+      itemId: 'drinks-lassi',
+      name: 'Lassi',
+      unitPrice: 30,
+      qty: 1,
+    },
   ],
   updatedAt: 1,
 };
@@ -84,6 +100,7 @@ function setupHappyPath(): void {
   mockGetKeySecret.mockReturnValue(SECRET);
   mockOrderIdExists.mockResolvedValue(false);
   mockGetCart.mockResolvedValue(CART);
+
   mockGetMenuItem.mockImplementation(async (itemId: string) => {
     const items: Record<
       string,
@@ -94,13 +111,40 @@ function setupHappyPath(): void {
         price: 20,
         available: true,
       },
-      'drinks-lassi': { name: 'Lassi', price: 30, available: true },
+      'drinks-lassi': {
+        name: 'Lassi',
+        price: 30,
+        available: true,
+      },
     };
+
     const item = items[itemId];
+
     return item
-      ? { id: itemId, ...item, minQuantity: null, categoryId: '' }
+      ? {
+          id: itemId,
+          ...item,
+          minQuantity: null,
+          categoryId: '',
+        }
       : null;
   });
+
+  mockSendOrderPlacedNotification.mockResolvedValue(undefined);
+
+  mockGetCanteenFirestore.mockReturnValue({
+    collection: () => ({
+      doc: () => ({
+        get: async () => ({
+          exists: true,
+          data: () => ({
+            uid: 'user-1',
+            username: 'Chef',
+          }),
+        }),
+      }),
+    }),
+  } as unknown as ReturnType<typeof getCanteenFirestore>);
 }
 
 describe('orderService.confirmPaymentAndCreateOrder', () => {
@@ -110,6 +154,8 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     mockCreateOrder.mockReset();
     mockOrderIdExists.mockReset();
     mockGetKeySecret.mockReset();
+    mockGetCanteenFirestore.mockReset();
+    mockSendOrderPlacedNotification.mockReset();
   });
 
   it('verifies a genuine signature and persists a Confirmed order snapshot', async () => {
@@ -147,11 +193,53 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
       amountPaise: 7000,
       currency: 'INR',
     });
+
     expect(new Date(result.order.createdAt).toISOString()).toBe(
       result.order.createdAt,
     );
+
     expect(mockCreateOrder).toHaveBeenCalledTimes(1);
     expect(mockCreateOrder).toHaveBeenCalledWith(result.order);
+  });
+
+  it('awaits and fires the order-placed notification once after persisting', async () => {
+    setupHappyPath();
+
+    await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: signatureFor(
+        CONFIRMATION.razorpayOrderId,
+        CONFIRMATION.razorpayPaymentId,
+      ),
+    });
+
+    expect(mockCreateOrder).toHaveBeenCalledTimes(1);
+    expect(mockSendOrderPlacedNotification).toHaveBeenCalledTimes(1);
+    expect(mockSendOrderPlacedNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: expect.stringMatching(/^ORD-\d{4}$/),
+      }),
+      expect.objectContaining({
+        uid: 'user-1',
+      }),
+    );
+  });
+
+  it('keeps the order successful when notification sending throws (FR-008)', async () => {
+    setupHappyPath();
+
+    mockSendOrderPlacedNotification.mockRejectedValue(new Error('fcm down'));
+
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: signatureFor(
+        CONFIRMATION.razorpayOrderId,
+        CONFIRMATION.razorpayPaymentId,
+      ),
+    });
+
+    expect(result.order.status).toBe('Confirmed');
+    expect(mockCreateOrder).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a tampered signature with NO persistence', async () => {
@@ -172,6 +260,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     await expect(
       confirmPaymentAndCreateOrder('user-1', {}),
     ).rejects.toBeInstanceOf(OrderValidationError);
+
     await expect(
       confirmPaymentAndCreateOrder('user-1', {
         razorpayOrderId: '',
@@ -186,6 +275,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
 
   it('mints ORD-#### references in the 1000-9999 range with collision retry', async () => {
     setupHappyPath();
+
     mockOrderIdExists
       .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(true)
@@ -207,6 +297,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
 
   it('gives up after bounded collision retries instead of looping forever', async () => {
     setupHappyPath();
+
     mockOrderIdExists.mockResolvedValue(true);
 
     await expect(
@@ -225,7 +316,10 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
   it('refuses to persist when the cart has no items at confirmation time', async () => {
     mockGetKeySecret.mockReturnValue(SECRET);
     mockOrderIdExists.mockResolvedValue(false);
-    mockGetCart.mockResolvedValue({ items: [], updatedAt: 1 });
+    mockGetCart.mockResolvedValue({
+      items: [],
+      updatedAt: 1,
+    });
 
     await expect(
       confirmPaymentAndCreateOrder('user-1', {
@@ -236,6 +330,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
         ),
       }),
     ).rejects.toBeInstanceOf(OrderValidationError);
+
     expect(mockCreateOrder).not.toHaveBeenCalled();
   });
 });
@@ -250,16 +345,19 @@ describe('orderService.listOrders', () => {
       orderId: 'ORD-1001',
       createdAt: '2026-08-23T12:32:00.000Z',
     };
+
     const newer = {
       orderId: 'ORD-2633',
       createdAt: '2026-08-24T03:00:00.000Z',
     };
+
     // Model returns unsorted; the service must sort descending.
     mockListOrdersByUid.mockResolvedValue([older, newer] as never);
 
     const result = await listOrders('user-1');
 
     expect(mockListOrdersByUid).toHaveBeenCalledWith('user-1');
+
     expect(result.orders.map((o) => o.orderId)).toStrictEqual([
       'ORD-2633',
       'ORD-1001',
@@ -273,14 +371,22 @@ describe('orderService.listPendingOrders (kitchen queue)', () => {
   });
 
   it('returns the newest-first pending queue from the model', async () => {
-    const first = { orderId: 'ORD-1111' };
-    const second = { orderId: 'ORD-2222' };
+    const first = {
+      orderId: 'ORD-1111',
+    };
+
+    const second = {
+      orderId: 'ORD-2222',
+    };
+
     mockListConfirmed.mockResolvedValue([first, second] as never);
 
     const result = await listPendingOrders();
 
     expect(mockListConfirmed).toHaveBeenCalledTimes(1);
-    expect(result).toStrictEqual({ orders: [first, second] });
+    expect(result).toStrictEqual({
+      orders: [first, second],
+    });
   });
 });
 
@@ -290,13 +396,19 @@ describe('orderService.listCompletedOrders (kitchen delivered history)', () => {
   });
 
   it('returns the completed orders from the model', async () => {
-    const done = { orderId: 'ORD-3333', status: 'Done' };
+    const done = {
+      orderId: 'ORD-3333',
+      status: 'Done',
+    };
+
     mockListDone.mockResolvedValue([done] as never);
 
     const result = await listCompletedOrders();
 
     expect(mockListDone).toHaveBeenCalledTimes(1);
-    expect(result).toStrictEqual({ orders: [done] });
+    expect(result).toStrictEqual({
+      orders: [done],
+    });
   });
 });
 
@@ -308,14 +420,22 @@ describe('orderService.markOrderDone (009 chef completion)', () => {
 
   it('rejects bodies that are not exactly {status:"Done"}', async () => {
     await expect(
-      markOrderDone('ORD-1234', { status: 'Confirmed' }),
+      markOrderDone('ORD-1234', {
+        status: 'Confirmed',
+      }),
     ).rejects.toBeInstanceOf(OrderValidationError);
+
     await expect(markOrderDone('ORD-1234', {})).rejects.toBeInstanceOf(
       OrderValidationError,
     );
+
     await expect(
-      markOrderDone('ORD-1234', { status: 'Done', extra: true }),
+      markOrderDone('ORD-1234', {
+        status: 'Done',
+        extra: true,
+      }),
     ).rejects.toBeInstanceOf(OrderValidationError);
+
     expect(mockTransition).not.toHaveBeenCalled();
   });
 
@@ -323,8 +443,13 @@ describe('orderService.markOrderDone (009 chef completion)', () => {
     mockTransition.mockResolvedValue('missing');
 
     await expect(
-      markOrderDone('ORD-9999', { status: 'Done' }),
-    ).resolves.toStrictEqual({ kind: 'not-found' });
+      markOrderDone('ORD-9999', {
+        status: 'Done',
+      }),
+    ).resolves.toStrictEqual({
+      kind: 'not-found',
+    });
+
     expect(mockTransition).toHaveBeenCalledWith('ORD-9999');
   });
 
@@ -332,12 +457,17 @@ describe('orderService.markOrderDone (009 chef completion)', () => {
     mockTransition.mockResolvedValue('already-done');
 
     await expect(
-      markOrderDone('ORD-1234', { status: 'Done' }),
-    ).resolves.toStrictEqual({ kind: 'conflict' });
+      markOrderDone('ORD-1234', {
+        status: 'Done',
+      }),
+    ).resolves.toStrictEqual({
+      kind: 'conflict',
+    });
   });
 
   it('returns the completed order on success', async () => {
     mockTransition.mockResolvedValue('updated');
+
     const completed = {
       orderId: 'ORD-1234',
       uid: 'user-1',
@@ -347,13 +477,19 @@ describe('orderService.markOrderDone (009 chef completion)', () => {
       amountPaise: 2000,
       currency: 'INR' as const,
     };
+
     mockFindOrder.mockResolvedValue({
       id: 'doc-1',
       data: completed,
     } as never);
 
     await expect(
-      markOrderDone('ORD-1234', { status: 'Done' }),
-    ).resolves.toStrictEqual({ kind: 'ok', order: completed });
+      markOrderDone('ORD-1234', {
+        status: 'Done',
+      }),
+    ).resolves.toStrictEqual({
+      kind: 'ok',
+      order: completed,
+    });
   });
 });
