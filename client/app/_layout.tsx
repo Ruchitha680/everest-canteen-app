@@ -47,8 +47,15 @@ function RootLayoutInner(): React.ReactElement {
     configureNotificationHandler();
 
     const cleanup = addNotificationListeners(
-      () => {},
-      () => {},
+      (notification) => {
+        console.log(
+          '[Notification] Foreground notification received:',
+          notification,
+        );
+      },
+      (response) => {
+        console.log('[Notification] Notification tapped:', response);
+      },
     );
 
     return cleanup;

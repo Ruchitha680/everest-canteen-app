@@ -1,4 +1,4 @@
-import { apiPost } from '../../../services/api/apiClient';
+import { apiDelete, apiPost } from '../../../services/api/apiClient';
 import type { FCMTokenResponse } from '../types';
 
 export async function registerFCMToken(
@@ -16,9 +16,5 @@ export async function removeFCMToken(
   token: string,
   authToken: string,
 ): Promise<FCMTokenResponse> {
-  return apiPost<FCMTokenResponse>(
-    '/api/v1/users/fcm-token/delete',
-    { token },
-    { authToken },
-  );
+  return apiDelete<FCMTokenResponse>('/api/v1/users/fcm-token', { authToken });
 }
