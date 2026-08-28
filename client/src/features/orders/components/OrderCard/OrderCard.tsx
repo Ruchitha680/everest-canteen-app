@@ -28,6 +28,11 @@ interface OrderCardProps {
    */
   contact?: UserContact;
   /**
+   * Hides the customer name/phone rows (user side). The chef side always
+   * renders them for order handoff, so it keeps the default `true`.
+   */
+  showContact?: boolean;
+  /**
    * Chef-only completion control (FR-005): customer surfaces never pass
    * it, so the button simply does not exist there.
    */
@@ -38,6 +43,7 @@ interface OrderCardProps {
 export function OrderCard({
   order,
   contact,
+  showContact = true,
   onMarkDone,
   testIDs,
 }: OrderCardProps) {
@@ -50,6 +56,10 @@ export function OrderCard({
   const [resolutionDone, setResolutionDone] = useState(false);
 
   useEffect(() => {
+    if (!showContact) {
+      setResolutionDone(true);
+      return;
+    }
     const hasPhone = order.userPhone || contact?.phone;
     if (!order.uid || hasPhone) {
       setResolutionDone(true);
@@ -67,14 +77,14 @@ export function OrderCard({
     return () => {
       cancelled = true;
     };
-  }, [order.uid, order.userPhone, contact?.phone, getIdToken]);
+  }, [order.uid, order.userPhone, contact?.phone, showContact, getIdToken]);
 
   const resolvedName = contact?.name ?? order.userName ?? resolved.name;
   const resolvedPhone = contact?.phone ?? order.userPhone ?? resolved.phone;
   const displayName = resolvedName || strings.orders.unknownCustomer;
   const displayPhone = resolvedPhone || strings.orders.noPhoneOnFile;
 
-  if (__DEV__ && resolutionDone && !resolvedPhone) {
+  if (__DEV__ && showContact && resolutionDone && !resolvedPhone) {
     console.warn(
       `[OrderCard] No phone on file for order ${order.orderId} (uid=${order.uid}); ` +
         `snapshot=${order.userPhone ?? 'none'}, resolved=${resolved.phone ?? 'none'}`,
@@ -104,10 +114,12 @@ export function OrderCard({
         </View>
       </View>
       <View style={styles.headerDivider} />
-      <View style={styles.userRow}>
-        <Text style={styles.userName}>{displayName}</Text>
-        <Text style={styles.userPhone}>{displayPhone}</Text>
-      </View>
+      {showContact ? (
+        <View style={styles.userRow}>
+          <Text style={styles.userName}>{displayName}</Text>
+          <Text style={styles.userPhone}>{displayPhone}</Text>
+        </View>
+      ) : null}
       <View style={styles.lines}>
         {order.items.map((line) => (
           <View key={line.itemId} style={styles.lineRow}>

@@ -486,7 +486,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       <OrderCard
                         key={order.orderId}
                         order={order}
-                        contact={ownContact}
+                        showContact={false}
                       />
                     ))}
                   </View>
@@ -683,7 +683,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       <OrderCard
                         key={order.orderId}
                         order={order}
-                        contact={ownContact}
+                        showContact={false}
                       />
                     ))}
                   </View>
