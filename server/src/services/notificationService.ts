@@ -8,6 +8,7 @@ import {
 import { getChefEmail } from '../config/env';
 import { getTokensByUid, removeTokenFromAllUsers } from './fcmTokenService';
 import type { OrderDocument } from '../types/order';
+import type { TicketDocument } from '../types/ticket';
 import type { UserDocument } from '../types/user';
 import type { NotificationPayload } from '../types/notification';
 
@@ -147,6 +148,29 @@ function buildOrderCompletedNotificationPayload(
       orderId: order.orderId,
       items: JSON.stringify(order.items),
       total: String(order.amountPaise),
+    },
+  };
+}
+
+const TICKET_CATEGORY_LABELS: Record<TicketDocument['category'], string> = {
+  electrician: 'Electrician',
+  plumber: 'Plumber',
+  cleaner: 'Cleaner',
+  other: 'Other',
+};
+
+function buildTicketRaisedPayload(ticket: TicketDocument): NotificationPayload {
+  const category = TICKET_CATEGORY_LABELS[ticket.category] ?? ticket.category;
+  return {
+    title: 'New ticket raised',
+    body: `${ticket.title} · ${category} · ${ticket.location} · raised by ${ticket.raisedByName}`,
+    data: {
+      ticketId: ticket.ticketId,
+      title: ticket.title,
+      category: ticket.category,
+      location: ticket.location,
+      raisedByName: ticket.raisedByName,
+      createdAt: ticket.createdAt,
     },
   };
 }
@@ -319,5 +343,40 @@ export async function sendOrderCompletedNotification(
     }
   } catch (err) {
     console.error('[Notification] Error sending completion notification:', err);
+  }
+}
+
+/**
+ * Notifies the single Chef that a User raised a maintenance ticket (spec 012).
+ * Best-effort: failures are logged and swallowed so they never affect the
+ * already-created ticket. Reuses the same FCM send path as orders.
+ */
+export async function sendTicketRaisedNotification(
+  ticket: TicketDocument,
+): Promise<void> {
+  try {
+    const chefTokens = await getChefTokens();
+
+    const messages: Array<{ token: string; payload: NotificationPayload }> =
+      chefTokens.map((token) => ({
+        token,
+        payload: buildTicketRaisedPayload(ticket),
+      }));
+
+    if (messages.length > 0) {
+      console.log(
+        `[Notification] Sending ${messages.length} ticket notifications`,
+      );
+      const result = await sendWithRetry(messages);
+      console.log(
+        `[Notification] Ticket result: ${result.successCount} success, ${result.failureCount} failures`,
+      );
+    } else {
+      console.warn(
+        `[Notification] No Chef tokens to notify for ticket ${ticket.ticketId}`,
+      );
+    }
+  } catch (err) {
+    console.error('[Notification] Error sending ticket notification:', err);
   }
 }
