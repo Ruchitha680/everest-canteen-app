@@ -44,8 +44,19 @@ async function fetchContacts(uid: string): Promise<UserContact> {
   return out;
 }
 
-/** Resolves a user's display name and phone in a single lookup + cache. */
-export async function resolveUserContact(uid: string): Promise<UserContact> {
+/**
+ * Resolves a user's display name and phone.
+ *
+ * When an auth token is supplied the lookup goes through the authenticated
+ * server endpoint (`/api/v1/users/resolve-names`), which reads profiles with
+ * the Admin SDK and therefore works even when the client's direct Firestore
+ * read of `users/{uid}` is blocked by the deployed security rules. Without a
+ * token it falls back to a single client Firestore read of the profile.
+ */
+export async function resolveUserContact(
+  uid: string,
+  token?: string,
+): Promise<UserContact> {
   if (!uid) {
     return {};
   }
@@ -62,7 +73,9 @@ export async function resolveUserContact(uid: string): Promise<UserContact> {
     return {};
   }
   try {
-    const entry = await fetchContacts(uid);
+    const entry = token
+      ? ((await resolveContactsViaApi([uid], token)).get(uid) ?? {})
+      : await fetchContacts(uid);
     cache.set(uid, entry);
     if (!entry.name && !entry.phone && __DEV__) {
       console.warn(
@@ -95,8 +108,43 @@ export async function resolveUserName(uid: string): Promise<string> {
 
 export async function resolveNamesBatch(
   uids: string[],
+  token?: string,
 ): Promise<Map<string, string>> {
   const uncached = uids.filter((uid) => uid && !cache.has(uid));
+  if (uncached.length === 0) {
+    const result = new Map<string, string>();
+    for (const uid of uids) {
+      const name = cache.get(uid)?.name;
+      if (name) {
+        result.set(uid, name);
+      }
+    }
+    return result;
+  }
+  if (!remoteSyncEnabled()) {
+    return new Map();
+  }
+  if (token) {
+    try {
+      const resolved = await resolveContactsViaApi(uncached, token);
+      const result = new Map<string, string>();
+      for (const uid of uids) {
+        const name = (cache.get(uid) ?? resolved.get(uid))?.name;
+        if (name) {
+          result.set(uid, name);
+        }
+      }
+      return result;
+    } catch (error) {
+      if (__DEV__) {
+        console.error(
+          `[userNameResolver] Server name resolution failed for ${uncached.length} uid(s)`,
+          error,
+        );
+      }
+    }
+    return new Map();
+  }
   await Promise.all(
     uncached.map(async (uid) => {
       if (!remoteSyncEnabled()) {

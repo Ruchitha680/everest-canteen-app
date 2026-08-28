@@ -13,6 +13,10 @@ jest.mock('../../../tickets/services/userNameResolver', () => ({
   resolveUserContact: jest.fn(),
 }));
 
+jest.mock('../../../auth/context/SessionContext', () => ({
+  useSession: () => ({ getIdToken: () => Promise.resolve('test-token') }),
+}));
+
 const mockResolveUserContact = jest.mocked(resolveUserContact);
 
 const ORDER: OrderSummary = {
@@ -210,7 +214,7 @@ describe('OrderCard', () => {
     });
     const tree = await renderCard({ ...ORDER, userName: undefined });
 
-    expect(mockResolveUserContact).toHaveBeenCalledWith('user-1');
+    expect(mockResolveUserContact).toHaveBeenCalledWith('user-1', 'test-token');
     expect(
       tree.root.findByProps({ children: 'UMA MAHESWARI GUDE' }),
     ).toBeDefined();

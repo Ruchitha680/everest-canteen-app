@@ -101,6 +101,7 @@ const UNKNOWN_MEMBER = 'Unknown member';
  */
 export async function resolveUnknownNames(
   tickets: Ticket[],
+  token?: string,
 ): Promise<Ticket[]> {
   const needs = new Set<string>();
   for (const t of tickets) {
@@ -111,7 +112,7 @@ export async function resolveUnknownNames(
   if (needs.size === 0) {
     return tickets;
   }
-  const names = await resolveNamesBatch([...needs]);
+  const names = await resolveNamesBatch([...needs], token);
   let changed = false;
   const next = tickets.map((t) => {
     if (t.raisedByName !== UNKNOWN_MEMBER) {

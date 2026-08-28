@@ -8,6 +8,35 @@ import {
   onNativeTokenRefresh,
 } from '../services/nativeMessaging';
 
+const WEB_TOKEN_CACHE_KEY = 'everest-canteen/fcm/web-token';
+
+function readCachedWebToken(): string | null {
+  try {
+    return (
+      (typeof localStorage !== 'undefined'
+        ? localStorage.getItem(WEB_TOKEN_CACHE_KEY)
+        : null) || null
+    );
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedWebToken(token: string | null): void {
+  try {
+    if (typeof localStorage === 'undefined') {
+      return;
+    }
+    if (token) {
+      localStorage.setItem(WEB_TOKEN_CACHE_KEY, token);
+    } else {
+      localStorage.removeItem(WEB_TOKEN_CACHE_KEY);
+    }
+  } catch {
+    // localStorage unavailable (private mode / blocked) — non-fatal.
+  }
+}
+
 async function getWebFCMToken(): Promise<string | null> {
   try {
     const { getMessaging, getToken } = await import('firebase/messaging');
@@ -80,10 +109,18 @@ async function getWebFCMToken(): Promise<string | null> {
       '[FCM] getToken result:',
       token ? `${token.substring(0, 20)}...` : 'null',
     );
+    if (token) {
+      writeCachedWebToken(token);
+    }
     return token || null;
   } catch (err) {
+    // getToken() can abort when Chrome races concurrent registrations (e.g.
+    // across rapid tab reloads) with "AbortError: Registration failed - push
+    // service error". Fall back to the last known-good token so this session
+    // is still registered and can receive notifications.
     console.error('[FCM] Web token error:', err);
-    return null;
+    const cached = readCachedWebToken();
+    return cached;
   }
 }
 
@@ -129,11 +166,22 @@ export function useFCMToken(): void {
   const { getIdToken, isAuthenticated } = useSession();
   const tokenRef = useRef<string | null>(null);
   const idTokenRef = useRef<string | null>(null);
+  const startedRef = useRef(false);
 
   useEffect(() => {
     if (!isAuthenticated) {
       return;
     }
+
+    // Guard against duplicate registration. React re-runs this effect when
+    // `getIdToken`/`isAuthenticated` change, which spawns *concurrent*
+    // getToken() calls and Chrome rejects the extra ones with
+    // "AbortError: Registration failed - push service error". The existing
+    // token is already registered via onToken, so skip re-registration.
+    if (startedRef.current) {
+      return;
+    }
+    startedRef.current = true;
 
     console.log('[FCM] Authenticated, registering token...');
     let cancelled = false;

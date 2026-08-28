@@ -56,37 +56,25 @@ try {
   firebase.initializeApp(${JSON.stringify(firebaseConfig)});
   var messaging = firebase.messaging();
   console.log('[FCM SW] Messaging initialized for project: ${firebaseConfig.projectId}');
+
+  // Sanctioned Firebase way to display background pushes. onBackgroundMessage
+  // is invoked by the compat SDK when a message arrives and the page is not in
+  // the foreground; the returned promise runs inside the SW's event.waitUntil.
+  messaging.onBackgroundMessage(function (payload) {
+    console.log('[FCM SW] Background message:', JSON.stringify(payload));
+    var notification = payload.notification || {};
+    var data = payload.data || {};
+    var title = notification.title || data.title || 'Everest Canteen';
+    var body = notification.body || data.body || 'You have a new notification';
+    return self.registration.showNotification(title, {
+      body: body,
+      icon: '/favicon.ico',
+      badge: '/favicon.ico',
+    });
+  });
 } catch (err) {
   console.error('[FCM SW] Init error:', err);
 }
-
-self.addEventListener('push', function (event) {
-  console.log('[FCM SW] Push event received!', event.data ? event.data.text() : 'no data');
-});
-
-self.addEventListener('push', function (event) {
-  var data = { title: 'Everest Canteen', body: 'You have a new notification' };
-
-  if (event.data) {
-    try {
-      var json = event.data.json();
-      data = {
-        title: (json.notification && json.notification.title) || (json.data && json.data.title) || data.title,
-        body: (json.notification && json.notification.body) || (json.data && json.data.body) || data.body,
-      };
-    } catch (e) {
-      data.body = event.data.text();
-    }
-  }
-
-  event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      icon: '/favicon.ico',
-      badge: '/favicon.ico',
-    }),
-  );
-});
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();

@@ -73,7 +73,7 @@ jest.mock('../../../auth/context/SessionContext', () => ({
     isAuthenticated: false,
     sessionEndedReason: null,
     setRole: jest.fn(),
-    getIdToken: jest.fn(),
+    getIdToken: jest.fn(() => Promise.resolve('test-token')),
     clearSession: jest.fn(),
     dismissSessionEndedNotice: jest.fn(),
     retryRestore: jest.fn(),
@@ -126,7 +126,7 @@ function makeSession(uid: string | null, role: 'chef' | 'user'): void {
     uid,
     setRole: jest.fn(),
     clearRole: jest.fn(),
-    getIdToken: jest.fn(),
+    getIdToken: jest.fn(() => Promise.resolve('test-token')),
   });
 }
 

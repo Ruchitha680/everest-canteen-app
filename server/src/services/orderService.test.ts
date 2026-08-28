@@ -12,8 +12,10 @@ import {
 } from '../models/orderModel';
 import { getRazorpayKeySecret } from '../config/env';
 import { getCanteenFirestore } from '../config/firebase';
-import { sendOrderPlacedNotification } from './notificationService';
-
+import {
+  sendOrderCompletedNotification,
+  sendOrderPlacedNotification,
+} from './notificationService';
 jest.mock('../models/cartModel', () => ({ getCart: jest.fn() }));
 jest.mock('../models/menuModel', () => ({ getMenuItem: jest.fn() }));
 jest.mock('../models/orderModel', () => ({
@@ -39,6 +41,7 @@ jest.mock('../config/firebase', () => ({
 
 jest.mock('./notificationService', () => ({
   sendOrderPlacedNotification: jest.fn(),
+  sendOrderCompletedNotification: jest.fn(),
 }));
 
 import {
@@ -64,9 +67,11 @@ const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
 const mockSendOrderPlacedNotification = jest.mocked(
   sendOrderPlacedNotification,
 );
+const mockSendOrderCompletedNotification = jest.mocked(
+  sendOrderCompletedNotification,
+);
 
 const SECRET = 'rzp_secret_test';
-
 function signatureFor(orderId: string, paymentId: string): string {
   return createHmac('sha256', SECRET)
     .update(`${orderId}|${paymentId}`)
@@ -416,6 +421,7 @@ describe('orderService.markOrderDone (009 chef completion)', () => {
   beforeEach(() => {
     mockFindOrder.mockReset();
     mockTransition.mockReset();
+    mockSendOrderCompletedNotification.mockReset();
   });
 
   it('rejects bodies that are not exactly {status:"Done"}', async () => {
@@ -491,5 +497,78 @@ describe('orderService.markOrderDone (009 chef completion)', () => {
       kind: 'ok',
       order: completed,
     });
+  });
+
+  it('triggers the completion notification on the first successful transition', async () => {
+    mockTransition.mockResolvedValue('updated');
+
+    const completed = {
+      orderId: 'ORD-1234',
+      uid: 'user-1',
+      status: 'Done' as const,
+      createdAt: '2026-08-24T03:00:00.000Z',
+      items: [] as never[],
+      amountPaise: 2000,
+      currency: 'INR' as const,
+    };
+
+    mockFindOrder.mockResolvedValue({
+      id: 'doc-1',
+      data: completed,
+    } as never);
+
+    await markOrderDone('ORD-1234', { status: 'Done' });
+
+    expect(mockSendOrderCompletedNotification).toHaveBeenCalledTimes(1);
+    expect(mockSendOrderCompletedNotification).toHaveBeenCalledWith(completed);
+  });
+
+  it('does not notify when the order is missing', async () => {
+    mockTransition.mockResolvedValue('missing');
+
+    await expect(
+      markOrderDone('ORD-9999', { status: 'Done' }),
+    ).resolves.toStrictEqual({ kind: 'not-found' });
+
+    expect(mockSendOrderCompletedNotification).not.toHaveBeenCalled();
+  });
+
+  it('does not notify (no duplicate) when the order is already done', async () => {
+    mockTransition.mockResolvedValue('already-done');
+
+    await expect(
+      markOrderDone('ORD-1234', { status: 'Done' }),
+    ).resolves.toStrictEqual({ kind: 'conflict' });
+
+    expect(mockSendOrderCompletedNotification).not.toHaveBeenCalled();
+  });
+
+  it('keeps the order Done even when the notification send fails', async () => {
+    mockTransition.mockResolvedValue('updated');
+
+    const completed = {
+      orderId: 'ORD-1234',
+      uid: 'user-1',
+      status: 'Done' as const,
+      createdAt: '2026-08-24T03:00:00.000Z',
+      items: [] as never[],
+      amountPaise: 2000,
+      currency: 'INR' as const,
+    };
+
+    mockFindOrder.mockResolvedValue({
+      id: 'doc-1',
+      data: completed,
+    } as never);
+    mockSendOrderCompletedNotification.mockRejectedValue(new Error('fcm down'));
+
+    await expect(
+      markOrderDone('ORD-1234', { status: 'Done' }),
+    ).resolves.toStrictEqual({
+      kind: 'ok',
+      order: completed,
+    });
+
+    expect(mockSendOrderCompletedNotification).toHaveBeenCalledTimes(1);
   });
 });
