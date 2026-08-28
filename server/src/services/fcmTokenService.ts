@@ -22,7 +22,6 @@ export async function registerToken(
     return;
   }
 
-
   const updatedTokens = [...existingTokens, token];
   if (updatedTokens.length > MAX_FCM_TOKENS) {
     updatedTokens.splice(0, updatedTokens.length - MAX_FCM_TOKENS);

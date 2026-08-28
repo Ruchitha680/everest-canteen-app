@@ -234,6 +234,5 @@ export async function displayNativeNotification(
       },
       trigger: { channelId: 'orders' },
     });
-  } catch (err) {
-  }
+  } catch {}
 }
