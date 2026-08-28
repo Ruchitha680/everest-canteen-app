@@ -44,7 +44,7 @@ function makeSession(sessionUid: string | null, role: Role | null): void {
     uid: sessionUid,
     setRole: jest.fn(),
     clearRole: jest.fn(),
-    getIdToken: jest.fn(),
+    getIdToken: jest.fn(() => Promise.resolve('test-token')),
   });
 }
 
