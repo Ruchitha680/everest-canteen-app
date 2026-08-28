@@ -78,7 +78,7 @@ export const cleanupResolvedTickets = onSchedule(
  * notification error never affects the already-created ticket.
  */
 export const onTicketCreated = onDocumentCreated(
-  'tickets/{ticketId}',
+  { document: 'tickets/{ticketId}', database: 'canteen', secrets: [chefEmail] },
   async (event) => {
     const ticket = event.data?.data() as TicketDocument | undefined;
     if (!ticket || ticket.raisedByRole !== 'user') {
