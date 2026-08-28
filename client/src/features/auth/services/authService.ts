@@ -95,15 +95,14 @@ function generateSessionId(): string {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
 }
 
-async function checkSessionConflict(
-  role: Role,
-): Promise<SignInResult> {
+async function checkSessionConflict(role: Role): Promise<SignInResult> {
   const sessionId = generateSessionId();
   const result = await checkSession({
     sessionId,
     deviceInfo: {
       platform: Platform.OS === 'web' ? 'web' : 'android',
-      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+      userAgent:
+        typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
     },
   });
 
@@ -198,6 +197,20 @@ export async function signOut(): Promise<void> {
   } catch {
     // Best-effort: session cleanup failed, proceed with Firebase sign-out.
   }
+  try {
+    await firebaseSignOut(getFirebaseAuth());
+  } catch {
+    // Already signed out, offline, or no Auth backing: nothing to recover.
+  }
+}
+
+/**
+ * Signs out of Firebase on this device only, without touching the server-side
+ * `sessions/{uid}` document. Used by the session-conflict "Go back" action:
+ * the other, active device keeps its session — this device merely abandons its
+ * in-flight sign-in attempt.
+ */
+export async function signOutLocally(): Promise<void> {
   try {
     await firebaseSignOut(getFirebaseAuth());
   } catch {

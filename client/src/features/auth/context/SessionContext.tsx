@@ -166,7 +166,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         signingOutRef.current = true;
         wasAuthenticatedRef.current = false;
         userRef.current = null;
-        setState({ ...IDLE_STATE, reason: 'expired' });
+        setState({ ...IDLE_STATE, reason: 'invalidated' });
       }
     });
 
@@ -175,7 +175,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         signingOutRef.current = true;
         wasAuthenticatedRef.current = false;
         userRef.current = null;
-        setState({ ...IDLE_STATE, reason: 'expired' });
+        setState({ ...IDLE_STATE, reason: 'invalidated' });
       }
     });
 

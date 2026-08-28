@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { getSessionStatus, sendHeartbeat } from './sessionService';
 
 const STORAGE_KEY_PREFIX = 'everest.sessionInvalidated.';
@@ -10,8 +11,19 @@ function storageKey(uid: string): string {
   return `${STORAGE_KEY_PREFIX}${uid}`;
 }
 
-export function markSessionInvalidated(uid: string): void {
+/**
+ * Writes the cross-tab invalidation sentinel keyed by the signed-in user's
+ * uid (the same uid `subscribeToSessionInvalidation` listens on). The session
+ * document lives at `sessions/{uid}`, so the key must be the uid — not the
+ * opaque generated `sessionId` value — or the other tab's storage event never
+ * matches.
+ */
+export function markSessionInvalidated(): void {
   if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    return;
+  }
+  const uid = getFirebaseAuth().currentUser?.uid;
+  if (!uid) {
     return;
   }
   try {

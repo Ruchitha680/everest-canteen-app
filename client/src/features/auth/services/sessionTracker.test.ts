@@ -8,6 +8,10 @@ jest.mock('react-native', () => ({
   Platform: { OS: 'web' },
 }));
 
+jest.mock('../../../services/firebase/firebase', () => ({
+  getFirebaseAuth: () => mockGetFirebaseAuth(),
+}));
+
 jest.mock('./sessionService', () => ({
   getSessionStatus: jest.fn(),
 }));
@@ -15,6 +19,7 @@ jest.mock('./sessionService', () => ({
 import { getSessionStatus } from './sessionService';
 
 const mockGetSessionStatus = jest.mocked(getSessionStatus);
+const mockGetFirebaseAuth = jest.fn();
 
 describe('sessionTracker', () => {
   const originalWindow = global.window;
@@ -30,19 +35,35 @@ describe('sessionTracker', () => {
   });
 
   describe('markSessionInvalidated', () => {
-    it('writes sentinel key to localStorage', () => {
+    it('writes sentinel key to localStorage keyed by the current user uid', () => {
       const mockSetItem = jest.fn();
       Object.defineProperty(global, 'localStorage', {
         value: { setItem: mockSetItem },
         writable: true,
       });
+      mockGetFirebaseAuth.mockReturnValue({
+        currentUser: { uid: 'user-123' },
+      });
 
-      markSessionInvalidated('user-123');
+      markSessionInvalidated();
 
       expect(mockSetItem).toHaveBeenCalledWith(
         'everest.sessionInvalidated.user-123',
         expect.any(String),
       );
+    });
+
+    it('does not write when there is no signed-in user', () => {
+      const mockSetItem = jest.fn();
+      Object.defineProperty(global, 'localStorage', {
+        value: { setItem: mockSetItem },
+        writable: true,
+      });
+      mockGetFirebaseAuth.mockReturnValue({ currentUser: null });
+
+      markSessionInvalidated();
+
+      expect(mockSetItem).not.toHaveBeenCalled();
     });
   });
 
@@ -60,17 +81,11 @@ describe('sessionTracker', () => {
 
       const unsub = subscribeToSessionInvalidation('user-123', jest.fn());
 
-      expect(addSpy).toHaveBeenCalledWith(
-        'storage',
-        expect.any(Function),
-      );
+      expect(addSpy).toHaveBeenCalledWith('storage', expect.any(Function));
 
       unsub();
 
-      expect(removeSpy).toHaveBeenCalledWith(
-        'storage',
-        expect.any(Function),
-      );
+      expect(removeSpy).toHaveBeenCalledWith('storage', expect.any(Function));
     });
 
     it('calls handler when matching storage key changes', () => {

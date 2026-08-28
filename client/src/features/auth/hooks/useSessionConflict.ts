@@ -1,10 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 
-import { signOut } from '../services/authService';
-import {
-  checkSession,
-  invalidateSession,
-} from '../services/sessionService';
+import strings from '../../../constants/strings.json';
+import { signOutLocally } from '../services/authService';
+import { checkSession, invalidateSession } from '../services/sessionService';
 import { markSessionInvalidated } from '../services/sessionTracker';
 import type {
   SessionCheckResult,
@@ -32,12 +30,9 @@ export function useSessionConflict(): UseSessionConflictReturn {
   const [error, setError] = useState<string | null>(null);
   const pendingSessionIdRef = useRef<string | null>(null);
 
-  const setConflictInfo = useCallback(
-    (info: SessionConflictInfo | null) => {
-      setConflictInfoState(info);
-    },
-    [],
-  );
+  const setConflictInfo = useCallback((info: SessionConflictInfo | null) => {
+    setConflictInfoState(info);
+  }, []);
 
   const checkForConflict = useCallback(
     async (sessionId: string): Promise<SessionCheckResult> => {
@@ -52,12 +47,12 @@ export function useSessionConflict(): UseSessionConflictReturn {
           setConflictInfoState(result.existingSession);
           pendingSessionIdRef.current = sessionId;
         } else if (!result.ok) {
-          setError('Failed to check session. Please try again.');
+          setError(strings.auth.session.checkFailed);
         }
 
         return result;
       } catch {
-        setError('Failed to check session. Please try again.');
+        setError(strings.auth.session.checkFailed);
         return { ok: false, error: 'unexpectedError' };
       } finally {
         setIsChecking(false);
@@ -81,15 +76,15 @@ export function useSessionConflict(): UseSessionConflictReturn {
         });
 
         if (result.ok) {
-          markSessionInvalidated(conflictInfo.sessionId);
+          markSessionInvalidated();
           setConflictInfoState(null);
           return result;
         }
 
-        setError('Could not sign out the other device. Please try again.');
+        setError(strings.auth.session.invalidationFailed);
         return result;
       } catch {
-        setError('Could not sign out the other device. Please try again.');
+        setError(strings.auth.session.invalidationFailed);
         return { ok: false, error: 'unexpectedError' };
       } finally {
         setIsInvalidating(false);
@@ -101,7 +96,9 @@ export function useSessionConflict(): UseSessionConflictReturn {
     setError(null);
 
     try {
-      await signOut();
+      // Abandon this device's in-flight sign-in without touching the other
+      // (active) device's session: a local Firebase sign-out only.
+      await signOutLocally();
       setConflictInfoState(null);
     } catch {
       // Best effort - sign out catches errors internally

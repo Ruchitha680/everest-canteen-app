@@ -2,10 +2,11 @@ export type Role = 'user' | 'chef';
 
 /**
  * Why the last signed-in session ended. Drives the Sign-In screen notice:
- * `'expired'` shows the notice (involuntary revocation), `'signedOut'` lands
- * silently, `null` means no session end has been observed yet.
+ * `'expired'` shows the generic expiry notice, `'invalidated'` shows the
+ * device-conflict notice (the session was ended by a login elsewhere),
+ * `'signedOut'` lands silently, `null` means no session end observed yet.
  */
-export type SessionEndReason = 'expired' | 'signedOut' | null;
+export type SessionEndReason = 'expired' | 'invalidated' | 'signedOut' | null;
 
 export type ValidationError =
   | 'emailRequired'
@@ -101,8 +102,7 @@ export type SessionCheckResult =
   | { ok: false; error: ValidationError };
 
 export type SessionInvalidationResult =
-  | { ok: true; sessionId: string }
-  | { ok: false; error: ValidationError };
+  { ok: true; sessionId: string } | { ok: false; error: ValidationError };
 
 export type SessionStatus = 'active' | 'invalidated' | 'none';
 

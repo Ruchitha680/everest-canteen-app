@@ -1,9 +1,11 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
 
+import strings from '../../../constants/strings.json';
+
 const mockCheckSession = jest.fn();
 const mockInvalidateSession = jest.fn();
-const mockSignOut = jest.fn();
+const mockSignOutLocally = jest.fn();
 
 jest.mock('../services/sessionService', () => ({
   checkSession: (...args: unknown[]) => mockCheckSession(...args),
@@ -11,7 +13,11 @@ jest.mock('../services/sessionService', () => ({
 }));
 
 jest.mock('../services/authService', () => ({
-  signOut: (...args: unknown[]) => mockSignOut(...args),
+  signOutLocally: (...args: unknown[]) => mockSignOutLocally(...args),
+}));
+
+jest.mock('../../../services/firebase/firebase', () => ({
+  getFirebaseAuth: () => ({ currentUser: null }),
 }));
 
 import { useSessionConflict } from './useSessionConflict';
@@ -106,9 +112,7 @@ describe('useSessionConflict', () => {
         await harness.state.checkForConflict('session-123');
       });
 
-      expect(harness.state.error).toBe(
-        'Failed to check session. Please try again.',
-      );
+      expect(harness.state.error).toBe(strings.auth.session.checkFailed);
     });
 
     it('does not set conflictInfo when no conflict', async () => {
@@ -194,14 +198,12 @@ describe('useSessionConflict', () => {
         await harness.state.continueHere();
       });
 
-      expect(harness.state.error).toBe(
-        'Could not sign out the other device. Please try again.',
-      );
+      expect(harness.state.error).toBe(strings.auth.session.invalidationFailed);
     });
   });
 
   describe('goBack', () => {
-    it('calls signOut and clears conflict', async () => {
+    it('signs out of Firebase locally (not via server logout) and clears conflict', async () => {
       mockCheckSession.mockResolvedValue({
         ok: true,
         status: 'conflict',
@@ -213,7 +215,7 @@ describe('useSessionConflict', () => {
         },
       });
 
-      mockSignOut.mockResolvedValue();
+      mockSignOutLocally.mockResolvedValue();
 
       const harness = createHarness();
       await harness.render();
@@ -226,7 +228,7 @@ describe('useSessionConflict', () => {
         await harness.state.goBack();
       });
 
-      expect(mockSignOut).toHaveBeenCalled();
+      expect(mockSignOutLocally).toHaveBeenCalled();
       expect(harness.state.conflictInfo).toBeNull();
     });
   });

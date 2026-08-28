@@ -49,7 +49,10 @@
       "goBack": "Go back",
       "invalidating": "Signing out other device…",
       "invalidationFailed": "Could not sign out the other device. Please try again.",
-      "invalidatedNotice": "Your session was ended because you logged in from another device.",
+      "checkFailed": "Failed to check session. Please try again.",
+      "invalidatedTitle": "You were signed out",
+      "invalidatedNotice": "You logged in from another device.",
+      "invalidatedDismiss": "OK",
       "checking": "Checking session…"
     },
 
