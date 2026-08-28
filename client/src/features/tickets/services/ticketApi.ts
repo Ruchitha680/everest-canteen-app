@@ -30,6 +30,7 @@ interface ServerTicket {
   status?: unknown;
   createdAt?: unknown;
   uid?: unknown;
+  raisedByRole?: unknown;
   raisedByName?: unknown;
 }
 
@@ -80,6 +81,7 @@ export function toTicket(doc: ServerTicket): Ticket | null {
     time: createdAt ? formatOrderTimestamp(createdAt) : 'Just now',
     createdAt,
     raisedByUid: typeof doc.uid === 'string' ? doc.uid : '',
+    raisedByRole: doc.raisedByRole === 'chef' ? 'chef' : 'user',
     raisedByName:
       typeof doc.raisedByName === 'string' && doc.raisedByName.length > 0
         ? doc.raisedByName
