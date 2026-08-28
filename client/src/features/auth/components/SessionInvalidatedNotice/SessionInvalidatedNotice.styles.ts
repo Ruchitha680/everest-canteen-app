@@ -41,6 +41,23 @@ export const createStyles = ({
       fontSize: typography.size.md,
       color: colors.textMuted,
       textAlign: 'center',
+      marginBottom: spacing.xl,
       lineHeight: 22,
+    },
+    dismissButton: {
+      width: '100%',
+      height: 56,
+      borderRadius: radius.field,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dismissButtonPressed: {
+      opacity: 0.8,
+    },
+    dismissButtonText: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.md,
+      color: palette.white,
     },
   });
