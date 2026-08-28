@@ -14,7 +14,7 @@
     "seed:menu": "node server/scripts/seed-menu.mjs",
     "dev:client": "sh scripts/dev-client.sh",
     "dev:server": "npm run build:server && infisical run --env=dev -- node server/dist/local.js",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node --stack-size=16384 node_modules/typescript/bin/tsc --noEmit",
     "typecheck:server": "tsc --noEmit -p server/tsconfig.json",
     "build:server": "tsc -p server/tsconfig.json",
     "lint:client": "eslint client/",
