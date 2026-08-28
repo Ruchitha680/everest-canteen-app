@@ -1,13 +1,17 @@
 import { getMessaging } from 'firebase-admin/messaging';
-import { getAuth } from 'firebase-admin/auth';
-import { getChefEmail } from '../config/env';
 import { ensureFirebaseAdminApp, getCanteenFirestore } from '../config/firebase';
-import { getTokensByUid, removeTokenFromAllUsers } from './fcmTokenService';
+import {
+  getChefNotificationTokens,
+  getTokensByUid,
+  getWebTokensByUid,
+  removeTokenFromAllUsers,
+} from './fcmTokenService';
 import {
   sendOrderCompletedNotification,
   sendTicketRaisedNotification,
 } from './notificationService';
 import type { TicketDocument } from '../types/ticket';
+import type { NotificationTokenRecord } from '../types/notification';
 
 jest.mock('firebase-admin/messaging', () => ({ getMessaging: jest.fn() }));
 jest.mock('firebase-admin/auth', () => ({ getAuth: jest.fn() }));
@@ -15,18 +19,18 @@ jest.mock('../config/firebase', () => ({
   ensureFirebaseAdminApp: jest.fn(),
   getCanteenFirestore: jest.fn(),
 }));
-jest.mock('../config/env', () => ({ getChefEmail: jest.fn() }));
 jest.mock('./fcmTokenService', () => ({
+  getChefNotificationTokens: jest.fn(),
+  getWebTokensByUid: jest.fn(),
   getTokensByUid: jest.fn(),
   removeTokenFromAllUsers: jest.fn(),
 }));
 
 const mockGetMessaging = jest.mocked(getMessaging);
-const mockGetAuth = jest.mocked(getAuth);
+const mockGetChefTokens = jest.mocked(getChefNotificationTokens);
 const mockGetTokensByUid = jest.mocked(getTokensByUid);
 const mockEnsureFirebaseAdminApp = jest.mocked(ensureFirebaseAdminApp);
-const mockGetChefEmail = jest.mocked(getChefEmail);
-const mockGetFirestore = jest.mocked(getCanteenFirestore);
+const mockRemoveToken = jest.mocked(removeTokenFromAllUsers);
 
 function makeOrder(overrides: Record<string, unknown> = {}) {
   return {
@@ -126,47 +130,54 @@ const TICKET: TicketDocument = {
   updatedAt: '2026-08-28T03:00:00.000Z',
 };
 
-function mockChefTokens(tokens: string[]): void {
-  mockGetChefEmail.mockReturnValue('chef@everest.com');
-  mockGetAuth.mockReturnValue({
-    getUserByEmail: jest.fn().mockResolvedValue({ uid: 'chef-uid' }),
-  } as never);
-  mockGetFirestore.mockReturnValue({
-    collection: jest.fn(() => ({
-      doc: jest.fn(() => ({
-        get: jest.fn().mockResolvedValue({
-          exists: tokens.length > 0,
-          data: () => ({ fcmTokens: tokens }),
-        }),
-      })),
-      where: jest.fn().mockResolvedValue({ empty: true, docs: [] }),
-    })),
-  } as never);
+function webToken(token: string): NotificationTokenRecord {
+  return { kind: 'web', token, registeredAt: '2026-08-28T03:00:00.000Z' };
+}
+
+function expoToken(token: string): NotificationTokenRecord {
+  return { kind: 'expo', token, registeredAt: '2026-08-28T03:00:00.000Z' };
 }
 
 describe('sendTicketRaisedNotification', () => {
+  const originalFetch = global.fetch;
+
   beforeEach(() => {
     jest.clearAllMocks();
+    global.fetch = originalFetch;
   });
 
-  it('sends a ticket notification to the Chef with full context', async () => {
-    mockChefTokens(['chef-token-1']);
-    const sendEach = jest
-      .fn()
-      .mockResolvedValue({ responses: [{ success: true, error: undefined }] });
+  it('sends via FCM to every Chef web token with title and location body', async () => {
+    mockGetChefTokens.mockResolvedValue([
+      webToken('chef-token-1'),
+      webToken('chef-token-2'),
+    ]);
+    const sendEach = jest.fn().mockResolvedValue({
+      responses: [
+        { success: true, error: undefined },
+        { success: true, error: undefined },
+      ],
+    });
     mockGetMessaging.mockReturnValue({ sendEach } as never);
 
     await sendTicketRaisedNotification(TICKET);
 
+    expect(ensureFirebaseAdminApp).toHaveBeenCalled();
     expect(sendEach).toHaveBeenCalledTimes(1);
-    const message = sendEach.mock.calls[0][0][0];
-    expect(message.token).toBe('chef-token-1');
-    expect(message.notification.title).toBe('New ticket raised');
-    expect(message.notification.body).toContain('AC leaking');
-    expect(message.notification.body).toContain('Electrician');
-    expect(message.notification.body).toContain('Block B / Room 204');
-    expect(message.notification.body).toContain('Alex Johnson');
-    expect(message.data).toMatchObject({
+    const messages = sendEach.mock.calls[0][0] as Array<{
+      token: string;
+      notification: { title: string; body: string };
+      data: Record<string, string>;
+    }>;
+    expect(messages.map((message) => message.token)).toStrictEqual([
+      'chef-token-1',
+      'chef-token-2',
+    ]);
+    expect(messages[0]?.notification.title).toBe('New ticket raised');
+    // Body carries the ticket title · location (the push UI contract).
+    expect(messages[0]?.notification.body).toBe(
+      'AC leaking · Block B / Room 204',
+    );
+    expect(messages[0]?.data).toMatchObject({
       ticketId: 'TKT-123456',
       title: 'AC leaking',
       category: 'electrician',
@@ -176,8 +187,46 @@ describe('sendTicketRaisedNotification', () => {
     });
   });
 
-  it('is a no-op when the Chef has no registered tokens', async () => {
-    mockChefTokens([]);
+  it('fans out to Expo push (existing paths) for mobile tokens with the same payload', async () => {
+    mockGetChefTokens.mockResolvedValue([
+      webToken('chef-web-token'),
+      expoToken('ExponentPushToken[chef-phone]'),
+    ]);
+    const sendEach = jest
+      .fn()
+      .mockResolvedValue({ responses: [{ success: true, error: undefined }] });
+    mockGetMessaging.mockReturnValue({ sendEach } as never);
+    const fetchMock = jest.fn().mockResolvedValue({
+      json: () => Promise.resolve({ data: [{ status: 'ok' }] }),
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await sendTicketRaisedNotification(TICKET);
+
+    expect(
+      sendEach.mock.calls[0][0].map(
+        (message: { token: string }) => message.token,
+      ),
+    ).toStrictEqual(['chef-web-token']);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://exp.host/--/api/v2/push/send',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    const posted = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(posted).toEqual([
+      {
+        to: 'ExponentPushToken[chef-phone]',
+        title: 'New ticket raised',
+        body: 'AC leaking · Block B / Room 204',
+        data: expect.objectContaining({ ticketId: 'TKT-123456' }),
+        channelId: 'tickets',
+      },
+    ]);
+  });
+
+  it('is a no-op when no Chef has registered tokens', async () => {
+    mockGetChefTokens.mockResolvedValue([]);
     const sendEach = jest.fn();
     mockGetMessaging.mockReturnValue({ sendEach } as never);
 
@@ -185,8 +234,42 @@ describe('sendTicketRaisedNotification', () => {
     expect(sendEach).not.toHaveBeenCalled();
   });
 
-  it('swallows a send failure so it never throws', async () => {
-    mockChefTokens(['chef-token-1']);
+  it('prunes stale FCM tokens reported as no longer registered', async () => {
+    mockGetChefTokens.mockResolvedValue([webToken('stale-token')]);
+    mockGetMessaging.mockReturnValue({
+      sendEach: jest.fn().mockResolvedValue({
+        responses: [
+          {
+            success: false,
+            error: { code: 'messaging/registration-token-not-registered' },
+          },
+        ],
+      }),
+    } as never);
+
+    await sendTicketRaisedNotification(TICKET);
+
+    expect(mockRemoveToken).toHaveBeenCalledWith('stale-token');
+  });
+
+  it('prunes Expo tokens Expo reports as DeviceNotRegistered', async () => {
+    mockGetChefTokens.mockResolvedValue([expoToken('ExponentPushToken[dead]')]);
+    global.fetch = jest.fn().mockResolvedValue({
+      json: () =>
+        Promise.resolve({
+          data: [
+            { status: 'error', details: { error: 'DeviceNotRegistered' } },
+          ],
+        }),
+    }) as unknown as typeof fetch;
+
+    await sendTicketRaisedNotification(TICKET);
+
+    expect(mockRemoveToken).toHaveBeenCalledWith('ExponentPushToken[dead]');
+  });
+
+  it('swallows a send failure so it never affects ticket creation', async () => {
+    mockGetChefTokens.mockResolvedValue([webToken('chef-token-1')]);
     mockGetMessaging.mockReturnValue({
       sendEach: jest.fn().mockRejectedValue(new Error('messaging/unavailable')),
     } as never);
