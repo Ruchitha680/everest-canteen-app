@@ -20,33 +20,35 @@ export const createStyles = (
     },
     content: {
       paddingHorizontal: spacing.xl,
-      paddingTop: spacing.xxl + 3,
       paddingBottom: compact ? spacing.xxl + 40 : spacing.xxl + 8,
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
+      gap: spacing.md,
     },
-    searchBar: {
-      marginTop: spacing.xl,
+    filterBarSticky: {
+      backgroundColor: colors.surface,
+      gap: spacing.lg,
+      paddingBottom: spacing.xs,
     },
     sectionHeading: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.md - 4,
-      marginTop: spacing.xxl + 8,
+      gap: spacing.sm,
+      marginTop: spacing.xs,
     },
     sectionEmoji: {
-      fontSize: 28,
+      fontSize: typography.size.lg,
     },
     sectionTitle: {
-      fontFamily: fonts.bold,
-      fontSize: compact ? typography.size.xl : 36,
-      lineHeight: compact ? 34 : 40,
+      fontFamily: fonts.extrabold,
+      fontSize: compact ? typography.size.lg : typography.size.xl,
+      lineHeight: compact ? typography.size.lg + 6 : typography.size.xl + 6,
       color: colors.heading,
     },
     cardList: {
-      gap: spacing.xl - 4,
-      marginTop: spacing.xl + 1,
+      alignItems: 'flex-start',
+      gap: spacing.md + 2,
     },
     actionError: {
       marginTop: spacing.lg,
@@ -71,10 +73,10 @@ export const createStyles = (
       elevation: 5,
     },
     fabIcon: {
+      fontFamily: fonts.regular,
       fontSize: 24,
       lineHeight: 28,
       color: colors.textOnAccent,
-      fontWeight: '600',
     },
     toast: {
       position: 'absolute',

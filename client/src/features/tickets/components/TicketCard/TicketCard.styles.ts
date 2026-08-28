@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, dimensions, fonts, spacing, radius }: Theme,
+  { colors, dimensions, fonts, spacing, radius, typography }: Theme,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
   },
@@ -50,13 +50,13 @@ export const createStyles = (
     },
     title: {
       fontFamily: fonts.bold,
-      fontSize: s(22),
-      lineHeight: s(28),
+      fontSize: s(typography.size.md),
+      lineHeight: s(typography.size.md + 6),
       color: colors.heading,
     },
     metaStack: {
       alignItems: 'flex-start',
-      gap: spacing.xl - 4,
+      gap: spacing.md + 2,
       marginTop: spacing.md,
     },
     actionRow: {
@@ -67,22 +67,24 @@ export const createStyles = (
     },
     metaLine: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
-      flexWrap: 'wrap',
+      alignItems: 'center',
       gap: spacing.sm,
     },
     location: {
       fontFamily: fonts.regular,
-      fontSize: 16,
-      lineHeight: 22,
+      fontSize: s(typography.size.sm),
+      lineHeight: s(typography.size.sm + 4),
       color: colors.muted,
+      flex: 1,
       flexShrink: 1,
     },
     time: {
       fontFamily: fonts.regular,
-      fontSize: 15,
-      lineHeight: 21,
+      fontSize: s(typography.size.sm),
+      lineHeight: s(typography.size.sm + 4),
       color: colors.muted,
+      flexShrink: 0,
+      marginLeft: spacing.xs,
     },
     badge: {
       alignSelf: 'flex-start',
@@ -95,7 +97,7 @@ export const createStyles = (
     },
     badgeOpenText: {
       fontFamily: fonts.semibold,
-      fontSize: 15,
+      fontSize: s(typography.size.xs),
       color: colors.error,
     },
     badgeResolved: {
@@ -103,7 +105,7 @@ export const createStyles = (
     },
     badgeResolvedText: {
       fontFamily: fonts.semibold,
-      fontSize: 15,
+      fontSize: s(typography.size.xs),
       color: colors.green,
     },
     resolvePill: {
@@ -119,7 +121,7 @@ export const createStyles = (
     },
     resolveLabel: {
       fontFamily: fonts.semibold,
-      fontSize: 13,
+      fontSize: s(typography.size.sm),
       color: colors.green,
     },
     actionPill: {
@@ -135,7 +137,7 @@ export const createStyles = (
     },
     actionLabel: {
       fontFamily: fonts.semibold,
-      fontSize: 13,
+      fontSize: s(typography.size.sm),
       color: colors.textSecondary,
     },
     raisedByBadge: {
@@ -145,7 +147,7 @@ export const createStyles = (
     },
     raisedByText: {
       fontFamily: fonts.regular,
-      fontSize: 13,
+      fontSize: s(typography.size.sm),
       color: colors.textSecondary,
     },
   });
