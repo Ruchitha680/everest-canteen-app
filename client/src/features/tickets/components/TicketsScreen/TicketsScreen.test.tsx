@@ -117,6 +117,9 @@ const mockUpdateTicket = jest.mocked(updateTicketRequest);
 const mockResolveTicket = jest.mocked(resolveTicketRequest);
 const mockSubscribe = jest.mocked(subscribeToTicketUpdates);
 
+/** Latest onTickets handler handed to the realtime subscription (spec 012). */
+let pushTickets: ((tickets: Ticket[]) => void) | null = null;
+
 function makeSession(uid: string | null, role: 'chef' | 'user'): void {
   const authContext = jest.requireMock('../../../auth/context/SessionContext');
   const useSession = authContext.useSession as jest.Mock;
@@ -140,6 +143,7 @@ function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
     time: 'Today · 10:00 AM',
     createdAt: '2026-08-25T10:00:00.000Z',
     raisedByUid: 'user-1',
+    raisedByRole: 'user',
     raisedByName: 'Alex Johnson',
     status: 'Open',
     ...overrides,
@@ -205,6 +209,7 @@ function texts(tree: renderer.ReactTestRenderer): unknown[] {
 describe('TicketsScreen', () => {
   beforeEach(() => {
     mockPush.mockClear();
+    pushTickets = null;
 
     mockRemoteSyncEnabled.mockReturnValue(true);
 
@@ -217,8 +222,10 @@ describe('TicketsScreen', () => {
     mockResolveTicket.mockResolvedValue(null);
 
     mockSubscribe.mockImplementation((_options, onTickets) => {
-      void onTickets;
-      return () => undefined;
+      pushTickets = onTickets;
+      return () => {
+        pushTickets = null;
+      };
     });
   });
 
@@ -967,5 +974,100 @@ describe('TicketsScreen', () => {
     );
 
     expect(cards.size).toBe(1);
+  });
+
+  describe('chef in-app notification (spec 012)', () => {
+    function newUserTicket(id: string): Ticket {
+      return makeTicket({
+        id,
+        title: 'Broken shower',
+        location: 'Block A / Washroom',
+        category: 'plumber',
+        raisedByUid: 'user-9',
+        raisedByRole: 'user',
+        status: 'Open',
+      });
+    }
+
+    it('shows the Tickets nav dot and banner to the Chef when a new User ticket arrives', async () => {
+      makeSession('chef-1', 'chef');
+
+      const tree = await renderScreen('chef');
+
+      expect(exists(tree, 'tickets-dot')).toBe(false);
+      expect(exists(tree, 'new-ticket-notification')).toBe(false);
+
+      await act(async () => {
+        pushTickets?.([newUserTicket('TKT-880001')]);
+      });
+
+      expect(exists(tree, 'tickets-dot')).toBe(true);
+      expect(exists(tree, 'new-ticket-notification')).toBe(true);
+    });
+
+    it('clears the dot once the Chef is on the Tickets screen (viewed)', async () => {
+      makeSession('chef-1', 'chef');
+
+      mockFetchTickets.mockResolvedValue([newUserTicket('TKT-880002')]);
+
+      const tree = await renderScreen('chef');
+
+      // Mounting the screen marks everything seen, so a fully-seeded list
+      // produces no dot.
+      expect(exists(tree, 'tickets-dot')).toBe(false);
+      expect(exists(tree, 'new-ticket-notification')).toBe(false);
+    });
+
+    it('re-firing the same snapshot keeps exactly one banner', async () => {
+      makeSession('chef-1', 'chef');
+
+      const tree = await renderScreen('chef');
+
+      const fresh = newUserTicket('TKT-880003');
+      await act(async () => {
+        pushTickets?.([fresh]);
+        pushTickets?.([fresh]);
+        pushTickets?.([fresh]);
+      });
+
+      const banners = tree.root.findAll(
+        (node) =>
+          typeof node.type !== 'string' &&
+          typeof node.type !== 'undefined' &&
+          node.type.name === 'NewTicketNotification',
+      );
+
+      expect(banners.length).toBe(1);
+      expect(exists(tree, 'tickets-dot')).toBe(true);
+    });
+
+    it('lets the Chef dismiss the banner', async () => {
+      makeSession('chef-1', 'chef');
+
+      const tree = await renderScreen('chef');
+
+      await act(async () => {
+        pushTickets?.([newUserTicket('TKT-880004')]);
+      });
+
+      expect(exists(tree, 'new-ticket-notification')).toBe(true);
+
+      await act(async () => {
+        findOne(tree, 'new-ticket-notification-dismiss').props.onPress();
+      });
+
+      expect(exists(tree, 'new-ticket-notification')).toBe(false);
+    });
+
+    it('never shows the Chef dot or banner to a User', async () => {
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        pushTickets?.([newUserTicket('TKT-880005')]);
+      });
+
+      expect(exists(tree, 'tickets-dot')).toBe(false);
+      expect(exists(tree, 'new-ticket-notification')).toBe(false);
+    });
   });
 });
