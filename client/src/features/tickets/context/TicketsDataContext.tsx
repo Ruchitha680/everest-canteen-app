@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -33,6 +34,19 @@ interface TicketsDataContextValue {
   reportTicket: (draft: TicketDraft) => Promise<boolean>;
   updateTicket: (ticketId: string, draft: TicketEditDraft) => Promise<boolean>;
   resolveTicket: (ticketId: string) => Promise<boolean>;
+  /**
+   * Chef-only in-app notification state (spec 012): driven by the same
+   * realtime ticket stream on both Web and Android, so it does not depend on
+   * FCM browser push. True while the Chef has not yet opened the Tickets
+   * screen since a new User-raised ticket arrived.
+   */
+  chefHasUnseenTickets: boolean;
+  /** The most recent User-raised ticket that just appeared (banner content). */
+  latestChefNotification: Ticket | null;
+  /** Clears the in-app banner once its message has been acknowledged. */
+  acknowledgeChefNotification: () => void;
+  /** Clears the unseen indicator when the Chef opens the Tickets screen. */
+  markChefTicketsViewed: () => void;
 }
 
 /**
@@ -40,6 +54,10 @@ interface TicketsDataContextValue {
  * (spec 010): the initial list loads from the API and stays live through the
  * snapshot/poll subscription in ticketsRealtime; mutation responses merge in
  * immediately so the actor sees their own change without waiting for sync.
+ *
+ * For the Chef (spec 012) the same live stream also surfaces an in-app
+ * notification the moment a new User-raised ticket appears — no FCM browser
+ * dependency, so it works identically on Web and Android.
  */
 const TicketsDataContext = createContext<TicketsDataContextValue | undefined>(
   undefined,
@@ -50,43 +68,82 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const isChef = role === 'chef';
 
+  const [chefHasUnseenTickets, setChefHasUnseenTickets] = useState(false);
+  const [latestChefNotification, setLatestChefNotification] =
+    useState<Ticket | null>(null);
+
+  // Track which ticket ids the Chef has already been shown, so only genuinely
+  // new tickets trigger the indicator. The initial load seeds the set (no
+  // notification for anything that predates the session).
+  const seenTicketIdsRef = useRef<Set<string>>(new Set());
+  const initialLoadRef = useRef(true);
+  const chefEnabledRef = useRef(false);
+
+  const processTicketsForChef = useCallback((next: Ticket[]): void => {
+    if (!chefEnabledRef.current) {
+      return;
+    }
+    if (initialLoadRef.current) {
+      initialLoadRef.current = false;
+      for (const t of next) {
+        seenTicketIdsRef.current.add(t.id);
+      }
+      return;
+    }
+    for (const t of next) {
+      if (
+        t.raisedByRole === 'user' &&
+        t.status === 'Open' &&
+        !seenTicketIdsRef.current.has(t.id)
+      ) {
+        seenTicketIdsRef.current.add(t.id);
+        setChefHasUnseenTickets(true);
+        setLatestChefNotification(t);
+      }
+    }
+  }, []);
+
   // Live list for the current viewer; no session or remote sync means an
   // intentionally empty collection (no static seed data).
   useEffect(() => {
     if (!remoteSyncEnabled() || !uid) {
       return undefined;
     }
+    chefEnabledRef.current = isChef;
+    initialLoadRef.current = true;
     let active = true;
+    const applyRemote = async (remote: Ticket[]): Promise<void> => {
+      if (!active) {
+        return;
+      }
+      try {
+        const token = await getIdToken();
+        const resolved = await resolveUnknownNames(remote, token ?? undefined);
+        processTicketsForChef(resolved);
+        setTickets(resolved);
+      } catch {
+        // Keep the previous ticket list when name resolution fails.
+      }
+    };
     void fetchTickets(isChef)
       .then(async (remote) => {
         if (active && remote) {
-          try {
-            const token = await getIdToken();
-            setTickets(await resolveUnknownNames(remote, token ?? undefined));
-          } catch {
-            // Keep the previous ticket list when name resolution fails.
-          }
+          await applyRemote(remote);
         }
       })
       .catch(() => undefined);
     const unsubscribe = subscribeToTicketUpdates(
       { isChef, sessionUid: uid },
-      async (next) => {
-        if (active) {
-          try {
-            const token = await getIdToken();
-            setTickets(await resolveUnknownNames(next, token ?? undefined));
-          } catch {
-            // Keep the previous ticket list when name resolution fails.
-          }
-        }
+      (next) => {
+        void applyRemote(next);
       },
     );
     return () => {
       active = false;
+      chefEnabledRef.current = false;
       unsubscribe();
     };
-  }, [isChef, uid]);
+  }, [isChef, uid, processTicketsForChef]);
 
   const reportTicket = useCallback(
     async (draft: TicketDraft) => {
@@ -168,14 +225,35 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
     [isChef],
   );
 
+  const acknowledgeChefNotification = useCallback(() => {
+    setLatestChefNotification(null);
+  }, []);
+
+  const markChefTicketsViewed = useCallback(() => {
+    setChefHasUnseenTickets(false);
+  }, []);
+
   const value = useMemo(
     () => ({
       tickets: sortTickets(tickets),
       reportTicket,
       updateTicket,
       resolveTicket,
+      chefHasUnseenTickets,
+      latestChefNotification,
+      acknowledgeChefNotification,
+      markChefTicketsViewed,
     }),
-    [tickets, reportTicket, updateTicket, resolveTicket],
+    [
+      tickets,
+      reportTicket,
+      updateTicket,
+      resolveTicket,
+      chefHasUnseenTickets,
+      latestChefNotification,
+      acknowledgeChefNotification,
+      markChefTicketsViewed,
+    ],
   );
 
   return (
