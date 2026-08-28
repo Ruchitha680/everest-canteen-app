@@ -8,6 +8,7 @@ import { apiBaseUrl } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import type { Role, SignInResult, ValidationError } from '../types';
 import { checkSession, logoutSession } from './sessionService';
+import { storeOwnSession } from './sessionTracker';
 
 export const SIGN_IN_LATENCY_MS = 500;
 
@@ -91,7 +92,7 @@ function mapFirebaseAuthError(error: unknown): ValidationError {
   }
 }
 
-function generateSessionId(): string {
+export function generateSessionId(): string {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
 }
 
@@ -120,7 +121,18 @@ async function checkSessionConflict(role: Role): Promise<SignInResult> {
     };
   }
 
-  return { ok: true, role, sessionPersisted: true };
+  const auth = getFirebaseAuth();
+  const uid = auth.currentUser?.uid;
+  if (uid) {
+    storeOwnSession(uid, result.sessionId);
+  }
+
+  return {
+    ok: true,
+    role,
+    sessionPersisted: true,
+    sessionId: result.sessionId,
+  };
 }
 
 export async function signIn(

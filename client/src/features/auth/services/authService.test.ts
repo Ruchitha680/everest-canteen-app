@@ -175,6 +175,7 @@ describe('signIn', () => {
       ok: true,
       role: 'chef',
       sessionPersisted: true,
+      sessionId: 'test-session-id',
     });
     expect(mockFirebaseSignIn).toHaveBeenCalledWith(
       {},
@@ -207,6 +208,7 @@ describe('signIn', () => {
       ok: true,
       role: 'user',
       sessionPersisted: true,
+      sessionId: 'test-session-id',
     });
     expect(mockUserDirectoryCalledWith()).toBe('chaitanya@everest.engineering');
     expect(mockFirebaseSignIn).toHaveBeenCalledWith(
@@ -384,6 +386,7 @@ describe('signIn', () => {
       ok: true,
       role: 'chef',
       sessionPersisted: true,
+      sessionId: 'test-session-id',
     });
     expect(mockFirebaseSignIn).toHaveBeenCalledWith(
       {},
@@ -423,6 +426,7 @@ describe('signIn chef persistence (spec 010 R3)', () => {
       ok: true,
       role: 'chef',
       sessionPersisted: true,
+      sessionId: 'test-session-id',
     });
     expect(mockFirebaseSignIn).toHaveBeenCalledWith(
       {},

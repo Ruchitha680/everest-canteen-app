@@ -16,6 +16,7 @@ import {
   subscribeToSessionInvalidation,
   startSessionStatusPolling,
   startHeartbeatPolling,
+  clearOwnSession,
 } from '../services/sessionTracker';
 import type { Role, SessionEndReason } from '../types';
 
@@ -163,6 +164,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     const unsubInvalidation = subscribeToSessionInvalidation(user.uid, () => {
       if (mountedRef.current) {
+        clearOwnSession(user.uid);
         signingOutRef.current = true;
         wasAuthenticatedRef.current = false;
         userRef.current = null;
@@ -172,6 +174,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     const unsubPolling = startSessionStatusPolling(user.uid, () => {
       if (mountedRef.current) {
+        clearOwnSession(user.uid);
         signingOutRef.current = true;
         wasAuthenticatedRef.current = false;
         userRef.current = null;

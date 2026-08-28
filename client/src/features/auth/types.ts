@@ -20,7 +20,7 @@ export type ValidationError =
   | 'unexpectedError';
 
 export type SignInResult =
-  | { ok: true; role: Role; sessionPersisted: boolean }
+  | { ok: true; role: Role; sessionPersisted: boolean; sessionId: string }
   | { ok: false; error: ValidationError }
   | {
       ok: true;
