@@ -14,7 +14,7 @@ import {
   resolveTicketAsChef,
 } from '../services/ticketService';
 import { getUserContact } from '../models/ticketModel';
-import { hasChefAuthority } from '../utils/httpGuards';
+import { isChefIdentity } from '../middleware/requireChef';
 import { created, failure, ok } from '../utils/responses';
 
 function requireUid(req: Request, res: Response): string | null {
@@ -50,9 +50,9 @@ function readTicketId(req: Request): string {
   return typeof req.params.ticketId === 'string' ? req.params.ticketId : '';
 }
 
-/** Chef authority gates both the full list and resolve (menu guard reuse). */
+/** Chef authority gates both the full list and resolve (identity-based). */
 function isChef(req: Request): boolean {
-  return hasChefAuthority(req);
+  return isChefIdentity(req);
 }
 
 export function ticketsListController(
