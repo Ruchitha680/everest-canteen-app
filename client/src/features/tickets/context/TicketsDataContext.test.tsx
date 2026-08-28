@@ -58,6 +58,7 @@ function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
     time: 'Today · 10:00 AM',
     createdAt: '2026-08-25T10:00:00.000Z',
     raisedByUid: 'user-1',
+    raisedByRole: 'user',
     raisedByName: 'Alex Johnson',
     status: 'Open',
     ...overrides,
@@ -78,6 +79,10 @@ let snapshot: {
     draft: Pick<TicketDraft, 'title' | 'location' | 'category'>,
   ) => Promise<boolean>;
   resolveTicket: (id: string) => Promise<boolean>;
+  chefHasUnseenTickets: boolean;
+  latestChefNotification: Ticket | null;
+  acknowledgeChefNotification: () => void;
+  markChefTicketsViewed: () => void;
 } | null = null;
 
 /** Latest onTickets handler handed to the realtime subscription. */
@@ -234,5 +239,114 @@ describe('TicketsDataContext', () => {
     expect(message).toMatch(
       /useTicketsData must be used within a TicketsDataProvider/,
     );
+  });
+
+  describe('chef in-app notification (spec 012)', () => {
+    it('flags a new User-raised ticket as unseen for the Chef', async () => {
+      makeSession('chef-1', 'chef');
+      await renderTree(<Reader />);
+
+      const fresh = makeTicket({ id: 'TKT-700001', raisedByUid: 'user-9' });
+
+      await act(async () => {
+        pushTickets?.([fresh]);
+      });
+
+      expect(ctx().chefHasUnseenTickets).toBe(true);
+      expect(ctx().latestChefNotification?.id).toBe('TKT-700001');
+    });
+
+    it('fires once per new ticket even when the same snapshot re-fires', async () => {
+      makeSession('chef-1', 'chef');
+      await renderTree(<Reader />);
+
+      const fresh = makeTicket({ id: 'TKT-700002', raisedByUid: 'user-9' });
+      const snapshot: Ticket[] = [fresh];
+
+      await act(async () => {
+        pushTickets?.(snapshot);
+        pushTickets?.(snapshot);
+        pushTickets?.(snapshot);
+      });
+
+      // Still one unseen flag and the banner stays on the single new ticket.
+      expect(ctx().chefHasUnseenTickets).toBe(true);
+      expect(ctx().latestChefNotification?.id).toBe('TKT-700002');
+    });
+
+    it('ignores pre-existing tickets and Chef-raised tickets', async () => {
+      const preExisting = makeTicket({ id: 'TKT-700003' });
+      const chefRaised = makeTicket({
+        id: 'TKT-700004',
+        raisedByRole: 'chef',
+        raisedByUid: 'chef-1',
+      });
+
+      // The initial fetch seeds the seen set, so a re-fired snapshot that
+      // carries the same ticket must not re-notify.
+      mockFetchTickets.mockResolvedValue([preExisting]);
+
+      makeSession('chef-1', 'chef');
+      await renderTree(<Reader />);
+
+      await act(async () => {
+        pushTickets?.([preExisting, chefRaised]);
+      });
+
+      expect(ctx().chefHasUnseenTickets).toBe(false);
+      expect(ctx().latestChefNotification).toBeNull();
+    });
+
+    it('clears the unseen flag via markChefTicketsViewed', async () => {
+      makeSession('chef-1', 'chef');
+      await renderTree(<Reader />);
+
+      await act(async () => {
+        pushTickets?.([
+          makeTicket({ id: 'TKT-700005', raisedByUid: 'user-9' }),
+        ]);
+      });
+
+      expect(ctx().chefHasUnseenTickets).toBe(true);
+
+      await act(async () => {
+        ctx().markChefTicketsViewed();
+      });
+
+      expect(ctx().chefHasUnseenTickets).toBe(false);
+      expect(ctx().latestChefNotification?.id).toBe('TKT-700005');
+    });
+
+    it('acknowledges the banner without touching the unseen flag', async () => {
+      makeSession('chef-1', 'chef');
+      await renderTree(<Reader />);
+
+      await act(async () => {
+        pushTickets?.([
+          makeTicket({ id: 'TKT-700006', raisedByUid: 'user-9' }),
+        ]);
+      });
+
+      await act(async () => {
+        ctx().acknowledgeChefNotification();
+      });
+
+      expect(ctx().latestChefNotification).toBeNull();
+      expect(ctx().chefHasUnseenTickets).toBe(true);
+    });
+
+    it('never flags tickets for a User viewer', async () => {
+      makeSession('user-1', 'user');
+      await renderTree(<Reader />);
+
+      await act(async () => {
+        pushTickets?.([
+          makeTicket({ id: 'TKT-700007', raisedByUid: 'user-9' }),
+        ]);
+      });
+
+      expect(ctx().chefHasUnseenTickets).toBe(false);
+      expect(ctx().latestChefNotification).toBeNull();
+    });
   });
 });
