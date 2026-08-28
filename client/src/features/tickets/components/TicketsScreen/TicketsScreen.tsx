@@ -31,6 +31,7 @@ import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDia
 import { TicketCard } from '../TicketCard/TicketCard';
 import { ReportIssueModal } from '../ReportIssueModal/ReportIssueModal';
 import { TicketDetailsModal } from '../TicketDetailsModal/TicketDetailsModal';
+import { NewTicketNotification } from '../NewTicketNotification/NewTicketNotification';
 import { createStyles } from './TicketsScreen.styles';
 
 interface TicketsScreenProps {
@@ -43,10 +44,18 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const styles = createStyles(theme, { compact: isCompact });
   const colorScheme = useActiveColorScheme();
 
-  useAndroidBackToMenu(role);
+useAndroidBackToMenu(role);
 
-  const { tickets, reportTicket, updateTicket, resolveTicket } =
-    useTicketsData();
+  const {
+    tickets,
+    reportTicket,
+    updateTicket,
+    resolveTicket,
+    chefHasUnseenTickets,
+    latestChefNotification,
+    acknowledgeChefNotification,
+    markChefTicketsViewed,
+  } = useTicketsData();
 
   const { uid: sessionUid } = useSession();
   const sessionUidOpt = sessionUid ?? undefined;
@@ -116,6 +125,14 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   useEffect(() => {
     setQuery('');
   }, [selectedCategoryId, setQuery]);
+
+  // Being on the Tickets screen means the Chef has seen any new ticket; the
+  // nav dot (spec 012) clears until the next User-raised ticket arrives.
+  useEffect(() => {
+    if (isChef) {
+      markChefTicketsViewed();
+    }
+  }, [isChef, markChefTicketsViewed]);
 
   // Stable prefill so reopening the sheet doesn't reset the form mid-edit.
   const editInitialValues = useMemo(() => {
@@ -213,6 +230,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         onSelectTab={handleTabSelect}
         ordersDot={cart.hasItems}
         ordersDotWarning={hasUnavailable}
+        ticketsDot={isChef && chefHasUnseenTickets}
       />
 
       <ScrollView
@@ -309,6 +327,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           onSelect={handleTabSelect}
           ordersDot={cart.hasItems}
           ordersDotWarning={hasUnavailable}
+          ticketsDot={isChef && chefHasUnseenTickets}
         />
       ) : null}
 
@@ -346,6 +365,14 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         variant="resolve"
         loading={resolving}
       />
+
+      {isChef && latestChefNotification ? (
+        <NewTicketNotification
+          ticket={latestChefNotification}
+          onDismiss={acknowledgeChefNotification}
+          testID="new-ticket-notification"
+        />
+      ) : null}
 
       {toastMessage ? (
         <View
