@@ -15,12 +15,27 @@ jest.mock('firebase-functions/v2/scheduler', () => {
   };
 });
 jest.mock('firebase-functions/v2/firestore', () => {
-  const captures: Array<{ documentPath: string; handler: unknown }> = [];
+  const captures: Array<{
+    documentPath: string;
+    handler: unknown;
+    database?: string;
+  }> = [];
   return {
-    onDocumentCreated: jest.fn((documentPath: string, handler: unknown) => {
-      captures.push({ documentPath, handler });
-      return { documentPath, handler };
-    }),
+    onDocumentCreated: jest.fn(
+      (
+        documentOrOpts: string | { document: string; database?: string },
+        handler: unknown,
+      ) => {
+        const isOpts = typeof documentOrOpts === 'object';
+        const captured = {
+          documentPath: isOpts ? documentOrOpts.document : documentOrOpts,
+          handler,
+          database: isOpts ? documentOrOpts.database : undefined,
+        };
+        captures.push(captured);
+        return captured;
+      },
+    ),
     getCaptured: () => captures,
   };
 });
@@ -135,9 +150,11 @@ describe('functions exports', () => {
       expect(onTicketCreated).toBeDefined();
       const captures = firestoreMock.getCaptured() as Array<{
         documentPath: string;
+        database?: string;
       }>;
       const last = captures[captures.length - 1]!;
       expect(last.documentPath).toBe('tickets/{ticketId}');
+      expect(last.database).toBe('canteen');
     });
 
     it('sends a notification for a User-raised ticket', async () => {
