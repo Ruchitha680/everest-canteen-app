@@ -22,6 +22,7 @@ function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
     time: '2h ago',
     createdAt: null,
     raisedByUid: 'user-1',
+    raisedByRole: 'user',
     raisedByName: 'Alex Johnson',
     status: 'Open',
     ...overrides,
