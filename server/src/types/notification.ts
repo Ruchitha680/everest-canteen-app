@@ -5,10 +5,10 @@ export interface NotificationPayload {
 }
 
 export interface OrderPlacedNotificationData {
-  orderId: string;
   items: string;
   total: string;
   username?: string;
+  phone?: string;
 }
 
 export interface SendNotificationResult {

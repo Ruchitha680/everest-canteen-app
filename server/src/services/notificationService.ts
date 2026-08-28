@@ -23,6 +23,10 @@ function getItemNames(order: OrderDocument): string {
   return order.items.map((item) => item.name).join(', ');
 }
 
+function getTotalRupees(order: OrderDocument): string {
+  return `₹${(order.amountPaise / 100).toFixed(2)}`;
+}
+
 function uniqueTokens(tokens: string[]): string[] {
   return Array.from(new Set(tokens));
 }
@@ -104,10 +108,9 @@ function buildUserNotificationPayload(
 ): NotificationPayload {
   const itemNames = getItemNames(order);
   return {
-    title: 'Order is Preparing',
-    body: `Order #${order.orderId}: ${itemNames}`,
+    title: 'Order is Confirmed',
+    body: `${itemNames} (${getTotalRupees(order)})`,
     data: {
-      orderId: order.orderId,
       items: JSON.stringify(order.items),
       total: String(order.amountPaise),
     },
@@ -120,14 +123,16 @@ function buildChefNotificationPayload(
 ): NotificationPayload {
   const itemNames = getItemNames(order);
   const safeUsername = String(username ?? '').trim() || 'Customer';
+  const safePhone = String(order.userPhone ?? '').trim();
+  const phonePart = safePhone ? ` | Phone: ${safePhone}` : '';
   return {
-    title: 'Order is Confirmed',
-    body: `Order #${order.orderId} from ${safeUsername}: ${itemNames}`,
+    title: 'Order is placed',
+    body: `${safeUsername}${phonePart} ordered: ${itemNames} (${getTotalRupees(order)})`,
     data: {
-      orderId: String(order.orderId),
       items: JSON.stringify(order.items),
       total: String(order.amountPaise),
       username: safeUsername,
+      phone: safePhone,
     },
   };
 }
