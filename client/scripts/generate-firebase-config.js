@@ -68,7 +68,6 @@ try {
   // Supports both notification and data payloads.
   // Foreground messages continue to be handled by the page's onMessage listener.
   messaging.onBackgroundMessage(function (payload) {
-    console.log('[FCM SW] Background message:', JSON.stringify(payload));
 
     var notification = payload.notification || {};
     var data = payload.data || {};

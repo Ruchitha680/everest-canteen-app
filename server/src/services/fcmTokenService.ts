@@ -19,24 +19,15 @@ export async function registerToken(
   const existingTokens = userData.fcmTokens ?? [];
 
   if (existingTokens.includes(token)) {
-    console.log(
-      `[FCM] registerToken: ${uid} already has token ${token.slice(0, 20)}...`,
-    );
     return;
   }
 
-  console.log(
-    `[FCM] registerToken: ${uid} (${email}) adding new token ${token.slice(0, 20)}...`,
-  );
 
   const updatedTokens = [...existingTokens, token];
   if (updatedTokens.length > MAX_FCM_TOKENS) {
     updatedTokens.splice(0, updatedTokens.length - MAX_FCM_TOKENS);
   }
 
-  // Upsert so any authenticated account (e.g. a chef who never completes the
-  // customer profile flow) can register a device token even before a full
-  // profile document exists.
   await userRef.set(
     {
       uid,

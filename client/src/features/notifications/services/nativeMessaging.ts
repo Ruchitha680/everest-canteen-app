@@ -234,8 +234,6 @@ export async function displayNativeNotification(
       },
       trigger: { channelId: 'orders' },
     });
-    console.log('[FCM] Foreground notification displayed on Android');
   } catch (err) {
-    console.log('[FCM] Foreground display via expo-notifications failed:', err);
   }
 }
