@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, query } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '../../../services/firebase/firebase';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
@@ -10,27 +10,23 @@ export const TICKETS_POLL_INTERVAL_MS = 5000;
 
 /**
  * Firestore snapshots power live updates on web (menu precedent); Android
- * keeps polling the API until @react-native-firebase lands. Users listen to
- * their own uid-scoped query so foreign tickets never reach their device;
- * chefs follow the whole collection.
+ * keeps polling the API until a native Firestore client is available. The
+ * tickets queue is team-wide: every member follows the whole collection,
+ * matching the API list endpoint.
  */
 export function realtimeTicketsSupported(): boolean {
   return Platform.OS === 'web' && remoteSyncEnabled();
 }
 
 function subscribeRemoteTickets(
-  options: { isChef: boolean; sessionUid: string | null },
+  _options: { isChef: boolean; sessionUid: string | null },
   onTickets: (tickets: Ticket[]) => void,
   onError: () => void,
 ): () => void {
   const database = getFirebaseFirestore();
   const base = collection(database, 'tickets');
-  const scoped =
-    !options.isChef && options.sessionUid
-      ? query(base, where('uid', '==', options.sessionUid))
-      : query(base);
   return onSnapshot(
-    scoped,
+    query(base),
     (snapshot) => {
       onTickets(
         snapshot.docs
