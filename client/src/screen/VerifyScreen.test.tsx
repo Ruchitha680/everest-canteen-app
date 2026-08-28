@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { router, useLocalSearchParams } from 'expo-router';
 import strings from '../constants/strings.json';
@@ -9,6 +9,7 @@ import {
   peekPendingRegistrationEmail,
   rememberPendingRegistrationEmail,
 } from '../features/auth/services/verifiedEmailSource';
+import { subscribeToVerifyReturn } from '../features/auth/services/emailLinkHandoff';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import type { SubmitState } from '../types';
 import { VerifyScreen } from './VerifyScreen';
@@ -42,12 +43,17 @@ jest.mock('../features/auth/services/verifiedEmailSource', () => ({
   peekPendingRegistrationEmail: jest.fn(() => null),
 }));
 
+jest.mock('../features/auth/services/emailLinkHandoff', () => ({
+  subscribeToVerifyReturn: jest.fn(() => jest.fn()),
+}));
+
 const mockRememberPendingRegistrationEmail = jest.mocked(
   rememberPendingRegistrationEmail,
 );
 const mockPeekPendingRegistrationEmail = jest.mocked(
   peekPendingRegistrationEmail,
 );
+const mockSubscribeToVerifyReturn = jest.mocked(subscribeToVerifyReturn);
 
 function mockRegistration(
   overrides: Partial<ReturnType<typeof useRegistration>> & {
@@ -96,6 +102,8 @@ describe('VerifyScreen', () => {
     mockRememberPendingRegistrationEmail.mockReset();
     mockPeekPendingRegistrationEmail.mockReset();
     mockPeekPendingRegistrationEmail.mockReturnValue(null);
+    mockSubscribeToVerifyReturn.mockReset();
+    mockSubscribeToVerifyReturn.mockReturnValue(jest.fn());
     mockUseVerificationDetection.mockReset();
     mockUseVerificationDetection.mockReturnValue({
       state: 'idle',
@@ -135,7 +143,7 @@ describe('VerifyScreen', () => {
     expect(submit).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the inbox hints and keeps the button enabled after sending', async () => {
+  it('shows the inbox hints and disables the button after sending (no resend)', async () => {
     mockRegistration({ submitState: 'sent' });
 
     const root = await renderScreen();
@@ -153,7 +161,7 @@ describe('VerifyScreen', () => {
       .findAllByProps({ accessibilityRole: 'button' })
       .filter((node) => typeof node.props.onPress === 'function');
     expect(buttons).toHaveLength(1);
-    expect(buttons[0]?.props.disabled).toBe(false);
+    expect(buttons[0]?.props.disabled).toBe(true);
   });
 
   it('never shows a failure banner and keeps the button retryable', async () => {
@@ -181,7 +189,7 @@ describe('VerifyScreen', () => {
     );
 
     const button = root.findByProps({ accessibilityRole: 'button' });
-    expect(button.props.disabled).toBe(false);
+    expect(button.props.disabled).toBe(true);
   });
 
   it('surfaces validation messages through the shared input error prop', async () => {
@@ -282,6 +290,123 @@ describe('VerifyScreen', () => {
 
     expect(mockRouterReplace).toHaveBeenCalledTimes(1);
     expect(mockRouterReplace).toHaveBeenCalledWith('/(auth)/complete-profile');
+  });
+
+  describe('cross-tab auto-detection (SPEC 012)', () => {
+    it('subscribes to the verify-return broadcast once the link is sent', async () => {
+      mockRegistration({ submitState: 'sent' });
+
+      await renderScreen();
+
+      expect(mockSubscribeToVerifyReturn).toHaveBeenCalledTimes(1);
+    });
+
+    it('advances to complete profile when another tab broadcasts a verify-return', async () => {
+      mockRegistration({ submitState: 'sent' });
+      mockUseVerificationDetection.mockReturnValue({
+        state: 'idle',
+        handleLandingParameters: jest.fn(),
+        reCheck: jest.fn(),
+      });
+
+      await renderScreen();
+
+      const handler = mockSubscribeToVerifyReturn.mock.calls.at(-1)?.[0];
+      expect(handler).toBeDefined();
+      await act(async () => {
+        handler!('oob-abc');
+      });
+      expect(mockRouterReplace).toHaveBeenCalledTimes(1);
+      expect(mockRouterReplace).toHaveBeenCalledWith(
+        '/(auth)/complete-profile',
+      );
+    });
+
+    it('does not advance on a verify-return broadcast once detection has settled', async () => {
+      mockRegistration({ submitState: 'sent' });
+      mockUseVerificationDetection.mockReturnValue({
+        state: 'alreadyRegistered',
+        handleLandingParameters: jest.fn(),
+        reCheck: jest.fn(),
+      });
+
+      await renderScreen();
+
+      const handler = mockSubscribeToVerifyReturn.mock.calls.at(-1)?.[0];
+      await act(async () => {
+        handler!('oob-abc');
+      });
+      expect(mockRouterReplace).not.toHaveBeenCalled();
+    });
+
+    it('unsubscribes from the broadcast when the link is no longer sent', async () => {
+      const unsubscribe = jest.fn();
+      mockSubscribeToVerifyReturn.mockReturnValue(unsubscribe);
+      mockRegistration({ submitState: 'sent' });
+
+      let tree!: renderer.ReactTestRenderer;
+      await act(async () => {
+        tree = renderer.create(
+          <ThemeProvider colorScheme="light">
+            <VerifyScreen />
+          </ThemeProvider>,
+        );
+      });
+      expect(subscribeToVerifyReturn).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        tree.unmount();
+      });
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-checks on tab focus and visibility change while the link is sent (web)', async () => {
+      const reCheck = jest.fn();
+      mockUseVerificationDetection.mockReturnValue({
+        state: 'idle',
+        handleLandingParameters: jest.fn(),
+        reCheck,
+      });
+      mockRegistration({ submitState: 'sent' });
+
+      const addFocus = jest.fn();
+      const removeFocus = jest.fn();
+      const addVisible = jest.fn();
+      const removeVisible = jest.fn();
+      const replace = jest.replaceProperty(Platform, 'OS', 'web');
+      jest
+        .spyOn(window, 'addEventListener')
+        .mockImplementation(addFocus as never);
+      jest
+        .spyOn(window, 'removeEventListener')
+        .mockImplementation(removeFocus as never);
+      jest
+        .spyOn(document, 'addEventListener')
+        .mockImplementation(addVisible as never);
+      jest
+        .spyOn(document, 'removeEventListener')
+        .mockImplementation(removeVisible as never);
+
+      await renderScreen();
+
+      const focusHandler = addFocus.mock.calls.find(
+        ([name]) => name === 'focus',
+      )?.[1] as () => void;
+      const visibleHandler = addVisible.mock.calls.find(
+        ([name]) => name === 'visibilitychange',
+      )?.[1] as () => void;
+
+      await act(async () => {
+        focusHandler();
+      });
+      await act(async () => {
+        visibleHandler();
+      });
+      expect(reCheck).toHaveBeenCalledTimes(2);
+
+      replace.restore();
+      jest.restoreAllMocks();
+    });
   });
 
   describe('recovery UI', () => {
