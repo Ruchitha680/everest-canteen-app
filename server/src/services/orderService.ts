@@ -22,7 +22,10 @@ import type {
   OrdersListResponse,
 } from '../types/order';
 import type { UserDocument } from '../types/user';
-import { sendOrderPlacedNotification } from './notificationService';
+import {
+  sendOrderCompletedNotification,
+  sendOrderPlacedNotification,
+} from './notificationService';
 
 export class OrderValidationError extends Error {
   constructor(message: string) {
@@ -293,5 +296,16 @@ export async function markOrderDone(
     // Vanished between the transaction and re-read; treat as completed.
     return { kind: 'ok', order: { orderId, status: 'Done' } as OrderDocument };
   }
+
+  // Only the first successful transition ('updated') triggers a completion
+  // notification. Repeat attempts resolve to 'already-done'/'conflict' above
+  // and send nothing, so duplicate notifications are prevented. Failures are
+  // swallowed so they never fail the request or roll back the order.
+  try {
+    await sendOrderCompletedNotification(found.data);
+  } catch (err) {
+    console.error('[Order] Error triggering completion notification:', err);
+  }
+
   return { kind: 'ok', order: found.data };
 }
