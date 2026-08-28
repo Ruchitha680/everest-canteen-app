@@ -1,42 +1,91 @@
 import { getCanteenFirestore } from '../config/firebase';
+import { getChefEmail } from '../config/env';
+import type {
+  NotificationTokenKind,
+  NotificationTokenRecord,
+} from '../types/notification';
 import type { UserDocument } from '../types/user';
 
 const USERS_COLLECTION = 'users';
-const MAX_FCM_TOKENS = 5;
+const MAX_TOKENS = 8;
+
+/**
+ * Unified push-token store for the pushed-notification flows (order
+ * notifications + chef ticket notifications).
+ *
+ * Since Android switched from raw FCM to Expo's push service, each token
+ * carries a kind ('web' = FCM browser token, 'expo' = Expo push token) and
+ * lives in one per-user list (`users/{uid}.notificationTokens`). Legacy
+ * accounts still holding flat strings under `fcmTokens` are read as web
+ * records, so tokens registered before the change are never lost. The FCM
+ * order-notification delivery uses the same web tokens as always.
+ */
+export function readTokenRecords(
+  userData: Pick<UserDocument, 'fcmTokens' | 'notificationTokens'>,
+): NotificationTokenRecord[] {
+  const records = (userData.notificationTokens ?? []).filter(
+    (entry): entry is NotificationTokenRecord =>
+      entry !== null &&
+      typeof entry === 'object' &&
+      (entry.kind === 'web' || entry.kind === 'expo') &&
+      typeof entry.token === 'string' &&
+      entry.token.length > 0,
+  );
+  const legacy = (userData.fcmTokens ?? [])
+    .filter((token) => typeof token === 'string' && token.length > 0)
+    .map((token) => ({
+      kind: 'web' as const,
+      token,
+      registeredAt: '',
+    }));
+  return uniqueTokenRecords([...records, ...legacy]);
+}
+
+/**
+ * Compacts a token list to one record per token string (web FCM and Expo
+ * tokens can never collide — different formats), favoring the most recently
+ * registered copy. Prevents the same browser/device from being notified more
+ * than once per push.
+ */
+export function uniqueTokenRecords(
+  records: NotificationTokenRecord[],
+): NotificationTokenRecord[] {
+  const seen = new Set<string>();
+  const unique: NotificationTokenRecord[] = [];
+  for (let i = records.length - 1; i >= 0; i--) {
+    const record = records[i];
+    if (!record || seen.has(record.token)) {
+      continue;
+    }
+    seen.add(record.token);
+    unique.push(record);
+  }
+  return unique.reverse();
+}
 
 export async function registerToken(
   uid: string,
-  email: string,
   token: string,
+  kind: NotificationTokenKind = 'web',
 ): Promise<void> {
   const db = getCanteenFirestore();
   const userRef = db.collection(USERS_COLLECTION).doc(uid);
   const userDoc = await userRef.get();
 
-  const userData = userDoc.exists
-    ? (userDoc.data() as UserDocument)
-    : ({ email: email.toLowerCase() } as UserDocument);
-  const existingTokens = userData.fcmTokens ?? [];
-
-  if (existingTokens.includes(token)) {
-    return;
+if (!userDoc.exists) {
+    throw new Error(`User ${uid} not found`);
   }
 
-  const updatedTokens = [...existingTokens, token];
-  if (updatedTokens.length > MAX_FCM_TOKENS) {
-    updatedTokens.splice(0, updatedTokens.length - MAX_FCM_TOKENS);
-  }
-
-  await userRef.set(
-    {
-      uid,
-      email: userData.email ?? email.toLowerCase(),
-      fcmTokens: updatedTokens,
-      updatedAt: new Date(),
-    },
-    { merge: true },
+  const userData = userDoc.data() as UserDocument;
+  const existing = readTokenRecords(userData).filter(
+    (entry) => entry.token !== token,
   );
-}
+  const updated = [
+    ...existing,
+    { kind, token, registeredAt: new Date().toISOString() },
+  ].slice(-MAX_TOKENS);
+
+  await userRef.update({ notificationTokens: updated });
 
 export async function removeToken(uid: string, token: string): Promise<void> {
   const db = getCanteenFirestore();
@@ -48,13 +97,17 @@ export async function removeToken(uid: string, token: string): Promise<void> {
   }
 
   const userData = userDoc.data() as UserDocument;
-  const existingTokens = userData.fcmTokens ?? [];
-  const updatedTokens = existingTokens.filter((t) => t !== token);
+  const remaining = readTokenRecords(userData).filter(
+    (entry) => entry.token !== token,
+  );
 
-  await userRef.update({ fcmTokens: updatedTokens });
+  await userRef.update({ notificationTokens: remaining });
 }
 
-export async function getTokensByUid(uid: string): Promise<string[]> {
+/** Returns every registered token for a user (web + expo). */
+export async function getTokenRecordsByUid(
+  uid: string,
+): Promise<NotificationTokenRecord[]> {
   const db = getCanteenFirestore();
   const userDoc = await db.collection(USERS_COLLECTION).doc(uid).get();
 
@@ -62,22 +115,73 @@ export async function getTokensByUid(uid: string): Promise<string[]> {
     return [];
   }
 
-  const userData = userDoc.data() as UserDocument;
-  return userData.fcmTokens ?? [];
+  return readTokenRecords(userDoc.data() as UserDocument);
 }
 
+/** FCM-web tokens only, for Firebase Cloud Messaging delivery (orders). */
+export async function getWebTokensByUid(uid: string): Promise<string[]> {
+  const records = await getTokenRecordsByUid(uid);
+  return records
+    .filter((entry) => entry.kind === 'web')
+    .map((entry) => entry.token);
+}
+
+/** Legacy name used by the order-notification flow. */
+export const getTokensByUid = getWebTokensByUid;
+
+/**
+ * Every Chef profile's unified tokens (multi-chef aware). Chefs are
+ * identified by `role == 'chef'`, falling back to the centrally-configured
+ * CHEF_EMAIL when no chef-role doc exists yet.
+ */
+export async function getChefNotificationTokens(): Promise<
+  NotificationTokenRecord[]
+> {
+  try {
+    const db = getCanteenFirestore();
+    const usersRef = db.collection(USERS_COLLECTION);
+    let snapshot = await usersRef.where('role', '==', 'chef').get();
+
+    if (snapshot.empty) {
+      const chefEmail = getChefEmail();
+      console.log(
+        `[Notification] No chef-role docs; falling back to ${chefEmail}`,
+      );
+      snapshot = await usersRef.where('email', '==', chefEmail).limit(1).get();
+    }
+
+    if (snapshot.empty) {
+      console.warn('[Notification] No Chef profiles found to notify');
+      return [];
+    }
+
+    const tokens = uniqueTokenRecords(
+      snapshot.docs.flatMap((doc) =>
+        readTokenRecords(doc.data() as UserDocument),
+      ),
+    );
+    console.log(`[Notification] Chef tokens: ${tokens.length}`);
+    return tokens;
+  } catch (err) {
+    console.error('[Notification] Chef token lookup failed:', err);
+    return [];
+  }
+}
+
+/** Removes a (now-invalid) token from every user who holds it. */
 export async function removeTokenFromAllUsers(token: string): Promise<void> {
   const db = getCanteenFirestore();
-  const usersSnapshot = await db
-    .collection(USERS_COLLECTION)
-    .where('fcmTokens', 'array-contains', token)
-    .get();
+  const usersSnapshot = await db.collection(USERS_COLLECTION).get();
 
   const batch = db.batch();
   for (const doc of usersSnapshot.docs) {
     const userData = doc.data() as UserDocument;
-    const updatedTokens = (userData.fcmTokens ?? []).filter((t) => t !== token);
-    batch.update(doc.ref, { fcmTokens: updatedTokens });
+    const remaining = readTokenRecords(userData).filter(
+      (entry) => entry.token !== token,
+    );
+    if (remaining.length !== readTokenRecords(userData).length) {
+      batch.update(doc.ref, { notificationTokens: remaining });
+    }
   }
 
   await batch.commit();
