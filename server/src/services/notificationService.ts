@@ -48,6 +48,20 @@ function buildChefNotificationPayload(
   };
 }
 
+function buildOrderCompletedNotificationPayload(
+  order: OrderDocument,
+): NotificationPayload {
+  return {
+    title: 'Order Ready',
+    body: `Your order #${order.orderId} is ready`,
+    data: {
+      orderId: order.orderId,
+      items: JSON.stringify(order.items),
+      total: String(order.amountPaise),
+    },
+  };
+}
+
 async function sendWithRetry(
   messages: Array<{ token: string; payload: NotificationPayload }>,
 ): Promise<{ successCount: number; failureCount: number }> {
@@ -184,5 +198,41 @@ export async function sendOrderPlacedNotification(
     }
   } catch (err) {
     console.error('[Notification] Error sending notification:', err);
+  }
+}
+
+export async function sendOrderCompletedNotification(
+  order: OrderDocument,
+): Promise<void> {
+  try {
+    const userTokens = await getTokensByUid(order.uid);
+    console.log(
+      `[Notification] Completed: user ${order.uid}: ${userTokens.length} tokens`,
+    );
+
+    const messages: Array<{ token: string; payload: NotificationPayload }> = [];
+
+    for (const token of userTokens) {
+      messages.push({
+        token,
+        payload: buildOrderCompletedNotificationPayload(order),
+      });
+    }
+
+    if (messages.length > 0) {
+      console.log(
+        `[Notification] Sending ${messages.length} completion notifications`,
+      );
+      const result = await sendWithRetry(messages);
+      console.log(
+        `[Notification] Completed result: ${result.successCount} success, ${result.failureCount} failures`,
+      );
+    } else {
+      console.warn(
+        `[Notification] No tokens to send to for completed order ${order.orderId}`,
+      );
+    }
+  } catch (err) {
+    console.error('[Notification] Error sending completion notification:', err);
   }
 }
