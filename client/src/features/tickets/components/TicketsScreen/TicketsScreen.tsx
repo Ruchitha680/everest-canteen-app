@@ -23,6 +23,7 @@ import { ticketsForCategory } from '../../services/ticketService';
 import { useTicketSearch } from '../../hooks/useTicketSearch';
 import { SearchInput } from '../../../menu/components/SearchInput/SearchInput';
 import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
+import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { TicketCategoryTabs } from '../TicketCategoryTabs/TicketCategoryTabs';
 import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
@@ -41,6 +42,8 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
   const styles = createStyles(theme, { compact: isCompact });
   const colorScheme = useActiveColorScheme();
+
+  useAndroidBackToMenu(role);
 
   const { tickets, reportTicket, updateTicket, resolveTicket } =
     useTicketsData();
