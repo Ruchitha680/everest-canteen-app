@@ -73,7 +73,6 @@ export const createStyles = (
     },
     welcomeTitle: {
       fontFamily: INTRO_TITLE_FONT,
-      fontWeight: '700',
       fontSize: s(isCompact ? INTRO_TITLE_SIZE_COMPACT : INTRO_TITLE_SIZE_WIDE),
       lineHeight: s(
         isCompact

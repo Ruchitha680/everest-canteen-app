@@ -70,7 +70,8 @@ export interface SegmentStyleOverrides {
 export function createSegmentOverrides({
   colors,
   shadow,
-}: Pick<Theme, 'colors' | 'shadow'>): SegmentStyleOverrides {
+  fonts,
+}: Pick<Theme, 'colors' | 'shadow' | 'fonts'>): SegmentStyleOverrides {
   return {
     track: {
       height: 68,
@@ -92,8 +93,8 @@ export function createSegmentOverrides({
       elevation: 1,
     },
     label: {
+      fontFamily: fonts.semibold,
       fontSize: 19,
-      fontWeight: '600',
       color: colors.inactiveTab,
     },
     labelActive: {

@@ -658,7 +658,6 @@ describe('LoginScreen intro typography', () => {
     );
 
     expect(style.fontFamily).toBe('Poppins_700Bold');
-    expect(style.fontWeight).toBe('700');
     expect(style.fontSize).toBe(34);
     expect(style.lineHeight).toBe(41);
     expect(style.color).toBe('#4A4A4A');
