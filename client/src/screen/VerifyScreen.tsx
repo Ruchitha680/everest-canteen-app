@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import strings from '../constants/strings.json';
@@ -8,6 +8,7 @@ import { AppButton } from '../components/AppButton/AppButton';
 import { useTheme } from '../theme/ThemeProvider';
 import { useRegistration } from '../hooks/useRegistration';
 import { useVerificationDetection } from '../features/auth/hooks/useVerificationDetection';
+import { subscribeToVerifyReturn } from '../features/auth/services/emailLinkHandoff';
 import { peekPendingRegistrationEmail } from '../features/auth/services/verifiedEmailSource';
 import { createStyles } from './VerifyScreen.styles';
 
@@ -81,9 +82,37 @@ export function VerifyScreen() {
     detection.reCheck();
   }, [detection, shouldAutoResolve]);
 
-  // While an emailed-link return is resolving — whether the marker round-trip
-  // or a direct sign-in landing — show a compact interstitial instead of the
-  // registration form; any failure reveals the form again.
+  const broadcastNavigatedRef = useRef(false);
+  useEffect(() => {
+    if (!linkSent) {
+      broadcastNavigatedRef.current = false;
+      return undefined;
+    }
+    const unsubscribe = subscribeToVerifyReturn(() => {
+      if (broadcastNavigatedRef.current || detection.state !== 'idle') {
+        return;
+      }
+      broadcastNavigatedRef.current = true;
+      onVerified();
+    });
+    return unsubscribe;
+  }, [linkSent, detection, onVerified]);
+
+  useEffect(() => {
+    if (!linkSent || Platform.OS !== 'web') {
+      return undefined;
+    }
+    const recheckOnReturn = () => {
+      detection.reCheck();
+    };
+    window.addEventListener('focus', recheckOnReturn);
+    document.addEventListener('visibilitychange', recheckOnReturn);
+    return () => {
+      window.removeEventListener('focus', recheckOnReturn);
+      document.removeEventListener('visibilitychange', recheckOnReturn);
+    };
+  }, [linkSent, detection]);
+
   const directSignInLanding =
     landingParameters.mode === 'signIn' && Boolean(landingParameters.oobCode);
   const resolvingEmailReturn =
@@ -92,8 +121,6 @@ export function VerifyScreen() {
     (detection.state === 'idle' || detection.state === 'verified');
   const showForm = !resolvingEmailReturn;
 
-  // Duplicate registration is blocked right here on the verify screen —
-  // before any link is sent and without leaving this screen.
   const blockedAsAlreadyRegistered =
     registration.validationErrorKey === 'errorEmailAlreadyRegistered' ||
     detection.state === 'alreadyRegistered';
@@ -144,7 +171,7 @@ export function VerifyScreen() {
                   label="Send Link"
                   loadingLabel="Sending…"
                   onPress={() => void registration.submit()}
-                  disabled={busy || !hasEmail}
+                  disabled={busy || linkSent || !hasEmail}
                   loading={busy}
                 />
               </View>
