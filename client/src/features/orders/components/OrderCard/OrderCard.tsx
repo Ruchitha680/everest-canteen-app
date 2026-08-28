@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View, Text } from 'react-native';
 
 import type { OrderSummary } from '../../types';
+import { useSession } from '../../../auth/context/SessionContext';
 import {
   resolveUserContact,
   type UserContact,
@@ -43,6 +44,7 @@ export function OrderCard({
   const theme = useTheme();
   const styles = createStyles(theme);
   const isDone = order.status === 'Done';
+  const { getIdToken } = useSession();
 
   const [resolved, setResolved] = useState<UserContact>({});
   const [resolutionDone, setResolutionDone] = useState(false);
@@ -54,16 +56,18 @@ export function OrderCard({
       return;
     }
     let cancelled = false;
-    void resolveUserContact(order.uid).then((entry) => {
-      if (!cancelled) {
-        setResolved(entry);
-        setResolutionDone(true);
-      }
-    });
+    void getIdToken().then((token) =>
+      resolveUserContact(order.uid, token ?? undefined).then((entry) => {
+        if (!cancelled) {
+          setResolved(entry);
+          setResolutionDone(true);
+        }
+      }),
+    );
     return () => {
       cancelled = true;
     };
-  }, [order.uid, order.userPhone, contact?.phone]);
+  }, [order.uid, order.userPhone, contact?.phone, getIdToken]);
 
   const resolvedName = contact?.name ?? order.userName ?? resolved.name;
   const resolvedPhone = contact?.phone ?? order.userPhone ?? resolved.phone;
