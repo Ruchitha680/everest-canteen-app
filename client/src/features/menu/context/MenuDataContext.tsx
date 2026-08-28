@@ -56,6 +56,12 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   const [hasRestored, setHasRestored] = useState(false);
   /** Set once the chef edits anything locally; blocks stale remote overwrites. */
   const dirtyRef = useRef(false);
+  // Latest-committed snapshots so rapid taps read fresh state instead of a
+  // stale render closure (see toggleItemAvailability / toggleStatus).
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const statusRef = useRef(status);
+  statusRef.current = status;
 
   // Restore persisted state once on mount: local cache first for instant
   // paint, then the shared store (spec 007). Until restore resolves, saves
@@ -110,7 +116,11 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const unsubscribe = subscribeToMenuItems(() => {
       void loadMenuItems().then((stored) => {
-        if (stored) {
+        // A local chef change makes this session authoritative: ignore stale
+        // remote snapshots so an in-flight Firestore read can't revert an
+        // optimistic hide/show toggle.
+        if (stored && !dirtyRef.current) {
+          itemsRef.current = stored;
           setItems(stored);
         }
       });
@@ -123,7 +133,8 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const unsubscribe = subscribeToCanteenStatus(() => {
       void loadCanteenStatus().then((stored) => {
-        if (stored) {
+        if (stored && !dirtyRef.current) {
+          statusRef.current = stored;
           setStatus(stored);
         }
       });
@@ -132,17 +143,19 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   function toggleItemAvailability(itemId: string): void {
-    const target = items.find((item) => item.id === itemId);
+    // Read from itemsRef, not the render closure: rapid Hide/Show taps must
+    // each see the previous tap's outcome even before React re-renders.
+    const target = itemsRef.current.find((item) => item.id === itemId);
     if (!target) {
       return;
     }
     const nextAvailable = !target.isAvailable;
-    dirtyRef.current = true;
-    setItems((current) =>
-      current.map((item) =>
-        item.id === itemId ? { ...item, isAvailable: nextAvailable } : item,
-      ),
+    const nextItems = itemsRef.current.map((item) =>
+      item.id === itemId ? { ...item, isAvailable: nextAvailable } : item,
     );
+    dirtyRef.current = true;
+    itemsRef.current = nextItems;
+    setItems(nextItems);
     void syncUpdatedItem(itemId, { isAvailable: nextAvailable });
   }
 
@@ -159,21 +172,31 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
         isAvailable: true,
         minQuantity: draft.minQuantity,
       };
-      setItems((current) => [...current, created]);
+      setItems((current) => {
+        const next = [...current, created];
+        itemsRef.current = next;
+        return next;
+      });
       void syncCreatedItem(created);
       return;
     }
-    setItems((current) =>
-      current.map((item) =>
+    setItems((current) => {
+      const next = current.map((item) =>
         item.id === existingItemId ? { ...item, ...draft } : item,
-      ),
-    );
+      );
+      itemsRef.current = next;
+      return next;
+    });
     void syncUpdatedItem(existingItemId, draft);
   }
 
   function deleteItem(itemId: string): void {
     dirtyRef.current = true;
-    setItems((current) => current.filter((item) => item.id !== itemId));
+    setItems((current) => {
+      const next = current.filter((item) => item.id !== itemId);
+      itemsRef.current = next;
+      return next;
+    });
     void syncDeletedItem(itemId);
   }
 
@@ -185,7 +208,9 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     }
     setIsSavingStatus(true);
     setTimeout(() => {
-      const next: ServiceStatus = status === 'open' ? 'paused' : 'open';
+      const next: ServiceStatus =
+        statusRef.current === 'open' ? 'paused' : 'open';
+      statusRef.current = next;
       setStatus(next);
       setIsSavingStatus(false);
       void saveCanteenStatus(next);

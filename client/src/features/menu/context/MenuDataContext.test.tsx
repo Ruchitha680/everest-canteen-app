@@ -133,6 +133,30 @@ describe('MenuDataContext persistence', () => {
       second.unmount();
     });
   });
+
+  it('toggles Hide/Show correctly on rapid consecutive taps', async () => {
+    let state!: MenuDataContextValue;
+    const tree = await mountProbe((value) => {
+      state = value;
+    });
+
+    const targetId = 'breakfast-aloo-paratha';
+    expect(state.items.find((i) => i.id === targetId)?.isAvailable).toBe(true);
+
+    // Two taps back-to-back with no re-render in between: Hide then Show
+    // must land back in the available state (stale-closure regression).
+    act(() => {
+      state.toggleItemAvailability(targetId);
+      state.toggleItemAvailability(targetId);
+    });
+
+    const after = state.items.find((i) => i.id === targetId);
+    expect(after?.isAvailable).toBe(true);
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
 });
 
 describe('MenuDataContext shared-store pushes (remote sync on)', () => {
@@ -252,6 +276,45 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
     expect(puts).toHaveLength(1);
     const init = (puts[0] as unknown[])[1] as RequestInit;
     expect(JSON.parse(String(init.body))).toStrictEqual({ status: 'paused' });
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  it('pushes each side of a rapid Hide/Show toggle with the right payload', async () => {
+    let state!: MenuDataContextValue;
+    const tree = await mountProbe((value) => {
+      state = value;
+    });
+
+    // Let the mount-time bootstrap calls settle before mutating.
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      state.toggleItemAvailability('breakfast-aloo-paratha');
+      state.toggleItemAvailability('breakfast-aloo-paratha');
+    });
+
+    // Flush the fire-and-forget pushes.
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const patches = callsTo(
+      'PATCH',
+      '/api/v1/menu/items/breakfast-aloo-paratha',
+    );
+    expect(patches).toHaveLength(2);
+    const bodies = patches.map(([, init]) => {
+      const parsed = JSON.parse(String((init as RequestInit).body)) as {
+        isAvailable?: boolean;
+      };
+      return parsed.isAvailable;
+    });
+    expect(bodies).toEqual([false, true]);
 
     await act(async () => {
       tree.unmount();
