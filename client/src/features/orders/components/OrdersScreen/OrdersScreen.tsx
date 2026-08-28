@@ -16,6 +16,7 @@ import { useCart } from '../../../cart/context/CartContext';
 import { useCartValidation } from '../../../cart/hooks/useCartValidation';
 import { useHasUnavailableInCart } from '../../../cart/hooks/useHasUnavailableInCart';
 import { useMenuData } from '../../../menu/context/MenuDataContext';
+import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
 import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
@@ -57,6 +58,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
   const stepperStyles = useMemo(() => createStepperOverrides(theme), [theme]);
   const router = useRouter();
+
+  useAndroidBackToMenu(session.role);
 
   const cart = useCart();
 

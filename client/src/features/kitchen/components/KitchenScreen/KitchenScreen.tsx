@@ -12,6 +12,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { ApiError } from '../../../../services/api/apiClient';
 import { OrderCard } from '../../../orders/components/OrderCard/OrderCard';
 import type { OrderSummary } from '../../../orders/types';
+import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { useKitchenQueue } from '../../hooks/useKitchenQueue';
 import {
   fetchCompletedKitchenQueue,
@@ -36,6 +37,9 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
   const router = useRouter();
   const inFlightRef = useRef<Set<string>>(new Set());
+
+  useAndroidBackToMenu(session.role);
+
   const [notice, setNotice] = useState<string | null>(null);
   const [queueTab, setQueueTab] = useState<QueueTab>('ongoing');
   const [doneOrders, setDoneOrders] = useState<OrderSummary[]>([]);
