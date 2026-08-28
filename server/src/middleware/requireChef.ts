@@ -16,6 +16,25 @@ function emailsMatch(configured: string, provided: string): boolean {
 }
 
 /**
+ * Chef-role predicate shared by the chef gate and the ticket controllers:
+ * admits the request only when a verified ID-token email matches the
+ * configured chef email. Fails closed on any missing identity/config.
+ */
+export function isChefIdentity(req: Request): boolean {
+  const { uid, email } = req as AuthenticatedRequest;
+  if (!uid || !email) {
+    return false;
+  }
+  let configured: string;
+  try {
+    configured = getChefEmail();
+  } catch {
+    return false;
+  }
+  return emailsMatch(configured, email.trim().toLowerCase());
+}
+
+/**
  * Chef-only gate (spec 009 FR-007): runs after requireAuth and admits the
  * request only when the verified ID-token email equals the configured chef
  * email. Any misconfiguration fails closed as FORBIDDEN.
@@ -25,22 +44,14 @@ export function requireChef(
   res: Response,
   next: NextFunction,
 ): void {
-  const { uid, email } = req as AuthenticatedRequest;
+  const { uid } = req as AuthenticatedRequest;
 
   if (!uid) {
     failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
     return;
   }
 
-  let configured: string;
-  try {
-    configured = getChefEmail();
-  } catch {
-    failure(res, 403, 'FORBIDDEN', 'Chef access required');
-    return;
-  }
-
-  if (!email || !emailsMatch(configured, email.trim().toLowerCase())) {
+  if (!isChefIdentity(req)) {
     failure(res, 403, 'FORBIDDEN', 'Chef access required');
     return;
   }
