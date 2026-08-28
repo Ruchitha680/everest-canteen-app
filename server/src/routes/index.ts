@@ -122,6 +122,22 @@ export function createRouter(): Router {
     resolveNamesController,
   );
 
+  router.post(
+    '/api/v1/users/notification-token',
+    requireAuth,
+    registerFCMTokenHandler,
+  );
+  router.delete(
+    '/api/v1/users/notification-token',
+    requireAuth,
+    removeFCMTokenHandler,
+  );
+
+  // Deprecated alias: the old FCM-only route. Kept so clients that still call
+  // `/api/v1/users/fcm-token` keep registering; the unified handler stores
+  // these as `kind: 'web'` records in the same per-user token list. Both names
+  // land in the same controller and share the same token store as the order
+  // notification flow.
   router.post('/api/v1/users/fcm-token', requireAuth, registerFCMTokenHandler);
   router.delete('/api/v1/users/fcm-token', requireAuth, removeFCMTokenHandler);
 
