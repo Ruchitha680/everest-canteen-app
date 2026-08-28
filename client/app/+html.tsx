@@ -16,6 +16,8 @@ export default function RootLayout({ children }: PropsWithChildren) {
           content="width=device-width, initial-scale=1, shrink-to-fit=no"
         />
         <link rel="icon" type="image/png" href={FAVICON_DATA_URI} />
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#065F46" />
         <ScrollViewStyleReset />
       </head>
       <body>{children}</body>
