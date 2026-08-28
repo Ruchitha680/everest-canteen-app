@@ -14,6 +14,7 @@ import { itemsForCategory } from '../../services/menuService';
 import { useCart } from '../../../cart/context/CartContext';
 import { useHasUnavailableInCart } from '../../../cart/hooks/useHasUnavailableInCart';
 import { useMenuData } from '../../context/MenuDataContext';
+import { useTicketsData } from '../../../tickets/context/TicketsDataContext';
 import { AppHeader } from '../AppHeader/AppHeader';
 import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
 import { MenuItemCard } from '../MenuItemCard/MenuItemCard';
@@ -49,6 +50,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     deleteItem,
   } = useMenuData();
   const isChef = role === 'chef';
+  const { chefHasUnseenTickets } = useTicketsData();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     categories[0]?.id ?? '',
@@ -132,6 +134,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         onSelectTab={handleTabSelect}
         ordersDot={cart.hasItems}
         ordersDotWarning={hasUnavailable}
+        ticketsDot={isChef && chefHasUnseenTickets}
         status={isChef ? status : undefined}
         isSavingStatus={isChef ? isSavingStatus : false}
         onToggleStatus={toggleStatus}
@@ -226,6 +229,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
             }}
             ordersDot={cart.hasItems}
             ordersDotWarning={hasUnavailable}
+            ticketsDot={isChef && chefHasUnseenTickets}
           />
         </View>
       ) : null}
