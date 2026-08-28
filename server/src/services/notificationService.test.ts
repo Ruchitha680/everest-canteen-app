@@ -79,7 +79,9 @@ describe('notificationService.sendOrderCompletedNotification', () => {
     for (const message of messages) {
       expect(message.token).toMatch(/^token-/);
       expect(message.notification.title).toBe('Order Ready');
-      expect(message.notification.body).toBe('Your order #ORD-1234 is ready');
+      expect(message.notification.body).toBe(
+        'Your order is ready. Please come and collect your order.',
+      );
       expect(message.data.orderId).toBe('ORD-1234');
       expect(message.data.items).toContain('Idli');
       expect(message.data.total).toBe('6000');

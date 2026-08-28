@@ -53,7 +53,7 @@ function buildOrderCompletedNotificationPayload(
 ): NotificationPayload {
   return {
     title: 'Order Ready',
-    body: `Your order #${order.orderId} is ready`,
+    body: 'Your order is ready. Please come and collect your order.',
     data: {
       orderId: order.orderId,
       items: JSON.stringify(order.items),
