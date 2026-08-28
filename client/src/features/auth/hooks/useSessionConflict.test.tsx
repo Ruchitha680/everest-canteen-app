@@ -4,20 +4,27 @@ import renderer from 'react-test-renderer';
 import strings from '../../../constants/strings.json';
 
 const mockCheckSession = jest.fn();
-const mockInvalidateSession = jest.fn();
-const mockSignOutLocally = jest.fn();
+const mockGenerateSessionId = jest.fn();
+const mockStoreOwnSession = jest.fn();
+const mockMarkSessionInvalidated = jest.fn();
 
 jest.mock('../services/sessionService', () => ({
   checkSession: (...args: unknown[]) => mockCheckSession(...args),
-  invalidateSession: (...args: unknown[]) => mockInvalidateSession(...args),
+  invalidateSession: jest.fn(),
 }));
 
 jest.mock('../services/authService', () => ({
-  signOutLocally: (...args: unknown[]) => mockSignOutLocally(...args),
+  generateSessionId: (...args: unknown[]) => mockGenerateSessionId(...args),
+}));
+
+jest.mock('../services/sessionTracker', () => ({
+  storeOwnSession: (...args: unknown[]) => mockStoreOwnSession(...args),
+  markSessionInvalidated: (...args: unknown[]) =>
+    mockMarkSessionInvalidated(...args),
 }));
 
 jest.mock('../../../services/firebase/firebase', () => ({
-  getFirebaseAuth: () => ({ currentUser: null }),
+  getFirebaseAuth: () => ({ currentUser: { uid: 'uid-1' } }),
 }));
 
 import { useSessionConflict } from './useSessionConflict';
@@ -134,22 +141,26 @@ describe('useSessionConflict', () => {
   });
 
   describe('continueHere', () => {
-    it('invalidates the old session and clears conflict', async () => {
-      mockCheckSession.mockResolvedValue({
-        ok: true,
-        status: 'conflict',
-        sessionId: 'new-session',
-        existingSession: {
-          sessionId: 'old-session',
-          createdAt: '2026-08-26T10:00:00.000Z',
-          lastActiveAt: '2026-08-26T10:05:00.000Z',
-        },
-      });
-
-      mockInvalidateSession.mockResolvedValue({
-        ok: true,
+    const conflictResponse = {
+      ok: true,
+      status: 'conflict',
+      sessionId: 'new-session',
+      existingSession: {
         sessionId: 'old-session',
-      });
+        createdAt: '2026-08-26T10:00:00.000Z',
+        lastActiveAt: '2026-08-26T10:05:00.000Z',
+      },
+    };
+
+    it('takes over the session atomically, stores it, and clears conflict', async () => {
+      mockGenerateSessionId.mockReturnValue('takeover-session');
+      mockCheckSession
+        .mockResolvedValueOnce(conflictResponse)
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 'registered',
+          sessionId: 'takeover-session',
+        });
 
       const harness = createHarness();
       await harness.render();
@@ -158,34 +169,30 @@ describe('useSessionConflict', () => {
         await harness.state.checkForConflict('new-session');
       });
 
-      expect(harness.state.conflictInfo).not.toBeNull();
-
       await act(async () => {
-        await harness.state.continueHere();
+        const result = await harness.state.continueHere();
+        expect(result.ok).toBe(true);
       });
 
-      expect(mockInvalidateSession).toHaveBeenCalledWith({
-        sessionId: 'old-session',
-      });
+      expect(mockCheckSession).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          takeover: true,
+          sessionId: 'takeover-session',
+        }),
+      );
+      expect(mockStoreOwnSession).toHaveBeenCalledWith(
+        'uid-1',
+        'takeover-session',
+      );
+      expect(mockMarkSessionInvalidated).toHaveBeenCalled();
       expect(harness.state.conflictInfo).toBeNull();
     });
 
-    it('sets error when invalidation fails', async () => {
-      mockCheckSession.mockResolvedValue({
-        ok: true,
-        status: 'conflict',
-        sessionId: 'new-session',
-        existingSession: {
-          sessionId: 'old-session',
-          createdAt: '2026-08-26T10:00:00.000Z',
-          lastActiveAt: '2026-08-26T10:05:00.000Z',
-        },
-      });
-
-      mockInvalidateSession.mockResolvedValue({
-        ok: false,
-        error: 'unexpectedError',
-      });
+    it('sets error when takeover fails', async () => {
+      mockGenerateSessionId.mockReturnValue('takeover-session');
+      mockCheckSession
+        .mockResolvedValueOnce(conflictResponse)
+        .mockResolvedValueOnce({ ok: false, error: 'unexpectedError' });
 
       const harness = createHarness();
       await harness.render();
@@ -203,32 +210,16 @@ describe('useSessionConflict', () => {
   });
 
   describe('goBack', () => {
-    it('signs out of Firebase locally (not via server logout) and clears conflict', async () => {
-      mockCheckSession.mockResolvedValue({
-        ok: true,
-        status: 'conflict',
-        sessionId: 'new-session',
-        existingSession: {
-          sessionId: 'old-session',
-          createdAt: '2026-08-26T10:00:00.000Z',
-          lastActiveAt: '2026-08-26T10:05:00.000Z',
-        },
-      });
-
-      mockSignOutLocally.mockResolvedValue();
-
+    it('just closes the prompt without signing out or calling the server', async () => {
       const harness = createHarness();
       await harness.render();
-
-      await act(async () => {
-        await harness.state.checkForConflict('new-session');
-      });
 
       await act(async () => {
         await harness.state.goBack();
       });
 
-      expect(mockSignOutLocally).toHaveBeenCalled();
+      expect(mockCheckSession).not.toHaveBeenCalled();
+      expect(mockStoreOwnSession).not.toHaveBeenCalled();
       expect(harness.state.conflictInfo).toBeNull();
     });
   });

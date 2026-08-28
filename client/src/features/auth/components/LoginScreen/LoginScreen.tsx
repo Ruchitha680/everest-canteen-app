@@ -74,6 +74,7 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const roleRef = useRef<Role | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const {
@@ -159,6 +160,7 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
       .then((result) => {
         if (result.ok) {
           setFieldErrors({});
+          roleRef.current = result.role;
 
           if ('sessionConflict' in result && result.sessionConflict) {
             setConflictInfo(result.conflictInfo);
@@ -198,21 +200,13 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
       const result = await continueHere();
       if (result.ok) {
         resetConflict();
-        const signInResult = await signIn(email, password);
-        if (signInResult.ok) {
-          if ('sessionConflict' in signInResult && signInResult.sessionConflict) {
-            setConflictInfo(signInResult.conflictInfo);
-            return;
-          }
-          router.replace({
-            pathname: '/menu',
-            params: { role: signInResult.role },
-          });
+        // The takeover atomically made this device the active session, so we
+        // proceed straight to the menu — no need to re-run the full sign-in.
+        const role = roleRef.current;
+        if (role) {
+          router.replace({ pathname: '/menu', params: { role } });
         } else {
-          setFieldErrors({
-            [ERROR_FIELD[signInResult.error]]:
-              strings.auth.errors[signInResult.error],
-          });
+          resetConflict();
         }
       }
     } catch {
@@ -226,6 +220,8 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
   async function handleGoBack(): Promise<void> {
     setIsSubmitting(true);
     try {
+      // Just close the prompt and stay on the sign-in screen; the other
+      // (active) device's session is left untouched.
       await goBack();
       resetConflict();
     } finally {

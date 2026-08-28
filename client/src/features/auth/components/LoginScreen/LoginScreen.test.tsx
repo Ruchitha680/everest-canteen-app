@@ -53,6 +53,12 @@ jest.mock('../../hooks/useSessionConflict', () => ({
   }),
 }));
 
+jest.mock('../../context/SessionContext', () => ({
+  useSession: () => ({
+    clearSession: jest.fn(),
+  }),
+}));
+
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: jest.fn(() => ({ width: 1280, height: 800 })),
@@ -548,7 +554,12 @@ describe('LoginScreen submission trust', () => {
     expect(submit.props.accessibilityState).toMatchObject({ disabled: true });
 
     await act(async () => {
-      resolveSignIn({ ok: true, role: 'user', sessionPersisted: true });
+      resolveSignIn({
+        ok: true,
+        role: 'user',
+        sessionPersisted: true,
+        sessionId: 'test-session-id',
+      });
     });
 
     expect(mockReplace).toHaveBeenCalledTimes(1);

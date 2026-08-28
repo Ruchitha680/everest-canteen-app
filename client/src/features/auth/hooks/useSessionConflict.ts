@@ -1,9 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 
 import strings from '../../../constants/strings.json';
-import { signOutLocally } from '../services/authService';
-import { checkSession, invalidateSession } from '../services/sessionService';
-import { markSessionInvalidated } from '../services/sessionTracker';
+import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { generateSessionId } from '../services/authService';
+import { checkSession } from '../services/sessionService';
+import {
+  storeOwnSession,
+  markSessionInvalidated,
+} from '../services/sessionTracker';
 import type {
   SessionCheckResult,
   SessionConflictInfo,
@@ -71,18 +76,37 @@ export function useSessionConflict(): UseSessionConflictReturn {
       setError(null);
 
       try {
-        const result = await invalidateSession({
-          sessionId: conflictInfo.sessionId,
+        // The device's Firebase auth has already succeeded during the initial
+        // sign-in, so a takeover is an atomic claim of the active session
+        // rather than a full re-sign-in. Running as `takeover` on the server
+        // makes it idempotent: it succeeds no matter what prior session state
+        // exists (no exact `sessionId` match required).
+        const sessionId = generateSessionId();
+        const result = await checkSession({
+          sessionId,
+          takeover: true,
+          deviceInfo: {
+            platform:
+              typeof Platform !== 'undefined' && Platform.OS === 'web'
+                ? 'web'
+                : 'android',
+          },
         });
 
-        if (result.ok) {
+        if (result.ok && result.status === 'registered') {
+          const auth = getFirebaseAuth();
+          const uid = auth.currentUser?.uid;
+          if (uid) {
+            storeOwnSession(uid, sessionId);
+          }
+          // Notify any other tab of this same browser that its session ended.
           markSessionInvalidated();
           setConflictInfoState(null);
-          return result;
+          return { ok: true, sessionId };
         }
 
         setError(strings.auth.session.invalidationFailed);
-        return result;
+        return { ok: false, error: 'unexpectedError' };
       } catch {
         setError(strings.auth.session.invalidationFailed);
         return { ok: false, error: 'unexpectedError' };
@@ -92,19 +116,11 @@ export function useSessionConflict(): UseSessionConflictReturn {
     }, [conflictInfo]);
 
   const goBack = useCallback(async (): Promise<void> => {
-    setIsInvalidating(true);
+    // "Go back" just closes the prompt and stays on the sign-in screen. The
+    // other (active) device's session is left untouched, and this device makes
+    // no server call and does not sign itself out of Firebase.
     setError(null);
-
-    try {
-      // Abandon this device's in-flight sign-in without touching the other
-      // (active) device's session: a local Firebase sign-out only.
-      await signOutLocally();
-      setConflictInfoState(null);
-    } catch {
-      // Best effort - sign out catches errors internally
-    } finally {
-      setIsInvalidating(false);
-    }
+    setConflictInfoState(null);
   }, []);
 
   const reset = useCallback(() => {
