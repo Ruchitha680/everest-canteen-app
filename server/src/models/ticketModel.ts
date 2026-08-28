@@ -185,3 +185,32 @@ export async function patchTicketRaisedByName(
 ): Promise<void> {
   await tickets().doc(ticketId).update({ raisedByName });
 }
+
+/**
+ * Idempotency claim for the Chef "ticket raised" push (spec 012). Inside a
+ * transaction it re-checks `notificationSent` and, only when still unset, marks
+ * the ticket notified and returns true. Returns false when the ticket is gone
+ * or already notified, so duplicate at-least-once trigger invocations can never
+ * re-notify the Chef.
+ */
+export async function claimTicketNotification(
+  ticketId: string,
+): Promise<boolean> {
+  const db = getCanteenFirestore();
+  return db.runTransaction(async (transaction) => {
+    const reference = tickets().doc(ticketId);
+    const snapshot = await transaction.get(reference);
+    if (!snapshot.exists) {
+      return false;
+    }
+    const document = snapshot.data() as TicketDocument;
+    if (document.notificationSent) {
+      return false;
+    }
+    transaction.update(reference, {
+      notificationSent: true,
+      notifiedAt: new Date().toISOString(),
+    });
+    return true;
+  });
+}
