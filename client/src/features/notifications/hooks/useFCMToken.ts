@@ -105,7 +105,6 @@ export async function getWebFCMToken(): Promise<string | null> {
 
       await new Promise<void>((resolve) => {
         swRegistration.installing!.addEventListener('statechange', (e) => {
-
           if ((e.target as ServiceWorker).state === 'activated') {
             resolve();
           }
