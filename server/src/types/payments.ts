@@ -26,4 +26,11 @@ export interface ConfirmPaymentRequest {
    */
   customerName?: string;
   customerPhone?: string;
+  /**
+   * The FCM token of the device that is actively placing the order. When
+   * present, the "Order is Preparing" confirmation is delivered only to this
+   * exact device/token so the ordering customer is notified on the device they
+   * are actually using, rather than every device that has ever registered.
+   */
+  fcmToken?: string;
 }

@@ -231,7 +231,9 @@ export async function confirmPaymentAndCreateOrder(
       .get();
     if (userDoc.exists) {
       const user = userDoc.data() as UserDocument;
-      await sendOrderPlacedNotification(order, user);
+      const orderingDeviceToken =
+        typeof body.fcmToken === 'string' ? body.fcmToken : undefined;
+      await sendOrderPlacedNotification(order, user, orderingDeviceToken);
     } else {
       console.warn(
         `[Order] User doc not found for uid ${uid}, skipping notification`,

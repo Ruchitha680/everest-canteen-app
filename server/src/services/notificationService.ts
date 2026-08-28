@@ -1,4 +1,5 @@
 import { getMessaging } from 'firebase-admin/messaging';
+import { getAuth } from 'firebase-admin/auth';
 
 import {
   ensureFirebaseAdminApp,
@@ -26,6 +27,78 @@ function uniqueTokens(tokens: string[]): string[] {
   return Array.from(new Set(tokens));
 }
 
+/**
+ * The raw Firestore `users/{uid}` document stores the display name as
+ * `fullName` (the registration flow) while the `UserDocument` type and older
+ * order snapshots use `username`/`userName`. Resolve whichever is present and
+ * never return a non-string so the FCM `data` payload stays valid.
+ */
+function resolveDisplayName(user: UserDocument): string {
+  const record = user as UserDocument & {
+    fullName?: unknown;
+    userName?: unknown;
+  };
+  const candidate =
+    typeof record.fullName === 'string'
+      ? record.fullName
+      : typeof user.username === 'string'
+        ? user.username
+        : typeof record.userName === 'string'
+          ? record.userName
+          : '';
+  return candidate.trim() || 'Customer';
+}
+
+/**
+ * Resolves the chef's FCM tokens robustly. The chef identity is a real Firebase
+ * Auth account (`CHEF_EMAIL`); its `users/<uid>` profile may not exist yet (the
+ * chef never completes the customer profile flow) and stale/legacy `users` docs
+ * can share the same email. So we read tokens from the chef's real auth UID and
+ * merge in any token found on a `users` doc carrying that email, de-duplicated.
+ */
+async function getChefTokens(): Promise<string[]> {
+  const db = getCanteenFirestore();
+  const chefEmail = getChefEmail();
+  const tokens = new Set<string>();
+  console.log(`[Notification] Looking up chef: ${chefEmail}`);
+
+  let chefUid: string | null = null;
+  try {
+    const authUser = await getAuth().getUserByEmail(chefEmail);
+    chefUid = authUser.uid;
+  } catch {
+    chefUid = null;
+  }
+
+  if (chefUid) {
+    const doc = await db.collection('users').doc(chefUid).get();
+    if (doc.exists) {
+      for (const t of (doc.data() as UserDocument).fcmTokens ?? []) {
+        tokens.add(t);
+      }
+    }
+  }
+
+  try {
+    const byEmail = await db
+      .collection('users')
+      .where('email', '==', chefEmail)
+      .get();
+    for (const doc of byEmail.docs) {
+      for (const t of (doc.data() as UserDocument).fcmTokens ?? []) {
+        tokens.add(t);
+      }
+    }
+  } catch (err) {
+    console.error('[Notification] Chef lookup by email failed:', err);
+  }
+
+  console.log(
+    `[Notification] Chef tokens: ${tokens.size} (uid=${chefUid ?? 'none'})`,
+  );
+  return Array.from(tokens);
+}
+
 function buildUserNotificationPayload(
   order: OrderDocument,
 ): NotificationPayload {
@@ -46,14 +119,15 @@ function buildChefNotificationPayload(
   username: string,
 ): NotificationPayload {
   const itemNames = getItemNames(order);
+  const safeUsername = String(username ?? '').trim() || 'Customer';
   return {
     title: 'Order is Confirmed',
-    body: `Order #${order.orderId} from ${username}: ${itemNames}`,
+    body: `Order #${order.orderId} from ${safeUsername}: ${itemNames}`,
     data: {
-      orderId: order.orderId,
+      orderId: String(order.orderId),
       items: JSON.stringify(order.items),
       total: String(order.amountPaise),
-      username,
+      username: safeUsername,
     },
   };
 }
@@ -112,6 +186,9 @@ async function sendWithRetry(
         totalSuccess++;
       } else {
         const errorCode = response.error?.code ?? '';
+        console.warn(
+          `[Notification] Send failed (attempt ${attempt}): token ${originalMessage.token.slice(0, 30)}... code=${errorCode || 'unknown'} msg=${response.error?.message ?? ''}`,
+        );
 
         if (RETRYABLE_ERRORS.includes(errorCode) && attempt < MAX_RETRIES) {
           failedMessages.push(originalMessage);
@@ -147,40 +224,27 @@ async function sendWithRetry(
 export async function sendOrderPlacedNotification(
   order: OrderDocument,
   user: UserDocument,
+  deviceToken?: string,
 ): Promise<void> {
   try {
     const rawUserTokens = await getTokensByUid(order.uid);
     const userTokens = uniqueTokens(rawUserTokens);
-    // Send at most one notification per user so the same device (which may hold
-    // several distinct FCM tokens from different sessions/origins) is not
-    // notified multiple times. Prefer the most recently registered token.
-    const userTarget =
-      userTokens.length > 0 ? [userTokens[userTokens.length - 1]!] : [];
+    // Prefer the exact device token that placed the order: the ordering
+    // customer must be notified only on the device they are actively using,
+    // never broadcast to every device/session that ever registered. Fall back
+    // to all the ordering user's distinct tokens when no device token was
+    // captured (e.g. the request predates this field).
+    const userTarget = deviceToken ? uniqueTokens([deviceToken]) : userTokens;
     console.log(
-      `[Notification] User ${order.uid}: ${rawUserTokens.length} raw tokens, ${userTokens.length} unique, delivering ${userTarget.length}`,
+      `[Notification] User ${order.uid}: ${rawUserTokens.length} raw tokens, ${userTokens.length} unique, delivering ${userTarget.length} (deviceToken=${deviceToken ? deviceToken.slice(0, 20) + '...' : 'none'})`,
     );
+    for (const t of userTarget) {
+      console.log(`[Notification]   -> user token: ${t.slice(0, 25)}...`);
+    }
 
     let chefTokens: string[] = [];
     try {
-      const db = getCanteenFirestore();
-      const chefEmail = getChefEmail();
-      console.log(`[Notification] Looking up chef: ${chefEmail}`);
-      const usersRef = db.collection('users');
-      const chefSnapshot = await usersRef
-        .where('email', '==', chefEmail)
-        .limit(1)
-        .get();
-
-      if (!chefSnapshot.empty) {
-        const chefDoc = chefSnapshot.docs[0];
-        if (chefDoc) {
-          const chefData = chefDoc.data() as UserDocument;
-          chefTokens = uniqueTokens(chefData.fcmTokens ?? []);
-          console.log(`[Notification] Chef tokens: ${chefTokens.length}`);
-        }
-      } else {
-        console.warn(`[Notification] No chef found with email: ${chefEmail}`);
-      }
+      chefTokens = await getChefTokens();
     } catch (err) {
       console.error('[Notification] Chef lookup failed:', err);
     }
@@ -197,7 +261,7 @@ export async function sendOrderPlacedNotification(
     for (const token of chefTokens) {
       messages.push({
         token,
-        payload: buildChefNotificationPayload(order, user.username),
+        payload: buildChefNotificationPayload(order, resolveDisplayName(user)),
       });
     }
 

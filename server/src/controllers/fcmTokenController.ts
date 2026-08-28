@@ -9,7 +9,7 @@ export async function registerFCMTokenHandler(
   res: Response,
   next: NextFunction,
 ): Promise<void> {
-  const { uid } = req as AuthenticatedRequest;
+  const { uid, email } = req as AuthenticatedRequest;
 
   if (!uid) {
     failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
@@ -25,7 +25,7 @@ export async function registerFCMTokenHandler(
   }
 
   try {
-    await registerToken(uid, token);
+    await registerToken(uid, email ?? '', token);
     ok(res, { message: 'Token registered successfully' });
   } catch (err) {
     next(err);

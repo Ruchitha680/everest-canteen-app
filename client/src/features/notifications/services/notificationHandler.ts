@@ -1,6 +1,8 @@
 import { Platform } from 'react-native';
 
 import {
+  displayNativeNotification,
+  ensureOrdersChannel,
   onNativeForegroundMessage,
   onNativeNotificationOpenedApp,
   setNativeBackgroundMessageHandler,
@@ -11,11 +13,11 @@ import {
  * native FCM SDK (@react-native-firebase/messaging).
  */
 
-export function configureNotificationHandler(): void {
-  // Android: onMessage/notification-click are wired up in
-  // addNotificationListeners() below. Nothing to configure eagerly on Web —
-  // the service worker / onMessage listener handles both foreground and
-  // background delivery there. Intentionally a no-op on iOS (unsupported).
+export async function configureNotificationHandler(): Promise<void> {
+  // Ensure the high-importance `orders` channel exists at startup so background
+  // FCM notifications (routed via the manifest default_notification_channel_id)
+  // are visible even before any message is delivered. Web/iOS no-ops.
+  await ensureOrdersChannel();
 }
 
 // The background handler must be registered OUTSIDE any component lifecycle so
@@ -38,6 +40,9 @@ export function addNotificationListeners(
   }
   if (Platform.OS === 'android') {
     const removeReceived = onNativeForegroundMessage((message) => {
+      // Native FCM does NOT auto-display notifications in the foreground, so
+      // show a local notification ourselves (see displayNativeNotification).
+      void displayNativeNotification(message);
       onReceived(message);
     });
     const removeOpened = onNativeNotificationOpenedApp((message) => {
@@ -79,11 +84,20 @@ function addWebNotificationListeners(
               JSON.stringify(payload),
             );
 
-            // Do NOT show a page-level notification here: the registered
-            // service worker (firebase-messaging-sw.js) already renders every
-            // push with the app logo in both foreground and background.
-            // Showing another one here produces a duplicate banner on the same
-            // device (one with the logo, one without).
+            // Foreground: the page is responsible for showing the notification
+            // (with the app logo). The service worker has no push display
+            // handler, and FCM auto-displays only in the background, so this is
+            // the single foreground notification per message.
+            const title = payload.notification?.title ?? 'Everest Canteen';
+            const body =
+              payload.notification?.body ?? 'You have a new notification';
+
+            if (
+              typeof Notification !== 'undefined' &&
+              Notification.permission === 'granted'
+            ) {
+              new Notification(title, { body, icon: '/favicon.ico' });
+            }
 
             onReceived(payload);
           });

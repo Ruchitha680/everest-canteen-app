@@ -4,28 +4,48 @@ import type { UserDocument } from '../types/user';
 const USERS_COLLECTION = 'users';
 const MAX_FCM_TOKENS = 5;
 
-export async function registerToken(uid: string, token: string): Promise<void> {
+export async function registerToken(
+  uid: string,
+  email: string,
+  token: string,
+): Promise<void> {
   const db = getCanteenFirestore();
   const userRef = db.collection(USERS_COLLECTION).doc(uid);
   const userDoc = await userRef.get();
 
-  if (!userDoc.exists) {
-    throw new Error(`User ${uid} not found`);
-  }
-
-  const userData = userDoc.data() as UserDocument;
+  const userData = userDoc.exists
+    ? (userDoc.data() as UserDocument)
+    : ({ email: email.toLowerCase() } as UserDocument);
   const existingTokens = userData.fcmTokens ?? [];
 
   if (existingTokens.includes(token)) {
+    console.log(
+      `[FCM] registerToken: ${uid} already has token ${token.slice(0, 20)}...`,
+    );
     return;
   }
+
+  console.log(
+    `[FCM] registerToken: ${uid} (${email}) adding new token ${token.slice(0, 20)}...`,
+  );
 
   const updatedTokens = [...existingTokens, token];
   if (updatedTokens.length > MAX_FCM_TOKENS) {
     updatedTokens.splice(0, updatedTokens.length - MAX_FCM_TOKENS);
   }
 
-  await userRef.update({ fcmTokens: updatedTokens });
+  // Upsert so any authenticated account (e.g. a chef who never completes the
+  // customer profile flow) can register a device token even before a full
+  // profile document exists.
+  await userRef.set(
+    {
+      uid,
+      email: userData.email ?? email.toLowerCase(),
+      fcmTokens: updatedTokens,
+      updatedAt: new Date(),
+    },
+    { merge: true },
+  );
 }
 
 export async function removeToken(uid: string, token: string): Promise<void> {

@@ -36,7 +36,7 @@ function RootLayoutInner(): React.ReactElement {
   useFCMToken();
 
   useEffect(() => {
-    configureNotificationHandler();
+    void configureNotificationHandler();
 
     const cleanup = addNotificationListeners(
       (notification) => {
