@@ -27,6 +27,7 @@ import {
   resolveContactsViaApi,
   type UserContact,
 } from '../../../tickets/services/userNameResolver';
+import { useTicketsData } from '../../../tickets/context/TicketsDataContext';
 
 const CONVERGED_CODES = new Set(['CONFLICT', 'NOT_FOUND']);
 
@@ -40,6 +41,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
   const styles = createStyles(theme, isCompact);
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
   const router = useRouter();
+  const { chefHasUnseenTickets } = useTicketsData();
   const inFlightRef = useRef<Set<string>>(new Set());
 
   useAndroidBackToMenu(session.role);
@@ -217,6 +219,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
         activeTab="orders"
         onSelectTab={handleTabSelect}
         ordersDot={false}
+        ticketsDot={chefHasUnseenTickets}
       />
 
       <View style={styles.body}>
@@ -304,7 +307,11 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
 
       {isCompact ? (
         <View style={styles.bottomBar}>
-          <BottomTabBar activeTab="orders" onSelect={handleTabSelect} />
+          <BottomTabBar
+            activeTab="orders"
+            onSelect={handleTabSelect}
+            ticketsDot={chefHasUnseenTickets}
+          />
         </View>
       ) : null}
     </View>
