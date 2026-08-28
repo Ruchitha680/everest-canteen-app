@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PasswordInputField } from '../../../../components/PasswordInputField/PasswordInputField';
 import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButton';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
@@ -36,7 +37,11 @@ export function CompleteProfileScreen({
 }: CompleteProfileScreenProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const styles = useMemo(() => createStyles(theme, width), [theme, width]);
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(
+    () => createStyles(theme, width, insets.top, insets.bottom),
+    [theme, width, insets.top, insets.bottom],
+  );
   const router = useRouter();
   const { mode, oobCode } = useLocalSearchParams<{
     mode?: string;

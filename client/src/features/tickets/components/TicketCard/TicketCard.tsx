@@ -4,9 +4,21 @@ import { SquarePen } from 'lucide-react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 import type { Role } from '../../../auth/types';
 import type { Ticket } from '../../types';
 import { createStyles } from './TicketCard.styles';
+
+const MAX_LOCATION_WORDS = 7;
+
+function truncateLocation(
+  location: string,
+  maxWords = MAX_LOCATION_WORDS,
+): string {
+  const words = location.trim().split(/\s+/);
+  if (words.length <= maxWords) return location;
+  return `${words.slice(0, maxWords).join(' ')}…`;
+}
 
 interface TicketCardProps {
   ticket: Ticket;
@@ -26,7 +38,8 @@ export function TicketCard({
   sessionUid,
 }: TicketCardProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const responsive = useResponsive();
+  const styles = createStyles(theme, { scale: responsive.scale });
   const isOpen = ticket.status === 'Open';
   const canResolve = role === 'chef' && isOpen && onResolve !== undefined;
   const canEdit = isOpen && onEdit !== undefined;
@@ -85,18 +98,17 @@ export function TicketCard({
           }
           onPress={onShowDetails ? () => onShowDetails(ticket.id) : undefined}
         >
-          <Text style={styles.title}>{ticket.title}</Text>
+          <Text numberOfLines={2} style={styles.title}>
+            {ticket.title}
+          </Text>
         </Pressable>
         <View style={styles.metaStack}>
           <View style={styles.metaLine}>
             <Feather name="map-pin" size={16} color={theme.colors.muted} />
-            <Text style={styles.location}>{ticket.location}</Text>
-            <Feather
-              name="clock"
-              size={15}
-              color={theme.colors.muted}
-              style={styles.clockIcon}
-            />
+            <Text style={styles.location} numberOfLines={1}>
+              {truncateLocation(ticket.location)}
+            </Text>
+            <Feather name="clock" size={15} color={theme.colors.muted} />
             <Text style={styles.time}>{ticket.time}</Text>
           </View>
           {isOwnTicket ? (

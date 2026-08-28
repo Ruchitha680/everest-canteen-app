@@ -1,12 +1,13 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
+import { fonts } from '../../../../theme/fonts';
 
 export const MOBILE_MAX_WIDTH = 900;
 export const HEADER_HEIGHT_PERCENT = '24.8%';
 export const FORM_MAX_WIDTH = 580;
 
 const INTRO_TOP_PADDING = 48;
-const INTRO_TITLE_FONT = 'Georgia';
+const INTRO_TITLE_FONT = fonts.bold;
 const INTRO_SUBTITLE_GAP = 11;
 const HEADER_BOTTOM_PADDING = 50;
 const BADGE_SIZE = 64;
@@ -25,8 +26,11 @@ export const createStyles = (
   { colors, fonts, palette, radius, spacing, typography }: Theme,
   isCompact: boolean,
   topInset: number = 0,
-) =>
-  StyleSheet.create({
+  bottomInset: number = 0,
+  scales?: (base: number) => number,
+) => {
+  const s = scales ?? ((base: number) => Math.round(base));
+  return StyleSheet.create({
     screen: {
       flex: 1,
       backgroundColor: colors.surface,
@@ -61,7 +65,7 @@ export const createStyles = (
       alignItems: 'center',
       paddingHorizontal: spacing.lg,
       paddingTop: INTRO_TOP_PADDING,
-      paddingBottom: spacing.xxl,
+      paddingBottom: spacing.xxl + bottomInset,
     },
     form: {
       width: '100%',
@@ -69,25 +73,26 @@ export const createStyles = (
     },
     welcomeTitle: {
       fontFamily: INTRO_TITLE_FONT,
-      fontWeight: '700',
-      fontSize: isCompact ? INTRO_TITLE_SIZE_COMPACT : INTRO_TITLE_SIZE_WIDE,
-      lineHeight: isCompact
-        ? INTRO_TITLE_LINE_HEIGHT_COMPACT
-        : INTRO_TITLE_LINE_HEIGHT_WIDE,
+      fontSize: s(isCompact ? INTRO_TITLE_SIZE_COMPACT : INTRO_TITLE_SIZE_WIDE),
+      lineHeight: s(
+        isCompact
+          ? INTRO_TITLE_LINE_HEIGHT_COMPACT
+          : INTRO_TITLE_LINE_HEIGHT_WIDE,
+      ),
       color: colors.introTitle,
       textAlign: 'left',
     },
     welcomeSubtitle: {
       fontFamily: fonts.regular,
-      fontSize: INTRO_SUBTITLE_SIZE,
-      lineHeight: INTRO_SUBTITLE_LINE_HEIGHT,
+      fontSize: s(INTRO_SUBTITLE_SIZE),
+      lineHeight: s(INTRO_SUBTITLE_LINE_HEIGHT),
       color: colors.introMuted,
       textAlign: 'left',
       marginTop: INTRO_SUBTITLE_GAP,
       marginBottom: spacing.xxl,
     },
     submit: {
-      height: SUBMIT_HEIGHT,
+      height: s(SUBMIT_HEIGHT),
       borderRadius: radius.field,
       backgroundColor: colors.accent,
       alignItems: 'center',
@@ -155,3 +160,4 @@ export const createStyles = (
       flexShrink: 1,
     },
   });
+};

@@ -15,17 +15,17 @@ export const createStyles = ({
       paddingBottom: spacing.sm,
     },
     heading: {
-      fontFamily: fonts.nunitoBold,
+      fontFamily: fonts.bold,
       fontSize: typography.size.lg,
       color: colors.heading,
     },
     message: {
-      fontFamily: fonts.nunitoRegular,
+      fontFamily: fonts.regular,
       fontSize: typography.size.sm,
       color: colors.muted,
     },
     errorText: {
-      fontFamily: fonts.nunitoMedium,
+      fontFamily: fonts.medium,
       fontSize: typography.size.xs,
       color: colors.error,
     },
@@ -33,7 +33,7 @@ export const createStyles = ({
       gap: spacing.md,
     },
     title: {
-      fontFamily: fonts.nunitoBold,
+      fontFamily: fonts.bold,
       fontSize: typography.size.md,
       lineHeight: typography.size.md + 6,
       color: colors.heading,
@@ -48,13 +48,13 @@ export const createStyles = ({
     },
     detailLabel: {
       flex: 1,
-      fontFamily: fonts.nunitoMedium,
+      fontFamily: fonts.medium,
       fontSize: typography.size.sm,
       color: colors.muted,
     },
     detailValue: {
       flex: 2,
-      fontFamily: fonts.nunitoRegular,
+      fontFamily: fonts.regular,
       fontSize: typography.size.sm,
       color: colors.text,
     },
@@ -71,7 +71,7 @@ export const createStyles = ({
       backgroundColor: colors.lightGreen,
     },
     statusBadgeText: {
-      fontFamily: fonts.nunitoSemibold,
+      fontFamily: fonts.semibold,
       fontSize: typography.size.sm,
     },
     statusOpenText: {

@@ -20,6 +20,8 @@ client/package-lock.json
 serviceAccount*.json
 
 service-account*.json
+# Android Firebase config (never commit; download from Firebase console)
+google-services.json
 
 # Firebase deployment cache
 .firebase/

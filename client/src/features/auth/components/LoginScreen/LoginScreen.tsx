@@ -17,6 +17,7 @@ import { Feather } from '@expo/vector-icons';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { dimensions } from '../../../../theme/dimensions';
+import { scale as scaleByWidth } from '../../../../utils/responsive';
 import type { Role, ValidationError } from '../../types';
 import { signIn, validateEmail } from '../../services/authService';
 import { AuthField } from '../AuthField/AuthField';
@@ -52,8 +53,15 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
   const { width } = useWindowDimensions();
   const isCompact = width <= dimensions.mobileMaxWidth;
   const styles = useMemo(
-    () => createStyles(theme, isCompact, insets.top),
-    [theme, isCompact, insets.top],
+    () =>
+      createStyles(
+        theme,
+        isCompact,
+        insets.top,
+        insets.bottom,
+        (base: number) => scaleByWidth(width, base),
+      ),
+    [theme, isCompact, insets.top, insets.bottom, width],
   );
 
   const [email, setEmail] = useState('');
@@ -176,7 +184,7 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
       </View>
       <KeyboardAvoidingView
         style={styles.scroll}
-        behavior={Platform.OS === 'web' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <ScrollView
           style={styles.scroll}

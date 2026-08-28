@@ -6,6 +6,10 @@ export const dimensions = {
   contentPaddingX: 24,
   menuCardMaxWidth: 900,
   mobileMaxWidth: 900,
+  /** Width at or below which the app switches to the "compact" layout. */
+  compactBreakpoint: 900,
+  /** Width at or above which forms widen into a desktop column. */
+  desktopBreakpoint: 768,
   pagePaddingX: 65,
   profileCircleSize: 96,
   ticketHeaderHeight: 110,

@@ -9,8 +9,12 @@ import type { Theme } from '../../../../theme/theme';
 export const createStyles = (
   { colors, dimensions, radius, spacing, typography, fonts }: Theme,
   isCompact = false,
-) =>
-  StyleSheet.create({
+  sizes: { scale: (base: number) => number } = {
+    scale: (base: number) => Math.round(base),
+  },
+) => {
+  const s = sizes.scale;
+  return StyleSheet.create({
     screen: {
       flex: 1,
       backgroundColor: colors.pageBg,
@@ -34,7 +38,7 @@ export const createStyles = (
     },
     bigCard: {
       backgroundColor: colors.card,
-      borderRadius: 30,
+      borderRadius: s(30),
       borderWidth: 1,
       borderColor: colors.cardBorderWarm,
       overflow: 'hidden',
@@ -71,24 +75,25 @@ export const createStyles = (
       paddingVertical: spacing.md + 8,
       gap: spacing.md,
     },
+    lineInfo: {
+      flex: 1,
+      gap: spacing.sm,
+    },
     lineDivider: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.cardBorderWarm,
     },
     imageBox: {
-      width: 70,
-      height: 70,
-      borderRadius: 17,
+      width: s(70),
+      height: s(70),
+      borderRadius: s(17),
       overflow: 'hidden',
       backgroundColor: colors.actionBg,
     },
-    lineInfo: {
-      flex: 1,
-      gap: 3,
-    },
     name: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.md + 2,
+      fontFamily: typography.family.regular,
+      fontSize: s(typography.size.sm),
+      lineHeight: s(typography.size.sm + 4),
       color: colors.heading,
     },
     nameStrikethrough: {
@@ -99,6 +104,7 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
+      flexShrink: 1,
     },
     unavailableBadge: {
       backgroundColor: colors.lightDelete,
@@ -149,27 +155,31 @@ export const createStyles = (
       color: colors.delete,
       lineHeight: typography.size.sm + 5,
     },
-    qty: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.sm,
-      color: colors.muted,
-    },
     removeButton: {
       alignItems: 'center',
       justifyContent: 'center',
-      width: 24,
-      height: 24,
+      width: 28,
+      height: 28,
       borderRadius: radius.control,
     },
-    stepperRow: {
+    metaRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xs,
+      justifyContent: 'space-between',
+      gap: spacing.md,
+    },
+    metaControls: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    metaStepper: {
+      justifyContent: 'center',
     },
     price: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.md + 2,
-      color: colors.muted,
+      fontSize: s(typography.size.md),
+      color: colors.price,
     },
 
     activeOrders: {
@@ -181,34 +191,34 @@ export const createStyles = (
       alignItems: 'center',
       justifyContent: 'space-between',
       backgroundColor: colors.totalCream,
-      paddingHorizontal: spacing.xl,
-      minHeight: 74,
-      gap: spacing.md,
+      paddingHorizontal: spacing.lg,
+      minHeight: 56,
+      gap: spacing.sm,
     },
     totalLabel: {
       fontFamily: typography.family.medium,
-      fontSize: typography.size.md,
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
     totalValue: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.md + 2,
+      fontSize: s(typography.size.sm),
       color: colors.orangeValue,
     },
 
     placeOrderArea: {
       backgroundColor: colors.card,
-      paddingHorizontal: 23,
-      paddingTop: 11,
-      paddingBottom: 23,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.lg,
     },
     placeOrderButton: {
       alignSelf: 'stretch',
-      minHeight: 69,
+      minHeight: s(52),
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: spacing.xl,
-      borderRadius: 23,
+      paddingHorizontal: spacing.lg,
+      borderRadius: s(18),
       backgroundColor: colors.orangeDeep,
       ...(Platform.OS === 'web'
         ? ({ transition: 'background-color 150ms ease' } as ViewStyle)
@@ -223,14 +233,14 @@ export const createStyles = (
     },
     placeOrderLabel: {
       fontFamily: fonts.semibold,
-      fontSize: 19,
+      fontSize: 17,
       color: colors.textPrimary,
     },
     pausedMessage: {
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.sm,
       textAlign: 'center',
-      fontFamily: fonts.nunitoSemibold,
+      fontFamily: fonts.semibold,
       fontSize: typography.size.sm,
       color: colors.delete,
       marginTop: spacing.sm,
@@ -248,6 +258,7 @@ export const createStyles = (
       textAlign: 'center',
     },
   });
+};
 
 export interface SegmentStyleOverrides {
   track?: ViewStyle;
@@ -260,7 +271,8 @@ export interface SegmentStyleOverrides {
 export function createSegmentOverrides({
   colors,
   shadow,
-}: Pick<Theme, 'colors' | 'shadow'>): SegmentStyleOverrides {
+  fonts,
+}: Pick<Theme, 'colors' | 'shadow' | 'fonts'>): SegmentStyleOverrides {
   return {
     track: {
       height: 68,
@@ -282,43 +294,12 @@ export function createSegmentOverrides({
       elevation: 1,
     },
     label: {
+      fontFamily: fonts.semibold,
       fontSize: 19,
-      fontWeight: '600',
       color: colors.inactiveTab,
     },
     labelActive: {
       color: colors.text,
-    },
-  };
-}
-
-export interface StepperStyleOverrides {
-  pill?: ViewStyle;
-  symbol?: TextStyle;
-  count?: TextStyle;
-}
-
-export function createStepperOverrides({
-  colors,
-}: Pick<Theme, 'colors'>): StepperStyleOverrides {
-  return {
-    pill: {
-      backgroundColor: colors.pillCream,
-      height: 41,
-      minWidth: 116,
-      borderRadius: 22,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    symbol: {
-      fontSize: 20,
-      fontWeight: '600',
-      color: colors.orangeDeep,
-    },
-    count: {
-      fontSize: 18,
-      fontWeight: '600',
-      color: colors.orangeValue,
     },
   };
 }

@@ -5,6 +5,7 @@ import { spacing } from '../../../../theme/spacing';
 export const createStyles = (
   { colors, fonts, radius, typography }: Theme,
   topInset: number = 0,
+  bottomInset: number = 0,
 ) =>
   StyleSheet.create({
     screen: {
@@ -16,7 +17,7 @@ export const createStyles = (
       justifyContent: 'center',
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.xxl + topInset,
-      paddingBottom: spacing.xxl,
+      paddingBottom: spacing.xxl + bottomInset,
     },
     form: {
       width: '100%',

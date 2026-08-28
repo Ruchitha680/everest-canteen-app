@@ -27,7 +27,7 @@ export const createStyles = ({
     },
     value: {
       flex: 1,
-      fontFamily: fonts.nunitoRegular,
+      fontFamily: fonts.regular,
       fontSize: typography.size.sm,
       color: colors.text,
     },
@@ -74,7 +74,7 @@ export const createStyles = ({
     },
     optionLabel: {
       flex: 1,
-      fontFamily: fonts.nunitoRegular,
+      fontFamily: fonts.regular,
       fontSize: typography.size.sm,
       color: colors.text,
     },

@@ -219,19 +219,22 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        stickyHeaderIndices={[0]}
       >
-        <TicketCategoryTabs
-          categories={TICKET_CATEGORIES}
-          selectedId={selectedCategoryId}
-          onSelect={setSelectedCategoryId}
-          isCompact={isCompact}
-        />
-
-        <View style={styles.searchBar}>
+        {/* The filter bar must be a direct element child (never wrapped in
+            a Fragment) so stickyHeaderIndices can pin only it — the ticket
+            list below stays free to scroll. */}
+        <View style={styles.filterBarSticky}>
           <SearchInput
             value={query}
             onChangeText={setQuery}
             placeholder={strings.tickets.searchPlaceholder}
+          />
+          <TicketCategoryTabs
+            categories={TICKET_CATEGORIES}
+            selectedId={selectedCategoryId}
+            onSelect={setSelectedCategoryId}
+            isCompact={isCompact}
           />
         </View>
 

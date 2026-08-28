@@ -13,6 +13,7 @@ export const createStyles = ({
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm + 2,
+      paddingVertical: spacing.xs,
     },
     pill: {
       flexDirection: 'row',

@@ -43,11 +43,8 @@ import { setCart } from '../../../cart/services/cartApi';
 import { openCheckout } from '../../../payments/services/razorpayCheckout';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 import type { CheckoutResult, CheckoutSession } from '../../../payments/types';
-import {
-  createSegmentOverrides,
-  createStepperOverrides,
-  createStyles,
-} from './OrdersScreen.styles';
+import { useResponsive } from '../../../../utils/responsive';
+import { createSegmentOverrides, createStyles } from './OrdersScreen.styles';
 
 type StatusTab = 'ongoing' | 'delivered';
 
@@ -56,9 +53,9 @@ const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
 export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
   const theme = useTheme();
-  const styles = createStyles(theme, isCompact);
+  const responsive = useResponsive();
+  const styles = createStyles(theme, isCompact, { scale: responsive.scale });
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
-  const stepperStyles = useMemo(() => createStepperOverrides(theme), [theme]);
   const router = useRouter();
 
   useAndroidBackToMenu(session.role);
@@ -489,7 +486,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       <OrderCard
                         key={order.orderId}
                         order={order}
-                        contact={ownContact}
+                        showContact={false}
                       />
                     ))}
                   </View>
@@ -532,6 +529,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                         <View style={styles.lineInfo}>
                           <View style={styles.nameRow}>
                             <Text
+                              numberOfLines={2}
                               style={[
                                 styles.name,
                                 line.isUnavailable && styles.nameStrikethrough,
@@ -549,33 +547,36 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                             ) : null}
                           </View>
 
-                          <Text style={styles.price}>{`₹${line.price}`}</Text>
-                        </View>
+                          <View style={styles.metaRow}>
+                            <Text style={styles.price}>{`₹${line.price}`}</Text>
 
-                        <View style={styles.stepperRow}>
-                          <QuantityStepper
-                            quantity={line.qty}
-                            onIncrement={() => cart.increment(line.id)}
-                            onDecrement={() => cart.decrement(line.id)}
-                            styleOverrides={stepperStyles}
-                            testID={`cart-stepper-${line.id}`}
-                            disabled={line.isUnavailable}
-                          />
+                            <View style={styles.metaControls}>
+                              <View style={styles.metaStepper}>
+                                <QuantityStepper
+                                  quantity={line.qty}
+                                  onIncrement={() => cart.increment(line.id)}
+                                  onDecrement={() => cart.decrement(line.id)}
+                                  testID={`cart-stepper-${line.id}`}
+                                  disabled={line.isUnavailable}
+                                />
+                              </View>
 
-                          <Pressable
-                            testID={`cart-remove-${line.id}`}
-                            onPress={() => cart.remove(line.id)}
-                            accessibilityRole="button"
-                            accessibilityLabel={`${strings.orders.removeItem} ${line.name}`}
-                            style={styles.removeButton}
-                            hitSlop={8}
-                          >
-                            <MaterialIcons
-                              name="close"
-                              size={16}
-                              color={theme.colors.muted}
-                            />
-                          </Pressable>
+                              <Pressable
+                                testID={`cart-remove-${line.id}`}
+                                onPress={() => cart.remove(line.id)}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${strings.orders.removeItem} ${line.name}`}
+                                style={styles.removeButton}
+                                hitSlop={8}
+                              >
+                                <MaterialIcons
+                                  name="close"
+                                  size={16}
+                                  color={theme.colors.muted}
+                                />
+                              </Pressable>
+                            </View>
+                          </View>
                         </View>
                       </View>
                     ))}
@@ -682,7 +683,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       <OrderCard
                         key={order.orderId}
                         order={order}
-                        contact={ownContact}
+                        showContact={false}
                       />
                     ))}
                   </View>

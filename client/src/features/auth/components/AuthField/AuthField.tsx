@@ -3,6 +3,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 import { createStyles } from './AuthField.styles';
 
 export interface AuthFieldProps {
@@ -23,7 +24,8 @@ interface EyeIconProps {
 
 function EyeIcon({ hidden }: EyeIconProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const responsive = useResponsive();
+  const styles = createStyles(theme, { scale: responsive.scale });
 
   return (
     <View style={styles.icon} testID={hidden ? 'eye-off' : 'eye'}>
@@ -48,7 +50,8 @@ export function AuthField({
   testID,
 }: AuthFieldProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const responsive = useResponsive();
+  const styles = createStyles(theme, { scale: responsive.scale });
   const [secureVisible, setSecureVisible] = useState(false);
 
   const masked = secure && !secureVisible;

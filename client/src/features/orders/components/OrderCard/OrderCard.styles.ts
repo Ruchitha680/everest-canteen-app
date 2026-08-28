@@ -98,13 +98,12 @@ export const createStyles = ({
     },
     lineLabel: {
       fontFamily: typography.family.regular,
-      fontSize: typography.size.md + 2,
+      fontSize: typography.size.sm,
       color: colors.text,
-      flexShrink: 1,
     },
     lineAmount: {
       fontFamily: typography.family.regular,
-      fontSize: typography.size.md + 2,
+      fontSize: typography.size.sm,
       color: colors.muted,
     },
     totalBand: {
@@ -118,12 +117,12 @@ export const createStyles = ({
     },
     totalLabel: {
       fontFamily: fonts.medium,
-      fontSize: typography.size.md + 2,
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
     totalValue: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.lg,
+      fontSize: typography.size.md,
       color: colors.orangeValue,
     },
     markDoneButton: {

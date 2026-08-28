@@ -2,22 +2,22 @@ import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  dimensions,
-  fonts,
-  spacing,
-  radius,
-}: Theme) =>
-  StyleSheet.create({
+export const createStyles = (
+  { colors, dimensions, fonts, spacing, radius, typography }: Theme,
+  sizes: { scale: (base: number) => number } = {
+    scale: (base: number) => Math.round(base),
+  },
+) => {
+  const s = sizes.scale;
+  return StyleSheet.create({
     card: {
       flexDirection: 'row',
       backgroundColor: colors.card,
       borderColor: colors.cardBorder,
       borderRadius: radius.ticketCard,
       borderWidth: 1,
-      padding: spacing.lg + 6,
-      minHeight: 140,
+      padding: s(spacing.lg + 6),
+      minHeight: s(140),
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
       alignSelf: 'center',
@@ -49,14 +49,14 @@ export const createStyles = ({
       zIndex: 1,
     },
     title: {
-      fontFamily: fonts.nunitoBold,
-      fontSize: 22,
-      lineHeight: 28,
+      fontFamily: fonts.bold,
+      fontSize: s(typography.size.md),
+      lineHeight: s(typography.size.md + 6),
       color: colors.heading,
     },
     metaStack: {
       alignItems: 'flex-start',
-      gap: spacing.xl - 4,
+      gap: spacing.md + 2,
       marginTop: spacing.md,
     },
     actionRow: {
@@ -70,20 +70,21 @@ export const createStyles = ({
       alignItems: 'center',
       gap: spacing.sm,
     },
-    clockIcon: {
-      marginLeft: spacing.xl,
-    },
     location: {
-      fontFamily: fonts.nunitoRegular,
-      fontSize: 17,
-      lineHeight: 23,
+      fontFamily: fonts.regular,
+      fontSize: s(typography.size.sm),
+      lineHeight: s(typography.size.sm + 4),
       color: colors.muted,
+      flex: 1,
+      flexShrink: 1,
     },
     time: {
-      fontFamily: fonts.nunitoRegular,
-      fontSize: 16,
-      lineHeight: 22,
+      fontFamily: fonts.regular,
+      fontSize: s(typography.size.sm),
+      lineHeight: s(typography.size.sm + 4),
       color: colors.muted,
+      flexShrink: 0,
+      marginLeft: spacing.xs,
     },
     badge: {
       alignSelf: 'flex-start',
@@ -95,16 +96,16 @@ export const createStyles = ({
       backgroundColor: colors.lightDelete,
     },
     badgeOpenText: {
-      fontFamily: fonts.nunitoSemibold,
-      fontSize: 15,
+      fontFamily: fonts.semibold,
+      fontSize: s(typography.size.xs),
       color: colors.error,
     },
     badgeResolved: {
       backgroundColor: colors.lightGreen,
     },
     badgeResolvedText: {
-      fontFamily: fonts.nunitoSemibold,
-      fontSize: 15,
+      fontFamily: fonts.semibold,
+      fontSize: s(typography.size.xs),
       color: colors.green,
     },
     resolvePill: {
@@ -119,8 +120,8 @@ export const createStyles = ({
       paddingVertical: spacing.sm,
     },
     resolveLabel: {
-      fontFamily: fonts.nunitoSemibold,
-      fontSize: 13,
+      fontFamily: fonts.semibold,
+      fontSize: s(typography.size.sm),
       color: colors.green,
     },
     actionPill: {
@@ -135,8 +136,8 @@ export const createStyles = ({
       paddingVertical: spacing.sm,
     },
     actionLabel: {
-      fontFamily: fonts.nunitoSemibold,
-      fontSize: 13,
+      fontFamily: fonts.semibold,
+      fontSize: s(typography.size.sm),
       color: colors.textSecondary,
     },
     raisedByBadge: {
@@ -145,8 +146,9 @@ export const createStyles = ({
       gap: spacing.xs,
     },
     raisedByText: {
-      fontFamily: fonts.nunitoRegular,
-      fontSize: 13,
+      fontFamily: fonts.regular,
+      fontSize: s(typography.size.sm),
       color: colors.textSecondary,
     },
   });
+};

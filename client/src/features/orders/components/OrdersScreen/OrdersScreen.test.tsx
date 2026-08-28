@@ -518,7 +518,7 @@ describe('OrdersScreen', () => {
       ? rawDesktopStyle.find(Boolean)
       : rawDesktopStyle;
     expect(desktopStyle).toEqual(
-      expect.objectContaining({ borderRadius: 23, minHeight: 69 }),
+      expect.objectContaining({ borderRadius: 18, minHeight: 52 }),
     );
     expect(desktopStyle.backgroundColor).toBeDefined();
 
@@ -549,7 +549,7 @@ describe('OrdersScreen', () => {
       ? rawCompactStyle.find(Boolean)
       : rawCompactStyle;
     expect(compactStyle).toEqual(
-      expect.objectContaining({ minHeight: 69, borderRadius: 23 }),
+      expect.objectContaining({ minHeight: 52, borderRadius: 18 }),
     );
   });
 

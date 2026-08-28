@@ -49,6 +49,7 @@ async function renderCard(
   props: {
     onMarkDone?: () => void;
     contact?: import('../../../tickets/services/userNameResolver').UserContact;
+    showContact?: boolean;
   } = {},
 ) {
   let tree!: renderer.ReactTestRenderer;
@@ -264,5 +265,27 @@ describe('OrderCard', () => {
     expect(
       tree.root.findByProps({ children: 'No phone on file' }),
     ).toBeDefined();
+  });
+
+  it('hides the customer name/phone and skips resolution when showContact is false', async () => {
+    const tree = await renderCard(
+      {
+        ...ORDER,
+        userName: 'UMA MAHESWARI GUDE',
+        userPhone: '+91 8123674699',
+      },
+      { showContact: false },
+    );
+
+    expect(
+      tree.root.findAllByProps({ children: 'UMA MAHESWARI GUDE' }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({ children: '+91 8123674699' }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.orders.unknownCustomer }),
+    ).toHaveLength(0);
+    expect(mockResolveUserContact).not.toHaveBeenCalled();
   });
 });

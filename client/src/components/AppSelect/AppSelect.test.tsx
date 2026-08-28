@@ -143,7 +143,7 @@ describe('AppSelect', () => {
       .find((node) => node.props.children === 'Lunch')!;
     expect(label.props.style).toEqual(
       expect.objectContaining({
-        fontFamily: fonts.nunitoRegular,
+        fontFamily: fonts.regular,
         fontSize: typography.size.sm,
       }),
     );

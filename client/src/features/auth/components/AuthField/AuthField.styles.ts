@@ -1,8 +1,14 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
-  StyleSheet.create({
+export const createStyles = (
+  { colors, radius, spacing, typography }: Theme,
+  sizes: { scale: (base: number) => number } = {
+    scale: (base: number) => Math.round(base),
+  },
+) => {
+  const s = sizes.scale;
+  return StyleSheet.create({
     container: {
       width: '100%',
       marginBottom: spacing.lg,
@@ -16,7 +22,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     inputWrap: {
       flexDirection: 'row',
       alignItems: 'center',
-      height: 64,
+      height: s(64),
       borderRadius: radius.field,
       backgroundColor: colors.card,
       borderWidth: 1,
@@ -50,3 +56,4 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       marginTop: spacing.xs,
     },
   });
+};
