@@ -83,7 +83,7 @@ describe('completeAccount', () => {
     mockAuthState.currentUser = null;
   });
 
-  it('provisions from the stashed link, sets the password, saves the profile, then signs out', async () => {
+  it('provisions from the stashed link, sets the password, saves the profile, and keeps the session', async () => {
     const linkUrl = 'http://localhost:8082/screen/verify?mode=signIn&oobCode=x';
     mockConsumePendingAuthLink.mockReturnValue(linkUrl);
 
@@ -105,7 +105,7 @@ describe('completeAccount', () => {
       fullName: 'Alex Johnson',
       phoneNumber: '+919841000000',
     });
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).not.toHaveBeenCalled();
   });
 
   it('reuses an existing matching session when no link was stashed', async () => {
@@ -119,7 +119,7 @@ describe('completeAccount', () => {
       'MySecure#Pass1',
     );
     expect(mockSaveUserProfile).toHaveBeenCalledTimes(1);
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).not.toHaveBeenCalled();
   });
 
   it('re-runs the password step safely when retrying after a failed save', async () => {
@@ -129,7 +129,7 @@ describe('completeAccount', () => {
     await completeAccount(validPayload);
 
     expect(mockUpdatePassword).toHaveBeenCalledTimes(2);
-    expect(mockSignOut).toHaveBeenCalledTimes(2);
+    expect(mockSignOut).not.toHaveBeenCalled();
   });
 
   it('prefers a fresh link sign-in over a stale matching session', async () => {
