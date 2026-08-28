@@ -227,6 +227,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
       expect.objectContaining({
         uid: 'user-1',
       }),
+      undefined,
     );
   });
 
