@@ -1,4 +1,5 @@
 import {
+  claimTicketNotification,
   createTicket,
   deleteResolvedTicketAtomically,
   getUserContact,
@@ -194,6 +195,28 @@ describe('ticketModel', () => {
         false,
       );
       expect(missing.deleteFn).not.toHaveBeenCalled();
+    });
+
+    it('claimTicketNotification claims once and is a no-op when already sent', async () => {
+      const fresh = transactionOver({ data: () => TICKET });
+      await expect(claimTicketNotification('TKT-123456')).resolves.toBe(true);
+      expect(fresh.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          notificationSent: true,
+          notifiedAt: expect.any(String),
+        }),
+      );
+
+      const alreadySent = transactionOver({
+        data: () => ({ ...TICKET, notificationSent: true }),
+      });
+      await expect(claimTicketNotification('TKT-123456')).resolves.toBe(false);
+      expect(alreadySent.update).not.toHaveBeenCalled();
+
+      const missing = transactionOver(null);
+      await expect(claimTicketNotification('TKT-123456')).resolves.toBe(false);
+      expect(missing.update).not.toHaveBeenCalled();
     });
   });
 });
