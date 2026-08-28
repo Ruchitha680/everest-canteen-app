@@ -22,6 +22,11 @@ export type CheckoutConfirmation = {
    */
   customerName?: string;
   customerPhone?: string;
+  /**
+   * The FCM token of the device actively placing the order, so the "Order is
+   * Preparing" notification reaches exactly the device that placed it.
+   */
+  fcmToken?: string;
 };
 
 export type CheckoutResult =

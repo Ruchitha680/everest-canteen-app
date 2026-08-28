@@ -44,6 +44,7 @@ import { openCheckout } from '../../../payments/services/razorpayCheckout';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 import type { CheckoutResult, CheckoutSession } from '../../../payments/types';
 import { useResponsive } from '../../../../utils/responsive';
+import { getWebFCMToken } from '../../../notifications/hooks/useFCMToken';
 import { createSegmentOverrides, createStyles } from './OrdersScreen.styles';
 
 type StatusTab = 'ongoing' | 'delivered';
@@ -54,7 +55,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
   const theme = useTheme();
   const responsive = useResponsive();
-  const styles = createStyles(theme, isCompact, { scale: responsive.scale });
+  const styles = createStyles(theme, isCompact, {
+    scale: responsive.scale,
+  });
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
   const router = useRouter();
 
@@ -134,9 +137,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       }
 
       const removedNames = [...hiddenNames, ...deletedNames];
+
       if (removedNames.length > 0) {
         const namesStr = removedNames.join(', ');
         let msg: string;
+
         if (hiddenNames.length > 0 && deletedNames.length > 0) {
           msg = strings.orders.itemsHidden.replace('{names}', namesStr);
         } else if (deletedNames.length > 0) {
@@ -154,7 +159,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         if (toastTimerRef.current) {
           clearTimeout(toastTimerRef.current);
         }
+
         setToastMessage(msg);
+
         toastTimerRef.current = setTimeout(() => {
           toastTimerRef.current = null;
           setToastMessage(null);
@@ -162,12 +169,18 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       }
 
       const next = new Map<string, { name: string; isAvailable: boolean }>();
+
       for (const item of items) {
         const qty = cart.quantities[item.id] ?? 0;
+
         if (qty > 0) {
-          next.set(item.id, { name: item.name, isAvailable: item.isAvailable });
+          next.set(item.id, {
+            name: item.name,
+            isAvailable: item.isAvailable,
+          });
         }
       }
+
       prevItemsRef.current = next;
     }
   }, [items, cart, isFocused]);
@@ -281,14 +294,15 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       .then((response) => {
         if (!cancelled && response) {
           setOrders(response.orders);
+
           if (response.orders.length > 0) {
             setProcessingOrder(false);
           }
         }
       })
       .catch(() => {
-        // Fetch failed; drop the loader so the screen isn't stuck. The order
-        // will still surface via the next refresh or realtime listener.
+        // Fetch failed; drop the loader so the screen isn't stuck.
+        // The order will still surface via the next refresh or realtime listener.
         if (!cancelled) {
           setProcessingOrder(false);
         }
@@ -394,12 +408,19 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         // Payment succeeded — bring up the loader immediately so the cart /
         // place-order UI never re-renders while the order is being created.
         setProcessingOrder(true);
+
         await setCart(cart.quantities);
+
+        // Capture the current active FCM token so the confirmation
+        // notification reaches only the device placing this order.
+        const fcmToken = Platform.OS === 'web' ? await getWebFCMToken() : null;
+
         await confirmAndCreateOrder(
           {
             ...result.confirmation,
             customerName: ownContact?.name,
             customerPhone: ownContact?.phone,
+            fcmToken: fcmToken ?? undefined,
           },
           token,
         );
@@ -421,6 +442,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       {processingOrder ? (
         <View style={styles.processingOverlayFull} testID="order-processing">
           <ActivityIndicator size="large" color={theme.colors.orangeDeep} />
+
           <Text style={styles.processingText}>
             {strings.orders.processingOrder}
           </Text>

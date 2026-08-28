@@ -1,6 +1,5 @@
-import { doc, getDoc } from 'firebase/firestore';
 import { apiPost } from '../../../services/api/apiClient';
-import { getFirebaseFirestore } from '../../../services/firebase/firebase';
+import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 
 const UNKNOWN_MEMBER = 'Unknown member';
@@ -13,35 +12,22 @@ export interface UserContact {
 const cache = new Map<string, UserContact>();
 
 /**
- * Reads a user's display name and phone from their Firestore profile in a
- * single document read — the same source the server uses, so order cards can
- * show contact details without depending on which REST API is deployed.
+ * Resolves a user's display name and phone through the authenticated server
+ * endpoint (`/api/v1/users/resolve-names`). The server reads profiles with the
+ * Admin SDK, which bypasses Firestore client rules — so this works even when
+ * the client's direct Firestore read of `users/{uid}` is blocked or not
+ * governed by the deployed rules.
  */
-async function fetchContacts(uid: string): Promise<UserContact> {
-  const snapshot = await getDoc(doc(getFirebaseFirestore(), 'users', uid));
-  if (!snapshot.exists()) {
+async function resolveViaApi(uid: string): Promise<UserContact> {
+  const currentUser = getFirebaseAuth().currentUser;
+  const authToken = currentUser ? await currentUser.getIdToken() : null;
+
+  if (!authToken) {
     return {};
   }
-  const data = snapshot.data();
-  const fullName =
-    typeof data.fullName === 'string' ? data.fullName.trim() : '';
-  const email = typeof data.email === 'string' ? data.email.trim() : '';
-  const phone =
-    typeof data.phoneNumber === 'string' ? data.phoneNumber.trim() : '';
-  const name =
-    fullName.length > 0
-      ? fullName
-      : email.length > 0
-        ? email.split('@')[0]
-        : '';
-  const out: UserContact = {};
-  if (name) {
-    out.name = name;
-  }
-  if (phone) {
-    out.phone = phone;
-  }
-  return out;
+
+  const map = await resolveContactsViaApi([uid], authToken);
+  return map.get(uid) ?? {};
 }
 
 /**
@@ -50,8 +36,9 @@ async function fetchContacts(uid: string): Promise<UserContact> {
  * When an auth token is supplied the lookup goes through the authenticated
  * server endpoint (`/api/v1/users/resolve-names`), which reads profiles with
  * the Admin SDK and therefore works even when the client's direct Firestore
- * read of `users/{uid}` is blocked by the deployed security rules. Without a
- * token it falls back to a single client Firestore read of the profile.
+ * read of `users/{uid}` is blocked by the deployed security rules.
+ *
+ * Without a token it falls back to the authenticated Firebase user token.
  */
 export async function resolveUserContact(
   uid: string,
@@ -60,28 +47,36 @@ export async function resolveUserContact(
   if (!uid) {
     return {};
   }
+
   const cached = cache.get(uid);
+
   if (cached) {
     return cached;
   }
+
   if (!remoteSyncEnabled()) {
     if (__DEV__) {
       console.warn(
         `[userNameResolver] remote sync disabled; cannot resolve contact for uid=${uid}`,
       );
     }
+
     return {};
   }
+
   try {
     const entry = token
       ? ((await resolveContactsViaApi([uid], token)).get(uid) ?? {})
-      : await fetchContacts(uid);
+      : await resolveViaApi(uid);
+
     cache.set(uid, entry);
+
     if (!entry.name && !entry.phone && __DEV__) {
       console.warn(
         `[userNameResolver] No profile contact found for uid=${uid} — chef/customer will show "Unknown member"/"No phone on file"`,
       );
     }
+
     return entry;
   } catch (error) {
     if (__DEV__) {
@@ -90,7 +85,8 @@ export async function resolveUserContact(
         error,
       );
     }
-    // Firestore lookup failed — keep graceful fallback.
+
+    // Lookup failed — keep graceful fallback.
     cache.set(uid, {});
     return {};
   }
@@ -100,7 +96,9 @@ export async function resolveUserName(uid: string): Promise<string> {
   if (!uid) {
     return UNKNOWN_MEMBER;
   }
+
   const contact = await resolveUserContact(uid);
+
   return contact.name && contact.name !== UNKNOWN_MEMBER
     ? contact.name
     : UNKNOWN_MEMBER;
@@ -111,29 +109,39 @@ export async function resolveNamesBatch(
   token?: string,
 ): Promise<Map<string, string>> {
   const uncached = uids.filter((uid) => uid && !cache.has(uid));
+
   if (uncached.length === 0) {
     const result = new Map<string, string>();
+
     for (const uid of uids) {
       const name = cache.get(uid)?.name;
+
       if (name) {
         result.set(uid, name);
       }
     }
+
     return result;
   }
+
   if (!remoteSyncEnabled()) {
     return new Map();
   }
+
   if (token) {
     try {
       const resolved = await resolveContactsViaApi(uncached, token);
+
       const result = new Map<string, string>();
+
       for (const uid of uids) {
         const name = (cache.get(uid) ?? resolved.get(uid))?.name;
+
         if (name) {
           result.set(uid, name);
         }
       }
+
       return result;
     } catch (error) {
       if (__DEV__) {
@@ -143,39 +151,38 @@ export async function resolveNamesBatch(
         );
       }
     }
+
     return new Map();
   }
-  await Promise.all(
-    uncached.map(async (uid) => {
-      if (!remoteSyncEnabled()) {
-        return;
-      }
-      try {
-        const entry = await fetchContacts(uid);
-        cache.set(uid, entry);
-        if (__DEV__ && !entry.name && !entry.phone) {
-          console.warn(
-            `[userNameResolver] No profile contact found for uid=${uid} — chef/customer will show "Unknown member"/"No phone on file"`,
-          );
-        }
-      } catch (error) {
-        if (__DEV__) {
-          console.error(
-            `[userNameResolver] Firestore profile lookup failed for uid=${uid}`,
-            error,
-          );
-        }
-        cache.set(uid, {});
-      }
-    }),
-  );
+
+  // No caller-provided token. Resolve using the currently
+  // authenticated Firebase user's ID token.
+  try {
+    const currentUser = getFirebaseAuth().currentUser;
+    const authToken = currentUser ? await currentUser.getIdToken() : null;
+
+    if (authToken) {
+      await resolveContactsViaApi(uncached, authToken);
+    }
+  } catch (error) {
+    if (__DEV__) {
+      console.error(
+        `[userNameResolver] Server name resolution failed for ${uncached.length} uid(s)`,
+        error,
+      );
+    }
+  }
+
   const result = new Map<string, string>();
+
   for (const uid of uids) {
     const name = cache.get(uid)?.name;
+
     if (name) {
       result.set(uid, name);
     }
   }
+
   return result;
 }
 
@@ -204,26 +211,34 @@ export async function resolveContactsViaApi(
   authToken: string,
 ): Promise<Map<string, UserContact>> {
   const unique = [...new Set(uids.filter((uid) => uid))];
+
   if (unique.length === 0) {
     return new Map();
   }
+
   const result = new Map<string, UserContact>();
+
   try {
     const response = await apiPost<ResolveUserNamesResponse>(
       '/api/v1/users/resolve-names',
       { uids: unique },
       { authToken },
     );
+
     for (const uid of unique) {
       const name = response.names?.[uid];
       const phone = response.phones?.[uid];
+
       const entry: UserContact = {};
+
       if (typeof name === 'string' && name.length > 0) {
         entry.name = name;
       }
+
       if (typeof phone === 'string' && phone.length > 0) {
         entry.phone = phone;
       }
+
       cache.set(uid, entry);
       result.set(uid, entry);
     }
@@ -235,5 +250,6 @@ export async function resolveContactsViaApi(
       );
     }
   }
+
   return result;
 }

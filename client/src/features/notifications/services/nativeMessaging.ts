@@ -157,3 +157,82 @@ export function setNativeBackgroundMessageHandler(
     // No native module; nothing to register.
   }
 }
+
+/**
+ * Creates the dedicated high-importance `orders` notification channel.
+ *
+ * Android 8+ requires a channel for the banner to appear, and Android will not
+ * raise the importance of an already-created channel. RNFirebase/expo create a
+ * `default` channel at low importance, so a shared `default` channel suppresses
+ * the heads-up banner. Creating `orders` fresh at MAX (and calling this at
+ * startup) ensures both foreground local notifications and background FCM
+ * notifications (routed here via the manifest
+ * `default_notification_channel_id=orders`) are visible to the user.
+ *
+ * `expo-notifications` is required lazily so Web and Expo Go (no native
+ * module) are unaffected.
+ */
+export async function ensureOrdersChannel(): Promise<void> {
+  if (!isAndroid()) {
+    return;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Notifications = require('expo-notifications');
+    await Notifications.setNotificationChannelAsync('orders', {
+      name: 'Orders',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#E3A73B',
+    });
+  } catch {
+    // Non-fatal: report nothing; a later display will retry.
+  }
+}
+
+/**
+ * Shows a visible system notification on Android via expo-notifications.
+ *
+ * Native FCM auto-displays notifications only when the app is in the
+ * background/terminated. In the foreground the JS runtime is responsible for
+ * presenting them, so we schedule an immediate local notification with the
+ * FCM payload's title/body.
+ *
+ * `expo-notifications` is required lazily so Web and Expo Go (no native
+ * module) are unaffected. Any failure here is non-fatal — it should never
+ * break the message pipeline.
+ */
+export async function displayNativeNotification(
+  message: RemoteMessageLike,
+): Promise<void> {
+  if (!isAndroid()) {
+    return;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Notifications = require('expo-notifications');
+
+    await ensureOrdersChannel();
+
+    // Present while the app is in the foreground.
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: true,
+      }),
+    });
+
+    // `channelId` in the trigger routes the notification to the high-importance
+    // `orders` channel so it shows up in the status bar / heads-up banner.
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: message.notification?.title ?? 'Everest Canteen',
+        body: message.notification?.body ?? 'You have a new notification',
+        ...(message.data ? { data: message.data } : {}),
+      },
+      trigger: { channelId: 'orders' },
+    });
+  } catch {}
+}
