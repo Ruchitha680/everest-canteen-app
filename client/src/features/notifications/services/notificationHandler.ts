@@ -1,65 +1,135 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
-import {
-  displayNativeNotification,
-  ensureOrdersChannel,
-  onNativeForegroundMessage,
-  onNativeNotificationOpenedApp,
-  setNativeBackgroundMessageHandler,
-} from './nativeMessaging';
+type ExpoNotificationsModule = typeof import('expo-notifications');
 
-/**
- * Web keeps using the Firebase JS SDK (firebase/messaging); Android uses the
- * native FCM SDK (@react-native-firebase/messaging).
- */
+type SubscriptionHandle = (() => void) | { remove: () => void };
 
-export async function configureNotificationHandler(): Promise<void> {
-  // Ensure the high-importance `orders` channel exists at startup so background
-  // FCM notifications (routed via the manifest default_notification_channel_id)
-  // are visible even before any message is delivered. Web/iOS no-ops.
-  await ensureOrdersChannel();
+function isAndroid(): boolean {
+  return Platform.OS === 'android';
 }
 
-// The background handler must be registered OUTSIDE any component lifecycle so
-// it is in place before the JS runtime hands control over a cold-start push.
-if (Platform.OS === 'android') {
-  setNativeBackgroundMessageHandler(async (message) => {
-    console.log(
-      '[Notification] Background message received:',
-      message?.notificationId ?? '',
+function inExpoGo(): boolean {
+  return Constants.executionEnvironment === 'storeClient';
+}
+
+function loadExpoNotifications(): Promise<ExpoNotificationsModule | null> {
+  if (!isAndroid() || inExpoGo()) {
+    return Promise.resolve(null);
+  }
+  return import('expo-notifications');
+}
+
+/**
+ * Reacts to the user tapping a delivered notification (cold + warm start) by
+ * forwarding the push payload (ticketId) to the app.
+ */
+function onExpoNotificationTapped(
+  onTapped: (data: Record<string, unknown>) => void,
+): () => void {
+  let unsubscribe: SubscriptionHandle | null = null;
+  void loadExpoNotifications().then((Notifications) => {
+    if (!Notifications) {
+      return;
+    }
+    void Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (response?.notification?.request?.content?.data) {
+        onTapped(response.notification.request.content.data);
+      }
+    });
+    unsubscribe = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        onTapped(response.notification.request.content.data ?? {});
+      },
     );
+  });
+  return () => {
+    if (typeof unsubscribe === 'function') {
+      unsubscribe();
+    } else {
+      unsubscribe?.remove();
+    }
+  };
+}
+
+/**
+ * Web push keeps using the Firebase JS SDK (firebase/messaging) with the
+ * service worker handling background delivery; Android uses expo-notifications
+ * (Expo push service). OS-level notifications are the UX — there is no in-app
+ * banner anymore (spec 012 moved off the app UI entirely).
+ */
+
+export function configureNotificationHandler(): void {
+  if (Platform.OS !== 'android') {
+    return;
+  }
+  void import('expo-notifications').then((Notifications) => {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
   });
 }
 
 export function addNotificationListeners(
   onReceived: (notification: unknown) => void,
-  onTapped: (response: unknown) => void,
+  onTapped: (data: Record<string, unknown>) => void,
 ): () => void {
   if (Platform.OS === 'web') {
-    return addWebNotificationListeners(onReceived);
+    return addWebNotificationListeners(onReceived, onTapped);
   }
   if (Platform.OS === 'android') {
-    const removeReceived = onNativeForegroundMessage((message) => {
-      // Native FCM does NOT auto-display notifications in the foreground, so
-      // show a local notification ourselves (see displayNativeNotification).
-      void displayNativeNotification(message);
-      onReceived(message);
-    });
-    const removeOpened = onNativeNotificationOpenedApp((message) => {
-      onTapped(message);
-    });
-    return () => {
-      removeReceived();
-      removeOpened();
-    };
+    return onExpoNotificationTapped(onTapped);
   }
   return () => {};
 }
 
 function addWebNotificationListeners(
   onReceived: (notification: unknown) => void,
+  _onTapped: (data: Record<string, unknown>) => void,
 ): () => void {
   let unsubscribe: (() => void) | null = null;
+
+  const onSwiMessage = (event: MessageEvent): void => {
+    const data = event.data;
+    if (!data || typeof data !== 'object') {
+      return;
+    }
+    const msg = data as { type?: string; payload?: unknown };
+    if (msg.type === 'PUSH_SEEN' || msg.type === 'PUSH_BACKGROUND') {
+      console.log(
+        `[PUSH-DEBUG] Page heard SW relay ${String(msg.type)}:`,
+        JSON.stringify(msg.payload ?? ''),
+      );
+    }
+  };
+  navigator.serviceWorker.addEventListener('message', onSwiMessage);
+
+  void navigator.serviceWorker
+    .getRegistration()
+    .then((registration) => {
+      console.log(
+        '[PUSH-DEBUG] SW registration:',
+        registration ? `scope=${registration.scope}` : 'NONE',
+        'controller=',
+        navigator.serviceWorker.controller ? 'yes' : 'no',
+      );
+      return registration?.pushManager.getSubscription() ?? null;
+    })
+    .then((subscription) => {
+      if (subscription) {
+        console.log('[PUSH-DEBUG] push subscription:', subscription.endpoint);
+      } else {
+        console.warn('[PUSH-DEBUG] NO push subscription registered');
+      }
+    })
+    .catch((err) => {
+      console.error('[PUSH-DEBUG] subscription check error:', err);
+    });
 
   import('firebase/messaging')
     .then(({ getMessaging, onMessage, isSupported }) => {
@@ -77,29 +147,52 @@ function addWebNotificationListeners(
             return;
           }
           const messaging = getMessaging(app);
-          console.log('[Notification] Web onMessage listener registered');
+          console.log('[PUSH-DEBUG] onMessage listener registered');
           unsubscribe = onMessage(messaging, (payload) => {
             console.log(
-              '[Notification] Web foreground message received:',
+              '[PUSH-DEBUG] PAGE onMessage received payload:',
               JSON.stringify(payload),
             );
+onReceived(payload);
 
-            // Foreground: the page is responsible for showing the notification
-            // (with the app logo). The service worker has no push display
-            // handler, and FCM auto-displays only in the background, so this is
-            // the single foreground notification per message.
-            const title = payload.notification?.title ?? 'Everest Canteen';
-            const body =
-              payload.notification?.body ?? 'You have a new notification';
+            const title = payload.notification?.title ?? 'New Notification';
+            const body = payload.notification?.body ?? '';
 
-            if (
-              typeof Notification !== 'undefined' &&
-              Notification.permission === 'granted'
-            ) {
-              new Notification(title, { body, icon: '/favicon.ico' });
+            const permission =
+              typeof Notification !== 'undefined'
+                ? Notification.permission
+                : 'unsupported';
+            console.log('[PUSH-DEBUG] Notification.permission =', permission);
+
+            if (permission === 'granted') {
+              const ticketId = payload.data?.ticketId;
+              const notification = new Notification(title, {
+                body,
+                icon: '/app-icon-192.png',
+                badge: '/app-icon-192.png',
+                tag: `everest-ticket-${ticketId ?? 'push'}`,
+              });
+              console.log(
+                '[PUSH-DEBUG] Page displayed Notification:',
+                title,
+                body,
+              );
+              notification.onclick = () => {
+                window.focus();
+                if (ticketId) {
+                  window.postMessage(
+                    { type: 'OPEN_TICKET', ticketId },
+                    window.location.origin,
+                  );
+                }
+              };
+            } else {
+              console.warn(
+                '[PUSH-DEBUG] Cannot display page Notification (permission ' +
+                  permission +
+                  ')',
+              );
             }
-
-            onReceived(payload);
           });
         });
       });
@@ -110,5 +203,6 @@ function addWebNotificationListeners(
 
   return () => {
     unsubscribe?.();
+    navigator.serviceWorker.removeEventListener('message', onSwiMessage);
   };
 }
