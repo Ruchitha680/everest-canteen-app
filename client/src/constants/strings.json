@@ -267,10 +267,10 @@
   },
 
   "notifications": {
-    "orderConfirmed": "Order Confirmed",
-    "orderConfirmedBody": "Order #{orderId} placed successfully",
-    "newOrder": "New Order",
-    "newOrderBody": "Order #{orderId} from {username}",
+    "orderPreparing": "Order is Preparing",
+    "orderPreparingBody": "Order #{orderId}: {itemNames}",
+    "orderConfirmed": "Order is Confirmed",
+    "orderConfirmedBody": "Order #{orderId} from {username}: {itemNames}",
     "permissionDenied": "Notifications are disabled. Enable them in your device settings."
   },
 

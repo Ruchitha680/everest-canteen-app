@@ -78,15 +78,12 @@ function addWebNotificationListeners(
               '[Notification] Web foreground message received:',
               JSON.stringify(payload),
             );
-            const title = payload.notification?.title ?? 'New Notification';
-            const body = payload.notification?.body ?? '';
 
-            if (
-              typeof Notification !== 'undefined' &&
-              Notification.permission === 'granted'
-            ) {
-              new Notification(title, { body });
-            }
+            // Do NOT show a page-level notification here: the registered
+            // service worker (firebase-messaging-sw.js) already renders every
+            // push with the app logo in both foreground and background.
+            // Showing another one here produces a duplicate banner on the same
+            // device (one with the logo, one without).
 
             onReceived(payload);
           });

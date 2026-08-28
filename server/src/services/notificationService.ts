@@ -18,12 +18,21 @@ const RETRYABLE_ERRORS = [
   'messaging/sender-id-mismatch',
 ];
 
+function getItemNames(order: OrderDocument): string {
+  return order.items.map((item) => item.name).join(', ');
+}
+
+function uniqueTokens(tokens: string[]): string[] {
+  return Array.from(new Set(tokens));
+}
+
 function buildUserNotificationPayload(
   order: OrderDocument,
 ): NotificationPayload {
+  const itemNames = getItemNames(order);
   return {
-    title: 'Order Confirmed',
-    body: `Order #${order.orderId} placed successfully`,
+    title: 'Order is Preparing',
+    body: `Order #${order.orderId}: ${itemNames}`,
     data: {
       orderId: order.orderId,
       items: JSON.stringify(order.items),
@@ -36,9 +45,10 @@ function buildChefNotificationPayload(
   order: OrderDocument,
   username: string,
 ): NotificationPayload {
+  const itemNames = getItemNames(order);
   return {
-    title: 'New Order',
-    body: `Order #${order.orderId} from ${username}`,
+    title: 'Order is Confirmed',
+    body: `Order #${order.orderId} from ${username}: ${itemNames}`,
     data: {
       orderId: order.orderId,
       items: JSON.stringify(order.items),
@@ -139,9 +149,15 @@ export async function sendOrderPlacedNotification(
   user: UserDocument,
 ): Promise<void> {
   try {
-    const userTokens = await getTokensByUid(order.uid);
+    const rawUserTokens = await getTokensByUid(order.uid);
+    const userTokens = uniqueTokens(rawUserTokens);
+    // Send at most one notification per user so the same device (which may hold
+    // several distinct FCM tokens from different sessions/origins) is not
+    // notified multiple times. Prefer the most recently registered token.
+    const userTarget =
+      userTokens.length > 0 ? [userTokens[userTokens.length - 1]!] : [];
     console.log(
-      `[Notification] User ${order.uid}: ${userTokens.length} tokens`,
+      `[Notification] User ${order.uid}: ${rawUserTokens.length} raw tokens, ${userTokens.length} unique, delivering ${userTarget.length}`,
     );
 
     let chefTokens: string[] = [];
@@ -159,7 +175,7 @@ export async function sendOrderPlacedNotification(
         const chefDoc = chefSnapshot.docs[0];
         if (chefDoc) {
           const chefData = chefDoc.data() as UserDocument;
-          chefTokens = chefData.fcmTokens ?? [];
+          chefTokens = uniqueTokens(chefData.fcmTokens ?? []);
           console.log(`[Notification] Chef tokens: ${chefTokens.length}`);
         }
       } else {
@@ -171,7 +187,7 @@ export async function sendOrderPlacedNotification(
 
     const messages: Array<{ token: string; payload: NotificationPayload }> = [];
 
-    for (const token of userTokens) {
+    for (const token of userTarget) {
       messages.push({
         token,
         payload: buildUserNotificationPayload(order),
