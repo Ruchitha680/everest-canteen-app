@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
 import {
@@ -31,7 +31,6 @@ import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDia
 import { TicketCard } from '../TicketCard/TicketCard';
 import { ReportIssueModal } from '../ReportIssueModal/ReportIssueModal';
 import { TicketDetailsModal } from '../TicketDetailsModal/TicketDetailsModal';
-import { NewTicketNotification } from '../NewTicketNotification/NewTicketNotification';
 import { createStyles } from './TicketsScreen.styles';
 
 interface TicketsScreenProps {
@@ -46,16 +45,8 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
 useAndroidBackToMenu(role);
 
-  const {
-    tickets,
-    reportTicket,
-    updateTicket,
-    resolveTicket,
-    chefHasUnseenTickets,
-    latestChefNotification,
-    acknowledgeChefNotification,
-    markChefTicketsViewed,
-  } = useTicketsData();
+  const { tickets, reportTicket, updateTicket, resolveTicket } =
+    useTicketsData();
 
   const { uid: sessionUid } = useSession();
   const sessionUidOpt = sessionUid ?? undefined;
@@ -63,6 +54,10 @@ useAndroidBackToMenu(role);
   const cart = useCart();
   const hasUnavailable = useHasUnavailableInCart();
   const isChef = role === 'chef';
+
+  const { ticketId: deepLinkTicketId } = useLocalSearchParams<{
+    ticketId?: string;
+  }>();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState(ALL_CATEGORY_ID);
 
@@ -126,13 +121,32 @@ useAndroidBackToMenu(role);
     setQuery('');
   }, [selectedCategoryId, setQuery]);
 
-  // Being on the Tickets screen means the Chef has seen any new ticket; the
-  // nav dot (spec 012) clears until the next User-raised ticket arrives.
+  // A push notification may deep-link to a specific ticket: on Web the service
+  // worker (notificationclick) either focuses an open tab and posts an
+  // OPEN_TICKET window message, or opens /tickets?ticketId=...; on native the
+  // notification tap routes here with the same query param. Both just open the
+  // details modal for that ticket.
   useEffect(() => {
-    if (isChef) {
-      markChefTicketsViewed();
+    if (typeof deepLinkTicketId === 'string' && deepLinkTicketId.length > 0) {
+      setDetailsTicketId(deepLinkTicketId);
     }
-  }, [isChef, markChefTicketsViewed]);
+  }, [deepLinkTicketId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+    const onMessage = (event: MessageEvent): void => {
+      const { type, ticketId: eventTicketId } = event.data ?? {};
+      if (type === 'OPEN_TICKET' && typeof eventTicketId === 'string') {
+        setDetailsTicketId(eventTicketId);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('message', onMessage);
+    };
+  }, []);
 
   // Stable prefill so reopening the sheet doesn't reset the form mid-edit.
   const editInitialValues = useMemo(() => {
@@ -230,7 +244,6 @@ useAndroidBackToMenu(role);
         onSelectTab={handleTabSelect}
         ordersDot={cart.hasItems}
         ordersDotWarning={hasUnavailable}
-        ticketsDot={isChef && chefHasUnseenTickets}
       />
 
       <ScrollView
@@ -327,7 +340,6 @@ useAndroidBackToMenu(role);
           onSelect={handleTabSelect}
           ordersDot={cart.hasItems}
           ordersDotWarning={hasUnavailable}
-          ticketsDot={isChef && chefHasUnseenTickets}
         />
       ) : null}
 
@@ -365,14 +377,6 @@ useAndroidBackToMenu(role);
         variant="resolve"
         loading={resolving}
       />
-
-      {isChef && latestChefNotification ? (
-        <NewTicketNotification
-          ticket={latestChefNotification}
-          onDismiss={acknowledgeChefNotification}
-          testID="new-ticket-notification"
-        />
-      ) : null}
 
       {toastMessage ? (
         <View
