@@ -13,6 +13,19 @@ jest.mock('../models/sessionModel', () => ({
   deleteSession: jest.fn(),
 }));
 
+jest.mock('../config/firebase', () => {
+  const runTransaction = jest.fn();
+  const doc = jest.fn();
+  return { getCanteenFirestore: () => ({ runTransaction, doc }) };
+});
+
+import { getCanteenFirestore } from '../config/firebase';
+
+const mockRunTransaction = jest.mocked(
+  getCanteenFirestore().runTransaction as jest.Mock,
+);
+const mockTxDoc = jest.mocked(getCanteenFirestore().doc as jest.Mock);
+
 import {
   getSession,
   upsertSession,
@@ -25,14 +38,16 @@ const mockUpsertSession = jest.mocked(upsertSession);
 const mockInvalidateSession = jest.mocked(invalidateSession);
 const mockDeleteSession = jest.mocked(deleteSession);
 
-function createSessionDoc(overrides: Partial<{
-  uid: string;
-  sessionId: string;
-  createdAt: string;
-  lastActiveAt: string;
-  invalidatedAt: string | null;
-  email: string;
-}> = {}) {
+function createSessionDoc(
+  overrides: Partial<{
+    uid: string;
+    sessionId: string;
+    createdAt: string;
+    lastActiveAt: string;
+    invalidatedAt: string | null;
+    email: string;
+  }> = {},
+) {
   return {
     uid: 'user-uid-1',
     sessionId: 'session-123',
@@ -48,6 +63,67 @@ function createSessionDoc(overrides: Partial<{
 describe('sessionService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('checkSession (takeover)', () => {
+    function setupTx(snapshot: { exists: boolean; data?: () => unknown }) {
+      const set = jest.fn();
+      mockRunTransaction.mockImplementation(async (mutator) =>
+        mutator({
+          get: jest.fn().mockResolvedValue(snapshot),
+          set,
+        }),
+      );
+      mockTxDoc.mockReturnValue({});
+      return { set };
+    }
+
+    it('registers as active regardless of a prior active session', async () => {
+      const { set } = setupTx({
+        exists: true,
+        data: () => ({ sessionId: 'old-session' }),
+      });
+
+      const result = await checkSession({
+        uid: 'user-uid-1',
+        email: 'user@everest.engineering',
+        sessionId: 'new-session',
+        takeover: true,
+      });
+
+      expect(result.status).toBe('registered');
+      expect(result.sessionId).toBe('new-session');
+      expect(mockTxDoc).toHaveBeenCalledWith('sessions/user-uid-1');
+      expect(set).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          sessionId: 'new-session',
+          replacedSessionId: 'old-session',
+          invalidatedAt: null,
+        }),
+      );
+      // The non-takeover model path must not run.
+      expect(mockGetSession).not.toHaveBeenCalled();
+    });
+
+    it('records no replacedSessionId when no prior session existed', async () => {
+      const { set } = setupTx({ exists: false });
+
+      await checkSession({
+        uid: 'user-uid-1',
+        email: 'user@everest.engineering',
+        sessionId: 'new-session',
+        takeover: true,
+      });
+
+      expect(set).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          sessionId: 'new-session',
+          replacedSessionId: null,
+        }),
+      );
+    });
   });
 
   describe('checkSession', () => {

@@ -1,3 +1,4 @@
+import { getCanteenFirestore } from '../config/firebase';
 import {
   getSession,
   upsertSession,
@@ -44,6 +45,7 @@ interface CheckSessionParams {
   uid: string;
   email: string;
   sessionId: string;
+  takeover?: boolean;
   deviceInfo?: {
     userAgent?: string;
     platform?: 'web' | 'android';
@@ -60,7 +62,37 @@ export async function checkSession(params: CheckSessionParams): Promise<{
     lastActiveAt: string;
   };
 }> {
-  const { uid, email, sessionId, deviceInfo } = params;
+  const { uid, email, sessionId, takeover, deviceInfo } = params;
+
+  // A takeover ("Continue here") atomically claims this device as the active
+  // session regardless of any prior active session. The previously-active
+  // device detects the replacement by comparing its own stored sessionId with
+  // the current one, so no prior exact-match is required. Run in a transaction
+  // so concurrent takeovers never corrupt the session document.
+  if (takeover) {
+    const db = getCanteenFirestore();
+    const ref = db.doc(`sessions/${uid}`);
+    const now = new Date().toISOString();
+
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const data = snap.exists ? (snap.data() ?? {}) : {};
+      const priorSessionId =
+        typeof data.sessionId === 'string' ? data.sessionId : null;
+
+      tx.set(ref, {
+        sessionId,
+        createdAt: now,
+        lastActiveAt: now,
+        invalidatedAt: null,
+        replacedSessionId: priorSessionId,
+        deviceInfo: deviceInfo ?? null,
+        email,
+      });
+    });
+
+    return { status: 'registered', sessionId, createdAt: now };
+  }
 
   const existing = await getSession(uid);
 
