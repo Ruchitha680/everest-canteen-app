@@ -46,7 +46,7 @@ const TicketsDataContext = createContext<TicketsDataContextValue | undefined>(
 );
 
 export function TicketsDataProvider({ children }: { children: ReactNode }) {
-  const { role, uid } = useSession();
+  const { role, uid, getIdToken } = useSession();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const isChef = role === 'chef';
 
@@ -61,7 +61,8 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
       .then(async (remote) => {
         if (active && remote) {
           try {
-            setTickets(await resolveUnknownNames(remote));
+            const token = await getIdToken();
+            setTickets(await resolveUnknownNames(remote, token ?? undefined));
           } catch {
             // Keep the previous ticket list when name resolution fails.
           }
@@ -73,7 +74,8 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
       async (next) => {
         if (active) {
           try {
-            setTickets(await resolveUnknownNames(next));
+            const token = await getIdToken();
+            setTickets(await resolveUnknownNames(next, token ?? undefined));
           } catch {
             // Keep the previous ticket list when name resolution fails.
           }
@@ -86,27 +88,38 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
     };
   }, [isChef, uid]);
 
-  const reportTicket = useCallback(async (draft: TicketDraft) => {
-    const created = await createTicketRequest(draft).catch((error: unknown) => {
-      console.error('[TicketsDataContext] reportTicket failed:', error);
-      return null;
-    });
-    if (!created) {
-      console.warn(
-        '[TicketsDataContext] reportTicket returned no result — check remoteSyncEnabled, auth token, or server',
+  const reportTicket = useCallback(
+    async (draft: TicketDraft) => {
+      const created = await createTicketRequest(draft).catch(
+        (error: unknown) => {
+          console.error('[TicketsDataContext] reportTicket failed:', error);
+          return null;
+        },
       );
-      return false;
-    }
-    setTickets((current) => applyTicketUpdate(current, created));
-    resolveUnknownNames([created])
-      .then((resolved) => {
-        if (resolved[0]?.raisedByName !== created.raisedByName) {
-          setTickets((current) => applyTicketUpdate(current, resolved[0]!));
-        }
-      })
-      .catch(() => undefined);
-    return true;
-  }, []);
+      if (!created) {
+        console.warn(
+          '[TicketsDataContext] reportTicket returned no result — check remoteSyncEnabled, auth token, or server',
+        );
+        return false;
+      }
+      setTickets((current) => applyTicketUpdate(current, created));
+      getIdToken()
+        .then((token) =>
+          resolveUnknownNames([created], token ?? undefined).then(
+            (resolved) => {
+              if (resolved[0]?.raisedByName !== created.raisedByName) {
+                setTickets((current) =>
+                  applyTicketUpdate(current, resolved[0]!),
+                );
+              }
+            },
+          ),
+        )
+        .catch(() => undefined);
+      return true;
+    },
+    [getIdToken],
+  );
 
   const updateTicket = useCallback(
     async (ticketId: string, draft: TicketEditDraft) => {
@@ -120,16 +133,22 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
         return false;
       }
       setTickets((current) => applyTicketUpdate(current, updated));
-      resolveUnknownNames([updated])
-        .then((resolved) => {
-          if (resolved[0]?.raisedByName !== updated.raisedByName) {
-            setTickets((current) => applyTicketUpdate(current, resolved[0]!));
-          }
-        })
+      getIdToken()
+        .then((token) =>
+          resolveUnknownNames([updated], token ?? undefined).then(
+            (resolved) => {
+              if (resolved[0]?.raisedByName !== updated.raisedByName) {
+                setTickets((current) =>
+                  applyTicketUpdate(current, resolved[0]!),
+                );
+              }
+            },
+          ),
+        )
         .catch(() => undefined);
       return true;
     },
-    [],
+    [getIdToken],
   );
 
   const resolveTicket = useCallback(
