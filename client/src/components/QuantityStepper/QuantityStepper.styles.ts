@@ -16,7 +16,7 @@ export const createStyles = ({
       gap: spacing.xs,
       backgroundColor: colors.accentSoft,
       borderRadius: radius.statusPill,
-      paddingVertical: spacing.xs + 2,
+      paddingVertical: spacing.xs,
       paddingHorizontal: spacing.sm,
     },
     pillDisabled: {
@@ -25,26 +25,26 @@ export const createStyles = ({
     step: {
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: spacing.xs,
-      paddingHorizontal: spacing.xs + 2,
+      paddingVertical: spacing.xs - 1,
+      paddingHorizontal: spacing.xs + 1,
     },
     actionDisabled: {
       opacity: 0.4,
     },
     symbol: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.md + 2,
+      fontSize: typography.size.sm + 2,
       color: colors.accent,
-      lineHeight: typography.size.lg,
+      lineHeight: typography.size.md + 4,
     },
     textDisabled: {
       color: colors.disabled,
     },
     count: {
-      minWidth: 20,
+      minWidth: 17,
       textAlign: 'center',
       fontFamily: fonts.bold,
-      fontSize: typography.size.sm + 2,
+      fontSize: typography.size.sm,
       color: colors.accent,
     },
   });
