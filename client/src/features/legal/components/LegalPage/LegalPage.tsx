@@ -8,6 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useSession } from '../../../auth/context/SessionContext';
+import { isRole } from '../../../auth/types';
 import { useProfileBackSeed } from '../../hooks/useProfileBackSeed';
 import { createStyles } from './LegalPage.styles';
 
@@ -24,8 +26,21 @@ export function LegalPage({ title, children }: LegalPageProps) {
     [theme, insets.top],
   );
   const router = useRouter();
+  const { role } = useSession();
 
   useProfileBackSeed();
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    if (isRole(role)) {
+      router.replace(`/profile?role=${role}`);
+      return;
+    }
+    router.replace('/sign-in');
+  };
 
   return (
     <ScrollView
@@ -39,7 +54,7 @@ export function LegalPage({ title, children }: LegalPageProps) {
         <View style={styles.headerInner}>
           <View style={styles.headerGroup}>
             <Pressable
-              onPress={() => router.back()}
+              onPress={handleBack}
               hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel={strings.legal.backAccessibilityLabel}
