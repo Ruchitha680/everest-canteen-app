@@ -32,29 +32,33 @@ export function LegalPage({ title, children }: LegalPageProps) {
       stickyHeaderIndices={[0]}
       testID="legal-page"
     >
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => router.back()}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel={strings.legal.backAccessibilityLabel}
-          testID="legal-back"
-        >
-          <View style={styles.backCircle}>
-            <Feather
-              name="chevron-left"
-              size={20}
-              color={theme.colors.heading}
-            />
+      <View style={styles.headerBar}>
+        <View style={styles.headerInner}>
+          <View style={styles.headerGroup}>
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={strings.legal.backAccessibilityLabel}
+              testID="legal-back"
+            >
+              <View style={styles.backCircle}>
+                <Feather
+                  name="chevron-left"
+                  size={20}
+                  color={theme.colors.heading}
+                />
+              </View>
+            </Pressable>
+            <AppText
+              variant="sectionHeading"
+              style={styles.headerTitle}
+              numberOfLines={1}
+            >
+              {title}
+            </AppText>
           </View>
-        </Pressable>
-        <AppText
-          variant="sectionHeading"
-          style={styles.headerTitle}
-          numberOfLines={1}
-        >
-          {title}
-        </AppText>
+        </View>
       </View>
       <View style={styles.content}>{children}</View>
     </ScrollView>
