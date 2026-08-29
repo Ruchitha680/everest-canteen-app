@@ -14,16 +14,25 @@ export function createStyles(theme: Theme, topInset: number = 0) {
     container: {
       flexGrow: 1,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.s,
+    headerBar: {
       backgroundColor: colors.card,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
       paddingTop: spacing.m + topInset,
       paddingBottom: spacing.m,
+    },
+    headerInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
+      alignSelf: 'center',
       paddingHorizontal: spacing.l,
+    },
+    headerGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.s,
     },
     backCircle: {
       width: 36,
@@ -37,7 +46,7 @@ export function createStyles(theme: Theme, topInset: number = 0) {
     },
     headerTitle: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.md,
+      fontSize: typography.size.lg,
       color: colors.heading,
       flexShrink: 1,
     },
