@@ -140,7 +140,13 @@ export function VerifyScreen() {
               <Pressable
                 accessibilityRole="link"
                 testID="verify-back-to-login"
-                onPress={() => router.back()}
+                onPress={() => {
+                  if (router.canGoBack()) {
+                    router.back();
+                  } else {
+                    router.replace('/sign-in');
+                  }
+                }}
               >
                 <Text style={styles.backLink}>&lt; Back to login</Text>
               </Pressable>

@@ -59,6 +59,7 @@ jest.mock('../../hooks/useProfile', () => ({
 }));
 
 import strings from '../../../../constants/strings.json';
+import { ApiError } from '../../../../services/api/apiClient';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { ProfileLoadState } from '../../types';
 import { ProfileScreen } from './ProfileScreen';
@@ -402,6 +403,46 @@ describe('sign out wiring (spec 010)', () => {
 });
 
 describe('delete account double confirmation (spec 010)', () => {
+  const confirmAction = (tree: renderer.ReactTestRenderer) =>
+    tree.root.findByProps({ testID: 'confirm-dialog-confirm' });
+
+  async function openFirstDialog(
+    tree: renderer.ReactTestRenderer,
+  ): Promise<void> {
+    await act(async () => {
+      actionInstance(tree, strings.profile.deleteAccount).props.onPress();
+      await Promise.resolve();
+    });
+  }
+
+  async function pressDialogAction(
+    tree: renderer.ReactTestRenderer,
+    testID: string,
+  ): Promise<void> {
+    await act(async () => {
+      tree.root.findByProps({ testID }).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+
+  function expectNoDialogRemains(tree: renderer.ReactTestRenderer): void {
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.deleteConfirmTitle,
+      }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.deleteFinalConfirmTitle,
+      }),
+    ).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'confirm-dialog' })).toHaveLength(
+      0,
+    );
+  }
+
   beforeEach(() => {
     mockUseProfile.mockReset().mockReturnValue({
       state: { status: 'ready', profile: READY_USER.profile },
@@ -426,21 +467,13 @@ describe('delete account double confirmation (spec 010)', () => {
     const { deleteAccount } = profileService;
     const tree = await renderScreen();
 
-    await act(async () => {
-      actionInstance(tree, strings.profile.deleteAccount).props.onPress();
-      await Promise.resolve();
-    });
+    await openFirstDialog(tree);
 
     expect(
       tree.root.findByProps({ children: strings.profile.deleteConfirmTitle }),
     ).toBeTruthy();
 
-    await act(async () => {
-      tree.root
-        .findByProps({ testID: 'confirm-dialog-confirm' })
-        .props.onPress();
-      await Promise.resolve();
-    });
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     expect(deleteAccount).not.toHaveBeenCalled();
     expect(
@@ -449,15 +482,151 @@ describe('delete account double confirmation (spec 010)', () => {
       }),
     ).toBeTruthy();
 
-    await act(async () => {
-      tree.root
-        .findByProps({ testID: 'confirm-dialog-confirm' })
-        .props.onPress();
-      await Promise.resolve();
-    });
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     expect(deleteAccount).toHaveBeenCalledTimes(1);
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('surfaces the confirm action on the whole button element, not an inner label', async () => {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    const { deleteAccount } = profileService;
+    const tree = await renderScreen();
+
+    await openFirstDialog(tree);
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    const confirm = confirmAction(tree);
+    // The full button element (the whole action pill) carries the press
+    // handler, so a tap anywhere on it triggers the confirmation.
+    expect(typeof confirm.props.onPress).toBe('function');
+    expect(
+      confirm.findAllByProps({
+        children: strings.profile.deleteFinalConfirmAction,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('closes every confirmation popup so the first one never reappears after success', async () => {
+    const tree = await renderScreen();
+
+    await openFirstDialog(tree);
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+    expectNoDialogRemains(tree);
+  });
+
+  it('blocks deletion for users with ongoing orders and closes cleanly on OK', async () => {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    const { deleteAccount } = profileService;
+    deleteAccount.mockRejectedValue(
+      new ApiError(409, 'CONFLICT', 'Ongoing orders'),
+    );
+    const tree = await renderScreen();
+
+    await openFirstDialog(tree);
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(
+      tree.root.findByProps({
+        children: strings.profile.deleteOngoingOrders,
+      }),
+    ).toBeTruthy();
+    expect(
+      tree.root.findByProps({
+        children: strings.profile.deleteOngoingOrdersTitle,
+      }),
+    ).toBeTruthy();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.deleteFinalConfirmTitle,
+      }),
+    ).toHaveLength(0);
+
+    const okButton = tree.root.findByProps({ testID: 'confirm-dialog-ok' });
+    expect(typeof okButton.props.onPress).toBe('function');
+    await pressDialogAction(tree, 'confirm-dialog-ok');
+
+    expectNoDialogRemains(tree);
+    expect(mockClearSession).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalledWith('/sign-in');
+    // The profile action is available again for a later attempt.
+    expect(actionInstance(tree, strings.profile.deleteAccount)).toBeTruthy();
+  });
+
+  it('surfaces a generic failure and closes the final popup on OK', async () => {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    const { deleteAccount } = profileService;
+    deleteAccount.mockRejectedValue(new ApiError(500, 'INTERNAL', 'boom'));
+    const tree = await renderScreen();
+
+    await openFirstDialog(tree);
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    expect(
+      tree.root.findByProps({ children: strings.profile.deleteError }),
+    ).toBeTruthy();
+    expect(
+      tree.root.findByProps({ children: strings.profile.deleteErrorTitle }),
+    ).toBeTruthy();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.deleteFinalConfirmTitle,
+      }),
+    ).toHaveLength(0);
+
+    await pressDialogAction(tree, 'confirm-dialog-ok');
+
+    expectNoDialogRemains(tree);
+    expect(mockClearSession).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('fires a single delete request on rapid repeated confirms', async () => {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    const { deleteAccount } = profileService;
+    const tree = await renderScreen();
+
+    await openFirstDialog(tree);
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    await act(async () => {
+      confirmAction(tree).props.onPress();
+      confirmAction(tree).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
   });
 });
