@@ -93,16 +93,8 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
 
   const reportTicket = useCallback(
     async (draft: TicketDraft) => {
-      const created = await createTicketRequest(draft).catch(
-        (error: unknown) => {
-          console.error('[TicketsDataContext] reportTicket failed:', error);
-          return null;
-        },
-      );
+      const created = await createTicketRequest(draft).catch(() => null);
       if (!created) {
-        console.warn(
-          '[TicketsDataContext] reportTicket returned no result — check remoteSyncEnabled, auth token, or server',
-        );
         return false;
       }
       setTickets((current) => applyTicketUpdate(current, created));
@@ -127,10 +119,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
   const updateTicket = useCallback(
     async (ticketId: string, draft: TicketEditDraft) => {
       const updated = await updateTicketRequest(ticketId, draft).catch(
-        (error: unknown) => {
-          console.error('[TicketsDataContext] updateTicket failed:', error);
-          return null;
-        },
+        () => null,
       );
       if (!updated) {
         return false;
@@ -157,10 +146,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
   const resolveTicket = useCallback(
     async (ticketId: string) => {
       const resolved = await resolveTicketRequest(ticketId, isChef).catch(
-        (error: unknown) => {
-          console.error('[TicketsDataContext] resolveTicket failed:', error);
-          return null;
-        },
+        () => null,
       );
       if (!resolved) {
         return false;
