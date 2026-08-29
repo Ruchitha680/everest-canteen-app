@@ -17,7 +17,10 @@ jest.mock('../../auth/services/authService', () => ({
 }));
 
 jest.mock('../../auth/context/SessionContext', () => ({
-  useSession: () => ({ clearSession: mockClearSession }),
+  useSession: () => ({
+    clearSession: mockClearSession,
+    getIdToken: jest.fn().mockResolvedValue('mock-token'),
+  }),
 }));
 
 import { useSignOut } from './useSignOut';

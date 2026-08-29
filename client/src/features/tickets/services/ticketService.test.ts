@@ -14,6 +14,7 @@ const base: Omit<Ticket, 'id'> = {
   time: '2h ago',
   createdAt: null,
   raisedByUid: '',
+  raisedByRole: 'user',
   raisedByName: '',
   status: 'Open',
 };

@@ -27,9 +27,15 @@ export interface Ticket {
   createdAt: string | null;
   /** Firebase Auth uid of the raiser; '' for anonymous offline seeds. */
   raisedByUid: string;
+  /** Whether the raiser was a User or the Chef (spec 012 visual only). */
+  raisedByRole: 'user' | 'chef';
   /** Display name shown in the chef-only "Raised by" details row. */
   raisedByName: string;
   status: TicketStatus;
+  /** Mirror of the server idempotency guard (spec 012); not rendered. */
+  notificationSent?: boolean;
+  /** ISO timestamp of the Chef notification send (spec 012); not rendered. */
+  notifiedAt?: string;
 }
 
 /** Draft payload accepted from the Report an Issue form. */

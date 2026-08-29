@@ -55,6 +55,7 @@ export function createTicket(draft: TicketDraft, id?: string): Ticket {
     time: 'Just now',
     createdAt: null,
     raisedByUid: '',
+    raisedByRole: 'user',
     raisedByName: '',
     status: 'Open',
   };

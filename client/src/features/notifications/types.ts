@@ -11,11 +11,15 @@ export interface OrderPlacedNotificationData {
   username?: string;
 }
 
-export interface FCMTokenResponse {
-  ok: boolean;
-  message: string;
+/** Where a push token is delivered: web browser (FCM) or Android (Expo). */
+export type NotificationTokenKind = 'web' | 'expo';
+
+export interface NotificationTokenRequest {
+  token: string;
+  kind: NotificationTokenKind;
 }
 
-export interface FCMTokenRequest {
-  token: string;
+export interface NotificationTokenResponse {
+  ok: boolean;
+  message: string;
 }

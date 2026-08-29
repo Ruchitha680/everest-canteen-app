@@ -35,6 +35,7 @@ jest.mock('expo-status-bar', () => ({
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  useLocalSearchParams: jest.fn(),
   router: {
     push: jest.fn(),
     replace: jest.fn(),
@@ -109,6 +110,8 @@ jest.mock('../../../toast/context/ToastContext', () => ({
 }));
 
 const mockPush = router.push as jest.Mock;
+const mockUseLocalSearchParams = jest.requireMock('expo-router')
+  .useLocalSearchParams as jest.Mock;
 const mockRemoteSyncEnabled = jest.mocked(remoteSyncEnabled);
 const mockFetchTickets = jest.mocked(fetchTickets);
 const mockFetchTicketDetails = jest.mocked(fetchTicketDetails);
@@ -140,6 +143,7 @@ function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
     time: 'Today · 10:00 AM',
     createdAt: '2026-08-25T10:00:00.000Z',
     raisedByUid: 'user-1',
+    raisedByRole: 'user',
     raisedByName: 'Alex Johnson',
     status: 'Open',
     ...overrides,
@@ -205,6 +209,8 @@ function texts(tree: renderer.ReactTestRenderer): unknown[] {
 describe('TicketsScreen', () => {
   beforeEach(() => {
     mockPush.mockClear();
+    mockUseLocalSearchParams.mockReturnValue({});
+    mockFetchTicketDetails.mockClear();
 
     mockRemoteSyncEnabled.mockReturnValue(true);
 
@@ -216,9 +222,8 @@ describe('TicketsScreen', () => {
     mockUpdateTicket.mockResolvedValue(null);
     mockResolveTicket.mockResolvedValue(null);
 
-    mockSubscribe.mockImplementation((_options, onTickets) => {
-      void onTickets;
-      return () => undefined;
+    mockSubscribe.mockImplementation(() => {
+      return () => {};
     });
   });
 
@@ -967,5 +972,43 @@ describe('TicketsScreen', () => {
     );
 
     expect(cards.size).toBe(1);
+  });
+
+  describe('push deep-link (spec 012)', () => {
+    function deepLinkedTicket(id: string): Ticket {
+      return makeTicket({
+        id,
+        title: 'Broken shower',
+        location: 'Block A / Washroom',
+        category: 'plumber',
+        raisedByUid: 'user-9',
+        raisedByRole: 'user',
+        status: 'Open',
+      });
+    }
+
+    it('opens the details modal when launched with a ticketId query param', async () => {
+      makeSession('chef-1', 'chef');
+      mockUseLocalSearchParams.mockReturnValue({ ticketId: 'TKT-880010' });
+      mockFetchTicketDetails.mockResolvedValue(deepLinkedTicket('TKT-880010'));
+
+      const tree = await renderScreen('chef');
+
+      expect(exists(tree, 'ticket-details-content')).toBe(true);
+      expect(mockFetchTicketDetails).toHaveBeenCalledWith('TKT-880010', true);
+
+      const detail = texts(tree).map(String).join('|');
+      expect(detail).toContain('Broken shower');
+      expect(detail).toContain('Block A / Washroom');
+    });
+
+    it('leaves the details modal closed when no ticketId is given', async () => {
+      mockUseLocalSearchParams.mockReturnValue({});
+
+      const tree = await renderScreen('user');
+
+      expect(exists(tree, 'ticket-details-content')).toBe(false);
+      expect(mockFetchTicketDetails).not.toHaveBeenCalled();
+    });
   });
 });

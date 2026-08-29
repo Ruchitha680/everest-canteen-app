@@ -34,6 +34,7 @@ export function BottomTabBar({
     <View style={styles.bar} testID="bottom-tab-bar">
       {TABS.map((tab) => {
         const active = tab.id === activeTab;
+        const showOrdersDot = tab.id === 'orders' && ordersDot;
         return (
           <Pressable
             key={tab.id}
@@ -45,7 +46,7 @@ export function BottomTabBar({
           >
             <View style={styles.emojiWrap}>
               <Text style={styles.emoji}>{tab.emoji}</Text>
-              {tab.id === 'orders' && ordersDot ? (
+              {showOrdersDot ? (
                 <View
                   style={[
                     styles.ordersDot,

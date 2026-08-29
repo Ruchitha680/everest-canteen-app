@@ -15,6 +15,7 @@ import type { TicketDocument } from '../types/ticket';
 jest.mock('../models/ticketModel', () => ({
   ticketIdExists: jest.fn(),
   createTicket: jest.fn(),
+  claimTicketNotification: jest.fn(),
   getTicketById: jest.fn(),
   listTicketsByUid: jest.fn(),
   listAllTickets: jest.fn(),
@@ -25,8 +26,13 @@ jest.mock('../models/ticketModel', () => ({
   getUserDisplayName: jest.fn(),
 }));
 
+jest.mock('./notificationService', () => ({
+  sendTicketRaisedNotification: jest.fn(),
+}));
+
 import {
   createTicket,
+  claimTicketNotification,
   deleteResolvedTicketAtomically,
   getTicketById,
   getUserDisplayName,
@@ -37,9 +43,12 @@ import {
   ticketIdExists,
   updateTicketFields,
 } from '../models/ticketModel';
+import { sendTicketRaisedNotification } from './notificationService';
 
 const mockExists = jest.mocked(ticketIdExists);
 const mockCreate = jest.mocked(createTicket);
+const mockClaim = jest.mocked(claimTicketNotification);
+const mockSendTicketNotification = jest.mocked(sendTicketRaisedNotification);
 const mockGetById = jest.mocked(getTicketById);
 const mockListByUid = jest.mocked(listTicketsByUid);
 const mockListAll = jest.mocked(listAllTickets);
@@ -105,6 +114,56 @@ describe('ticketService', () => {
       expect(mockCreate.mock.calls[0]![0].description).toBe('');
     });
 
+    it('claims and sends the Chef notification for a user-raised ticket', async () => {
+      mockClaim.mockResolvedValue(true);
+
+      const { ticket: stored } = await reportTicket('user-1', 'user', {
+        title: 'AC leaking',
+        location: 'Block B / Room 204',
+        category: 'electrician',
+      });
+
+      expect(mockClaim).toHaveBeenCalledWith(stored.ticketId);
+      expect(mockSendTicketNotification).toHaveBeenCalledWith(stored);
+    });
+
+    it('skips the Chef notification when a concurrent claim already won', async () => {
+      mockClaim.mockResolvedValue(false);
+
+      const { ticket: stored } = await reportTicket('user-1', 'user', {
+        title: 'AC leaking',
+        location: 'Block B / Room 204',
+        category: 'electrician',
+      });
+
+      expect(mockClaim).toHaveBeenCalledWith(stored.ticketId);
+      expect(mockSendTicketNotification).not.toHaveBeenCalled();
+    });
+
+    it('does not notify the Chef for chef-raised tickets', async () => {
+      await reportTicket('user-1', 'chef', {
+        title: 'AC leaking',
+        location: 'Block B / Room 204',
+        category: 'electrician',
+      });
+
+      expect(mockClaim).not.toHaveBeenCalled();
+      expect(mockSendTicketNotification).not.toHaveBeenCalled();
+    });
+
+    it('swallows notification failures without rejecting the ticket create', async () => {
+      mockClaim.mockRejectedValue(new Error('claim failed'));
+
+      await expect(
+        reportTicket('user-1', 'user', {
+          title: 'AC leaking',
+          location: 'Block B / Room 204',
+          category: 'electrician',
+        }),
+      ).resolves.toBeDefined();
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+    });
+
     it.each([
       ['missing title', { location: 'l', category: 'other' }],
       ['missing location', { title: 't', category: 'other' }],
@@ -127,13 +186,14 @@ describe('ticketService', () => {
   });
 
   describe('listTicketsForViewer', () => {
-    it('scopes users to their own tickets, newest first', async () => {
-      const older = ticket({ ticketId: 'TKT-1' });
+    it('returns every ticket for every viewer, newest first', async () => {
+      const older = ticket({ ticketId: 'TKT-1', uid: 'someone-else' });
       const newer = ticket({
         ticketId: 'TKT-2',
+        uid: 'user-1',
         createdAt: '2026-08-25T03:00:00.000Z',
       });
-      mockListByUid.mockResolvedValue([older, newer]);
+      mockListAll.mockResolvedValue([older, newer]);
 
       const result = await listTicketsForViewer('user-1', false);
 
@@ -141,11 +201,11 @@ describe('ticketService', () => {
         'TKT-2',
         'TKT-1',
       ]);
-      expect(mockListByUid).toHaveBeenCalledWith('user-1');
-      expect(mockListAll).not.toHaveBeenCalled();
+      expect(mockListAll).toHaveBeenCalled();
+      expect(mockListByUid).not.toHaveBeenCalled();
     });
 
-    it('returns every ticket for chef authority', async () => {
+    it('is unchanged for chef authority', async () => {
       mockListAll.mockResolvedValue([ticket({ uid: 'someone-else' })]);
 
       const result = await listTicketsForViewer('chef-1', true);
@@ -157,32 +217,20 @@ describe('ticketService', () => {
   });
 
   describe('getTicketDetails', () => {
-    it('returns the ticket to its owner', async () => {
-      mockGetById.mockResolvedValue(ticket({}));
+    it('returns any ticket to any member', async () => {
+      mockGetById.mockResolvedValue(ticket({ uid: 'someone-else' }));
 
       await expect(
         getTicketDetails('TKT-123456', 'user-1', false),
-      ).resolves.toStrictEqual({ ticket: ticket({}) });
+      ).resolves.toStrictEqual({ ticket: ticket({ uid: 'someone-else' }) });
     });
 
-    it('hides foreign tickets from users and surfaces unknown ids', async () => {
-      mockGetById.mockResolvedValue(ticket({ uid: 'someone-else' }));
-      await expect(
-        getTicketDetails('TKT-123456', 'user-1', false),
-      ).rejects.toBeInstanceOf(TicketAccessDeniedError);
-
+    it('surfaces unknown ids as 404', async () => {
       mockGetById.mockResolvedValue(null);
+
       await expect(
         getTicketDetails('TKT-000000', 'user-1', true),
       ).rejects.toBeInstanceOf(TicketNotFoundError);
-    });
-
-    it('lets chefs view any ticket', async () => {
-      mockGetById.mockResolvedValue(ticket({ uid: 'someone-else' }));
-
-      await expect(
-        getTicketDetails('TKT-123456', 'chef-1', true),
-      ).resolves.toHaveProperty('ticket.uid', 'someone-else');
     });
   });
 

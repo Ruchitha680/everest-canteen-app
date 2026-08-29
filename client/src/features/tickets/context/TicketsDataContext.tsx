@@ -40,6 +40,9 @@ interface TicketsDataContextValue {
  * (spec 010): the initial list loads from the API and stays live through the
  * snapshot/poll subscription in ticketsRealtime; mutation responses merge in
  * immediately so the actor sees their own change without waiting for sync.
+ *
+ * Any new tickets are surfaced through OS-level push notifications
+ * (browser/Android) instead of an in-app banner (spec 012).
  */
 const TicketsDataContext = createContext<TicketsDataContextValue | undefined>(
   undefined,
@@ -57,29 +60,29 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
       return undefined;
     }
     let active = true;
+    const applyRemote = async (remote: Ticket[]): Promise<void> => {
+      if (!active) {
+        return;
+      }
+      try {
+        const token = await getIdToken();
+        const resolved = await resolveUnknownNames(remote, token ?? undefined);
+        setTickets(resolved);
+      } catch {
+        // Keep the previous ticket list when name resolution fails.
+      }
+    };
     void fetchTickets(isChef)
       .then(async (remote) => {
         if (active && remote) {
-          try {
-            const token = await getIdToken();
-            setTickets(await resolveUnknownNames(remote, token ?? undefined));
-          } catch {
-            // Keep the previous ticket list when name resolution fails.
-          }
+          await applyRemote(remote);
         }
       })
       .catch(() => undefined);
     const unsubscribe = subscribeToTicketUpdates(
       { isChef, sessionUid: uid },
-      async (next) => {
-        if (active) {
-          try {
-            const token = await getIdToken();
-            setTickets(await resolveUnknownNames(next, token ?? undefined));
-          } catch {
-            // Keep the previous ticket list when name resolution fails.
-          }
-        }
+      (next) => {
+        void applyRemote(next);
       },
     );
     return () => {

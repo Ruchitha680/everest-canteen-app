@@ -1,3 +1,5 @@
+import type { NotificationTokenRecord } from './notification';
+
 export interface RegisterUserRequest {
   username: string;
   email: string;
@@ -25,6 +27,13 @@ export interface StoredUser extends UserRecord {
 }
 
 export interface UserDocument extends UserRecord {
+  /**
+   * Unified push destinations (spec 012 — real OS push). Web browser FCM
+   * tokens and Expo-push-service tokens share this single array, distinguished
+   * by `kind`; the backend fans out to every registered token.
+   */
+  notificationTokens?: NotificationTokenRecord[];
+  /** Legacy string-only FCM tokens (pre unified-store); still read on lookup. */
   fcmTokens?: string[];
   notificationsEnabled?: boolean;
 }

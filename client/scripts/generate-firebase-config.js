@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* eslint-disable @typescript-eslint/no-require-imports */
 /**
- * Generates client/public/firebase-messaging-sw.js with embedded Firebase config.
+ * Generates client/public/firebase-messaging-sw-v3.js with embedded Firebase config.
  * Run before `expo start` so the service worker is ready.
  *
  * Usage: node scripts/generate-firebase-config.js
@@ -54,41 +54,74 @@ importScripts(
 
 console.log('[FCM SW] Firebase SDK loaded');
 
-var messaging;
-
 try {
   firebase.initializeApp(${JSON.stringify(firebaseConfig)});
-  messaging = firebase.messaging();
-
-  console.log(
-    '[FCM SW] Messaging initialized for project: ${firebaseConfig.projectId}',
-  );
-
-  // Handle background push notifications.
-  // Supports both notification and data payloads.
-  // Foreground messages continue to be handled by the page's onMessage listener.
-  messaging.onBackgroundMessage(function (payload) {
-
-    var notification = payload.notification || {};
-    var data = payload.data || {};
-
-    var title = notification.title || data.title || 'Everest Canteen';
-    var body =
-      notification.body || data.body || 'You have a new notification';
-
-    return self.registration.showNotification(title, {
-      body: body,
-      icon: '/favicon.ico',
-      badge: '/favicon.ico',
-      data: data,
-    });
-  });
+  firebase.messaging();
+  console.log('[FCM SW] Messaging initialized for project: ${firebaseConfig.projectId}');
 } catch (err) {
   console.error('[FCM SW] Init error:', err);
 }
 
+// onBackgroundMessage is the single display path: when it is registered the
+// compat SDK hands the raw push to us instead of auto-showing its own
+// notification, so a ticket push renders exactly one OS notification.
+
+// Relays a copy of every push to open app tabs so the page console reflects
+// what the service worker saw (SW console logs are invisible from the page).
+function relayToClients(type, payload) {
+  return self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then(function (clients) {
+      for (var i = 0; i < clients.length; i++) {
+        clients[i].postMessage({ type: type, payload: payload });
+      }
+    });
+}
+
+// Raw push listener: logs every push the browser delivers to the SW. This is
+// the absolute first signal we need when debugging delivery.
+self.addEventListener('push', function (event) {
+  var raw = '';
+  if (event.data) {
+    try {
+      raw = event.data.text();
+    } catch {
+      raw = '[unreadable]';
+    }
+  }
+  console.log('[PUSH-DEBUG] SW raw push event received:', raw);
+  event.waitUntil(relayToClients('PUSH_SEEN', raw));
+});
+
+firebase.messaging().onBackgroundMessage(function (payload) {
+  console.log(
+    '[PUSH-DEBUG] SW background message received:',
+    JSON.stringify(payload),
+  );
+  var notification = payload.notification || {};
+  var title = notification.title || 'Everest Canteen';
+  var body = notification.body || 'You have a new notification';
+  var data = payload.data || {};
+  var options = {
+    body: body,
+    icon: '/app-icon-192.png',
+    badge: '/app-icon-192.png',
+    tag: 'everest-ticket-' + (data.ticketId || 'push'),
+    data: data,
+  };
+  relayToClients('PUSH_BACKGROUND', payload);
+  console.log('[PUSH-DEBUG] SW showing notification:', title, body);
+  return self.registration.showNotification(title, options);
+});
+
 self.addEventListener('notificationclick', function (event) {
-  event.notification.close();
+  var notification = event.notification;
+  notification.close();
+  var ticketId = notification.data && notification.data.ticketId
+
+  var targetUrl = ticketId
+    ? self.location.origin + '/tickets?ticketId=' + encodeURIComponent(ticketId)
+    : self.location.origin + '/tickets';
 
   event.waitUntil(
     self.clients
@@ -96,20 +129,26 @@ self.addEventListener('notificationclick', function (event) {
       .then(function (windowClients) {
         for (var i = 0; i < windowClients.length; i++) {
           var client = windowClients[i];
-
-          if (
-            client.url.indexOf(self.location.origin) === 0 &&
-            'focus' in client
-          ) {
+          if (client.url.indexOf(self.location.origin) === 0 && 'focus' in client) {
+            // The app tab already exists: focus it and hand the ticket over
+            // through a window message so no reload is needed.
+            if (ticketId) {
+              client.postMessage({ type: 'OPEN_TICKET', ticketId: ticketId });
+            }
             return client.focus();
           }
         }
-
         if (self.clients.openWindow) {
-          return self.clients.openWindow('/');
+          return self.clients.openWindow(targetUrl);
         }
       }),
   );
+});
+
+self.addEventListener('message', function (event) {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('install', function () {
@@ -124,7 +163,7 @@ self.addEventListener('activate', function (event) {
 `;
 
 const outDir = path.resolve(__dirname, '..', 'public');
-const outPath = path.join(outDir, 'firebase-messaging-sw.js');
+const outPath = path.join(outDir, 'firebase-messaging-sw-v3.js');
 
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(outPath, swCode);

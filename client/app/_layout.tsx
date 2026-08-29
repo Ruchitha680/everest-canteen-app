@@ -12,7 +12,7 @@ import {
   useFonts,
 } from '@expo-google-fonts/poppins';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -45,8 +45,13 @@ function RootLayoutInner(): React.ReactElement {
           notification,
         );
       },
-      (response) => {
-        console.log('[Notification] Notification tapped:', response);
+      (data) => {
+        const ticketId =
+          typeof data?.ticketId === 'string' ? data.ticketId : undefined;
+        if (!ticketId) {
+          return;
+        }
+        router.push({ pathname: '/tickets', params: { ticketId } });
       },
     );
 

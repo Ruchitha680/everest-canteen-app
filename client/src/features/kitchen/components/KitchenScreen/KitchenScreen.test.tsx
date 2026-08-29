@@ -12,6 +12,7 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { ApiError } from '../../../../services/api/apiClient';
 import { KitchenScreen } from './KitchenScreen';
 import type { OrderSummary } from '../../../orders/types';
+import { TicketsDataProvider } from '../../../tickets/context/TicketsDataContext';
 
 jest.mock('expo-router', () => ({
   Redirect: () => null,
@@ -156,8 +157,10 @@ async function renderKitchen(
     tree = renderer.create(
       <ThemeProvider>
         <SessionProvider>
-          <SessionRoleSetter role={role} />
-          <KitchenScreen isCompact={isCompact} />
+          <TicketsDataProvider>
+            <SessionRoleSetter role={role} />
+            <KitchenScreen isCompact={isCompact} />
+          </TicketsDataProvider>
         </SessionProvider>
       </ThemeProvider>,
     );

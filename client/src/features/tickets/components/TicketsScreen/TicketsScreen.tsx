@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
 import {
@@ -54,6 +54,10 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const cart = useCart();
   const hasUnavailable = useHasUnavailableInCart();
   const isChef = role === 'chef';
+
+  const { ticketId: deepLinkTicketId } = useLocalSearchParams<{
+    ticketId?: string;
+  }>();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState(ALL_CATEGORY_ID);
 
@@ -116,6 +120,33 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   useEffect(() => {
     setQuery('');
   }, [selectedCategoryId, setQuery]);
+
+  // A push notification may deep-link to a specific ticket: on Web the service
+  // worker (notificationclick) either focuses an open tab and posts an
+  // OPEN_TICKET window message, or opens /tickets?ticketId=...; on native the
+  // notification tap routes here with the same query param. Both just open the
+  // details modal for that ticket.
+  useEffect(() => {
+    if (typeof deepLinkTicketId === 'string' && deepLinkTicketId.length > 0) {
+      setDetailsTicketId(deepLinkTicketId);
+    }
+  }, [deepLinkTicketId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+    const onMessage = (event: MessageEvent): void => {
+      const { type, ticketId: eventTicketId } = event.data ?? {};
+      if (type === 'OPEN_TICKET' && typeof eventTicketId === 'string') {
+        setDetailsTicketId(eventTicketId);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('message', onMessage);
+    };
+  }, []);
 
   // Stable prefill so reopening the sheet doesn't reset the form mid-edit.
   const editInitialValues = useMemo(() => {

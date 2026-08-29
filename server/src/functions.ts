@@ -1,10 +1,14 @@
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import type { Express } from 'express';
 import { createApp } from './app';
 import { cleanupDoneOrders } from './services/cleanupService';
+import { claimTicketNotification } from './models/ticketModel';
+import { sendTicketRaisedNotification } from './services/notificationService';
 import { purgeResolvedTickets } from './services/ticketService';
+import type { TicketDocument } from './types/ticket';
 
 const chefEmail = defineSecret('CHEF_EMAIL');
 const razorpayKeyId = defineSecret('RAZORPAY_KEY_ID');
@@ -63,5 +67,37 @@ export const cleanupResolvedTickets = onSchedule(
     console.log(
       `cleanupResolvedTickets: finished at ${new Date().toISOString()}, removed ${deleted} resolved ticket(s)`,
     );
+  },
+);
+
+/**
+ * Spec 012 — notifies the Chef whenever a User successfully raises a ticket.
+ * Fires once per created `tickets/{ticketId}` document; Chef-raised tickets are
+ * skipped. An atomic claim (notificationSent/notifiedAt) makes duplicate
+ * at-least-once invocations no-ops, and the send is failure-isolated so a
+ * notification error never affects the already-created ticket.
+ */
+export const onTicketCreated = onDocumentCreated(
+  { document: 'tickets/{ticketId}', database: 'canteen', secrets: [chefEmail] },
+  async (event) => {
+    const ticket = event.data?.data() as TicketDocument | undefined;
+    if (!ticket || ticket.raisedByRole !== 'user') {
+      return;
+    }
+    try {
+      const claimed = await claimTicketNotification(ticket.ticketId);
+      if (!claimed) {
+        console.log(
+          `onTicketCreated: notification already handled for ${ticket.ticketId}`,
+        );
+        return;
+      }
+      await sendTicketRaisedNotification(ticket);
+    } catch (error) {
+      console.error(
+        `onTicketCreated: failed to notify Chef for ${ticket.ticketId}`,
+        error,
+      );
+    }
   },
 );

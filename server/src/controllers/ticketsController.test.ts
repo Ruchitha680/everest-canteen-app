@@ -58,10 +58,11 @@ function buildApp(options: { chef?: boolean } = {}): Express {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    (req as { uid?: string }).uid = 'user-1';
-    if (options.chef) {
-      req.headers['x-menu-write-token'] = 'chef-secret';
-    }
+    const identity = req as { uid?: string; email?: string };
+    identity.uid = 'user-1';
+    identity.email = options.chef
+      ? 'ramesh@gmail.com'
+      : 'divyaswarupa@everest.engineering';
     next();
   });
   app.get('/api/v1/tickets', ticketsListController);
@@ -77,6 +78,7 @@ describe('ticketsController', () => {
   let app: Express;
 
   beforeEach(() => {
+    process.env.CHEF_EMAIL = 'ramesh@gmail.com';
     process.env.MENU_WRITE_ALLOW_OPEN = '';
     delete process.env.MENU_WRITE_TOKEN;
     app = buildApp();
@@ -130,7 +132,6 @@ describe('ticketsController', () => {
 
     it('unlocks the full list behind chef authority', async () => {
       const chefApp = buildApp({ chef: true });
-      process.env.MENU_WRITE_TOKEN = 'chef-secret';
       mockList.mockResolvedValue({ tickets: [] });
 
       await request(chefApp).get('/api/v1/tickets');
@@ -205,7 +206,6 @@ describe('ticketsController', () => {
 
     it('resolves with chef authority and maps conflicts to 409', async () => {
       const chefApp = buildApp({ chef: true });
-      process.env.MENU_WRITE_TOKEN = 'chef-secret';
 
       mockResolve.mockResolvedValue({
         ticket: { ...TICKET, status: 'Resolved' },

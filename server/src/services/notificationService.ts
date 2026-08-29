@@ -1,13 +1,14 @@
 import { getMessaging } from 'firebase-admin/messaging';
-import { getAuth } from 'firebase-admin/auth';
 
+import { ensureFirebaseAdminApp } from '../config/firebase';
 import {
-  ensureFirebaseAdminApp,
-  getCanteenFirestore,
-} from '../config/firebase';
-import { getChefEmail } from '../config/env';
-import { getTokensByUid, removeTokenFromAllUsers } from './fcmTokenService';
+  getChefNotificationTokens,
+  getTokensByUid,
+  getWebTokensByUid,
+  removeTokenFromAllUsers,
+} from './fcmTokenService';
 import type { OrderDocument } from '../types/order';
+import type { TicketDocument } from '../types/ticket';
 import type { UserDocument } from '../types/user';
 import type { NotificationPayload } from '../types/notification';
 
@@ -18,6 +19,10 @@ const RETRYABLE_ERRORS = [
   'messaging/internal-error',
   'messaging/sender-id-mismatch',
 ];
+
+const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+
+const TICKET_CHANNEL_ID = 'tickets';
 
 function getItemNames(order: OrderDocument): string {
   return order.items.map((item) => item.name).join(', ');
@@ -51,56 +56,6 @@ function resolveDisplayName(user: UserDocument): string {
           ? record.userName
           : '';
   return candidate.trim() || 'Customer';
-}
-
-/**
- * Resolves the chef's FCM tokens robustly. The chef identity is a real Firebase
- * Auth account (`CHEF_EMAIL`); its `users/<uid>` profile may not exist yet (the
- * chef never completes the customer profile flow) and stale/legacy `users` docs
- * can share the same email. So we read tokens from the chef's real auth UID and
- * merge in any token found on a `users` doc carrying that email, de-duplicated.
- */
-async function getChefTokens(): Promise<string[]> {
-  const db = getCanteenFirestore();
-  const chefEmail = getChefEmail();
-  const tokens = new Set<string>();
-  console.log(`[Notification] Looking up chef: ${chefEmail}`);
-
-  let chefUid: string | null = null;
-  try {
-    const authUser = await getAuth().getUserByEmail(chefEmail);
-    chefUid = authUser.uid;
-  } catch {
-    chefUid = null;
-  }
-
-  if (chefUid) {
-    const doc = await db.collection('users').doc(chefUid).get();
-    if (doc.exists) {
-      for (const t of (doc.data() as UserDocument).fcmTokens ?? []) {
-        tokens.add(t);
-      }
-    }
-  }
-
-  try {
-    const byEmail = await db
-      .collection('users')
-      .where('email', '==', chefEmail)
-      .get();
-    for (const doc of byEmail.docs) {
-      for (const t of (doc.data() as UserDocument).fcmTokens ?? []) {
-        tokens.add(t);
-      }
-    }
-  } catch (err) {
-    console.error('[Notification] Chef lookup by email failed:', err);
-  }
-
-  console.log(
-    `[Notification] Chef tokens: ${tokens.size} (uid=${chefUid ?? 'none'})`,
-  );
-  return Array.from(tokens);
 }
 
 function buildUserNotificationPayload(
@@ -151,13 +106,33 @@ function buildOrderCompletedNotificationPayload(
   };
 }
 
+function buildTicketRaisedPayload(ticket: TicketDocument): NotificationPayload {
+  return {
+    title: 'New ticket raised',
+    body: `${ticket.title} · ${ticket.location}`,
+    data: {
+      ticketId: ticket.ticketId,
+      title: ticket.title,
+      category: ticket.category,
+      location: ticket.location,
+      raisedByName: ticket.raisedByName,
+      createdAt: ticket.createdAt,
+    },
+  };
+}
+
 async function sendWithRetry(
   messages: Array<{ token: string; payload: NotificationPayload }>,
 ): Promise<{ successCount: number; failureCount: number }> {
   ensureFirebaseAdminApp();
   const messaging = getMessaging();
 
-  let currentMessages = messages;
+  // One push per destination token: stale/multiple registrations for the same
+  // browser must never result in stacked duplicate notifications.
+  let currentMessages = messages.filter(
+    (msg, index, all) =>
+      all.findIndex((candidate) => candidate.token === msg.token) === index,
+  );
   let totalSuccess = 0;
   let totalFailures = 0;
 
@@ -226,13 +201,103 @@ async function sendWithRetry(
   return { successCount: totalSuccess, failureCount: totalFailures };
 }
 
+interface ExpoPushMessage {
+  to: string;
+  title: string;
+  body: string;
+  data?: Record<string, string>;
+  channelId: string;
+}
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Sends messages to Expo's push service for Android (expo-notifications →
+ * Expo push). Best-effort: per-token failures are pruned (DeviceNotRegistered)
+ * and counted, never thrown, so a delivery hiccup never affects the ticket or
+ * order that triggered the notification. Shares the same failure-isolation
+ * philosophy as the FCM sendWithRetry above.
+ */
+async function sendExpoPush(
+  messages: ExpoPushMessage[],
+): Promise<{ successCount: number; failureCount: number }> {
+  if (messages.length === 0) {
+    return { successCount: 0, failureCount: 0 };
+  }
+
+  let pending = messages;
+  let totalSuccess = 0;
+  let totalFailures = 0;
+
+  try {
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      if (pending.length === 0) {
+        break;
+      }
+
+      const response = await fetch(EXPO_PUSH_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(pending),
+      });
+      const body = (await response.json().catch(() => null)) as {
+        data?: Array<Record<string, unknown>>;
+      } | null;
+
+      if (!body || !Array.isArray(body.data)) {
+        totalFailures += pending.length;
+        break;
+      }
+
+      const failed: ExpoPushMessage[] = [];
+      for (let i = 0; i < body.data.length; i++) {
+        const receipt = body.data[i];
+        const original = pending[i];
+        if (!receipt || !original) {
+          continue;
+        }
+
+        if (receipt.status === 'ok') {
+          totalSuccess++;
+          continue;
+        }
+
+        const details = receipt.details as { error?: string } | undefined;
+        const errorCode =
+          details?.error ??
+          (typeof receipt.message === 'string' ? receipt.message : 'unknown');
+
+        if (errorCode === 'DeviceNotRegistered') {
+          await removeTokenFromAllUsers(original.to).catch(() => undefined);
+          totalFailures++;
+        } else if (attempt < MAX_RETRIES) {
+          failed.push(original);
+        } else {
+          totalFailures++;
+        }
+      }
+
+      pending = failed;
+      if (pending.length > 0 && attempt < MAX_RETRIES) {
+        await sleep(RETRY_DELAYS[attempt] ?? 1000);
+      }
+    }
+  } catch (err) {
+    console.error('[Notification] Expo push error:', err);
+    totalFailures += pending.length;
+  }
+
+  return { successCount: totalSuccess, failureCount: totalFailures };
+}
+
 export async function sendOrderPlacedNotification(
   order: OrderDocument,
   user: UserDocument,
   deviceToken?: string,
 ): Promise<void> {
   try {
-    const rawUserTokens = await getTokensByUid(order.uid);
+    const rawUserTokens = await getWebTokensByUid(order.uid);
     const userTokens = uniqueTokens(rawUserTokens);
     // Prefer the exact device token that placed the order: the ordering
     // customer must be notified only on the device they are actively using,
@@ -247,12 +312,10 @@ export async function sendOrderPlacedNotification(
       console.log(`[Notification]   -> user token: ${t.slice(0, 25)}...`);
     }
 
-    let chefTokens: string[] = [];
-    try {
-      chefTokens = await getChefTokens();
-    } catch (err) {
-      console.error('[Notification] Chef lookup failed:', err);
-    }
+    const chefRecords = await getChefNotificationTokens();
+    const chefTokens = chefRecords
+      .filter((entry) => entry.kind === 'web')
+      .map((entry) => entry.token);
 
     const messages: Array<{ token: string; payload: NotificationPayload }> = [];
 
@@ -319,5 +382,62 @@ export async function sendOrderCompletedNotification(
     }
   } catch (err) {
     console.error('[Notification] Error sending completion notification:', err);
+  }
+}
+
+/**
+ * Chef ticket-notification (spec 012): fans out to EVERY Chef profile's
+ * registered tokens — web FCM browser tokens via Firebase Cloud Messaging and
+ * Android Expo-push tokens via Expo's send endpoint - reusing the same token
+ * store and failure-isolated send style as order notifications. Idempotency is
+ * the caller's concern (claimTicketNotification before this runs).
+ */
+export async function sendTicketRaisedNotification(
+  ticket: TicketDocument,
+): Promise<void> {
+  try {
+    const chefTokens = await getChefNotificationTokens();
+    const payload = buildTicketRaisedPayload(ticket);
+
+    const webMessages = chefTokens
+      .filter((entry) => entry.kind === 'web')
+      .map((entry) => ({ token: entry.token, payload }));
+    const expoMessages: ExpoPushMessage[] = chefTokens
+      .filter((entry) => entry.kind === 'expo')
+      .map((entry) => ({
+        to: entry.token,
+        title: payload.title,
+        body: payload.body,
+        data: payload.data as Record<string, string>,
+        channelId: TICKET_CHANNEL_ID,
+      }));
+
+    if (webMessages.length > 0) {
+      console.log(
+        `[Notification] Sending ${webMessages.length} ticket notifications via FCM`,
+      );
+      const result = await sendWithRetry(webMessages);
+      console.log(
+        `[Notification] FCM ticket result: ${result.successCount} success, ${result.failureCount} failures`,
+      );
+    }
+
+    if (expoMessages.length > 0) {
+      console.log(
+        `[Notification] Sending ${expoMessages.length} ticket notifications via Expo push`,
+      );
+      const result = await sendExpoPush(expoMessages);
+      console.log(
+        `[Notification] Expo ticket result: ${result.successCount} success, ${result.failureCount} failures`,
+      );
+    }
+
+    if (webMessages.length === 0 && expoMessages.length === 0) {
+      console.warn(
+        `[Notification] No Chef tokens to notify for ticket ${ticket.ticketId}`,
+      );
+    }
+  } catch (err) {
+    console.error('[Notification] Error sending ticket notification:', err);
   }
 }

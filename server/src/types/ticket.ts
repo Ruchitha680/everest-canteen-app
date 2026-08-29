@@ -21,6 +21,14 @@ export interface TicketDocument {
   status: TicketStatus;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Idempotency guard for the Chef "ticket raised" push notification (spec 012):
+   * set atomically by the onCreate Cloud Function before sending, and re-checked
+   * so duplicate at-least-once trigger invocations never re-notify.
+   */
+  notificationSent?: boolean;
+  /** ISO timestamp of when the Chef notification was sent (spec 012). */
+  notifiedAt?: string;
 }
 
 export interface TicketResponse {

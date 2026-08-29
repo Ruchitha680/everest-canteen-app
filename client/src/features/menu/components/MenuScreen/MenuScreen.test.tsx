@@ -16,6 +16,7 @@ import {
   STATUS_SAVE_LATENCY_MS,
   useMenuData,
 } from '../../context/MenuDataContext';
+import { TicketsDataProvider } from '../../../tickets/context/TicketsDataContext';
 import { MENU_ITEMS } from '../../data/menuData';
 import { MenuScreen } from './MenuScreen';
 import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
@@ -94,8 +95,10 @@ async function renderTree(
         <ThemeProvider>
           <CartProvider>
             <MenuDataProvider>
-              <MenuScreen role={role} isCompact={isCompact} />
-              {withFlipper ? <StatusFlipper /> : null}
+              <TicketsDataProvider>
+                <MenuScreen role={role} isCompact={isCompact} />
+                {withFlipper ? <StatusFlipper /> : null}
+              </TicketsDataProvider>
             </MenuDataProvider>
           </CartProvider>
         </ThemeProvider>
@@ -122,8 +125,10 @@ async function renderBothRoles() {
         <ThemeProvider>
           <CartProvider>
             <MenuDataProvider>
-              <MenuScreen role="chef" isCompact={false} />
-              <MenuScreen role="user" isCompact={false} />
+              <TicketsDataProvider>
+                <MenuScreen role="chef" isCompact={false} />
+                <MenuScreen role="user" isCompact={false} />
+              </TicketsDataProvider>
             </MenuDataProvider>
           </CartProvider>
         </ThemeProvider>

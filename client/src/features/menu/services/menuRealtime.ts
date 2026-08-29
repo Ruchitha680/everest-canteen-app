@@ -16,7 +16,8 @@ import type { MenuItem, ServiceStatus } from '../types';
  *
  * Web uses the Firebase JS SDK's onSnapshot listeners: the server pushes
  * changes instantly, replacing the 2-second poll as the primary channel.
- * Android keeps polling until @react-native-firebase lands (see tasks.md).
+ * Android keeps polling (menuMenuSync) until a native Firestore client is
+ * available.
  */
 
 export function realtimeMenuSupported(): boolean {

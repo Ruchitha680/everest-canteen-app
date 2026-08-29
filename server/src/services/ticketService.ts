@@ -1,19 +1,20 @@
 import { randomInt } from 'node:crypto';
 
 import {
+  claimTicketNotification,
   createTicket,
   deleteResolvedTicketAtomically,
   getTicketById,
   getUserDisplayName,
   listAllTickets,
   listTicketIdsByStatus,
-  listTicketsByUid,
   patchTicketRaisedByName,
   resolveOpenTicketAtomically,
   ticketIdExists,
   updateTicketFields,
   type AtomicTicketOutcome,
 } from '../models/ticketModel';
+import { sendTicketRaisedNotification } from './notificationService';
 import type {
   TicketCategoryId,
   TicketDocument,
@@ -134,6 +135,19 @@ export async function reportTicket(
     updatedAt: now,
   };
   await createTicket(document);
+  if (raisedByRole === 'user') {
+    try {
+      const claimed = await claimTicketNotification(document.ticketId);
+      if (claimed) {
+        await sendTicketRaisedNotification(document);
+      }
+    } catch (error) {
+      console.error(
+        `[Ticket] Failed to notify Chef for ${document.ticketId}`,
+        error,
+      );
+    }
+  }
   return { ticket: document };
 }
 
@@ -154,12 +168,12 @@ async function ensureRaisedByName(
   return ticket;
 }
 
-/** Chefs see every ticket; everyone else is scoped to their own reports. */
+/** Every member sees every ticket (team-wide queue), newest first. */
 export async function listTicketsForViewer(
-  uid: string,
-  isChef: boolean,
+  _uid: string,
+  _isChef: boolean,
 ): Promise<TicketsListResponse> {
-  const tickets = isChef ? await listAllTickets() : await listTicketsByUid(uid);
+  const tickets = await listAllTickets();
   const resolved = await Promise.all(tickets.map(ensureRaisedByName));
   sortByNewest(resolved);
   return { tickets: resolved };
@@ -180,12 +194,16 @@ async function requireVisibleTicket(
   return ticket;
 }
 
+/** Any member may open any ticket's details (team-wide visibility). */
 export async function getTicketDetails(
   ticketId: string,
-  uid: string,
-  isChef: boolean,
+  _uid: string,
+  _isChef: boolean,
 ): Promise<TicketResponse> {
-  const ticket = await requireVisibleTicket(ticketId, uid, isChef);
+  const ticket = await getTicketById(ticketId);
+  if (!ticket) {
+    throw new TicketNotFoundError('Ticket not found');
+  }
   return { ticket: await ensureRaisedByName(ticket) };
 }
 
