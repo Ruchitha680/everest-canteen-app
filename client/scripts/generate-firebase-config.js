@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* eslint-disable @typescript-eslint/no-require-imports */
 /**
- * Generates client/public/firebase-messaging-sw-v2.js with embedded Firebase config.
+ * Generates client/public/firebase-messaging-sw-v3.js with embedded Firebase config.
  * Run before `expo start` so the service worker is ready.
  *
  * Usage: node scripts/generate-firebase-config.js
@@ -163,7 +163,7 @@ self.addEventListener('activate', function (event) {
 `;
 
 const outDir = path.resolve(__dirname, '..', 'public');
-const outPath = path.join(outDir, 'firebase-messaging-sw-v2.js');
+const outPath = path.join(outDir, 'firebase-messaging-sw-v3.js');
 
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(outPath, swCode);
