@@ -18,12 +18,14 @@ jest.mock('expo-router', () => ({
   router: {
     back: jest.fn(),
     replace: jest.fn(),
+    canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
 
 const mockRouterBack = router.back as jest.Mock;
 const mockRouterReplace = router.replace as jest.Mock;
+const mockRouterCanGoBack = router.canGoBack as jest.Mock;
 const mockUseLocalSearchParams = jest.mocked(useLocalSearchParams);
 
 jest.mock('../hooks/useRegistration', () => ({
@@ -98,6 +100,8 @@ describe('VerifyScreen', () => {
     mockRegistration({});
     mockRouterBack.mockClear();
     mockRouterReplace.mockClear();
+    mockRouterCanGoBack.mockReset();
+    mockRouterCanGoBack.mockReturnValue(true);
     mockUseLocalSearchParams.mockReturnValue({});
     mockRememberPendingRegistrationEmail.mockReset();
     mockPeekPendingRegistrationEmail.mockReset();
@@ -237,6 +241,19 @@ describe('VerifyScreen', () => {
     });
 
     expect(mockRouterBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('redirects to sign-in instead of GO_BACK when there is no back stack on web', async () => {
+    mockRouterCanGoBack.mockReturnValue(false);
+    const root = await renderScreen();
+
+    const backLink = root.findByProps({ testID: 'verify-back-to-login' });
+    await act(async () => {
+      backLink.props.onPress();
+    });
+
+    expect(mockRouterBack).not.toHaveBeenCalled();
+    expect(mockRouterReplace).toHaveBeenCalledWith('/sign-in');
   });
 
   it('passes no pending email and inactive detection while idle', async () => {
