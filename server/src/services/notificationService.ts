@@ -131,6 +131,7 @@ function buildTicketResolvedPayload(
 ): NotificationPayload {
   const data: TicketResolvedNotificationData = {
     type: 'ticket-resolved',
+    ticketId: ticket.ticketId,
     title: ticket.title,
     location: ticket.location,
     category: ticket.category,

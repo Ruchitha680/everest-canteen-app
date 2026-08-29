@@ -331,7 +331,7 @@ describe('sendTicketResolvedNotification', () => {
         'Your ticket AC leaking has been resolved.',
       );
       expect(message.data.type).toBe('ticket-resolved');
-      expect(message.data.ticketId).toBeUndefined();
+      expect(message.data.ticketId).toBe('TKT-123456');
       expect(message.data.title).toBe('AC leaking');
       expect(message.data.location).toBe('Block B / Room 204');
       expect(message.data.category).toBe('electrician');

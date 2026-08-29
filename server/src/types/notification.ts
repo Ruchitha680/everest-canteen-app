@@ -55,6 +55,7 @@ export interface SendNotificationResult {
  */
 export interface TicketResolvedNotificationData {
   type: 'ticket-resolved';
+  ticketId: string;
   title: string;
   location: string;
   category: string;
