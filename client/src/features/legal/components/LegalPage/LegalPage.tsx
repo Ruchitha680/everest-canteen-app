@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
@@ -16,13 +17,19 @@ interface LegalPageProps {
 
 export function LegalPage({ title, children }: LegalPageProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(
+    () => createStyles(theme, insets.top),
+    [theme, insets.top],
+  );
   const router = useRouter();
 
   return (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
+      stickyHeaderIndices={[0]}
       testID="legal-page"
     >
       <View style={styles.header}>

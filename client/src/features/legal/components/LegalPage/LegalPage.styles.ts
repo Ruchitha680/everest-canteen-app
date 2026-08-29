@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 import { dimensions } from '../../../../theme/dimensions';
 
-export function createStyles(theme: Theme) {
+export function createStyles(theme: Theme, topInset: number = 0) {
   const { colors, fonts, spacing, typography } = theme;
 
   return StyleSheet.create({
@@ -21,7 +21,8 @@ export function createStyles(theme: Theme) {
       backgroundColor: colors.card,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
-      paddingVertical: spacing.m,
+      paddingTop: spacing.m + topInset,
+      paddingBottom: spacing.m,
       paddingHorizontal: spacing.l,
     },
     backCircle: {
