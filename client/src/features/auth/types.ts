@@ -2,10 +2,11 @@ export type Role = 'user' | 'chef';
 
 /**
  * Why the last signed-in session ended. Drives the Sign-In screen notice:
- * `'expired'` shows the notice (involuntary revocation), `'signedOut'` lands
- * silently, `null` means no session end has been observed yet.
+ * `'expired'` shows the generic expiry notice, `'invalidated'` shows the
+ * device-conflict notice (the session was ended by a login elsewhere),
+ * `'signedOut'` lands silently, `null` means no session end observed yet.
  */
-export type SessionEndReason = 'expired' | 'signedOut' | null;
+export type SessionEndReason = 'expired' | 'invalidated' | 'signedOut' | null;
 
 export type ValidationError =
   | 'emailRequired'
@@ -19,8 +20,15 @@ export type ValidationError =
   | 'unexpectedError';
 
 export type SignInResult =
-  | { ok: true; role: Role; sessionPersisted: boolean }
-  | { ok: false; error: ValidationError };
+  | { ok: true; role: Role; sessionPersisted: boolean; sessionId: string }
+  | { ok: false; error: ValidationError }
+  | {
+      ok: true;
+      role: Role;
+      sessionPersisted: boolean;
+      sessionConflict: true;
+      conflictInfo: SessionConflictInfo;
+    };
 
 export function isRole(value: unknown): value is Role {
   return value === 'user' || value === 'chef';
@@ -76,3 +84,34 @@ export type ForgotPasswordState =
   | { kind: 'failed'; reason: ForgotPasswordFailureKind };
 
 export type ResetEligibility = 'pending' | 'registered' | 'unknown' | 'error';
+
+export type SessionCheckStatus = 'registered' | 'conflict';
+
+export type SessionCheckResult =
+  | { ok: true; status: 'registered'; sessionId: string }
+  | {
+      ok: true;
+      status: 'conflict';
+      sessionId: string;
+      existingSession: {
+        sessionId: string;
+        createdAt: string;
+        lastActiveAt: string;
+      };
+    }
+  | { ok: false; error: ValidationError };
+
+export type SessionInvalidationResult =
+  { ok: true; sessionId: string } | { ok: false; error: ValidationError };
+
+export type SessionStatus = 'active' | 'invalidated' | 'none';
+
+export type SessionStatusResult =
+  | { ok: true; status: SessionStatus; sessionId?: string }
+  | { ok: false; error: ValidationError };
+
+export interface SessionConflictInfo {
+  sessionId: string;
+  createdAt: string;
+  lastActiveAt: string;
+}

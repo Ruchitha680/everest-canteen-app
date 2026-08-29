@@ -2,10 +2,13 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
+import { Platform } from 'react-native';
 
 import { apiBaseUrl } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import type { Role, SignInResult, ValidationError } from '../types';
+import { checkSession, logoutSession } from './sessionService';
+import { storeOwnSession } from './sessionTracker';
 
 export const SIGN_IN_LATENCY_MS = 500;
 
@@ -89,6 +92,49 @@ function mapFirebaseAuthError(error: unknown): ValidationError {
   }
 }
 
+export function generateSessionId(): string {
+  return `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
+}
+
+async function checkSessionConflict(role: Role): Promise<SignInResult> {
+  const sessionId = generateSessionId();
+  const result = await checkSession({
+    sessionId,
+    deviceInfo: {
+      platform: Platform.OS === 'web' ? 'web' : 'android',
+      userAgent:
+        typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+    },
+  });
+
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+
+  if (result.status === 'conflict') {
+    return {
+      ok: true,
+      role,
+      sessionPersisted: true,
+      sessionConflict: true,
+      conflictInfo: result.existingSession,
+    };
+  }
+
+  const auth = getFirebaseAuth();
+  const uid = auth.currentUser?.uid;
+  if (uid) {
+    storeOwnSession(uid, result.sessionId);
+  }
+
+  return {
+    ok: true,
+    role,
+    sessionPersisted: true,
+    sessionId: result.sessionId,
+  };
+}
+
 export async function signIn(
   email: string,
   password: string,
@@ -121,7 +167,7 @@ export async function signIn(
         normalizedEmail,
         password.trim(),
       );
-      return { ok: true, role: 'chef' as Role, sessionPersisted: true };
+      return checkSessionConflict('chef');
     } catch {
       return { ok: false, error: 'invalidCredentials' };
     }
@@ -143,7 +189,7 @@ export async function signIn(
         normalizedEmail,
         password.trim(),
       );
-      return { ok: true, role: 'user' as Role, sessionPersisted: true };
+      return checkSessionConflict('user');
     } catch (error) {
       return { ok: false, error: mapFirebaseAuthError(error) };
     }
@@ -158,6 +204,25 @@ export async function signIn(
  * the member on a screen they can no longer use.
  */
 export async function signOut(): Promise<void> {
+  try {
+    await logoutSession();
+  } catch {
+    // Best-effort: session cleanup failed, proceed with Firebase sign-out.
+  }
+  try {
+    await firebaseSignOut(getFirebaseAuth());
+  } catch {
+    // Already signed out, offline, or no Auth backing: nothing to recover.
+  }
+}
+
+/**
+ * Signs out of Firebase on this device only, without touching the server-side
+ * `sessions/{uid}` document. Used by the session-conflict "Go back" action:
+ * the other, active device keeps its session — this device merely abandons its
+ * in-flight sign-in attempt.
+ */
+export async function signOutLocally(): Promise<void> {
   try {
     await firebaseSignOut(getFirebaseAuth());
   } catch {

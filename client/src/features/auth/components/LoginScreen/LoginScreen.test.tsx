@@ -15,7 +15,7 @@ import { getTheme } from '../../../../theme/theme';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
 import { signIn } from '../../services/authService';
-import type { SignInResult } from '../../types';
+import type { Role, SessionConflictInfo, SignInResult } from '../../types';
 import { ACCOUNT_NOT_FOUND_TOAST_MS, LoginScreen } from './LoginScreen';
 
 jest.mock('expo-router', () => ({
@@ -36,6 +36,27 @@ jest.mock('../../services/authService', () => ({
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()),
 }));
 
+jest.mock('../../services/sessionService', () => ({
+  checkSession: jest.fn(),
+  invalidateSession: jest.fn(),
+}));
+
+jest.mock('../../hooks/useSessionConflict', () => ({
+  useSessionConflict: () => ({
+    isInvalidating: mockConflict.isInvalidating,
+    conflictInfo: mockConflict.conflictInfo,
+    error: mockConflict.error,
+    setConflictInfo: mockConflict.setConflictInfo,
+    continueHere: mockConflict.continueHere,
+    goBack: mockConflict.goBack,
+    reset: mockConflict.reset,
+  }),
+}));
+
+jest.mock('../../context/SessionContext', () => ({
+  useSession: () => mockSession,
+}));
+
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: jest.fn(() => ({ width: 1280, height: 800 })),
@@ -45,6 +66,22 @@ const mockReplace = router.replace as jest.Mock;
 const mockPush = router.push as jest.Mock;
 const mockSignIn = signIn as jest.Mock;
 const mockDimensions = useWindowDimensions as jest.Mock;
+
+const mockConflict = {
+  isInvalidating: false,
+  conflictInfo: null as import('../../types').SessionConflictInfo | null,
+  error: null as string | null,
+  setConflictInfo: jest.fn(),
+  continueHere: jest.fn().mockResolvedValue({ ok: true }),
+  goBack: jest.fn().mockResolvedValue(undefined),
+  reset: jest.fn(),
+};
+
+const mockSession = {
+  clearSession: jest.fn(),
+  isAuthenticated: false,
+  role: null as import('../../types').Role | null,
+};
 
 const theme = getTheme('light');
 
@@ -85,6 +122,16 @@ async function submitWith(root: renderer.ReactTestInstance, email: string) {
     submit.props.onPress();
   });
 }
+
+beforeEach(() => {
+  mockConflict.isInvalidating = false;
+  mockConflict.conflictInfo = null;
+  mockConflict.error = null;
+  mockConflict.continueHere.mockReset();
+  mockConflict.continueHere.mockResolvedValue({ ok: true });
+  mockSession.isAuthenticated = false;
+  mockSession.role = null;
+});
 
 describe('LoginScreen', () => {
   beforeEach(() => {
@@ -200,6 +247,84 @@ describe('LoginScreen', () => {
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/menu',
       params: { role: 'chef' },
+    });
+  });
+});
+
+describe('LoginScreen session-conflict continue-here', () => {
+  const conflictInfo: SessionConflictInfo = {
+    sessionId: 'other-session',
+    createdAt: '2026-08-29T00:00:00.000Z',
+    lastActiveAt: '2026-08-29T00:00:00.000Z',
+  };
+  const role: Role = 'user';
+
+  beforeEach(() => {
+    mockReplace.mockClear();
+  });
+
+  function element() {
+    return (
+      <ThemeProvider colorScheme="light">
+        <LoginScreen />
+      </ThemeProvider>
+    );
+  }
+
+  it('navigates to the menu when the session role is already resolved', async () => {
+    mockConflict.conflictInfo = conflictInfo;
+    mockSession.isAuthenticated = true;
+    mockSession.role = role;
+
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(element());
+    });
+
+    const continueBtn = tree.root.findByProps({
+      testID: 'session-conflict-continue',
+    });
+    await act(async () => {
+      continueBtn.props.onPress();
+    });
+
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/menu',
+      params: { role },
+    });
+  });
+
+  it('waits for the session role before navigating after Continue here', async () => {
+    mockConflict.conflictInfo = conflictInfo;
+    mockSession.isAuthenticated = false;
+    mockSession.role = null;
+
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(element());
+    });
+
+    const continueBtn = tree.root.findByProps({
+      testID: 'session-conflict-continue',
+    });
+    await act(async () => {
+      continueBtn.props.onPress();
+    });
+    // Still not authenticated: must NOT bounce to the menu or sign-in.
+    await act(async () => {
+      tree.update(element());
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    // Session role resolves → navigate.
+    mockSession.isAuthenticated = true;
+    mockSession.role = role;
+    await act(async () => {
+      tree.update(element());
+    });
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/menu',
+      params: { role },
     });
   });
 });
@@ -531,7 +656,12 @@ describe('LoginScreen submission trust', () => {
     expect(submit.props.accessibilityState).toMatchObject({ disabled: true });
 
     await act(async () => {
-      resolveSignIn({ ok: true, role: 'user', sessionPersisted: true });
+      resolveSignIn({
+        ok: true,
+        role: 'user',
+        sessionPersisted: true,
+        sessionId: 'test-session-id',
+      });
     });
 
     expect(mockReplace).toHaveBeenCalledTimes(1);

@@ -20,7 +20,10 @@ import { dimensions } from '../../../../theme/dimensions';
 import { scale as scaleByWidth } from '../../../../utils/responsive';
 import type { Role, ValidationError } from '../../types';
 import { signIn, validateEmail } from '../../services/authService';
+import { useSessionConflict } from '../../hooks/useSessionConflict';
+import { useSession } from '../../context/SessionContext';
 import { AuthField } from '../AuthField/AuthField';
+import { SessionConflictPrompt } from '../SessionConflictPrompt/SessionConflictPrompt';
 import { createStyles } from './LoginScreen.styles';
 
 type FieldName = 'email' | 'password';
@@ -72,7 +75,20 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const roleRef = useRef<Role | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pendingNavigate, setPendingNavigate] = useState(false);
+  const session = useSession();
+
+  const {
+    isInvalidating,
+    conflictInfo,
+    error: conflictError,
+    setConflictInfo,
+    continueHere,
+    goBack,
+    reset: resetConflict,
+  } = useSessionConflict();
 
   useEffect(() => {
     return () => {
@@ -81,6 +97,24 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
       }
     };
   }, []);
+
+  // After a successful "Continue here" takeover we want to land on the menu.
+  // The menu's guard only renders once the session reports authenticated, so we
+  // wait for that signal (rather than racing a one-shot navigation with the
+  // async role resolution) and navigate when it flips true.
+  useEffect(() => {
+    if (!pendingNavigate) {
+      return;
+    }
+    if (!session.isAuthenticated) {
+      return;
+    }
+    setPendingNavigate(false);
+    const role = roleRef.current ?? session.role;
+    if (role) {
+      router.replace({ pathname: '/menu', params: { role } });
+    }
+  }, [pendingNavigate, session.isAuthenticated, session.role]);
 
   function showToast(message: string): void {
     if (toastTimerRef.current) {
@@ -147,6 +181,21 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
       .then((result) => {
         if (result.ok) {
           setFieldErrors({});
+          roleRef.current = result.role;
+
+          if ('sessionConflict' in result && result.sessionConflict) {
+            // The conflict prompt is an "already logged in elsewhere" overlay.
+            // The membership role is already known from this successful
+            // sign-in, so publish it into SessionContext straight away rather
+            // than waiting on the async role fetch. This keeps the session
+            // authenticated the moment "Continue here" is pressed — otherwise
+            // the menu guard would bounce back to sign-in until that fetch
+            // settles. Works for chef and user alike.
+            onSignIn?.(result.role);
+            setConflictInfo(result.conflictInfo);
+            return;
+          }
+
           // Spec 010: Firebase-backed sessions get their role reactively via
           // SessionContext; the callback exists for the simulated-chef
           // fallback where no platform event will fire.
@@ -171,6 +220,38 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
         submittingRef.current = false;
         setIsSubmitting(false);
       });
+  }
+
+  async function handleContinueHere(): Promise<void> {
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      const result = await continueHere();
+      if (result.ok) {
+        resetConflict();
+        // The takeover atomically made this device the active session. Landing
+        // on the menu is driven by the reactive session state (see the effect
+        // above) so it never bounces back to sign-in while the role resolves.
+        setPendingNavigate(true);
+      }
+    } catch {
+      // Handled by hook error state
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleGoBack(): Promise<void> {
+    setIsSubmitting(true);
+    try {
+      // Just close the prompt and stay on the sign-in screen; the other
+      // (active) device's session is left untouched.
+      await goBack();
+      resetConflict();
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -289,6 +370,16 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {conflictInfo ? (
+        <SessionConflictPrompt
+          conflictInfo={conflictInfo}
+          onContinueHere={handleContinueHere}
+          onGoBack={handleGoBack}
+          isInvalidating={isInvalidating}
+          error={conflictError}
+        />
+      ) : null}
     </View>
   );
 }
