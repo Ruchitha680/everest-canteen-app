@@ -149,4 +149,18 @@ describe('useTicketSearch', () => {
     await hook.search('');
     expect(hook.state().results).toEqual(TICKETS);
   });
+
+  it('does not throw when a ticket is missing description', async () => {
+    const withoutDescription = [
+      makeTicket({
+        id: 'TKT-100001',
+        title: 'Fan noisy',
+        location: 'Block C',
+        description: undefined,
+      }),
+    ] as Ticket[];
+    const hook = await renderSearch(withoutDescription);
+    await hook.search('fan');
+    expect(hook.state().results).toHaveLength(1);
+  });
 });
