@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -257,6 +257,17 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   const [deleteFinalVisible, setDeleteFinalVisible] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteBlocked, setDeleteBlocked] = useState(false);
+  const deleteInFlightRef = useRef(false);
+
+  const resetDeleteFlow = () => {
+    deleteInFlightRef.current = false;
+    setDeleteModalVisible(false);
+    setDeleteFinalVisible(false);
+    setDeleteLoading(false);
+    setDeleteError(null);
+    setDeleteBlocked(false);
+  };
 
   let content: ReactNode;
   if (state.status === 'ready') {
@@ -378,16 +389,12 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
         error={null}
         icon="alert-circle"
         onConfirm={() => {
+          setDeleteError(null);
           setDeleteModalVisible(false);
           setDeleteFinalVisible(true);
         }}
-        onCancel={() => {
-          setDeleteModalVisible(false);
-          setDeleteError(null);
-        }}
-        onOk={() => {
-          setDeleteError(null);
-        }}
+        onCancel={resetDeleteFlow}
+        onOk={resetDeleteFlow}
       />
       <ConfirmDialog
         visible={deleteFinalVisible}
@@ -397,8 +404,17 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
         cancelLabel={strings.profile.deleteFinalCancelAction}
         loading={deleteLoading}
         error={deleteError}
+        errorTitle={
+          deleteBlocked
+            ? strings.profile.deleteOngoingOrdersTitle
+            : strings.profile.deleteErrorTitle
+        }
         icon="alert-circle"
         onConfirm={async () => {
+          if (deleteInFlightRef.current) {
+            return;
+          }
+          deleteInFlightRef.current = true;
           setDeleteLoading(true);
           setDeleteError(null);
           try {
@@ -408,25 +424,24 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
               return;
             }
             await deleteAccount(token);
+            resetDeleteFlow();
             clearSession();
             router.replace('/sign-in');
           } catch (err: unknown) {
             if (err instanceof ApiError && err.status === 409) {
+              setDeleteBlocked(true);
               setDeleteError(strings.profile.deleteOngoingOrders);
             } else {
+              setDeleteBlocked(false);
               setDeleteError(strings.profile.deleteError);
             }
           } finally {
+            deleteInFlightRef.current = false;
             setDeleteLoading(false);
           }
         }}
-        onCancel={() => {
-          setDeleteFinalVisible(false);
-          setDeleteError(null);
-        }}
-        onOk={() => {
-          setDeleteError(null);
-        }}
+        onCancel={resetDeleteFlow}
+        onOk={resetDeleteFlow}
       />
     </ScrollView>
   );
