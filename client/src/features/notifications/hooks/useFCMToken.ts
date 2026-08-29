@@ -117,7 +117,7 @@ export async function getWebFCMToken(): Promise<string | null> {
       return null;
     }
 
-const swRegistration = await registerWebSw();
+    const swRegistration = await registerWebSw();
     if (!swRegistration) {
       return null;
     }
@@ -132,7 +132,7 @@ const swRegistration = await registerWebSw();
     }
 
     return token || null;
-} catch {
+  } catch {
     // getToken() can abort when Chrome races concurrent registrations
     // across rapid tab reloads with:
     // "AbortError: Registration failed - push service error".
