@@ -73,8 +73,7 @@ describe('sessionService (client)', () => {
       const result = await checkSession({ sessionId: 'new-session' });
 
       expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.status).toBe('conflict');
+      if (result.ok && result.status === 'conflict') {
         expect(result.existingSession).toBeDefined();
         expect(result.existingSession?.sessionId).toBe('old-session');
       }

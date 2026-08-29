@@ -73,7 +73,7 @@ const mockConflict = {
   error: null as string | null,
   setConflictInfo: jest.fn(),
   continueHere: jest.fn().mockResolvedValue({ ok: true }),
-  goBack: jest.fn().mockResolvedValue(),
+  goBack: jest.fn().mockResolvedValue(undefined),
   reset: jest.fn(),
 };
 

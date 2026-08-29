@@ -22,9 +22,6 @@ const mockGetSessionStatus = jest.mocked(getSessionStatus);
 const mockGetFirebaseAuth = jest.fn();
 
 describe('sessionTracker', () => {
-  const originalWindow = global.window;
-  const originalLocalStorage = global.localStorage;
-
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
@@ -89,13 +86,15 @@ describe('sessionTracker', () => {
     });
 
     it('calls handler when matching storage key changes', () => {
-      let storedHandler: ((event: StorageEvent) => void) | null = null;
+      const holder: { handler: ((event: StorageEvent) => void) | null } = {
+        handler: null,
+      };
       Object.defineProperty(global, 'window', {
         value: {
           addEventListener: jest.fn(
             (event: string, handler: (e: StorageEvent) => void) => {
               if (event === 'storage') {
-                storedHandler = handler;
+                holder.handler = handler;
               }
             },
           ),
@@ -107,7 +106,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       subscribeToSessionInvalidation('user-123', handler);
 
-      storedHandler?.({
+      holder.handler?.({
         key: 'everest.sessionInvalidated.user-123',
       } as StorageEvent);
 
@@ -115,13 +114,15 @@ describe('sessionTracker', () => {
     });
 
     it('does not call handler for different user key', () => {
-      let storedHandler: ((event: StorageEvent) => void) | null = null;
+      const holder: { handler: ((event: StorageEvent) => void) | null } = {
+        handler: null,
+      };
       Object.defineProperty(global, 'window', {
         value: {
           addEventListener: jest.fn(
             (event: string, handler: (e: StorageEvent) => void) => {
               if (event === 'storage') {
-                storedHandler = handler;
+                holder.handler = handler;
               }
             },
           ),
@@ -133,7 +134,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       subscribeToSessionInvalidation('user-123', handler);
 
-      storedHandler?.({
+      holder.handler?.({
         key: 'everest.sessionInvalidated.user-456',
       } as StorageEvent);
 

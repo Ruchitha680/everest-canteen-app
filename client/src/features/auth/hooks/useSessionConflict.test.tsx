@@ -31,14 +31,6 @@ import { useSessionConflict } from './useSessionConflict';
 
 type HookState = ReturnType<typeof useSessionConflict>;
 
-function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
-  let resolve!: (v: T) => void;
-  const promise = new Promise<T>((res) => {
-    resolve = res;
-  });
-  return { promise, resolve };
-}
-
 function createHarness() {
   let latest!: HookState;
 
