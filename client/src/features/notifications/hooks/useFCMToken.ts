@@ -26,7 +26,7 @@ import type { NotificationTokenKind } from '../types';
 async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
   try {
     const swRegistration = await navigator.serviceWorker.register(
-      '/firebase-messaging-sw-v2.js',
+      '/firebase-messaging-sw-v3.js',
     );
 
     if (swRegistration.waiting || swRegistration.installing) {
