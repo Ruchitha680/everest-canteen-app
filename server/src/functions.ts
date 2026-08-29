@@ -10,12 +10,17 @@ const chefEmail = defineSecret('CHEF_EMAIL');
 const razorpayKeyId = defineSecret('RAZORPAY_KEY_ID');
 const razorpayKeySecret = defineSecret('RAZORPAY_KEY_SECRET');
 
+const API_FUNCTION_ID = 'api';
+
 // The app is created lazily: `firebase deploy` imports this module locally
 // to analyse the codebase, where runtime environment variables are absent.
 let cachedApp: Express | undefined;
 
 export const api = onRequest(
-  { secrets: [chefEmail, razorpayKeyId, razorpayKeySecret] },
+  {
+    secrets: [chefEmail, razorpayKeyId, razorpayKeySecret],
+    labels: { id: API_FUNCTION_ID },
+  },
   (req, res) => {
     cachedApp ??= createApp();
     cachedApp(req, res);
