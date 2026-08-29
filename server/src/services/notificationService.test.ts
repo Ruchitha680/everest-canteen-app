@@ -1,9 +1,8 @@
 import { getMessaging } from 'firebase-admin/messaging';
-import { ensureFirebaseAdminApp, getCanteenFirestore } from '../config/firebase';
+import { ensureFirebaseAdminApp } from '../config/firebase';
 import {
   getChefNotificationTokens,
   getTokensByUid,
-  getWebTokensByUid,
   removeTokenFromAllUsers,
 } from './fcmTokenService';
 import {
@@ -17,11 +16,9 @@ jest.mock('firebase-admin/messaging', () => ({ getMessaging: jest.fn() }));
 jest.mock('firebase-admin/auth', () => ({ getAuth: jest.fn() }));
 jest.mock('../config/firebase', () => ({
   ensureFirebaseAdminApp: jest.fn(),
-  getCanteenFirestore: jest.fn(),
 }));
 jest.mock('./fcmTokenService', () => ({
   getChefNotificationTokens: jest.fn(),
-  getWebTokensByUid: jest.fn(),
   getTokensByUid: jest.fn(),
   removeTokenFromAllUsers: jest.fn(),
 }));

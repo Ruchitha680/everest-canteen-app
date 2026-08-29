@@ -72,7 +72,7 @@ export async function registerToken(
   const userRef = db.collection(USERS_COLLECTION).doc(uid);
   const userDoc = await userRef.get();
 
-if (!userDoc.exists) {
+  if (!userDoc.exists) {
     throw new Error(`User ${uid} not found`);
   }
 
@@ -86,6 +86,7 @@ if (!userDoc.exists) {
   ].slice(-MAX_TOKENS);
 
   await userRef.update({ notificationTokens: updated });
+}
 
 export async function removeToken(uid: string, token: string): Promise<void> {
   const db = getCanteenFirestore();

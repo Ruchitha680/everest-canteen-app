@@ -65,7 +65,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
         return;
       }
       try {
-const token = await getIdToken();
+        const token = await getIdToken();
         const resolved = await resolveUnknownNames(remote, token ?? undefined);
         setTickets(resolved);
       } catch {

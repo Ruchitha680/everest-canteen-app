@@ -43,7 +43,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const styles = createStyles(theme, { compact: isCompact });
   const colorScheme = useActiveColorScheme();
 
-useAndroidBackToMenu(role);
+  useAndroidBackToMenu(role);
 
   const { tickets, reportTicket, updateTicket, resolveTicket } =
     useTicketsData();

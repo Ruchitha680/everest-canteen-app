@@ -33,7 +33,7 @@ export async function registerFCMTokenHandler(
   req: Request,
   res: Response,
 ): Promise<void> {
-try {
+  try {
     const uid = requireUid(req, res);
     if (!uid) {
       return;

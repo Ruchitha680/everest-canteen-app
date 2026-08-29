@@ -60,6 +60,91 @@ async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
   }
 }
 
+const WEB_TOKEN_CACHE_KEY = 'everest-canteen/fcm/web-token';
+
+function readCachedWebToken(): string | null {
+  try {
+    return (
+      (typeof localStorage !== 'undefined'
+        ? localStorage.getItem(WEB_TOKEN_CACHE_KEY)
+        : null) || null
+    );
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedWebToken(token: string | null): void {
+  try {
+    if (typeof localStorage === 'undefined') {
+      return;
+    }
+
+    if (token) {
+      localStorage.setItem(WEB_TOKEN_CACHE_KEY, token);
+    } else {
+      localStorage.removeItem(WEB_TOKEN_CACHE_KEY);
+    }
+  } catch {
+    // localStorage unavailable (private mode / blocked) — non-fatal.
+  }
+}
+
+/**
+ * Returns the browser's current Firebase Cloud Messaging token without
+ * installing the long-lived registration listeners, so the order flow can
+ * target a confirmation notification at the exact device placing the order
+ * (delivered to the backend as `deviceToken`). getToken() can abort when
+ * Chrome races rapid service-worker updates ("AbortError: Registration failed
+ * - push service error"); in that case the last known-good cached token is
+ * returned so the session can still be registered.
+ */
+export async function getWebFCMToken(): Promise<string | null> {
+  try {
+    const { getMessaging, getToken } = await import('firebase/messaging');
+    const { getApp, getApps } = await import('firebase/app');
+
+    const app = getApps().length > 0 ? getApp() : undefined;
+
+    if (!app) {
+      console.error('[FCM] No Firebase app found');
+      return null;
+    }
+
+    const messaging = getMessaging(app);
+    const vapidKey = process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY;
+
+    if (!vapidKey) {
+      console.error('[FCM] EXPO_PUBLIC_FIREBASE_VAPID_KEY is missing');
+      return null;
+    }
+
+    const swRegistration = await registerWebSw();
+    if (!swRegistration) {
+      return null;
+    }
+
+    const token = await getToken(messaging, {
+      vapidKey,
+      serviceWorkerRegistration: swRegistration,
+    });
+
+    console.log(
+      '[FCM] getToken result:',
+      token ? `${token.substring(0, 20)}...` : 'null',
+    );
+
+    if (token) {
+      writeCachedWebToken(token);
+    }
+
+    return token || null;
+  } catch (err) {
+    console.error('[FCM] Web token error:', err);
+    return readCachedWebToken();
+  }
+}
+
 async function requestWebPermission(): Promise<boolean> {
   if (typeof Notification === 'undefined') {
     return false;

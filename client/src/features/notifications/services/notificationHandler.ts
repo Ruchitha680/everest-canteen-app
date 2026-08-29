@@ -153,7 +153,7 @@ function addWebNotificationListeners(
               '[PUSH-DEBUG] PAGE onMessage received payload:',
               JSON.stringify(payload),
             );
-onReceived(payload);
+            onReceived(payload);
 
             const title = payload.notification?.title ?? 'New Notification';
             const body = payload.notification?.body ?? '';
