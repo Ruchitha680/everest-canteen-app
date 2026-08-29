@@ -78,14 +78,7 @@ export async function resolveUserContact(
     }
 
     return entry;
-  } catch (error) {
-    if (__DEV__) {
-      console.error(
-        `[userNameResolver] Firestore profile lookup failed for uid=${uid}`,
-        error,
-      );
-    }
-
+  } catch {
     // Lookup failed — keep graceful fallback.
     cache.set(uid, {});
     return {};
@@ -143,13 +136,8 @@ export async function resolveNamesBatch(
       }
 
       return result;
-    } catch (error) {
-      if (__DEV__) {
-        console.error(
-          `[userNameResolver] Server name resolution failed for ${uncached.length} uid(s)`,
-          error,
-        );
-      }
+    } catch {
+      // Server lookup failed — fall back to cached names above.
     }
 
     return new Map();
@@ -164,13 +152,8 @@ export async function resolveNamesBatch(
     if (authToken) {
       await resolveContactsViaApi(uncached, authToken);
     }
-  } catch (error) {
-    if (__DEV__) {
-      console.error(
-        `[userNameResolver] Server name resolution failed for ${uncached.length} uid(s)`,
-        error,
-      );
-    }
+  } catch {
+    // Server lookup failed — fall back to cached names below.
   }
 
   const result = new Map<string, string>();
@@ -242,13 +225,8 @@ export async function resolveContactsViaApi(
       cache.set(uid, entry);
       result.set(uid, entry);
     }
-  } catch (error) {
-    if (__DEV__) {
-      console.error(
-        `[userNameResolver] Server name resolution failed for ${unique.length} uid(s)`,
-        error,
-      );
-    }
+  } catch {
+    // Server lookup failed — return whatever was cached.
   }
 
   return result;
