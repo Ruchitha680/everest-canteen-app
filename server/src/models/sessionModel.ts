@@ -9,9 +9,7 @@ function docRef(uid: string) {
   return getCanteenFirestore().collection(COLLECTION).doc(uid);
 }
 
-export async function getSession(
-  uid: string,
-): Promise<SessionDocument | null> {
+export async function getSession(uid: string): Promise<SessionDocument | null> {
   const snapshot = await docRef(uid).get();
 
   if (!snapshot.exists) {

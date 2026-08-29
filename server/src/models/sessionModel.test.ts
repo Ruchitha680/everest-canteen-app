@@ -24,14 +24,16 @@ jest.mock('../config/firebase', () => ({
   }),
 }));
 
-function createSessionDoc(overrides: Partial<{
-  sessionId: string;
-  createdAt: string;
-  lastActiveAt: string;
-  invalidatedAt: string | null;
-  deviceInfo: { userAgent?: string; platform?: 'web' | 'android' } | null;
-  email: string;
-}> = {}) {
+function createSessionDoc(
+  overrides: Partial<{
+    sessionId: string;
+    createdAt: string;
+    lastActiveAt: string;
+    invalidatedAt: string | null;
+    deviceInfo: { userAgent?: string; platform?: 'web' | 'android' } | null;
+    email: string;
+  }> = {},
+) {
   return {
     sessionId: 'session-123',
     createdAt: '2026-08-26T10:00:00.000Z',

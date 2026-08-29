@@ -90,9 +90,9 @@ describe('SessionConflictPrompt', () => {
   it('shows loading state when invalidating', async () => {
     const { tree } = await renderPrompt({ isInvalidating: true });
 
-    const loadingText = tree.root.findAllByType(Text).find(
-      (node) => node.props.children === 'Signing out other device…',
-    );
+    const loadingText = tree.root
+      .findAllByType(Text)
+      .find((node) => node.props.children === 'Signing out other device…');
     expect(loadingText).toBeTruthy();
 
     const continueButtons = findAllByTestId(tree, 'session-conflict-continue');

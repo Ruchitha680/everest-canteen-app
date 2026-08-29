@@ -134,8 +134,7 @@ describe('sessionService (client)', () => {
     it('returns error on failure', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
-        json: () =>
-          Promise.resolve({ error: { code: 'SESSION_NOT_FOUND' } }),
+        json: () => Promise.resolve({ error: { code: 'SESSION_NOT_FOUND' } }),
       });
 
       const result = await invalidateSession({ sessionId: 'session-123' });

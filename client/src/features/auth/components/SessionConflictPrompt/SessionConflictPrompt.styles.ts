@@ -1,7 +1,14 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({ colors, fonts, palette, radius, spacing, typography }: Theme) =>
+export const createStyles = ({
+  colors,
+  fonts,
+  palette,
+  radius,
+  spacing,
+  typography,
+}: Theme) =>
   StyleSheet.create({
     overlay: {
       ...StyleSheet.absoluteFill,
