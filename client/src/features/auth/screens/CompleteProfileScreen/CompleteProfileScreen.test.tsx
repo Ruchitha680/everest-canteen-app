@@ -213,7 +213,7 @@ describe('CompleteProfileScreen', () => {
     } satisfies ProfileCompletionPayload);
   });
 
-  it('shows the loading state and navigates to Sign In after success', async () => {
+  it('shows the loading state and navigates to Menu after success', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -234,7 +234,7 @@ describe('CompleteProfileScreen', () => {
       await submission;
     });
 
-    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+    expect(mockReplace).toHaveBeenCalledWith('/menu');
   });
 
   it('shows inline messages under the offending fields and never completes when invalid', async () => {
@@ -330,7 +330,7 @@ describe('CompleteProfileScreen', () => {
       expect(emailInput).toBeTruthy();
     });
 
-    it('clears the session handoff after successful completion and routes to Sign In', async () => {
+    it('clears the session handoff after successful completion and routes to Menu', async () => {
       setVerifiedEmail('aayush@example.com');
       const complete = createCompleteMock();
       const root = await renderSessionScreen({ complete });
@@ -341,7 +341,7 @@ describe('CompleteProfileScreen', () => {
       });
 
       expect(complete).toHaveBeenCalledTimes(1);
-      expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+      expect(mockReplace).toHaveBeenCalledWith('/menu');
       await expect(
         sessionVerifiedEmailSource.getVerifiedEmail(),
       ).resolves.toBeNull();

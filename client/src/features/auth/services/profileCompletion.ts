@@ -1,4 +1,4 @@
-import { signInWithEmailLink, signOut, updatePassword } from 'firebase/auth';
+import { signInWithEmailLink, updatePassword } from 'firebase/auth';
 import strings from '../../../constants/strings.json';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { saveUserProfile } from '../../../services/registrationApi';
@@ -33,21 +33,12 @@ function firebaseErrorCode(error: unknown): string {
   return '';
 }
 
-// Email-link accounts register under the password provider WITHOUT a
-// password, so linkWithCredential is refused as provider-already-linked.
-// updatePassword is the call that actually attaches a password to such an
-// account; retries after a failed profile save simply re-run it idempotently.
-
 export async function completeAccount(
   payload: ProfileCompletionPayload,
 ): Promise<void> {
   const auth = getFirebaseAuth();
   const email = payload.email.trim().toLowerCase();
 
-  // Deferred registration: the stashed emailed link always wins over any
-  // pre-existing session — signing in with it right here guarantees fresh
-  // credentials for the sensitive password write below (and provisions the
-  // account when this is the first time Create Account runs).
   const link = consumePendingAuthLink();
   if (link) {
     try {
@@ -79,8 +70,6 @@ export async function completeAccount(
     );
   }
 
-  // Server refused the write because a completed account already claims this
-  // email: show why and stop here — never navigate on to Sign In.
   let rejectedAsDuplicate = false;
   try {
     const idToken = await currentUser.getIdToken();
@@ -107,8 +96,4 @@ export async function completeAccount(
         : strings.auth.registration.profileSaveFailed,
     );
   }
-
-  // Success lands the user on Login in a clean logged-out state — they must
-  // sign back in with their new email + password.
-  await signOut(auth);
 }

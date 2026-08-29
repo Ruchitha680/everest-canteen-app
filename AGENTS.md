@@ -3,7 +3,7 @@
 Guidance for AI coding agents working in this repository.
 
 <!-- SPECKIT START -->
-- Active feature plan: specs/010-order-placed-notification/plan.md
+- Active feature plan: specs/012-email-verification-tab/plan.md
 <!-- SPECKIT END -->
 
 ## Project Conventions

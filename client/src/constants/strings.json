@@ -79,6 +79,14 @@
       "recheckStatus": "Recheck status"
     },
 
+    "emailVerified": {
+      "title": "Email verified",
+      "returnToPreviousTab": "Your email has been successfully verified. Please return to the previous tab to continue registration.",
+      "processing": "Verifying your email…",
+      "backToVerify": "Back to verify",
+      "verificationFailed": "We couldn't verify your email. Please try registering again."
+    },
+
     "passwordReset": {
       "backToSignIn": "Back to sign in",
       "forgotTitle": "Forgot password",
