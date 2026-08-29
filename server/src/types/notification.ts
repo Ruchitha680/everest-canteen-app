@@ -39,3 +39,15 @@ export interface SendNotificationResult {
   failureCount: number;
   retriedCount: number;
 }
+
+/**
+ * FCM `data` map for the "ticket resolved" push sent to the ticket reporter
+ * (spec 012-ticket-resolved-notification): lets the client distinguish this
+ * push and surface the resolved ticket's identifying info.
+ */
+export interface TicketResolvedNotificationData {
+  type: 'ticket-resolved';
+  title: string;
+  location: string;
+  category: string;
+}
