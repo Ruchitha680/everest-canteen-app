@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
@@ -29,10 +29,6 @@ export class ErrorBoundary extends Component<
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return { error };
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('[ErrorBoundary] caught error:', error, info.componentStack);
   }
 
   private handleRetry = (): void => {
