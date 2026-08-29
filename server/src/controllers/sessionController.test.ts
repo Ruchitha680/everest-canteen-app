@@ -1,5 +1,6 @@
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 
+import type { AuthenticatedRequest } from '../types/http';
 import {
   checkSessionHandler,
   invalidateSessionHandler,
@@ -17,13 +18,15 @@ const mockInvalidateExistingSession = jest.mocked(
 const mockLogoutSession = jest.mocked(sessionService.logoutSession);
 const mockGetSessionStatus = jest.mocked(sessionService.getSessionStatus);
 
-function createReq(overrides: Partial<Request> = {}) {
+function createReq(
+  overrides: Partial<AuthenticatedRequest> = {},
+): AuthenticatedRequest {
   return {
     body: {},
     params: {},
     query: {},
     ...overrides,
-  } as unknown as Request;
+  } as unknown as AuthenticatedRequest;
 }
 
 function createRes() {
@@ -54,9 +57,9 @@ describe('sessionController', () => {
     it('returns 400 when sessionId is missing', async () => {
       const req = createReq({
         body: {},
+        uid: 'user-1',
+        email: 'user@test.com',
       });
-      (req as any).uid = 'user-1';
-      (req as any).email = 'user@test.com';
       const res = createRes();
 
       await checkSessionHandler(req, res, next);
@@ -67,9 +70,9 @@ describe('sessionController', () => {
     it('returns conflict status when session conflict detected', async () => {
       const req = createReq({
         body: { sessionId: 'new-session' },
+        uid: 'user-1',
+        email: 'user@test.com',
       });
-      (req as any).uid = 'user-1';
-      (req as any).email = 'user@test.com';
       const res = createRes();
 
       mockCheckSession.mockResolvedValue({
@@ -93,9 +96,9 @@ describe('sessionController', () => {
     it('returns registered status when no conflict', async () => {
       const req = createReq({
         body: { sessionId: 'new-session' },
+        uid: 'user-1',
+        email: 'user@test.com',
       });
-      (req as any).uid = 'user-1';
-      (req as any).email = 'user@test.com';
       const res = createRes();
 
       mockCheckSession.mockResolvedValue({
@@ -123,8 +126,10 @@ describe('sessionController', () => {
     });
 
     it('returns 400 when sessionId is missing', async () => {
-      const req = createReq({ body: {} });
-      (req as any).uid = 'user-1';
+      const req = createReq({
+        body: {},
+        uid: 'user-1',
+      });
       const res = createRes();
 
       await invalidateSessionHandler(req, res, next);
@@ -135,8 +140,8 @@ describe('sessionController', () => {
     it('invalidates session successfully', async () => {
       const req = createReq({
         body: { sessionId: 'session-123' },
+        uid: 'user-1',
       });
-      (req as any).uid = 'user-1';
       const res = createRes();
 
       mockInvalidateExistingSession.mockResolvedValue({
@@ -156,8 +161,8 @@ describe('sessionController', () => {
     it('returns 400 when session not found', async () => {
       const req = createReq({
         body: { sessionId: 'session-123' },
+        uid: 'user-1',
       });
-      (req as any).uid = 'user-1';
       const res = createRes();
 
       mockInvalidateExistingSession.mockRejectedValue(
@@ -181,8 +186,7 @@ describe('sessionController', () => {
     });
 
     it('logs out successfully', async () => {
-      const req = createReq();
-      (req as any).uid = 'user-1';
+      const req = createReq({ uid: 'user-1' });
       const res = createRes();
 
       mockLogoutSession.mockResolvedValue({
@@ -212,8 +216,7 @@ describe('sessionController', () => {
     });
 
     it('returns session status', async () => {
-      const req = createReq();
-      (req as any).uid = 'user-1';
+      const req = createReq({ uid: 'user-1' });
       const res = createRes();
 
       mockGetSessionStatus.mockResolvedValue({
