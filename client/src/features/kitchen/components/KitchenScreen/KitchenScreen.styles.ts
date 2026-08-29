@@ -74,15 +74,15 @@ export function createSegmentOverrides({
 }: Pick<Theme, 'colors' | 'shadow' | 'fonts'>): SegmentStyleOverrides {
   return {
     track: {
-      height: 68,
-      borderRadius: 23,
-      borderWidth: 2,
+      height: 48,
+      borderRadius: 16,
+      borderWidth: 1,
       borderColor: colors.borderSoft,
       backgroundColor: colors.trackBg,
-      padding: 5,
+      padding: 4,
     },
     segment: {
-      borderRadius: 18,
+      borderRadius: 14,
     },
     segmentActive: {
       backgroundColor: colors.card,
@@ -94,7 +94,7 @@ export function createSegmentOverrides({
     },
     label: {
       fontFamily: fonts.semibold,
-      fontSize: 19,
+      fontSize: 15,
       color: colors.inactiveTab,
     },
     labelActive: {

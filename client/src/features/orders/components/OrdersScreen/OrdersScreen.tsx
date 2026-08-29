@@ -489,7 +489,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
             ) : null}
 
             {statusTab === 'delivered' ? (
-              <ScrollView style={styles.list} testID="orders-delivered-list">
+              <ScrollView
+                style={styles.list}
+                testID="orders-delivered-list"
+                showsVerticalScrollIndicator={false}
+              >
                 <Text style={styles.heading} testID="orders-delivered-heading">
                   {strings.orders.delivered}
                 </Text>
@@ -515,7 +519,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                 )}
               </ScrollView>
             ) : (
-              <ScrollView style={styles.list} testID="orders-history-list">
+              <ScrollView
+                style={styles.list}
+                testID="orders-history-list"
+                showsVerticalScrollIndicator={false}
+              >
                 <Text style={styles.heading}>{strings.orders.title}</Text>
 
                 {lines.length === 0 ? (
@@ -669,12 +677,20 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                           ];
                         }}
                       >
-                        <Text
-                          style={styles.placeOrderLabel}
-                          testID="place-order-label"
-                        >
-                          {`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
-                        </Text>
+                        <View style={styles.placeOrderContent}>
+                          <Text
+                            style={styles.placeOrderLabel}
+                            testID="place-order-label"
+                          >
+                            {strings.orders.placeOrder}
+                          </Text>
+                          <Text
+                            style={styles.placeOrderAmount}
+                            testID="place-order-amount"
+                          >
+                            {totals.formattedTotal}
+                          </Text>
+                        </View>
                       </Pressable>
                     </View>
                   </View>

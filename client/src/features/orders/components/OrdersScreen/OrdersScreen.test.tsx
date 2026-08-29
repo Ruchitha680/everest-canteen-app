@@ -518,14 +518,20 @@ describe('OrdersScreen', () => {
       ? rawDesktopStyle.find(Boolean)
       : rawDesktopStyle;
     expect(desktopStyle).toEqual(
-      expect.objectContaining({ borderRadius: 18, minHeight: 52 }),
+      expect.objectContaining({ borderRadius: 18, minHeight: 48 }),
     );
     expect(desktopStyle.backgroundColor).toBeDefined();
 
     expect(
       tree.root.findByProps({
         testID: 'place-order-label',
-        children: `${strings.orders.placeOrder} · ₹35.00`,
+        children: strings.orders.placeOrder,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({
+        testID: 'place-order-amount',
+        children: '₹35.00',
       }),
     ).toBeDefined();
   });
@@ -549,7 +555,7 @@ describe('OrdersScreen', () => {
       ? rawCompactStyle.find(Boolean)
       : rawCompactStyle;
     expect(compactStyle).toEqual(
-      expect.objectContaining({ minHeight: 52, borderRadius: 18 }),
+      expect.objectContaining({ minHeight: 48, borderRadius: 18 }),
     );
   });
 
