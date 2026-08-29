@@ -53,7 +53,7 @@ export function OrderCard({
   const { getIdToken } = useSession();
 
   const [resolved, setResolved] = useState<UserContact>({});
-  const [resolutionDone, setResolutionDone] = useState(false);
+  const [, setResolutionDone] = useState(false);
 
   useEffect(() => {
     if (!showContact) {
@@ -83,13 +83,6 @@ export function OrderCard({
   const resolvedPhone = contact?.phone ?? order.userPhone ?? resolved.phone;
   const displayName = resolvedName || strings.orders.unknownCustomer;
   const displayPhone = resolvedPhone || strings.orders.noPhoneOnFile;
-
-  if (__DEV__ && showContact && resolutionDone && !resolvedPhone) {
-    console.warn(
-      `[OrderCard] No phone on file for order ${order.orderId} (uid=${order.uid}); ` +
-        `snapshot=${order.userPhone ?? 'none'}, resolved=${resolved.phone ?? 'none'}`,
-    );
-  }
 
   return (
     <View
