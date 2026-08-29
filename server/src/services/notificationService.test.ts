@@ -8,6 +8,7 @@ import {
 import {
   sendOrderCompletedNotification,
   sendTicketRaisedNotification,
+  sendTicketResolvedNotification,
 } from './notificationService';
 import type { TicketDocument } from '../types/ticket';
 import type { NotificationTokenRecord } from '../types/notification';
@@ -272,5 +273,85 @@ describe('sendTicketRaisedNotification', () => {
     } as never);
 
     await expect(sendTicketRaisedNotification(TICKET)).resolves.toBeUndefined();
+  });
+});
+
+describe('sendTicketResolvedNotification', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('sends the ticket-resolved payload to exactly the reporter tokens', async () => {
+    mockGetTokensByUid.mockResolvedValue(['user-token-1', 'user-token-2']);
+    const sendEach = jest.fn().mockResolvedValue({
+      responses: [
+        { success: true, error: undefined },
+        { success: true, error: undefined },
+      ],
+    });
+    mockGetMessaging.mockReturnValue({ sendEach } as never);
+
+    await sendTicketResolvedNotification(TICKET);
+
+    expect(mockGetTokensByUid).toHaveBeenCalledWith('user-1');
+    expect(ensureFirebaseAdminApp).toHaveBeenCalled();
+    expect(sendEach).toHaveBeenCalledTimes(1);
+    const messages = sendEach.mock.calls[0][0] as Array<{
+      token: string;
+      notification: { title: string; body: string };
+      data: Record<string, string>;
+    }>;
+    expect(messages.map((message) => message.token)).toStrictEqual([
+      'user-token-1',
+      'user-token-2',
+    ]);
+    for (const message of messages) {
+      expect(message.notification.title).toBe('Ticket Resolved');
+      expect(message.data.type).toBe('ticket-resolved');
+      expect(message.data.ticketId).toBeUndefined();
+      expect(message.data.title).toBe('AC leaking');
+      expect(message.data.location).toBe('Block B / Room 204');
+      expect(message.data.category).toBe('electrician');
+    }
+  });
+
+  it('only targets the reporter uid regardless of token deduplication', async () => {
+    mockGetTokensByUid.mockResolvedValue(['token-a']);
+    const sendEach = jest.fn().mockResolvedValue({
+      responses: [{ success: true, error: undefined }],
+    });
+    mockGetMessaging.mockReturnValue({ sendEach } as never);
+
+    await sendTicketResolvedNotification(TICKET);
+
+    expect(mockGetTokensByUid).toHaveBeenCalledTimes(1);
+    expect(mockGetTokensByUid).toHaveBeenCalledWith('user-1');
+    expect(
+      sendEach.mock.calls[0][0].map(
+        (message: { token: string }) => message.token,
+      ),
+    ).toStrictEqual(['token-a']);
+  });
+
+  it('is a no-op when the reporter has no registered tokens', async () => {
+    mockGetTokensByUid.mockResolvedValue([]);
+    const sendEach = jest.fn();
+    mockGetMessaging.mockReturnValue({ sendEach } as never);
+
+    await expect(
+      sendTicketResolvedNotification(TICKET),
+    ).resolves.toBeUndefined();
+    expect(sendEach).not.toHaveBeenCalled();
+  });
+
+  it('swallows send failures so they never affect resolution', async () => {
+    mockGetTokensByUid.mockResolvedValue(['token-a']);
+    mockGetMessaging.mockReturnValue({
+      sendEach: jest.fn().mockRejectedValue(new Error('messaging/unavailable')),
+    } as never);
+
+    await expect(
+      sendTicketResolvedNotification(TICKET),
+    ).resolves.toBeUndefined();
   });
 });

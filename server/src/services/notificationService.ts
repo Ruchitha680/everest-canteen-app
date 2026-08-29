@@ -10,7 +10,10 @@ import {
 import type { OrderDocument } from '../types/order';
 import type { TicketDocument } from '../types/ticket';
 import type { UserDocument } from '../types/user';
-import type { NotificationPayload } from '../types/notification';
+import type {
+  NotificationPayload,
+  TicketResolvedNotificationData,
+} from '../types/notification';
 
 const MAX_RETRIES = 3;
 const RETRY_DELAYS = [1000, 2000, 4000];
@@ -118,6 +121,22 @@ function buildTicketRaisedPayload(ticket: TicketDocument): NotificationPayload {
       raisedByName: ticket.raisedByName,
       createdAt: ticket.createdAt,
     },
+  };
+}
+
+function buildTicketResolvedPayload(
+  ticket: TicketDocument,
+): NotificationPayload {
+  const data: TicketResolvedNotificationData = {
+    type: 'ticket-resolved',
+    title: ticket.title,
+    location: ticket.location,
+    category: ticket.category,
+  };
+  return {
+    title: 'Ticket Resolved',
+    body: `Your ticket ${ticket.title} has been resolved.`,
+    data: { ...data },
   };
 }
 
@@ -439,5 +458,34 @@ export async function sendTicketRaisedNotification(
     }
   } catch (err) {
     console.error('[Notification] Error sending ticket notification:', err);
+  }
+}
+
+export async function sendTicketResolvedNotification(
+  ticket: TicketDocument,
+): Promise<void> {
+  try {
+    const userTokens = await getTokensByUid(ticket.uid);
+    console.log(
+      `[Notification] Ticket resolved: user ${ticket.uid}: ${userTokens.length} tokens`,
+    );
+    const payload = buildTicketResolvedPayload(ticket);
+    const messages = userTokens.map((token) => ({ token, payload }));
+
+    if (messages.length > 0) {
+      const result = await sendWithRetry(messages);
+      console.log(
+        `[Notification] Ticket resolved result: ${result.successCount} success, ${result.failureCount} failures`,
+      );
+    } else {
+      console.warn(
+        `[Notification] No reporter tokens to notify for ticket ${ticket.ticketId}`,
+      );
+    }
+  } catch (err) {
+    console.error(
+      '[Notification] Error sending ticket resolved notification:',
+      err,
+    );
   }
 }
