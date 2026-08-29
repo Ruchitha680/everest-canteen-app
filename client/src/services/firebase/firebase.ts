@@ -30,6 +30,10 @@ function ensureApp() {
   return cachedApp;
 }
 
+export function getFirebaseApp(): ReturnType<typeof initializeApp> {
+  return ensureApp();
+}
+
 export function getFirebaseAuth(): Auth {
   if (!cachedAuth) {
     const app = ensureApp();
