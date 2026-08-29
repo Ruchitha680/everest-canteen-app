@@ -4,7 +4,7 @@ import type { Theme } from '../../../../theme/theme';
 export const createStyles = ({ colors, fonts, palette, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
     overlay: {
-      ...StyleSheet.absoluteFillObject,
+      ...StyleSheet.absoluteFill,
       backgroundColor: 'rgba(0, 0, 0, 0.5)',
       alignItems: 'center',
       justifyContent: 'center',
@@ -14,7 +14,7 @@ export const createStyles = ({ colors, fonts, palette, radius, spacing, typograp
       width: '90%',
       maxWidth: 400,
       backgroundColor: palette.white,
-      borderRadius: radius.lg,
+      borderRadius: radius.card,
       padding: spacing.xl,
       alignItems: 'center',
     },
@@ -28,7 +28,7 @@ export const createStyles = ({ colors, fonts, palette, radius, spacing, typograp
     message: {
       fontFamily: fonts.regular,
       fontSize: typography.size.md,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: spacing.xl,
       lineHeight: 22,
@@ -74,13 +74,13 @@ export const createStyles = ({ colors, fonts, palette, radius, spacing, typograp
     loadingText: {
       fontFamily: fonts.regular,
       fontSize: typography.size.md,
-      color: colors.textMuted,
+      color: colors.textSecondary,
     },
     errorContainer: {
       marginTop: spacing.md,
       padding: spacing.sm,
       backgroundColor: colors.lightDelete,
-      borderRadius: radius.sm,
+      borderRadius: radius.field,
       width: '100%',
     },
     errorText: {

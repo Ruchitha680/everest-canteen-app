@@ -14,7 +14,7 @@ interface SessionConflictPromptProps {
 }
 
 export function SessionConflictPrompt({
-  conflictInfo,
+  conflictInfo: _conflictInfo,
   onContinueHere,
   onGoBack,
   isInvalidating,

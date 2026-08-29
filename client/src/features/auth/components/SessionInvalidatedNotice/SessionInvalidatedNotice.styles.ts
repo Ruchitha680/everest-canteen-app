@@ -11,7 +11,7 @@ export const createStyles = ({
 }: Theme) =>
   StyleSheet.create({
     overlay: {
-      ...StyleSheet.absoluteFillObject,
+      ...StyleSheet.absoluteFill,
       backgroundColor: 'rgba(0, 0, 0, 0.7)',
       alignItems: 'center',
       justifyContent: 'center',
@@ -21,7 +21,7 @@ export const createStyles = ({
       width: '85%',
       maxWidth: 360,
       backgroundColor: palette.white,
-      borderRadius: radius.lg,
+      borderRadius: radius.card,
       padding: spacing.xl,
       alignItems: 'center',
     },
@@ -39,7 +39,7 @@ export const createStyles = ({
     message: {
       fontFamily: fonts.regular,
       fontSize: typography.size.md,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: spacing.xl,
       lineHeight: 22,
