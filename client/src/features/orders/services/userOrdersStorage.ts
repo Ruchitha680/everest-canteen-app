@@ -17,9 +17,6 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
-  console.warn(
-    '[userOrdersStorage] live orders snapshot failed — falling back to API polling.',
-  );
 }
 
 function isOrderSummary(value: unknown): value is OrderSummary {
