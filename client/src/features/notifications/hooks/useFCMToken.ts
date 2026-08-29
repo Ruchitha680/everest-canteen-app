@@ -18,9 +18,10 @@ import type { NotificationTokenKind } from '../types';
  *   rotates the token whenever the service worker registration is replaced, so
  *   this hook also re-registers rotated tokens (onTokenRefresh /
  *   controllerchange) — otherwise pushes silently stop arriving.
- * - Android uses expo-notifications → Expo's push service (kind 'expo').
- *   Expo Go can no longer receive remote pushes (removed SDK 53), and there is
- *   no EAS project id configured, so on Android the runtime simply skips.
+ * - Android uses expo-notifications' getDevicePushTokenAsync() to obtain the
+ *   raw Firebase device token (kind 'fcm'), which the backend delivers to via
+ *   Firebase Cloud Messaging. Expo Go can no longer receive remote pushes
+ *   (removed SDK 53), so in Expo Go the runtime simply skips.
  */
 
 async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
@@ -247,19 +248,12 @@ function inExpoGo(): boolean {
   return Constants.executionEnvironment === 'storeClient';
 }
 
-function resolveProjectId(): string | undefined {
-  return (
-    Constants.easConfig?.projectId ??
-    Constants.expoConfig?.extra?.eas?.projectId
-  );
-}
-
 /**
- * Requests notification permission and returns an Expo push token
- * (`ExponentPushToken[...]`) for a development build, or null when the
- * runtime cannot register (Expo Go, permission denied, no EAS project).
+ * Requests notification permission and returns the Firebase device token
+ * (`kind 'fcm'`) on Android dev/standalone builds, or null when the runtime
+ * cannot register (Expo Go, permission denied, FCM unavailable).
  */
-async function getExpoPushToken(): Promise<string | null> {
+async function getAndroidFCMToken(): Promise<string | null> {
   if (!isAndroid() || inExpoGo()) {
     return null;
   }
@@ -280,12 +274,11 @@ async function getExpoPushToken(): Promise<string | null> {
       importance: Notifications.AndroidImportance.HIGH,
     });
 
-    const token = await Notifications.getExpoPushTokenAsync({
-      projectId: resolveProjectId(),
-    });
-    return token?.data ?? null;
+    const devicePushToken = await Notifications.getDevicePushTokenAsync();
+    const token = devicePushToken?.data;
+    return typeof token === 'string' && token.length > 0 ? token : null;
   } catch (err) {
-    console.error('[Notification] Expo push token error:', err);
+    console.error('[Notification] Android FCM token error:', err);
     return null;
   }
 }
@@ -331,12 +324,13 @@ export function useFCMToken(): void {
         })
         .catch(() => undefined);
     } else if (isAndroid()) {
-      // Expo push tokens come from expo-notifications in a dev build; Expo Go
+      // FCM device tokens come from expo-notifications' getDevicePushTokenAsync
+      // in a dev build (requires google-services.json at build time); Expo Go
       // reports no token (remote push removed there in SDK 53).
-      getExpoPushToken()
+      getAndroidFCMToken()
         .then((token) => {
           if (token && !cancelled) {
-            return onToken(token, 'expo');
+            return onToken(token, 'fcm');
           }
         })
         .catch(() => undefined);

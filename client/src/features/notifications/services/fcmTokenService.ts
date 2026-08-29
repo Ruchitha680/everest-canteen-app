@@ -8,7 +8,8 @@ import type {
  * Push-token client for the signed-in user's profile (also used by the order
  * notification flow). One endpoint stores both kinds of token:
  * - web = FCM browser token (this is how order notifications are delivered)
- * - expo = Expo push service token from the Android app
+ * - fcm = FCM device token from the Android app
+ * - expo = Expo push service token (legacy Android registrations)
  * `kind` is sent in the body so the unified server store
  * (`users/{uid}.notificationTokens`) can fan out to either backend.
  */
@@ -56,7 +57,7 @@ export function rememberPushToken(
  * Unregisters every token registered during this session on sign-out:
  * - 'web': calls firebase deleteToken() so the subscription stops at Firebase
  *   too, then removes the stored token from the profile in the database.
- * - 'expo': removes the stored token from the database.
+ * - 'fcm'/'expo': removes the stored token from the database.
  * Best-effort and never throws; sign-out proceeds regardless.
  */
 export async function unregisterPushTokens(

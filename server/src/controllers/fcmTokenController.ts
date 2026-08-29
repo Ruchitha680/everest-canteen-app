@@ -5,7 +5,11 @@ import type { AuthenticatedRequest } from '../types/http';
 import type { NotificationTokenKind } from '../types/notification';
 import { failure, ok } from '../utils/responses';
 
-const TOKEN_KINDS: ReadonlyArray<NotificationTokenKind> = ['web', 'expo'];
+const TOKEN_KINDS: ReadonlyArray<NotificationTokenKind> = [
+  'web',
+  'fcm',
+  'expo',
+];
 
 function isTokenKind(value: unknown): value is NotificationTokenKind {
   return (
@@ -25,9 +29,10 @@ function requireUid(req: Request, res: Response): string | null {
 
 /**
  * Opens a push destination against the signed-in user. The unified store uses
- * one `users/{uid}.notificationTokens` list for both web FCM browser tokens
- * and Android Expo-push tokens, so the order-notification flow, the chef
- * ticket-notification flow, and the client share the exact same endpoint.
+ * one `users/{uid}.notificationTokens` list for web FCM browser tokens,
+ * Android FCM device tokens, and legacy Expo-push tokens, so the
+ * order-notification flow, the chef ticket-notification flow, and the client
+ * share the exact same endpoint.
  */
 export async function registerFCMTokenHandler(
   req: Request,
