@@ -107,7 +107,6 @@ export async function getWebFCMToken(): Promise<string | null> {
     const app = getApps().length > 0 ? getApp() : undefined;
 
     if (!app) {
-      console.error('[FCM] No Firebase app found');
       return null;
     }
 
@@ -115,7 +114,6 @@ export async function getWebFCMToken(): Promise<string | null> {
     const vapidKey = process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY;
 
     if (!vapidKey) {
-      console.error('[FCM] EXPO_PUBLIC_FIREBASE_VAPID_KEY is missing');
       return null;
     }
 
@@ -129,18 +127,18 @@ export async function getWebFCMToken(): Promise<string | null> {
       serviceWorkerRegistration: swRegistration,
     });
 
-    console.log(
-      '[FCM] getToken result:',
-      token ? `${token.substring(0, 20)}...` : 'null',
-    );
-
     if (token) {
       writeCachedWebToken(token);
     }
 
     return token || null;
-  } catch (err) {
-    console.error('[FCM] Web token error:', err);
+  } catch {
+    // getToken() can abort when Chrome races concurrent registrations
+    // across rapid tab reloads with:
+    // "AbortError: Registration failed - push service error".
+    //
+    // Fall back to the last known-good token so this session can still
+    // be registered and continue receiving notifications.
     return readCachedWebToken();
   }
 }
@@ -302,7 +300,6 @@ export function useFCMToken(): void {
       return;
     }
 
-    console.log('[Notification] Session active, registering push token...');
     let cancelled = false;
 
     async function onToken(
@@ -320,7 +317,6 @@ export function useFCMToken(): void {
       await registerFCMToken(token, kind, idToken);
       tokenRef.current = token;
       rememberPushToken(token, kind);
-      console.log(`[Notification] Registered ${kind} token successfully`);
     }
 
     let cleanup: (() => void) | null = null;
@@ -333,9 +329,7 @@ export function useFCMToken(): void {
         .then((dispose) => {
           cleanup = dispose;
         })
-        .catch((err) => {
-          console.error('[Notification] Web token registration error:', err);
-        });
+        .catch(() => undefined);
     } else if (isAndroid()) {
       // Expo push tokens come from expo-notifications in a dev build; Expo Go
       // reports no token (remote push removed there in SDK 53).
@@ -345,12 +339,7 @@ export function useFCMToken(): void {
             return onToken(token, 'expo');
           }
         })
-        .catch((err) => {
-          console.error(
-            '[Notification] Android token registration error:',
-            err,
-          );
-        });
+        .catch(() => undefined);
     }
 
     return () => {

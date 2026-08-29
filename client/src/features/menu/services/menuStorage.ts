@@ -55,9 +55,6 @@ function warnRemoteUnavailableOnce(): void {
     return;
   }
   warnedRemoteUnavailable = true;
-  console.warn(
-    '[menuStorage] shared menu unreachable — staying on the locally cached list.',
-  );
 }
 
 let warnedSnapshotFailed = false;
@@ -67,9 +64,6 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
-  console.warn(
-    '[menuStorage] live menu snapshot failed — falling back to API polling.',
-  );
 }
 
 /**

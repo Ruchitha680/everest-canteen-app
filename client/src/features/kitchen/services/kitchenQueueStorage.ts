@@ -16,9 +16,6 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
-  console.warn(
-    '[kitchenQueueStorage] live queue snapshot failed — falling back to API polling.',
-  );
 }
 
 /**

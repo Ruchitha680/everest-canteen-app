@@ -13,7 +13,6 @@ import {
 } from '@expo-google-fonts/poppins';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { Stack, router } from 'expo-router';
-import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -39,12 +38,7 @@ function RootLayoutInner(): React.ReactElement {
     void configureNotificationHandler();
 
     const cleanup = addNotificationListeners(
-      (notification) => {
-        console.log(
-          '[Notification] Foreground notification received:',
-          notification,
-        );
-      },
+      () => undefined,
       (data) => {
         const ticketId =
           typeof data?.ticketId === 'string' ? data.ticketId : undefined;
@@ -89,13 +83,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
-      const sub = Linking.addEventListener('url', (e) => {
-        console.warn('[DEEPLINK-DEBUG] RN url event:', e?.url);
-      });
-      Linking.getInitialURL().then((u) =>
-        console.warn('[DEEPLINK-DEBUG] initialURL:', u),
-      );
-      return () => sub.remove();
+      return;
     }
 
     const style = document.createElement('style');

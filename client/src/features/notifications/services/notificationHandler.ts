@@ -94,65 +94,19 @@ function addWebNotificationListeners(
 ): () => void {
   let unsubscribe: (() => void) | null = null;
 
-  const onSwiMessage = (event: MessageEvent): void => {
-    const data = event.data;
-    if (!data || typeof data !== 'object') {
-      return;
-    }
-    const msg = data as { type?: string; payload?: unknown };
-    if (msg.type === 'PUSH_SEEN' || msg.type === 'PUSH_BACKGROUND') {
-      console.log(
-        `[PUSH-DEBUG] Page heard SW relay ${String(msg.type)}:`,
-        JSON.stringify(msg.payload ?? ''),
-      );
-    }
-  };
-  navigator.serviceWorker.addEventListener('message', onSwiMessage);
-
-  void navigator.serviceWorker
-    .getRegistration()
-    .then((registration) => {
-      console.log(
-        '[PUSH-DEBUG] SW registration:',
-        registration ? `scope=${registration.scope}` : 'NONE',
-        'controller=',
-        navigator.serviceWorker.controller ? 'yes' : 'no',
-      );
-      return registration?.pushManager.getSubscription() ?? null;
-    })
-    .then((subscription) => {
-      if (subscription) {
-        console.log('[PUSH-DEBUG] push subscription:', subscription.endpoint);
-      } else {
-        console.warn('[PUSH-DEBUG] NO push subscription registered');
-      }
-    })
-    .catch((err) => {
-      console.error('[PUSH-DEBUG] subscription check error:', err);
-    });
-
   import('firebase/messaging')
     .then(({ getMessaging, onMessage, isSupported }) => {
       isSupported().then((supported) => {
         if (!supported) {
-          console.warn(
-            '[Notification] Firebase Messaging not supported on this browser',
-          );
           return;
         }
         import('firebase/app').then(({ getApp, getApps }) => {
           const app = getApps().length > 0 ? getApp() : undefined;
           if (!app) {
-            console.warn('[Notification] Firebase app not found for onMessage');
             return;
           }
           const messaging = getMessaging(app);
-          console.log('[PUSH-DEBUG] onMessage listener registered');
           unsubscribe = onMessage(messaging, (payload) => {
-            console.log(
-              '[PUSH-DEBUG] PAGE onMessage received payload:',
-              JSON.stringify(payload),
-            );
             onReceived(payload);
 
             const title = payload.notification?.title ?? 'New Notification';
@@ -162,7 +116,6 @@ function addWebNotificationListeners(
               typeof Notification !== 'undefined'
                 ? Notification.permission
                 : 'unsupported';
-            console.log('[PUSH-DEBUG] Notification.permission =', permission);
 
             if (permission === 'granted') {
               const ticketId = payload.data?.ticketId;
@@ -172,11 +125,6 @@ function addWebNotificationListeners(
                 badge: '/app-icon-192.png',
                 tag: `everest-ticket-${ticketId ?? 'push'}`,
               });
-              console.log(
-                '[PUSH-DEBUG] Page displayed Notification:',
-                title,
-                body,
-              );
               notification.onclick = () => {
                 window.focus();
                 if (ticketId) {
@@ -186,23 +134,14 @@ function addWebNotificationListeners(
                   );
                 }
               };
-            } else {
-              console.warn(
-                '[PUSH-DEBUG] Cannot display page Notification (permission ' +
-                  permission +
-                  ')',
-              );
             }
           });
         });
       });
     })
-    .catch((err) => {
-      console.error('[Notification] Failed to set up web onMessage:', err);
-    });
+    .catch(() => undefined);
 
   return () => {
     unsubscribe?.();
-    navigator.serviceWorker.removeEventListener('message', onSwiMessage);
   };
 }

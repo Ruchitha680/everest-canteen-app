@@ -19,9 +19,6 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
-  console.warn(
-    '[canteenStatusStorage] live status snapshot failed — falling back to API polling.',
-  );
 }
 
 /**

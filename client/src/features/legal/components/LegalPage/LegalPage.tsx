@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useProfileBackSeed } from '../../hooks/useProfileBackSeed';
 import { createStyles } from './LegalPage.styles';
 
 interface LegalPageProps {
@@ -23,6 +24,8 @@ export function LegalPage({ title, children }: LegalPageProps) {
     [theme, insets.top],
   );
   const router = useRouter();
+
+  useProfileBackSeed();
 
   return (
     <ScrollView

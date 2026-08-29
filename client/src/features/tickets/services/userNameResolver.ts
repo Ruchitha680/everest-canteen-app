@@ -55,12 +55,6 @@ export async function resolveUserContact(
   }
 
   if (!remoteSyncEnabled()) {
-    if (__DEV__) {
-      console.warn(
-        `[userNameResolver] remote sync disabled; cannot resolve contact for uid=${uid}`,
-      );
-    }
-
     return {};
   }
 
@@ -70,12 +64,6 @@ export async function resolveUserContact(
       : await resolveViaApi(uid);
 
     cache.set(uid, entry);
-
-    if (!entry.name && !entry.phone && __DEV__) {
-      console.warn(
-        `[userNameResolver] No profile contact found for uid=${uid} — chef/customer will show "Unknown member"/"No phone on file"`,
-      );
-    }
 
     return entry;
   } catch {
