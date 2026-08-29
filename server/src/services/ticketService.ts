@@ -14,7 +14,10 @@ import {
   updateTicketFields,
   type AtomicTicketOutcome,
 } from '../models/ticketModel';
-import { sendTicketRaisedNotification } from './notificationService';
+import {
+  sendTicketRaisedNotification,
+  sendTicketResolvedNotification,
+} from './notificationService';
 import type {
   TicketCategoryId,
   TicketDocument,
@@ -262,6 +265,17 @@ export async function resolveTicketAsChef(
   ticketId: string,
 ): Promise<TicketResponse> {
   const outcome = await resolveOpenTicketAtomically(ticketId);
+  if (outcome.kind === 'applied' && outcome.document) {
+    const resolved = outcome.document;
+    try {
+      await sendTicketResolvedNotification(resolved);
+    } catch (error) {
+      console.error(
+        `[Ticket] Failed to notify reporter for ${resolved.ticketId}`,
+        error,
+      );
+    }
+  }
   return outcomeToTicket(ticketId, outcome);
 }
 

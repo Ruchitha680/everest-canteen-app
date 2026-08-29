@@ -28,6 +28,7 @@ jest.mock('../models/ticketModel', () => ({
 
 jest.mock('./notificationService', () => ({
   sendTicketRaisedNotification: jest.fn(),
+  sendTicketResolvedNotification: jest.fn(),
 }));
 
 import {
@@ -43,12 +44,16 @@ import {
   ticketIdExists,
   updateTicketFields,
 } from '../models/ticketModel';
-import { sendTicketRaisedNotification } from './notificationService';
+import {
+  sendTicketRaisedNotification,
+  sendTicketResolvedNotification,
+} from './notificationService';
 
 const mockExists = jest.mocked(ticketIdExists);
 const mockCreate = jest.mocked(createTicket);
 const mockClaim = jest.mocked(claimTicketNotification);
 const mockSendTicketNotification = jest.mocked(sendTicketRaisedNotification);
+const mockSendTicketResolved = jest.mocked(sendTicketResolvedNotification);
 const mockGetById = jest.mocked(getTicketById);
 const mockListByUid = jest.mocked(listTicketsByUid);
 const mockListAll = jest.mocked(listAllTickets);
@@ -306,6 +311,49 @@ describe('ticketService', () => {
       await expect(resolveTicketAsChef('TKT-123456')).rejects.toBeInstanceOf(
         TicketNotFoundError,
       );
+    });
+
+    it('notifies the reporter once when the transition is applied', async () => {
+      const resolved = ticket({ status: 'Resolved' });
+      mockResolveAtomic.mockResolvedValue({
+        kind: 'applied',
+        document: resolved,
+      });
+
+      await expect(resolveTicketAsChef('TKT-123456')).resolves.toStrictEqual({
+        ticket: resolved,
+      });
+
+      expect(mockSendTicketResolved).toHaveBeenCalledTimes(1);
+      expect(mockSendTicketResolved).toHaveBeenCalledWith(resolved);
+    });
+
+    it('does not notify on a missing or already-resolved ticket', async () => {
+      mockResolveAtomic.mockResolvedValue({ kind: 'missing' });
+      await resolveTicketAsChef('TKT-123456').catch(() => undefined);
+      expect(mockSendTicketResolved).not.toHaveBeenCalled();
+
+      mockResolveAtomic.mockResolvedValue({
+        kind: 'wrong-status',
+        status: 'Resolved',
+      });
+      await resolveTicketAsChef('TKT-123456').catch(() => undefined);
+      expect(mockSendTicketResolved).not.toHaveBeenCalled();
+    });
+
+    it('swallows a notification error while the ticket stays resolved', async () => {
+      const resolved = ticket({ status: 'Resolved' });
+      mockResolveAtomic.mockResolvedValue({
+        kind: 'applied',
+        document: resolved,
+      });
+      mockSendTicketResolved.mockRejectedValue(
+        new Error('messaging/unavailable'),
+      );
+
+      await expect(resolveTicketAsChef('TKT-123456')).resolves.toStrictEqual({
+        ticket: resolved,
+      });
     });
   });
 
