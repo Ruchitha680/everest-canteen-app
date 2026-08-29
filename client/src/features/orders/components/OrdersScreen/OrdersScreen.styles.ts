@@ -55,12 +55,16 @@ export const createStyles = (
       fontSize: typography.size.md,
       color: colors.muted,
     },
+    emptyCartIcon: {
+      opacity: 0.5,
+    },
 
     heading: {
       fontFamily: fonts.extrabold,
       fontSize: isCompact ? typography.size.lg : typography.size.xl,
       color: colors.heading,
       marginBottom: spacing.lg,
+      marginTop: spacing.lg,
     },
     sectionHeading: {
       marginTop: spacing.xxl + 11,
@@ -178,7 +182,7 @@ export const createStyles = (
     },
     price: {
       fontFamily: fonts.bold,
-      fontSize: s(typography.size.md),
+      fontSize: s(18),
       color: colors.price,
     },
 
@@ -197,12 +201,12 @@ export const createStyles = (
     },
     totalLabel: {
       fontFamily: typography.family.medium,
-      fontSize: typography.size.sm,
+      fontSize: typography.size.xs,
       color: colors.textSecondary,
     },
     totalValue: {
       fontFamily: fonts.bold,
-      fontSize: s(typography.size.sm),
+      fontSize: s(typography.size.lg),
       color: colors.orangeValue,
     },
 
@@ -214,7 +218,7 @@ export const createStyles = (
     },
     placeOrderButton: {
       alignSelf: 'stretch',
-      minHeight: s(52),
+      minHeight: s(48),
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: spacing.lg,
@@ -233,8 +237,19 @@ export const createStyles = (
     },
     placeOrderLabel: {
       fontFamily: fonts.semibold,
-      fontSize: 17,
+      fontSize: 16,
       color: colors.textPrimary,
+    },
+    placeOrderAmount: {
+      fontFamily: typography.family.medium,
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    placeOrderContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
     },
     pausedMessage: {
       paddingHorizontal: spacing.lg,
@@ -275,15 +290,15 @@ export function createSegmentOverrides({
 }: Pick<Theme, 'colors' | 'shadow' | 'fonts'>): SegmentStyleOverrides {
   return {
     track: {
-      height: 68,
-      borderRadius: 23,
-      borderWidth: 2,
+      height: 48,
+      borderRadius: 16,
+      borderWidth: 1,
       borderColor: colors.borderSoft,
       backgroundColor: colors.trackBg,
-      padding: 5,
+      padding: 4,
     },
     segment: {
-      borderRadius: 18,
+      borderRadius: 14,
     },
     segmentActive: {
       backgroundColor: colors.card,
@@ -295,7 +310,7 @@ export function createSegmentOverrides({
     },
     label: {
       fontFamily: fonts.semibold,
-      fontSize: 19,
+      fontSize: 15,
       color: colors.inactiveTab,
     },
     labelActive: {

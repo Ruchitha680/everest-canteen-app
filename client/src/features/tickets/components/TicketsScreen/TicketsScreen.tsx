@@ -219,6 +219,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
         stickyHeaderIndices={[0]}
       >
         {/* The filter bar must be a direct element child (never wrapped in

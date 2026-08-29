@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 import { dimensions } from '../../../../theme/dimensions';
 
-export function createStyles(theme: Theme) {
+export function createStyles(theme: Theme, topInset: number = 0) {
   const { colors, fonts, spacing, typography } = theme;
 
   return StyleSheet.create({
@@ -14,15 +14,25 @@ export function createStyles(theme: Theme) {
     container: {
       flexGrow: 1,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.s,
+    headerBar: {
       backgroundColor: colors.card,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
-      paddingVertical: spacing.m,
+      paddingTop: spacing.m + topInset,
+      paddingBottom: spacing.m,
+    },
+    headerInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
+      alignSelf: 'center',
       paddingHorizontal: spacing.l,
+    },
+    headerGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.s,
     },
     backCircle: {
       width: 36,
@@ -38,6 +48,7 @@ export function createStyles(theme: Theme) {
       fontFamily: fonts.bold,
       fontSize: typography.size.lg,
       color: colors.heading,
+      flexShrink: 1,
     },
     content: {
       flexGrow: 1,

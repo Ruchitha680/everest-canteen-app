@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -18,21 +19,37 @@ export function CategoryFilterBar({
 }: CategoryFilterBarProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
+  const scrollRef = useRef<ScrollView>(null);
+  const pillOffsets = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    const x = pillOffsets.current[selectedId];
+    if (x != null) {
+      scrollRef.current?.scrollTo({ x: Math.max(0, x - 16), animated: true });
+    }
+  }, [selectedId]);
 
   return (
     <View testID="category-filter-bar">
       <ScrollView
+        ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
       >
         {categories.map((category) => (
-          <CategoryPill
+          <View
             key={category.id}
-            category={category}
-            active={category.id === selectedId}
-            onPress={onSelect}
-          />
+            onLayout={({ nativeEvent }) => {
+              pillOffsets.current[category.id] = nativeEvent.layout.x;
+            }}
+          >
+            <CategoryPill
+              category={category}
+              active={category.id === selectedId}
+              onPress={onSelect}
+            />
+          </View>
         ))}
       </ScrollView>
     </View>

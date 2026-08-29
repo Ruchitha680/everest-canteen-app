@@ -1,3 +1,14 @@
+/* Hide scrollbars across the web app while keeping native Android scroll
+   indicators consistent via showsVerticalScrollIndicator={false}. */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
+
 input:focus,
 input:focus-visible,
 input:focus-within {

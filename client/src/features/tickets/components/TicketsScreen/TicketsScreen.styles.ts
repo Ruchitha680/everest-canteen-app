@@ -28,22 +28,22 @@ export const createStyles = (
     },
     filterBarSticky: {
       backgroundColor: colors.surface,
-      gap: spacing.lg,
+      gap: spacing.md,
       paddingBottom: spacing.xs,
     },
     sectionHeading: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      marginTop: spacing.xs,
+      marginTop: 0,
     },
     sectionEmoji: {
-      fontSize: typography.size.lg,
+      fontSize: typography.size.md,
     },
     sectionTitle: {
       fontFamily: fonts.extrabold,
-      fontSize: compact ? typography.size.lg : typography.size.xl,
-      lineHeight: compact ? typography.size.lg + 6 : typography.size.xl + 6,
+      fontSize: compact ? typography.size.md : typography.size.lg,
+      lineHeight: compact ? typography.size.md + 6 : typography.size.lg + 6,
       color: colors.heading,
     },
     cardList: {

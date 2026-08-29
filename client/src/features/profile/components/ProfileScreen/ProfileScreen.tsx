@@ -301,6 +301,8 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
+      stickyHeaderIndices={[0]}
       testID="profile-screen"
     >
       <View style={styles.headerBar} testID="profile-header">

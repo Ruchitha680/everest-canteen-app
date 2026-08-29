@@ -231,7 +231,11 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
           testIDPrefix="kitchen-tab"
         />
         {queueTab === 'delivered' ? (
-          <ScrollView style={styles.list} testID="kitchen-delivered-list">
+          <ScrollView
+            style={styles.list}
+            testID="kitchen-delivered-list"
+            showsVerticalScrollIndicator={false}
+          >
             <Text style={styles.heading} testID="kitchen-delivered-heading">
               {strings.orders.delivered}
             </Text>
@@ -260,7 +264,11 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
             )}
           </ScrollView>
         ) : (
-          <ScrollView style={styles.list} testID="kitchen-queue-list">
+          <ScrollView
+            style={styles.list}
+            testID="kitchen-queue-list"
+            showsVerticalScrollIndicator={false}
+          >
             <Text style={styles.heading}>{strings.kitchen.title}</Text>
             {notice !== null ? (
               <Text style={styles.notice} testID="kitchen-notice">

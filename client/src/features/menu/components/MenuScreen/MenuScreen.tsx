@@ -142,6 +142,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
           showPaused ? styles.pausedContent : styles.content
         }
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
         stickyHeaderIndices={showPaused ? undefined : [0]}
       >
         {/* The filter bar must be a direct element child (never wrapped in
