@@ -535,6 +535,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       name="shopping-cart"
                       size={48}
                       color={theme.colors.muted}
+                      style={styles.emptyCartIcon}
                       testID="orders-empty-icon"
                     />
 

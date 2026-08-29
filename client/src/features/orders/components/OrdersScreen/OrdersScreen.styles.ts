@@ -55,12 +55,16 @@ export const createStyles = (
       fontSize: typography.size.md,
       color: colors.muted,
     },
+    emptyCartIcon: {
+      opacity: 0.5,
+    },
 
     heading: {
       fontFamily: fonts.extrabold,
       fontSize: isCompact ? typography.size.lg : typography.size.xl,
       color: colors.heading,
       marginBottom: spacing.lg,
+      marginTop: spacing.lg,
     },
     sectionHeading: {
       marginTop: spacing.xxl + 11,
