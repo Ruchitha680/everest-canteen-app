@@ -13,6 +13,7 @@ interface ConfirmDialogProps {
   cancelLabel: string;
   loading: boolean;
   error: string | null;
+  errorTitle?: string;
   icon?: string;
   onConfirm: () => void;
   onCancel: () => void;
@@ -27,6 +28,7 @@ export function ConfirmDialog({
   cancelLabel,
   loading,
   error,
+  errorTitle,
   icon = 'alert-circle',
   onConfirm,
   onCancel,
@@ -49,7 +51,9 @@ export function ConfirmDialog({
             />
           )}
         </View>
-        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.title}>
+          {error ? (errorTitle ?? title) : title}
+        </Text>
         <Text style={styles.message}>{error ?? message}</Text>
         <View style={styles.actions}>
           {error ? (
@@ -58,6 +62,7 @@ export function ConfirmDialog({
               accessibilityRole="button"
               style={[styles.button, styles.confirmButton]}
               onPress={onOk}
+              hitSlop={8}
             >
               <Text style={styles.confirmLabel}>OK</Text>
             </Pressable>
@@ -69,6 +74,7 @@ export function ConfirmDialog({
                 style={[styles.button, styles.cancelButton]}
                 onPress={onCancel}
                 disabled={loading}
+                hitSlop={8}
               >
                 <Text style={styles.cancelLabel}>{cancelLabel}</Text>
               </Pressable>
@@ -78,6 +84,7 @@ export function ConfirmDialog({
                 style={[styles.button, styles.confirmButton]}
                 onPress={onConfirm}
                 disabled={loading}
+                hitSlop={8}
               >
                 {loading ? (
                   <ActivityIndicator color={theme.colors.textPrimary} />
