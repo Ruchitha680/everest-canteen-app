@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SquarePen } from 'lucide-react-native';
@@ -29,7 +30,7 @@ interface TicketCardProps {
   sessionUid?: string;
 }
 
-export function TicketCard({
+export const TicketCard = memo(function TicketCard({
   ticket,
   role,
   onResolve,
@@ -177,4 +178,4 @@ export function TicketCard({
       </View>
     </View>
   );
-}
+});

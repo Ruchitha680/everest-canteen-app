@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -69,6 +69,17 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const resolveInFlightRef = useRef(false);
   const [resolving, setResolving] = useState(false);
 
+  const isFocused = useIsFocused();
+
+  useEffect(() => {
+    if (!isFocused) {
+      setIsFormModalVisible(false);
+      setEditingTicket(null);
+      setDetailsTicketId(null);
+      setResolvingTicketId(null);
+    }
+  }, [isFocused]);
+
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) {
@@ -125,13 +136,17 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     if (Platform.OS !== 'web') {
       return undefined;
     }
+
     const onMessage = (event: MessageEvent): void => {
       const { type, ticketId: eventTicketId } = event.data ?? {};
+
       if (type === 'OPEN_TICKET' && typeof eventTicketId === 'string') {
         setDetailsTicketId(eventTicketId);
       }
     };
+
     window.addEventListener('message', onMessage);
+
     return () => {
       window.removeEventListener('message', onMessage);
     };
@@ -161,11 +176,11 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     setIsFormModalVisible(true);
   }
 
-  function openEditForm(ticketId: string): void {
+  const openEditForm = useCallback((ticketId: string) => {
     setActionError(null);
     setEditingTicket(ticketId);
     setIsFormModalVisible(true);
-  }
+  }, []);
 
   async function submitForm(draft: {
     title: string;
@@ -232,6 +247,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
             onChangeText={setQuery}
             placeholder={strings.tickets.searchPlaceholder}
           />
+
           <TicketCategoryTabs
             categories={TICKET_CATEGORIES}
             selectedId={selectedCategoryId}

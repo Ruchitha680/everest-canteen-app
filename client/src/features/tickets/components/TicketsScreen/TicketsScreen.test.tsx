@@ -35,6 +35,7 @@ jest.mock('expo-status-bar', () => ({
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  useIsFocused: () => true,
   useLocalSearchParams: jest.fn(),
   router: {
     push: jest.fn(),
