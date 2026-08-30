@@ -12,21 +12,15 @@ export type RequestResetResult =
       reason: ForgotPasswordFailureKind;
     };
 
-function isWebPlatform(): boolean {
-  return typeof window !== 'undefined';
-}
-
-function defaultContinueUrl(): string {
-  if (isWebPlatform()) {
-    return `${window.location.origin}/screen/reset-password`;
-  }
-  return 'http://localhost:8081/screen/reset-password';
-}
-
 function actionCodeSettings() {
   const base = (
-    process.env.EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL ?? defaultContinueUrl()
+    process.env.EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL ?? ''
   ).trim();
+  if (!base) {
+    throw new Error(
+      'EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL is not set; a deployed origin is required for password reset.',
+    );
+  }
   // Let Firebase's hosted page collect the new password (single prompt),
   // then redirect back to the continue URL, which bounces to sign-in.
   return {

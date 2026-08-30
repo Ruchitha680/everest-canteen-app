@@ -17,15 +17,23 @@ import { requestPasswordReset } from './passwordResetService';
 const mockSendPasswordResetEmail = jest.mocked(sendPasswordResetEmail);
 const mockFetchResetEligibility = jest.mocked(fetchResetEligibility);
 
+const CONTINUE_URL =
+  'https://everest-canteen-71e5a.web.app/screen/reset-password';
+
 describe('requestPasswordReset', () => {
-  // EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL is inlined by the Expo babel
-  // pipeline, so the override path cannot be exercised at test runtime; the
-  // web-origin fallback below mirrors authService's behaviour.
+  const originalContinueUrl =
+    process.env.EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL;
+
   beforeEach(() => {
     mockSendPasswordResetEmail.mockReset();
     mockFetchResetEligibility.mockReset();
     mockFetchResetEligibility.mockResolvedValue('registered');
     mockSendPasswordResetEmail.mockResolvedValue(undefined as never);
+    process.env.EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL = CONTINUE_URL;
+  });
+
+  afterEach(() => {
+    process.env.EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL = originalContinueUrl;
   });
 
   it('sends a reset email with a hosted-page continue URL for registered accounts', async () => {
@@ -39,10 +47,20 @@ describe('requestPasswordReset', () => {
     expect(authInstance).toStrictEqual({ mockAuthInstance: true });
     expect(email).toBe('alice@everest.engineering');
     expect(settings).toStrictEqual({
-      url: `${window.location.origin}/screen/reset-password`,
+      url: CONTINUE_URL,
       // Firebase's hosted page handles the reset (single password prompt).
       handleCodeInApp: false,
     });
+  });
+
+  it('fails transiently without sending when the continue URL is not configured', async () => {
+    process.env.EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL = '';
+
+    await expect(
+      requestPasswordReset('alice@everest.engineering'),
+    ).resolves.toStrictEqual({ ok: false, reason: 'transient' });
+
+    expect(mockSendPasswordResetEmail).not.toHaveBeenCalled();
   });
 
   it.each([['pending'], ['registered']] as const)(
