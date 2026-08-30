@@ -233,10 +233,29 @@ async function registerWebToken(
 }
 
 /**
- * Handles the Android registration flow with the native FCM SDK: requests the
- * POST_NOTIFICATIONS permission, obtains a Firebase token, registers it under
- * kind 'web' (shared with browsers), and re-registers rotated tokens. Returns
- * a cleanup handler that removes the token-refresh listener.
+ * Requests the notification permission on Android (POST_NOTIFICATIONS on
+ * Android 13+). The OS only shows the dialog while the verdict is
+ * NOT_DETERMINED, so calling this from the root layout at app startup shows
+ * the prompt on the first open and is a no-op on every later launch between
+ * opens. FCM tokens themselves can still be obtained without the permission,
+ * so a denial must never block registration or spam the console. Never throws.
+ */
+export async function requestDeviceNotificationPermission(): Promise<void> {
+  if (Platform.OS !== 'android' || !hasNativeFirebaseMessaging()) {
+    return;
+  }
+  const { getMessaging } = await import('@react-native-firebase/messaging');
+  await getMessaging()
+    .requestPermission()
+    .catch(() => undefined);
+}
+
+/**
+ * Handles the Android registration flow with the native FCM SDK: obtains a
+ * Firebase token, registers it under kind 'web' (shared with browsers), and
+ * re-registers rotated tokens. Returns a cleanup handler that removes the
+ * token-refresh listener. The POST_NOTIFICATIONS prompt is owned by
+ * requestDeviceNotificationPermission() at app startup, not this hook.
  */
 async function registerAndroidToken(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
@@ -247,12 +266,6 @@ async function registerAndroidToken(
   }
   const { getMessaging } = await import('@react-native-firebase/messaging');
   const messaging = getMessaging();
-
-  // Prompt for POST_NOTIFICATIONS (Android 13+) if the OS asks for it. The
-  // FCM token itself is still obtainable without the permission — display is
-  // simply suppressed until the user grants it — so a denial must never block
-  // registration or spam the console.
-  await messaging.requestPermission().catch(() => undefined);
 
   const acquire = async (): Promise<void> => {
     try {
