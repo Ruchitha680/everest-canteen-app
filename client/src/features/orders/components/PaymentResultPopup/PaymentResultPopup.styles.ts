@@ -36,7 +36,7 @@ export function createStyles(
       zIndex: 9999,
     },
     square: {
-      width: responsive.isCompact ? '72%' : 264,
+      width: responsive.isCompact ? '58%' : 264,
       maxWidth: 264,
       aspectRatio: 1,
       backgroundColor: theme.colors.card,
@@ -49,9 +49,13 @@ export function createStyles(
       shadowRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: theme.spacing.sm,
-      paddingVertical: theme.spacing.lg,
-      paddingHorizontal: theme.spacing.lg,
+      gap: responsive.isCompact ? responsive.scale(6) : theme.spacing.sm,
+      paddingVertical: responsive.isCompact
+        ? responsive.scale(12)
+        : theme.spacing.lg,
+      paddingHorizontal: responsive.isCompact
+        ? responsive.scale(12)
+        : theme.spacing.lg,
       opacity: 0,
       transform: [{ scale: 0.92 }],
     },
