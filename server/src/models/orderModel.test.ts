@@ -262,7 +262,7 @@ describe('orderModel', () => {
       expect(harness.state()?.status).toBe('Done');
     });
 
-    it('writes completedAt and expireAt (+48h) when marking Done (013 TTL)', async () => {
+    it('writes completedAt and expireAt (+72h) when marking Done (013 TTL)', async () => {
       const harness = setupTransaction(ORDER);
       const before = Date.now();
 
@@ -324,11 +324,11 @@ describe('orderModel', () => {
   });
 
   describe('orderExpireAt (013 TTL helper)', () => {
-    it('stamps a Timestamp 48h after the completion instant', () => {
+    it('stamps a Timestamp 72h after the completion instant', () => {
       const completedAt = new Date('2026-08-25T10:00:00.000Z');
       const ttl = orderExpireAt(completedAt);
       expect(ttl.seconds).toBe(
-        Math.floor(Date.UTC(2026, 7, 27, 10, 0, 0) / 1000),
+        Math.floor(Date.UTC(2026, 7, 28, 10, 0, 0) / 1000),
       );
     });
   });

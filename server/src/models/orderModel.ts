@@ -3,8 +3,8 @@ import { Timestamp } from 'firebase-admin/firestore';
 
 import type { OrderDocument } from '../types/order';
 
-/** Completed orders self-delete via Firestore TTL 48 hours after 'Done'. */
-export const ORDER_TTL_HOURS = 48;
+/** Completed orders self-delete via Firestore TTL 72 hours after 'Done'. */
+export const ORDER_TTL_HOURS = 72;
 
 export function orderExpireAt(completedAt: Date): Timestamp {
   return Timestamp.fromDate(

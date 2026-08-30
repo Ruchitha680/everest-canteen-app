@@ -2,7 +2,7 @@
 /**
  * One-time infrastructure bootstrap for spec 013: activates Firestore's
  * native TTL on the `orders` collection group (`expireAt` field) and backfills
- * legacy `Done` orders that predate the feature with `expireAt = now + 48h`
+ * legacy `Done` orders that predate the feature with `expireAt = now + 72h`
  * (TTL only deletes documents that carry the field, so without the backfill
  * those historical orders would never be removed).
  *
@@ -17,7 +17,7 @@
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 
-const TTL_HOURS = 48;
+const TTL_HOURS = 72;
 const BATCH_SIZE = 500;
 const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID ?? 'canteen';
 
