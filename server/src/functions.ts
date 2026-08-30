@@ -4,7 +4,6 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import type { Express } from 'express';
 import { createApp } from './app';
-import { cleanupDoneOrders } from './services/cleanupService';
 import { claimTicketNotification } from './models/ticketModel';
 import { sendTicketRaisedNotification } from './services/notificationService';
 import { purgeResolvedTickets } from './services/ticketService';
@@ -28,25 +27,6 @@ export const api = onRequest(
   (req, res) => {
     cachedApp ??= createApp();
     cachedApp(req, res);
-  },
-);
-
-/**
- * Scheduled function that runs daily at 10:00 PM IST (16:30 UTC) to delete
- * all orders with status 'Done' from Firestore. Ongoing (Confirmed) orders
- * are never touched.
- */
-export const scheduledCleanup = onSchedule(
-  { schedule: '30 16 * * *', timeZone: 'Asia/Kolkata' },
-  async () => {
-    try {
-      const result = await cleanupDoneOrders();
-      console.log(
-        `Cleanup complete: ${result.deleted} orders deleted at ${new Date().toISOString()}`,
-      );
-    } catch (error) {
-      console.error('Cleanup failed:', error);
-    }
   },
 );
 

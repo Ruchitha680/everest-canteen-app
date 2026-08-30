@@ -42,9 +42,6 @@ jest.mock('firebase-functions/v2/firestore', () => {
 jest.mock('firebase-functions/params', () => ({
   defineSecret: jest.fn(() => 'secret-stub'),
 }));
-jest.mock('./services/cleanupService', () => ({
-  cleanupDoneOrders: jest.fn().mockResolvedValue({ deleted: 0 }),
-}));
 jest.mock('./services/ticketService', () => ({
   purgeResolvedTickets: jest.fn().mockResolvedValue(0),
 }));
@@ -55,18 +52,14 @@ jest.mock('./services/notificationService', () => ({
   sendTicketRaisedNotification: jest.fn(),
 }));
 
-import { cleanupDoneOrders } from './services/cleanupService';
 import { claimTicketNotification } from './models/ticketModel';
-import { scheduledCleanup, onTicketCreated } from './functions';
+import { onTicketCreated } from './functions';
 import { sendTicketRaisedNotification } from './services/notificationService';
 import type { TicketDocument } from './types/ticket';
 
 // Access the captured config/handler from the mock factory
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const schedulerMock = require('firebase-functions/v2/scheduler');
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const firestoreMock = require('firebase-functions/v2/firestore');
-const mockCleanup = jest.mocked(cleanupDoneOrders);
 const mockClaim = jest.mocked(claimTicketNotification);
 const mockSendTicketNotification = jest.mocked(sendTicketRaisedNotification);
 
@@ -86,52 +79,8 @@ const TICKET: TicketDocument = {
 
 describe('functions exports', () => {
   beforeEach(() => {
-    mockCleanup.mockClear();
     mockClaim.mockReset();
     mockSendTicketNotification.mockReset();
-  });
-
-  it('exports scheduledCleanup configured with 10:00 PM IST cron', () => {
-    expect(scheduledCleanup).toBeDefined();
-
-    const configs = schedulerMock.getCapturedConfigs() as Array<
-      Record<string, unknown>
-    >;
-    expect(configs[0]).toMatchObject({
-      schedule: '30 16 * * *',
-      timeZone: 'Asia/Kolkata',
-    });
-  });
-
-  it('scheduledCleanup calls cleanupDoneOrders and logs the result', async () => {
-    mockCleanup.mockResolvedValueOnce({ deleted: 5 });
-    const consoleSpy = jest.spyOn(console, 'log').mockImplementation();
-
-    const handlers = schedulerMock.getCapturedHandlers() as Array<
-      () => Promise<void>
-    >;
-    await handlers[0]!();
-
-    expect(mockCleanup).toHaveBeenCalledTimes(1);
-    expect(consoleSpy).toHaveBeenCalledWith(
-      expect.stringContaining('5 orders deleted'),
-    );
-    consoleSpy.mockRestore();
-  });
-
-  it('scheduledCleanup handles cleanup errors gracefully', async () => {
-    mockCleanup.mockRejectedValueOnce(new Error('Firestore unavailable'));
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
-
-    const handlers = schedulerMock.getCapturedHandlers() as Array<
-      () => Promise<void>
-    >;
-    await expect(handlers[0]!()).resolves.not.toThrow();
-    expect(consoleSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Cleanup failed'),
-      expect.any(Error),
-    );
-    consoleSpy.mockRestore();
   });
 
   describe('onTicketCreated', () => {
