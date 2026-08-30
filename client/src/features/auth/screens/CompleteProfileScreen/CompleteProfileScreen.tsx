@@ -225,15 +225,6 @@ export function CompleteProfileScreen({
           />
         </View>
       </ScrollView>
-
-      <Pressable
-        style={styles.helpButton}
-        onPress={() => {}}
-        accessibilityRole="button"
-        accessibilityLabel={strings.auth.registration.helpLabel}
-      >
-        <Text style={styles.helpIcon}>?</Text>
-      </Pressable>
     </View>
   );
 }
