@@ -1,6 +1,7 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   type Auth,
+  browserSessionPersistence,
   getAuth,
   initializeAuth,
   type Persistence,
@@ -47,7 +48,18 @@ export function getFirebaseAuth(): Auth {
   if (!cachedAuth) {
     const app = ensureApp();
     if (Platform.OS === 'web') {
-      cachedAuth = getAuth(app);
+      // Each browser tab owns an isolated Firebase auth session (per-tab
+      // sessionStorage) so a freshly opened tab can never silently restore a
+      // session that a different tab or device owns anymore. The session
+      // survives the active tab's refresh, matching single-session semantics.
+      try {
+        cachedAuth = initializeAuth(app, {
+          persistence: browserSessionPersistence,
+        });
+      } catch {
+        // Already initialized earlier in this session (e.g. fast refresh).
+        cachedAuth = getAuth(app);
+      }
     } else {
       // Native has no default persistence: without AsyncStorage the session
       // lives in memory only and dies on every reload. The helper ships in
