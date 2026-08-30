@@ -173,12 +173,16 @@ describe('ticketService', () => {
         { title: 'x'.repeat(31), location: 'l', category: 'other' },
       ],
       [
+        'oversized location',
+        { title: 't', location: 'x'.repeat(31), category: 'other' },
+      ],
+      [
         'oversized description',
         {
           title: 't',
           location: 'l',
           category: 'other',
-          description: 'x'.repeat(501),
+          description: 'x'.repeat(51),
         },
       ],
     ])('rejects %s without writing', async (_name, body) => {
