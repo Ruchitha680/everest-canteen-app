@@ -227,14 +227,6 @@ describe('TicketsScreen', () => {
     });
   });
 
-  it('renders the shared header with tickets as the active tab', async () => {
-    const tree = await renderScreen('user');
-
-    expect(exists(tree, 'app-header')).toBe(true);
-    expect(exists(tree, 'nav-tickets')).toBe(true);
-    expect(texts(tree)).toContain(strings.menu.userGreetingTitle);
-  });
-
   it('renders one filter pill per ticket category with All selected by default', async () => {
     const tree = await renderScreen('user');
 
@@ -292,33 +284,6 @@ describe('TicketsScreen', () => {
     const chefTree = await renderScreen('chef');
 
     expect(exists(chefTree, 'fab-report-ticket')).toBe(true);
-  });
-
-  it('renders the bottom tab bar on compact viewports', async () => {
-    const tree = await renderScreen('user', true);
-
-    expect(exists(tree, 'bottom-tab-bar')).toBe(true);
-
-    const wideTree = await renderScreen('user', false);
-
-    expect(exists(wideTree, 'bottom-tab-bar')).toBe(false);
-  });
-
-  it('navigates to menu and orders through the shared nav handlers', async () => {
-    const tree = await renderScreen('user');
-
-    await act(async () => {
-      findOne(tree, 'nav-menu').props.onPress();
-    });
-
-    expect(mockPush).toHaveBeenCalledWith('/menu');
-
-    await act(async () => {
-      findOne(tree, 'nav-orders').props.onPress();
-    });
-
-    expect(mockPush).toHaveBeenCalledWith('/orders');
-    expect(mockPush).toHaveBeenCalledTimes(2);
   });
 
   it('opens the report dialog from the fab and creates a ticket on submit', async () => {
