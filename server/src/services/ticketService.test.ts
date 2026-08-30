@@ -169,6 +169,10 @@ describe('ticketService', () => {
       ['missing location', { title: 't', category: 'other' }],
       ['unknown category', { title: 't', location: 'l', category: 'plumbing' }],
       [
+        'oversized title',
+        { title: 'x'.repeat(31), location: 'l', category: 'other' },
+      ],
+      [
         'oversized description',
         {
           title: 't',
