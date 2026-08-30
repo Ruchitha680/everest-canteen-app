@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { useIsFocused, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -69,16 +69,24 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const resolveInFlightRef = useRef(false);
   const [resolving, setResolving] = useState(false);
 
-  const isFocused = useIsFocused();
+  // Tabs keep inactive screens attached (detachInactiveScreens: false) so
+  // switching never re-layouts the ticket list. Dismiss modal overlays when
+  // the screen loses focus so a form, details or confirmation dialog can't
+  // linger over another tab. A blur listener (not useIsFocused) is used so
+  // tab switches don't force a re-render of the whole list: with no overlay
+  // open the dismiss setters are no-ops and React bails out.
+  const navigation = useNavigation();
 
-  useEffect(() => {
-    if (!isFocused) {
-      setIsFormModalVisible(false);
-      setEditingTicket(null);
-      setDetailsTicketId(null);
-      setResolvingTicketId(null);
-    }
-  }, [isFocused]);
+  useEffect(
+    () =>
+      navigation.addListener('blur', () => {
+        setIsFormModalVisible(false);
+        setEditingTicket(null);
+        setDetailsTicketId(null);
+        setResolvingTicketId(null);
+      }),
+    [navigation],
+  );
 
   useEffect(() => {
     return () => {

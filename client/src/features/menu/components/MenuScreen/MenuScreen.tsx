@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useIsFocused } from 'expo-router';
+import { useNavigation } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -50,15 +50,19 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   // Tabs keep inactive screens attached (detachInactiveScreens: false) so
   // switching never re-layouts the item list. Dismiss modal overlays when the
   // screen loses focus so a form or confirmation dialog can't linger over
-  // another tab.
-  const isFocused = useIsFocused();
+  // another tab. A blur listener (not useIsFocused) is used so tab switches
+  // don't force a re-render of the whole list: with the overlays already
+  // closed the dismiss setters are no-ops and React bails out.
+  const navigation = useNavigation();
 
-  useEffect(() => {
-    if (!isFocused) {
-      setFormItem(null);
-      setPendingDeleteId(null);
-    }
-  }, [isFocused]);
+  useEffect(
+    () =>
+      navigation.addListener('blur', () => {
+        setFormItem(null);
+        setPendingDeleteId(null);
+      }),
+    [navigation],
+  );
 
   // Latest-snapshot refs keep the list card handlers referentially stable so
   // memoized cards skip re-renders until their own data actually changes.
