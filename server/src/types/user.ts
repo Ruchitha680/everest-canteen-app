@@ -1,32 +1,23 @@
 import type { NotificationTokenRecord } from './notification';
 
-export interface RegisterUserRequest {
-  username: string;
-  email: string;
-  phoneNumber: string;
-  password: string;
-}
-
-export interface UserRecord {
-  id: string;
-  username: string;
-  email: string;
-  phoneNumber: string;
-  role: 'user';
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface UserCredential {
-  salt: string;
-  hash: string;
-}
-
-export interface StoredUser extends UserRecord {
-  credential: UserCredential;
-}
-
-export interface UserDocument extends UserRecord {
+/**
+ * A member account document in the `users` collection. The identity fields
+ * are optional because documents are written progressively across flows
+ * (profile save, role promotion, unified push registration) and legacy
+ * documents may predate the unified store.
+ */
+export interface UserDocument {
+  /** Firebase Auth uid (Firestore document id). */
+  id?: string;
+  /** Legacy display handle; the profile flow writes `fullName` instead. */
+  username?: string;
+  email?: string;
+  phoneNumber?: string;
+  /** Display name set by the profile flow. */
+  fullName?: string;
+  role?: 'user' | 'chef';
+  createdAt?: string;
+  updatedAt?: string;
   /**
    * Unified push destinations (spec 012 — real OS push). Web browser FCM
    * tokens and Expo-push-service tokens share this single array, distinguished
