@@ -53,7 +53,12 @@ export function TicketCard({
       testID={`ticket-status-${ticket.id}`}
       style={[styles.badge, isOpen ? styles.badgeOpen : styles.badgeResolved]}
     >
-      <Text style={[isOpen ? styles.badgeOpenText : styles.badgeResolvedText]}>
+      <Text
+        style={[isOpen ? styles.badgeOpenText : styles.badgeResolvedText]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+      >
         {isOpen ? strings.tickets.statusOpen : strings.tickets.statusResolved}
       </Text>
     </View>
@@ -137,12 +142,12 @@ export function TicketCard({
                 style={styles.actionPill}
                 onPress={() => onShowDetails(ticket.id)}
               >
-                <Feather
-                  name="eye"
-                  size={15}
-                  color={theme.colors.textSecondary}
-                />
-                <Text style={styles.actionLabel}>
+                <Text
+                  style={styles.actionLabel}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
                   {strings.tickets.viewDetails}
                 </Text>
               </Pressable>
@@ -157,12 +162,12 @@ export function TicketCard({
                   onResolve?.(ticket.id);
                 }}
               >
-                <Feather
-                  name="check-circle"
-                  size={16}
-                  color={theme.colors.green}
-                />
-                <Text style={styles.resolveLabel}>
+                <Text
+                  style={styles.resolveLabel}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
                   {strings.tickets.markResolved}
                 </Text>
               </Pressable>
