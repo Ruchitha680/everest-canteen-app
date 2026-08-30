@@ -163,6 +163,15 @@ function findBanner(tree: renderer.ReactTestRenderer): string | null {
   }
 }
 
+function switchTab(
+  tree: renderer.ReactTestRenderer,
+  key: 'ongoing' | 'delivered',
+): void {
+  act(() => {
+    tree.root.findByProps({ testID: `status-tab-${key}` }).props.onPress();
+  });
+}
+
 function isItemInCart(
   tree: renderer.ReactTestRenderer,
   itemId: string,
@@ -262,6 +271,68 @@ describe('OrdersScreen reactive item removal', () => {
     await act(async () => {
       tree.root.findByProps({ children: 'add' }).props.onPress();
     });
+
+    expect(findBanner(tree)).toBeNull();
+  });
+
+  it('does not show the unavailable toast on the delivered tab', async () => {
+    const tree = await renderOrdersScreen();
+
+    switchTab(tree, 'delivered');
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockMenuItems = [
+      {
+        id: 'item-1',
+        name: 'Maggie',
+        price: 40,
+        imageUrl: null,
+        isAvailable: false,
+        minQuantity: null,
+        categoryId: 'cat-1',
+        description: '',
+      },
+    ];
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(findBanner(tree)).toBeNull();
+  });
+
+  it('switching to the delivered tab hides an already-shown unavailable toast', async () => {
+    const tree = await renderOrdersScreen();
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockMenuItems = [
+      {
+        id: 'item-1',
+        name: 'Maggie',
+        price: 40,
+        imageUrl: null,
+        isAvailable: false,
+        minQuantity: null,
+        categoryId: 'cat-1',
+        description: '',
+      },
+    ];
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(findBanner(tree)).toBe(
+      strings.orders.itemHidden.replace('{name}', 'Maggie'),
+    );
+
+    switchTab(tree, 'delivered');
 
     expect(findBanner(tree)).toBeNull();
   });
