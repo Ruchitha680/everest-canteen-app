@@ -12,6 +12,8 @@
     "dev": "concurrently -n client,server -c cyan,magenta \"npm run dev:client\" \"npm run dev:server\"",
     "menu:export-seed": "node --experimental-strip-types scripts/export-menu-seed.mjs",
     "seed:menu": "node server/scripts/seed-menu.mjs",
+    "ttl:enable": "node scripts/enable-order-ttl.mjs",
+    "ttl:enable:dev": "infisical run --env=dev -- node scripts/enable-order-ttl.mjs",
     "dev:client": "sh scripts/dev-client.sh",
     "dev:server": "npm run build:server && infisical run --env=dev -- node server/dist/local.js",
     "typecheck": "node --stack-size=16384 node_modules/typescript/bin/tsc --noEmit",
