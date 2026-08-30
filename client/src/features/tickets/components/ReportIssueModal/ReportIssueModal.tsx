@@ -21,6 +21,8 @@ import {
 import {
   validateReportIssue,
   MAX_TITLE_LENGTH,
+  MAX_LOCATION_LENGTH,
+  MAX_DESCRIPTION_LENGTH,
   type ReportIssueErrors,
 } from '../../services/reportIssueValidation';
 import { createStyles } from './ReportIssueModal.styles';
@@ -185,6 +187,7 @@ export function ReportIssueModal({
             value: location,
             error: errors.location,
             errorTestID: 'report-error-location',
+            maxLength: MAX_LOCATION_LENGTH,
             onChangeText: (text) => {
               setLocation(text);
               setErrors((current) => ({ ...current, location: undefined }));
@@ -197,6 +200,7 @@ export function ReportIssueModal({
             value: description,
             error: errors.description,
             errorTestID: 'report-error-description',
+            maxLength: MAX_DESCRIPTION_LENGTH,
             onChangeText: (text) => {
               setDescription(text);
               setErrors((current) => ({ ...current, description: undefined }));
