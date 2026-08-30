@@ -7,6 +7,7 @@ jest.mock('firebase/auth', () => ({
     auth: unknown,
     callback: (user: Record<string, unknown> | null) => void,
   ) => mockOnAuthStateChanged(auth, callback),
+  signOut: () => mockFirebaseSignOut(),
 }));
 
 jest.mock('../../../services/firebase/firebase', () => ({
@@ -17,9 +18,35 @@ jest.mock('../services/roleService', () => ({
   fetchUserRole: (email: string) => mockFetchUserRole(email),
 }));
 
+jest.mock('../services/sessionTracker', () => ({
+  subscribeToSessionInvalidation: (uid: string, handler: () => void) => {
+    mockSubscribeToSessionInvalidation(uid, handler);
+    return jest.fn();
+  },
+  startSessionStatusPolling: (uid: string, handler: () => void) => {
+    mockStartSessionStatusPolling(uid, handler);
+    return jest.fn();
+  },
+  startHeartbeatPolling: () => jest.fn(),
+  clearOwnSession: (uid: string) => mockClearOwnSession(uid),
+  getOwnSession: (uid: string) => mockGetOwnSession(uid),
+  markSessionInvalidated: () => mockMarkSessionInvalidated(),
+}));
+
+jest.mock('../services/sessionService', () => ({
+  getSessionStatus: () => mockGetSessionStatus(),
+}));
+
 const mockGetFirebaseAuth = jest.fn();
 const mockOnAuthStateChanged = jest.fn();
 const mockFetchUserRole = jest.fn();
+const mockFirebaseSignOut = jest.fn();
+const mockSubscribeToSessionInvalidation = jest.fn();
+const mockStartSessionStatusPolling = jest.fn();
+const mockClearOwnSession = jest.fn();
+const mockGetOwnSession = jest.fn();
+const mockGetSessionStatus = jest.fn();
+const mockMarkSessionInvalidated = jest.fn();
 
 import { SessionProvider, useSession } from './SessionContext';
 
@@ -86,6 +113,8 @@ async function renderProvider(
 async function settle(tree: renderer.ReactTestRenderer): Promise<string> {
   await act(async () => {
     await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
   });
   return tree.root.findByProps({ testID: 'probe' }).props.children as string;
 }
@@ -95,6 +124,22 @@ describe('SessionContext', () => {
     mockGetFirebaseAuth.mockReset();
     mockOnAuthStateChanged.mockReset();
     mockFetchUserRole.mockReset();
+    mockFirebaseSignOut.mockReset();
+    mockSubscribeToSessionInvalidation.mockReset();
+    mockStartSessionStatusPolling.mockReset();
+    mockClearOwnSession.mockReset();
+    mockGetOwnSession.mockReset();
+    mockGetSessionStatus.mockReset();
+    mockMarkSessionInvalidated.mockReset();
+    mockFirebaseSignOut.mockResolvedValue(undefined);
+    // Default re-verification state: the server's active session is NOT this
+    // tab's own, so the invalidation routine is allowed to sign out.
+    mockGetSessionStatus.mockResolvedValue({
+      ok: true,
+      status: 'active',
+      sessionId: 'other-session',
+    });
+    mockGetOwnSession.mockResolvedValue('own-session');
     mockOnAuthStateChanged.mockImplementation(
       (_auth: unknown, callback: AuthCallback) => {
         void callback;
@@ -311,6 +356,121 @@ describe('SessionContext', () => {
     expect(tree.root.findByProps({ testID: 'probe' }).props.children).toContain(
       'role:chef',
     );
+  });
+
+  it('starts session guards once a user resolves and stops them on the next user', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+
+    expect(mockSubscribeToSessionInvalidation).toHaveBeenCalledWith(
+      'uid-9',
+      expect.any(Function),
+    );
+    expect(mockStartSessionStatusPolling).toHaveBeenCalledWith(
+      'uid-9',
+      expect.any(Function),
+    );
+
+    mockStartSessionStatusPolling.mockReset();
+    await act(async () => {
+      listener.emit({ uid: 'uid-10', email: 'other@everest.engineering' });
+    });
+    await settle(tree);
+
+    expect(mockStartSessionStatusPolling).toHaveBeenCalledWith(
+      'uid-10',
+      expect.any(Function),
+    );
+  });
+
+  it('invalidation from the status poll ends the session and signs out of Firebase', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+
+    const pollingHandler = mockStartSessionStatusPolling.mock.calls[0][1];
+    await act(async () => {
+      pollingHandler();
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:invalidated',
+    );
+    expect(mockClearOwnSession).toHaveBeenCalledWith('uid-9');
+    expect(mockMarkSessionInvalidated).toHaveBeenCalled();
+    expect(mockFirebaseSignOut).toHaveBeenCalledTimes(1);
+
+    // The auth-null event fired by the Firebase sign-out must keep 'invalidated'.
+    await act(async () => {
+      listener.emit(null);
+    });
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:invalidated',
+    );
+  });
+
+  it('invalidation from a sibling tab sentinel ends the session the same way', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+
+    const storageHandler = mockSubscribeToSessionInvalidation.mock.calls[0][1];
+    await act(async () => {
+      storageHandler();
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:invalidated',
+    );
+    expect(mockClearOwnSession).toHaveBeenCalledWith('uid-9');
+    expect(mockMarkSessionInvalidated).toHaveBeenCalled();
+    expect(mockFirebaseSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a stale invalidation broadcast when this tab still owns the active session', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+
+    // This tab has just taken over: the server's active session is its own.
+    mockGetSessionStatus.mockResolvedValue({
+      ok: true,
+      status: 'active',
+      sessionId: 'active-session',
+    });
+    mockGetOwnSession.mockResolvedValue('active-session');
+
+    const storageHandler = mockSubscribeToSessionInvalidation.mock.calls[0][1];
+    await act(async () => {
+      storageHandler();
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:true|role:user|user:uid-9|reason:null',
+    );
+    expect(mockFirebaseSignOut).not.toHaveBeenCalled();
+    expect(mockClearOwnSession).not.toHaveBeenCalled();
   });
 
   it('unsubscribes from the auth listener on unmount', async () => {
