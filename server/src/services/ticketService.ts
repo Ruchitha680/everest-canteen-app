@@ -59,6 +59,7 @@ const TICKET_CATEGORIES: TicketCategoryId[] = [
 ];
 
 const MAX_DESCRIPTION_LENGTH = 500;
+const MAX_TITLE_LENGTH = 30;
 const MAX_TICKET_ID_ATTEMPTS = 5;
 
 interface RawTicketFields {
@@ -88,6 +89,11 @@ function parseTicketFields(raw: unknown): {
 
   if (!title || !location) {
     throw new TicketValidationError('Title and location are required');
+  }
+  if (title.length > MAX_TITLE_LENGTH) {
+    throw new TicketValidationError(
+      `Title must be ${MAX_TITLE_LENGTH} characters or fewer`,
+    );
   }
   if (!TICKET_CATEGORIES.includes(category as TicketCategoryId)) {
     throw new TicketValidationError('Unknown ticket category');
