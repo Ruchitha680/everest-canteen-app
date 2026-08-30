@@ -32,6 +32,11 @@ import type { OrderSummary, PaymentPopup } from '../../types';
 import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 import { listOrders } from '../../services/ordersApi';
 import {
+  computeFeeBreakdown,
+  daysSinceFreePlanStart,
+  isFreeWindowActive,
+} from '../../services/feeBreakdown';
+import {
   loadUserOrders,
   subscribeToUserOrders,
 } from '../../services/userOrdersStorage';
@@ -271,6 +276,10 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
     const amount = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
 
+    const now = new Date();
+    const fees = computeFeeBreakdown(amount, daysSinceFreePlanStart(now));
+    const feesWaived = isFreeWindowActive(now);
+
     const countLabel =
       totalItems === 1
         ? strings.orders.itemsCountOne.replace('{count}', '1')
@@ -280,6 +289,13 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       totalItems,
       formattedTotal: `₹${amount.toFixed(2)}`,
       countLabel,
+      feesWaived,
+      formattedProcessingFee: `₹${(
+        fees.processingFee + fees.processingGst
+      ).toFixed(2)}`,
+      formattedSettlementFee: `₹${(
+        fees.settlementFee + fees.settlementGst
+      ).toFixed(2)}`,
     };
   }, [lines]);
 
@@ -655,6 +671,38 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                           />
                         </View>
                       ))}
+
+                    <View style={styles.feeRows} testID="orders-fee-rows">
+                      <View style={styles.feeRow}>
+                        <Text style={styles.feeLabel}>
+                          {totals.feesWaived
+                            ? strings.orders.feeProcessingLabel
+                            : strings.orders.feeProcessingRateLabel}
+                        </Text>
+
+                        <Text
+                          style={styles.feeValue}
+                          testID="orders-fee-processing"
+                        >
+                          {totals.formattedProcessingFee}
+                        </Text>
+                      </View>
+
+                      <View style={styles.feeRow}>
+                        <Text style={styles.feeLabel}>
+                          {totals.feesWaived
+                            ? strings.orders.feeSettlementLabel
+                            : strings.orders.feeSettlementRateLabel}
+                        </Text>
+
+                        <Text
+                          style={styles.feeValue}
+                          testID="orders-fee-settlement"
+                        >
+                          {totals.formattedSettlementFee}
+                        </Text>
+                      </View>
+                    </View>
 
                     <View style={styles.totalBand}>
                       <Text style={styles.totalLabel}>
