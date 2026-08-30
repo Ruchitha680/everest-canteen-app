@@ -951,4 +951,72 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     // The flip came from the shared channel, not an authenticated refetch.
     expect(mockListOrders).not.toHaveBeenCalled();
   });
+
+  it('shows a success pop-up after the order is confirmed', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'success',
+      confirmation: CONFIRMATION,
+    });
+    mockConfirmAndCreateOrder.mockResolvedValue({
+      order: { orderId: 'ORD-SUCCESS' },
+    });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    const popup = tree.root.findByProps({ testID: 'payment-result-popup' });
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccessTitle }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'payment-result-icon' }).props.name,
+    ).toBe('check-circle');
+    expect(popup).toBeDefined();
+  });
+
+  it('shows an error pop-up when the checkout is cancelled', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({ kind: 'cancelled' });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentCancelledTitle,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentCancelled }),
+    ).toBeDefined();
+    expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+  });
 });

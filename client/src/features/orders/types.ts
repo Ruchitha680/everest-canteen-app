@@ -19,3 +19,11 @@ export interface OrderSummary {
   amountPaise: number;
   currency: 'INR';
 }
+
+export type PaymentPopupVariant = 'success' | 'error';
+
+export interface PaymentPopup {
+  variant: PaymentPopupVariant;
+  title: string;
+  message: string;
+}
