@@ -358,6 +358,52 @@ describe('LoginScreen session-conflict continue-here', () => {
     expect(mockSignOutLocally).toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalled();
   });
+
+  it('navigates the chef to the menu when Continue here takes over the session', async () => {
+    mockConflict.conflictInfo = conflictInfo;
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'chef';
+
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(element());
+    });
+
+    const continueBtn = tree.root.findByProps({
+      testID: 'session-conflict-continue',
+    });
+    await act(async () => {
+      continueBtn.props.onPress();
+    });
+
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/menu',
+      params: { role: 'chef' },
+    });
+  });
+
+  it('keeps the chef signed out on this device when Go back is pressed', async () => {
+    mockConflict.conflictInfo = conflictInfo;
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'chef';
+
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(element());
+    });
+
+    const goBackBtn = tree.root.findByProps({
+      testID: 'session-conflict-go-back',
+    });
+    await act(async () => {
+      goBackBtn.props.onPress();
+    });
+
+    expect(mockConflict.goBack).toHaveBeenCalled();
+    expect(mockSession.clearSession).toHaveBeenCalled();
+    expect(mockSignOutLocally).toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
 });
 
 describe('LoginScreen validation UX', () => {

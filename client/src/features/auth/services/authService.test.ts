@@ -462,6 +462,65 @@ describe('signIn chef persistence (spec 010 R3)', () => {
   });
 });
 
+describe('signIn chef single-session conflict', () => {
+  const existingSession = {
+    sessionId: 'chef-other-device-session',
+    createdAt: '2026-08-30T00:00:00.000Z',
+    lastActiveAt: '2026-08-30T00:00:00.000Z',
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('flags an active chef session as a conflict so the prompt can show', async () => {
+    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'chef-uid-1' } });
+    mockCheckSession.mockResolvedValueOnce({
+      ok: true,
+      status: 'conflict',
+      sessionId: 'new-chef-session',
+      existingSession,
+    });
+
+    const pending = signIn(CHEF_EMAIL, CHEF_PASSWORD);
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      role: 'chef',
+      sessionPersisted: true,
+      sessionConflict: true,
+      conflictInfo: existingSession,
+    });
+    expect(mockFirebaseSignIn).toHaveBeenCalled();
+  });
+
+  it('reports the same conflict the same way for users (shared flow)', async () => {
+    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'uid-x' } });
+    mockCheckSession.mockResolvedValueOnce({
+      ok: true,
+      status: 'conflict',
+      sessionId: 'new-user-session',
+      existingSession,
+    });
+
+    const pending = signIn('chaitanya@everest.engineering', 'test@123');
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      role: 'user',
+      sessionPersisted: true,
+      sessionConflict: true,
+      conflictInfo: existingSession,
+    });
+  });
+});
+
 describe('signOut (spec 010)', () => {
   beforeEach(() => {
     mockFirebaseSignOut.mockReset();
