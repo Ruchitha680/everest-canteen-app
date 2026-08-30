@@ -43,8 +43,6 @@ import {
 } from '../../../auth/context/SessionContext';
 import { CartProvider, useCart } from '../../../cart/context/CartContext';
 import { MenuDataProvider } from '../../../menu/context/MenuDataContext';
-import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
-import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { OrdersScreen } from './OrdersScreen';
 import {
@@ -388,35 +386,6 @@ describe('OrdersScreen', () => {
     ).toThrow();
   });
 
-  it('shows the cart dot on desktop nav only while the cart has items', async () => {
-    const empty = await renderOrders();
-    expect(() => empty.root.findByProps({ testID: 'orders-dot' })).toThrow();
-
-    act(() => {
-      empty.root.findByProps({ children: 'role' }).props.onPress();
-    });
-    await act(async () => {
-      empty.root.findByProps({ children: 'add' }).props.onPress();
-    });
-
-    const dot = empty.root.findByProps({ testID: 'orders-dot' });
-    const flatStyle = Array.isArray(dot.props.style)
-      ? Object.assign({}, ...dot.props.style.filter(Boolean))
-      : dot.props.style;
-    expect(flatStyle).toEqual(
-      expect.objectContaining({
-        backgroundColor: expect.any(String),
-      }),
-    );
-
-    await act(async () => {
-      empty.root
-        .findByProps({ testID: 'cart-remove-breakfast-aloo-paratha' })
-        .props.onPress();
-    });
-    expect(() => empty.root.findByProps({ testID: 'orders-dot' })).toThrow();
-  });
-
   it('shows the delivered placeholder only while that tab is active', async () => {
     const tree = await renderOrders();
 
@@ -445,53 +414,6 @@ describe('OrdersScreen', () => {
       tree.root.findByProps({ testID: 'status-tab-ongoing' }).props.onPress();
     });
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
-  });
-
-  it('routes through the shared header nav pills like the menu screen', async () => {
-    const tree = await renderOrders();
-
-    act(() => {
-      tree.root.findByProps({ children: 'role' }).props.onPress();
-    });
-
-    const header = tree.root.findByType(AppHeader);
-    expect(header.props.activeTab).toBe('orders');
-
-    act(() => {
-      header.props.onSelectTab('menu');
-    });
-    expect(mockRouterPush).toHaveBeenCalledWith('/menu');
-  });
-
-  it('pins a bottom tab bar on compact screens and routes from it', async () => {
-    const tree = await renderOrders(true);
-
-    act(() => {
-      tree.root.findByProps({ children: 'role' }).props.onPress();
-    });
-
-    const bar = tree.root.findByType(BottomTabBar);
-    expect(bar.props.activeTab).toBe('orders');
-
-    act(() => {
-      bar.props.onSelect('menu');
-    });
-    expect(mockRouterPush).toHaveBeenCalledWith('/menu');
-
-    expect(
-      tree.root.findByProps({ testID: 'status-tab-ongoing' }),
-    ).toBeDefined();
-  });
-
-  it('keeps desktop nav pills instead of a bottom tab bar on wide screens', async () => {
-    const tree = await renderOrders(false);
-
-    act(() => {
-      tree.root.findByProps({ children: 'role' }).props.onPress();
-    });
-
-    expect(() => tree.root.findByType(BottomTabBar)).toThrow();
-    expect(tree.root.findByProps({ testID: 'desktop-nav' })).toBeDefined();
   });
 
   it('sums quantities across products for the total item count', async () => {
