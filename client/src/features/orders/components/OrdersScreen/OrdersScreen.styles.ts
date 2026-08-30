@@ -199,6 +199,30 @@ export const createStyles = (
       minHeight: 56,
       gap: spacing.sm,
     },
+    feeRows: {
+      backgroundColor: colors.totalCream,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.sm,
+    },
+    feeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      marginBottom: 2,
+    },
+    feeLabel: {
+      flex: 1,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.xs,
+      color: colors.textSecondary,
+    },
+    feeValue: {
+      fontFamily: fonts.medium,
+      fontSize: typography.size.xs,
+      color: colors.muted,
+    },
     totalLabel: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
