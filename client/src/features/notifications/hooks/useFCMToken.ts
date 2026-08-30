@@ -1,6 +1,6 @@
 import type { FirebaseApp } from 'firebase/app';
 import { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 import { useSession } from '../../auth/context/SessionContext';
 import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
@@ -237,17 +237,27 @@ async function registerWebToken(
  * Android 13+). The OS only shows the dialog while the verdict is
  * NOT_DETERMINED, so calling this from the root layout at app startup shows
  * the prompt on the first open and is a no-op on every later launch between
- * opens. FCM tokens themselves can still be obtained without the permission,
- * so a denial must never block registration or spam the console. Never throws.
+ * opens. React Native core is used instead of the deprecated iOS-only
+ * `@react-native-firebase/messaging` requestPermission, which on Android just
+ * resolves AUTHORIZED without ever prompting. The permission is independent of
+ * the native Firebase SDK, so no FCM guard gates the request. FCM tokens
+ * themselves can still be obtained without the permission, so a denial must
+ * never block registration or spam the console. Never throws; returns the
+ * outcome so callers can react to (or reason about) a permanent denial.
  */
-export async function requestDeviceNotificationPermission(): Promise<void> {
-  if (Platform.OS !== 'android' || !hasNativeFirebaseMessaging()) {
-    return;
+export async function requestDeviceNotificationPermission(): Promise<
+  'granted' | 'denied' | 'never_ask_again' | null
+> {
+  if (Platform.OS !== 'android') {
+    return null;
   }
-  const { getMessaging } = await import('@react-native-firebase/messaging');
-  await getMessaging()
-    .requestPermission()
-    .catch(() => undefined);
+  try {
+    return await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+    );
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -1,7 +1,7 @@
 import './global.css';
 
 import { useEffect } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { AppState, Platform, useColorScheme } from 'react-native';
 
 import {
   Poppins_400Regular,
@@ -41,8 +41,19 @@ function RootLayoutInner(): React.ReactElement {
     // First-open prompt: ask for Android POST_NOTIFICATIONS before the user
     // signs in. The OS shows the dialog only while the verdict is still
     // NOT_DETERMINED, so later opens are no-ops. Token registration stays
-    // gated behind authentication in useFCMToken().
+    // gated behind authentication in useFCMToken(). The request also fires on
+    // every transition to 'active', so a cold-start request that lands before
+    // the Activity is fully resumed still gets a chance to prompt.
     void requestDeviceNotificationPermission();
+
+    const appStateSubscription = AppState.addEventListener(
+      'change',
+      (state) => {
+        if (state === 'active') {
+          void requestDeviceNotificationPermission();
+        }
+      },
+    );
 
     void configureNotificationHandler();
 
@@ -58,7 +69,10 @@ function RootLayoutInner(): React.ReactElement {
       },
     );
 
-    return cleanup;
+    return () => {
+      appStateSubscription.remove();
+      cleanup();
+    };
   }, []);
 
   return (
