@@ -1,7 +1,11 @@
-import { getCanteenFirestore } from '../config/firebase';
+import { getAuth } from 'firebase-admin/auth';
+
+import {
+  ensureFirebaseAdminApp,
+  getCanteenFirestore,
+} from '../config/firebase';
 import {
   getSession,
-  upsertSession,
   invalidateSession,
   deleteSession,
 } from '../models/sessionModel';
@@ -94,36 +98,54 @@ export async function checkSession(params: CheckSessionParams): Promise<{
     return { status: 'registered', sessionId, createdAt: now };
   }
 
-  const existing = await getSession(uid);
+  const db = getCanteenFirestore();
+  const ref = db.doc(`sessions/${uid}`);
+  const now = new Date().toISOString();
 
-  if (existing && !existing.invalidatedAt) {
+  // Read + write in one transaction so two concurrent first-time logins can
+  // never both claim to be the single active session (the same atomicity the
+  // takeover path uses). Returning the prior session's identity lets this
+  // device detect being replaced without a separate read afterwards.
+  const outcome = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.exists ? (snap.data() ?? {}) : {};
+    const priorActive = snap.exists && typeof data.invalidatedAt !== 'string';
+
+    if (priorActive) {
+      return {
+        conflict: true as const,
+        sessionId: typeof data.sessionId === 'string' ? data.sessionId : '',
+        createdAt: typeof data.createdAt === 'string' ? data.createdAt : now,
+        lastActiveAt:
+          typeof data.lastActiveAt === 'string' ? data.lastActiveAt : now,
+      };
+    }
+
+    tx.set(ref, {
+      sessionId,
+      createdAt: now,
+      lastActiveAt: now,
+      invalidatedAt: null,
+      deviceInfo: deviceInfo ?? null,
+      email,
+    });
+    return { conflict: false as const };
+  });
+
+  if (outcome.conflict) {
     return {
       status: 'conflict',
       sessionId,
-      createdAt: new Date().toISOString(),
+      createdAt: now,
       existingSession: {
-        sessionId: existing.sessionId,
-        createdAt: existing.createdAt,
-        lastActiveAt: existing.lastActiveAt,
+        sessionId: outcome.sessionId,
+        createdAt: outcome.createdAt,
+        lastActiveAt: outcome.lastActiveAt,
       },
     };
   }
 
-  const now = new Date().toISOString();
-  await upsertSession(uid, {
-    sessionId,
-    createdAt: now,
-    lastActiveAt: now,
-    invalidatedAt: null,
-    deviceInfo: deviceInfo ?? null,
-    email,
-  });
-
-  return {
-    status: 'registered',
-    sessionId,
-    createdAt: now,
-  };
+  return { status: 'registered', sessionId, createdAt: now };
 }
 
 export async function invalidateExistingSession(
@@ -167,6 +189,46 @@ export async function logoutSession(
     sessionId: existing.sessionId,
     invalidatedAt: new Date().toISOString(),
   };
+}
+
+export interface PasswordResetInvalidationResult {
+  invalidated: boolean;
+}
+
+/**
+ * Password-reset flow: once a reset is requested every previously-issued
+ * credential is suspect, so the account's active session is invalidated and
+ * its refresh token revoked. The session record goes `invalidatedAt` (the
+ * active device's status poll signs it out) while `revokeRefreshTokens`
+ * makes any token issued before the reset fail `requireAuth` immediately.
+ * Unknown accounts resolve silently to `{ invalidated: false }` so callers
+ * cannot enumerate registered emails.
+ */
+export async function invalidateOnPasswordReset(
+  email: string,
+): Promise<PasswordResetInvalidationResult> {
+  ensureFirebaseAdminApp();
+
+  let uid: string;
+  try {
+    uid = (await getAuth().getUserByEmail(email.trim().toLowerCase())).uid;
+  } catch {
+    return { invalidated: false };
+  }
+
+  try {
+    await getAuth().revokeRefreshTokens(uid);
+  } catch {
+    // Refresh-token revocation is best-effort: the session record below is
+    // still invalidated, which is what the active device polls on.
+  }
+
+  const existing = await getSession(uid);
+  if (existing && !existing.invalidatedAt) {
+    await invalidateSession(uid);
+  }
+
+  return { invalidated: true };
 }
 
 export async function getSessionStatus(uid: string): Promise<{
