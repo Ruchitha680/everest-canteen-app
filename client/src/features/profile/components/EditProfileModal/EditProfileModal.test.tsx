@@ -84,7 +84,7 @@ describe('EditProfileModal', () => {
       'divya@everest.engineering',
     );
     expect(inputByTestId(tree, 'edit-input-phone').props.value).toBe(
-      '+911234567890',
+      '1234567890',
     );
   });
 
@@ -119,7 +119,7 @@ describe('EditProfileModal', () => {
       uid: 'uid-1',
       fullName: 'Divya S',
       email: 'divya@everest.engineering',
-      phoneNumber: '+919876543210',
+      phoneNumber: '9876543210',
     });
     expect(onSaved).toHaveBeenCalledTimes(1);
   });

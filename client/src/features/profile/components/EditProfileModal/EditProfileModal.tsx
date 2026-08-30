@@ -68,7 +68,7 @@ export function EditProfileModal({
       setFullName(profile.displayName);
       setEmail(profile.email ?? '');
       const raw = profile.phoneNumber ?? '';
-      setPhoneNumber(raw && !raw.startsWith('+91') ? `+91${raw}` : raw);
+      setPhoneNumber(raw ? stripPhonePrefix(raw) : '');
       setFieldErrors({});
       setInfoMessage(null);
       setSaveFailed(false);
@@ -87,17 +87,12 @@ export function EditProfileModal({
   }
 
   function updatePhone(value: string): void {
-    const hasPrefix = value.startsWith('+');
-    const mobile = value.replace(/\D+/g, '');
-    const next =
-      mobile.length === 0
-        ? ''
-        : hasPrefix
-          ? `+${mobile}`
-          : mobile.startsWith('91')
-            ? `+${mobile}`
-            : `+91${mobile}`;
-    setPhoneNumber(next);
+    const digits = value.replace(/\D+/g, '');
+    setPhoneNumber(
+      digits.length === 12 && digits.startsWith('91')
+        ? digits.slice(2)
+        : digits,
+    );
     if (fieldErrors.phoneNumber) {
       setFieldErrors((current) => ({ ...current, phoneNumber: undefined }));
     }
@@ -109,10 +104,7 @@ export function EditProfileModal({
   async function handleSave(): Promise<void> {
     // Check if anything actually changed.
     const originalPhone = profile.phoneNumber ?? '';
-    const normalizedOriginal =
-      originalPhone && !originalPhone.startsWith('+91')
-        ? `+91${originalPhone}`
-        : originalPhone;
+    const normalizedOriginal = stripPhonePrefix(originalPhone);
     const nameChanged = fullName.trim() !== (profile.displayName ?? '').trim();
     const phoneChanged = phoneNumber.trim() !== normalizedOriginal.trim();
     if (!nameChanged && !phoneChanged) {
@@ -224,7 +216,7 @@ export function EditProfileModal({
               value={phoneNumber}
               onChangeText={updatePhone}
               keyboardType="phone-pad"
-              placeholder="+91XXXXXXXXXX"
+              placeholder="10-digit mobile number"
               placeholderTextColor={theme.colors.textSecondary}
               editable={!saving}
               testID="edit-input-phone"
