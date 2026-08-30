@@ -4,15 +4,19 @@ import renderer from 'react-test-renderer';
 
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
-const mockCanGoBack = jest.fn().mockReturnValue(false);
 const mockPathname = '/privacy-policy';
 const mockUseSession = jest.fn().mockReturnValue({ role: 'user' });
+const mockGetState = jest.fn().mockReturnValue({
+  routes: [{ name: 'privacy-policy' }],
+});
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     replace: mockReplace,
     push: mockPush,
-    canGoBack: mockCanGoBack,
+  }),
+  useNavigation: () => ({
+    getState: mockGetState,
   }),
   usePathname: () => mockPathname,
 }));
@@ -39,10 +43,10 @@ describe('useProfileBackSeed', () => {
     Platform.OS = 'android';
     mockReplace.mockReset();
     mockPush.mockReset();
-    mockCanGoBack.mockReset();
-    mockCanGoBack.mockReturnValue(false);
     mockUseSession.mockReset();
     mockUseSession.mockReturnValue({ role: 'user' });
+    mockGetState.mockReset();
+    mockGetState.mockReturnValue({ routes: [{ name: 'privacy-policy' }] });
   });
 
   afterAll(() => {
@@ -56,11 +60,17 @@ describe('useProfileBackSeed', () => {
     });
     expect(mockReplace).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalled();
-    expect(mockCanGoBack).not.toHaveBeenCalled();
+    expect(mockGetState).not.toHaveBeenCalled();
   });
 
-  it('does not navigate when the back stack already exists', () => {
-    mockCanGoBack.mockReturnValue(true);
+  it('does not seed when the previous route is already profile', () => {
+    mockGetState.mockImplementation(() => ({
+      routes: [
+        { name: 'menu' },
+        { name: 'profile' },
+        { name: 'privacy-policy' },
+      ],
+    }));
     act(() => {
       renderer.create(<Probe />);
     });
@@ -77,7 +87,30 @@ describe('useProfileBackSeed', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it('seeds the profile screen below the current page', () => {
+  it('seeds the profile screen below the current page on a cold start', () => {
+    mockGetState.mockImplementation(() => ({
+      routes: [{ name: 'privacy-policy' }],
+    }));
+    act(() => {
+      renderer.create(<Probe />);
+    });
+    expect(mockReplace).toHaveBeenCalledWith('/profile?role=user');
+    expect(mockPush).toHaveBeenCalledWith('/privacy-policy');
+  });
+
+  it('seeds the profile screen when a non-profile screen sits beneath the page', () => {
+    mockGetState.mockImplementation(() => ({
+      routes: [{ name: 'menu' }, { name: 'privacy-policy' }],
+    }));
+    act(() => {
+      renderer.create(<Probe />);
+    });
+    expect(mockReplace).toHaveBeenCalledWith('/profile?role=user');
+    expect(mockPush).toHaveBeenCalledWith('/privacy-policy');
+  });
+
+  it('seeds as a fallback when the navigation state is unavailable', () => {
+    mockGetState.mockReturnValue(undefined);
     act(() => {
       renderer.create(<Probe />);
     });
