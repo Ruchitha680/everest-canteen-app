@@ -7,7 +7,9 @@ const {
   titleTooLong,
   locationRequired,
   locationInvalid,
+  locationTooLong,
   descriptionTooShort,
+  descriptionTooLong,
   categoryRequired,
 } = strings.tickets;
 
@@ -136,6 +138,30 @@ describe('reportIssueValidation', () => {
     });
   });
 
+  it('accepts a location of exactly 30 characters', () => {
+    expect(
+      validateReportIssue({
+        title: 'Fan',
+        location: 'Block'.repeat(6),
+        description: 'Wobbling',
+        category: 'electrician',
+      }),
+    ).toEqual({});
+  });
+
+  it('rejects a location longer than 30 characters', () => {
+    expect(
+      validateReportIssue({
+        title: 'Fan',
+        location: `${'Block'.repeat(6)}X`,
+        description: 'Wobbling',
+        category: 'electrician',
+      }),
+    ).toEqual({
+      location: locationTooLong,
+    });
+  });
+
   it('accepts a blank description (optional)', () => {
     expect(
       validateReportIssue({
@@ -180,6 +206,30 @@ describe('reportIssueValidation', () => {
         category: 'electrician',
       }),
     ).toEqual({});
+  });
+
+  it('accepts a description of exactly 50 characters', () => {
+    expect(
+      validateReportIssue({
+        title: 'Fan',
+        location: 'Block C',
+        description: `${'abc'.repeat(16)}ab`,
+        category: 'electrician',
+      }),
+    ).toEqual({});
+  });
+
+  it('rejects a description longer than 50 characters', () => {
+    expect(
+      validateReportIssue({
+        title: 'Fan',
+        location: 'Block C',
+        description: 'abc'.repeat(17),
+        category: 'electrician',
+      }),
+    ).toEqual({
+      description: descriptionTooLong,
+    });
   });
 
   it('rejects a missing category', () => {
