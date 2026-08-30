@@ -209,6 +209,7 @@
     "clearSearch": "Clear search",
     "titleRequired": "Title is required",
     "titleInvalid": "Title can only contain letters",
+    "titleTooLong": "Title must be 30 characters or fewer",
     "locationRequired": "Location is required",
     "locationInvalid": "Location can only contain letters and common punctuation (, / .)",
     "descriptionTooShort": "Description must be at least 3 characters",
