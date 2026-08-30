@@ -4,8 +4,11 @@ import {
   getProfileByEmail,
   InvalidSessionTokenError,
   saveUserProfile,
+  deleteUserProfile,
 } from './userProfileService';
 import { getCanteenFirestore } from '../config/firebase';
+import { deleteSession } from '../models/sessionModel';
+import { deleteCart } from '../models/cartModel';
 
 jest.mock('firebase-admin/app', () => ({
   getApp: jest.fn(() => ({ app: true })),
@@ -26,8 +29,13 @@ jest.mock('../config/firebase', () => ({
   getCanteenFirestore: jest.fn(),
 }));
 
+jest.mock('../models/sessionModel', () => ({ deleteSession: jest.fn() }));
+jest.mock('../models/cartModel', () => ({ deleteCart: jest.fn() }));
+
 const mockAuth = jest.mocked(auth);
 const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
+const mockDeleteSession = jest.mocked(deleteSession);
+const mockDeleteCart = jest.mocked(deleteCart);
 
 interface ProfileSnapshot {
   exists: boolean;
@@ -297,5 +305,111 @@ describe('getProfileByEmail', () => {
     const profile = await getProfileByEmail('ghost@everest.engineering');
 
     expect(profile).toBeNull();
+  });
+});
+
+describe('deleteUserProfile', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockAuth.mockReturnValue({
+      deleteUser: jest.fn().mockResolvedValue(undefined),
+    } as never);
+  });
+
+  function deleteHarness(options: {
+    ongoingOrders: boolean;
+    orderDocs?: number;
+  }) {
+    const batchDelete = jest.fn();
+    const batchCommit = jest.fn().mockResolvedValue(undefined);
+    const batch = jest.fn().mockReturnValue({
+      delete: batchDelete,
+      commit: batchCommit,
+    });
+    const userDocDelete = jest.fn().mockResolvedValue(undefined);
+    const doc = jest.fn().mockImplementation((path: string) => {
+      if (path.startsWith('users/')) {
+        return { delete: userDocDelete };
+      }
+      return {
+        get: jest.fn().mockResolvedValue({ exists: false }),
+        delete: jest.fn().mockResolvedValue(undefined),
+      };
+    });
+    // `hasOngoingOrders` fires the first `get()` on the orders query; the
+    // cleanup query in `deleteUserProfile` fires the second. Snapshot them by
+    // position so the block and the batch-deletion paths stay independent.
+    const ongoingDocs = options.ongoingOrders ? [{}] : [];
+    const uidDocs = Array.from({ length: options.orderDocs ?? 0 }, () => ({}));
+    const snapshots = [ongoingDocs, uidDocs];
+    let calls = 0;
+    const queryChain = {
+      where: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      get: jest.fn().mockImplementation(() => {
+        const docs = snapshots[calls++ % snapshots.length]!;
+        return Promise.resolve({ docs, empty: docs.length === 0 });
+      }),
+    };
+    const collection = jest.fn().mockReturnValue(queryChain);
+    mockGetCanteenFirestore.mockReturnValue({
+      doc,
+      collection,
+      batch,
+    } as never);
+    return { batchDelete, batchCommit, userDocDelete, batch };
+  }
+
+  it('deletes the profile, session, and cart documents', async () => {
+    const { batchDelete, batchCommit, userDocDelete } = deleteHarness({
+      ongoingOrders: false,
+    });
+    mockDeleteSession.mockResolvedValue(true);
+    mockDeleteCart.mockResolvedValue(true);
+
+    await deleteUserProfile('uid-1');
+
+    // No order documents exist, so the batch runs with nothing to delete.
+    expect(batchDelete).not.toHaveBeenCalled();
+    expect(batchCommit).toHaveBeenCalled();
+    // The user profile document is removed.
+    expect(userDocDelete).toHaveBeenCalled();
+    // The single-doc-per-uid session and cart records are removed too.
+    expect(mockDeleteSession).toHaveBeenCalledWith('uid-1');
+    expect(mockDeleteCart).toHaveBeenCalledWith('uid-1');
+    // Firebase Auth account is deleted.
+    expect(mockAuth().deleteUser).toHaveBeenCalledWith('uid-1');
+  });
+
+  it('deletes order documents in a batch before removing the profile', async () => {
+    const { batchDelete, batchCommit, userDocDelete } = deleteHarness({
+      ongoingOrders: false,
+      orderDocs: 2,
+    });
+
+    await deleteUserProfile('uid-1');
+
+    expect(batchDelete).toHaveBeenCalledTimes(2);
+    expect(batchCommit).toHaveBeenCalled();
+    expect(userDocDelete).toHaveBeenCalled();
+  });
+
+  it('cleans up session and cart even when there are no order documents', async () => {
+    deleteHarness({ ongoingOrders: false });
+
+    await deleteUserProfile('uid-1');
+
+    expect(mockDeleteSession).toHaveBeenCalledWith('uid-1');
+    expect(mockDeleteCart).toHaveBeenCalledWith('uid-1');
+  });
+
+  it('blocks deletion while the user has ongoing orders', async () => {
+    const { userDocDelete } = deleteHarness({ ongoingOrders: true });
+
+    await expect(deleteUserProfile('uid-1')).rejects.toThrow('ongoing orders');
+
+    expect(userDocDelete).not.toHaveBeenCalled();
+    expect(mockDeleteSession).not.toHaveBeenCalled();
+    expect(mockDeleteCart).not.toHaveBeenCalled();
   });
 });
