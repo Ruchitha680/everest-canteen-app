@@ -34,13 +34,33 @@ This project allows the user to order food from the canteen where user can able 
 
 - User can place orders and track their status.
 
-- Admin can manage menu items and view all orders.
+- User can pay for their orders online via Razorpay.
+
+- Users receive order-status notifications (web push via FCM and native Android notifications via notifee).
+
+- Completed orders are automatically cleaned up after 72 hours (Firestore TTL).
+
+- Admin can manage menu items, view all orders, and control the canteen's open/closed status.
 
 ## Tech Stack
 
-1. Firebase cloud functions(Backend)
+- **Frontend** — [React Native](https://reactnative.dev) with [Expo](https://expo.dev) ([React Native Web](https://necolas.github.io/react-native-web/) for the web build, [Expo Router](https://docs.expo.dev/router/introduction/) for navigation, [TypeScript](https://www.typescriptlang.org)), supporting Android & Web.
+    - **UI & styling** — custom theme (`client/src/theme/`), fonts via [@expo-google-fonts](https://www.npmjs.com/package/@expo-google-fonts/poppins) (Poppins, Playfair Display), icons via [lucide-react-native](https://lucide.dev) and [@expo/vector-icons](https://docs.expo.dev/guides/icons/).
+    - **Local storage** — [@react-native-async-storage/async-storage](https://react-native-async-storage.github.io/async-storage/).
 
-2. React Native with Expo and TypeScript (Client)
+- **Backend** — [Node.js](https://nodejs.org) + [Express](https://expressjs.com) hosted as [Firebase Cloud Functions](https://firebase.google.com/docs/functions), using the [Firebase Admin SDK](https://firebase.google.com/docs/reference/admin/node).
+
+- **Database** — [Cloud Firestore](https://firebase.google.com/docs/firestore) with realtime menu/order sync; native TTL cleans up completed orders after 72 hours (spec 013).
+
+- **Authentication** — [Firebase Authentication](https://firebase.google.com/docs/auth) (email/password sign-up & sign-in, password reset).
+
+- **Notifications** — [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging) for web push, with a [firebase-messaging-sw.js](https://firebase.google.com/docs/cloud-messaging/js/client) service worker, and [Notifee](https://notifee.app) (`@notifee/react-native`) for native Android notifications.
+
+- **Payments** — [Razorpay](https://razorpay.com) in test mode via [react-native-razorpay](https://www.npmjs.com/package/react-native-razorpay) and [react-native-webview](https://github.com/react-native-webview/react-native-webview).
+
+- **Secrets & environment** — [Infisical](https://infisical.com) CLI for runtime-injected secrets (`infisical run`).
+
+- **Tooling & quality gates** — [TypeScript](https://www.typescriptlang.org), [Jest](https://jestjs.io) + [jest-expo](https://docs.expo.dev/develop/unit-testing/) + [Supertest](https://github.com/ladjs/supertest), [ESLint](https://eslint.org) + [typescript-eslint](https://typescript-eslint.io), [Prettier](https://prettier.io), [concurrently](https://www.npmjs.com/package/concurrently), [expo-doctor](https://docs.expo.dev/doctors/).
 
 ## Pre-requisites
 
@@ -112,6 +132,19 @@ keep chef edits demoable:
 
 Deployed environments must instead set a strong `MENU_WRITE_TOKEN`.
 
+#### Payments, menu images & notifications
+
+- **Payments:** online payments use Razorpay in **test mode** — server secrets
+  are injected from Infisical (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`; see
+  `server/.env.example`). Never commit real credentials.
+- **Menu images:** item photos referenced by `imageUrl` paths like
+  `/images/food/<item-id>.jpg` are served from `client/public/images/food/` on
+  web; Android bundles the same images at build time through the
+  `foodImageAssets` map in `client/src/features/menu/data/foodImageAssets.ts`.
+- **Notifications:** order-status notifications use Firebase Cloud Messaging —
+  a web service worker (`client/public/firebase-messaging-sw-v3.js`) and native
+  Android notifications via `notifee`.
+
 ## Usage
 
 ### Client (React Native + Expo — Android & Web)
@@ -154,27 +187,14 @@ Other quality gates:
         npm run format:check:client
         npm run format:check:server
 
-## Project Structure
+## Operational scripts
 
-```
-client/                  # React Native + Expo app (Android & Web only)
-├── app/                 # Route definitions only (Expo Router)
-└── src/
-    ├── components/      # Reusable UI components
-    ├── constants/       # Centralized user-facing strings
-    └── theme/           # Shared colors / spacing / typography
+Run from the repository root:
 
-server/                  # Firebase Cloud Functions backend (Express)
-└── src/
-    ├── controllers/     # HTTP request/response handling
-    ├── routes/          # Endpoint definitions
-    ├── services/        # Business logic
-    ├── middleware/      # Error handling, validation, auth
-    ├── models/          # Data models (added with first entity)
-    ├── types/           # Shared backend types
-    ├── config/          # Environment configuration
-    └── utils/           # Shared utilities
-```
+    npm run ttl:enable:dev   # activate the 72h Firestore TTL on orders + backfill legacy done orders
+    npm run seed:menu        # seed the menu from server/scripts/menu-items.json
+    npm run menu:export-seed # regenerate menu-items.json from the live menu
+    npm run dev:proxy        # local API proxy for development
 
 
 ## Contribution
