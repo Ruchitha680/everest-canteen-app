@@ -4,11 +4,13 @@ import type { Theme } from '../../../../theme/theme';
 
 interface TicketsScreenStyleParams {
   compact: boolean;
+  /** Safe-area bottom inset (gesture/navigation bar) so the FAB clears it. */
+  bottomInset?: number;
 }
 
 export const createStyles = (
   { colors, spacing, typography, fonts, dimensions, radius, shadow }: Theme,
-  { compact }: TicketsScreenStyleParams,
+  { compact, bottomInset = 0 }: TicketsScreenStyleParams,
 ) =>
   StyleSheet.create({
     screen: {
@@ -59,7 +61,7 @@ export const createStyles = (
     fab: {
       position: 'absolute',
       right: spacing.xl,
-      bottom: compact ? 96 : spacing.xl + 8,
+      bottom: compact ? 96 + bottomInset : spacing.xl + 8,
       width: 64,
       height: 64,
       borderRadius: 32,
