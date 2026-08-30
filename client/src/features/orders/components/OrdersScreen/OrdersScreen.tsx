@@ -113,7 +113,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
    * and shows a toast notification.
    */
   useEffect(() => {
-    if (isFocused) {
+    if (isFocused && statusTab === 'ongoing') {
       const prevItems = prevItemsRef.current;
       const cartItemIds = Object.keys(cart.quantities).filter(
         (id) => (cart.quantities[id] ?? 0) > 0,
@@ -185,7 +185,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
       prevItemsRef.current = next;
     }
-  }, [items, cart, isFocused]);
+  }, [items, cart, isFocused, statusTab]);
 
   /**
    * Live status sync (spec 009 US3): a shared-channel subscription keeps
@@ -490,7 +490,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
               testIDPrefix="status-tab"
             />
 
-            {toastMessage ? (
+            {statusTab === 'ongoing' && toastMessage ? (
               <View
                 style={styles.removalBanner}
                 testID="removal-banner"
