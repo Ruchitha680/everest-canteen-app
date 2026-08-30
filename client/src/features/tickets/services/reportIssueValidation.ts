@@ -15,6 +15,8 @@ export interface ReportIssueErrors {
   category?: string;
 }
 
+export const MAX_TITLE_LENGTH = 30;
+
 const TITLE_REGEX = /^[a-zA-Z\s]+$/;
 const LOCATION_REGEX = /^[a-zA-Z0-9\s,\/.#]+$/;
 
@@ -33,6 +35,8 @@ export function validateReportIssue(
 
   if (trimmedTitle.length === 0) {
     errors.title = strings.tickets.titleRequired;
+  } else if (trimmedTitle.length > MAX_TITLE_LENGTH) {
+    errors.title = strings.tickets.titleTooLong;
   } else if (!TITLE_REGEX.test(trimmedTitle)) {
     errors.title = strings.tickets.titleInvalid;
   }
