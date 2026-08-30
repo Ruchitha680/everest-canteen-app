@@ -165,7 +165,31 @@ self.addEventListener('activate', function (event) {
 const outDir = path.resolve(__dirname, '..', 'public');
 const outPath = path.join(outDir, 'firebase-messaging-sw-v3.js');
 
-fs.mkdirSync(outDir, { recursive: true });
-fs.writeFileSync(outPath, swCode);
+async function main() {
+  let outCode = swCode;
+  try {
+    // Keep the checked-in artifact in sync with `prettier --check`.
+    const prettier = require('prettier');
+    const config = await prettier.resolveConfig(outPath);
+    outCode = await prettier.format(swCode, {
+      ...config,
+      filepath: outPath,
+      parser: 'babel',
+    });
+  } catch (err) {
+    console.warn(
+      '[generate-firebase-config] Prettier unavailable; writing unformatted:',
+      err,
+    );
+  }
 
-console.log('[generate-firebase-config] Wrote', outPath);
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.writeFileSync(outPath, outCode);
+
+  console.log('[generate-firebase-config] Wrote', outPath);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

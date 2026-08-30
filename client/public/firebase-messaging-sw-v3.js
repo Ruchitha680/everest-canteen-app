@@ -15,9 +15,18 @@ importScripts(
 console.log('[FCM SW] Firebase SDK loaded');
 
 try {
-  firebase.initializeApp({"apiKey":"AIzaSyDHWoUrGKcizoJFpxKu2zK6JVfrCrqwiM8","authDomain":"everest-canteen-71e5a.firebaseapp.com","projectId":"everest-canteen-71e5a","storageBucket":"everest-canteen-71e5a.firebasestorage.app","messagingSenderId":"9723864425","appId":"1:9723864425:web:9e8de7e6cee520d9e389f8"});
+  firebase.initializeApp({
+    apiKey: 'AIzaSyDHWoUrGKcizoJFpxKu2zK6JVfrCrqwiM8',
+    authDomain: 'everest-canteen-71e5a.firebaseapp.com',
+    projectId: 'everest-canteen-71e5a',
+    storageBucket: 'everest-canteen-71e5a.firebasestorage.app',
+    messagingSenderId: '9723864425',
+    appId: '1:9723864425:web:9e8de7e6cee520d9e389f8',
+  });
   firebase.messaging();
-  console.log('[FCM SW] Messaging initialized for project: everest-canteen-71e5a');
+  console.log(
+    '[FCM SW] Messaging initialized for project: everest-canteen-71e5a',
+  );
 } catch (err) {
   console.error('[FCM SW] Init error:', err);
 }
@@ -77,7 +86,7 @@ firebase.messaging().onBackgroundMessage(function (payload) {
 self.addEventListener('notificationclick', function (event) {
   var notification = event.notification;
   notification.close();
-  var ticketId = notification.data && notification.data.ticketId
+  var ticketId = notification.data && notification.data.ticketId;
 
   var targetUrl = ticketId
     ? self.location.origin + '/tickets?ticketId=' + encodeURIComponent(ticketId)
@@ -89,7 +98,10 @@ self.addEventListener('notificationclick', function (event) {
       .then(function (windowClients) {
         for (var i = 0; i < windowClients.length; i++) {
           var client = windowClients[i];
-          if (client.url.indexOf(self.location.origin) === 0 && 'focus' in client) {
+          if (
+            client.url.indexOf(self.location.origin) === 0 &&
+            'focus' in client
+          ) {
             // The app tab already exists: focus it and hand the ticket over
             // through a window message so no reload is needed.
             if (ticketId) {
