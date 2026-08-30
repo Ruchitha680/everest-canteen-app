@@ -99,6 +99,30 @@ describe('/api/v1/menu contract', () => {
         isAvailable: true,
       });
     });
+
+    // The chef optimistically pins a client id when adding an item; the
+    // server must keep it so the follow-up edit/delete (also by that id)
+    // reaches the same document and is visible to users.
+    it('honors a client-supplied id so the item can be edited afterwards', async () => {
+      const clientId = 'custom-item-1';
+
+      const created = await request(app)
+        .post('/api/v1/menu/items')
+        .send({ ...VALID_ITEM, id: clientId });
+      expect(created.status).toBe(201);
+      expect(created.body.item.id).toBe(clientId);
+
+      const edited = await request(app)
+        .patch(`/api/v1/menu/items/${clientId}`)
+        .send({ name: 'Veg Biryani Deluxe', price: 80 });
+
+      expect(edited.status).toBe(200);
+      expect(edited.body.item).toMatchObject({
+        id: clientId,
+        name: 'Veg Biryani Deluxe',
+        price: 80,
+      });
+    });
   });
 
   describe('PATCH /api/v1/menu/items/:id', () => {

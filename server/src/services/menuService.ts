@@ -67,6 +67,14 @@ function trimmed(value: unknown): string {
 export function validateCreateRequest(
   request: Partial<CreateMenuItemRequest>,
 ): asserts request is CreateMenuItemRequest {
+  if (request.id !== undefined) {
+    const id = trimmed(request.id);
+    assert(id !== '', 'id cannot be empty');
+    assert(
+      /^custom-[\w-]+$/.test(id),
+      'id must start with "custom-" and contain only letters, numbers, dashes, or underscores',
+    );
+  }
   assert(trimmed(request.categoryId), 'categoryId is required');
   const name = trimmed(request.name);
   assert(name !== '', 'name is required');
@@ -219,7 +227,7 @@ export async function createMenuItem(
   validateCreateRequest(request);
   const now = Date.now();
   const record: MenuRecord = {
-    id: `custom-${randomUUID()}`,
+    id: request.id ?? `custom-${randomUUID()}`,
     branchId: DEFAULT_BRANCH_ID,
     createdAt: now,
     updatedAt: now,
