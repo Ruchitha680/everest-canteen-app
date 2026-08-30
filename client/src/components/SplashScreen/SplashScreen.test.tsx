@@ -1,0 +1,249 @@
+import { act } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import renderer from 'react-test-renderer';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import strings from '../../constants/strings.json';
+import { getTheme } from '../../theme/theme';
+import { ThemeProvider } from '../../theme/ThemeProvider';
+import { SplashScreen } from './SplashScreen';
+
+const mockReplace = jest.fn();
+const mockRetryRestore = jest.fn();
+
+const mockSessionState = {
+  isLoading: true,
+  isAuthenticated: false,
+  role: null as string | null,
+  user: null as { uid: string; email: string } | null,
+};
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({
+    replace: mockReplace,
+  }),
+}));
+
+jest.mock('../../features/auth/context/SessionContext', () => ({
+  useSession: () => ({
+    ...mockSessionState,
+    retryRestore: mockRetryRestore,
+  }),
+}));
+
+async function renderSplash(colorScheme?: 'light' | 'dark' | null) {
+  let tree: renderer.ReactTestRenderer | undefined;
+  await act(async () => {
+    tree = renderer.create(
+      <SafeAreaProvider
+        initialMetrics={{
+          insets: { top: 0, bottom: 0, left: 0, right: 0 },
+          frame: { x: 0, y: 0, width: 0, height: 0 },
+        }}
+      >
+        <ThemeProvider colorScheme={colorScheme}>
+          <SplashScreen />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+  });
+  treeRoots = [tree!];
+  return tree!;
+}
+
+describe('SplashScreen', () => {
+  beforeEach(() => {
+    mockReplace.mockClear();
+    mockRetryRestore.mockClear();
+    mockSessionState.isLoading = true;
+    mockSessionState.isAuthenticated = false;
+    mockSessionState.role = null;
+    mockSessionState.user = null;
+  });
+
+  it('renders the centralized app name and tagline', async () => {
+    const root = await renderSplash();
+
+    const texts = root.root.findAllByType(Text);
+    const renderedTexts = texts.map((node) => node.props.children);
+
+    expect(renderedTexts).toContain(strings.app.name);
+    expect(renderedTexts).toContain(strings.app.tagline);
+  });
+
+  it('keeps the same brand yellow background in both modes', async () => {
+    const light = getTheme('light');
+    const dark = getTheme('dark');
+
+    const lightRoot = await renderSplash('light');
+    const darkRoot = await renderSplash('dark');
+
+    const lightBackground = StyleSheet.flatten(
+      lightRoot.root.findByType(View).props.style,
+    ).backgroundColor;
+    const darkBackground = StyleSheet.flatten(
+      darkRoot.root.findByType(View).props.style,
+    ).backgroundColor;
+
+    expect(lightBackground).toBe(light.colors.splashBackground);
+    expect(darkBackground).toBe(dark.colors.splashBackground);
+    expect(darkBackground).toBe(lightBackground);
+  });
+
+  it('draws the wordmark and tagline with per-mode splash ink', async () => {
+    const light = getTheme('light');
+    const dark = getTheme('dark');
+
+    const root = await renderSplash();
+    const titleStyle = StyleSheet.flatten(
+      root.root.findByProps({ children: strings.app.name }).props.style,
+    );
+    expect(titleStyle.color).toBe(light.colors.onSplash);
+
+    const darkRoot = await renderSplash('dark');
+    const darkTitleStyle = StyleSheet.flatten(
+      darkRoot.root.findByProps({ children: strings.app.name }).props.style,
+    );
+    expect(darkTitleStyle.color).toBe(dark.colors.onSplash);
+    expect(dark.colors.onSplash).not.toBe(light.colors.onSplash);
+  });
+
+  it('renders the official brand logo image above the wordmark', async () => {
+    const theme = getTheme('light');
+    const root = await renderSplash();
+
+    const images = root.root.findAllByType(Image);
+    expect(images).toHaveLength(1);
+
+    const logoStyle = StyleSheet.flatten(images[0]?.props.style);
+    expect(logoStyle?.width).toBe(220);
+    expect(logoStyle?.height).toBe(220);
+    expect(logoStyle?.marginBottom).toBe(theme.spacing.xxl);
+
+    const [firstText] = root.root.findAllByType(Text);
+    expect(firstText?.props.children).not.toBe(strings.app.tagline);
+  });
+
+  it('styles the wordmark and tagline from the display text styles', async () => {
+    const theme = getTheme('light');
+    const root = await renderSplash();
+
+    const title = root.root.findByProps({ children: strings.app.name });
+    const titleStyle = StyleSheet.flatten(title.props.style);
+    expect(titleStyle).toEqual(theme.typography.textStyles.appTitle);
+    expect(String(titleStyle?.fontFamily)).toContain('Poppins');
+
+    const tagline = root.root.findByProps({ children: strings.app.tagline });
+    expect(StyleSheet.flatten(tagline.props.style)).toEqual(
+      theme.typography.textStyles.appTagline,
+    );
+  });
+
+  it('keeps the brand visuals and navigates nowhere while loading', async () => {
+    await renderSplash();
+
+    // Awaiting the render already flushed every microtask; a fixed timer
+    // would have fired by now if one still existed.
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(
+      rootHasText(strings.app.name) && rootHasText(strings.app.tagline),
+    ).toBe(true);
+  });
+
+  it('exits to the role home exactly once when authenticated', async () => {
+    mockSessionState.isLoading = false;
+    mockSessionState.isAuthenticated = true;
+    mockSessionState.role = 'user';
+    mockSessionState.user = { uid: 'uid-9', email: 'm@everest.engineering' };
+
+    await renderSplash();
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/menu?role=user');
+  });
+
+  it('exits to sign-in when there is no valid session', async () => {
+    mockSessionState.isLoading = false;
+
+    await renderSplash();
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('transitions from loading to sign-in exactly once with no premature flash', async () => {
+    const first = await renderSplash();
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    mockSessionState.isLoading = false;
+    await act(async () => {
+      first.update(
+        <ThemeProvider>
+          <SplashScreen />
+        </ThemeProvider>,
+      );
+    });
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('repeated rapid remounts stay stable without duplicate navigation', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      await renderSplash();
+    }
+    // Every mount is still unresolved: nothing navigates prematurely.
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    mockSessionState.isLoading = false;
+    mockSessionState.isAuthenticated = true;
+    mockSessionState.role = 'chef';
+    const last = await renderSplash();
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/menu?role=chef');
+    void last;
+  });
+
+  it('shows the restore error with retry when a user is stuck without a role', async () => {
+    mockSessionState.isLoading = false;
+    mockSessionState.user = { uid: 'uid-9', email: 'm@everest.engineering' };
+
+    await renderSplash();
+
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(rootHasText(strings.auth.restoreErrorTitle)).toBe(true);
+    expect(rootHasText(strings.auth.restoreErrorMessage)).toBe(true);
+    const retry = findPressableByText(strings.auth.retryAction);
+    expect(retry).toBeDefined();
+
+    await act(async () => {
+      retry?.props.onPress?.();
+    });
+    expect(mockRetryRestore).toHaveBeenCalledTimes(1);
+  });
+});
+
+function rootHasText(text: string): boolean {
+  return treeRoots.some((root) =>
+    root.root.findAllByType(Text).some((node) => node.props.children === text),
+  );
+}
+
+let treeRoots: renderer.ReactTestRenderer[] = [];
+
+function findPressableByText(
+  text: string,
+): { props: { onPress?: () => void } } | undefined {
+  for (const root of treeRoots) {
+    const candidates = root.root.findAll(
+      (node) => typeof node.props.onPress === 'function',
+    );
+    for (const node of candidates) {
+      const children = node.findAllByType(Text);
+      if (children.some((child) => child.props.children === text)) {
+        return node;
+      }
+    }
+  }
+  return undefined;
+}

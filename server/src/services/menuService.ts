@@ -1,0 +1,394 @@
+import { randomUUID } from 'node:crypto';
+import {
+  ensureFirebaseAdminApp,
+  getCanteenFirestore,
+} from '../config/firebase';
+import {
+  resolveStoreMode,
+  resetInMemoryWarningsForTests,
+  warnInMemoryOnce,
+} from './storeMode';
+import type {
+  ApiMenuItem,
+  CreateMenuItemRequest,
+  MenuRecord,
+  SeedMenuResponse,
+  UpdateMenuItemRequest,
+} from '../types/menu';
+
+export class MenuItemNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Menu item not found: ${id}`);
+    this.name = 'MenuItemNotFoundError';
+  }
+}
+
+export class ValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ValidationError';
+  }
+}
+
+/**
+ * Thrown when the configured store cannot serve requests (e.g. Firestore
+ * credentials missing/invalid). Clients are expected to keep serving their
+ * last cached menu when they see this.
+ */
+export class MenuStoreUnavailableError extends Error {
+  constructor(detail: string) {
+    super(`Menu store unavailable: ${detail}`);
+    this.name = 'MenuStoreUnavailableError';
+  }
+}
+
+const COLLECTION_ID = 'menuItems';
+/** Reserved for the future multi-branch layout; every v1 record uses it. */
+export const DEFAULT_BRANCH_ID = 'everest-hq';
+
+const memoryItems = new Map<string, MenuRecord>();
+
+/** Test-only: clears the dev-only in-memory store between scenarios. */
+export function __resetInMemoryStoreForTests(): void {
+  memoryItems.clear();
+  resetInMemoryWarningsForTests();
+}
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) {
+    throw new ValidationError(message);
+  }
+}
+
+function trimmed(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+export function validateCreateRequest(
+  request: Partial<CreateMenuItemRequest>,
+): asserts request is CreateMenuItemRequest {
+  if (request.id !== undefined) {
+    const id = trimmed(request.id);
+    assert(id !== '', 'id cannot be empty');
+    assert(
+      /^custom-[\w-]+$/.test(id),
+      'id must start with "custom-" and contain only letters, numbers, dashes, or underscores',
+    );
+  }
+  assert(trimmed(request.categoryId), 'categoryId is required');
+  const name = trimmed(request.name);
+  assert(name !== '', 'name is required');
+  assert(name.length <= 120, 'name must be 120 characters or fewer');
+  const description =
+    typeof request.description === 'string' ? request.description : '';
+  assert(
+    description.length <= 500,
+    'description must be 500 characters or fewer',
+  );
+  assert(
+    typeof request.price === 'number' &&
+      Number.isFinite(request.price) &&
+      request.price >= 0,
+    'price must be a non-negative number',
+  );
+  assert(
+    request.imageUrl === undefined ||
+      request.imageUrl === null ||
+      typeof request.imageUrl === 'string',
+    'imageUrl must be null or a string',
+  );
+  assert(
+    request.minQuantity === undefined ||
+      request.minQuantity === null ||
+      (Number.isInteger(request.minQuantity) && request.minQuantity > 0),
+    'minQuantity must be null or a positive integer',
+  );
+}
+
+export function validateUpdateRequest(
+  request: UpdateMenuItemRequest,
+): UpdateMenuItemRequest {
+  const patch: UpdateMenuItemRequest = {};
+  if (request.categoryId !== undefined) {
+    const categoryId = trimmed(request.categoryId);
+    assert(categoryId !== '', 'categoryId cannot be empty');
+    patch.categoryId = categoryId;
+  }
+  if (request.name !== undefined) {
+    const name = trimmed(request.name);
+    assert(name !== '', 'name cannot be empty');
+    assert(name.length <= 120, 'name must be 120 characters or fewer');
+    patch.name = name;
+  }
+  if (request.description !== undefined) {
+    assert(
+      typeof request.description === 'string' &&
+        request.description.length <= 500,
+      'description must be 500 characters or fewer',
+    );
+    patch.description = request.description;
+  }
+  if (request.price !== undefined) {
+    assert(
+      typeof request.price === 'number' &&
+        Number.isFinite(request.price) &&
+        request.price >= 0,
+      'price must be a non-negative number',
+    );
+    patch.price = request.price;
+  }
+  if (request.imageUrl !== undefined) {
+    assert(
+      request.imageUrl === null || typeof request.imageUrl === 'string',
+      'imageUrl must be null or a string',
+    );
+    patch.imageUrl = request.imageUrl;
+  }
+  if (request.isAvailable !== undefined) {
+    assert(
+      typeof request.isAvailable === 'boolean',
+      'isAvailable must be a boolean',
+    );
+    patch.isAvailable = request.isAvailable;
+  }
+  if (request.minQuantity !== undefined) {
+    assert(
+      request.minQuantity === null ||
+        (Number.isInteger(request.minQuantity) && request.minQuantity > 0),
+      'minQuantity must be null or a positive integer',
+    );
+    patch.minQuantity = request.minQuantity;
+  }
+  return patch;
+}
+
+function stripInternalFields(record: MenuRecord): ApiMenuItem {
+  return {
+    id: record.id,
+    categoryId: record.categoryId,
+    name: record.name,
+    description: record.description,
+    price: record.price,
+    imageUrl: record.imageUrl ?? null,
+    isAvailable: record.isAvailable,
+    minQuantity: record.minQuantity ?? null,
+  };
+}
+
+/**
+ * Runs a Firestore operation, translating unexpected failures (missing or
+ * invalid credentials, network errors) into MenuStoreUnavailableError while
+ * letting domain validation errors bubble through untouched. Shared with
+ * other services backed by the same store.
+ */
+export async function withFirestore<T>(
+  operation: () => Promise<T>,
+): Promise<T> {
+  try {
+    ensureFirebaseAdminApp();
+    return await operation();
+  } catch (error) {
+    if (
+      error instanceof ValidationError ||
+      error instanceof MenuItemNotFoundError
+    ) {
+      throw error;
+    }
+    throw new MenuStoreUnavailableError((error as Error).message);
+  }
+}
+
+async function firestoreList(): Promise<MenuRecord[]> {
+  return withFirestore(async () => {
+    const snapshot = await getCanteenFirestore()
+      .collection(COLLECTION_ID)
+      .orderBy('createdAt', 'asc')
+      .get();
+    return snapshot.docs.map((doc) => doc.data() as MenuRecord);
+  });
+}
+
+async function memoryList(): Promise<MenuRecord[]> {
+  warnInMemoryOnce('menuService');
+  return [...memoryItems.values()].sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export async function listMenuItems(): Promise<ApiMenuItem[]> {
+  const records =
+    resolveStoreMode() === 'firestore'
+      ? await firestoreList()
+      : await memoryList();
+  return records.map(stripInternalFields);
+}
+
+export async function createMenuItem(
+  request: CreateMenuItemRequest,
+): Promise<ApiMenuItem> {
+  validateCreateRequest(request);
+  const now = Date.now();
+  const record: MenuRecord = {
+    id: request.id ?? `custom-${randomUUID()}`,
+    branchId: DEFAULT_BRANCH_ID,
+    createdAt: now,
+    updatedAt: now,
+    name: trimmed(request.name),
+    description:
+      typeof request.description === 'string' ? request.description : '',
+    price: request.price,
+    imageUrl: request.imageUrl ?? null,
+    isAvailable: true,
+    minQuantity: request.minQuantity ?? null,
+    categoryId: trimmed(request.categoryId),
+  };
+
+  if (resolveStoreMode() === 'firestore') {
+    await withFirestore(() =>
+      getCanteenFirestore()
+        .collection(COLLECTION_ID)
+        .doc(record.id)
+        .set(record),
+    );
+  } else {
+    warnInMemoryOnce('menuService');
+    memoryItems.set(record.id, record);
+  }
+  return stripInternalFields(record);
+}
+
+export async function updateMenuItem(
+  id: string,
+  request: UpdateMenuItemRequest,
+): Promise<ApiMenuItem> {
+  const patch = validateUpdateRequest(request);
+
+  if (resolveStoreMode() === 'firestore') {
+    await withFirestore(async () => {
+      const docRef = getCanteenFirestore().collection(COLLECTION_ID).doc(id);
+      const current = await docRef.get();
+      if (!current.exists) {
+        throw new MenuItemNotFoundError(id);
+      }
+      await docRef.set({ ...patch, updatedAt: Date.now() }, { merge: true });
+    });
+  } else {
+    warnInMemoryOnce('menuService');
+    const current = memoryItems.get(id);
+    if (!current) {
+      throw new MenuItemNotFoundError(id);
+    }
+    memoryItems.set(id, { ...current, ...patch, updatedAt: Date.now() });
+  }
+
+  const updated =
+    resolveStoreMode() === 'firestore'
+      ? await withFirestore(async () => {
+          const doc = await getCanteenFirestore()
+            .collection(COLLECTION_ID)
+            .doc(id)
+            .get();
+          return doc.exists ? (doc.data() as MenuRecord) : undefined;
+        })
+      : memoryItems.get(id);
+  if (!updated) {
+    throw new MenuItemNotFoundError(id);
+  }
+  return stripInternalFields(updated);
+}
+
+export async function deleteMenuItem(id: string): Promise<void> {
+  if (resolveStoreMode() === 'firestore') {
+    await withFirestore(async () => {
+      const docRef = getCanteenFirestore().collection(COLLECTION_ID).doc(id);
+      const current = await docRef.get();
+      if (!current.exists) {
+        throw new MenuItemNotFoundError(id);
+      }
+      await docRef.delete();
+    });
+    return;
+  }
+  warnInMemoryOnce('menuService');
+  if (!memoryItems.delete(id)) {
+    throw new MenuItemNotFoundError(id);
+  }
+}
+
+/**
+ * One-time bootstrap helper: inserts only ids that do not exist yet, so
+ * re-running never duplicates items or clobbers chef-made changes.
+ */
+export async function seedMenuItems(
+  items: ApiMenuItem[],
+): Promise<SeedMenuResponse> {
+  assert(Array.isArray(items), 'items must be an array');
+
+  let added = 0;
+  let skipped = 0;
+
+  if (resolveStoreMode() === 'firestore') {
+    await withFirestore(async () => {
+      const collection = getCanteenFirestore().collection(COLLECTION_ID);
+      const baseTime = Date.now();
+      for (let index = 0; index < items.length; index += 1) {
+        const item = items[index];
+        assert(item !== undefined, `items[${index}] is required`);
+        assert(trimmed(item.id) !== '', `items[${index}].id is required`);
+        validateCreateRequest({
+          categoryId: item.categoryId,
+          name: item.name,
+          description: item.description,
+          price: item.price,
+          imageUrl: item.imageUrl,
+          minQuantity: item.minQuantity,
+        });
+        const docRef = collection.doc(item.id);
+        const exists = (await docRef.get()).exists;
+        if (exists) {
+          skipped += 1;
+          continue;
+        }
+        await docRef.set({
+          ...item,
+          imageUrl: item.imageUrl ?? null,
+          minQuantity: item.minQuantity ?? null,
+          isAvailable: item.isAvailable ?? true,
+          branchId: DEFAULT_BRANCH_ID,
+          createdAt: baseTime + index,
+          updatedAt: baseTime + index,
+        } satisfies MenuRecord);
+        added += 1;
+      }
+    });
+    return { added, skipped };
+  }
+
+  warnInMemoryOnce('menuService');
+  const baseTime = Date.now();
+  items.forEach((item, index) => {
+    assert(item !== undefined, `items[${index}] is required`);
+    assert(trimmed(item.id) !== '', `items[${index}].id is required`);
+    validateCreateRequest({
+      categoryId: item.categoryId,
+      name: item.name,
+      description: item.description,
+      price: item.price,
+      imageUrl: item.imageUrl,
+      minQuantity: item.minQuantity,
+    });
+    if (memoryItems.has(item.id)) {
+      skipped += 1;
+      return;
+    }
+    memoryItems.set(item.id, {
+      ...item,
+      imageUrl: item.imageUrl ?? null,
+      minQuantity: item.minQuantity ?? null,
+      isAvailable: item.isAvailable ?? true,
+      branchId: DEFAULT_BRANCH_ID,
+      createdAt: baseTime + index,
+      updatedAt: baseTime + index,
+    });
+    added += 1;
+  });
+  return { added, skipped };
+}

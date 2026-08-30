@@ -14,6 +14,8 @@ This project allows the user to order food from the canteen where user can able 
 
 - [Installation](#installation)
 
+- [Secrets Management (Infisical)](#secrets-management-infisical)
+
 - [Usage](#usage)
 
 - [Testing](#testing)
@@ -32,13 +34,33 @@ This project allows the user to order food from the canteen where user can able 
 
 - User can place orders and track their status.
 
-- Admin can manage menu items and view all orders.
+- User can pay for their orders online via Razorpay.
+
+- Users receive order-status notifications (web push via FCM and native Android notifications via notifee).
+
+- Completed orders are automatically cleaned up after 72 hours (Firestore TTL).
+
+- Admin can manage menu items, view all orders, and control the canteen's open/closed status.
 
 ## Tech Stack
 
-1. Firebase cloud functions(Backend)
+- **Frontend** — [React Native](https://reactnative.dev) with [Expo](https://expo.dev) ([React Native Web](https://necolas.github.io/react-native-web/) for the web build, [Expo Router](https://docs.expo.dev/router/introduction/) for navigation, [TypeScript](https://www.typescriptlang.org)), supporting Android & Web.
+    - **UI & styling** — custom theme (`client/src/theme/`), fonts via [@expo-google-fonts](https://www.npmjs.com/package/@expo-google-fonts/poppins) (Poppins, Playfair Display), icons via [lucide-react-native](https://lucide.dev) and [@expo/vector-icons](https://docs.expo.dev/guides/icons/).
+    - **Local storage** — [@react-native-async-storage/async-storage](https://react-native-async-storage.github.io/async-storage/).
 
-2. React Native with Expo and TypeScript (Client)
+- **Backend** — [Node.js](https://nodejs.org) + [Express](https://expressjs.com) hosted as [Firebase Cloud Functions](https://firebase.google.com/docs/functions), using the [Firebase Admin SDK](https://firebase.google.com/docs/reference/admin/node).
+
+- **Database** — [Cloud Firestore](https://firebase.google.com/docs/firestore) with realtime menu/order sync; native TTL cleans up completed orders after 72 hours (spec 013).
+
+- **Authentication** — [Firebase Authentication](https://firebase.google.com/docs/auth) (email/password sign-up & sign-in, password reset).
+
+- **Notifications** — [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging) for web push, with a [firebase-messaging-sw.js](https://firebase.google.com/docs/cloud-messaging/js/client) service worker, and [Notifee](https://notifee.app) (`@notifee/react-native`) for native Android notifications.
+
+- **Payments** — [Razorpay](https://razorpay.com) in test mode via [react-native-razorpay](https://www.npmjs.com/package/react-native-razorpay) and [react-native-webview](https://github.com/react-native-webview/react-native-webview).
+
+- **Secrets & environment** — [Infisical](https://infisical.com) CLI for runtime-injected secrets (`infisical run`).
+
+- **Tooling & quality gates** — [TypeScript](https://www.typescriptlang.org), [Jest](https://jestjs.io) + [jest-expo](https://docs.expo.dev/develop/unit-testing/) + [Supertest](https://github.com/ladjs/supertest), [ESLint](https://eslint.org) + [typescript-eslint](https://typescript-eslint.io), [Prettier](https://prettier.io), [concurrently](https://www.npmjs.com/package/concurrently), [expo-doctor](https://docs.expo.dev/doctors/).
 
 ## Pre-requisites
 
@@ -56,31 +78,123 @@ This project allows the user to order food from the canteen where user can able 
 
         cd everest-canteen-app
 
-3.  Install the dependencies / pre-requisites needed to run the application
+3.  Install all dependencies for both apps with a single install (Node.js 22+ required)
 
-4.  To install the required packages:
+        npm ci
 
-        npm install
+## Secrets Management (Infisical)
+
+Secrets (API keys, Firebase credentials, etc.) are managed with [Infisical](https://infisical.com) and injected into the process at runtime. No secret values are ever stored in this repository — the committed `.infisical.json` only tells the CLI which Infisical workspace to pull from.
+
+### One-time setup for new developers
+
+1.  Install the Infisical CLI:
+
+        brew install infisical/get-cli/infisical
+
+    or via npm:
+
+        npm install -g @infisical/cli
+
+2.  Get project access: ask the project admin to invite your email to the Infisical project (dashboard → Project Settings → Members).
+
+3.  Log in — this opens a browser and links the CLI to **your own** Infisical account:
+
+        infisical login
+
+4.  Link your local clone to the project workspace. This is usually not needed because `.infisical.json` is already committed; only run this if that file is missing:
+
+        infisical init
+
+### Running the app with secrets
+
+From the repository root, prefix any command with `infisical run`. Secrets are fetched from the selected environment and injected as environment variables at runtime:
+
+        infisical run --env=dev -- npm run dev           # client + server together
+        infisical run --env=dev -- npm run dev:server    # server only
+
+Notes:
+
+- `--env=dev` selects the `dev` environment in the Infisical dashboard.
+- Secrets live only in memory during execution — they are never written to disk or git.
+- To add or change a secret, update it in the Infisical dashboard (or `infisical secrets set KEY=value --env=dev`), not in local `.env` files.
+- Never commit real credentials. Use `server/.env.example` as a reference for which variables exist.
+
+#### Chef write guard (menu & canteen status mutations)
+
+Mutating menu/canteen-status API calls are gated by `MENU_WRITE_TOKEN`
+(`x-menu-write-token` header; client twin: `EXPO_PUBLIC_MENU_WRITE_TOKEN`).
+When no token is configured the guard **fails closed** — local development
+must set `MENU_WRITE_ALLOW_OPEN=on` in the Infisical `dev` environment to
+keep chef edits demoable:
+
+        infisical secrets set MENU_WRITE_ALLOW_OPEN=on --env=dev
+
+Deployed environments must instead set a strong `MENU_WRITE_TOKEN`.
+
+#### Payments, menu images & notifications
+
+- **Payments:** online payments use Razorpay in **test mode** — server secrets
+  are injected from Infisical (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`; see
+  `server/.env.example`). Never commit real credentials.
+- **Menu images:** item photos referenced by `imageUrl` paths like
+  `/images/food/<item-id>.jpg` are served from `client/public/images/food/` on
+  web; Android bundles the same images at build time through the
+  `foodImageAssets` map in `client/src/features/menu/data/foodImageAssets.ts`.
+- **Notifications:** order-status notifications use Firebase Cloud Messaging —
+  a web service worker (`client/public/firebase-messaging-sw-v3.js`) and native
+  Android notifications via `notifee`.
 
 ## Usage
 
-1.  Start the Expo development server by using
+### Client (React Native + Expo — Android & Web)
 
+All client commands run from the `client/` folder:
+
+        cd client
         npx expo start
 
-    (`npm start` also works, as it runs `expo start` behind the scenes)
+1. To run the application on an Android device/emulator use `npx expo start --android` (or press `a` in the running terminal)
 
-**Note:** Make sure that virtual device is started in android studio before running in android platform.
+    **Note:** Make sure that virtual device is started in android studio before running in android platform.
 
-2. To run the application for android device use `npx expo start --android` (or press `a` in the running terminal)
+2. To run the application for web use `npx expo start --web` (or press `w` in the running terminal)
 
-3. To run the application for web use `npx expo start --web` (or press `w` in the running terminal)
+### Server (Firebase Cloud Functions + Express)
+
+Build and start the API locally:
+
+        npm run build:server
+        node server/dist/local.js
+
+The status endpoint is then available at `http://localhost:3000/api/status` (override the port via the `PORT` environment variable). See `server/.env.example` for configuration placeholders — never commit real secrets.
+
+For deployment, the Express app is exported as the Cloud Function `api` in `server/src/functions.ts`, wired through the root `firebase.json`.
 
 ## Testing
 
-* Here jest is used for testing. Run the tests by using :
+Jest runs as two projects from the repository root:
 
-        npm test
+        npm run test:client   # client tests (jest-expo)
+        npm run test:server   # server tests (node environment)
+
+Other quality gates:
+
+        npm run typecheck          # client TypeScript
+        npm run typecheck:server   # server TypeScript
+        npm run lint:client        # eslint client/
+        npm run lint:server        # eslint server/
+        npm run format:check:client
+        npm run format:check:server
+
+## Operational scripts
+
+Run from the repository root:
+
+    npm run ttl:enable:dev   # activate the 72h Firestore TTL on orders + backfill legacy done orders
+    npm run seed:menu        # seed the menu from server/scripts/menu-items.json
+    npm run menu:export-seed # regenerate menu-items.json from the live menu
+    npm run dev:proxy        # local API proxy for development
 
 
 ## Contribution

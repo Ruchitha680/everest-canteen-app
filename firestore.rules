@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// Spec 007 — Menu Firestore Sync
+// Clients get READ-ONLY access to the shared canteen menu. Every mutation
+// flows through the Express API on Firebase Functions using the Admin SDK,
+// which bypasses these rules entirely. Deploy separately:
+//   firebase deploy --only firestore:rules
+//
+// Spec 009 — Real-Time Order Sync: customers may read their own order
+// documents; the configured chef (config/chefEmail) may additionally read
+// all orders for the live kitchen queue. Writes remain server-only.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /menuItems/{itemId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    // Web clients live-follow the chef's Open/Paused decision via onSnapshot
+    // (menuRealtime.ts). Single-doc reads only; writes stay server-side.
+    match /config/serviceStatus {
+      allow get: if true;
+    }
+
+    // Rules-side source of truth for who the chef is (spec 009 R3).
+    // Seeded once alongside the CHEF_EMAIL env var; never written by apps.
+    match /config/chefEmail {
+      allow get: if request.auth != null;
+    }
+
+    // Order documents (spec 009): read scoped to the owning customer or
+    // the configured chef; nobody reads or writes through client SDKs
+    // beyond that. All writes go through the Express API/Admin SDK.
+    match /orders/{orderId} {
+      allow get, list: if request.auth != null &&
+        (
+          resource.data.uid == request.auth.uid ||
+          request.auth.token.email ==
+            get(/databases/$(database)/documents/config/chefEmail).data.email
+        );
+      allow create, update, delete: if false;
+    }
+
+    // Spec 010 — ticket lifecycle. The tickets queue is team-wide: every signed-in
+    // member may read any ticket (list + details), matching the API. Every
+    // mutation is authorization-checked in the Express API via the Admin SDK,
+    // which bypasses these rules entirely.
+    match /tickets/{ticketId} {
+      allow get, list: if request.auth != null;
+      allow create, update, delete: if false;
+    }
+
+    // User profile documents (display name resolution for tickets).
+    match /users/{uid} {
+      allow get: if request.auth != null;
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

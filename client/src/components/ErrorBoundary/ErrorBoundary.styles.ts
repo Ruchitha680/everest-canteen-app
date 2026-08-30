@@ -1,0 +1,45 @@
+import { StyleSheet } from 'react-native';
+
+import type { Theme } from '../../theme/theme';
+
+export const createStyles = ({ colors, fonts, radius, spacing }: Theme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      backgroundColor: colors.surface,
+    },
+    title: {
+      fontFamily: fonts.bold,
+      fontSize: 24,
+      color: colors.heading,
+      marginBottom: spacing.md,
+    },
+    messageScroll: {
+      maxHeight: 200,
+      width: '100%',
+    },
+    messageContent: {
+      flexGrow: 1,
+    },
+    message: {
+      fontFamily: fonts.regular,
+      fontSize: 16,
+      color: colors.error,
+      textAlign: 'center',
+    },
+    button: {
+      marginTop: spacing.lg,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      borderRadius: radius.button,
+      backgroundColor: colors.accent,
+    },
+    buttonLabel: {
+      fontFamily: fonts.semibold,
+      fontSize: 16,
+      color: colors.textOnAccent,
+    },
+  });

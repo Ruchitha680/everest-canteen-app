@@ -1,0 +1,105 @@
+import type { Express } from 'express';
+import request from 'supertest';
+import { createApp } from './app';
+import { getRegistrationStatus } from './services/registrationService';
+
+jest.mock('./services/registrationService', () => ({
+  getRegistrationStatus: jest.fn(),
+}));
+
+const mockGetRegistrationStatus = jest.mocked(getRegistrationStatus);
+
+describe('GET /api/v1/auth/registration-status contract', () => {
+  const ORIGINAL_ENV = { ...process.env };
+  let app: Express;
+
+  beforeAll(() => {
+    process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
+    app = createApp();
+  });
+
+  afterAll(() => {
+    process.env = ORIGINAL_ENV;
+  });
+
+  beforeEach(() => {
+    mockGetRegistrationStatus.mockReset();
+  });
+
+  it.each([['unknown'], ['pending'], ['registered']] as const)(
+    'returns exactly {"status":"%s"} on success',
+    async (status) => {
+      mockGetRegistrationStatus.mockResolvedValue(status);
+
+      const res = await request(app)
+        .get('/api/v1/auth/registration-status')
+        .query({ email: `user-${status}@everest.engineering` });
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toMatch(/json/);
+      expect(res.body).toStrictEqual({ status });
+    },
+  );
+
+  it('returns the ApiErrorResponse envelope for INVALID_EMAIL', async () => {
+    const res = await request(app)
+      .get('/api/v1/auth/registration-status')
+      .query({ email: 'not-an-email' });
+
+    expect(res.status).toBe(400);
+    expect(Object.keys(res.body)).toStrictEqual(['error']);
+    expect(Object.keys(res.body.error).sort()).toStrictEqual([
+      'code',
+      'message',
+    ]);
+    expect(typeof res.body.error.message).toBe('string');
+    expect(res.body.error.message.length).toBeGreaterThan(0);
+  });
+
+  it('returns the ApiErrorResponse envelope for INVALID_DOMAIN', async () => {
+    const res = await request(app)
+      .get('/api/v1/auth/registration-status')
+      .query({ email: 'someone@gmail.com' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_DOMAIN');
+  });
+
+  it('maps unexpected service failures to 500 INTERNAL via errorHandler', async () => {
+    mockGetRegistrationStatus.mockRejectedValue(new Error('boom'));
+
+    const res = await request(app)
+      .get('/api/v1/auth/registration-status')
+      .query({ email: 'alice@everest.engineering' });
+
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('INTERNAL');
+  });
+
+  it('leaves the existing /api/status contract untouched', async () => {
+    const res = await request(app).get('/api/status');
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('ok');
+    expect(res.body.service).toBe('e-canteen-api');
+  });
+
+  it('allows cross-origin web clients via CORS', async () => {
+    const res = await request(app)
+      .get('/api/v1/auth/registration-status')
+      .query({ email: 'alice@everest.engineering' })
+      .set('Origin', 'http://localhost:8090');
+
+    expect(res.headers['access-control-allow-origin']).toBe(
+      'http://localhost:8090',
+    );
+  });
+
+  it('rejects unknown origins from CORS', async () => {
+    const res = await request(app)
+      .get('/api/status')
+      .set('Origin', 'http://evil.example');
+
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});

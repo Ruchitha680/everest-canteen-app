@@ -1,0 +1,107 @@
+import { Platform } from 'react-native';
+
+import type { MenuItem } from '../types';
+import { realtimeMenuSupported, subscribeRemoteMenu } from './menuRealtime';
+
+jest.mock('react-native', () => ({
+  Platform: { OS: 'web' },
+}));
+
+type SnapshotHandler = (snapshot: {
+  docs: Array<{ id: string; data: () => unknown }>;
+}) => void;
+
+const stopSpy = jest.fn();
+let capturedNext: SnapshotHandler = () => {};
+let capturedError: (() => void) | undefined;
+
+const mockGetFirebaseFirestore = jest.fn(() => ({ fakeDb: true }));
+const mockCollection = jest.fn((..._args: unknown[]) => ({ ref: true }));
+const mockOrderBy = jest.fn((..._args: unknown[]) => ({ order: true }));
+const mockQuery = jest.fn((...args: unknown[]) => args[0]);
+const mockOnSnapshot = jest.fn((...args: unknown[]) => {
+  capturedNext = args[1] as SnapshotHandler;
+  capturedError = args[2] as (() => void) | undefined;
+  return stopSpy;
+});
+
+jest.mock('firebase/firestore', () => ({
+  collection: (...args: unknown[]) => mockCollection(...args),
+  orderBy: (...args: unknown[]) => mockOrderBy(...args),
+  query: (...args: unknown[]) => mockQuery(...args),
+  onSnapshot: (...args: unknown[]) => mockOnSnapshot(...args),
+}));
+
+jest.mock('../../../services/firebase/firebase', () => ({
+  getFirebaseFirestore: () => mockGetFirebaseFirestore(),
+}));
+
+const RECORD = {
+  categoryId: 'snacks',
+  name: 'Pakora',
+  description: 'Fresh fried.',
+  price: 45,
+  imageUrl: null,
+  isAvailable: true,
+  minQuantity: null,
+  branchId: 'everest-hq',
+  createdAt: 1,
+  updatedAt: 2,
+};
+
+describe('menuRealtime', () => {
+  const ORIGINAL_ENV = { ...process.env };
+
+  beforeEach(() => {
+    Platform.OS = 'web';
+    process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = 'on';
+  });
+
+  afterEach(() => {
+    process.env = ORIGINAL_ENV;
+  });
+
+  it('is supported on web when remote sync is on', () => {
+    expect(realtimeMenuSupported()).toBe(true);
+  });
+
+  it('delivers mapped items and strips internal record fields', () => {
+    const seen: MenuItem[][] = [];
+    subscribeRemoteMenu((items) => seen.push(items));
+
+    expect(mockGetFirebaseFirestore).toHaveBeenCalled();
+    expect(mockCollection).toHaveBeenCalledWith({ fakeDb: true }, 'menuItems');
+    expect(mockOrderBy).toHaveBeenCalledWith('createdAt', 'asc');
+
+    capturedNext({
+      docs: [
+        { id: 'lunch-veg-biryani', data: () => RECORD },
+        { id: 'broken-doc', data: () => ({ name: 'incomplete' }) },
+      ],
+    });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toStrictEqual([
+      {
+        id: 'lunch-veg-biryani',
+        categoryId: 'snacks',
+        name: 'Pakora',
+        description: 'Fresh fried.',
+        price: 45,
+        imageUrl: null,
+        isAvailable: true,
+        minQuantity: null,
+      },
+    ]);
+  });
+
+  it('passes unsubscribe through and surfaces errors to the fallback hook', () => {
+    const onError = jest.fn();
+    const unsubscribe = subscribeRemoteMenu(jest.fn(), onError);
+
+    expect(unsubscribe).toBe(stopSpy);
+
+    capturedError?.();
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      client: ${{ steps.check.outputs.client }}
+      server: ${{ steps.check.outputs.server }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: check
+        run: |
+          echo "client=$([ -d client ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "server=$([ -d server ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  client-checks:
+    name: Client checks
+    needs: detect
+    if: needs.detect.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        if: hashFiles('client/**/*.ts', 'client/**/*.tsx') != ''
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint:client
+
+      - name: Format check
+        run: npm run format:check:client
+
+      - name: Unit tests
+        run: npm run test:client
+
+  server-checks:
+    name: Server checks
+    needs: detect
+    if: needs.detect.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint:server
+
+      - name: Type check
+        run: npm run typecheck:server
+        
+      - name: Format check
+        run: npm run format:check:server
+
+      - name: Unit tests
+        run: npm run test:server

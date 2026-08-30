@@ -1,0 +1,192 @@
+import { act } from 'react';
+import renderer from 'react-test-renderer';
+import strings from '../../../../constants/strings.json';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import type { MenuItem } from '../../types';
+import { MenuItemCard } from './MenuItemCard';
+
+const availableItem: MenuItem = {
+  id: 'test-item',
+  categoryId: 'breakfast',
+  name: 'A very long item name that should gracefully truncate inside the card',
+  description:
+    'An equally long description that wraps to at most two lines without ever breaking the card layout in any width.',
+  price: 42,
+  imageUrl: null,
+  isAvailable: true,
+  minQuantity: null,
+};
+
+const unavailableItem: MenuItem = { ...availableItem, isAvailable: false };
+
+async function renderCard(ui: React.ReactElement) {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(<ThemeProvider>{ui}</ThemeProvider>);
+  });
+  return tree;
+}
+
+describe('MenuItemCard', () => {
+  it('renders skeleton image, copy, and price', async () => {
+    const tree = await renderCard(
+      <MenuItemCard item={availableItem} role="user" />,
+    );
+
+    expect(tree.root.findByProps({ testID: 'skeleton-image' })).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: availableItem.name }),
+    ).toBeDefined();
+    expect(tree.root.findByProps({ children: '₹42' })).toBeDefined();
+  });
+
+  it('shows chef action pills only for the chef role', async () => {
+    const chefTree = await renderCard(
+      <MenuItemCard
+        item={availableItem}
+        role="chef"
+        onEdit={() => {}}
+        onHideToggle={() => {}}
+        onDelete={() => {}}
+      />,
+    );
+    expect(chefTree.root.findByProps({ testID: `edit-${availableItem.id}` }));
+    expect(
+      chefTree.root.findByProps({ testID: 'lucide-icon-SquarePen' }),
+    ).toBeDefined();
+    expect(chefTree.root.findByProps({ testID: `hide-${availableItem.id}` }));
+    expect(chefTree.root.findByProps({ testID: `delete-${availableItem.id}` }));
+
+    const userTree = await renderCard(
+      <MenuItemCard item={availableItem} role="user" />,
+    );
+    expect(() =>
+      userTree.root.findByProps({ testID: `edit-${availableItem.id}` }),
+    ).toThrow();
+    expect(() =>
+      userTree.root.findByProps({ testID: `delete-${availableItem.id}` }),
+    ).toThrow();
+  });
+
+  it('gives users a working stepper for available items', async () => {
+    let increments = 0;
+    const tree = await renderCard(
+      <MenuItemCard
+        item={availableItem}
+        role="user"
+        quantity={2}
+        onIncrement={() => {
+          increments += 1;
+        }}
+      />,
+    );
+
+    expect(
+      tree.root.findByProps({ testID: 'quantity-stepper-increment' }).props
+        .disabled,
+    ).toBe(false);
+    expect(
+      tree.root.findByProps({ testID: 'quantity-stepper-count' }).props
+        .children,
+    ).toBe(2);
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'quantity-stepper-increment' })
+        .props.onPress();
+    });
+    expect(increments).toBe(1);
+  });
+
+  it('badges unavailable items and disables their stepper', async () => {
+    const tree = await renderCard(
+      <MenuItemCard item={unavailableItem} role="user" />,
+    );
+
+    expect(
+      tree.root.findByProps({ children: strings.menu.unavailableBadge }),
+    ).toBeDefined();
+
+    expect(
+      tree.root.findByProps({ testID: 'quantity-stepper-increment' }).props
+        .disabled,
+    ).toBe(true);
+  });
+
+  it('truncates long names to one line and descriptions to two', async () => {
+    const tree = await renderCard(
+      <MenuItemCard item={availableItem} role="user" />,
+    );
+
+    expect(
+      tree.root.findByProps({ children: availableItem.name }).props
+        .numberOfLines,
+    ).toBe(1);
+    expect(
+      tree.root.findByProps({ children: availableItem.description }).props
+        .numberOfLines,
+    ).toBe(2);
+  });
+
+  it('labels the chef pill as Show when the item is unavailable', async () => {
+    const tree = await renderCard(
+      <MenuItemCard item={unavailableItem} role="chef" />,
+    );
+
+    expect(
+      tree.root.findByProps({ children: strings.menu.showItem }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ children: strings.menu.hideItem }),
+    ).toThrow();
+  });
+
+  it('mutes unavailable content and badges it for both themes', async () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      let tree!: renderer.ReactTestRenderer;
+      await act(async () => {
+        tree = renderer.create(
+          <ThemeProvider colorScheme={scheme}>
+            <MenuItemCard item={unavailableItem} role="chef" />
+          </ThemeProvider>,
+        );
+      });
+
+      const mutedNodes = tree.root.findAll(
+        (node) =>
+          Array.isArray(node.props.style) &&
+          node.props.style.some((entry) => entry?.opacity === 0.55),
+      );
+      expect(mutedNodes.length).toBeGreaterThan(0);
+      expect(
+        tree.root.findByProps({ children: strings.menu.unavailableBadge }),
+      ).toBeDefined();
+    }
+  });
+
+  it('renders available cards unmuted and badge-free in both themes', async () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      let tree!: renderer.ReactTestRenderer;
+      await act(async () => {
+        tree = renderer.create(
+          <ThemeProvider colorScheme={scheme}>
+            <MenuItemCard item={availableItem} role="chef" />
+          </ThemeProvider>,
+        );
+      });
+
+      const mutedNodes = tree.root.findAll(
+        (node) =>
+          Array.isArray(node.props.style) &&
+          node.props.style.some((entry) => entry?.opacity === 0.55),
+      );
+      expect(mutedNodes).toHaveLength(0);
+      expect(
+        tree.root.findByProps({ children: strings.menu.hideItem }),
+      ).toBeDefined();
+      expect(() =>
+        tree.root.findByProps({ children: strings.menu.unavailableBadge }),
+      ).toThrow();
+    }
+  });
+});

@@ -1,0 +1,1070 @@
+jest.mock('../../../profile/hooks/useProfile', () => ({
+  useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
+}));
+
+jest.mock('react-native-webview', () => ({
+  WebView: 'WebView',
+}));
+
+// The real SessionProvider subscribes via the modular SDK; isolate it here
+// (the provider under test stays real, only the Firebase transport fakes).
+jest.mock('firebase/auth', () => ({
+  onAuthStateChanged: jest.fn(() => jest.fn()),
+  signOut: jest.fn(),
+}));
+
+import { act } from 'react';
+import { Text } from 'react-native';
+import renderer from 'react-test-renderer';
+
+jest.mock('expo-router', () => ({
+  Redirect: () => null,
+  useRouter: () => ({ push: mockRouterPush }),
+  useIsFocused: () => true,
+}));
+
+jest.mock('../../../cart/services/cartApi', () => ({
+  addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+  setItemQuantity: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+}));
+
+jest.mock('../../../cart/services/cartStorage', () => ({
+  loadCartQuantities: jest.fn().mockResolvedValue({}),
+  saveCartQuantities: jest.fn().mockResolvedValue(undefined),
+  clearCartQuantities: jest.fn().mockResolvedValue(undefined),
+}));
+
+import strings from '../../../../constants/strings.json';
+import {
+  SessionProvider,
+  useSession,
+} from '../../../auth/context/SessionContext';
+import { CartProvider, useCart } from '../../../cart/context/CartContext';
+import { MenuDataProvider } from '../../../menu/context/MenuDataContext';
+import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
+import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { OrdersScreen } from './OrdersScreen';
+import {
+  confirmAndCreateOrder,
+  createCheckoutSession,
+} from '../../../payments/services/paymentsApi';
+import { openCheckout } from '../../../payments/services/razorpayCheckout';
+import { listOrders } from '../../services/ordersApi';
+
+const mockSessionUserRef: {
+  current: { uid: string; getIdToken: () => Promise<string> } | null;
+} = {
+  current: {
+    uid: 'user-1',
+    getIdToken: async () => 'tok-1',
+  },
+};
+
+jest.mock('../../../../services/firebase/firebase', () => ({
+  getFirebaseAuth: () => ({ currentUser: mockSessionUserRef.current }),
+  getFirebaseFirestore: () => ({}),
+}));
+jest.mock('../../../payments/services/paymentsApi', () => ({
+  createCheckoutSession: jest.fn(),
+  confirmAndCreateOrder: jest.fn(),
+}));
+jest.mock('../../../payments/services/razorpayCheckout', () => ({
+  openCheckout: jest.fn(),
+}));
+jest.mock('../../services/ordersApi', () => ({
+  listOrders: jest.fn(),
+}));
+
+jest.mock('../../../cart/hooks/useCartValidation', () => ({
+  useCartValidation: () => ({
+    hasUnavailableItems: false,
+    hasQuantityViolations: false,
+    canPlaceOrder: true,
+    itemValidations: [],
+  }),
+}));
+
+jest.mock('../../../cart/hooks/useHasUnavailableInCart', () => ({
+  useHasUnavailableInCart: () => false,
+}));
+
+jest.mock('../../../cart/context/CartWarningContext', () => ({
+  CartWarningProvider: ({ children }: { children: React.ReactNode }) =>
+    children,
+  useCartWarning: () => ({
+    pendingRemovals: [],
+    recordRemoval: jest.fn(),
+    consumeRemovals: jest.fn(() => []),
+  }),
+}));
+
+jest.mock('../../../toast/context/ToastContext', () => ({
+  useToast: () => ({ show: jest.fn(), dismiss: jest.fn() }),
+  ToastProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+import type { OrderSummary } from '../../types';
+
+let mockStoredUserOrders: OrderSummary[] | null;
+let mockPushUserOrders: (() => void) | undefined;
+const mockStopUserOrders = jest.fn();
+
+jest.mock('../../services/userOrdersStorage', () => ({
+  USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
+  loadUserOrders: () => Promise.resolve(mockStoredUserOrders),
+  saveUserOrders: (orders: OrderSummary[]) => {
+    mockStoredUserOrders = orders;
+    return Promise.resolve();
+  },
+  fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
+  subscribeToUserOrders: (
+    handler: () => void,
+    _getAuthToken: () => Promise<string | null>,
+  ) => {
+    mockPushUserOrders = handler;
+    return mockStopUserOrders;
+  },
+}));
+
+const mockCreateCheckoutSession = jest.mocked(createCheckoutSession);
+const mockConfirmAndCreateOrder = jest.mocked(confirmAndCreateOrder);
+const mockOpenCheckout = jest.mocked(openCheckout);
+const mockListOrders = jest.mocked(listOrders);
+
+const SESSION = {
+  razorpayOrderId: 'order_RB58MiP5SPFYyM',
+  keyId: 'rzp_test_XXXXXXXXXXXX',
+  amountPaise: 4000,
+  currency: 'INR' as const,
+  displayTotal: '₹40.00',
+};
+
+const CONFIRMATION = {
+  razorpayOrderId: 'order_RB58MiP5SPFYyM',
+  razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+  razorpaySignature: '9ef4ff',
+};
+
+function flushMicrotasks(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+beforeEach(() => {
+  mockCreateCheckoutSession.mockReset();
+  mockConfirmAndCreateOrder.mockReset();
+  mockOpenCheckout.mockReset();
+  mockListOrders.mockReset();
+  mockStoredUserOrders = null;
+  mockPushUserOrders = undefined;
+  mockStopUserOrders.mockClear();
+  mockSessionUserRef.current = {
+    uid: 'user-1',
+    getIdToken: async () => 'tok-1',
+  };
+});
+
+const mockRouterPush = jest.fn();
+
+function SessionRoleSetter() {
+  const session = useSession();
+  return (
+    <Text
+      onPress={() => {
+        session.setRole('user');
+      }}
+    >
+      role
+    </Text>
+  );
+}
+
+function TapToAdd({
+  itemId,
+  label = 'add',
+}: {
+  itemId: string;
+  label?: string;
+}) {
+  const { increment } = useCart();
+  return (
+    <Text
+      onPress={() => {
+        increment(itemId);
+      }}
+    >
+      {label}
+    </Text>
+  );
+}
+
+async function renderOrders(isCompact = false) {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <ThemeProvider>
+        <SessionProvider>
+          <MenuDataProvider>
+            <CartProvider>
+              <SessionRoleSetter />
+              <TapToAdd itemId="breakfast-aloo-paratha" />
+              <TapToAdd itemId="snacks-samosa" label="add-samosa" />
+              <OrdersScreen isCompact={isCompact} />
+            </CartProvider>
+          </MenuDataProvider>
+        </SessionProvider>
+      </ThemeProvider>,
+    );
+  });
+  return tree;
+}
+
+describe('OrdersScreen', () => {
+  it('shows a cart icon and the empty message while the cart is empty', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.orders.title }),
+    ).toBeDefined();
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'orders-empty-icon' }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.orders.empty }),
+    ).toBeDefined();
+  });
+
+  it('lists items with a stepper, unique-item count and grand total', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    const add = tree.root.findByProps({ children: 'add' });
+    await act(async () => {
+      add.props.onPress();
+    });
+    await act(async () => {
+      add.props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.orders.title }),
+    ).toBeDefined();
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'cart-stepper-breakfast-aloo-paratha' })
+        .props.quantity,
+    ).toBe(2);
+    expect(
+      tree.root.findAllByProps({ children: '₹20' }).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      tree.root.findByProps({
+        children: `Total · ${strings.orders.itemsCountOther.replace('{count}', '2')}`,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
+    ).toBe('₹40.00');
+  });
+
+  it('shows both fee rows as ₹0.00 while settlement is within the free window', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    const add = tree.root.findByProps({ children: 'add' });
+    await act(async () => {
+      add.props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.orders.feeProcessingLabel }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.orders.feeSettlementLabel }),
+    ).toBeDefined();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.orders.feeProcessingRateLabel,
+      }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({
+        children: strings.orders.feeSettlementRateLabel,
+      }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findByProps({ testID: 'orders-fee-processing' }).props.children,
+    ).toBe('₹0.00');
+    expect(
+      tree.root.findByProps({ testID: 'orders-fee-settlement' }).props.children,
+    ).toBe('₹0.00');
+    expect(tree.root.findByProps({ testID: 'orders-fee-rows' })).toBeDefined();
+  });
+
+  it('hides the fee rows while the cart is empty', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findAllByProps({ testID: 'orders-fee-rows' }),
+    ).toHaveLength(0);
+  });
+
+  it('updates the grand total from the stepper and removes at minimum quantity', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    const add = tree.root.findByProps({ children: 'add' });
+    await act(async () => {
+      add.props.onPress();
+    });
+
+    const stepperId = 'cart-stepper-breakfast-aloo-paratha';
+    act(() => {
+      tree.root
+        .findByProps({ testID: `${stepperId}-increment` })
+        .props.onPress();
+    });
+    expect(
+      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
+    ).toBe('₹40.00');
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: `${stepperId}-decrement` })
+        .props.onPress();
+    });
+    expect(
+      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
+    ).toBe('₹20.00');
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: `${stepperId}-decrement` })
+        .props.onPress();
+    });
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+  });
+
+  it('removes an item instantly through its cross button', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'cart-remove-breakfast-aloo-paratha' })
+        .props.onPress();
+    });
+
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-grand-total' }),
+    ).toThrow();
+  });
+
+  it('shows the cart dot on desktop nav only while the cart has items', async () => {
+    const empty = await renderOrders();
+    expect(() => empty.root.findByProps({ testID: 'orders-dot' })).toThrow();
+
+    act(() => {
+      empty.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      empty.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    const dot = empty.root.findByProps({ testID: 'orders-dot' });
+    const flatStyle = Array.isArray(dot.props.style)
+      ? Object.assign({}, ...dot.props.style.filter(Boolean))
+      : dot.props.style;
+    expect(flatStyle).toEqual(
+      expect.objectContaining({
+        backgroundColor: expect.any(String),
+      }),
+    );
+
+    await act(async () => {
+      empty.root
+        .findByProps({ testID: 'cart-remove-breakfast-aloo-paratha' })
+        .props.onPress();
+    });
+    expect(() => empty.root.findByProps({ testID: 'orders-dot' })).toThrow();
+  });
+
+  it('shows the delivered placeholder only while that tab is active', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    const add = tree.root.findByProps({ children: 'add' });
+    await act(async () => {
+      add.props.onPress();
+    });
+
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({
+        children: strings.orders.deliveredEmpty,
+      }),
+    ).toBeDefined();
+    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-ongoing' }).props.onPress();
+    });
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+  });
+
+  it('routes through the shared header nav pills like the menu screen', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    const header = tree.root.findByType(AppHeader);
+    expect(header.props.activeTab).toBe('orders');
+
+    act(() => {
+      header.props.onSelectTab('menu');
+    });
+    expect(mockRouterPush).toHaveBeenCalledWith('/menu');
+  });
+
+  it('pins a bottom tab bar on compact screens and routes from it', async () => {
+    const tree = await renderOrders(true);
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    const bar = tree.root.findByType(BottomTabBar);
+    expect(bar.props.activeTab).toBe('orders');
+
+    act(() => {
+      bar.props.onSelect('menu');
+    });
+    expect(mockRouterPush).toHaveBeenCalledWith('/menu');
+
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-ongoing' }),
+    ).toBeDefined();
+  });
+
+  it('keeps desktop nav pills instead of a bottom tab bar on wide screens', async () => {
+    const tree = await renderOrders(false);
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    expect(() => tree.root.findByType(BottomTabBar)).toThrow();
+    expect(tree.root.findByProps({ testID: 'desktop-nav' })).toBeDefined();
+  });
+
+  it('sums quantities across products for the total item count', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    const addParatha = tree.root.findByProps({ children: 'add' });
+    const addSamosa = tree.root.findByProps({ children: 'add-samosa' });
+    await act(async () => {
+      addParatha.props.onPress();
+    });
+    await act(async () => {
+      addParatha.props.onPress();
+    });
+    await act(async () => {
+      addSamosa.props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({
+        children: `Total · ${strings.orders.itemsCountOther.replace('{count}', '3')}`,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
+    ).toBe('₹55.00');
+  });
+
+  it('uses singular wording when exactly one item is in the cart', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({
+        children: `Total · ${strings.orders.itemsCountOne.replace('{count}', '1')}`,
+      }),
+    ).toBeDefined();
+  });
+
+  it('renders a place order button whose amount matches the cart total', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    const addParatha = tree.root.findByProps({ children: 'add' });
+    const addSamosa = tree.root.findByProps({ children: 'add-samosa' });
+    await act(async () => {
+      addParatha.props.onPress();
+    });
+    await act(async () => {
+      addSamosa.props.onPress();
+    });
+
+    const button = tree.root.findByProps({ testID: 'place-order-button' });
+    expect(button.props.accessibilityState).toEqual(
+      expect.objectContaining({ disabled: false }),
+    );
+    const rawDesktopStyle =
+      typeof button.props.style === 'function'
+        ? button.props.style({ pressed: false })
+        : button.props.style;
+    const desktopStyle = Array.isArray(rawDesktopStyle)
+      ? rawDesktopStyle.find(Boolean)
+      : rawDesktopStyle;
+    expect(desktopStyle).toEqual(
+      expect.objectContaining({ borderRadius: 18, minHeight: 48 }),
+    );
+    expect(desktopStyle.backgroundColor).toBeDefined();
+
+    expect(
+      tree.root.findByProps({
+        testID: 'place-order-label',
+        children: strings.orders.placeOrder,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({
+        testID: 'place-order-amount',
+        children: '₹35.00',
+      }),
+    ).toBeDefined();
+  });
+
+  it('sizes the place order button for compact screens', async () => {
+    const tree = await renderOrders(true);
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    const button = tree.root.findByProps({ testID: 'place-order-button' });
+    const rawCompactStyle =
+      typeof button.props.style === 'function'
+        ? button.props.style({ pressed: false })
+        : button.props.style;
+    const compactStyle = Array.isArray(rawCompactStyle)
+      ? rawCompactStyle.find(Boolean)
+      : rawCompactStyle;
+    expect(compactStyle).toEqual(
+      expect.objectContaining({ minHeight: 48, borderRadius: 18 }),
+    );
+  });
+
+  it('offers no place order action while the cart is empty', async () => {
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+    expect(
+      tree.root.findByProps({ testID: 'place-order-button' }),
+    ).toBeDefined();
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'cart-remove-breakfast-aloo-paratha' })
+        .props.onPress();
+    });
+
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'place-order-button' }),
+    ).toThrow();
+  });
+
+  it('places an order: session, sheet, confirmation, cart reset and ticket on the Ongoing tab', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'success',
+      confirmation: CONFIRMATION,
+    });
+    mockConfirmAndCreateOrder.mockResolvedValue({
+      order: { orderId: 'ORD-2633' },
+    });
+    mockListOrders.mockResolvedValue({
+      orders: [
+        {
+          orderId: 'ORD-2633',
+          uid: 'user-1',
+          status: 'Confirmed',
+          createdAt: new Date().toISOString(),
+          items: [],
+          amountPaise: 4000,
+          currency: 'INR',
+        },
+      ],
+    });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      [{ itemId: 'breakfast-aloo-paratha', quantity: 2 }],
+      'tok-1',
+    );
+    expect(mockOpenCheckout).toHaveBeenCalledWith(SESSION);
+    expect(mockConfirmAndCreateOrder).toHaveBeenCalledWith(
+      CONFIRMATION,
+      'tok-1',
+    );
+    expect(mockListOrders).toHaveBeenCalledWith('tok-1');
+
+    expect(
+      tree.root.findByProps({ testID: 'order-card-ORD-2633' }),
+    ).toBeDefined();
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-payment-message' }),
+    ).toThrow();
+
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+  });
+
+  it('shows the loader immediately after payment succeeds so the cart never flashes back', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'success',
+      confirmation: CONFIRMATION,
+    });
+    // Leave the order-creation promise pending so we can observe the
+    // transition while it is still in flight (the state that used to flash).
+    mockConfirmAndCreateOrder.mockReturnValue(new Promise(() => {}));
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    // Full-screen loader visible.
+    expect(tree.root.findByProps({ testID: 'order-processing' })).toBeDefined();
+
+    // Cart content + Place Order button must NOT be visible during the
+    // transition — the exact flash this regression guards against.
+    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
+    expect(() =>
+      tree.root.findByProps({ testID: 'place-order-button' }),
+    ).toThrow();
+  });
+
+  it('shows the placed-orders empty state on the Ongoing tab when history is empty', async () => {
+    mockListOrders.mockResolvedValue({ orders: [] });
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.orders.activeEmpty }),
+    ).toBeDefined();
+  });
+
+  it('asks for a real sign-in instead of attempting payment without a session', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+    mockSessionUserRef.current = null;
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-payment-message' }),
+    ).toThrow();
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('keeps the cart intact without a notice when the sheet is dismissed', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({ kind: 'cancelled' });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-payment-message' }),
+    ).toThrow();
+    expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+
+    const button = tree.root.findByProps({ testID: 'place-order-button' });
+    expect(button.props.accessibilityState.disabled).toBe(false);
+  });
+
+  it('stays silent and keeps the cart when the provider reports a failed payment', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'failed',
+      message: 'gateway timeout',
+    });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-payment-message' }),
+    ).toThrow();
+    expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-ongoing' }).props.onPress();
+    });
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+  });
+
+  it('treats a rejected confirmation as a failure without clearing the cart', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'success',
+      confirmation: CONFIRMATION,
+    });
+    mockConfirmAndCreateOrder.mockRejectedValue(
+      new Error('Invalid payment signature'),
+    );
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-payment-message' }),
+    ).toThrow();
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-ongoing' }).props.onPress();
+    });
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+    const button = tree.root.findByProps({ testID: 'place-order-button' });
+    expect(button.props.accessibilityState.disabled).toBe(false);
+  });
+});
+
+describe('OrdersScreen live status sync (009 US3)', () => {
+  const CONFIRMED_ORDER: OrderSummary = {
+    orderId: 'ORD-1111',
+    uid: 'user-1',
+    status: 'Confirmed',
+    createdAt: '2026-08-24T03:00:00.000Z',
+    items: [],
+    amountPaise: 2000,
+    currency: 'INR',
+  };
+  const DONE_LATER: OrderSummary = {
+    ...CONFIRMED_ORDER,
+    orderId: 'ORD-3333',
+    status: 'Done',
+    createdAt: '2026-08-24T05:00:00.000Z',
+  };
+  const DONE_EARLIER: OrderSummary = {
+    ...CONFIRMED_ORDER,
+    orderId: 'ORD-2222',
+    status: 'Done',
+    createdAt: '2026-08-24T04:00:00.000Z',
+  };
+
+  async function renderWithHistory(orders: OrderSummary[]) {
+    mockListOrders.mockResolvedValue({ orders });
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+    // Mount + post-role-assignment reconnect both fetch; count from here on.
+    mockListOrders.mockClear();
+    return tree;
+  }
+
+  it('keeps the delivered stub empty state when nothing is Done', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER]);
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({
+        children: strings.orders.deliveredEmpty,
+      }),
+    ).toBeDefined();
+  });
+
+  it('renders Done orders newest-first on the Delivered tab via OrderCard', async () => {
+    const tree = await renderWithHistory([
+      CONFIRMED_ORDER,
+      DONE_LATER,
+      DONE_EARLIER,
+    ]);
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    expect(() =>
+      tree.root.findByProps({
+        children: strings.orders.deliveredEmpty,
+      }),
+    ).toThrow();
+    expect(
+      tree.root.findByProps({ testID: 'orders-delivered-heading' }).props
+        .children,
+    ).toBe(strings.orders.delivered);
+
+    const doneIds = [
+      ...new Set(
+        tree.root
+          .findAll(
+            (node) =>
+              typeof node.props.testID === 'string' &&
+              node.props.testID.startsWith('order-card-'),
+          )
+          .map((node) => node.props.testID.replace('order-card-', '')),
+      ),
+    ];
+    expect(doneIds).toStrictEqual(['ORD-3333', 'ORD-2222']);
+  });
+
+  it('shows only Confirmed orders on the Ongoing tab', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER, DONE_EARLIER]);
+
+    expect(
+      tree.root.findByProps({ testID: 'order-card-ORD-1111' }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-card-ORD-2222' }),
+    ).toThrow();
+  });
+
+  it('flips a card to Delivered from a subscription push without a refetch', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER]);
+
+    await act(async () => {
+      mockStoredUserOrders = [{ ...CONFIRMED_ORDER, status: 'Done' }];
+      mockPushUserOrders?.();
+      await flushMicrotasks();
+    });
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'order-card-ORD-1111' }),
+    ).toBeDefined();
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-ongoing' }).props.onPress();
+    });
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-card-ORD-1111' }),
+    ).toThrow();
+
+    // The flip came from the shared channel, not an authenticated refetch.
+    expect(mockListOrders).not.toHaveBeenCalled();
+  });
+
+  it('shows a success pop-up after the order is confirmed', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'success',
+      confirmation: CONFIRMATION,
+    });
+    mockConfirmAndCreateOrder.mockResolvedValue({
+      order: { orderId: 'ORD-SUCCESS' },
+    });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    const popup = tree.root.findByProps({ testID: 'payment-result-popup' });
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccessTitle }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'payment-result-icon' }).props.name,
+    ).toBe('check-circle');
+    expect(popup).toBeDefined();
+  });
+
+  it('shows an error pop-up when the checkout is cancelled', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({ kind: 'cancelled' });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentCancelledTitle,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentCancelled }),
+    ).toBeDefined();
+    expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+  });
+});

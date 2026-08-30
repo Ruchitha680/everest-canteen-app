@@ -1,0 +1,41 @@
+node_modules/
+dist/
+build/
+coverage/
+.ci-android-bundle/
+.expo/
+*.log
+*.tsbuildinfo
+.DS_Store
+.env*
+!.env.example
+
+# client-local symlink to hoisted root dependencies
+client/node_modules
+
+# generated native project (regenerate with `npx expo prebuild -p android`)
+client/android/
+client/package-lock.json
+# Firebase service account keys (never commit)
+serviceAccount*.json
+
+service-account*.json
+# Android Firebase config (never commit; download from Firebase console)
+google-services.json
+
+# Firebase deployment cache
+.firebase/
+
+# Generated FCM web assets (regenerated on `npm run dev:client`)
+client/public/firebase-messaging-sw.js
+client/public/firebase-config.json
+
+# Diagnostic scratch: Infisical/token-mint and Razorpay probe scripts used for
+# root-cause analysis (never committed; contains live API key usage).
+.probe-tmp/
+
+# Local API trace wrapper + logs (spawned via `infisical run --env=dev`).
+# The wrapper normally lives in the OS temp dir, outside the repo; these
+# entries also cover a copy checked out locally for debugging.
+api-trace.cjs
+api-trace.log

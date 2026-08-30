@@ -1,0 +1,838 @@
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
+import { Redirect, useIsFocused, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MaterialIcons } from '@expo/vector-icons';
+
+import { isRole } from '../../../auth/types';
+import { useSession } from '../../../auth/context/SessionContext';
+import { useProfile } from '../../../profile/hooks/useProfile';
+import { useCart } from '../../../cart/context/CartContext';
+import { useCartValidation } from '../../../cart/hooks/useCartValidation';
+import { useHasUnavailableInCart } from '../../../cart/hooks/useHasUnavailableInCart';
+import { useMenuData } from '../../../menu/context/MenuDataContext';
+import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
+import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
+import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
+import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
+import { FoodImage } from '../../../menu/components/FoodImage/FoodImage';
+import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
+import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
+import { InlineWarning } from '../../../../components/InlineWarning/InlineWarning';
+import strings from '../../../../constants/strings.json';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { OrderCard } from '../OrderCard/OrderCard';
+import type { OrderSummary, PaymentPopup } from '../../types';
+import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
+import { listOrders } from '../../services/ordersApi';
+import {
+  computeFeeBreakdown,
+  daysSinceFreePlanStart,
+  isFreeWindowActive,
+} from '../../services/feeBreakdown';
+import {
+  loadUserOrders,
+  subscribeToUserOrders,
+} from '../../services/userOrdersStorage';
+import {
+  confirmAndCreateOrder,
+  createCheckoutSession,
+} from '../../../payments/services/paymentsApi';
+import { setCart } from '../../../cart/services/cartApi';
+import { openCheckout } from '../../../payments/services/razorpayCheckout';
+import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
+import type { CheckoutResult, CheckoutSession } from '../../../payments/types';
+import { useResponsive } from '../../../../utils/responsive';
+import { getWebFCMToken } from '../../../notifications/hooks/useFCMToken';
+import { createSegmentOverrides, createStyles } from './OrdersScreen.styles';
+
+type StatusTab = 'ongoing' | 'delivered';
+
+const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
+
+export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
+  const session = useSession();
+  const theme = useTheme();
+  const responsive = useResponsive();
+  const styles = createStyles(theme, isCompact, {
+    scale: responsive.scale,
+  });
+  const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
+  const router = useRouter();
+
+  useAndroidBackToMenu(session.role);
+
+  const cart = useCart();
+
+  const profileRole = isRole(session.role) ? session.role : 'user';
+  const { state: profileState } = useProfile(profileRole);
+
+  const hasUnavailable = useHasUnavailableInCart();
+  const { items, status: canteenStatus } = useMenuData();
+  const validation = useCartValidation();
+
+  const [statusTab, setStatusTab] = useState<StatusTab>('ongoing');
+  const [placing, setPlacing] = useState(false);
+  const [processingOrder, setProcessingOrder] = useState(false);
+  const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [paymentPopup, setPaymentPopup] = useState<PaymentPopup | null>(null);
+  const closePaymentPopup = useCallback(() => setPaymentPopup(null), []);
+
+  // Android Razorpay WebView checkout state.
+  const [webviewCheckout, setWebviewCheckout] = useState<{
+    session: CheckoutSession;
+    resolve: (result: CheckoutResult) => void;
+  } | null>(null);
+
+  const webviewResolveRef = useRef<((result: CheckoutResult) => void) | null>(
+    null,
+  );
+
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevItemsRef = useRef<
+    Map<string, { name: string; isAvailable: boolean }>
+  >(new Map());
+  const isFocused = useIsFocused();
+
+  const [ordersRefresh, setOrdersRefresh] = useState(0);
+
+  // Cleanup toast timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  /**
+   * Detect items that became unavailable or were deleted while the user
+   * is already on the Orders screen. Directly removes them from the cart
+   * and shows a toast notification.
+   */
+  useEffect(() => {
+    if (isFocused) {
+      const prevItems = prevItemsRef.current;
+      const cartItemIds = Object.keys(cart.quantities).filter(
+        (id) => (cart.quantities[id] ?? 0) > 0,
+      );
+
+      const hiddenNames: string[] = [];
+      const deletedNames: string[] = [];
+
+      for (const itemId of cartItemIds) {
+        const current = items.find((i) => i.id === itemId);
+        const prev = prevItems.get(itemId);
+
+        const isDeleted = !current;
+        const isHidden = current !== undefined && !current.isAvailable;
+
+        if (isDeleted) {
+          deletedNames.push(prev?.name ?? itemId);
+          cart.remove(itemId);
+        } else if (isHidden) {
+          hiddenNames.push(current!.name);
+          cart.remove(itemId);
+        }
+      }
+
+      const removedNames = [...hiddenNames, ...deletedNames];
+
+      if (removedNames.length > 0) {
+        const namesStr = removedNames.join(', ');
+        let msg: string;
+
+        if (hiddenNames.length > 0 && deletedNames.length > 0) {
+          msg = strings.orders.itemsHidden.replace('{names}', namesStr);
+        } else if (deletedNames.length > 0) {
+          msg =
+            deletedNames.length === 1
+              ? strings.orders.itemDeleted.replace('{name}', deletedNames[0]!)
+              : strings.orders.itemsDeleted.replace('{names}', namesStr);
+        } else {
+          msg =
+            hiddenNames.length === 1
+              ? strings.orders.itemHidden.replace('{name}', hiddenNames[0]!)
+              : strings.orders.itemsHidden.replace('{names}', namesStr);
+        }
+
+        if (toastTimerRef.current) {
+          clearTimeout(toastTimerRef.current);
+        }
+
+        setToastMessage(msg);
+
+        toastTimerRef.current = setTimeout(() => {
+          toastTimerRef.current = null;
+          setToastMessage(null);
+        }, 4000);
+      }
+
+      const next = new Map<string, { name: string; isAvailable: boolean }>();
+
+      for (const item of items) {
+        const qty = cart.quantities[item.id] ?? 0;
+
+        if (qty > 0) {
+          next.set(item.id, {
+            name: item.name,
+            isAvailable: item.isAvailable,
+          });
+        }
+      }
+
+      prevItemsRef.current = next;
+    }
+  }, [items, cart, isFocused]);
+
+  /**
+   * Live status sync (spec 009 US3): a shared-channel subscription keeps
+   * the order history fresh. The authenticated fetch below also acts as
+   * reconnect refresh + payment-success refresh.
+   */
+  useEffect(() => {
+    let mounted = true;
+
+    const refresh = () => {
+      void loadUserOrders().then((cached) => {
+        if (mounted && cached) {
+          setOrders(cached);
+        }
+      });
+    };
+
+    refresh();
+
+    const unsubscribe = subscribeToUserOrders(refresh, () =>
+      session.getIdToken(),
+    );
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, [session]);
+
+  // Ongoing = still being prepared.
+  const ongoingOrders = useMemo(
+    () => orders.filter((order) => order.status === 'Confirmed'),
+    [orders],
+  );
+
+  // Delivered = chef completed, newest first.
+  const doneOrders = useMemo(() => {
+    const completed = orders.filter((order) => order.status === 'Done');
+
+    return completed.sort((a, b) =>
+      a.createdAt !== b.createdAt
+        ? a.createdAt < b.createdAt
+          ? 1
+          : -1
+        : a.orderId < b.orderId
+          ? 1
+          : a.orderId > b.orderId
+            ? -1
+            : 0,
+    );
+  }, [orders]);
+
+  const lines =
+    statusTab === 'ongoing'
+      ? Object.entries(cart.quantities)
+          .map(([itemId, qty]) => {
+            const item = items.find((candidate) => candidate.id === itemId);
+
+            if (!item || qty <= 0) {
+              return null;
+            }
+
+            const itemValidation = validation.itemValidations.find(
+              (value) => value.itemId === itemId,
+            );
+
+            return {
+              id: itemId,
+              name: item.name,
+              price: item.price,
+              imageUrl: item.imageUrl,
+              qty,
+              isUnavailable: itemValidation?.isUnavailable ?? false,
+              isBelowMinimum: itemValidation?.isBelowMinimum ?? false,
+              requiredMinimum: itemValidation?.requiredMinimum ?? null,
+            };
+          })
+          .filter((line): line is NonNullable<typeof line> => line !== null)
+      : [];
+
+  const totals = useMemo(() => {
+    const totalItems = lines.reduce((sum, line) => sum + line.qty, 0);
+
+    const amount = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+
+    const now = new Date();
+    const fees = computeFeeBreakdown(amount, daysSinceFreePlanStart(now));
+    const feesWaived = isFreeWindowActive(now);
+
+    const countLabel =
+      totalItems === 1
+        ? strings.orders.itemsCountOne.replace('{count}', '1')
+        : strings.orders.itemsCountOther.replace('{count}', String(totalItems));
+
+    return {
+      totalItems,
+      formattedTotal: `₹${amount.toFixed(2)}`,
+      countLabel,
+      feesWaived,
+      formattedProcessingFee: `₹${(
+        fees.processingFee + fees.processingGst
+      ).toFixed(2)}`,
+      formattedSettlementFee: `₹${(
+        fees.settlementFee + fees.settlementGst
+      ).toFixed(2)}`,
+    };
+  }, [lines]);
+
+  useEffect(() => {
+    if (statusTab !== 'ongoing') {
+      return;
+    }
+
+    let cancelled = false;
+
+    session
+      .getIdToken()
+      .then((token) => (token ? listOrders(token) : null))
+      .then((response) => {
+        if (!cancelled && response) {
+          setOrders(response.orders);
+
+          if (response.orders.length > 0) {
+            setProcessingOrder(false);
+          }
+        }
+      })
+      .catch(() => {
+        // Fetch failed; drop the loader so the screen isn't stuck.
+        // The order will still surface via the next refresh or realtime listener.
+        if (!cancelled) {
+          setProcessingOrder(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [statusTab, session, ordersRefresh]);
+
+  /**
+   * Handles the result returned by the Android Razorpay WebView.
+   */
+  const handleWebViewResult = useCallback((result: CheckoutResult) => {
+    webviewResolveRef.current?.(result);
+    webviewResolveRef.current = null;
+    setWebviewCheckout(null);
+  }, []);
+
+  if (!isRole(session.role)) {
+    return <Redirect href="/sign-in" />;
+  }
+
+  const role = session.role;
+
+  const ownContact =
+    profileState.status === 'ready' && profileState.profile
+      ? {
+          name: profileState.profile.displayName,
+          ...(profileState.profile.phoneNumber
+            ? { phone: profileState.profile.phoneNumber }
+            : {}),
+        }
+      : undefined;
+
+  function handleTabSelect(tab: 'menu' | 'orders' | 'tickets'): void {
+    if (tab === 'orders') {
+      return;
+    }
+
+    router.push(`/${tab}`);
+  }
+
+  async function handlePlaceOrder(): Promise<void> {
+    if (placing || totals.totalItems === 0) {
+      return;
+    }
+
+    setPlacing(true);
+
+    try {
+      const token = await session.getIdToken();
+
+      if (!token) {
+        setPaymentPopup({
+          variant: 'error',
+          title: strings.payments.signInRequiredTitle,
+          message: strings.payments.signInRequired,
+        });
+        return;
+      }
+
+      let checkoutSession: CheckoutSession;
+
+      try {
+        checkoutSession = await createCheckoutSession(
+          lines.map((line) => ({
+            itemId: line.id,
+            quantity: line.qty,
+          })),
+          token,
+        );
+      } catch {
+        setPaymentPopup({
+          variant: 'error',
+          title: strings.payments.checkoutFailedTitle,
+          message: strings.payments.checkoutFailed,
+        });
+        return;
+      }
+
+      let result: CheckoutResult;
+
+      if (Platform.OS === 'android') {
+        result = await new Promise<CheckoutResult>((resolve) => {
+          webviewResolveRef.current = resolve;
+
+          setWebviewCheckout({
+            session: checkoutSession,
+            resolve,
+          });
+        });
+
+        setWebviewCheckout(null);
+        webviewResolveRef.current = null;
+      } else {
+        result = await openCheckout(checkoutSession);
+      }
+
+      if (result.kind === 'cancelled') {
+        setPaymentPopup({
+          variant: 'error',
+          title: strings.payments.paymentCancelledTitle,
+          message: strings.payments.paymentCancelled,
+        });
+        return;
+      }
+
+      if (result.kind === 'failed') {
+        setPaymentPopup({
+          variant: 'error',
+          title: strings.payments.paymentFailedTitle,
+          message: result.message || strings.payments.paymentFailed,
+        });
+        return;
+      }
+
+      try {
+        // Payment succeeded — bring up the loader immediately so the cart /
+        // place-order UI never re-renders while the order is being created.
+        setProcessingOrder(true);
+
+        await setCart(cart.quantities);
+
+        // Capture the current active FCM token so the confirmation
+        // notification reaches only the device placing this order.
+        const fcmToken = Platform.OS === 'web' ? await getWebFCMToken() : null;
+
+        await confirmAndCreateOrder(
+          {
+            ...result.confirmation,
+            customerName: ownContact?.name,
+            customerPhone: ownContact?.phone,
+            fcmToken: fcmToken ?? undefined,
+          },
+          token,
+        );
+      } catch {
+        setProcessingOrder(false);
+        setPaymentPopup({
+          variant: 'error',
+          title: strings.payments.orderNotConfirmedTitle,
+          message: strings.payments.orderNotConfirmed,
+        });
+        return;
+      }
+
+      cart.reset();
+      setOrdersRefresh((count) => count + 1);
+      setProcessingOrder(false);
+      setPaymentPopup({
+        variant: 'success',
+        title: strings.payments.paymentSuccessTitle,
+        message: strings.payments.paymentSuccess,
+      });
+    } finally {
+      setPlacing(false);
+    }
+  }
+
+  return (
+    <View style={styles.screen}>
+      {processingOrder ? (
+        <View style={styles.processingOverlayFull} testID="order-processing">
+          <ActivityIndicator size="large" color={theme.colors.orangeDeep} />
+
+          <Text style={styles.processingText}>
+            {strings.orders.processingOrder}
+          </Text>
+        </View>
+      ) : (
+        <>
+          <AppHeader
+            role={role}
+            isCompact={isCompact}
+            activeTab="orders"
+            onSelectTab={handleTabSelect}
+            ordersDot={cart.hasItems}
+            ordersDotWarning={hasUnavailable}
+          />
+
+          <View style={styles.body}>
+            <SegmentedToggle
+              options={STATUS_TABS.map((tab) => ({
+                key: tab,
+                label: strings.orders[tab],
+              }))}
+              activeKey={statusTab}
+              onChange={(key) => setStatusTab(key as StatusTab)}
+              styleOverrides={segmentStyles}
+              testIDPrefix="status-tab"
+            />
+
+            {toastMessage ? (
+              <View
+                style={styles.removalBanner}
+                testID="removal-banner"
+                accessibilityRole="alert"
+              >
+                <View style={styles.removalBannerIcon}>
+                  <MaterialIcons
+                    name="error"
+                    size={14}
+                    color={theme.colors.textPrimary}
+                  />
+                </View>
+
+                <Text style={styles.removalBannerText}>{toastMessage}</Text>
+              </View>
+            ) : null}
+
+            {statusTab === 'delivered' ? (
+              <ScrollView
+                style={styles.list}
+                testID="orders-delivered-list"
+                showsVerticalScrollIndicator={false}
+              >
+                <Text style={styles.heading} testID="orders-delivered-heading">
+                  {strings.orders.delivered}
+                </Text>
+
+                {doneOrders.length === 0 ? (
+                  <View style={styles.emptyScreen}>
+                    <CenteredState
+                      emoji="📦"
+                      message={strings.orders.deliveredEmpty}
+                      testID="orders-delivered-empty"
+                    />
+                  </View>
+                ) : (
+                  <View style={styles.activeOrders}>
+                    {doneOrders.map((order) => (
+                      <OrderCard
+                        key={order.orderId}
+                        order={order}
+                        showContact={false}
+                      />
+                    ))}
+                  </View>
+                )}
+              </ScrollView>
+            ) : (
+              <ScrollView
+                style={styles.list}
+                testID="orders-history-list"
+                showsVerticalScrollIndicator={false}
+              >
+                <Text style={styles.heading}>{strings.orders.title}</Text>
+
+                {lines.length === 0 ? (
+                  <View
+                    style={[styles.bigCard, styles.emptyCard]}
+                    testID="orders-empty"
+                  >
+                    <MaterialIcons
+                      name="shopping-cart"
+                      size={48}
+                      color={theme.colors.muted}
+                      style={styles.emptyCartIcon}
+                      testID="orders-empty-icon"
+                    />
+
+                    <Text style={styles.emptyText}>{strings.orders.empty}</Text>
+                  </View>
+                ) : (
+                  <View style={styles.bigCard}>
+                    {lines.map((line, index) => (
+                      <View
+                        key={line.id}
+                        testID={`order-line-${line.id}`}
+                        style={[
+                          styles.lineRow,
+                          index < lines.length - 1 && styles.lineDivider,
+                          line.isUnavailable && styles.lineUnavailable,
+                        ]}
+                      >
+                        <View style={styles.imageBox}>
+                          <FoodImage uri={line.imageUrl} label={line.name} />
+                        </View>
+
+                        <View style={styles.lineInfo}>
+                          <View style={styles.nameRow}>
+                            <Text
+                              numberOfLines={2}
+                              style={[
+                                styles.name,
+                                line.isUnavailable && styles.nameStrikethrough,
+                              ]}
+                            >
+                              {line.name}
+                            </Text>
+
+                            {line.isUnavailable ? (
+                              <View style={styles.unavailableBadge}>
+                                <Text style={styles.unavailableBadgeText}>
+                                  {strings.realtimeSync.unavailableBadge}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+
+                          <View style={styles.metaRow}>
+                            <Text style={styles.price}>{`₹${line.price}`}</Text>
+
+                            <View style={styles.metaControls}>
+                              <View style={styles.metaStepper}>
+                                <QuantityStepper
+                                  quantity={line.qty}
+                                  onIncrement={() => cart.increment(line.id)}
+                                  onDecrement={() => cart.decrement(line.id)}
+                                  testID={`cart-stepper-${line.id}`}
+                                  disabled={line.isUnavailable}
+                                />
+                              </View>
+
+                              <Pressable
+                                testID={`cart-remove-${line.id}`}
+                                onPress={() => cart.remove(line.id)}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${strings.orders.removeItem} ${line.name}`}
+                                style={styles.removeButton}
+                                hitSlop={8}
+                              >
+                                <MaterialIcons
+                                  name="close"
+                                  size={16}
+                                  color={theme.colors.muted}
+                                />
+                              </Pressable>
+                            </View>
+                          </View>
+                        </View>
+                      </View>
+                    ))}
+
+                    {lines
+                      .filter((line) => line.isBelowMinimum)
+                      .map((line) => (
+                        <View key={`warn-${line.id}`} style={styles.warningRow}>
+                          <InlineWarning
+                            message={strings.realtimeSync.minQuantityWarning
+                              .replace('{itemName}', line.name)
+                              .replace(
+                                '{minQty}',
+                                String(line.requiredMinimum),
+                              )}
+                            testID={`warning-${line.id}`}
+                          />
+                        </View>
+                      ))}
+
+                    <View style={styles.feeRows} testID="orders-fee-rows">
+                      <View style={styles.feeRow}>
+                        <Text style={styles.feeLabel}>
+                          {totals.feesWaived
+                            ? strings.orders.feeProcessingLabel
+                            : strings.orders.feeProcessingRateLabel}
+                        </Text>
+
+                        <Text
+                          style={styles.feeValue}
+                          testID="orders-fee-processing"
+                        >
+                          {totals.formattedProcessingFee}
+                        </Text>
+                      </View>
+
+                      <View style={styles.feeRow}>
+                        <Text style={styles.feeLabel}>
+                          {totals.feesWaived
+                            ? strings.orders.feeSettlementLabel
+                            : strings.orders.feeSettlementRateLabel}
+                        </Text>
+
+                        <Text
+                          style={styles.feeValue}
+                          testID="orders-fee-settlement"
+                        >
+                          {totals.formattedSettlementFee}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.totalBand}>
+                      <Text style={styles.totalLabel}>
+                        {`${strings.orders.totalLabel} · ${totals.countLabel}`}
+                      </Text>
+
+                      <Text
+                        style={styles.totalValue}
+                        testID="orders-grand-total"
+                      >
+                        {totals.formattedTotal}
+                      </Text>
+                    </View>
+
+                    <View style={styles.placeOrderArea}>
+                      <Pressable
+                        testID="place-order-button"
+                        onPress={() => {
+                          void handlePlaceOrder();
+                        }}
+                        disabled={
+                          totals.totalItems === 0 ||
+                          placing ||
+                          !validation.canPlaceOrder ||
+                          canteenStatus === 'paused'
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
+                        accessibilityState={{
+                          disabled:
+                            totals.totalItems === 0 ||
+                            placing ||
+                            !validation.canPlaceOrder ||
+                            canteenStatus === 'paused',
+                        }}
+                        style={(state) => {
+                          const { pressed, hovered } = state as typeof state & {
+                            hovered?: boolean;
+                          };
+
+                          return [
+                            styles.placeOrderButton,
+                            (hovered || pressed) &&
+                              styles.placeOrderButtonHovered,
+                            (totals.totalItems === 0 ||
+                              !validation.canPlaceOrder ||
+                              canteenStatus === 'paused') &&
+                              styles.placeOrderButtonDisabled,
+                          ];
+                        }}
+                      >
+                        <View style={styles.placeOrderContent}>
+                          <Text
+                            style={styles.placeOrderLabel}
+                            testID="place-order-label"
+                          >
+                            {strings.orders.placeOrder}
+                          </Text>
+                          <Text
+                            style={styles.placeOrderAmount}
+                            testID="place-order-amount"
+                          >
+                            {totals.formattedTotal}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+
+                {canteenStatus === 'paused' ? (
+                  <Text
+                    style={styles.pausedMessage}
+                    testID="orders-paused-message"
+                  >
+                    {strings.orders.servicePausedMessage}
+                  </Text>
+                ) : null}
+
+                <Text style={[styles.heading, styles.sectionHeading]}>
+                  {strings.orders.placedOrders}
+                </Text>
+
+                {ongoingOrders.length === 0 ? (
+                  <CenteredState
+                    emoji="🧾"
+                    message={strings.orders.activeEmpty}
+                    testID="orders-active-empty"
+                  />
+                ) : (
+                  <View style={styles.activeOrders}>
+                    {ongoingOrders.map((order) => (
+                      <OrderCard
+                        key={order.orderId}
+                        order={order}
+                        showContact={false}
+                      />
+                    ))}
+                  </View>
+                )}
+              </ScrollView>
+            )}
+          </View>
+
+          {isCompact ? (
+            <View style={styles.bottomBar}>
+              <BottomTabBar
+                activeTab="orders"
+                onSelect={(tab) =>
+                  handleTabSelect(tab as 'menu' | 'orders' | 'tickets')
+                }
+                ordersDot={cart.hasItems}
+                ordersDotWarning={hasUnavailable}
+              />
+            </View>
+          ) : null}
+
+          {webviewCheckout ? (
+            <RazorpayWebViewCheckout
+              session={webviewCheckout.session}
+              onResult={handleWebViewResult}
+            />
+          ) : null}
+
+          <PaymentResultPopup
+            popup={paymentPopup}
+            onClose={closePaymentPopup}
+          />
+        </>
+      )}
+    </View>
+  );
+}

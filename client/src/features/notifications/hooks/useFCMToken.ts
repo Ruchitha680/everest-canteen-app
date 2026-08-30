@@ -1,0 +1,326 @@
+import type { FirebaseApp } from 'firebase/app';
+import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
+
+import { useSession } from '../../auth/context/SessionContext';
+import {
+  registerFCMToken,
+  rememberPushToken,
+} from '../services/fcmTokenService';
+import type { NotificationTokenKind } from '../types';
+
+/**
+ * Registers the signed-in user's push destination(s) with the backend once
+ * they authenticate:
+ * - Web browsers request Notification permission (only when the browser has
+ *   not decided yet) and store a Firebase Cloud Messaging token (kind 'web').
+ *   Those same tokens power the order-notification flow's web delivery. Chrome
+ *   rotates the token whenever the service worker registration is replaced, so
+ *   this hook also re-registers rotated tokens (onTokenRefresh /
+ *   controllerchange) — otherwise pushes silently stop arriving.
+ * - Android uses the native Firebase Cloud Messaging SDK
+ *   (@react-native-firebase/messaging) and stores the token under the same
+ *   kind 'web', so both platforms fan out over FCM only. Spec 013 removed the
+ *   Expo push service from the order path entirely — Expo Go is unsupported.
+ */
+
+async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
+  try {
+    const swRegistration = await navigator.serviceWorker.register(
+      '/firebase-messaging-sw-v3.js',
+    );
+
+    if (swRegistration.waiting || swRegistration.installing) {
+      // Force the waiting worker to activate so the newest handler is used.
+      const sw = swRegistration.waiting ?? swRegistration.installing;
+      if (sw) {
+        sw.postMessage({ type: 'SKIP_WAITING' });
+      }
+    }
+
+    await swRegistration.update();
+
+    if (swRegistration.installing) {
+      await new Promise<void>((resolve) => {
+        swRegistration.installing!.addEventListener('statechange', (e) => {
+          if ((e.target as ServiceWorker).state === 'activated') {
+            resolve();
+          }
+        });
+      });
+    }
+
+    return swRegistration;
+  } catch {
+    return null;
+  }
+}
+
+const WEB_TOKEN_CACHE_KEY = 'everest-canteen/fcm/web-token';
+
+function readCachedWebToken(): string | null {
+  try {
+    return (
+      (typeof localStorage !== 'undefined'
+        ? localStorage.getItem(WEB_TOKEN_CACHE_KEY)
+        : null) || null
+    );
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedWebToken(token: string | null): void {
+  try {
+    if (typeof localStorage === 'undefined') {
+      return;
+    }
+
+    if (token) {
+      localStorage.setItem(WEB_TOKEN_CACHE_KEY, token);
+    } else {
+      localStorage.removeItem(WEB_TOKEN_CACHE_KEY);
+    }
+  } catch {
+    // localStorage unavailable (private mode / blocked) — non-fatal.
+  }
+}
+
+/**
+ * Reads an FCM token for the given service-worker registration, caching the
+ * result for the order-flow read. Shared by getWebFCMToken() (one-shot reads)
+ * and registerWebToken() (initial fetch + controllerchange rotations). Errors
+ * propagate to the caller so each path applies its own retry/cache fallback.
+ */
+async function readWebFCMToken(
+  app: FirebaseApp,
+  vapidKey: string,
+  serviceWorkerRegistration: ServiceWorkerRegistration,
+): Promise<string | null> {
+  const { getMessaging, getToken } = await import('firebase/messaging');
+  const token = await getToken(getMessaging(app), {
+    vapidKey,
+    serviceWorkerRegistration,
+  });
+  if (token) {
+    writeCachedWebToken(token);
+  }
+  return token || null;
+}
+
+/**
+ * Returns the browser's current Firebase Cloud Messaging token without
+ * installing the long-lived registration listeners, so the order flow can
+ * target a confirmation notification at the exact device placing the order
+ * (delivered to the backend as `deviceToken`). getToken() can abort when
+ * Chrome races rapid service-worker updates ("AbortError: Registration failed
+ * - push service error"); in that case the last known-good cached token is
+ * returned so the session can still be registered.
+ */
+export async function getWebFCMToken(): Promise<string | null> {
+  try {
+    const { getApp, getApps } = await import('firebase/app');
+
+    const app = getApps().length > 0 ? getApp() : undefined;
+
+    if (!app) {
+      return null;
+    }
+
+    const vapidKey = process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY;
+
+    if (!vapidKey) {
+      return null;
+    }
+
+    const swRegistration = await registerWebSw();
+    if (!swRegistration) {
+      return null;
+    }
+
+    return readWebFCMToken(app, vapidKey, swRegistration);
+  } catch {
+    // getToken() can abort when Chrome races concurrent registrations
+    // across rapid tab reloads with:
+    // "AbortError: Registration failed - push service error".
+    //
+    // Fall back to the last known-good token so this session can still
+    // be registered and continue receiving notifications.
+    return readCachedWebToken();
+  }
+}
+
+async function requestWebPermission(): Promise<boolean> {
+  if (typeof Notification === 'undefined') {
+    return false;
+  }
+  if (Notification.permission === 'granted') {
+    return true;
+  }
+  if (Notification.permission === 'denied') {
+    return false;
+  }
+  const result = await Notification.requestPermission();
+  return result === 'granted';
+}
+
+/**
+ * Handles the full web registration flow: registers the SW, obtains the FCM
+ * token, stores it, and keeps it fresh by re-registering rotated tokens
+ * (`onTokenRefresh` + `controllerchange`). Returns a cleanup handler.
+ */
+async function registerWebToken(
+  onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
+  isCancelled: () => boolean,
+): Promise<() => void> {
+  const granted = await requestWebPermission();
+  if (!granted) {
+    return () => {};
+  }
+
+  const { getApp, getApps } = await import('firebase/app');
+  const app = getApps().length > 0 ? getApp() : undefined;
+  if (!app) {
+    console.error('[FCM] No Firebase app found');
+    return () => {};
+  }
+  const vapidKey = process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY;
+  if (!vapidKey) {
+    console.error('[FCM] EXPO_PUBLIC_FIREBASE_VAPID_KEY is missing');
+    return () => {};
+  }
+
+  const swRegistration = await registerWebSw();
+  if (!swRegistration) {
+    return () => {};
+  }
+
+  const acquire = async (): Promise<void> => {
+    try {
+      const token = await readWebFCMToken(app, vapidKey, swRegistration);
+      if (token && !isCancelled()) {
+        await onToken(token, 'web');
+      }
+    } catch {
+      // Transient getToken() failures (e.g. Chrome abort racing a fresh
+      // service worker) are retried via the controllerchange listener.
+    }
+  };
+
+  await acquire();
+
+  // Chrome rotates the FCM token whenever the service worker registration is
+  // replaced. The browser keeps the NEW token; without re-registering it,
+  // pushes to the stored (now-stale) token silently never arrive. Listen for
+  // the new controller taking over and re-fetch the (rotated) token.
+  const onControllerChange = () => {
+    if (!isCancelled()) {
+      void acquire();
+    }
+  };
+  navigator.serviceWorker.addEventListener(
+    'controllerchange',
+    onControllerChange,
+  );
+
+  return () => {
+    navigator.serviceWorker.removeEventListener(
+      'controllerchange',
+      onControllerChange,
+    );
+  };
+}
+
+/**
+ * Handles the Android registration flow with the native FCM SDK: requests the
+ * POST_NOTIFICATIONS permission, obtains a Firebase token, registers it under
+ * kind 'web' (shared with browsers), and re-registers rotated tokens. Returns
+ * a cleanup handler that removes the token-refresh listener.
+ */
+async function registerAndroidToken(
+  onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
+  isCancelled: () => boolean,
+): Promise<() => void> {
+  const { getMessaging } = await import('@react-native-firebase/messaging');
+  const messaging = getMessaging();
+
+  // Prompt for POST_NOTIFICATIONS (Android 13+) if the OS asks for it. The
+  // FCM token itself is still obtainable without the permission — display is
+  // simply suppressed until the user grants it — so a denial must never block
+  // registration or spam the console.
+  await messaging.requestPermission().catch(() => undefined);
+
+  const acquire = async (): Promise<void> => {
+    try {
+      const token = await messaging.getToken();
+      if (token && !isCancelled()) {
+        await onToken(token, 'web');
+      }
+    } catch {
+      // Best-effort: a token read failure at this moment is non-fatal and
+      // the refresh listener will retry whenever Firebase issues a token.
+    }
+  };
+
+  await acquire();
+
+  const unsubscribe = messaging.onTokenRefresh(() => {
+    if (!isCancelled()) {
+      void acquire();
+    }
+  });
+
+  return () => {
+    unsubscribe();
+  };
+}
+
+export function useFCMToken(): void {
+  const { getIdToken, isAuthenticated } = useSession();
+  const tokenRef = useRef<string | null>(null);
+  const idTokenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function onToken(
+      token: string,
+      kind: NotificationTokenKind,
+    ): Promise<void> {
+      if (tokenRef.current === token || cancelled) {
+        return;
+      }
+      const idToken = idTokenRef.current ?? (await getIdToken());
+      if (!idToken) {
+        return;
+      }
+      idTokenRef.current = idToken;
+      await registerFCMToken(token, kind, idToken);
+      tokenRef.current = token;
+      rememberPushToken(token, kind);
+    }
+
+    let cleanup: (() => void) | null = null;
+
+    const register =
+      Platform.OS === 'web' ? registerWebToken : registerAndroidToken;
+
+    register(
+      (token, kind) => onToken(token, kind),
+      () => cancelled,
+    )
+      .then((dispose) => {
+        cleanup = dispose;
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [getIdToken, isAuthenticated]);
+}

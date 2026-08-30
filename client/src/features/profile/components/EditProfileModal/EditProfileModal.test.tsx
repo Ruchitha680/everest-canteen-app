@@ -1,0 +1,337 @@
+import { act } from 'react';
+import { TextInput } from 'react-native';
+import renderer from 'react-test-renderer';
+
+const mockSaveProfileEdits = jest.fn();
+
+jest.mock('../../services/profileService', () => ({
+  saveProfileEdits: (...args: unknown[]) =>
+    mockSaveProfileEdits(...(args as [unknown])),
+}));
+
+import strings from '../../../../constants/strings.json';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import type { ProfileView } from '../../types';
+import { EditProfileModal } from './EditProfileModal';
+
+const PROFILE: ProfileView = {
+  role: 'user',
+  uid: 'uid-1',
+  initial: 'D',
+  displayName: 'Divya Swarupa',
+  email: 'divya@everest.engineering',
+  phoneNumber: '+911234567890',
+  notificationsEnabled: true,
+};
+
+async function renderModal(
+  overrides: Partial<Parameters<typeof EditProfileModal>[0]> = {},
+): Promise<renderer.ReactTestRenderer> {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <ThemeProvider>
+        <EditProfileModal
+          visible={true}
+          profile={PROFILE}
+          onClose={overrides.onClose ?? jest.fn()}
+          onSaved={overrides.onSaved ?? jest.fn()}
+        />
+      </ThemeProvider>,
+    );
+  });
+  return tree;
+}
+
+function inputByTestId(
+  tree: renderer.ReactTestRenderer,
+  testID: string,
+): renderer.ReactTestInstance {
+  const matches = tree.root.findAllByProps({ testID });
+  const input = matches.find((node) => node.type === TextInput);
+  if (!input) {
+    throw new Error(`Input ${testID} not found`);
+  }
+  return input;
+}
+
+function buttonInstance(
+  tree: renderer.ReactTestRenderer,
+  label: string,
+): renderer.ReactTestInstance {
+  const owner = tree.root
+    .findAllByProps({ accessibilityRole: 'button' })
+    .find((node) => node.findAllByProps({ children: label }).length > 0);
+  if (!owner) {
+    throw new Error(`Button ${label} not found`);
+  }
+  return owner;
+}
+
+beforeEach(() => {
+  mockSaveProfileEdits.mockReset();
+  mockSaveProfileEdits.mockResolvedValue(undefined);
+});
+
+describe('EditProfileModal', () => {
+  it('prefills all three fields from the current profile', async () => {
+    const tree = await renderModal();
+
+    expect(inputByTestId(tree, 'edit-input-name').props.value).toBe(
+      'Divya Swarupa',
+    );
+    expect(inputByTestId(tree, 'edit-input-email').props.value).toBe(
+      'divya@everest.engineering',
+    );
+    expect(inputByTestId(tree, 'edit-input-phone').props.value).toBe(
+      '1234567890',
+    );
+  });
+
+  it('keeps email read-only while name and phone stay editable', async () => {
+    const tree = await renderModal();
+
+    expect(inputByTestId(tree, 'edit-input-email').props.editable).toBe(false);
+    expect(inputByTestId(tree, 'edit-input-name').props.editable).toBe(true);
+    expect(inputByTestId(tree, 'edit-input-phone').props.editable).toBe(true);
+    expect(
+      tree.root.findAllByProps({ testID: 'edit-email-lock' }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('saves edited values for every field and reports success once', async () => {
+    const onSaved = jest.fn();
+    const tree = await renderModal({ onSaved });
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-name').props.onChangeText!(
+        'Divya S' as never,
+      );
+      inputByTestId(tree, 'edit-input-phone').props.onChangeText!(
+        '+919876543210' as never,
+      );
+    });
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(mockSaveProfileEdits).toHaveBeenCalledWith({
+      uid: 'uid-1',
+      fullName: 'Divya S',
+      email: 'divya@everest.engineering',
+      phoneNumber: '9876543210',
+    });
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks saving an empty name without calling the API', async () => {
+    const tree = await renderModal();
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-name').props.onChangeText!('  ' as never);
+    });
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.editValidation.nameRequired,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rejects non letter characters in the name', async () => {
+    const tree = await renderModal();
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-name').props.onChangeText!(
+        'Divya123' as never,
+      );
+    });
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.editValidation.nameInvalid,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('asks to remove extra spaces instead of blaming letters', async () => {
+    const tree = await renderModal();
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-name').props.onChangeText!(
+        'Divya  Swarupa' as never,
+      );
+    });
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.editValidation.nameSpacing,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rejects an empty phone number', async () => {
+    const tree = await renderModal();
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-phone').props.onChangeText!('' as never);
+    });
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.editValidation.phoneRequired,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('shows a neutral "no changes" notice without saving when nothing changed', async () => {
+    const tree = await renderModal();
+
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.editNoChanges,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it.each([
+    ['3234567890', 'first digit not 6-9'],
+    ['98765432', 'too short'],
+    ['98765432109', 'too long'],
+    ['+915876543210', 'first digit not 6-9'],
+    ['+929876543210', 'wrong country code'],
+    ['98765O4321', 'letter inside'],
+  ])('rejects invalid mobile %p (%s)', async (number) => {
+    const tree = await renderModal();
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-phone').props.onChangeText!(
+        number as never,
+      );
+    });
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.editValidation.phoneInvalid,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('shows each field error beneath its own input at the same time', async () => {
+    const tree = await renderModal();
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-name').props.onChangeText!('' as never);
+      inputByTestId(tree, 'edit-input-phone').props.onChangeText!('' as never);
+    });
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.editValidation.nameRequired,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.editValidation.phoneRequired,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('clears only the edited field error while the other stays', async () => {
+    const tree = await renderModal();
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-name').props.onChangeText!('' as never);
+      inputByTestId(tree, 'edit-input-phone').props.onChangeText!('' as never);
+    });
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-name').props.onChangeText!(
+        'Divya Swarupa' as never,
+      );
+    });
+
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.editValidation.nameRequired,
+      }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.editValidation.phoneRequired,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('shows the save-failed copy when the API rejects', async () => {
+    mockSaveProfileEdits.mockRejectedValue(new Error('network'));
+    const tree = await renderModal();
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-phone').props.onChangeText!(
+        '+919876543210' as never,
+      );
+    });
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.profile.editSaveError })
+        .length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('ignores taps on the dimmed backdrop so only Cancel closes', async () => {
+    const onClose = jest.fn();
+    const tree = await renderModal({ onClose });
+
+    const overlay = tree.root.findByProps({ testID: 'edit-overlay' });
+    expect(overlay.props.onPress).toBeUndefined();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes through cancel without touching the API', async () => {
+    const onClose = jest.fn();
+    const tree = await renderModal({ onClose });
+
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editCancel).props.onPress();
+    });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+  });
+});

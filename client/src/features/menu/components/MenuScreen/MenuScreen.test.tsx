@@ -1,0 +1,578 @@
+jest.mock('../../../profile/hooks/useProfile', () => ({
+  useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
+}));
+
+import { act } from 'react';
+import { Pressable, Text } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import renderer from 'react-test-renderer';
+import { router } from 'expo-router';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import strings from '../../../../constants/strings.json';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { CartProvider } from '../../../cart/context/CartContext';
+import {
+  MenuDataProvider,
+  STATUS_SAVE_LATENCY_MS,
+  useMenuData,
+} from '../../context/MenuDataContext';
+import { TicketsDataProvider } from '../../../tickets/context/TicketsDataContext';
+import { MENU_ITEMS } from '../../data/menuData';
+import { MenuScreen } from './MenuScreen';
+import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
+
+// The first render compiles the full screen (providers, icons, lists) and
+// can exceed Jest's 5s default on a loaded machine.
+jest.setTimeout(20000);
+
+jest.mock('expo-status-bar', () => ({
+  StatusBar: () => null,
+}));
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  router: {
+    push: jest.fn(),
+    replace: jest.fn(),
+  },
+}));
+
+jest.mock('../../../cart/services/cartApi', () => ({
+  addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+  setItemQuantity: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+}));
+
+jest.mock('../../../auth/context/SessionContext', () => ({
+  useSession: () => ({
+    user: null,
+    uid: null,
+    role: null,
+    isLoading: false,
+    isAuthenticated: false,
+    sessionEndedReason: null,
+    setRole: jest.fn(),
+    getIdToken: jest.fn(),
+    clearSession: jest.fn(),
+    dismissSessionEndedNotice: jest.fn(),
+    retryRestore: jest.fn(),
+  }),
+}));
+
+jest.mock('../../../cart/services/cartStorage', () => ({
+  loadCartQuantities: jest.fn().mockResolvedValue({}),
+  saveCartQuantities: jest.fn().mockResolvedValue(undefined),
+  clearCartQuantities: jest.fn().mockResolvedValue(undefined),
+}));
+
+const mockPush = router.push as jest.Mock;
+
+/** Sibling probe that flips the shared service status inside one provider. */
+function StatusFlipper() {
+  const { toggleStatus } = useMenuData();
+  return (
+    <Pressable testID="flip-status" onPress={toggleStatus}>
+      <Text>flip</Text>
+    </Pressable>
+  );
+}
+
+async function renderTree(
+  role: 'chef' | 'user',
+  isCompact = false,
+  withFlipper = false,
+) {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <SafeAreaProvider
+        initialMetrics={{
+          insets: { top: 0, bottom: 0, left: 0, right: 0 },
+          frame: { x: 0, y: 0, width: 0, height: 0 },
+        }}
+      >
+        <ThemeProvider>
+          <CartProvider>
+            <MenuDataProvider>
+              <TicketsDataProvider>
+                <MenuScreen role={role} isCompact={isCompact} />
+                {withFlipper ? <StatusFlipper /> : null}
+              </TicketsDataProvider>
+            </MenuDataProvider>
+          </CartProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+  });
+  return tree;
+}
+
+const renderMenu = (role: 'chef' | 'user', isCompact = false) =>
+  renderTree(role, isCompact);
+
+/** Chef and user screens sharing ONE data source, for cross-role assertions. */
+async function renderBothRoles() {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <SafeAreaProvider
+        initialMetrics={{
+          insets: { top: 0, bottom: 0, left: 0, right: 0 },
+          frame: { x: 0, y: 0, width: 0, height: 0 },
+        }}
+      >
+        <ThemeProvider>
+          <CartProvider>
+            <MenuDataProvider>
+              <TicketsDataProvider>
+                <MenuScreen role="chef" isCompact={false} />
+                <MenuScreen role="user" isCompact={false} />
+              </TicketsDataProvider>
+            </MenuDataProvider>
+          </CartProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+  });
+  return tree;
+}
+
+function texts(tree: renderer.ReactTestRenderer) {
+  return tree.root.findAllByType(Text).map((node) => node.props.children);
+}
+
+/**
+ * The jest-expo ScrollView mock double-renders children in the renderer
+ * tree, so lookups dedupe by testID before asserting.
+ */
+function findOne(tree: renderer.ReactTestRenderer, testID: string) {
+  const all = tree.root.findAll((node) => node.props.testID === testID);
+  if (all.length === 0) {
+    throw new Error(`No node with testID ${testID}`);
+  }
+  return all[0]!;
+}
+
+function exists(tree: renderer.ReactTestRenderer, testID: string): boolean {
+  return tree.root.findAll((node) => node.props.testID === testID).length > 0;
+}
+
+/** Distinct card ids, deduped against the ScrollView mock double-render. */
+function distinctCardIds(tree: renderer.ReactTestRenderer): string[] {
+  const ids = tree.root
+    .findAll(
+      (node) =>
+        typeof node.props.testID === 'string' &&
+        node.props.testID.startsWith('menu-item-'),
+    )
+    .map((node) => node.props.testID as string);
+  return [...new Set(ids)];
+}
+
+/** Every rendered copy of one card (duplicated by the ScrollView mock). */
+function cardsById(tree: renderer.ReactTestRenderer, id: string) {
+  return tree.root.findAll((node) => node.props.testID === `menu-item-${id}`);
+}
+
+describe('MenuScreen', () => {
+  beforeEach(async () => {
+    mockPush.mockClear();
+    await AsyncStorage.clear();
+  });
+
+  it('greets the chef and exposes management controls', async () => {
+    const tree = await renderMenu('chef');
+
+    expect(texts(tree)).toContain(strings.menu.chefGreetingTitle);
+    expect(exists(tree, 'status-toggle')).toBe(true);
+    expect(distinctCardIds(tree).length).toBeGreaterThan(0);
+  });
+
+  it('greets the user with no chef controls anywhere', async () => {
+    const tree = await renderMenu('user');
+
+    expect(texts(tree)).toContain(strings.menu.userGreetingSubtitle);
+    expect(exists(tree, 'status-toggle')).toBe(false);
+    expect(exists(tree, 'chef-actions')).toBe(false);
+  });
+
+  it('shows the floating add button for chefs only', async () => {
+    const compactTree = await renderMenu('chef', true);
+    expect(exists(compactTree, 'fab-add-item')).toBe(true);
+
+    const desktopTree = await renderMenu('chef', false);
+    expect(exists(desktopTree, 'fab-add-item')).toBe(true);
+
+    const userTree = await renderMenu('user');
+    expect(exists(userTree, 'fab-add-item')).toBe(false);
+  });
+
+  it('adds a new item through the form modal under the chosen category', async () => {
+    const tree = await renderMenu('chef');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-drinks').props.onPress('drinks');
+    });
+
+    await act(async () => {
+      findOne(tree, 'fab-add-item').props.onPress();
+    });
+    expect(exists(tree, 'item-form-modal')).toBe(true);
+
+    const typeInto = (testID: string, text: string) => {
+      const node = findOne(tree, testID);
+      return act(async () => {
+        node.props.onChangeText(text);
+      });
+    };
+    await typeInto('form-item-name', 'Honey Tea');
+    await typeInto('form-item-description', 'Warm honey lemon tea');
+    await typeInto('form-item-price', '45');
+    await act(async () => {
+      findOne(tree, 'form-item-min-qty-increment').props.onPress();
+    });
+
+    await pressSelectTrigger(tree, 'form-category');
+    await act(async () => {
+      findOne(tree, 'form-category-option-breakfast').props.onPress();
+    });
+
+    await act(async () => {
+      findOne(tree, 'form-save').props.onPress();
+    });
+
+    expect(exists(tree, 'item-form-modal')).toBe(false);
+    await act(async () => {
+      findOne(tree, 'category-pill-breakfast').props.onPress('breakfast');
+    });
+    const breakfastIds = distinctCardIds(tree);
+    expect(breakfastIds.some((id) => id.startsWith('menu-item-custom-'))).toBe(
+      true,
+    );
+  });
+
+  it('moves the service status through a saving state into paused and back', async () => {
+    const tree = await renderMenu('chef');
+
+    expect(exists(tree, 'status-dot-open')).toBe(true);
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        findOne(tree, 'status-toggle').props.onPress();
+      });
+      // Mid-save: spinner shows and further taps are blocked.
+      expect(exists(tree, 'status-toggle-saving')).toBe(true);
+
+      await act(async () => {
+        jest.advanceTimersByTime(STATUS_SAVE_LATENCY_MS);
+      });
+      expect(exists(tree, 'status-dot-paused')).toBe(true);
+      expect(exists(tree, 'status-toggle-saving')).toBe(false);
+
+      await act(async () => {
+        findOne(tree, 'status-toggle').props.onPress();
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(STATUS_SAVE_LATENCY_MS);
+      });
+      expect(exists(tree, 'status-dot-open')).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('replaces the user browsing area with the paused message and restores it', async () => {
+    const tree = await renderTree('user', false, true);
+
+    // Put something in the cart first; pausing must not wipe it.
+    await act(async () => {
+      findOne(tree, 'quantity-stepper-increment').props.onPress();
+    });
+    expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(1);
+
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        findOne(tree, 'flip-status').props.onPress();
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(STATUS_SAVE_LATENCY_MS);
+      });
+
+      expect(exists(tree, 'service-paused-state')).toBe(true);
+      expect(
+        texts(tree).some((child) =>
+          String(child).includes("Sorry, we're unavailable right now"),
+        ),
+      ).toBe(true);
+      expect(distinctCardIds(tree)).toHaveLength(0);
+
+      await act(async () => {
+        findOne(tree, 'flip-status').props.onPress();
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(STATUS_SAVE_LATENCY_MS);
+      });
+
+      expect(exists(tree, 'service-paused-state')).toBe(false);
+      expect(distinctCardIds(tree).length).toBeGreaterThan(0);
+      expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps the chef browsing area intact while paused', async () => {
+    const tree = await renderTree('user', false, true);
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        findOne(tree, 'flip-status').props.onPress();
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(STATUS_SAVE_LATENCY_MS);
+      });
+      const userPausedCards = distinctCardIds(tree).length;
+      expect(userPausedCards).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+
+    const chefTree = await renderMenu('chef');
+    expect(exists(chefTree, 'category-filter-bar')).toBe(true);
+    expect(distinctCardIds(chefTree).length).toBeGreaterThan(0);
+  });
+
+  it('filters items by the selected category', async () => {
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-breakfast').props.onPress('breakfast');
+    });
+
+    const breakfastCount = MENU_ITEMS.filter(
+      (item) => item.categoryId === 'breakfast',
+    ).length;
+    expect(distinctCardIds(tree)).toHaveLength(breakfastCount);
+
+    await act(async () => {
+      findOne(tree, 'category-pill-lunch').props.onPress('lunch');
+    });
+
+    const lunchIds = new Set(
+      MENU_ITEMS.filter((item) => item.categoryId === 'lunch').map(
+        (item) => `menu-item-${item.id}`,
+      ),
+    );
+    expect(new Set(distinctCardIds(tree))).toEqual(lunchIds);
+  });
+
+  it('renders the empty state for a category with zero items', async () => {
+    const tree = await renderMenu('chef');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-specials').props.onPress('specials');
+    });
+
+    expect(exists(tree, 'empty-category-state')).toBe(true);
+  });
+
+  it('filters items live from the search bar within the category', async () => {
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-breakfast').props.onPress('breakfast');
+    });
+
+    await act(async () => {
+      findOne(tree, 'menu-search-input').props.onChangeText('EGG');
+    });
+    const expectedIds = MENU_ITEMS.filter(
+      (entry) =>
+        entry.categoryId === 'breakfast' &&
+        entry.name.toLowerCase().includes('egg'),
+    ).map((entry) => `menu-item-${entry.id}`);
+    expect(new Set(distinctCardIds(tree))).toEqual(new Set(expectedIds));
+
+    // A whitespace-only query counts as empty and restores everything.
+    await act(async () => {
+      findOne(tree, 'menu-search-input').props.onChangeText('   ');
+    });
+    const breakfastCount = MENU_ITEMS.filter(
+      (entry) => entry.categoryId === 'breakfast',
+    ).length;
+    expect(distinctCardIds(tree)).toHaveLength(breakfastCount);
+  });
+
+  it('shows a dedicated state when no item matches the search', async () => {
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'menu-search-input').props.onChangeText('zzzz');
+    });
+    expect(exists(tree, 'search-empty-state')).toBe(true);
+
+    await act(async () => {
+      findOne(tree, 'menu-search-clear').props.onPress();
+    });
+    expect(exists(tree, 'search-empty-state')).toBe(false);
+  });
+
+  it('clears the search query when switching category tabs', async () => {
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'menu-search-input').props.onChangeText('egg');
+    });
+    await act(async () => {
+      findOne(tree, 'category-pill-lunch').props.onPress('lunch');
+    });
+
+    expect(findOne(tree, 'menu-search-input').props.value).toBe('');
+    const lunchCount = MENU_ITEMS.filter(
+      (entry) => entry.categoryId === 'lunch',
+    ).length;
+    expect(distinctCardIds(tree)).toHaveLength(lunchCount);
+  });
+
+  it('keeps chef-hidden items searchable for management', async () => {
+    const target = MENU_ITEMS.find(
+      (item) => item.categoryId === 'breakfast' && item.isAvailable,
+    )!;
+    const tree = await renderMenu('chef');
+
+    await act(async () => {
+      findOne(tree, `hide-${target.id}`).props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'menu-search-input').props.onChangeText(
+        target.name.toLowerCase(),
+      );
+    });
+
+    const card = findOne(tree, `menu-item-${target.id}`);
+    expect(
+      card.findAllByProps({ children: strings.menu.unavailableBadge }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('marks unavailable items with a badge and disabled stepper for users', async () => {
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-lunch').props.onPress('lunch');
+    });
+
+    const eggBiryani = MENU_ITEMS.find((item) => item.name === 'Egg Biryani')!;
+    const card = findOne(tree, `menu-item-${eggBiryani.id}`);
+    expect(
+      card.findAllByProps({ children: strings.menu.unavailableBadge }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      card.findAll(
+        (node) => node.props.testID === 'quantity-stepper-increment',
+      )[0]!.props.disabled,
+    ).toBe(true);
+  });
+
+  it('deletes the last item of a category after confirmation', async () => {
+    const tree = await renderMenu('chef');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-drinks').props.onPress('drinks');
+    });
+
+    const drinks = MENU_ITEMS.filter((item) => item.categoryId === 'drinks');
+
+    // Remove every drink one by one; the final deletion empties the category.
+    for (const drink of [...drinks].reverse()) {
+      await act(async () => {
+        findOne(tree, `delete-${drink.id}`).props.onPress();
+      });
+      await act(async () => {
+        findOne(tree, 'confirm-delete-accept').props.onPress();
+      });
+    }
+
+    expect(exists(tree, 'empty-category-state')).toBe(true);
+  });
+
+  it('hides an item into the unavailable treatment and reflects it for users', async () => {
+    const target = MENU_ITEMS.find(
+      (item) => item.categoryId === 'breakfast' && item.isAvailable,
+    )!;
+    // One provider feeds both screens; a change on one must reach the other.
+    const tree = await renderBothRoles();
+
+    const chefCopies = () =>
+      cardsById(tree, target.id).filter(
+        (card) =>
+          card.findAll((node) => node.props.testID === 'chef-actions').length >
+          0,
+      );
+    const userCopies = () =>
+      cardsById(tree, target.id).filter(
+        (card) =>
+          card.findAll(
+            (node) => node.props.testID === 'quantity-stepper-increment',
+          ).length > 0,
+      );
+    const stepperOf = (card: renderer.ReactTestInstance) =>
+      card.findAll(
+        (node) => node.props.testID === 'quantity-stepper-increment',
+      )[0]!;
+
+    expect(chefCopies().length).toBeGreaterThan(0);
+    expect(userCopies().length).toBeGreaterThan(0);
+    expect(userCopies().every((card) => !stepperOf(card).props.disabled)).toBe(
+      true,
+    );
+
+    // Chef hides: both screens gain badge, chef gains Show, stepper locks.
+    await act(async () => {
+      findOne(tree, `hide-${target.id}`).props.onPress();
+    });
+
+    for (const card of [...chefCopies(), ...userCopies()]) {
+      expect(
+        card.findAllByProps({ children: strings.menu.unavailableBadge }).length,
+      ).toBeGreaterThan(0);
+    }
+    expect(
+      chefCopies().every(
+        (card) =>
+          card.findAllByProps({ children: strings.menu.showItem }).length > 0,
+      ),
+    ).toBe(true);
+    expect(userCopies().every((card) => stepperOf(card).props.disabled)).toBe(
+      true,
+    );
+
+    // Chef shows it again; everything reverts on both screens.
+    await act(async () => {
+      findOne(tree, `hide-${target.id}`).props.onPress();
+    });
+
+    expect(
+      chefCopies().every((card) => {
+        const badges = card.findAllByProps({
+          children: strings.menu.unavailableBadge,
+        });
+        return badges.length === 0;
+      }),
+    ).toBe(true);
+    expect(userCopies().every((card) => !stepperOf(card).props.disabled)).toBe(
+      true,
+    );
+  });
+
+  it('navigates to stub tabs from the bottom bar on mobile', async () => {
+    const tree = await renderMenu('user', true);
+
+    await act(async () => {
+      findOne(tree, 'tab-orders').props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledWith('/orders');
+  });
+});

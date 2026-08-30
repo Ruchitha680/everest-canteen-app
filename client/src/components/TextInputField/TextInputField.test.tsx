@@ -1,0 +1,139 @@
+import { act } from 'react';
+import { StyleSheet, Text, TextInput } from 'react-native';
+import renderer from 'react-test-renderer';
+import strings from '../../constants/strings.json';
+import { getTheme } from '../../theme/theme';
+import { ThemeProvider } from '../../theme/ThemeProvider';
+import { TextInputField } from './TextInputField';
+
+type TextInputFieldProps = React.ComponentProps<typeof TextInputField>;
+
+async function renderField(overrides: Partial<TextInputFieldProps> = {}) {
+  const props: TextInputFieldProps = {
+    label: strings.auth.registration.fullNameLabel,
+    value: '',
+    onChangeText: () => undefined,
+    ...overrides,
+  };
+
+  let tree: renderer.ReactTestRenderer | undefined;
+  await act(async () => {
+    tree = renderer.create(
+      <ThemeProvider>
+        <TextInputField {...props} />
+      </ThemeProvider>,
+    );
+  });
+  return tree!.root;
+}
+
+describe('TextInputField', () => {
+  it('renders the centralized label above the input', async () => {
+    const root = await renderField();
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).toContain(strings.auth.registration.fullNameLabel);
+
+    expect(root.findByType(TextInput)).toBeTruthy();
+  });
+
+  it('renders the placeholder when provided', async () => {
+    const root = await renderField({
+      placeholder: strings.auth.registration.fullNameLabel,
+    });
+
+    const input = root.findByType(TextInput);
+    expect(input.props.placeholder).toBe(
+      strings.auth.registration.fullNameLabel,
+    );
+  });
+
+  it('reports text changes through the onChangeText callback', async () => {
+    const onChangeText = jest.fn();
+    const root = await renderField({ onChangeText });
+
+    const input = root.findByType(TextInput);
+    await act(async () => {
+      input.props.onChangeText('Aayush');
+    });
+
+    expect(onChangeText).toHaveBeenCalledWith('Aayush');
+  });
+
+  it('reports blur through the onBlur callback when provided', async () => {
+    const onBlur = jest.fn();
+    const root = await renderField({ onBlur });
+
+    await act(async () => {
+      root.findByType(TextInput).props.onBlur();
+    });
+
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the field-level error message only when provided', async () => {
+    const clean = await renderField();
+    const cleanTexts = clean
+      .findAllByType(Text)
+      .map((node) => node.props.children);
+    expect(cleanTexts).not.toContain(
+      strings.auth.registration.fullNameRequired,
+    );
+
+    const failing = await renderField({
+      error: strings.auth.registration.fullNameRequired,
+    });
+    const failingTexts = failing
+      .findAllByType(Text)
+      .map((node) => node.props.children);
+    expect(failingTexts).toContain(strings.auth.registration.fullNameRequired);
+  });
+
+  it('styles surfaces and text with theme tokens', async () => {
+    const theme = getTheme('light');
+    const root = await renderField();
+
+    const label = root.findByProps({
+      children: strings.auth.registration.fullNameLabel,
+    });
+    const labelStyle = StyleSheet.flatten(label.props.style);
+    expect(labelStyle.color).toBe(theme.colors.heading);
+
+    const inputStyle = StyleSheet.flatten(
+      root.findByType(TextInput).props.style,
+    );
+    expect(inputStyle.backgroundColor).toBe(theme.colors.card);
+    expect(inputStyle.borderColor).toBe(theme.colors.cardBorder);
+    expect(inputStyle.color).toBe(theme.colors.text);
+    expect(inputStyle.borderRadius).toBe(theme.radius.field);
+  });
+
+  it('keeps the default surface regardless of the value', async () => {
+    const theme = getTheme('light');
+
+    const emptyRoot = await renderField();
+    const emptyStyle = StyleSheet.flatten(
+      emptyRoot.findByType(TextInput).props.style,
+    );
+    expect(emptyStyle.backgroundColor).toBe(theme.colors.card);
+
+    const typedRoot = await renderField({ value: 'aayush@example.com' });
+    const typedStyle = StyleSheet.flatten(
+      typedRoot.findByType(TextInput).props.style,
+    );
+    expect(typedStyle.backgroundColor).toBe(theme.colors.card);
+  });
+
+  it('colors the error message with the theme error token', async () => {
+    const theme = getTheme('light');
+    const root = await renderField({
+      error: strings.auth.registration.fullNameRequired,
+    });
+
+    const errorText = root.findByProps({
+      children: strings.auth.registration.fullNameRequired,
+    });
+    const style = StyleSheet.flatten(errorText.props.style);
+    expect(style.color).toBe(theme.colors.error);
+  });
+});

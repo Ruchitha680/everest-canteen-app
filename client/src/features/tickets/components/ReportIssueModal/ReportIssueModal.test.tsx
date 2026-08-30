@@ -1,0 +1,327 @@
+import { act } from 'react';
+import { Text } from 'react-native';
+import renderer from 'react-test-renderer';
+
+import strings from '../../../../constants/strings.json';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { TICKET_CATEGORIES } from '../../types';
+import { ReportIssueModal } from './ReportIssueModal';
+import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn() },
+}));
+
+const safeArea = (children: React.ReactNode) => (
+  <SafeAreaProvider
+    initialMetrics={{
+      insets: { top: 0, bottom: 0, left: 0, right: 0 },
+      frame: { x: 0, y: 0, width: 0, height: 0 },
+    }}
+  >
+    <ThemeProvider>{children}</ThemeProvider>
+  </SafeAreaProvider>
+);
+
+function resolvingSubmit(): jest.Mock {
+  return jest.fn(() => Promise.resolve(true));
+}
+
+async function renderModal(
+  props: Partial<{
+    visible: boolean;
+    onClose: jest.Mock;
+    onSubmit: jest.Mock;
+    mode: 'report' | 'edit';
+    initialValues: {
+      title: string;
+      location: string;
+      category: string;
+      description?: string;
+    };
+  }> = {},
+) {
+  const onClose = props.onClose ?? jest.fn();
+  const onSubmit = props.onSubmit ?? resolvingSubmit();
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      safeArea(
+        <ReportIssueModal
+          visible={props.visible ?? true}
+          onClose={onClose}
+          onSubmit={onSubmit}
+          mode={props.mode}
+          initialValues={
+            props.initialValues as
+              | {
+                  title: string;
+                  location: string;
+                  category: 'electrician';
+                  description?: string;
+                }
+              | undefined
+          }
+        />,
+      ),
+    );
+  });
+  return { tree, onClose, onSubmit };
+}
+
+function findOne(tree: renderer.ReactTestRenderer, testID: string) {
+  const all = tree.root.findAll((node) => node.props.testID === testID);
+  if (all.length === 0) {
+    throw new Error(`No node with testID ${testID}`);
+  }
+  return all[0]!;
+}
+
+function exists(tree: renderer.ReactTestRenderer, testID: string): boolean {
+  return tree.root.findAll((node) => node.props.testID === testID).length > 0;
+}
+
+function press(node: { props: { onPress?: () => void } }) {
+  return act(async () => {
+    node.props.onPress?.();
+  });
+}
+
+function changeText(
+  tree: renderer.ReactTestRenderer,
+  testID: string,
+  text: string,
+) {
+  return act(async () => {
+    findOne(tree, testID).props.onChangeText(text);
+  });
+}
+
+describe('ReportIssueModal', () => {
+  it('renders heading, labelled fields with placeholders, and default category', async () => {
+    const { tree } = await renderModal();
+    const labels = tree.root
+      .findAllByType(Text)
+      .flatMap((node) => node.props.children);
+    expect(labels).toContain(strings.tickets.reportTitle);
+    expect(labels).toContain(strings.tickets.descriptionLabel);
+    expect(findOne(tree, 'report-title').props.placeholder).toBe(
+      strings.tickets.titlePlaceholder,
+    );
+    expect(findOne(tree, 'report-location').props.placeholder).toBe(
+      strings.tickets.locationPlaceholder,
+    );
+    // Trigger shows the default category label (electrician).
+    const trigger = findOne(tree, 'report-category');
+    const triggerText = trigger.findAllByType(Text)[0]?.props.children;
+    const defaultCategory = TICKET_CATEGORIES.find(
+      (c) => c.id === 'electrician',
+    );
+    expect(triggerText).toContain(defaultCategory!.label);
+    // All four options exist when the select opens.
+    await pressSelectTrigger(tree, 'report-category');
+    for (const category of TICKET_CATEGORIES.filter((c) => c.id !== 'all')) {
+      expect(exists(tree, `report-category-option-${category.id}`)).toBe(true);
+    }
+  });
+
+  it('blocks submit and keeps the dialog open when fields are blank', async () => {
+    const { tree, onSubmit } = await renderModal();
+    await press(findOne(tree, 'report-submit'));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(exists(tree, 'report-error-title')).toBe(true);
+    expect(exists(tree, 'report-error-location')).toBe(true);
+    expect(exists(tree, 'report-modal')).toBe(true);
+  });
+
+  it('treats whitespace-only input as blank', async () => {
+    const { tree, onSubmit } = await renderModal();
+    await changeText(tree, 'report-title', '   ');
+    await changeText(tree, 'report-location', ' \u00A0 ');
+    await changeText(tree, 'report-description', '   ');
+    await press(findOne(tree, 'report-submit'));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(exists(tree, 'report-error-location')).toBe(true);
+  });
+
+  it('clears a field error as the user types into it', async () => {
+    const { tree } = await renderModal();
+    await press(findOne(tree, 'report-submit'));
+    expect(exists(tree, 'report-error-title')).toBe(true);
+
+    await changeText(tree, 'report-title', 'Fan noisy');
+    expect(exists(tree, 'report-error-title')).toBe(false);
+  });
+
+  it('selects a different category from the options list', async () => {
+    const { tree, onSubmit } = await renderModal();
+    await pressSelectTrigger(tree, 'report-category');
+    await press(findOne(tree, 'report-category-option-plumber'));
+    await changeText(tree, 'report-title', 'Leaky tap');
+    await changeText(tree, 'report-location', 'Kitchen');
+    await changeText(tree, 'report-description', 'Water dripping');
+    await press(findOne(tree, 'report-submit'));
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      title: 'Leaky tap',
+      location: 'Kitchen',
+      category: 'plumber',
+      description: 'Water dripping',
+    });
+  });
+
+  it('submits trimmed values on valid input and closes via parent', async () => {
+    const { tree, onSubmit } = await renderModal();
+    await changeText(tree, 'report-title', '  Fan noisy  ');
+    await changeText(tree, 'report-location', ' Block C / Room 9 ');
+    await changeText(tree, 'report-description', ' Wobbling ');
+    await press(findOne(tree, 'report-submit'));
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith({
+      title: 'Fan noisy',
+      location: 'Block C / Room 9',
+      category: 'electrician',
+      description: 'Wobbling',
+    });
+  });
+
+  it('shows an inline error and stays open when submit fails', async () => {
+    const failing = jest.fn(() => Promise.resolve(false));
+    const { tree } = await renderModal({ onSubmit: failing });
+    await changeText(tree, 'report-title', 'Fan noisy');
+    await changeText(tree, 'report-location', 'Room 9');
+    await changeText(tree, 'report-description', 'Wobbling');
+    await press(findOne(tree, 'report-submit'));
+
+    expect(exists(tree, 'report-modal')).toBe(true);
+    const error = findOne(tree, 'report-error-submit');
+    expect(error.findByType(Text).props.children).toBe(
+      strings.tickets.reportFailed,
+    );
+    expect(failing).toHaveBeenCalledTimes(1);
+  });
+
+  it('prefills and relabels itself in edit mode', async () => {
+    const onSubmit = resolvingSubmit();
+    const { tree } = await renderModal({
+      mode: 'edit',
+      initialValues: {
+        title: 'Fan noisy',
+        location: 'Block C / Room 9',
+        category: 'plumber',
+      },
+      onSubmit,
+    });
+
+    const labels = tree.root
+      .findAllByType(Text)
+      .flatMap((node) => node.props.children);
+    expect(labels).toContain(strings.tickets.editTitle);
+    expect(labels).toContain(strings.tickets.saveChanges);
+    expect(findOne(tree, 'report-title').props.value).toBe('Fan noisy');
+    expect(findOne(tree, 'report-location').props.value).toBe(
+      'Block C / Room 9',
+    );
+
+    await changeText(tree, 'report-location', 'Block C / Room 12');
+    await changeText(tree, 'report-description', 'Updated details');
+    await press(findOne(tree, 'report-submit'));
+    expect(onSubmit).toHaveBeenCalledWith({
+      title: 'Fan noisy',
+      location: 'Block C / Room 12',
+      category: 'plumber',
+      description: 'Updated details',
+    });
+  });
+
+  it('cancel discards the draft without submitting', async () => {
+    const { tree, onClose, onSubmit } = await renderModal();
+    await changeText(tree, 'report-title', 'Something');
+    await press(findOne(tree, 'report-cancel'));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('shows no-changes error in edit mode when fields are unchanged', async () => {
+    const onSubmit = resolvingSubmit();
+    const { tree } = await renderModal({
+      mode: 'edit',
+      initialValues: {
+        title: 'Fan noisy',
+        location: 'Block C / Room 9',
+        category: 'electrician',
+        description: 'Description only',
+      },
+      onSubmit,
+    });
+
+    await changeText(tree, 'report-description', 'Description only');
+    await press(findOne(tree, 'report-submit'));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    const error = findOne(tree, 'report-error-submit');
+    expect(error.findByType(Text).props.children).toBe(
+      strings.tickets.noChanges,
+    );
+  });
+
+  it('resets to defaults each time it reopens', async () => {
+    const session = await makeReopenable();
+    // First session: type something, then the parent closes it.
+    await changeText(session.tree, 'report-title', 'Draft');
+    await session.rerender(false);
+    // Parent reopens: form must start from a clean slate.
+    const reopened = await session.rerender(true);
+    expect(findOne(reopened, 'report-title').props.value).toBe('');
+    expect(findOne(reopened, 'report-location').props.value).toBe('');
+  });
+
+  // Small harness to exercise the reset-on-open effect through prop changes.
+  async function makeReopenable() {
+    let tree!: renderer.ReactTestRenderer;
+    const onClose = jest.fn();
+    const onSubmit = resolvingSubmit();
+    const renderAt = async (isVisible: boolean) => {
+      await act(async () => {
+        tree.update(
+          safeArea(
+            <ReportIssueModal
+              visible={isVisible}
+              onClose={onClose}
+              onSubmit={onSubmit}
+            />,
+          ),
+        );
+      });
+      return tree;
+    };
+    await act(async () => {
+      tree = renderer.create(
+        safeArea(
+          <ReportIssueModal visible onClose={onClose} onSubmit={onSubmit} />,
+        ),
+      );
+    });
+    return {
+      tree,
+      closeButton: () => {
+        const all = tree.root.findAll(
+          (node) => node.props.testID === 'report-cancel',
+        );
+        if (all.length === 0) {
+          throw new Error('No cancel button');
+        }
+        return all[0]!;
+      },
+      rerender: renderAt,
+    };
+  }
+
+  it('renders nothing interactive when closed', async () => {
+    const { tree } = await renderModal({ visible: false });
+    expect(exists(tree, 'report-title')).toBe(false);
+  });
+});

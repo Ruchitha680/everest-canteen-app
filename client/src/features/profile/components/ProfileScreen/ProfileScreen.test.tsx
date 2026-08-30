@@ -1,0 +1,632 @@
+import { act } from 'react';
+import { TextInput } from 'react-native';
+import renderer from 'react-test-renderer';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+const mockBack = jest.fn();
+
+const mockReplace = jest.fn();
+const mockCanGoBack = jest.fn().mockReturnValue(true);
+jest.mock('expo-router', () => ({
+  useRouter: () => ({
+    back: mockBack,
+    replace: mockReplace,
+    canGoBack: mockCanGoBack,
+  }),
+}));
+
+const mockClearSession = jest.fn();
+jest.mock('../../../auth/context/SessionContext', () => ({
+  useSession: () => ({
+    clearSession: mockClearSession,
+    getIdToken: jest.fn().mockResolvedValue('mock-token'),
+  }),
+}));
+
+jest.mock('../../../../components/AppModal/AppModal', () => ({
+  AppModal: ({
+    children,
+    visible,
+  }: {
+    children: React.ReactNode;
+    visible: boolean;
+  }) => (visible ? <>{children}</> : null),
+}));
+
+jest.mock('../../services/profileService', () => ({
+  deleteAccount: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock('../../../../services/api/apiClient', () => ({
+  ApiError: class ApiError extends Error {
+    status: number;
+    code: string;
+    constructor(status: number, code: string, message: string) {
+      super(message);
+      this.status = status;
+      this.code = code;
+    }
+  },
+}));
+
+const mockAuthSignOut = jest.fn(() => Promise.resolve());
+jest.mock('../../../auth/services/authService', () => ({
+  signOut: () => mockAuthSignOut(),
+}));
+
+jest.mock('../../hooks/useProfile', () => ({
+  useProfile: () => mockUseProfile(),
+}));
+
+import strings from '../../../../constants/strings.json';
+import { ApiError } from '../../../../services/api/apiClient';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import type { ProfileLoadState } from '../../types';
+import { ProfileScreen } from './ProfileScreen';
+
+const mockUseProfile = jest.fn(
+  (): {
+    state: ProfileLoadState;
+    retry: () => void;
+  } => ({ state: { status: 'loading' }, retry: jest.fn() }),
+);
+
+const READY_USER: ProfileLoadState = {
+  status: 'ready',
+  profile: {
+    role: 'user',
+    uid: 'u-1',
+    initial: 'D',
+    displayName: 'Divya Swarupa',
+    email: 'divya@everest.engineering',
+    phoneNumber: '+911234567890',
+    notificationsEnabled: true,
+  },
+};
+
+async function renderScreen(
+  scheme: 'light' | 'dark' = 'light',
+): Promise<renderer.ReactTestRenderer> {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <SafeAreaProvider
+        initialMetrics={{
+          insets: { top: 0, bottom: 0, left: 0, right: 0 },
+          frame: { x: 0, y: 0, width: 0, height: 0 },
+        }}
+      >
+        <ThemeProvider colorScheme={scheme}>
+          <ProfileScreen role="user" />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+  });
+  return tree;
+}
+
+function actionInstance(
+  tree: renderer.ReactTestRenderer,
+  label: string,
+): renderer.ReactTestInstance {
+  const owner = tree.root
+    .findAllByProps({ accessibilityRole: 'button' })
+    .find(
+      (node) =>
+        !node.props.testID &&
+        typeof node.props.onPress === 'function' &&
+        node.findAllByProps({ children: label }).length > 0,
+    );
+  if (!owner) {
+    throw new Error(`Button with label ${label} not found`);
+  }
+  return owner;
+}
+
+function flatStyle(
+  instance: renderer.ReactTestInstance,
+): Record<string, unknown> {
+  return Object.assign(
+    {},
+    ...((instance.props.style as Array<Record<string, unknown>>) ?? []).filter(
+      Boolean,
+    ),
+  );
+}
+
+beforeEach(() => {
+  mockUseProfile.mockReset();
+  mockBack.mockReset();
+});
+
+describe('ProfileScreen', () => {
+  describe('ready state', () => {
+    beforeEach(() => {
+      mockUseProfile.mockReturnValue({
+        state: READY_USER,
+        retry: jest.fn(),
+      });
+    });
+
+    it('shows the name initial inside the yellow profile circle', async () => {
+      const tree = await renderScreen();
+
+      const initial = tree.root.findByProps({ testID: 'profile-initial' });
+      expect(initial.props.children).toBe('D');
+      const json = JSON.stringify(tree.toJSON());
+      expect(json).toContain('"backgroundColor":"#E3A73B"');
+      expect(json).toContain('"color":"#FFFFFF"');
+    });
+
+    it('wraps the back chevron in a circular container', async () => {
+      const tree = await renderScreen();
+
+      const json = JSON.stringify(tree.toJSON());
+      expect(tree.root.findByProps({ testID: 'profile-back' })).toBeTruthy();
+      expect(json).toContain('"borderRadius":18');
+    });
+
+    it('shows the role badge for the active role', async () => {
+      const tree = await renderScreen();
+
+      expect(
+        tree.root.findByProps({
+          children: strings.profile.roleBadge.user,
+        }),
+      ).toBeTruthy();
+      expect(
+        tree.root.findByProps({ testID: 'profile-role-badge' }),
+      ).toBeTruthy();
+    });
+
+    it('renders full name, email and phone rows plus a separate notifications card', async () => {
+      const tree = await renderScreen();
+
+      expect(
+        tree.root.findAllByProps({
+          children: strings.profile.rows.fullName,
+        }).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        tree.root.findAllByProps({
+          children: 'divya@everest.engineering'.toLowerCase(),
+        }).length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(
+        tree.root.findAllByProps({ children: '+911234567890' }).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        tree.root.findByProps({ testID: 'profile-card-account' }),
+      ).toBeTruthy();
+      expect(
+        tree.root.findByProps({ testID: 'profile-card-notifications' }),
+      ).toBeTruthy();
+      expect(
+        tree.root.findAllByProps({
+          children: strings.profile.notificationsOn,
+        }).length,
+      ).toBeGreaterThanOrEqual(1);
+    });
+
+    it('renders a single edit entry point beside the display name, not in the card', async () => {
+      const tree = await renderScreen();
+
+      const edits = tree.root.findAllByProps({
+        testID: 'profile-edit',
+        accessibilityRole: 'button',
+      });
+      expect(edits.length).toBeGreaterThanOrEqual(1);
+      expect(edits[0]?.props.accessibilityLabel).toBe(
+        strings.profile.editAccessibilityLabel,
+      );
+      expect(edits[0]?.props.accessibilityRole).toBe('button');
+      const accountCard = tree.root.findByProps({
+        testID: 'profile-card-account',
+      });
+      expect(
+        accountCard.findAllByProps({ testID: 'profile-edit' }),
+      ).toHaveLength(0);
+      expect(
+        tree.root.findByProps({ testID: 'profile-name-row' }).findAllByProps({
+          children: 'Divya Swarupa',
+        }).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
+    });
+
+    it('groups the back chevron and title together in the header', async () => {
+      const tree = await renderScreen();
+
+      const group = tree.root.findByProps({
+        testID: 'profile-header-group',
+      });
+      expect(
+        group.findAllByProps({ testID: 'profile-back-circle' }).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        group.findAllByProps({ children: strings.profile.title }).length,
+      ).toBeGreaterThanOrEqual(1);
+    });
+
+    it('renders Sign Out as the soft destructive action and Delete Account as outline', async () => {
+      const tree = await renderScreen();
+
+      const signOutStyle = flatStyle(
+        actionInstance(tree, strings.profile.signOut),
+      );
+      expect(signOutStyle.backgroundColor).toBe('#F9E2E2');
+
+      const deleteStyle = flatStyle(
+        actionInstance(tree, strings.profile.deleteAccount),
+      );
+      expect(deleteStyle.backgroundColor).toBe('transparent');
+      expect(deleteStyle.borderWidth).toBe(1);
+    });
+
+    it('navigates back when the header chevron is pressed', async () => {
+      const tree = await renderScreen();
+
+      const back = tree.root.findByProps({ testID: 'profile-back' });
+      await act(async () => {
+        back.props.onPress();
+      });
+
+      expect(mockBack).toHaveBeenCalledTimes(1);
+      expect(
+        tree.root.findByProps({ children: strings.profile.title }),
+      ).toBeTruthy();
+    });
+
+    it('adapts surfaces between light and dark themes', async () => {
+      const lightTree = await renderScreen('light');
+      const darkTree = await renderScreen('dark');
+
+      const lightJson = JSON.stringify(lightTree.toJSON());
+      const darkJson = JSON.stringify(darkTree.toJSON());
+
+      expect(lightJson).toContain('"backgroundColor":"#FFFFFF"');
+      expect(darkJson).not.toContain('"backgroundColor":"#FFFFFF"');
+    });
+  });
+
+  it('skips rows for missing values instead of rendering placeholders', async () => {
+    mockUseProfile.mockReturnValue({
+      state: {
+        ...READY_USER,
+        profile: {
+          ...READY_USER.profile,
+          email: null,
+          phoneNumber: null,
+        },
+      },
+      retry: jest.fn(),
+    });
+    const tree = await renderScreen();
+
+    expect(
+      tree.root.findAllByProps({ children: strings.profile.rows.email }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.profile.rows.phone }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.profile.rows.fullName })
+        .length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      tree.root.findAllByProps({ testID: 'profile-identity' }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('hides identity details and actions while loading', async () => {
+    mockUseProfile.mockReturnValue({
+      state: { status: 'loading' },
+      retry: jest.fn(),
+    });
+    const tree = await renderScreen();
+
+    expect(tree.root.findByProps({ testID: 'profile-loading' })).toBeTruthy();
+    expect(tree.root.findAllByProps({ testID: 'profile-circle' })).toHaveLength(
+      0,
+    );
+    expect(() => actionInstance(tree, strings.profile.signOut)).toThrow();
+  });
+
+  it('shows an error message with retry when loading fails', async () => {
+    const retry = jest.fn();
+    mockUseProfile.mockReturnValue({ state: { status: 'error' }, retry });
+    const tree = await renderScreen();
+
+    expect(
+      tree.root.findByProps({ children: strings.profile.errorTitle }),
+    ).toBeTruthy();
+    const retryButton = tree.root
+      .findAllByProps({ accessibilityRole: 'button' })
+      .find(
+        (node) =>
+          !node.props.testID &&
+          typeof node.props.onPress === 'function' &&
+          node.findAllByProps({ children: strings.profile.errorRetry }).length >
+            0,
+      );
+    if (!retryButton) {
+      throw new Error('Retry button not found');
+    }
+
+    await act(async () => {
+      retryButton.props.onPress();
+    });
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('sign out wiring (spec 010)', () => {
+  beforeEach(() => {
+    mockUseProfile.mockReset().mockReturnValue({
+      state: { status: 'ready', profile: READY_USER.profile },
+      retry: jest.fn(),
+    });
+    mockBack.mockReset();
+    mockReplace.mockReset();
+    mockClearSession.mockReset();
+    mockAuthSignOut.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('clears the session eagerly and returns to sign-in on Sign Out press', async () => {
+    const tree = await renderScreen();
+
+    await act(async () => {
+      actionInstance(tree, strings.profile.signOut).props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(mockAuthSignOut).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('leaves Firestore profile data and other actions untouched', async () => {
+    const tree = await renderScreen('dark');
+
+    await act(async () => {
+      actionInstance(tree, strings.profile.signOut).props.onPress();
+      await Promise.resolve();
+    });
+
+    // FR-017 guard: only the button behavior changed.
+    expect(
+      tree.root.findAllByProps({
+        accessibilityRole: 'button',
+      }).length,
+    ).toBeGreaterThan(1);
+  });
+});
+
+describe('delete account double confirmation (spec 010)', () => {
+  const confirmAction = (tree: renderer.ReactTestRenderer) =>
+    tree.root.findByProps({ testID: 'confirm-dialog-confirm' });
+
+  async function openFirstDialog(
+    tree: renderer.ReactTestRenderer,
+  ): Promise<void> {
+    await act(async () => {
+      actionInstance(tree, strings.profile.deleteAccount).props.onPress();
+      await Promise.resolve();
+    });
+  }
+
+  async function pressDialogAction(
+    tree: renderer.ReactTestRenderer,
+    testID: string,
+  ): Promise<void> {
+    await act(async () => {
+      tree.root.findByProps({ testID }).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+
+  function expectNoDialogRemains(tree: renderer.ReactTestRenderer): void {
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.deleteConfirmTitle,
+      }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.deleteFinalConfirmTitle,
+      }),
+    ).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'confirm-dialog' })).toHaveLength(
+      0,
+    );
+  }
+
+  beforeEach(() => {
+    mockUseProfile.mockReset().mockReturnValue({
+      state: { status: 'ready', profile: READY_USER.profile },
+      retry: jest.fn(),
+    });
+    mockClearSession.mockReset();
+    mockReplace.mockReset();
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    profileService.deleteAccount.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('requires a second confirmation before deleting the account', async () => {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    const { deleteAccount } = profileService;
+    const tree = await renderScreen();
+
+    await openFirstDialog(tree);
+
+    expect(
+      tree.root.findByProps({ children: strings.profile.deleteConfirmTitle }),
+    ).toBeTruthy();
+
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    expect(deleteAccount).not.toHaveBeenCalled();
+    expect(
+      tree.root.findByProps({
+        children: strings.profile.deleteFinalConfirmTitle,
+      }),
+    ).toBeTruthy();
+
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('surfaces the confirm action on the whole button element, not an inner label', async () => {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    const { deleteAccount } = profileService;
+    const tree = await renderScreen();
+
+    await openFirstDialog(tree);
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    const confirm = confirmAction(tree);
+    // The full button element (the whole action pill) carries the press
+    // handler, so a tap anywhere on it triggers the confirmation.
+    expect(typeof confirm.props.onPress).toBe('function');
+    expect(
+      confirm.findAllByProps({
+        children: strings.profile.deleteFinalConfirmAction,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('closes every confirmation popup so the first one never reappears after success', async () => {
+    const tree = await renderScreen();
+
+    await openFirstDialog(tree);
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+    expectNoDialogRemains(tree);
+  });
+
+  it('blocks deletion for users with ongoing orders and closes cleanly on OK', async () => {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    const { deleteAccount } = profileService;
+    deleteAccount.mockRejectedValue(
+      new ApiError(409, 'CONFLICT', 'Ongoing orders'),
+    );
+    const tree = await renderScreen();
+
+    await openFirstDialog(tree);
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(
+      tree.root.findByProps({
+        children: strings.profile.deleteOngoingOrders,
+      }),
+    ).toBeTruthy();
+    expect(
+      tree.root.findByProps({
+        children: strings.profile.deleteOngoingOrdersTitle,
+      }),
+    ).toBeTruthy();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.deleteFinalConfirmTitle,
+      }),
+    ).toHaveLength(0);
+
+    const okButton = tree.root.findByProps({ testID: 'confirm-dialog-ok' });
+    expect(typeof okButton.props.onPress).toBe('function');
+    await pressDialogAction(tree, 'confirm-dialog-ok');
+
+    expectNoDialogRemains(tree);
+    expect(mockClearSession).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalledWith('/sign-in');
+    // The profile action is available again for a later attempt.
+    expect(actionInstance(tree, strings.profile.deleteAccount)).toBeTruthy();
+  });
+
+  it('surfaces a generic failure and closes the final popup on OK', async () => {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    const { deleteAccount } = profileService;
+    deleteAccount.mockRejectedValue(new ApiError(500, 'INTERNAL', 'boom'));
+    const tree = await renderScreen();
+
+    await openFirstDialog(tree);
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    expect(
+      tree.root.findByProps({ children: strings.profile.deleteError }),
+    ).toBeTruthy();
+    expect(
+      tree.root.findByProps({ children: strings.profile.deleteErrorTitle }),
+    ).toBeTruthy();
+    expect(
+      tree.root.findAllByProps({
+        children: strings.profile.deleteFinalConfirmTitle,
+      }),
+    ).toHaveLength(0);
+
+    await pressDialogAction(tree, 'confirm-dialog-ok');
+
+    expectNoDialogRemains(tree);
+    expect(mockClearSession).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('fires a single delete request on rapid repeated confirms', async () => {
+    const profileService = jest.requireMock(
+      '../../services/profileService',
+    ) as {
+      deleteAccount: jest.Mock;
+    };
+    const { deleteAccount } = profileService;
+    const tree = await renderScreen();
+
+    await openFirstDialog(tree);
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
+    await act(async () => {
+      confirmAction(tree).props.onPress();
+      confirmAction(tree).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+  });
+});

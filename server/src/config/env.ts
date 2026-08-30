@@ -1,0 +1,99 @@
+const VALID_NODE_ENVS = ['development', 'production', 'test'] as const;
+const DEFAULT_PORT = 3000;
+const DEFAULT_NODE_ENV = 'development';
+
+export interface EnvironmentConfig {
+  port: number;
+  nodeEnv: string;
+  everestEmailDomain: string;
+  corsOrigins: string[];
+}
+
+function parsePort(rawPort: string | undefined): number {
+  if (rawPort === undefined || rawPort === '') {
+    return DEFAULT_PORT;
+  }
+  const parsed = Number(rawPort);
+  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65535) {
+    throw new Error(`Invalid environment variable PORT: "${rawPort}"`);
+  }
+  return parsed;
+}
+
+function parseNodeEnv(rawNodeEnv: string | undefined): string {
+  if (rawNodeEnv === undefined || rawNodeEnv === '') {
+    return DEFAULT_NODE_ENV;
+  }
+  if (!(VALID_NODE_ENVS as readonly string[]).includes(rawNodeEnv)) {
+    throw new Error(
+      `Invalid environment variable NODE_ENV: "${rawNodeEnv}" (expected one of: ${VALID_NODE_ENVS.join(', ')})`,
+    );
+  }
+  return rawNodeEnv;
+}
+
+function parseEverestEmailDomain(rawDomain: string | undefined): string {
+  const value = rawDomain?.trim();
+  if (!value) {
+    throw new Error(
+      'Missing required environment variable EXPO_PUBLIC_USER_DOMAIN',
+    );
+  }
+  return value.toLowerCase();
+}
+
+const DEFAULT_CORS_ORIGINS = [
+  'http://localhost:8081',
+  'http://localhost:8082',
+  'http://localhost:8090',
+  'http://localhost:19006',
+];
+
+function parseCorsOrigins(rawOrigins: string | undefined): string[] {
+  if (rawOrigins === undefined || rawOrigins.trim() === '') {
+    return DEFAULT_CORS_ORIGINS;
+  }
+  return rawOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+}
+
+export function loadEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): EnvironmentConfig {
+  return {
+    port: parsePort(env.PORT),
+    nodeEnv: parseNodeEnv(env.NODE_ENV),
+    everestEmailDomain: parseEverestEmailDomain(env.EXPO_PUBLIC_USER_DOMAIN),
+    corsOrigins: parseCorsOrigins(env.CORS_ORIGIN),
+  };
+}
+
+function requireRazorpayVar(
+  rawValue: string | undefined,
+  variableName: string,
+): string {
+  const value = rawValue?.trim();
+  if (!value) {
+    throw new Error(
+      `Missing required environment variable ${variableName}. Inject it via Infisical.`,
+    );
+  }
+  return value;
+}
+
+export function getRazorpayKeyId(): string {
+  return requireRazorpayVar(process.env.RAZORPAY_KEY_ID, 'RAZORPAY_KEY_ID');
+}
+
+export function getRazorpayKeySecret(): string {
+  return requireRazorpayVar(
+    process.env.RAZORPAY_KEY_SECRET,
+    'RAZORPAY_KEY_SECRET',
+  );
+}
+
+export function getChefEmail(): string {
+  return requireRazorpayVar(process.env.CHEF_EMAIL, 'CHEF_EMAIL').toLowerCase();
+}

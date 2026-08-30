@@ -1,0 +1,628 @@
+import { act } from 'react';
+import { Text } from 'react-native';
+import renderer from 'react-test-renderer';
+import { ApiError } from '../../../services/api/apiClient';
+import { addItemToCart } from '../services/cartApi';
+import {
+  loadCartQuantities,
+  saveCartQuantities,
+  clearCartQuantities,
+} from '../services/cartStorage';
+import { CartProvider, useCart } from '../context/CartContext';
+
+jest.mock('../services/cartApi', () => ({
+  addItemToCart: jest.fn(),
+  removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  setCart: jest.fn(),
+}));
+jest.mock('../../../services/firebase/firebase', () => ({
+  getFirebaseAuth: () => ({ currentUser: null }),
+}));
+jest.mock('../services/cartStorage', () => ({
+  loadCartQuantities: jest.fn(),
+  saveCartQuantities: jest.fn(),
+  clearCartQuantities: jest.fn(),
+  isValidCartQuantities: jest.fn(),
+}));
+
+const mockLoadCart = jest.mocked(loadCartQuantities);
+const mockSaveCart = jest.mocked(saveCartQuantities);
+const mockClearCart = jest.mocked(clearCartQuantities);
+
+let mockSessionUid: string | null = null;
+
+jest.mock('../../auth/context/SessionContext', () => ({
+  useSession: () => ({
+    user: mockSessionUid
+      ? { uid: mockSessionUid, email: 'test@test.com' }
+      : null,
+    uid: mockSessionUid,
+    role: null,
+    isLoading: false,
+    isAuthenticated: mockSessionUid !== null,
+    sessionEndedReason: null,
+    setRole: jest.fn(),
+    getIdToken: jest.fn(),
+    clearSession: jest.fn(),
+    dismissSessionEndedNotice: jest.fn(),
+    retryRestore: jest.fn(),
+  }),
+}));
+
+const mockAddItemToCart = jest.mocked(addItemToCart);
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  mockAddItemToCart.mockReset();
+  mockAddItemToCart.mockImplementation(() =>
+    resolveNext({ ok: true, synced: true }),
+  );
+  mockLoadCart.mockReset();
+  mockLoadCart.mockResolvedValue({});
+  mockSaveCart.mockReset();
+  mockSaveCart.mockResolvedValue(undefined);
+  mockClearCart.mockReset();
+  mockClearCart.mockResolvedValue(undefined);
+  mockSessionUid = null;
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+function apiError(code: string, status = 400): ApiError {
+  return new ApiError(status, code as never, `failed: ${code}`);
+}
+
+function resolveNext<T>(value: T): Promise<T> {
+  return Promise.resolve(value);
+}
+
+function rejectNext(err: Error): Promise<never> {
+  return Promise.reject(err);
+}
+
+async function flushDebounce() {
+  await act(async () => {
+    jest.advanceTimersByTime(350);
+    await Promise.resolve();
+  });
+}
+
+async function renderStateProbe() {
+  let latest!: ReturnType<typeof useCart>;
+  function StateProbe() {
+    latest = useCart();
+    return null;
+  }
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <CartProvider>
+        <StateProbe />
+      </CartProvider>,
+    );
+    jest.runAllTimers();
+    await Promise.resolve();
+  });
+  return {
+    state: () => latest,
+    async press(itemId = 'item-1') {
+      await act(async () => {
+        latest.increment(itemId);
+      });
+      await act(async () => {
+        jest.runAllTimers();
+        await Promise.resolve();
+      });
+    },
+    async longPress() {
+      await act(async () => {
+        latest.decrement('item-1');
+      });
+    },
+    unmount: () => tree.unmount(),
+  };
+}
+
+function Probe({ itemId }: { itemId: string }) {
+  const cart = useCart();
+  return (
+    <Text
+      onPress={() => {
+        cart.increment(itemId);
+      }}
+      onLongPress={() => {
+        cart.decrement(itemId);
+      }}
+    >
+      {cart.quantityOf(itemId)}
+    </Text>
+  );
+}
+
+async function renderProbe() {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <CartProvider>
+        <Probe itemId="item-1" />
+      </CartProvider>,
+    );
+  });
+  return tree;
+}
+
+describe('CartContext', () => {
+  it('starts every quantity at zero', async () => {
+    const tree = await renderProbe();
+    expect(tree.root.findByType(Text).props.children).toBe(0);
+  });
+
+  it('increments and decrements through the provider', async () => {
+    const tree = await renderProbe();
+    const text = tree.root.findByType(Text);
+
+    await act(async () => {
+      text.props.onPress();
+    });
+    await act(async () => {
+      text.props.onPress();
+    });
+    expect(text.props.children).toBe(2);
+
+    await act(async () => {
+      text.props.onLongPress();
+    });
+    expect(text.props.children).toBe(1);
+  });
+
+  it('never goes negative under rapid decrement taps', async () => {
+    const tree = await renderProbe();
+    const text = tree.root.findByType(Text);
+
+    await act(async () => {
+      for (let i = 0; i < 10; i += 1) {
+        text.props.onLongPress();
+        text.props.onLongPress();
+        text.props.onLongPress();
+      }
+    });
+
+    expect(text.props.children).toBe(0);
+  });
+
+  it('keeps counts integer-safe during rapid increments', async () => {
+    const tree = await renderProbe();
+    const text = tree.root.findByType(Text);
+
+    await act(async () => {
+      for (let i = 0; i < 25; i += 1) {
+        text.props.onPress();
+      }
+    });
+
+    expect(text.props.children).toBe(25);
+    expect(Number.isInteger(text.props.children)).toBe(true);
+  });
+});
+
+describe('CartContext optimistic sync', () => {
+  it('keeps the bump when the server confirms the add', async () => {
+    mockAddItemToCart.mockImplementation(() =>
+      resolveNext({ ok: true, synced: true }),
+    );
+    const session = await renderStateProbe();
+
+    await session.press();
+
+    expect(session.state().quantityOf('item-1')).toBe(1);
+    expect(session.state().errorKey).toBeNull();
+  });
+
+  it('skips silently while auth is stubbed (synced:false)', async () => {
+    mockAddItemToCart.mockImplementation(() =>
+      resolveNext({ ok: true, synced: false }),
+    );
+    const session = await renderStateProbe();
+
+    await session.press();
+
+    expect(session.state().quantityOf('item-1')).toBe(1);
+    expect(session.state().errorKey).toBeNull();
+  });
+
+  it.each([
+    ['NETWORK', 'network'],
+    ['CONFLICT', 'unavailable'],
+    ['NOT_FOUND', 'notFound'],
+    ['UNAUTHORIZED', 'auth'],
+    ['UNKNOWN', 'network'],
+    ['INTERNAL', 'network'],
+  ])(
+    'rolls back the bump and maps %s failures to the %s message',
+    async (code, expectedKey) => {
+      mockAddItemToCart.mockImplementation(() => rejectNext(apiError(code)));
+      const session = await renderStateProbe();
+
+      await session.press();
+      await session.press();
+
+      expect(mockAddItemToCart).toHaveBeenCalledTimes(2);
+      expect(session.state().quantityOf('item-1')).toBe(0);
+      expect(session.state().errorKey).toBe(expectedKey);
+    },
+  );
+
+  it('dismissError clears the current message', async () => {
+    mockAddItemToCart.mockImplementation(() => rejectNext(apiError('NETWORK')));
+    const session = await renderStateProbe();
+
+    await session.press();
+    expect(session.state().errorKey).toBe('network');
+
+    act(() => {
+      session.state().dismissError();
+    });
+    expect(session.state().errorKey).toBeNull();
+  });
+
+  it('never syncs decrements — removing stays a local concern', async () => {
+    const session = await renderStateProbe();
+
+    await session.longPress();
+
+    expect(mockAddItemToCart).not.toHaveBeenCalled();
+    expect(session.state().quantityOf('item-1')).toBe(0);
+  });
+
+  it('rolls back only the failed item, leaving other items untouched', async () => {
+    mockAddItemToCart.mockImplementation((itemId: string) =>
+      itemId === 'item-1'
+        ? resolveNext({ ok: true, synced: true })
+        : rejectNext(apiError('NETWORK')),
+    );
+    const session = await renderStateProbe();
+
+    await session.press('item-1');
+    await session.press('item-2');
+
+    expect(session.state().quantityOf('item-1')).toBe(1);
+    expect(session.state().quantityOf('item-2')).toBe(0);
+    expect(session.state().errorKey).toBe('network');
+  });
+});
+
+describe('CartContext minQuantity', () => {
+  it('jumps to minQuantity on first increment when qty is 0', async () => {
+    mockLoadCart.mockResolvedValue({});
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.increment('item-1', 3);
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(3);
+  });
+
+  it('increments by 1 when qty is already above 0', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 3 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.increment('item-1', 2);
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(4);
+  });
+
+  it('increments by 1 when minQuantity is null or undefined', async () => {
+    mockLoadCart.mockResolvedValue({});
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.increment('item-1');
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(1);
+  });
+
+  it('increments by 1 when minQuantity is 1', async () => {
+    mockLoadCart.mockResolvedValue({});
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.increment('item-1', 1);
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(1);
+  });
+
+  it('sends minQuantity calls to addItemToCart when jumping', async () => {
+    mockLoadCart.mockResolvedValue({});
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.increment('item-1', 2);
+    });
+
+    expect(mockAddItemToCart).toHaveBeenCalledTimes(2);
+    expect(mockAddItemToCart).toHaveBeenCalledWith('item-1');
+  });
+
+  it('removes item entirely when decrementing at minQuantity', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 2 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(2);
+
+    await act(async () => {
+      latest.decrement('item-1', 2);
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(0);
+    expect(latest.hasItems).toBe(false);
+  });
+
+  it('decrements normally when above minQuantity', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 5 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.decrement('item-1', 2);
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(4);
+  });
+
+  it('decrements by 1 when minQuantity is not provided', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 2 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.decrement('item-1');
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(1);
+  });
+});
+
+describe('CartContext hydration', () => {
+  it('restores quantities from storage on mount', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 3, 'item-2': 1 });
+
+    const session = await renderStateProbe();
+
+    expect(mockLoadCart).toHaveBeenCalledWith(null);
+    expect(session.state().quantityOf('item-1')).toBe(3);
+    expect(session.state().quantityOf('item-2')).toBe(1);
+  });
+
+  it('starts with empty cart when storage is empty', async () => {
+    mockLoadCart.mockResolvedValue({});
+
+    const session = await renderStateProbe();
+
+    expect(session.state().quantityOf('item-1')).toBe(0);
+    expect(session.state().hasItems).toBe(false);
+  });
+
+  it('starts with empty cart when storage returns invalid data', async () => {
+    mockLoadCart.mockResolvedValue({});
+
+    const session = await renderStateProbe();
+
+    expect(session.state().hasItems).toBe(false);
+  });
+
+  it('reads uid from session context for storage key', async () => {
+    mockSessionUid = 'user-abc';
+    mockLoadCart.mockResolvedValue({});
+
+    await renderStateProbe();
+
+    expect(mockLoadCart).toHaveBeenCalledWith('user-abc');
+  });
+
+  it('uses guest key when no user session', async () => {
+    mockSessionUid = null;
+    mockLoadCart.mockResolvedValue({});
+
+    await renderStateProbe();
+
+    expect(mockLoadCart).toHaveBeenCalledWith(null);
+  });
+});
+
+describe('CartContext persistence', () => {
+  it('saves quantities to storage on increment', async () => {
+    mockLoadCart.mockResolvedValue({});
+
+    const session = await renderStateProbe();
+    await session.press('item-1');
+
+    await flushDebounce();
+
+    expect(mockSaveCart).toHaveBeenCalledWith(null, { 'item-1': 1 });
+  });
+
+  it('saves quantities to storage on decrement', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 2 });
+
+    const session = await renderStateProbe();
+    await act(async () => {
+      session.state().decrement('item-1');
+    });
+
+    await flushDebounce();
+
+    expect(mockSaveCart).toHaveBeenCalledWith(null, { 'item-1': 1 });
+  });
+
+  it('saves quantities to storage on remove', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 2 });
+
+    const session = await renderStateProbe();
+    await act(async () => {
+      session.state().remove('item-1');
+    });
+
+    await flushDebounce();
+
+    expect(mockSaveCart).toHaveBeenCalledWith(null, {});
+  });
+
+  it('saves empty cart on reset', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 3 });
+
+    const session = await renderStateProbe();
+    await act(async () => {
+      session.state().reset();
+    });
+
+    await flushDebounce();
+
+    expect(mockSaveCart).toHaveBeenCalledWith(null, {});
+  });
+
+  it('saves with user-scoped key when authenticated', async () => {
+    mockSessionUid = 'user-xyz';
+    mockLoadCart.mockResolvedValue({});
+
+    const session = await renderStateProbe();
+    await session.press('item-1');
+
+    await flushDebounce();
+
+    expect(mockSaveCart).toHaveBeenCalledWith('user-xyz', { 'item-1': 1 });
+  });
+
+  it('does not save when quantities have not changed', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 1 });
+
+    await renderStateProbe();
+
+    await flushDebounce();
+
+    expect(mockSaveCart).not.toHaveBeenCalled();
+  });
+
+  it('after reset + remount, quantities stay empty', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 3 });
+
+    let session = await renderStateProbe();
+    expect(session.state().quantityOf('item-1')).toBe(3);
+
+    await act(async () => {
+      session.state().reset();
+    });
+    await flushDebounce();
+
+    expect(mockSaveCart).toHaveBeenCalledWith(null, {});
+    session.unmount();
+
+    mockSaveCart.mockClear();
+    mockLoadCart.mockResolvedValue({});
+
+    session = await renderStateProbe();
+    expect(mockLoadCart).toHaveBeenCalled();
+    expect(session.state().quantityOf('item-1')).toBe(0);
+    expect(session.state().hasItems).toBe(false);
+  });
+});

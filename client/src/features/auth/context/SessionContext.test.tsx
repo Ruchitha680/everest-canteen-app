@@ -1,0 +1,326 @@
+import { act } from 'react';
+import { Text } from 'react-native';
+import renderer from 'react-test-renderer';
+
+jest.mock('firebase/auth', () => ({
+  onAuthStateChanged: (
+    auth: unknown,
+    callback: (user: Record<string, unknown> | null) => void,
+  ) => mockOnAuthStateChanged(auth, callback),
+}));
+
+jest.mock('../../../services/firebase/firebase', () => ({
+  getFirebaseAuth: () => mockGetFirebaseAuth(),
+}));
+
+jest.mock('../services/roleService', () => ({
+  fetchUserRole: (email: string) => mockFetchUserRole(email),
+}));
+
+const mockGetFirebaseAuth = jest.fn();
+const mockOnAuthStateChanged = jest.fn();
+const mockFetchUserRole = jest.fn();
+
+import { SessionProvider, useSession } from './SessionContext';
+
+type AuthCallback = (user: Record<string, unknown> | null) => void;
+
+function captureListener(): { emit: AuthCallback; unsubscribe: jest.Mock } {
+  const registered = mockOnAuthStateChanged.mock.calls[0];
+  if (!registered) {
+    throw new Error('onAuthStateChanged was never called');
+  }
+  const resultCount = mockOnAuthStateChanged.mock.results.length;
+  const lastResult = mockOnAuthStateChanged.mock.results[resultCount - 1];
+  if (!lastResult) {
+    throw new Error('onAuthStateChanged never returned an unsubscribe');
+  }
+  return {
+    emit: registered[1],
+    unsubscribe: lastResult.value as jest.Mock,
+  };
+}
+
+function probeLabel(session: ReturnType<typeof useSession>): string {
+  return [
+    `loading:${session.isLoading}`,
+    `auth:${session.isAuthenticated}`,
+    `role:${String(session.role)}`,
+    `user:${session.user ? session.user.uid : 'null'}`,
+    `reason:${String(session.sessionEndedReason)}`,
+  ].join('|');
+}
+
+function Probe({
+  onValue,
+}: {
+  onValue?: (s: ReturnType<typeof useSession>) => void;
+}) {
+  const session = useSession();
+  onValue?.(session);
+  return (
+    <Text
+      testID="probe"
+      onPress={() => session.setRole('chef')}
+      onLongPress={() => session.clearSession()}
+    >
+      {probeLabel(session)}
+    </Text>
+  );
+}
+
+async function renderProvider(
+  onValue?: (s: ReturnType<typeof useSession>) => void,
+): Promise<renderer.ReactTestRenderer> {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <SessionProvider>
+        <Probe onValue={onValue} />
+      </SessionProvider>,
+    );
+  });
+  return tree;
+}
+
+async function settle(tree: renderer.ReactTestRenderer): Promise<string> {
+  await act(async () => {
+    await Promise.resolve();
+  });
+  return tree.root.findByProps({ testID: 'probe' }).props.children as string;
+}
+
+describe('SessionContext', () => {
+  beforeEach(() => {
+    mockGetFirebaseAuth.mockReset();
+    mockOnAuthStateChanged.mockReset();
+    mockFetchUserRole.mockReset();
+    mockOnAuthStateChanged.mockImplementation(
+      (_auth: unknown, callback: AuthCallback) => {
+        void callback;
+        return jest.fn();
+      },
+    );
+    mockGetFirebaseAuth.mockReturnValue({});
+  });
+
+  it('registers one listener and starts loading before the first determination', async () => {
+    let last!: ReturnType<typeof useSession>;
+    const tree = await renderProvider((s) => {
+      last = s;
+    });
+
+    const listener = captureListener();
+    expect(listener.unsubscribe).toBeDefined();
+
+    expect(probeLabel(last)).toContain('loading:true');
+    expect(probeLabel(last)).toContain('auth:false');
+
+    await act(async () => {
+      listener.emit(null);
+    });
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:null',
+    );
+  });
+
+  it('a null after a role-less verification session stays silent (registration flow)', async () => {
+    let captured!: ReturnType<typeof useSession>;
+    const tree = await renderProvider((s) => {
+      captured = s;
+    });
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValueOnce({ ok: false });
+
+    // Email-link verification materializes a user whose role cannot load.
+    await act(async () => {
+      listener.emit({ uid: 'uid-new', email: 'new@everest.engineering' });
+    });
+    await settle(tree);
+    expect(captured.isAuthenticated).toBe(false);
+
+    // Create Account signs the Firebase session out internally.
+    await act(async () => {
+      listener.emit(null);
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:null',
+    );
+  });
+
+  it('first null determination clears state without an expiry notice', async () => {
+    const tree = await renderProvider();
+    await act(async () => {
+      captureListener().emit(null);
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:null',
+    );
+  });
+
+  it('a valid user fetches a role and becomes authenticated', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:true|role:user|user:uid-9|reason:null',
+    );
+    expect(mockFetchUserRole).toHaveBeenCalledWith(
+      'member@everest.engineering',
+    );
+  });
+
+  it('role-fetch failure keeps the user but withholds authentication', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: false });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:uid-9|reason:null',
+    );
+  });
+
+  it('retryRestore re-attempts the role fetch after a failure', async () => {
+    let captured!: ReturnType<typeof useSession>;
+    const tree = await renderProvider((s) => {
+      captured = s;
+    });
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValueOnce({ ok: false });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+
+    mockFetchUserRole.mockResolvedValueOnce({ ok: true, role: 'chef' });
+    await act(async () => {
+      captured.retryRestore();
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:true|role:chef|user:uid-9|reason:null',
+    );
+  });
+
+  it('losing a previously valid session marks the reason expired', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+
+    await act(async () => {
+      listener.emit(null);
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:expired',
+    );
+  });
+
+  it('clearSession clears eagerly and maps the later null event to signedOut', async () => {
+    let _captured!: ReturnType<typeof useSession>;
+    const tree = await renderProvider((s) => {
+      _captured = s;
+    });
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'probe' }).props.onLongPress();
+    });
+    // Eager clear happens immediately, no platform event needed.
+    expect(tree.root.findByProps({ testID: 'probe' }).props.children).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:signedOut',
+    );
+
+    await act(async () => {
+      listener.emit(null);
+    });
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:signedOut',
+    );
+  });
+
+  it('dismissSessionEndedNotice resets the reason', async () => {
+    let captured!: ReturnType<typeof useSession>;
+    const tree = await renderProvider((s) => {
+      captured = s;
+    });
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+    await act(async () => {
+      listener.emit(null);
+    });
+    await settle(tree);
+
+    await act(async () => {
+      captured.dismissSessionEndedNotice();
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:null',
+    );
+  });
+
+  it('retains uid, setRole and getIdToken for existing consumers', async () => {
+    const getIdToken = jest.fn().mockResolvedValue('id-token-7');
+    mockGetFirebaseAuth.mockReturnValue({
+      currentUser: { uid: 'uid-42', getIdToken },
+    });
+    let captured!: ReturnType<typeof useSession>;
+    const tree = await renderProvider((s) => {
+      captured = s;
+    });
+    await act(async () => {
+      captureListener().emit(null);
+    });
+    await settle(tree);
+
+    expect(captured.uid).toBe('uid-42');
+    await expect(captured.getIdToken()).resolves.toBe('id-token-7');
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'probe' }).props.onPress();
+    });
+    expect(tree.root.findByProps({ testID: 'probe' }).props.children).toContain(
+      'role:chef',
+    );
+  });
+
+  it('unsubscribes from the auth listener on unmount', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+
+    await act(async () => {
+      tree.unmount();
+    });
+
+    expect(listener.unsubscribe).toHaveBeenCalled();
+  });
+});

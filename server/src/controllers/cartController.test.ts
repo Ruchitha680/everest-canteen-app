@@ -1,0 +1,115 @@
+import express, { type Express } from 'express';
+import request from 'supertest';
+
+import { errorHandler } from '../middleware/errorHandler';
+import {
+  addItemToCart,
+  CartValidationError,
+  MenuItemNotFoundError,
+  MenuItemUnavailableError,
+} from '../services/cartService';
+import { cartController } from './cartController';
+
+jest.mock('../services/cartService', () => ({
+  addItemToCart: jest.fn(),
+  CartValidationError: class CartValidationError extends Error {},
+  MenuItemNotFoundError: class MenuItemNotFoundError extends Error {},
+  MenuItemUnavailableError: class MenuItemUnavailableError extends Error {},
+}));
+
+const mockAddItemToCart = jest.mocked(addItemToCart);
+
+function buildApp(): Express {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    (req as { uid?: string }).uid = 'user-1';
+    next();
+  });
+  app.post('/api/v1/cart/items', cartController);
+  app.use(errorHandler);
+  return app;
+}
+
+describe('cartController', () => {
+  let app: Express;
+
+  beforeEach(() => {
+    app = buildApp();
+    mockAddItemToCart.mockReset();
+  });
+
+  it('answers 400 VALIDATION when the body has no itemId', async () => {
+    mockAddItemToCart.mockRejectedValue(
+      new CartValidationError('itemId is required'),
+    );
+
+    const res = await request(app).post('/api/v1/cart/items').send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION');
+  });
+
+  it('answers 200 with the updated cart on success', async () => {
+    const cart = {
+      items: [
+        { itemId: 'snacks-samosa', name: 'Samosa', unitPrice: 15, qty: 1 },
+      ],
+      updatedAt: 1755937200000,
+    };
+    mockAddItemToCart.mockResolvedValue({ cart });
+
+    const res = await request(app)
+      .post('/api/v1/cart/items')
+      .send({ itemId: 'snacks-samosa' });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toStrictEqual({ cart });
+  });
+
+  it('maps CartValidationError to 400 VALIDATION', async () => {
+    mockAddItemToCart.mockRejectedValue(
+      new CartValidationError('itemId is required'),
+    );
+
+    const res = await request(app)
+      .post('/api/v1/cart/items')
+      .send({ itemId: '   ' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION');
+  });
+
+  it('maps MenuItemNotFoundError to 404 NOT_FOUND', async () => {
+    mockAddItemToCart.mockRejectedValue(new MenuItemNotFoundError('missing'));
+
+    const res = await request(app)
+      .post('/api/v1/cart/items')
+      .send({ itemId: 'ghost' });
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('NOT_FOUND');
+  });
+
+  it('maps MenuItemUnavailableError to 409 CONFLICT', async () => {
+    mockAddItemToCart.mockRejectedValue(new MenuItemUnavailableError('paused'));
+
+    const res = await request(app)
+      .post('/api/v1/cart/items')
+      .send({ itemId: 'snacks-samosa' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('CONFLICT');
+  });
+
+  it('lets unexpected failures reach the global handler as 500 INTERNAL', async () => {
+    mockAddItemToCart.mockRejectedValue(new Error('firestore down'));
+
+    const res = await request(app)
+      .post('/api/v1/cart/items')
+      .send({ itemId: 'snacks-samosa' });
+
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('INTERNAL');
+  });
+});

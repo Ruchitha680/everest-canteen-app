@@ -1,0 +1,147 @@
+import type { NextFunction, Request, Response } from 'express';
+
+import type { AuthenticatedRequest } from '../types/http';
+import {
+  checkSession,
+  invalidateExistingSession,
+  logoutSession,
+  getSessionStatus,
+  SessionNotFoundError,
+} from '../services/sessionService';
+import { updateHeartbeat } from '../models/sessionModel';
+import { failure, ok } from '../utils/responses';
+
+export async function checkSessionHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const { uid, email } = req as AuthenticatedRequest;
+  const { sessionId, deviceInfo, takeover } = (req.body ?? {}) as {
+    sessionId?: unknown;
+    takeover?: unknown;
+    deviceInfo?: { userAgent?: string; platform?: 'web' | 'android' };
+  };
+
+  if (!uid || !email) {
+    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    return;
+  }
+
+  if (typeof sessionId !== 'string' || !sessionId.trim()) {
+    failure(res, 400, 'VALIDATION', 'sessionId is required');
+    return;
+  }
+
+  try {
+    const result = await checkSession({
+      uid,
+      email,
+      sessionId: sessionId.trim(),
+      takeover: takeover === true,
+      deviceInfo,
+    });
+
+    ok(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function invalidateSessionHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const { uid } = req as AuthenticatedRequest;
+  const { sessionId } = (req.body ?? {}) as { sessionId?: unknown };
+
+  if (!uid) {
+    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    return;
+  }
+
+  if (typeof sessionId !== 'string' || !sessionId.trim()) {
+    failure(res, 400, 'VALIDATION', 'sessionId is required');
+    return;
+  }
+
+  try {
+    const result = await invalidateExistingSession(uid, sessionId.trim());
+    ok(res, { status: 'invalidated', ...result });
+  } catch (err) {
+    if (err instanceof SessionNotFoundError) {
+      failure(res, 400, 'SESSION_NOT_FOUND', err.message);
+      return;
+    }
+    next(err);
+  }
+}
+
+export async function logoutSessionHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const { uid } = req as AuthenticatedRequest;
+
+  if (!uid) {
+    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    return;
+  }
+
+  try {
+    const result = await logoutSession(uid);
+    ok(res, { status: 'logged_out', ...result });
+  } catch (err) {
+    if (err instanceof SessionNotFoundError) {
+      failure(res, 400, 'SESSION_NOT_FOUND', err.message);
+      return;
+    }
+    next(err);
+  }
+}
+
+export async function sessionStatusHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const { uid } = req as AuthenticatedRequest;
+
+  if (!uid) {
+    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    return;
+  }
+
+  try {
+    const result = await getSessionStatus(uid);
+    ok(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function heartbeatHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const { uid } = req as AuthenticatedRequest;
+
+  if (!uid) {
+    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    return;
+  }
+
+  try {
+    const result = await updateHeartbeat(uid);
+    if (!result) {
+      failure(res, 400, 'SESSION_NOT_FOUND', 'No active session');
+      return;
+    }
+    ok(res, { status: 'heartbeat', ...result });
+  } catch (err) {
+    next(err);
+  }
+}

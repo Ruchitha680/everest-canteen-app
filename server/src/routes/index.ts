@@ -1,0 +1,155 @@
+import { Router } from 'express';
+import { statusHandler } from '../controllers/statusController';
+import { registrationStatusHandler } from '../controllers/registrationStatusController';
+import { registrationSessionHandler } from '../controllers/registrationSessionController';
+import { resendVerificationHandler } from '../controllers/resendVerificationController';
+import { registerUserHandler } from '../controllers/usersController';
+import {
+  getUserProfileHandler,
+  patchUserProfileHandler,
+  saveUserProfileHandler,
+  deleteUserProfileHandler,
+} from '../controllers/userProfileController';
+import { userExistsHandler } from '../controllers/userExistsController';
+import {
+  cartController,
+  cartReplaceController,
+} from '../controllers/cartController';
+import { paymentsController } from '../controllers/paymentsController';
+import {
+  kitchenListController,
+  orderStatusUpdateController,
+  ordersCreateController,
+  ordersListController,
+} from '../controllers/ordersController';
+import { requireAuth } from '../middleware/requireAuth';
+import { requireChef } from '../middleware/requireChef';
+import {
+  createMenuItemHandler,
+  deleteMenuItemHandler,
+  listMenuHandler,
+  seedMenuHandler,
+  updateMenuItemHandler,
+} from '../controllers/menuController';
+import {
+  getCanteenStatusHandler,
+  putCanteenStatusHandler,
+} from '../controllers/canteenStatusController';
+import {
+  resolveNamesController,
+  ticketsCleanupController,
+  ticketsCreateController,
+  ticketsGetController,
+  ticketsListController,
+  ticketsResolveController,
+  ticketsUpdateController,
+} from '../controllers/ticketsController';
+import {
+  registerFCMTokenHandler,
+  removeFCMTokenHandler,
+} from '../controllers/fcmTokenController';
+import {
+  checkSessionHandler,
+  invalidateSessionHandler,
+  logoutSessionHandler,
+  sessionStatusHandler,
+  heartbeatHandler,
+} from '../controllers/sessionController';
+
+export function createRouter(): Router {
+  const router = Router();
+
+  router.get('/api/status', statusHandler);
+  router.get('/api/v1/auth/registration-status', registrationStatusHandler);
+  router.post('/api/v1/auth/registration-session', registrationSessionHandler);
+  router.post('/api/v1/auth/resend-verification', resendVerificationHandler);
+  router.post('/api/users/register', registerUserHandler);
+  router.get('/api/v1/users/profile', getUserProfileHandler);
+  router.post('/api/v1/users/profile', saveUserProfileHandler);
+  router.patch('/api/v1/users/profile', patchUserProfileHandler);
+  router.delete('/api/v1/users/profile', requireAuth, deleteUserProfileHandler);
+  router.get('/api/v1/users/exists', userExistsHandler);
+
+  router.post('/api/v1/cart/items', requireAuth, cartController);
+  router.put('/api/v1/cart', requireAuth, cartReplaceController);
+
+  router.post('/api/v1/payments/order', requireAuth, paymentsController);
+
+  router.post('/api/v1/orders', requireAuth, ordersCreateController);
+  router.get('/api/v1/orders', requireAuth, ordersListController);
+
+  router.get(
+    '/api/v1/kitchen/orders',
+    requireAuth,
+    requireChef,
+    kitchenListController,
+  );
+
+  router.patch(
+    '/api/v1/orders/:orderId/status',
+    requireAuth,
+    requireChef,
+    orderStatusUpdateController,
+  );
+
+  router.get('/api/v1/menu/items', listMenuHandler);
+  router.post('/api/v1/menu/items', createMenuItemHandler);
+  router.patch('/api/v1/menu/items/:id', updateMenuItemHandler);
+  router.delete('/api/v1/menu/items/:id', deleteMenuItemHandler);
+  router.post('/api/v1/menu/seed', seedMenuHandler);
+
+  router.get('/api/v1/canteen/status', getCanteenStatusHandler);
+  router.put('/api/v1/canteen/status', putCanteenStatusHandler);
+
+  // Ticket routes
+  router.get('/api/v1/tickets', requireAuth, ticketsListController);
+  router.post('/api/v1/tickets', requireAuth, ticketsCreateController);
+  router.get('/api/v1/tickets/:ticketId', requireAuth, ticketsGetController);
+  router.patch(
+    '/api/v1/tickets/:ticketId',
+    requireAuth,
+    ticketsUpdateController,
+  );
+  router.post(
+    '/api/v1/tickets/:ticketId/resolve',
+    requireAuth,
+    ticketsResolveController,
+  );
+  router.post('/api/v1/tickets/cleanup', ticketsCleanupController);
+  router.post(
+    '/api/v1/users/resolve-names',
+    requireAuth,
+    resolveNamesController,
+  );
+
+  router.post(
+    '/api/v1/users/notification-token',
+    requireAuth,
+    registerFCMTokenHandler,
+  );
+  router.delete(
+    '/api/v1/users/notification-token',
+    requireAuth,
+    removeFCMTokenHandler,
+  );
+
+  // Deprecated alias: the old FCM-only route. Kept so clients that still call
+  // `/api/v1/users/fcm-token` keep registering; the unified handler stores
+  // these as `kind: 'web'` records in the same per-user token list. Both names
+  // land in the same controller and share the same token store as the order
+  // notification flow.
+  router.post('/api/v1/users/fcm-token', requireAuth, registerFCMTokenHandler);
+  router.delete('/api/v1/users/fcm-token', requireAuth, removeFCMTokenHandler);
+
+  router.post('/api/v1/sessions/check', requireAuth, checkSessionHandler);
+  router.post(
+    '/api/v1/sessions/invalidate',
+    requireAuth,
+    invalidateSessionHandler,
+  );
+  router.post('/api/v1/sessions/logout', requireAuth, logoutSessionHandler);
+  router.get('/api/v1/sessions/status', requireAuth, sessionStatusHandler);
+  router.post('/api/v1/sessions/heartbeat', requireAuth, heartbeatHandler);
+
+  return router;
+}

@@ -1,0 +1,58 @@
+import { StyleSheet } from 'react-native';
+import type { Theme } from '../../../../theme/theme';
+
+export const createStyles = (
+  { colors, radius, spacing, typography, shadow, fonts }: Theme,
+  bottomInset: number = 0,
+) =>
+  StyleSheet.create({
+    bar: {
+      flexDirection: 'row',
+      backgroundColor: colors.card,
+      borderTopWidth: 1,
+      borderTopColor: colors.tabBorder,
+      paddingTop: spacing.sm + 2,
+      paddingBottom: spacing.sm + 2 + bottomInset,
+      paddingHorizontal: spacing.md,
+      gap: spacing.sm,
+      ...shadow,
+    },
+    tab: {
+      flex: 1,
+      alignItems: 'center',
+      gap: 2,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.statusPill,
+    },
+    tabActive: {
+      backgroundColor: colors.accentSoft,
+    },
+    emojiWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emoji: {
+      fontSize: typography.size.md,
+    },
+    ordersDot: {
+      position: 'absolute',
+      top: -2,
+      right: -8,
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.splashBackground,
+    },
+    ordersDotWarning: {
+      backgroundColor: colors.danger,
+    },
+    label: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.xs,
+      color: colors.inactiveTab,
+    },
+    labelActive: {
+      fontFamily: fonts.bold,
+      color: colors.accent,
+    },
+  });

@@ -1,0 +1,72 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- static asset mapping: require() is the only way to bundle native images at build time */
+import type { ImageSourcePropType } from 'react-native';
+
+/**
+ * Static mapping from repo-relative image paths (used in seed data and
+ * server responses) to bundled native assets.  On web these are unused —
+ * the Metro dev-server still serves public/images/food/ — but in a
+ * release APK the images ship inside the bundle via these require() calls.
+ */
+const foodImageAssets: Record<string, ImageSourcePropType> = {
+  '/images/food/breakfast-aloo-paratha.jpg': require('../../../../assets/images/food/breakfast-aloo-paratha.jpg'),
+  '/images/food/breakfast-bread-omelette.jpg': require('../../../../assets/images/food/breakfast-bread-omelette.jpg'),
+  '/images/food/breakfast-plain-maggi.jpg': require('../../../../assets/images/food/breakfast-plain-maggi.jpg'),
+  '/images/food/breakfast-masala-maggi.jpg': require('../../../../assets/images/food/breakfast-masala-maggi.jpg'),
+  '/images/food/breakfast-vegetable-maggi.jpg': require('../../../../assets/images/food/breakfast-vegetable-maggi.jpg'),
+  '/images/food/breakfast-egg-maggi.jpg': require('../../../../assets/images/food/breakfast-egg-maggi.jpg'),
+  '/images/food/breakfast-cheese-maggi.jpg': require('../../../../assets/images/food/breakfast-cheese-maggi.jpg'),
+  '/images/food/breakfast-masala-omelette.jpg': require('../../../../assets/images/food/breakfast-masala-omelette.jpg'),
+  '/images/food/breakfast-boiled-egg.jpg': require('../../../../assets/images/food/breakfast-boiled-egg.jpg'),
+  '/images/food/breakfast-poha.jpg': require('../../../../assets/images/food/breakfast-poha.jpg'),
+  '/images/food/breakfast-semiya-upma.jpg': require('../../../../assets/images/food/breakfast-semiya-upma.jpg'),
+  '/images/food/breakfast-vegetable-sandwich.jpg': require('../../../../assets/images/food/breakfast-vegetable-sandwich.jpg'),
+  '/images/food/breakfast-egg-sandwich.jpg': require('../../../../assets/images/food/breakfast-egg-sandwich.jpg'),
+  '/images/food/lunch-curd-rice.jpg': require('../../../../assets/images/food/lunch-curd-rice.jpg'),
+  '/images/food/lunch-lemon-rice.jpg': require('../../../../assets/images/food/lunch-lemon-rice.jpg'),
+  '/images/food/lunch-tomato-rice.jpg': require('../../../../assets/images/food/lunch-tomato-rice.jpg'),
+  '/images/food/lunch-vegetable-rice.jpg': require('../../../../assets/images/food/lunch-vegetable-rice.jpg'),
+  '/images/food/lunch-paneer-rice.jpg': require('../../../../assets/images/food/lunch-paneer-rice.jpg'),
+  '/images/food/lunch-egg-rice.jpg': require('../../../../assets/images/food/lunch-egg-rice.jpg'),
+  '/images/food/lunch-egg-biryani.jpg': require('../../../../assets/images/food/lunch-egg-biryani.jpg'),
+  '/images/food/lunch-veg-biryani.jpg': require('../../../../assets/images/food/lunch-veg-biryani.jpg'),
+  '/images/food/lunch-pudina-rice.jpg': require('../../../../assets/images/food/lunch-pudina-rice.jpg'),
+  '/images/food/snacks-onion-pakoda.jpg': require('../../../../assets/images/food/snacks-onion-pakoda.jpg'),
+  '/images/food/snacks-bread-pakoda.jpg': require('../../../../assets/images/food/snacks-bread-pakoda.jpg'),
+  '/images/food/snacks-chilli-bhaji.jpg': require('../../../../assets/images/food/snacks-chilli-bhaji.jpg'),
+  '/images/food/snacks-paneer-pakoda.jpg': require('../../../../assets/images/food/snacks-paneer-pakoda.jpg'),
+  '/images/food/snacks-egg-pakoda.jpg': require('../../../../assets/images/food/snacks-egg-pakoda.jpg'),
+  '/images/food/snacks-egg-roll.jpg': require('../../../../assets/images/food/snacks-egg-roll.jpg'),
+  '/images/food/snacks-vada-pav.jpg': require('../../../../assets/images/food/snacks-vada-pav.jpg'),
+  '/images/food/snacks-samosa.jpg': require('../../../../assets/images/food/snacks-samosa.jpg'),
+  '/images/food/snacks-pav-bhaji.jpg': require('../../../../assets/images/food/snacks-pav-bhaji.jpg'),
+  '/images/food/snacks-semiya-kheer.jpg': require('../../../../assets/images/food/snacks-semiya-kheer.jpg'),
+  '/images/food/veg-curries-dal-tadka.jpg': require('../../../../assets/images/food/veg-curries-dal-tadka.jpg'),
+  '/images/food/veg-curries-mix-veg.jpg': require('../../../../assets/images/food/veg-curries-mix-veg.jpg'),
+  '/images/food/veg-curries-paneer-matar.jpg': require('../../../../assets/images/food/veg-curries-paneer-matar.jpg'),
+  '/images/food/veg-curries-paneer-bhurji.jpg': require('../../../../assets/images/food/veg-curries-paneer-bhurji.jpg'),
+  '/images/food/veg-curries-kadai-paneer.jpg': require('../../../../assets/images/food/veg-curries-kadai-paneer.jpg'),
+  '/images/food/veg-curries-bhindi-masala.jpg': require('../../../../assets/images/food/veg-curries-bhindi-masala.jpg'),
+  '/images/food/veg-curries-aloo-matar.jpg': require('../../../../assets/images/food/veg-curries-aloo-matar.jpg'),
+  '/images/food/veg-curries-tomato-curry.jpg': require('../../../../assets/images/food/veg-curries-tomato-curry.jpg'),
+  '/images/food/veg-curries-chole-masala.jpg': require('../../../../assets/images/food/veg-curries-chole-masala.jpg'),
+  '/images/food/veg-curries-rajma-masala.jpg': require('../../../../assets/images/food/veg-curries-rajma-masala.jpg'),
+  '/images/food/veg-curries-methi-aloo.jpg': require('../../../../assets/images/food/veg-curries-methi-aloo.jpg'),
+  '/images/food/veg-curries-palak-paneer.jpg': require('../../../../assets/images/food/veg-curries-palak-paneer.jpg'),
+  '/images/food/veg-curries-egg-bhurji.jpg': require('../../../../assets/images/food/veg-curries-egg-bhurji.jpg'),
+  '/images/food/veg-curries-egg-curry.jpg': require('../../../../assets/images/food/veg-curries-egg-curry.jpg'),
+  '/images/food/drinks-lassi.jpg': require('../../../../assets/images/food/drinks-lassi.jpg'),
+  '/images/food/drinks-butter-milk.jpg': require('../../../../assets/images/food/drinks-butter-milk.jpg'),
+  '/images/food/drinks-lemon-ice-tea.jpg': require('../../../../assets/images/food/drinks-lemon-ice-tea.jpg'),
+  '/images/food/drinks-cold-coffee.jpg': require('../../../../assets/images/food/drinks-cold-coffee.jpg'),
+  '/images/food/drinks-banana-milk-shake.jpg': require('../../../../assets/images/food/drinks-banana-milk-shake.jpg'),
+  '/images/food/drinks-chocolate-milk-shake.jpg': require('../../../../assets/images/food/drinks-chocolate-milk-shake.jpg'),
+  '/images/food/drinks-oreo-milk-shake.jpg': require('../../../../assets/images/food/drinks-oreo-milk-shake.jpg'),
+  '/images/food/drinks-fresh-lime-juice.jpg': require('../../../../assets/images/food/drinks-fresh-lime-juice.jpg'),
+  '/images/food/drinks-watermelon-juice.jpg': require('../../../../assets/images/food/drinks-watermelon-juice.jpg'),
+  '/images/food/drinks-pomegranate-juice.jpg': require('../../../../assets/images/food/drinks-pomegranate-juice.jpg'),
+  '/images/food/drinks-grape-juice.jpg': require('../../../../assets/images/food/drinks-grape-juice.jpg'),
+  '/images/food/drinks-papaya-juice.jpg': require('../../../../assets/images/food/drinks-papaya-juice.jpg'),
+  '/images/food/drinks-mosambi-juice.jpg': require('../../../../assets/images/food/drinks-mosambi-juice.jpg'),
+};
+
+export default foodImageAssets;

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+.cxx/
+coverage/
+.ci-android-bundle/
+client/android/
+package-lock.json
+*.md
+.specify/
+.opencode/
