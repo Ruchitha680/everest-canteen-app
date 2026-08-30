@@ -4,15 +4,18 @@ import {
   getChefNotificationTokens,
   getTokenRecordsByUid,
   getTokensByUid,
+  getWebTokensByUid,
   removeTokenFromAllUsers,
 } from './fcmTokenService';
 import {
   sendOrderCompletedNotification,
+  sendOrderPlacedNotification,
   sendTicketRaisedNotification,
   sendTicketResolvedNotification,
 } from './notificationService';
 import type { TicketDocument } from '../types/ticket';
 import type { NotificationTokenRecord } from '../types/notification';
+import type { UserDocument } from '../types/user';
 
 jest.mock('firebase-admin/messaging', () => ({ getMessaging: jest.fn() }));
 jest.mock('firebase-admin/auth', () => ({ getAuth: jest.fn() }));
@@ -23,6 +26,7 @@ jest.mock('./fcmTokenService', () => ({
   getChefNotificationTokens: jest.fn(),
   getTokenRecordsByUid: jest.fn(),
   getTokensByUid: jest.fn(),
+  getWebTokensByUid: jest.fn(),
   removeTokenFromAllUsers: jest.fn(),
   isFcmDeliverable: jest.fn(
     (record: { kind: string }) =>
@@ -34,6 +38,7 @@ const mockGetMessaging = jest.mocked(getMessaging);
 const mockGetChefTokens = jest.mocked(getChefNotificationTokens);
 const mockGetTokenRecordsByUid = jest.mocked(getTokenRecordsByUid);
 const mockGetTokensByUid = jest.mocked(getTokensByUid);
+const mockGetWebTokensByUid = jest.mocked(getWebTokensByUid);
 const mockEnsureFirebaseAdminApp = jest.mocked(ensureFirebaseAdminApp);
 const mockRemoveToken = jest.mocked(removeTokenFromAllUsers);
 
@@ -117,6 +122,98 @@ describe('notificationService.sendOrderCompletedNotification', () => {
 
     await expect(
       sendOrderCompletedNotification(order),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe('notificationService.sendOrderPlacedNotification', () => {
+  let mockSendEach: jest.Mock;
+
+  function makeUser(extra: Record<string, unknown> = {}): UserDocument {
+    return {
+      id: 'user-1',
+      username: 'alice',
+      email: 'alice@canteen.dev',
+      phoneNumber: '9876543210',
+      role: 'user',
+      createdAt: '2026-08-24T03:00:00.000Z',
+      updatedAt: '2026-08-24T03:00:00.000Z',
+      ...extra,
+    };
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSendEach = jest.fn().mockResolvedValue({
+      responses: [{ success: true }, { success: true }],
+    });
+    mockGetMessaging.mockReturnValue({
+      sendEach: mockSendEach,
+    } as never);
+    mockGetWebTokensByUid.mockResolvedValue(['user-token-a', 'user-token-b']);
+    mockGetChefTokens.mockResolvedValue([
+      webToken('chef-token-a'),
+      {
+        kind: 'expo',
+        token: 'Exp-ignore-me',
+        registeredAt: '2026-08-28T03:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('notifies the user with "Your order is confirmed." wording over FCM', async () => {
+    const order = makeOrder();
+    const user = makeUser({ fullName: 'User Name' });
+
+    await sendOrderPlacedNotification(order, user);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<{
+      token: string;
+      notification: { title: string; body: string };
+    }>;
+    expect(messages.some((m) => m.token === 'user-token-a')).toBe(true);
+    const userMessage = messages.find((m) => m.token === 'user-token-a')!;
+    expect(userMessage.notification.title).toBe('Order is Confirmed');
+    expect(userMessage.notification.body).toMatch(
+      /^Your order is confirmed · Idli \(₹60\.00\)$/,
+    );
+  });
+
+  it('notifies every Chef web token with a clear "New order placed" payload', async () => {
+    const order = makeOrder();
+    const user = makeUser({ username: 'Alice' });
+
+    await sendOrderPlacedNotification(order, user);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<{
+      token: string;
+      notification: { title: string; body: string };
+    }>;
+    const chefMessage = messages.find((m) => m.token === 'chef-token-a')!;
+    expect(chefMessage.notification.title).toBe('New order placed');
+    expect(chefMessage.notification.body).toBe('Alice ordered: Idli (₹60.00)');
+    // Expo tokens are never in the order path — FCM only.
+    expect(messages.some((m) => m.token.includes('Exp-ignore'))).toBe(false);
+  });
+
+  it('targets the ordering device token instead of broadcasting to every token', async () => {
+    const order = makeOrder();
+    const user = makeUser();
+
+    await sendOrderPlacedNotification(order, user, 'device-token-1');
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<{ token: string }>;
+    expect(messages.map((m) => m.token)).toEqual(
+      expect.arrayContaining(['device-token-1']),
+    );
+    expect(messages.map((m) => m.token)).not.toContain('user-token-a');
+    expect(messages.map((m) => m.token)).not.toContain('user-token-b');
+  });
+
+  it('never throws to the caller on delivery failure', async () => {
+    mockSendEach.mockRejectedValue(new Error('fcm unavailable'));
+    await expect(
+      sendOrderPlacedNotification(makeOrder(), makeUser()),
     ).resolves.toBeUndefined();
   });
 });

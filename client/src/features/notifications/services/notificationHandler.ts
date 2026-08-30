@@ -1,118 +1,96 @@
 import { Platform } from 'react-native';
-import Constants from 'expo-constants';
 
-import { getFirebaseApp } from '../../../services/firebase/firebase';
-
-type ExpoNotificationsModule = typeof import('expo-notifications');
-
-type SubscriptionHandle = (() => void) | { remove: () => void };
+const TICKET_CHANNEL_ID = 'tickets';
+const ORDERS_CHANNEL_ID = 'orders';
 
 function isAndroid(): boolean {
   return Platform.OS === 'android';
 }
 
-function inExpoGo(): boolean {
-  return Constants.executionEnvironment === 'storeClient';
+type NotifeeModule = typeof import('@notifee/react-native');
+type FireMessagingModule = typeof import('@react-native-firebase/messaging');
+type RemoteMessage = {
+  notification?: {
+    title?: string | null;
+    body?: string | null;
+  } | null;
+  data?: Record<string, unknown> | null;
+};
+
+// Lazy singletons: both channel setup and listener wiring need the same
+// native modules; caching the load keeps a single import (and a single native
+// instance) and never executes these bundles on web.
+let notifeePromise: Promise<NotifeeModule> | undefined;
+function loadNotifee(): Promise<NotifeeModule> {
+  notifeePromise ??= import('@notifee/react-native');
+  return notifeePromise;
 }
 
-function loadExpoNotifications(): Promise<ExpoNotificationsModule | null> {
-  if (!isAndroid() || inExpoGo()) {
-    return Promise.resolve(null);
-  }
-
-  return import('expo-notifications');
-}
-
-/**
- * Reacts to the user tapping a delivered notification (cold + warm start)
- * by forwarding the push payload (ticketId) to the app.
- */
-function onExpoNotificationTapped(
-  onTapped: (data: Record<string, unknown>) => void,
-): () => void {
-  let unsubscribe: SubscriptionHandle | null = null;
-
-  void loadExpoNotifications().then((Notifications) => {
-    if (!Notifications) {
-      return;
-    }
-
-    void Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (response?.notification?.request?.content?.data) {
-        onTapped(response.notification.request.content.data);
-      }
-    });
-
-    unsubscribe = Notifications.addNotificationResponseReceivedListener(
-      (response) => {
-        onTapped(response.notification.request.content.data ?? {});
-      },
-    );
-  });
-
-  return () => {
-    if (typeof unsubscribe === 'function') {
-      unsubscribe();
-    } else {
-      unsubscribe?.remove();
-    }
-  };
+let fireMessagingPromise: Promise<FireMessagingModule> | undefined;
+function loadFireMessaging(): Promise<FireMessagingModule> {
+  fireMessagingPromise ??= import('@react-native-firebase/messaging');
+  return fireMessagingPromise;
 }
 
 /**
- * Reacts to a notification that arrives while the Android app is in the
- * foreground. expo-notifications presents a banner for these via
- * `setNotificationHandler` (`shouldShowBanner`), and this listener surfaces
- * the payload to the app so the foreground experience mirrors the background
- * one.
+ * Displays an FCM message as an OS notification on Android via Notifee. The
+ * channel is chosen from the payload so order confirmations ("orders") and
+ * raised tickets ("tickets") surface under their own channel.
  */
-function onExpoNotificationReceived(
-  onReceived: (notification: unknown) => void,
-): () => void {
-  let unsubscribe: SubscriptionHandle | null = null;
-
-  void loadExpoNotifications().then((Notifications) => {
-    if (!Notifications) {
-      return;
-    }
-
-    unsubscribe = Notifications.addNotificationReceivedListener(
-      (notification) => {
-        onReceived(notification);
-      },
-    );
-  });
-
-  return () => {
-    if (typeof unsubscribe === 'function') {
-      unsubscribe();
-    } else {
-      unsubscribe?.remove();
-    }
-  };
-}
-
-/**
- * Web push keeps using the Firebase JS SDK (firebase/messaging) with the
- * service worker handling background delivery; Android uses expo-notifications
- * (Expo push service). OS-level notifications are the UX — there is no
- * in-app banner anymore (spec 012 moved off the app UI entirely).
- */
-export function configureNotificationHandler(): void {
-  if (Platform.OS !== 'android') {
+async function displayAndroidNotification(
+  notifee: NotifeeModule['default'] | undefined,
+  remoteMessage: RemoteMessage | undefined,
+): Promise<void> {
+  if (!notifee || !remoteMessage) {
     return;
   }
+  const title = remoteMessage.notification?.title ?? 'New Notification';
+  const body = remoteMessage.notification?.body ?? '';
+  const data = (remoteMessage.data ?? {}) as Record<string, string>;
+  const isTicket = typeof data.ticketId === 'string';
 
-  void import('expo-notifications').then((Notifications) => {
-    Notifications.setNotificationHandler({
-      handleNotification: async () => ({
-        shouldShowBanner: true,
-        shouldShowList: true,
-        shouldPlaySound: true,
-        shouldSetBadge: false,
-      }),
-    });
+  await notifee.displayNotification({
+    title,
+    body,
+    data,
+    android: {
+      channelId: isTicket ? TICKET_CHANNEL_ID : ORDERS_CHANNEL_ID,
+      pressAction: { id: 'default' },
+    },
   });
+}
+
+/**
+ * Registers the Android push stack once at app startup:
+ * - creates the Notifee notification channels,
+ * - installs the FCM headless handler so pushes arriving while the app is
+ *   killed or backgrounded are still rendered as OS notifications.
+ */
+export function configureNotificationHandler(): void {
+  if (!isAndroid()) {
+    return;
+  }
+  void (async () => {
+    const notifeeModule = await loadNotifee();
+    const notifee = notifeeModule.default;
+    const { AndroidImportance } = notifeeModule;
+
+    await notifee.createChannel({
+      id: TICKET_CHANNEL_ID,
+      name: 'Tickets',
+      importance: AndroidImportance.HIGH,
+    });
+    await notifee.createChannel({
+      id: ORDERS_CHANNEL_ID,
+      name: 'Orders',
+      importance: AndroidImportance.HIGH,
+    });
+
+    const { getMessaging } = await loadFireMessaging();
+    getMessaging().setBackgroundMessageHandler(async (remoteMessage) => {
+      await displayAndroidNotification(notifee, remoteMessage);
+    });
+  })();
 }
 
 export function addNotificationListeners(
@@ -122,18 +100,66 @@ export function addNotificationListeners(
   if (Platform.OS === 'web') {
     return addWebNotificationListeners(onReceived, onTapped);
   }
-
-  if (Platform.OS === 'android') {
-    const stopTapped = onExpoNotificationTapped(onTapped);
-    const stopReceived = onExpoNotificationReceived(onReceived);
-
-    return () => {
-      stopTapped();
-      stopReceived();
-    };
+  if (isAndroid()) {
+    return addAndroidNotificationListeners(onReceived, onTapped);
   }
-
   return () => {};
+}
+
+function addAndroidNotificationListeners(
+  onReceived: (notification: unknown) => void,
+  onTapped: (data: Record<string, unknown>) => void,
+): () => void {
+  let dispose: (() => void) | null = null;
+
+  void (async () => {
+    const notifeeModule = await loadNotifee();
+    const notifee = notifeeModule.default;
+    const { EventType } = notifeeModule;
+
+    const applied = new Set<() => void>();
+
+    // Tap handling: notification pressed while the app is in the foreground
+    // or in the background but still running.
+    applied.add(
+      notifee.onForegroundEvent(({ type, detail }) => {
+        if (type === EventType.PRESS && detail?.notification) {
+          onTapped(detail.notification.data ?? {});
+        }
+      }),
+    );
+
+    // Warm start: a notification tap that launched the app.
+    const initial = await notifee.getInitialNotification();
+    if (initial?.notification?.data) {
+      onTapped(initial.notification.data);
+    }
+
+    // Foreground delivery: FCM messages do not display on their own while the
+    // app holds the screen, so render them with Notifee and surface them.
+    const { getMessaging } = await loadFireMessaging();
+    applied.add(
+      getMessaging().onMessage((remoteMessage) => {
+        onReceived(remoteMessage);
+        void displayAndroidNotification(notifee, remoteMessage);
+      }),
+    );
+
+    dispose = () => {
+      for (const unsub of applied) {
+        try {
+          unsub();
+        } catch {
+          // Listener already removed — non-fatal.
+        }
+      }
+      applied.clear();
+    };
+  })();
+
+  return () => {
+    dispose?.();
+  };
 }
 
 function addWebNotificationListeners(
@@ -148,11 +174,12 @@ function addWebNotificationListeners(
         if (!supported) {
           return;
         }
-
-        try {
-          const app = getFirebaseApp();
+        import('firebase/app').then(({ getApp, getApps }) => {
+          const app = getApps().length > 0 ? getApp() : undefined;
+          if (!app) {
+            return;
+          }
           const messaging = getMessaging(app);
-
           unsubscribe = onMessage(messaging, (payload) => {
             onReceived(payload);
 
@@ -166,17 +193,14 @@ function addWebNotificationListeners(
 
             if (permission === 'granted') {
               const ticketId = payload.data?.ticketId;
-
               const notification = new Notification(title, {
                 body,
                 icon: '/app-icon-192.png',
                 badge: '/app-icon-192.png',
                 tag: `everest-ticket-${ticketId ?? 'push'}`,
               });
-
               notification.onclick = () => {
                 window.focus();
-
                 if (ticketId) {
                   window.postMessage(
                     { type: 'OPEN_TICKET', ticketId },
@@ -186,9 +210,7 @@ function addWebNotificationListeners(
               };
             }
           });
-        } catch (err) {
-          console.error('[Notification] Failed to set up web onMessage:', err);
-        }
+        });
       });
     })
     .catch(() => undefined);

@@ -1,7 +1,16 @@
 import { getCanteenFirestore } from '../config/firebase';
-import type { DocumentReference } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
 
 import type { OrderDocument } from '../types/order';
+
+/** Completed orders self-delete via Firestore TTL 72 hours after 'Done'. */
+export const ORDER_TTL_HOURS = 72;
+
+export function orderExpireAt(completedAt: Date): Timestamp {
+  return Timestamp.fromDate(
+    new Date(completedAt.getTime() + ORDER_TTL_HOURS * 60 * 60 * 1000),
+  );
+}
 
 export async function orderIdExists(orderId: string): Promise<boolean> {
   const db = getCanteenFirestore();
@@ -124,23 +133,12 @@ export async function transitionOrderToDone(
     if (current.status === 'Done') {
       return 'already-done';
     }
-    tx.update(ref, { status: 'Done' });
+    const completedAt = new Date();
+    tx.update(ref, {
+      status: 'Done',
+      completedAt: completedAt.toISOString(),
+      expireAt: orderExpireAt(completedAt),
+    });
     return 'updated';
   });
-}
-
-/**
- * Returns document references for Done orders, limited to the given batch
- * size. Used by the cleanup service to delete completed orders in batches.
- */
-export async function listDoneOrdersForDeletion(
-  limit: number,
-): Promise<DocumentReference[]> {
-  const db = getCanteenFirestore();
-  const snapshot = await db
-    .collection('orders')
-    .where('status', '==', 'Done')
-    .limit(limit)
-    .get();
-  return snapshot.docs.map((entry) => entry.ref);
 }

@@ -7,9 +7,8 @@ import type {
 /**
  * Push-token client for the signed-in user's profile (also used by the order
  * notification flow). One endpoint stores both kinds of token:
- * - web = FCM browser token (this is how order notifications are delivered)
- * - fcm = FCM device token from the Android app
- * - expo = Expo push service token (legacy Android registrations)
+ * - web = FCM token (browser, or Android via native Firebase Messaging)
+ * - expo = legacy Expo push service token from older Android builds
  * `kind` is sent in the body so the unified server store
  * (`users/{uid}.notificationTokens`) can fan out to either backend.
  */
@@ -57,7 +56,7 @@ export function rememberPushToken(
  * Unregisters every token registered during this session on sign-out:
  * - 'web': calls firebase deleteToken() so the subscription stops at Firebase
  *   too, then removes the stored token from the profile in the database.
- * - 'fcm'/'expo': removes the stored token from the database.
+ * - 'expo': removes the stored token from the database.
  * Best-effort and never throws; sign-out proceeds regardless.
  */
 export async function unregisterPushTokens(
@@ -79,14 +78,15 @@ export async function unregisterPushTokens(
         if (app) {
           await deleteToken(getMessaging(app));
         }
-      } catch (err) {
-        console.warn('[Notification] deleteToken failed on logout:', err);
+      } catch {
+        // Best-effort: the stored copy is still removed below, so a failed
+        // deleteToken() never blocks sign-out.
       }
     }
 
     if (idToken) {
-      await removeFCMToken(token, idToken).catch((err) => {
-        console.warn('[Notification] Token removal on logout failed:', err);
+      await removeFCMToken(token, idToken).catch(() => {
+        // Best-effort: sign-out proceeds even if the server copy lingers.
       });
     }
   }

@@ -2,9 +2,10 @@ import {
   createOrder,
   listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
-  listDoneOrdersForDeletion,
   listOrdersByUid,
   orderIdExists,
+  ORDER_TTL_HOURS,
+  orderExpireAt,
   transitionOrderToDone,
 } from './orderModel';
 import type { OrderDocument } from '../types/order';
@@ -12,7 +13,17 @@ import type { OrderDocument } from '../types/order';
 jest.mock('firebase-admin/firestore', () => {
   const collection = jest.fn();
   const runTransaction = jest.fn();
-  return { getFirestore: () => ({ collection, runTransaction }) };
+  const Timestamp = {
+    fromDate: (date: Date) => ({
+      seconds: Math.floor(date.getTime() / 1000),
+      nanoseconds: (date.getTime() % 1000) * 1_000_000,
+    }),
+    fromMillis: (ms: number) => ({
+      seconds: Math.floor(ms / 1000),
+      nanoseconds: (ms % 1000) * 1_000_000,
+    }),
+  };
+  return { getFirestore: () => ({ collection, runTransaction }), Timestamp };
 });
 
 import { getFirestore } from 'firebase-admin/firestore';
@@ -213,11 +224,13 @@ describe('orderModel', () => {
         exists: current !== null,
         data: () => current,
       }));
-      const txUpdate = jest.fn((_ref: unknown, patch: { status: string }) => {
-        if (current !== null) {
-          current = { ...current, status: patch.status } as OrderDocument;
-        }
-      });
+      const txUpdate = jest.fn(
+        (_ref: unknown, patch: Record<string, unknown>) => {
+          if (current !== null) {
+            current = { ...current, ...patch } as OrderDocument;
+          }
+        },
+      );
       mockRunTransaction.mockImplementation(
         async (fn: (tx: unknown) => unknown) =>
           fn({ get: txGet, update: txUpdate }),
@@ -246,10 +259,36 @@ describe('orderModel', () => {
 
       expect(harness.where).toHaveBeenCalledWith('orderId', '==', 'ORD-1234');
       expect(harness.txGet).toHaveBeenCalledTimes(1);
-      expect(harness.txUpdate).toHaveBeenCalledWith('doc-ref', {
-        status: 'Done',
-      });
       expect(harness.state()?.status).toBe('Done');
+    });
+
+    it('writes completedAt and expireAt (+72h) when marking Done (013 TTL)', async () => {
+      const harness = setupTransaction(ORDER);
+      const before = Date.now();
+
+      await expect(transitionOrderToDone('ORD-1234')).resolves.toBe('updated');
+
+      const patch = harness.txUpdate.mock.calls[0]![1] as Record<
+        string,
+        unknown
+      >;
+      expect(patch.status).toBe('Done');
+      expect(typeof patch.completedAt).toBe('string');
+      const completedAt = new Date(patch.completedAt as string).getTime();
+      expect(completedAt).toBeGreaterThanOrEqual(before - 1000);
+      expect(completedAt).toBeLessThanOrEqual(Date.now() + 1000);
+      const expireAt = patch.expireAt as {
+        seconds: number;
+        nanoseconds: number;
+      };
+      expect(typeof expireAt.seconds).toBe('number');
+      const deltaMs = expireAt.seconds * 1000 - completedAt;
+      const expectedMs = ORDER_TTL_HOURS * 60 * 60 * 1000;
+      // expireAt carries second precision while completedAt has millisecond
+      // precision, so allow up to ~1s of rounding slack.
+      expect(deltaMs).toBeGreaterThanOrEqual(expectedMs - 1000);
+      expect(deltaMs).toBeLessThanOrEqual(expectedMs + 1000);
+      expect(harness.state()?.expireAt).toBeDefined();
     });
 
     it('reports missing when the order id does not exist and skips the transaction', async () => {
@@ -284,50 +323,13 @@ describe('orderModel', () => {
     });
   });
 
-  describe('listDoneOrdersForDeletion (011 order cleanup)', () => {
-    it('returns document references for Done orders limited to the batch size', async () => {
-      const done1 = { ...ORDER, orderId: 'ORD-1111', status: 'Done' as const };
-      const done2 = { ...ORDER, orderId: 'ORD-2222', status: 'Done' as const };
-      const docRef1 = { id: 'firestore-doc-1' };
-      const docRef2 = { id: 'firestore-doc-2' };
-      const where = jest.fn().mockReturnThis();
-      const limit = jest.fn().mockReturnThis();
-      const get = jest.fn().mockResolvedValue({
-        docs: [
-          { data: () => done1, ref: docRef1 },
-          { data: () => done2, ref: docRef2 },
-        ],
-      });
-      mockCollection.mockReturnValue({ where, limit, get } as never);
-
-      const refs = await listDoneOrdersForDeletion(500);
-
-      expect(mockCollection).toHaveBeenCalledWith('orders');
-      expect(where).toHaveBeenCalledWith('status', '==', 'Done');
-      expect(limit).toHaveBeenCalledWith(500);
-      expect(refs).toStrictEqual([docRef1, docRef2]);
-    });
-
-    it('returns an empty array when no Done orders exist', async () => {
-      const where = jest.fn().mockReturnThis();
-      const limit = jest.fn().mockReturnThis();
-      const get = jest.fn().mockResolvedValue({ docs: [] });
-      mockCollection.mockReturnValue({ where, limit, get } as never);
-
-      const refs = await listDoneOrdersForDeletion(500);
-
-      expect(refs).toStrictEqual([]);
-    });
-
-    it('applies the configurable batch size limit', async () => {
-      const where = jest.fn().mockReturnThis();
-      const limit = jest.fn().mockReturnThis();
-      const get = jest.fn().mockResolvedValue({ docs: [] });
-      mockCollection.mockReturnValue({ where, limit, get } as never);
-
-      await listDoneOrdersForDeletion(100);
-
-      expect(limit).toHaveBeenCalledWith(100);
+  describe('orderExpireAt (013 TTL helper)', () => {
+    it('stamps a Timestamp 72h after the completion instant', () => {
+      const completedAt = new Date('2026-08-25T10:00:00.000Z');
+      const ttl = orderExpireAt(completedAt);
+      expect(ttl.seconds).toBe(
+        Math.floor(Date.UTC(2026, 7, 28, 10, 0, 0) / 1000),
+      );
     });
   });
 });
