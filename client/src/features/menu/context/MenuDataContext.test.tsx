@@ -248,6 +248,51 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
     });
   });
 
+  it('deleting a freshly created item removes it and pushes that id to the API', async () => {
+    let state!: MenuDataContextValue;
+    const tree = await mountProbe((value) => {
+      state = value;
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      state.saveItem({
+        name: 'Deleted Right After Create',
+        description: 'Removed immediately.',
+        price: 55,
+        minQuantity: null,
+        categoryId: 'snacks',
+      });
+    });
+    const createdId = state.items.find((item) =>
+      item.id.startsWith('custom-'),
+    )?.id;
+    expect(createdId).toBeDefined();
+
+    // The chef removes it; the item must leave the local list at once.
+    act(() => {
+      state.deleteItem(createdId as string);
+    });
+    expect(state.items.find((item) => item.id === createdId)).toBeUndefined();
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // ...and the DELETE is aimed at the same id used at creation, so the
+    // server removes the right document and users stop seeing the item.
+    expect(callsTo('DELETE', `/api/v1/menu/items/${createdId}`)).toHaveLength(
+      1,
+    );
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
   it('pushes Open/Paused toggles to the shared store', async () => {
     let state!: MenuDataContextValue;
     const tree = await mountProbe((value) => {

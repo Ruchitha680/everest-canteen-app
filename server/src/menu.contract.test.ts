@@ -168,6 +168,24 @@ describe('/api/v1/menu contract', () => {
       const second = await request(app).delete(`/api/v1/menu/items/${id}`);
       expect(second.status).toBe(404);
     });
+
+    it('deletes an item created with a client-supplied id', async () => {
+      const clientId = 'custom-delete-me';
+      const created = await request(app)
+        .post('/api/v1/menu/items')
+        .send({ ...VALID_ITEM, id: clientId });
+      expect(created.status).toBe(201);
+      expect(created.body.item.id).toBe(clientId);
+
+      const removed = await request(app).delete(
+        `/api/v1/menu/items/${clientId}`,
+      );
+      expect(removed.status).toBe(200);
+      expect(removed.body).toStrictEqual({ deleted: true });
+
+      const list = await request(app).get('/api/v1/menu/items');
+      expect(list.body.items).toHaveLength(0);
+    });
   });
 
   describe('POST /api/v1/menu/seed', () => {
