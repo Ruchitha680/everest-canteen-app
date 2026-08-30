@@ -32,6 +32,7 @@ jest.mock('expo-status-bar', () => ({
 jest.mock('../../services/authService', () => ({
   SIGN_IN_LATENCY_MS: 500,
   signIn: jest.fn(),
+  signOutLocally: (...args: unknown[]) => mockSignOutLocally(...args),
   validateEmail: (value: string) =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()),
 }));
@@ -65,6 +66,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 const mockReplace = router.replace as jest.Mock;
 const mockPush = router.push as jest.Mock;
 const mockSignIn = signIn as jest.Mock;
+const mockSignOutLocally = jest.fn();
 const mockDimensions = useWindowDimensions as jest.Mock;
 
 const mockConflict = {
@@ -261,6 +263,10 @@ describe('LoginScreen session-conflict continue-here', () => {
 
   beforeEach(() => {
     mockReplace.mockClear();
+    mockSignOutLocally.mockClear();
+    mockSession.clearSession.mockClear();
+    mockConflict.goBack.mockReset();
+    mockConflict.goBack.mockResolvedValue(undefined);
   });
 
   function element() {
@@ -326,6 +332,31 @@ describe('LoginScreen session-conflict continue-here', () => {
       pathname: '/menu',
       params: { role },
     });
+  });
+
+  it('abandons the local login and clears the session when Go back is pressed', async () => {
+    mockConflict.conflictInfo = conflictInfo;
+    mockSession.isAuthenticated = true;
+    mockSession.role = role;
+
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(element());
+    });
+
+    const goBackBtn = tree.root.findByProps({
+      testID: 'session-conflict-go-back',
+    });
+    await act(async () => {
+      goBackBtn.props.onPress();
+    });
+
+    // Closes the prompt, clears the login attempt on this device, and revokes
+    // the local Firebase sign-in without touching the other active session.
+    expect(mockConflict.goBack).toHaveBeenCalled();
+    expect(mockSession.clearSession).toHaveBeenCalled();
+    expect(mockSignOutLocally).toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });
 

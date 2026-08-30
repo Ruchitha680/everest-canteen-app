@@ -19,7 +19,11 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { dimensions } from '../../../../theme/dimensions';
 import { scale as scaleByWidth } from '../../../../utils/responsive';
 import type { Role, ValidationError } from '../../types';
-import { signIn, validateEmail } from '../../services/authService';
+import {
+  signIn,
+  signOutLocally,
+  validateEmail,
+} from '../../services/authService';
 import { useSessionConflict } from '../../hooks/useSessionConflict';
 import { useSession } from '../../context/SessionContext';
 import { AuthField } from '../AuthField/AuthField';
@@ -245,10 +249,17 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
   async function handleGoBack(): Promise<void> {
     setIsSubmitting(true);
     try {
-      // Just close the prompt and stay on the sign-in screen; the other
-      // (active) device's session is left untouched.
+      // Close the conflict prompt and abandon this device's in-flight login
+      // attempt: the other (active) device's session is left untouched, but
+      // the local Firebase sign-in from the moment the conflict was detected
+      // must be revoked so this window cannot keep an authenticated session
+      // it chose not to take over. Clearing the session context (rather than
+      // letting the revocation look like an expiry) keeps the sign-in screen
+      // clean so the member can still go back to their other session.
       await goBack();
       resetConflict();
+      session.clearSession();
+      await signOutLocally();
     } finally {
       setIsSubmitting(false);
     }
