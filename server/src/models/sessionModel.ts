@@ -29,22 +29,6 @@ export async function getSession(uid: string): Promise<SessionDocument | null> {
   };
 }
 
-export async function upsertSession(
-  uid: string,
-  session: Omit<SessionDocument, 'uid'>,
-): Promise<SessionDocument> {
-  await docRef(uid).set({
-    sessionId: session.sessionId,
-    createdAt: session.createdAt,
-    lastActiveAt: session.lastActiveAt,
-    invalidatedAt: session.invalidatedAt,
-    deviceInfo: session.deviceInfo,
-    email: session.email,
-  });
-
-  return { uid, ...session };
-}
-
 export async function invalidateSession(
   uid: string,
 ): Promise<{ invalidatedAt: string } | null> {

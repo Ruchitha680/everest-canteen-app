@@ -49,3 +49,14 @@ export async function replaceCart(
   await db.doc(`carts/${uid}`).set(updated);
   return updated;
 }
+
+export async function deleteCart(uid: string): Promise<boolean> {
+  const db = getCanteenFirestore();
+  const ref = db.doc(`carts/${uid}`);
+  const snapshot = await ref.get();
+  if (!snapshot.exists) {
+    return false;
+  }
+  await ref.delete();
+  return true;
+}

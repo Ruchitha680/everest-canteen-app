@@ -4,6 +4,8 @@ import {
   getCanteenFirestore,
 } from '../config/firebase';
 import { hasOngoingOrders } from '../models/orderModel';
+import { deleteCart } from '../models/cartModel';
+import { deleteSession } from '../models/sessionModel';
 import {
   assertValidProfileEdits,
   INDIAN_MOBILE_PATTERN,
@@ -283,6 +285,11 @@ export async function deleteUserProfile(uid: string): Promise<void> {
   await batch.commit();
 
   await db.doc(`users/${uid}`).delete();
+
+  // Per-user session and cart documents are single-doc-per-uid; remove both
+  // rather than leaving orphaned records behind for a deleted account.
+  await deleteSession(uid);
+  await deleteCart(uid);
 
   try {
     await auth().deleteUser(uid);

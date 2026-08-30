@@ -1,0 +1,91 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import {
+  clearOwnSession,
+  getOwnSession,
+  storeOwnSession,
+  startSessionStatusPolling,
+} from './sessionTracker';
+
+jest.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
+}));
+
+jest.mock('../../../services/firebase/firebase', () => ({
+  getFirebaseAuth: () => ({}),
+}));
+
+jest.mock('./sessionService', () => ({
+  getSessionStatus: jest.fn(),
+}));
+
+import { getSessionStatus } from './sessionService';
+
+const mockGetSessionStatus = jest.mocked(getSessionStatus);
+
+describe('sessionTracker (native)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    AsyncStorage.clear();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('storeOwnSession persists the sessionId to AsyncStorage', async () => {
+    storeOwnSession('user-123', 'session-abc');
+
+    await expect(
+      AsyncStorage.getItem('everest.ownSession.user-123'),
+    ).resolves.toBe('session-abc');
+  });
+
+  it('getOwnSession reads the persisted sessionId', async () => {
+    storeOwnSession('user-123', 'session-abc');
+
+    await expect(getOwnSession('user-123')).resolves.toBe('session-abc');
+  });
+
+  it('clearOwnSession removes the persisted sessionId', async () => {
+    storeOwnSession('user-123', 'session-abc');
+    clearOwnSession('user-123');
+
+    await expect(getOwnSession('user-123')).resolves.toBeNull();
+  });
+
+  it('polling signs out when the active session belongs to another login', async () => {
+    storeOwnSession('user-123', 'phone-session');
+    mockGetSessionStatus.mockResolvedValue({
+      ok: true,
+      status: 'active',
+      sessionId: 'web-session',
+    });
+
+    const handler = jest.fn();
+    const stop = startSessionStatusPolling('user-123', handler);
+
+    await jest.advanceTimersByTimeAsync(5_000);
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('polling does not sign out while this device owns the active session', async () => {
+    storeOwnSession('user-123', 'phone-session');
+    mockGetSessionStatus.mockResolvedValue({
+      ok: true,
+      status: 'active',
+      sessionId: 'phone-session',
+    });
+
+    const handler = jest.fn();
+    const stop = startSessionStatusPolling('user-123', handler);
+
+    await jest.advanceTimersByTimeAsync(5_000);
+
+    expect(handler).not.toHaveBeenCalled();
+    stop();
+  });
+});

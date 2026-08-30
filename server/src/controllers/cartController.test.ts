@@ -7,17 +7,20 @@ import {
   CartValidationError,
   MenuItemNotFoundError,
   MenuItemUnavailableError,
+  setCart,
 } from '../services/cartService';
-import { cartController } from './cartController';
+import { cartController, cartReplaceController } from './cartController';
 
 jest.mock('../services/cartService', () => ({
   addItemToCart: jest.fn(),
+  setCart: jest.fn(),
   CartValidationError: class CartValidationError extends Error {},
   MenuItemNotFoundError: class MenuItemNotFoundError extends Error {},
   MenuItemUnavailableError: class MenuItemUnavailableError extends Error {},
 }));
 
 const mockAddItemToCart = jest.mocked(addItemToCart);
+const mockSetCart = jest.mocked(setCart);
 
 function buildApp(): Express {
   const app = express();
@@ -27,6 +30,7 @@ function buildApp(): Express {
     next();
   });
   app.post('/api/v1/cart/items', cartController);
+  app.put('/api/v1/cart', cartReplaceController);
   app.use(errorHandler);
   return app;
 }
@@ -37,6 +41,7 @@ describe('cartController', () => {
   beforeEach(() => {
     app = buildApp();
     mockAddItemToCart.mockReset();
+    mockSetCart.mockReset();
   });
 
   it('answers 400 VALIDATION when the body has no itemId', async () => {
@@ -111,5 +116,40 @@ describe('cartController', () => {
 
     expect(res.status).toBe(500);
     expect(res.body.error.code).toBe('INTERNAL');
+  });
+});
+
+describe('cartController single-cart-per-user invariant', () => {
+  let app: Express;
+
+  beforeEach(() => {
+    app = buildApp();
+    mockAddItemToCart.mockReset();
+    mockSetCart.mockReset();
+  });
+
+  it('scopes the add-item cart by the authenticated uid, never the body', async () => {
+    mockAddItemToCart.mockResolvedValue({
+      cart: { items: [], updatedAt: 1755937200000 },
+    });
+
+    await request(app)
+      .post('/api/v1/cart/items')
+      .send({ itemId: 'snacks-samosa' });
+
+    expect(mockAddItemToCart).toHaveBeenCalledTimes(1);
+    expect(mockAddItemToCart).toHaveBeenCalledWith('user-1', 'snacks-samosa');
+  });
+
+  it('scopes a full cart replacement by the authenticated uid', async () => {
+    mockSetCart.mockResolvedValue({
+      cart: { items: [], updatedAt: 1755937200000 },
+    });
+
+    const payload = [{ itemId: 'snacks-samosa', qty: 3 }];
+    await request(app).put('/api/v1/cart').send({ items: payload });
+
+    expect(mockSetCart).toHaveBeenCalledTimes(1);
+    expect(mockSetCart).toHaveBeenCalledWith('user-1', payload);
   });
 });

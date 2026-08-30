@@ -1,4 +1,4 @@
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
 import {
   createContext,
   useCallback,
@@ -17,7 +17,10 @@ import {
   startSessionStatusPolling,
   startHeartbeatPolling,
   clearOwnSession,
+  getOwnSession,
+  markSessionInvalidated,
 } from '../services/sessionTracker';
+import { getSessionStatus } from '../services/sessionService';
 import type { Role, SessionEndReason } from '../types';
 
 interface SessionUser {
@@ -90,6 +93,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // revocation and must stay silent.
   const wasAuthenticatedRef = useRef(false);
   const userRef = useRef<SessionUser | null>(null);
+  // When the invalidation routine signs out of Firebase itself, the ensuing
+  // onAuthStateChanged(null) would otherwise map to 'signedOut'. This
+  // one-shot override preserves the true end reason ('invalidated').
+  const pendingEndReasonRef = useRef<SessionEndReason>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -106,13 +113,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const handleAuthEvent = useCallback(
     (user: SessionUser | null, wasResolvedBefore: boolean) => {
       if (!user) {
+        const reasonOverride = pendingEndReasonRef.current;
+        pendingEndReasonRef.current = null;
         const reason: SessionEndReason = !wasResolvedBefore
           ? null
-          : signingOutRef.current
-            ? 'signedOut'
-            : wasAuthenticatedRef.current
-              ? 'expired'
-              : null;
+          : (reasonOverride ??
+            (signingOutRef.current
+              ? 'signedOut'
+              : wasAuthenticatedRef.current
+                ? 'expired'
+                : null));
         signingOutRef.current = false;
         wasAuthenticatedRef.current = false;
         userRef.current = null;
@@ -162,25 +172,60 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const unsubInvalidation = subscribeToSessionInvalidation(user.uid, () => {
-      if (mountedRef.current) {
-        clearOwnSession(user.uid);
+    /**
+     * Ends the session for BOTH signals that a login elsewhere replaced it
+     * (status poll disagreement OR a sibling tab's invalidation sentinel).
+     * Signing out of Firebase is what actually ends this tab's persisted
+     * session — without it, a fresh tab would silently restore the account
+     * even though the server no longer recognizes this session.
+     */
+    const endSession = () => {
+      if (!mountedRef.current) {
+        return;
+      }
+      void (async () => {
+        // Re-verify ownership BEFORE signing out. When Tab-A takes over, Tab-B
+        // (the kicked tab) re-broadcasts the invalidation sentinel as it signs
+        // out — and Tab-A would receive that same broadcast and kill itself.
+        // Only sign out once the server confirms this tab's own sessionId is no
+        // longer the active one; a still-matching session means the takeover
+        // belongs to THIS tab and the broadcast was a stale echo.
+        if (mountedRef.current) {
+          const status = await getSessionStatus().catch(() => null);
+          if (status?.ok && status.status === 'active' && status.sessionId) {
+            const ownSessionId = await getOwnSession(user.uid).catch(
+              () => null,
+            );
+            if (ownSessionId && ownSessionId === status.sessionId) {
+              return;
+            }
+          }
+        }
+        if (!mountedRef.current) {
+          return;
+        }
+        pendingEndReasonRef.current = 'invalidated';
         signingOutRef.current = true;
         wasAuthenticatedRef.current = false;
         userRef.current = null;
         setState({ ...IDLE_STATE, reason: 'invalidated' });
-      }
-    });
+        clearOwnSession(user.uid);
+        // Alert any sibling tabs of this same browser that the shared account's
+        // session ended, so they do not wait for their own next poll.
+        markSessionInvalidated();
+        void firebaseSignOut(getFirebaseAuth()).catch(() => {
+          // Already signed out, offline, or the token was revoked mid-flight —
+          // the eager reset above already ended the session UI.
+        });
+      })();
+    };
 
-    const unsubPolling = startSessionStatusPolling(user.uid, () => {
-      if (mountedRef.current) {
-        clearOwnSession(user.uid);
-        signingOutRef.current = true;
-        wasAuthenticatedRef.current = false;
-        userRef.current = null;
-        setState({ ...IDLE_STATE, reason: 'invalidated' });
-      }
-    });
+    const unsubInvalidation = subscribeToSessionInvalidation(
+      user.uid,
+      endSession,
+    );
+
+    const unsubPolling = startSessionStatusPolling(user.uid, endSession);
 
     const unsubHeartbeat = startHeartbeatPolling();
 

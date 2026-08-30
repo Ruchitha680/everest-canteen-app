@@ -12,7 +12,10 @@ jest.mock('../config/firebase', () => ({
   ensureFirebaseAdminApp: jest.fn(),
 }));
 
-const mockVerifyIdToken = jest.fn<Promise<{ uid: string }>, [string]>();
+const mockVerifyIdToken = jest.fn<
+  Promise<{ uid: string }>,
+  [string, boolean]
+>();
 
 function buildApp(): Express {
   const app = express();
@@ -76,7 +79,17 @@ describe('requireAuth', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ uid: 'user-42' });
-    expect(mockVerifyIdToken).toHaveBeenCalledWith('good-token');
+    expect(mockVerifyIdToken).toHaveBeenCalledWith('good-token', true);
+  });
+
+  it('verifies with checkRevoked so revoked (post-password-reset) tokens fail', async () => {
+    mockVerifyIdToken.mockResolvedValue({ uid: 'user-1' });
+
+    await request(app)
+      .post('/probe')
+      .set('Authorization', 'Bearer fresh-token');
+
+    expect(mockVerifyIdToken).toHaveBeenCalledWith('fresh-token', true);
   });
 
   it('maps a rejected token (expired/revoked) to 401', async () => {
