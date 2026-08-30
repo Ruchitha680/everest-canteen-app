@@ -62,7 +62,7 @@ export const createStyles = (
     fab: {
       position: 'absolute',
       right: spacing.xl,
-      bottom: compact ? 96 + bottomInset : spacing.xxl,
+      bottom: compact ? bottomInset + 45 : spacing.xxl - 12,
       width: 56,
       height: 56,
       borderRadius: 28,
