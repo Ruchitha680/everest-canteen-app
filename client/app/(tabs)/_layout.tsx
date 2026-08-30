@@ -1,27 +1,42 @@
 import { memo } from 'react';
+
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
+
 import { StatusBar } from 'expo-status-bar';
+
 import { Tabs } from 'expo-router/js-tabs';
+
 import { usePathname, useRouter } from 'expo-router';
 
 import { useActiveColorScheme, useTheme } from '../../src/theme/ThemeProvider';
+
 import { dimensions } from '../../src/theme/dimensions';
+
 import { useSession } from '../../src/features/auth/context/SessionContext';
+
 import { isRole } from '../../src/features/auth/types';
+
 import { useCart } from '../../src/features/cart/context/CartContext';
+
 import { useHasUnavailableInCart } from '../../src/features/cart/hooks/useHasUnavailableInCart';
+
 import { useMenuData } from '../../src/features/menu/context/MenuDataContext';
+
 import { AppHeader } from '../../src/features/menu/components/AppHeader/AppHeader';
+
 import { BottomTabBar } from '../../src/features/menu/components/BottomTabBar/BottomTabBar';
+
 import type { MenuTab } from '../../src/features/menu/types';
 
 function tabForPath(pathname: string): MenuTab {
   if (pathname === '/orders' || pathname === '/kitchen') {
     return 'orders';
   }
+
   if (pathname === '/tickets') {
     return 'tickets';
   }
+
   return 'menu';
 }
 
@@ -88,26 +103,38 @@ const MemoizedBottomTabBar = memo(
  */
 export default function TabsLayout() {
   const session = useSession();
+
   const router = useRouter();
+
   const pathname = usePathname();
+
   const theme = useTheme();
+
   const { width } = useWindowDimensions();
+
   const isCompact = width <= dimensions.mobileMaxWidth;
 
   const role = isRole(session.role) ? session.role : 'user';
+
   const activeTab = tabForPath(pathname);
 
   const cart = useCart();
+
   const hasUnavailable = useHasUnavailableInCart();
+
   const { status, isSavingStatus, toggleStatus } = useMenuData();
+
   const colorScheme = useActiveColorScheme();
 
   // The chef's "orders" tab is the kitchen screen; mirror the original
   // per-screen wiring so the cart badge/status toggle only appear where
   // they did before this layout was introduced.
   const isKitchen = role === 'chef' && activeTab === 'orders';
+
   const ordersDot = !isKitchen && cart.hasItems;
+
   const ordersDotWarning = !isKitchen && hasUnavailable;
+
   const showStatusToggle = role === 'chef' && activeTab === 'menu';
 
   // The shared header has no backdrop of its own; it used to sit on each
@@ -121,8 +148,9 @@ export default function TabsLayout() {
     if (tab === activeTab) {
       return;
     }
+
     // The /menu and /tickets gates validate the role search param and
-    // Redirect (mount) a fresh screen when it is missing, so every tab
+    // redirect (mount) a fresh screen when it is missing, so every tab
     // switch must carry it or the tab content remounts. See
     // app/(tabs)/menu.tsx and app/(tabs)/tickets.tsx.
     router.navigate(`/${tab}?role=${role}`);
@@ -131,6 +159,7 @@ export default function TabsLayout() {
   return (
     <View style={[styles.root, { backgroundColor: headerBackdrop }]}>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+
       <MemoizedAppHeader
         role={role}
         isCompact={isCompact}
@@ -142,9 +171,11 @@ export default function TabsLayout() {
         isSavingStatus={showStatusToggle ? isSavingStatus : false}
         onToggleStatus={toggleStatus}
       />
+
       <View style={styles.content}>
         <TabsNavigator />
       </View>
+
       {isCompact ? (
         <MemoizedBottomTabBar
           activeTab={activeTab}
@@ -161,9 +192,11 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+
   content: {
     flex: 1,
   },
+
   hiddenTabBar: {
     display: 'none',
   },
