@@ -40,6 +40,9 @@ export function validateName(raw: string): string | null {
   if (!HAS_LETTER_PATTERN.test(trimmed)) {
     return strings.menu.nameNumeric;
   }
+  if (/^\d/.test(trimmed)) {
+    return strings.menu.nameStartsWithNumber;
+  }
   if (trimmed.length < NAME_MIN_LENGTH) {
     return strings.menu.nameTooShort;
   }
