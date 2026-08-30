@@ -1,9 +1,13 @@
 import { Platform } from 'react-native';
+import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
 
 export type DevicePermissionReader = () => Promise<number | null>;
 
 /** Reads the Android POST_NOTIFICATIONS verdict via the native FCM SDK. */
-async function readFCMAndroidPermission(): Promise<number> {
+async function readFCMAndroidPermission(): Promise<number | null> {
+  if (!hasNativeFirebaseMessaging()) {
+    return null;
+  }
   const { getMessaging } = await import('@react-native-firebase/messaging');
   return getMessaging().hasPermission();
 }
