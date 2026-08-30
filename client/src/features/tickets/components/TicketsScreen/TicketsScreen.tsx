@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -133,7 +133,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   }, [deepLinkTicketId]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (Platform.OS !== 'web') {
       return undefined;
     }
     const onMessage = (event: MessageEvent): void => {

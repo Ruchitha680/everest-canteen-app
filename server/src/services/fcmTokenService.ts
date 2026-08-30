@@ -13,12 +13,13 @@ const MAX_TOKENS = 8;
  * Unified push-token store for the pushed-notification flows (order
  * notifications + chef ticket notifications).
  *
- * Since Android switched from raw FCM to Expo's push service, each token
- * carries a kind ('web' = FCM browser token, 'expo' = Expo push token) and
- * lives in one per-user list (`users/{uid}.notificationTokens`). Legacy
- * accounts still holding flat strings under `fcmTokens` are read as web
- * records, so tokens registered before the change are never lost. The FCM
- * order-notification delivery uses the same web tokens as always.
+ * Each token carries a kind: 'web' = FCM browser token, 'fcm' = FCM device
+ * token (Android app via expo-notifications' getDevicePushTokenAsync), and
+ * 'expo' = Expo push token (legacy Android registrations). All live in one
+ * per-user list (`users/{uid}.notificationTokens`). Legacy accounts still
+ * holding flat strings under `fcmTokens` are read as web records, so tokens
+ * registered before the change are never lost. The FCM order-notification
+ * delivery uses the same web tokens as always.
  */
 export function readTokenRecords(
   userData: Pick<UserDocument, 'fcmTokens' | 'notificationTokens'>,
@@ -27,7 +28,7 @@ export function readTokenRecords(
     (entry): entry is NotificationTokenRecord =>
       entry !== null &&
       typeof entry === 'object' &&
-      (entry.kind === 'web' || entry.kind === 'expo') &&
+      (entry.kind === 'web' || entry.kind === 'fcm' || entry.kind === 'expo') &&
       typeof entry.token === 'string' &&
       entry.token.length > 0,
   );
@@ -125,6 +126,15 @@ export async function getWebTokensByUid(uid: string): Promise<string[]> {
   return records
     .filter((entry) => entry.kind === 'web')
     .map((entry) => entry.token);
+}
+
+/**
+ * True when a token record is deliverable through Firebase Cloud Messaging
+ * (web FCM browser tokens and Android FCM device tokens both go through
+ * `sendEach`); 'expo' tokens use Expo's push service instead.
+ */
+export function isFcmDeliverable(record: NotificationTokenRecord): boolean {
+  return record.kind === 'web' || record.kind === 'fcm';
 }
 
 /** Legacy name used by the order-notification flow. */

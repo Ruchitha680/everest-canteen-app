@@ -4,14 +4,22 @@ export interface NotificationPayload {
   data: Record<string, string>;
 }
 
-/** Where a single push token should be delivered (unified per-user store). */
-export type NotificationTokenKind = 'web' | 'expo';
+/**
+ * Where a single push token should be delivered (unified per-user store):
+ * - 'web' = FCM browser token (registered by the web client)
+ * - 'fcm' = FCM device registration token (registered by the Android app)
+ * - 'expo' = Expo-push-service token (legacy Android registrations)
+ * 'web' and 'fcm' tokens are both delivered by Firebase Cloud Messaging
+ * (`sendEach`); 'expo' tokens go to Expo's push service.
+ */
+export type NotificationTokenKind = 'web' | 'fcm' | 'expo';
 
 /**
- * One registered push destination for a user. Web entries are FCM browser
- * tokens; `expo` entries are Expo-push-service tokens from the Android app.
- * All kinds live in the same `users/{uid}.notificationTokens` array field so
- * the backend has a single per-user list to fan out to.
+ * One registered push destination for a user. `web` entries are FCM browser
+ * tokens, `fcm` entries are FCM device tokens from the Android app, and
+ * `expo` entries are Expo-push-service tokens (legacy). All kinds live in the
+ * same `users/{uid}.notificationTokens` array field so the backend has a
+ * single per-user list to fan out to.
  */
 export interface NotificationTokenRecord {
   kind: NotificationTokenKind;
@@ -38,4 +46,17 @@ export interface SendNotificationResult {
   success: boolean;
   failureCount: number;
   retriedCount: number;
+}
+
+/**
+ * FCM `data` map for the "ticket resolved" push sent to the ticket reporter
+ * (spec 012-ticket-resolved-notification): lets the client distinguish this
+ * push and surface the resolved ticket's identifying info.
+ */
+export interface TicketResolvedNotificationData {
+  type: 'ticket-resolved';
+  ticketId: string;
+  title: string;
+  location: string;
+  category: string;
 }

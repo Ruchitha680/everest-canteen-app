@@ -3,14 +3,19 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { ensureFirebaseAdminApp } from '../config/firebase';
 import {
   getChefNotificationTokens,
+  getTokenRecordsByUid,
   getTokensByUid,
   getWebTokensByUid,
+  isFcmDeliverable,
   removeTokenFromAllUsers,
 } from './fcmTokenService';
 import type { OrderDocument } from '../types/order';
 import type { TicketDocument } from '../types/ticket';
 import type { UserDocument } from '../types/user';
-import type { NotificationPayload } from '../types/notification';
+import type {
+  NotificationPayload,
+  TicketResolvedNotificationData,
+} from '../types/notification';
 
 const MAX_RETRIES = 3;
 const RETRY_DELAYS = [1000, 2000, 4000];
@@ -118,6 +123,23 @@ function buildTicketRaisedPayload(ticket: TicketDocument): NotificationPayload {
       raisedByName: ticket.raisedByName,
       createdAt: ticket.createdAt,
     },
+  };
+}
+
+function buildTicketResolvedPayload(
+  ticket: TicketDocument,
+): NotificationPayload {
+  const data: TicketResolvedNotificationData = {
+    type: 'ticket-resolved',
+    ticketId: ticket.ticketId,
+    title: ticket.title,
+    location: ticket.location,
+    category: ticket.category,
+  };
+  return {
+    title: 'Ticket Resolved',
+    body: `Your ticket ${ticket.title} has been resolved.`,
+    data: { ...data },
   };
 }
 
@@ -314,7 +336,7 @@ export async function sendOrderPlacedNotification(
 
     const chefRecords = await getChefNotificationTokens();
     const chefTokens = chefRecords
-      .filter((entry) => entry.kind === 'web')
+      .filter(isFcmDeliverable)
       .map((entry) => entry.token);
 
     const messages: Array<{ token: string; payload: NotificationPayload }> = [];
@@ -387,10 +409,11 @@ export async function sendOrderCompletedNotification(
 
 /**
  * Chef ticket-notification (spec 012): fans out to EVERY Chef profile's
- * registered tokens — web FCM browser tokens via Firebase Cloud Messaging and
- * Android Expo-push tokens via Expo's send endpoint - reusing the same token
- * store and failure-isolated send style as order notifications. Idempotency is
- * the caller's concern (claimTicketNotification before this runs).
+ * registered tokens — web FCM browser tokens and Android FCM device tokens
+ * via Firebase Cloud Messaging, and legacy Expo-push tokens via Expo's send
+ * endpoint - reusing the same token store and failure-isolated send style as
+ * order notifications. Idempotency is the caller's concern
+ * (claimTicketNotification before this runs).
  */
 export async function sendTicketRaisedNotification(
   ticket: TicketDocument,
@@ -399,8 +422,8 @@ export async function sendTicketRaisedNotification(
     const chefTokens = await getChefNotificationTokens();
     const payload = buildTicketRaisedPayload(ticket);
 
-    const webMessages = chefTokens
-      .filter((entry) => entry.kind === 'web')
+    const fcmMessages = chefTokens
+      .filter(isFcmDeliverable)
       .map((entry) => ({ token: entry.token, payload }));
     const expoMessages: ExpoPushMessage[] = chefTokens
       .filter((entry) => entry.kind === 'expo')
@@ -412,11 +435,11 @@ export async function sendTicketRaisedNotification(
         channelId: TICKET_CHANNEL_ID,
       }));
 
-    if (webMessages.length > 0) {
+    if (fcmMessages.length > 0) {
       console.log(
-        `[Notification] Sending ${webMessages.length} ticket notifications via FCM`,
+        `[Notification] Sending ${fcmMessages.length} ticket notifications via FCM`,
       );
-      const result = await sendWithRetry(webMessages);
+      const result = await sendWithRetry(fcmMessages);
       console.log(
         `[Notification] FCM ticket result: ${result.successCount} success, ${result.failureCount} failures`,
       );
@@ -432,12 +455,65 @@ export async function sendTicketRaisedNotification(
       );
     }
 
-    if (webMessages.length === 0 && expoMessages.length === 0) {
+    if (fcmMessages.length === 0 && expoMessages.length === 0) {
       console.warn(
         `[Notification] No Chef tokens to notify for ticket ${ticket.ticketId}`,
       );
     }
   } catch (err) {
     console.error('[Notification] Error sending ticket notification:', err);
+  }
+}
+
+export async function sendTicketResolvedNotification(
+  ticket: TicketDocument,
+): Promise<void> {
+  try {
+    const reporterTokens = await getTokenRecordsByUid(ticket.uid);
+    const payload = buildTicketResolvedPayload(ticket);
+
+    const fcmMessages = reporterTokens
+      .filter(isFcmDeliverable)
+      .map((entry) => ({ token: entry.token, payload }));
+    const expoMessages: ExpoPushMessage[] = reporterTokens
+      .filter((entry) => entry.kind === 'expo')
+      .map((entry) => ({
+        to: entry.token,
+        title: payload.title,
+        body: payload.body,
+        data: payload.data as Record<string, string>,
+        channelId: TICKET_CHANNEL_ID,
+      }));
+
+    if (fcmMessages.length > 0) {
+      console.log(
+        `[Notification] Ticket resolved: user ${ticket.uid}: sending ${fcmMessages.length} via FCM`,
+      );
+      const result = await sendWithRetry(fcmMessages);
+      console.log(
+        `[Notification] Ticket resolved FCM result: ${result.successCount} success, ${result.failureCount} failures`,
+      );
+    }
+
+    if (expoMessages.length > 0) {
+      console.log(
+        `[Notification] Ticket resolved: user ${ticket.uid}: sending ${expoMessages.length} via Expo push`,
+      );
+      const result = await sendExpoPush(expoMessages);
+      console.log(
+        `[Notification] Ticket resolved Expo result: ${result.successCount} success, ${result.failureCount} failures`,
+      );
+    }
+
+    if (fcmMessages.length === 0 && expoMessages.length === 0) {
+      console.warn(
+        `[Notification] No reporter tokens to notify for ticket ${ticket.ticketId}`,
+      );
+    }
+  } catch (err) {
+    console.error(
+      '[Notification] Error sending ticket resolved notification:',
+      err,
+    );
   }
 }
