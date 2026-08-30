@@ -20,6 +20,7 @@ import {
 } from '../../types';
 import {
   validateReportIssue,
+  MAX_TITLE_LENGTH,
   type ReportIssueErrors,
 } from '../../services/reportIssueValidation';
 import { createStyles } from './ReportIssueModal.styles';
@@ -127,6 +128,7 @@ export function ReportIssueModal({
     errorTestID?: string;
     onChangeText?: (text: string) => void;
     multiline?: boolean;
+    maxLength?: number;
   }) {
     return (
       <View style={styles.fieldBlock}>
@@ -143,6 +145,7 @@ export function ReportIssueModal({
           placeholderTextColor={theme.colors.muted}
           onChangeText={options.onChangeText}
           multiline={options.multiline}
+          maxLength={options.maxLength}
         />
         {options.error && options.errorTestID ? (
           <Text style={styles.errorText} testID={options.errorTestID}>
@@ -169,6 +172,7 @@ export function ReportIssueModal({
             value: title,
             error: errors.title,
             errorTestID: 'report-error-title',
+            maxLength: MAX_TITLE_LENGTH,
             onChangeText: (text) => {
               setTitle(text);
               setErrors((current) => ({ ...current, title: undefined }));
