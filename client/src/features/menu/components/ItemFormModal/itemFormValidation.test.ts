@@ -23,6 +23,19 @@ describe('itemFormValidation', () => {
       expect(validateName('   7 ')).toBe(strings.menu.nameNumeric);
     });
 
+    it('rejects names that start with a number but still contain letters', () => {
+      expect(validateName('1 Dosa')).toBe(strings.menu.nameStartsWithNumber);
+      expect(validateName('2Aloo Paratha')).toBe(
+        strings.menu.nameStartsWithNumber,
+      );
+      expect(validateName('  45kk ')).toBe(strings.menu.nameStartsWithNumber);
+    });
+
+    it('accepts names that begin with a letter even if they contain digits', () => {
+      expect(validateName('Dosa 1')).toBeNull();
+      expect(validateName('Masala 2x')).toBeNull();
+    });
+
     it('rejects single-character names', () => {
       expect(validateName('a')).toBe(strings.menu.nameTooShort);
       expect(validateName(' a ')).toBe(strings.menu.nameTooShort);

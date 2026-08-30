@@ -22,6 +22,7 @@ export interface MenuRecord extends ApiMenuItem {
 }
 
 export interface CreateMenuItemRequest {
+  id?: string;
   categoryId: string;
   name: string;
   description: string;

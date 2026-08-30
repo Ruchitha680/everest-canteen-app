@@ -91,6 +91,56 @@ function userState(tree: renderer.ReactTestRenderer): string {
   return String(tree.root.findByProps({ testID: 'user-view' }).props.children);
 }
 
+/** Adds a brand-new custom item, then exposes per-item edit/delete controls. */
+function CustomCrudDriver() {
+  const { items, saveItem, deleteItem } = useMenuData();
+  return (
+    <>
+      <Text
+        onPress={() =>
+          saveItem({
+            name: 'Chef Special Paneer',
+            description: 'Fresh paneer tossed in spices.',
+            price: 90,
+            minQuantity: null,
+            categoryId: 'lunch',
+          })
+        }
+      >
+        driver-custom-add
+      </Text>
+      {items
+        .filter((entry) => entry.id.startsWith('custom-'))
+        .map((entry) => (
+          <Text
+            key={entry.id}
+            onPress={() =>
+              saveItem(
+                {
+                  name: 'Edited Paneer',
+                  description: entry.description,
+                  price: 95,
+                  minQuantity: null,
+                  categoryId: entry.categoryId,
+                },
+                entry.id,
+              )
+            }
+          >
+            {`driver-custom-edit-${entry.id}`}
+          </Text>
+        ))}
+      {items
+        .filter((entry) => entry.id.startsWith('custom-'))
+        .map((entry) => (
+          <Text key={entry.id} onPress={() => deleteItem(entry.id)}>
+            {`driver-custom-delete-${entry.id}`}
+          </Text>
+        ))}
+    </>
+  );
+}
+
 /** Minimal shape of react-test-renderer's serialized output tree. */
 interface RenderNode {
   props?: Record<string, unknown>;
@@ -310,6 +360,104 @@ describe('chef changes reach an independent user tab via storage events', () => 
         id.startsWith('menu-item-custom-'),
       ),
     ).not.toBeNull();
+    await act(async () => {
+      chefTab.unmount();
+      userTab.unmount();
+    });
+  });
+
+  it('removes a newly added item from the user tab when the chef deletes it', async () => {
+    const chefTab = await renderTab(
+      <MenuDataProvider>
+        <CustomCrudDriver />
+      </MenuDataProvider>,
+    );
+    const userTab = await renderTab(
+      <MenuDataProvider>
+        <UserView />
+      </MenuDataProvider>,
+    );
+
+    await act(async () => {
+      chefTab.root
+        .findByProps({ children: 'driver-custom-add' })
+        .props.onPress();
+    });
+    await deliverStorageEvent();
+    expect(
+      findNodeByTestID(userTab.toJSON(), (id) =>
+        id.startsWith('menu-item-custom-'),
+      ),
+    ).not.toBeNull();
+
+    const deleteControl = chefTab.root.findAll((node) =>
+      String(node.props.children ?? '').startsWith('driver-custom-delete-'),
+    )[0]!;
+    const customId = String(deleteControl.props.children).replace(
+      'driver-custom-delete-',
+      '',
+    );
+    await act(async () => {
+      deleteControl.props.onPress();
+    });
+    await deliverStorageEvent();
+
+    expect(
+      findNodeByTestID(userTab.toJSON(), (id) =>
+        id.startsWith('menu-item-custom-'),
+      ),
+    ).toBeNull();
+    expect(
+      findNodeByTestID(
+        chefTab.toJSON(),
+        (id) => id === `menu-item-${customId}`,
+      ),
+    ).toBeNull();
+    await act(async () => {
+      chefTab.unmount();
+      userTab.unmount();
+    });
+  });
+
+  it('reflects an edit of a newly added custom item on the user tab', async () => {
+    const chefTab = await renderTab(
+      <MenuDataProvider>
+        <CustomCrudDriver />
+      </MenuDataProvider>,
+    );
+    const userTab = await renderTab(
+      <MenuDataProvider>
+        <UserView />
+      </MenuDataProvider>,
+    );
+
+    await act(async () => {
+      chefTab.root
+        .findByProps({ children: 'driver-custom-add' })
+        .props.onPress();
+    });
+    await deliverStorageEvent();
+    expect(
+      findNodeByTestID(userTab.toJSON(), (id) =>
+        id.startsWith('menu-item-custom-'),
+      ),
+    ).not.toBeNull();
+
+    const editControl = chefTab.root.findAll((node) =>
+      String(node.props.children ?? '').startsWith('driver-custom-edit-'),
+    )[0]!;
+    await act(async () => {
+      editControl.props.onPress();
+    });
+    await deliverStorageEvent();
+
+    const customCard = findNodeByTestID(userTab.toJSON(), (id) =>
+      id.startsWith('menu-item-custom-'),
+    );
+    expect(customCard).not.toBeNull();
+    expect((customCard as { children?: unknown[] })?.children).toBeDefined();
+    const cardText = JSON.stringify(customCard).includes('Edited Paneer');
+    expect(cardText).toBe(true);
     await act(async () => {
       chefTab.unmount();
       userTab.unmount();
