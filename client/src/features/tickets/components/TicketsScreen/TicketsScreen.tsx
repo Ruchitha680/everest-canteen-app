@@ -1,18 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { StatusBar } from 'expo-status-bar';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
-import {
-  useActiveColorScheme,
-  useTheme,
-} from '../../../../theme/ThemeProvider';
+import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
-import { useCart } from '../../../cart/context/CartContext';
-import { useHasUnavailableInCart } from '../../../cart/hooks/useHasUnavailableInCart';
 import {
   ALL_CATEGORY_ID,
   TICKET_CATEGORIES,
@@ -22,10 +16,8 @@ import { useTicketsData } from '../../context/TicketsDataContext';
 import { ticketsForCategory } from '../../services/ticketService';
 import { useTicketSearch } from '../../hooks/useTicketSearch';
 import { SearchInput } from '../../../menu/components/SearchInput/SearchInput';
-import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { TicketCategoryTabs } from '../TicketCategoryTabs/TicketCategoryTabs';
-import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
 import { TicketCard } from '../TicketCard/TicketCard';
@@ -41,7 +33,6 @@ interface TicketsScreenProps {
 export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
   const styles = createStyles(theme, { compact: isCompact });
-  const colorScheme = useActiveColorScheme();
 
   useAndroidBackToMenu(role);
 
@@ -51,8 +42,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const { uid: sessionUid } = useSession();
   const sessionUidOpt = sessionUid ?? undefined;
 
-  const cart = useCart();
-  const hasUnavailable = useHasUnavailableInCart();
   const isChef = role === 'chef';
 
   const { ticketId: deepLinkTicketId } = useLocalSearchParams<{
@@ -166,14 +155,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
       : undefined;
   }, [editingTicket, tickets]);
 
-  function handleTabSelect(tab: 'menu' | 'orders' | 'tickets'): void {
-    if (tab === 'tickets') {
-      return;
-    }
-
-    router.push(`/${tab}`);
-  }
-
   function openRaiseForm(): void {
     setActionError(null);
     setEditingTicket(null);
@@ -235,17 +216,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-
-      <AppHeader
-        role={role}
-        isCompact={isCompact}
-        activeTab="tickets"
-        onSelectTab={handleTabSelect}
-        ordersDot={cart.hasItems}
-        ordersDotWarning={hasUnavailable}
-      />
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -333,15 +303,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
       >
         <Text style={styles.fabIcon}>+</Text>
       </Pressable>
-
-      {isCompact ? (
-        <BottomTabBar
-          activeTab="tickets"
-          onSelect={handleTabSelect}
-          ordersDot={cart.hasItems}
-          ordersDotWarning={hasUnavailable}
-        />
-      ) : null}
 
       <ReportIssueModal
         visible={isFormModalVisible}

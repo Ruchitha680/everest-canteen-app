@@ -1,25 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
-import {
-  useActiveColorScheme,
-  useTheme,
-} from '../../../../theme/ThemeProvider';
+import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
 import type { ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
 import { useCart } from '../../../cart/context/CartContext';
-import { useHasUnavailableInCart } from '../../../cart/hooks/useHasUnavailableInCart';
 import { useMenuData } from '../../context/MenuDataContext';
-import { AppHeader } from '../AppHeader/AppHeader';
 import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
 import { MenuItemCard } from '../MenuItemCard/MenuItemCard';
 import { EmptyCategoryState } from '../EmptyCategoryState/EmptyCategoryState';
 import { PausedState } from '../PausedState/PausedState';
-import { BottomTabBar } from '../BottomTabBar/BottomTabBar';
 import { ItemFormModal, type ItemDraft } from '../ItemFormModal/ItemFormModal';
 import { SearchInput } from '../SearchInput/SearchInput';
 import { CenteredState } from '../CenteredState/CenteredState';
@@ -36,14 +28,10 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const theme = useTheme();
   const styles = createStyles(theme, { compact: isCompact });
   const cart = useCart();
-  const hasUnavailable = useHasUnavailableInCart();
-  const colorScheme = useActiveColorScheme();
   const {
     items,
     categories,
     status,
-    isSavingStatus,
-    toggleStatus,
     toggleItemAvailability,
     saveItem,
     deleteItem,
@@ -102,13 +90,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   // control so they can resume the service from the same screen.
   const showPaused = !isChef && status === ('paused' satisfies ServiceStatus);
 
-  function handleTabSelect(tab: 'menu' | 'orders' | 'tickets'): void {
-    if (tab === 'menu') {
-      return;
-    }
-    router.push(`/${tab}`);
-  }
-
   function handleSaveDraft(draft: ItemDraft): void {
     saveItem(draft, formItem === 'new' ? undefined : (formItem as string));
     setFormItem(null);
@@ -124,18 +105,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-      <AppHeader
-        role={role}
-        isCompact={isCompact}
-        activeTab="menu"
-        onSelectTab={handleTabSelect}
-        ordersDot={cart.hasItems}
-        ordersDotWarning={hasUnavailable}
-        status={isChef ? status : undefined}
-        isSavingStatus={isChef ? isSavingStatus : false}
-        onToggleStatus={toggleStatus}
-      />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={
@@ -216,18 +185,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         >
           <Text style={styles.fabIcon}>+</Text>
         </Pressable>
-      ) : null}
-      {isCompact ? (
-        <View style={styles.tabBar}>
-          <BottomTabBar
-            activeTab="menu"
-            onSelect={(tab) => {
-              handleTabSelect(tab as 'menu' | 'orders' | 'tickets');
-            }}
-            ordersDot={cart.hasItems}
-            ordersDotWarning={hasUnavailable}
-          />
-        </View>
       ) : null}
       <ItemFormModal
         visible={formItem !== null}

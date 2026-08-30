@@ -1,10 +1,14 @@
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 
 const TICKET_CHANNEL_ID = 'tickets';
 const ORDERS_CHANNEL_ID = 'orders';
 
 function isAndroid(): boolean {
   return Platform.OS === 'android';
+}
+
+function hasNotifeeNativeModule(): boolean {
+  return NativeModules.NotifeeApiModule != null;
 }
 
 type NotifeeModule = typeof import('@notifee/react-native');
@@ -20,15 +24,17 @@ type RemoteMessage = {
 // Lazy singletons: both channel setup and listener wiring need the same
 // native modules; caching the load keeps a single import (and a single native
 // instance) and never executes these bundles on web.
-let notifeePromise: Promise<NotifeeModule> | undefined;
-function loadNotifee(): Promise<NotifeeModule> {
-  notifeePromise ??= import('@notifee/react-native');
+let notifeePromise: Promise<NotifeeModule | undefined> | undefined;
+function loadNotifee(): Promise<NotifeeModule | undefined> {
+  notifeePromise ??= import('@notifee/react-native').catch(() => undefined);
   return notifeePromise;
 }
 
-let fireMessagingPromise: Promise<FireMessagingModule> | undefined;
-function loadFireMessaging(): Promise<FireMessagingModule> {
-  fireMessagingPromise ??= import('@react-native-firebase/messaging');
+let fireMessagingPromise: Promise<FireMessagingModule | undefined> | undefined;
+function loadFireMessaging(): Promise<FireMessagingModule | undefined> {
+  fireMessagingPromise ??= import('@react-native-firebase/messaging').catch(
+    () => undefined,
+  );
   return fireMessagingPromise;
 }
 
@@ -67,29 +73,41 @@ async function displayAndroidNotification(
  *   killed or backgrounded are still rendered as OS notifications.
  */
 export function configureNotificationHandler(): void {
-  if (!isAndroid()) {
+  if (!isAndroid() || !hasNotifeeNativeModule()) {
     return;
   }
   void (async () => {
-    const notifeeModule = await loadNotifee();
-    const notifee = notifeeModule.default;
-    const { AndroidImportance } = notifeeModule;
+    try {
+      const notifeeModule = await loadNotifee();
+      const notifee = notifeeModule?.default;
+      if (!notifeeModule || !notifee) {
+        return;
+      }
+      const { AndroidImportance } = notifeeModule;
 
-    await notifee.createChannel({
-      id: TICKET_CHANNEL_ID,
-      name: 'Tickets',
-      importance: AndroidImportance.HIGH,
-    });
-    await notifee.createChannel({
-      id: ORDERS_CHANNEL_ID,
-      name: 'Orders',
-      importance: AndroidImportance.HIGH,
-    });
+      await notifee.createChannel({
+        id: TICKET_CHANNEL_ID,
+        name: 'Tickets',
+        importance: AndroidImportance.HIGH,
+      });
+      await notifee.createChannel({
+        id: ORDERS_CHANNEL_ID,
+        name: 'Orders',
+        importance: AndroidImportance.HIGH,
+      });
 
-    const { getMessaging } = await loadFireMessaging();
-    getMessaging().setBackgroundMessageHandler(async (remoteMessage) => {
-      await displayAndroidNotification(notifee, remoteMessage);
-    });
+      const messagingModule = await loadFireMessaging();
+      if (!messagingModule) {
+        return;
+      }
+      messagingModule
+        .getMessaging()
+        .setBackgroundMessageHandler(async (remoteMessage) => {
+          await displayAndroidNotification(notifee, remoteMessage);
+        });
+    } catch {
+      return;
+    }
   })();
 }
 
@@ -101,7 +119,9 @@ export function addNotificationListeners(
     return addWebNotificationListeners(onReceived, onTapped);
   }
   if (isAndroid()) {
-    return addAndroidNotificationListeners(onReceived, onTapped);
+    return hasNotifeeNativeModule()
+      ? addAndroidNotificationListeners(onReceived, onTapped)
+      : () => {};
   }
   return () => {};
 }
@@ -113,48 +133,58 @@ function addAndroidNotificationListeners(
   let dispose: (() => void) | null = null;
 
   void (async () => {
-    const notifeeModule = await loadNotifee();
-    const notifee = notifeeModule.default;
-    const { EventType } = notifeeModule;
-
-    const applied = new Set<() => void>();
-
-    // Tap handling: notification pressed while the app is in the foreground
-    // or in the background but still running.
-    applied.add(
-      notifee.onForegroundEvent(({ type, detail }) => {
-        if (type === EventType.PRESS && detail?.notification) {
-          onTapped(detail.notification.data ?? {});
-        }
-      }),
-    );
-
-    // Warm start: a notification tap that launched the app.
-    const initial = await notifee.getInitialNotification();
-    if (initial?.notification?.data) {
-      onTapped(initial.notification.data);
-    }
-
-    // Foreground delivery: FCM messages do not display on their own while the
-    // app holds the screen, so render them with Notifee and surface them.
-    const { getMessaging } = await loadFireMessaging();
-    applied.add(
-      getMessaging().onMessage((remoteMessage) => {
-        onReceived(remoteMessage);
-        void displayAndroidNotification(notifee, remoteMessage);
-      }),
-    );
-
-    dispose = () => {
-      for (const unsub of applied) {
-        try {
-          unsub();
-        } catch {
-          // Listener already removed — non-fatal.
-        }
+    try {
+      const notifeeModule = await loadNotifee();
+      const notifee = notifeeModule?.default;
+      if (!notifeeModule || !notifee) {
+        return;
       }
-      applied.clear();
-    };
+      const { EventType } = notifeeModule;
+
+      const applied = new Set<() => void>();
+
+      // Tap handling: notification pressed while the app is in the foreground
+      // or in the background but still running.
+      applied.add(
+        notifee.onForegroundEvent(({ type, detail }) => {
+          if (type === EventType.PRESS && detail?.notification) {
+            onTapped(detail.notification.data ?? {});
+          }
+        }),
+      );
+
+      // Warm start: a notification tap that launched the app.
+      const initial = await notifee.getInitialNotification();
+      if (initial?.notification?.data) {
+        onTapped(initial.notification.data);
+      }
+
+      // Foreground delivery: FCM messages do not display on their own while the
+      // app holds the screen, so render them with Notifee and surface them.
+      const messagingModule = await loadFireMessaging();
+      if (!messagingModule) {
+        return;
+      }
+      applied.add(
+        messagingModule.getMessaging().onMessage((remoteMessage) => {
+          onReceived(remoteMessage);
+          void displayAndroidNotification(notifee, remoteMessage);
+        }),
+      );
+
+      dispose = () => {
+        for (const unsub of applied) {
+          try {
+            unsub();
+          } catch {
+            // Listener already removed — non-fatal.
+          }
+        }
+        applied.clear();
+      };
+    } catch {
+      return;
+    }
   })();
 
   return () => {

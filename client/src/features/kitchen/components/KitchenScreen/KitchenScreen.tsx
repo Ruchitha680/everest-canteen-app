@@ -1,11 +1,8 @@
 import { ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useRef, useState, useMemo, useEffect } from 'react';
 
 import { isRole } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
-import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
-import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -39,7 +36,6 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
   const theme = useTheme();
   const styles = createStyles(theme, isCompact);
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
-  const router = useRouter();
   const inFlightRef = useRef<Set<string>>(new Set());
 
   useAndroidBackToMenu(session.role);
@@ -202,23 +198,8 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
     );
   }
 
-  function handleTabSelect(tab: 'menu' | 'orders' | 'tickets'): void {
-    if (tab === 'orders') {
-      return;
-    }
-    router.push(`/${tab}`);
-  }
-
   return (
     <View style={styles.screen}>
-      <AppHeader
-        role={role}
-        isCompact={isCompact}
-        activeTab="orders"
-        onSelectTab={handleTabSelect}
-        ordersDot={false}
-      />
-
       <View style={styles.body}>
         <SegmentedToggle
           options={QUEUE_TABS.map((tab) => ({
@@ -301,12 +282,6 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
           </ScrollView>
         )}
       </View>
-
-      {isCompact ? (
-        <View style={styles.bottomBar}>
-          <BottomTabBar activeTab="orders" onSelect={handleTabSelect} />
-        </View>
-      ) : null}
     </View>
   );
 }

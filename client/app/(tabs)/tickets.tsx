@@ -1,12 +1,12 @@
 import { useWindowDimensions } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
-import { AuthGuard } from '../src/features/auth/components/AuthGuard/AuthGuard';
-import { isRole, type Role } from '../src/features/auth/types';
-import { useSession } from '../src/features/auth/context/SessionContext';
-import { ErrorBoundary } from '../src/components/ErrorBoundary/ErrorBoundary';
-import { TicketsScreen } from '../src/features/tickets/components/TicketsScreen/TicketsScreen';
-import { dimensions } from '../src/theme/dimensions';
+import { AuthGuard } from '../../src/features/auth/components/AuthGuard/AuthGuard';
+import { isRole, type Role } from '../../src/features/auth/types';
+import { useSession } from '../../src/features/auth/context/SessionContext';
+import { ErrorBoundary } from '../../src/components/ErrorBoundary/ErrorBoundary';
+import { TicketsScreen } from '../../src/features/tickets/components/TicketsScreen/TicketsScreen';
+import { dimensions } from '../../src/theme/dimensions';
 
 /**
  * Protected tickets route (spec 010): AuthGuard enforces membership; the URL

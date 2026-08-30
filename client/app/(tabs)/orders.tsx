@@ -1,12 +1,12 @@
 import { useWindowDimensions } from 'react-native';
 import { Redirect } from 'expo-router';
 
-import { AuthGuard } from '../src/features/auth/components/AuthGuard/AuthGuard';
-import { isRole } from '../src/features/auth/types';
-import { useSession } from '../src/features/auth/context/SessionContext';
-import { KitchenScreen } from '../src/features/kitchen/components/KitchenScreen/KitchenScreen';
-import { OrdersScreen } from '../src/features/orders/components/OrdersScreen/OrdersScreen';
-import { dimensions } from '../src/theme/dimensions';
+import { AuthGuard } from '../../src/features/auth/components/AuthGuard/AuthGuard';
+import { isRole } from '../../src/features/auth/types';
+import { useSession } from '../../src/features/auth/context/SessionContext';
+import { KitchenScreen } from '../../src/features/kitchen/components/KitchenScreen/KitchenScreen';
+import { OrdersScreen } from '../../src/features/orders/components/OrdersScreen/OrdersScreen';
+import { dimensions } from '../../src/theme/dimensions';
 
 /** Protected orders route (spec 010): membership enforced by AuthGuard. */
 export default function OrdersRoute() {

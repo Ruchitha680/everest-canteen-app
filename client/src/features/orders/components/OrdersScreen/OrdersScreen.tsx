@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Redirect, useIsFocused, useRouter } from 'expo-router';
+import { Redirect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -15,11 +15,8 @@ import { useSession } from '../../../auth/context/SessionContext';
 import { useProfile } from '../../../profile/hooks/useProfile';
 import { useCart } from '../../../cart/context/CartContext';
 import { useCartValidation } from '../../../cart/hooks/useCartValidation';
-import { useHasUnavailableInCart } from '../../../cart/hooks/useHasUnavailableInCart';
 import { useMenuData } from '../../../menu/context/MenuDataContext';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
-import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
-import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import { FoodImage } from '../../../menu/components/FoodImage/FoodImage';
 import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
@@ -64,7 +61,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     scale: responsive.scale,
   });
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
-  const router = useRouter();
 
   useAndroidBackToMenu(session.role);
 
@@ -73,7 +69,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const profileRole = isRole(session.role) ? session.role : 'user';
   const { state: profileState } = useProfile(profileRole);
 
-  const hasUnavailable = useHasUnavailableInCart();
   const { items, status: canteenStatus } = useMenuData();
   const validation = useCartValidation();
 
@@ -344,8 +339,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     return <Redirect href="/sign-in" />;
   }
 
-  const role = session.role;
-
   const ownContact =
     profileState.status === 'ready' && profileState.profile
       ? {
@@ -355,14 +348,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
             : {}),
         }
       : undefined;
-
-  function handleTabSelect(tab: 'menu' | 'orders' | 'tickets'): void {
-    if (tab === 'orders') {
-      return;
-    }
-
-    router.push(`/${tab}`);
-  }
 
   async function handlePlaceOrder(): Promise<void> {
     if (placing || totals.totalItems === 0) {
@@ -493,15 +478,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         </View>
       ) : (
         <>
-          <AppHeader
-            role={role}
-            isCompact={isCompact}
-            activeTab="orders"
-            onSelectTab={handleTabSelect}
-            ordersDot={cart.hasItems}
-            ordersDotWarning={hasUnavailable}
-          />
-
           <View style={styles.body}>
             <SegmentedToggle
               options={STATUS_TABS.map((tab) => ({
@@ -806,19 +782,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
               </ScrollView>
             )}
           </View>
-
-          {isCompact ? (
-            <View style={styles.bottomBar}>
-              <BottomTabBar
-                activeTab="orders"
-                onSelect={(tab) =>
-                  handleTabSelect(tab as 'menu' | 'orders' | 'tickets')
-                }
-                ordersDot={cart.hasItems}
-                ordersDotWarning={hasUnavailable}
-              />
-            </View>
-          ) : null}
 
           {webviewCheckout ? (
             <RazorpayWebViewCheckout

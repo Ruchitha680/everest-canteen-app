@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
 import { useSession } from '../../auth/context/SessionContext';
+import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
 import {
   registerFCMToken,
   rememberPushToken,
@@ -241,6 +242,9 @@ async function registerAndroidToken(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
   isCancelled: () => boolean,
 ): Promise<() => void> {
+  if (!hasNativeFirebaseMessaging()) {
+    return () => {};
+  }
   const { getMessaging } = await import('@react-native-firebase/messaging');
   const messaging = getMessaging();
 

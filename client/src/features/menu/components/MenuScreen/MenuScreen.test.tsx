@@ -181,20 +181,18 @@ describe('MenuScreen', () => {
     await AsyncStorage.clear();
   });
 
-  it('greets the chef and exposes management controls', async () => {
+  it('exposes chef management controls', async () => {
     const tree = await renderMenu('chef');
 
-    expect(texts(tree)).toContain(strings.menu.chefGreetingTitle);
-    expect(exists(tree, 'status-toggle')).toBe(true);
+    expect(exists(tree, 'fab-add-item')).toBe(true);
     expect(distinctCardIds(tree).length).toBeGreaterThan(0);
   });
 
-  it('greets the user with no chef controls anywhere', async () => {
+  it('shows no chef-only controls for a user', async () => {
     const tree = await renderMenu('user');
 
-    expect(texts(tree)).toContain(strings.menu.userGreetingSubtitle);
     expect(exists(tree, 'status-toggle')).toBe(false);
-    expect(exists(tree, 'chef-actions')).toBe(false);
+    expect(exists(tree, 'fab-add-item')).toBe(false);
   });
 
   it('shows the floating add button for chefs only', async () => {
@@ -250,36 +248,6 @@ describe('MenuScreen', () => {
     expect(breakfastIds.some((id) => id.startsWith('menu-item-custom-'))).toBe(
       true,
     );
-  });
-
-  it('moves the service status through a saving state into paused and back', async () => {
-    const tree = await renderMenu('chef');
-
-    expect(exists(tree, 'status-dot-open')).toBe(true);
-    jest.useFakeTimers();
-    try {
-      await act(async () => {
-        findOne(tree, 'status-toggle').props.onPress();
-      });
-      // Mid-save: spinner shows and further taps are blocked.
-      expect(exists(tree, 'status-toggle-saving')).toBe(true);
-
-      await act(async () => {
-        jest.advanceTimersByTime(STATUS_SAVE_LATENCY_MS);
-      });
-      expect(exists(tree, 'status-dot-paused')).toBe(true);
-      expect(exists(tree, 'status-toggle-saving')).toBe(false);
-
-      await act(async () => {
-        findOne(tree, 'status-toggle').props.onPress();
-      });
-      await act(async () => {
-        jest.advanceTimersByTime(STATUS_SAVE_LATENCY_MS);
-      });
-      expect(exists(tree, 'status-dot-open')).toBe(true);
-    } finally {
-      jest.useRealTimers();
-    }
   });
 
   it('replaces the user browsing area with the paused message and restores it', async () => {
@@ -565,14 +533,5 @@ describe('MenuScreen', () => {
     expect(userCopies().every((card) => !stepperOf(card).props.disabled)).toBe(
       true,
     );
-  });
-
-  it('navigates to stub tabs from the bottom bar on mobile', async () => {
-    const tree = await renderMenu('user', true);
-
-    await act(async () => {
-      findOne(tree, 'tab-orders').props.onPress();
-    });
-    expect(mockPush).toHaveBeenCalledWith('/orders');
   });
 });
