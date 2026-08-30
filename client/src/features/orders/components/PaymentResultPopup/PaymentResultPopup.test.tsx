@@ -5,14 +5,34 @@ import { StyleSheet } from 'react-native';
 
 import { getTheme } from '../../../../theme/theme';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { useResponsive, type Responsive } from '../../../../utils/responsive';
 import { PaymentResultPopup } from './PaymentResultPopup';
 
+jest.mock('../../../../utils/responsive', () => ({
+  ...jest.requireActual('../../../../utils/responsive'),
+  useResponsive: jest.fn(),
+}));
+
+const mockUseResponsive = jest.mocked(useResponsive);
+
 const theme = getTheme('light');
+
+const DEFAULT_RESPONSIVE: Responsive = {
+  width: 480,
+  height: 800,
+  scale: (base: number) => base,
+  isCompact: true,
+  isPhone: true,
+  isTablet: false,
+  isDesktop: false,
+};
 
 function renderPopup(
   popup: React.ComponentProps<typeof PaymentResultPopup>['popup'],
   onClose = jest.fn(),
+  responsive: Responsive = DEFAULT_RESPONSIVE,
 ) {
+  mockUseResponsive.mockReturnValue(responsive);
   let tree!: renderer.ReactTestRenderer;
   act(() => {
     tree = renderer.create(
@@ -146,5 +166,48 @@ describe('PaymentResultPopup', () => {
     expect(onClose).not.toHaveBeenCalled();
 
     jest.useRealTimers();
+  });
+
+  it('uses a smaller square width and tighter padding on compact (mobile) screens', () => {
+    const tree = renderPopup(
+      {
+        variant: 'error',
+        title: 'Payment Failed',
+        message: 'Please try again.',
+      },
+      jest.fn(),
+      DEFAULT_RESPONSIVE,
+    );
+
+    const box = tree.root.findByProps({ testID: 'payment-result-popup' });
+    const style = flatten(box);
+    expect(style.width).toBe('58%');
+    expect(style.paddingVertical).toBeLessThan(16);
+    expect(style.paddingHorizontal).toBeLessThan(16);
+  });
+
+  it('keeps the fixed square width and standard padding on wider (web) screens', () => {
+    const tree = renderPopup(
+      {
+        variant: 'error',
+        title: 'Payment Failed',
+        message: 'Please try again.',
+      },
+      jest.fn(),
+      {
+        ...DEFAULT_RESPONSIVE,
+        scale: (base: number) => base,
+        isCompact: false,
+        isPhone: false,
+        isTablet: false,
+        isDesktop: true,
+      },
+    );
+
+    const box = tree.root.findByProps({ testID: 'payment-result-popup' });
+    const style = flatten(box);
+    expect(style.width).toBe(264);
+    expect(style.paddingVertical).toBe(theme.spacing.lg);
+    expect(style.paddingHorizontal).toBe(theme.spacing.lg);
   });
 });
