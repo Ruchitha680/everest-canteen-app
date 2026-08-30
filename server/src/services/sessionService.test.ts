@@ -1,6 +1,7 @@
 import {
   checkSession,
   invalidateExistingSession,
+  invalidateOnPasswordReset,
   logoutSession,
   getSessionStatus,
   SessionNotFoundError,
@@ -8,7 +9,6 @@ import {
 
 jest.mock('../models/sessionModel', () => ({
   getSession: jest.fn(),
-  upsertSession: jest.fn(),
   invalidateSession: jest.fn(),
   deleteSession: jest.fn(),
 }));
@@ -16,8 +16,21 @@ jest.mock('../models/sessionModel', () => ({
 jest.mock('../config/firebase', () => {
   const runTransaction = jest.fn();
   const doc = jest.fn();
-  return { getCanteenFirestore: () => ({ runTransaction, doc }) };
+  return {
+    getCanteenFirestore: () => ({ runTransaction, doc }),
+    ensureFirebaseAdminApp: jest.fn(),
+  };
 });
+
+const mockGetUserByEmail = jest.fn();
+const mockRevokeRefreshTokens = jest.fn();
+
+jest.mock('firebase-admin/auth', () => ({
+  getAuth: () => ({
+    getUserByEmail: mockGetUserByEmail,
+    revokeRefreshTokens: mockRevokeRefreshTokens,
+  }),
+}));
 
 import { getCanteenFirestore } from '../config/firebase';
 
@@ -28,13 +41,11 @@ const mockTxDoc = jest.mocked(getCanteenFirestore().doc as jest.Mock);
 
 import {
   getSession,
-  upsertSession,
   invalidateSession,
   deleteSession,
 } from '../models/sessionModel';
 
 const mockGetSession = jest.mocked(getSession);
-const mockUpsertSession = jest.mocked(upsertSession);
 const mockInvalidateSession = jest.mocked(invalidateSession);
 const mockDeleteSession = jest.mocked(deleteSession);
 
@@ -65,19 +76,19 @@ describe('sessionService', () => {
     jest.clearAllMocks();
   });
 
-  describe('checkSession (takeover)', () => {
-    function setupTx(snapshot: { exists: boolean; data?: () => unknown }) {
-      const set = jest.fn();
-      mockRunTransaction.mockImplementation(async (mutator) =>
-        mutator({
-          get: jest.fn().mockResolvedValue(snapshot),
-          set,
-        }),
-      );
-      mockTxDoc.mockReturnValue({});
-      return { set };
-    }
+  function setupTx(snapshot: { exists: boolean; data?: () => unknown }) {
+    const set = jest.fn();
+    mockRunTransaction.mockImplementation(async (mutator) =>
+      mutator({
+        get: jest.fn().mockResolvedValue(snapshot),
+        set,
+      }),
+    );
+    mockTxDoc.mockReturnValue({});
+    return { set };
+  }
 
+  describe('checkSession (takeover)', () => {
     it('registers as active regardless of a prior active session', async () => {
       const { set } = setupTx({
         exists: true,
@@ -127,8 +138,8 @@ describe('sessionService', () => {
   });
 
   describe('checkSession', () => {
-    it('registers new session when no existing session', async () => {
-      mockGetSession.mockResolvedValue(null);
+    it('registers new session atomically when none exists', async () => {
+      const { set } = setupTx({ exists: false });
 
       const result = await checkSession({
         uid: 'user-uid-1',
@@ -138,13 +149,26 @@ describe('sessionService', () => {
 
       expect(result.status).toBe('registered');
       expect(result.sessionId).toBe('new-session');
-      expect(mockUpsertSession).toHaveBeenCalled();
+      expect(mockTxDoc).toHaveBeenCalledWith('sessions/user-uid-1');
+      expect(set).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          sessionId: 'new-session',
+          invalidatedAt: null,
+          email: 'user@everest.engineering',
+        }),
+      );
+      expect(mockGetSession).not.toHaveBeenCalled();
     });
 
     it('registers new session when existing session is invalidated', async () => {
-      mockGetSession.mockResolvedValue(
-        createSessionDoc({ invalidatedAt: '2026-08-26T09:00:00.000Z' }),
-      );
+      const { set } = setupTx({
+        exists: true,
+        data: () => ({
+          sessionId: 'old-session',
+          invalidatedAt: '2026-08-26T09:00:00.000Z',
+        }),
+      });
 
       const result = await checkSession({
         uid: 'user-uid-1',
@@ -153,11 +177,22 @@ describe('sessionService', () => {
       });
 
       expect(result.status).toBe('registered');
-      expect(mockUpsertSession).toHaveBeenCalled();
+      expect(set).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ sessionId: 'new-session' }),
+      );
     });
 
     it('returns conflict when active session exists', async () => {
-      mockGetSession.mockResolvedValue(createSessionDoc());
+      const { set } = setupTx({
+        exists: true,
+        data: () => ({
+          sessionId: 'session-123',
+          createdAt: '2026-08-26T10:00:00.000Z',
+          lastActiveAt: '2026-08-26T10:05:00.000Z',
+          invalidatedAt: null,
+        }),
+      });
 
       const result = await checkSession({
         uid: 'user-uid-1',
@@ -166,9 +201,11 @@ describe('sessionService', () => {
       });
 
       expect(result.status).toBe('conflict');
-      expect(result.existingSession).toBeDefined();
       expect(result.existingSession?.sessionId).toBe('session-123');
-      expect(mockUpsertSession).not.toHaveBeenCalled();
+      expect(result.existingSession?.lastActiveAt).toBe(
+        '2026-08-26T10:05:00.000Z',
+      );
+      expect(set).not.toHaveBeenCalled();
     });
   });
 
@@ -239,6 +276,70 @@ describe('sessionService', () => {
       await expect(logoutSession('user-uid-1')).rejects.toThrow(
         SessionNotFoundError,
       );
+    });
+  });
+
+  describe('invalidateOnPasswordReset', () => {
+    it('revokes refresh tokens and invalidates the active session', async () => {
+      mockGetUserByEmail.mockResolvedValue({ uid: 'user-uid-1' });
+      mockGetSession.mockResolvedValue(createSessionDoc());
+      mockInvalidateSession.mockResolvedValue({
+        invalidatedAt: '2026-08-26T10:10:00.000Z',
+      });
+
+      const result = await invalidateOnPasswordReset(
+        'User@Everest.Engineering',
+      );
+
+      expect(result).toEqual({ invalidated: true });
+      expect(mockGetUserByEmail).toHaveBeenCalledWith(
+        'user@everest.engineering',
+      );
+      expect(mockRevokeRefreshTokens).toHaveBeenCalledWith('user-uid-1');
+      expect(mockInvalidateSession).toHaveBeenCalledWith('user-uid-1');
+    });
+
+    it('stays silent when no account exists (no enumeration)', async () => {
+      mockGetUserByEmail.mockRejectedValue(new Error('auth/user-not-found'));
+
+      const result = await invalidateOnPasswordReset(
+        'ghost@everest.engineering',
+      );
+
+      expect(result).toEqual({ invalidated: false });
+      expect(mockRevokeRefreshTokens).not.toHaveBeenCalled();
+      expect(mockGetSession).not.toHaveBeenCalled();
+    });
+
+    it('still revokes refresh tokens when the session is already invalidated', async () => {
+      mockGetUserByEmail.mockResolvedValue({ uid: 'user-uid-1' });
+      mockGetSession.mockResolvedValue(
+        createSessionDoc({ invalidatedAt: '2026-08-26T09:00:00.000Z' }),
+      );
+
+      const result = await invalidateOnPasswordReset(
+        'user@everest.engineering',
+      );
+
+      expect(result).toEqual({ invalidated: true });
+      expect(mockRevokeRefreshTokens).toHaveBeenCalledWith('user-uid-1');
+      expect(mockInvalidateSession).not.toHaveBeenCalled();
+    });
+
+    it('still invalidates the session when revocation fails (best-effort)', async () => {
+      mockGetUserByEmail.mockResolvedValue({ uid: 'user-uid-1' });
+      mockRevokeRefreshTokens.mockRejectedValue(new Error('network'));
+      mockGetSession.mockResolvedValue(createSessionDoc());
+      mockInvalidateSession.mockResolvedValue({
+        invalidatedAt: '2026-08-26T10:10:00.000Z',
+      });
+
+      const result = await invalidateOnPasswordReset(
+        'user@everest.engineering',
+      );
+
+      expect(result).toEqual({ invalidated: true });
+      expect(mockInvalidateSession).toHaveBeenCalledWith('user-uid-1');
     });
   });
 
