@@ -62,7 +62,6 @@ export const createStyles = (
     actionRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      flexWrap: 'wrap',
       gap: spacing.sm,
     },
     metaLine: {
@@ -87,10 +86,12 @@ export const createStyles = (
       marginLeft: spacing.xs,
     },
     badge: {
-      alignSelf: 'flex-start',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: s(spacing.lg + 22),
       borderRadius: radius.statusPill,
-      paddingHorizontal: spacing.md + 2,
-      paddingVertical: spacing.xs + 2,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
     },
     badgeOpen: {
       backgroundColor: colors.lightDelete,
@@ -111,6 +112,8 @@ export const createStyles = (
     resolvePill: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: s(spacing.lg + 22),
       gap: spacing.sm,
       borderWidth: 1,
       borderColor: colors.greenBorder,
@@ -127,6 +130,8 @@ export const createStyles = (
     actionPill: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: s(spacing.lg + 22),
       gap: spacing.sm,
       borderWidth: 1,
       borderColor: colors.border,
