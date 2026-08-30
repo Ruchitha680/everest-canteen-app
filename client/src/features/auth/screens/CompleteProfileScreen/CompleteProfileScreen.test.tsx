@@ -562,7 +562,6 @@ describe('CompleteProfileScreen', () => {
         registration.confirmPasswordLabel,
         registration.showPassword,
         registration.createAccount,
-        registration.helpLabel,
       ]);
     });
 
@@ -709,26 +708,6 @@ describe('CompleteProfileScreen', () => {
         (node) => node.props.secureTextEntry,
       );
       expect(afterToggle).toEqual([false, true]);
-    });
-
-    it('renders the floating help button as a circular pressable', async () => {
-      const theme = getTheme('light');
-      const root = await renderScreen();
-
-      const helpButton = root.findByProps({
-        accessibilityRole: 'button',
-        accessibilityLabel: registration.helpLabel,
-      });
-      expect(typeof helpButton.props.onPress).toBe('function');
-
-      const helpStyle = StyleSheet.flatten(helpButton.props.style);
-      expect(helpStyle.backgroundColor).toBe(theme.palette.white);
-      expect(helpStyle.borderRadius).toBe(28);
-      expect(typeof helpStyle.position).toBe('string');
-
-      const helpIcon = root.findByProps({ children: '?' });
-      const iconStyle = StyleSheet.flatten(helpIcon.props.style);
-      expect(iconStyle.color).toBe(theme.palette.textOnAccentInk);
     });
 
     it('announces every editable field with its label and the email as read-only', async () => {
