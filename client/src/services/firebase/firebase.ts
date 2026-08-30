@@ -6,13 +6,22 @@ import {
   type Persistence,
 } from 'firebase/auth';
 import { type Firestore, getFirestore } from 'firebase/firestore';
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as firebaseAuth from 'firebase/auth';
 
 let cachedApp: ReturnType<typeof initializeApp> | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
+
+/**
+ * Native RNFB packages (@react-native-firebase/*) throw at module load when
+ * their TurboModule is absent (e.g. Expo Go). Callers must check this before
+ * dynamically importing them so the failed import is never attempted.
+ */
+export function hasNativeFirebaseMessaging(): boolean {
+  return NativeModules.NativeRNFBTurboApp != null;
+}
 
 function ensureApp() {
   if (cachedApp) {
