@@ -1,6 +1,5 @@
 import {
   ActivityIndicator,
-  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -29,7 +28,8 @@ import { InlineWarning } from '../../../../components/InlineWarning/InlineWarnin
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { OrderCard } from '../OrderCard/OrderCard';
-import type { OrderSummary } from '../../types';
+import type { OrderSummary, PaymentPopup } from '../../types';
+import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 import { listOrders } from '../../services/ordersApi';
 import {
   loadUserOrders,
@@ -76,6 +76,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [placing, setPlacing] = useState(false);
   const [processingOrder, setProcessingOrder] = useState(false);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [paymentPopup, setPaymentPopup] = useState<PaymentPopup | null>(null);
+  const closePaymentPopup = useCallback(() => setPaymentPopup(null), []);
 
   // Android Razorpay WebView checkout state.
   const [webviewCheckout, setWebviewCheckout] = useState<{
@@ -357,7 +359,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       const token = await session.getIdToken();
 
       if (!token) {
-        Alert.alert(strings.payments.signInRequired);
+        setPaymentPopup({
+          variant: 'error',
+          title: strings.payments.signInRequiredTitle,
+          message: strings.payments.signInRequired,
+        });
         return;
       }
 
@@ -372,7 +378,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           token,
         );
       } catch {
-        Alert.alert(strings.payments.checkoutFailed);
+        setPaymentPopup({
+          variant: 'error',
+          title: strings.payments.checkoutFailedTitle,
+          message: strings.payments.checkoutFailed,
+        });
         return;
       }
 
@@ -395,12 +405,20 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       }
 
       if (result.kind === 'cancelled') {
-        Alert.alert(strings.payments.paymentCancelled);
+        setPaymentPopup({
+          variant: 'error',
+          title: strings.payments.paymentCancelledTitle,
+          message: strings.payments.paymentCancelled,
+        });
         return;
       }
 
       if (result.kind === 'failed') {
-        Alert.alert(result.message || strings.payments.paymentFailed);
+        setPaymentPopup({
+          variant: 'error',
+          title: strings.payments.paymentFailedTitle,
+          message: result.message || strings.payments.paymentFailed,
+        });
         return;
       }
 
@@ -426,12 +444,22 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         );
       } catch {
         setProcessingOrder(false);
-        Alert.alert(strings.payments.orderNotConfirmed);
+        setPaymentPopup({
+          variant: 'error',
+          title: strings.payments.orderNotConfirmedTitle,
+          message: strings.payments.orderNotConfirmed,
+        });
         return;
       }
 
       cart.reset();
       setOrdersRefresh((count) => count + 1);
+      setProcessingOrder(false);
+      setPaymentPopup({
+        variant: 'success',
+        title: strings.payments.paymentSuccessTitle,
+        message: strings.payments.paymentSuccess,
+      });
     } finally {
       setPlacing(false);
     }
@@ -750,6 +778,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
               onResult={handleWebViewResult}
             />
           ) : null}
+
+          <PaymentResultPopup
+            popup={paymentPopup}
+            onClose={closePaymentPopup}
+          />
         </>
       )}
     </View>
