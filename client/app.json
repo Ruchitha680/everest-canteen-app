@@ -16,6 +16,7 @@
     },
     "android": {
       "package": "com.everestcanteen.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon-foreground.png",
         "backgroundColor": "#000000"
@@ -59,12 +60,14 @@
         }
       ],
       [
-        "expo-notifications",
+        "@react-native-firebase/app",
         {
-          "icon": "./assets/images/icon.png",
-          "color": "#E3A73B"
+          "android": {
+            "googleServicesFile": "./google-services.json"
+          }
         }
-      ]
+      ],
+      "@react-native-firebase/messaging"
     ],
     "scheme": "everestcanteen"
   }
