@@ -288,8 +288,13 @@ export function ItemFormModal({
           <Pressable
             testID="form-save"
             accessibilityState={{ disabled: !canSave }}
+            disabled={!canSave}
             onPress={submit}
-            style={[styles.button, styles.primaryButton]}
+            style={[
+              styles.button,
+              styles.primaryButton,
+              !canSave ? styles.primaryButtonDisabled : null,
+            ]}
           >
             <Text style={[styles.buttonLabel, styles.primaryLabel]}>
               {item ? strings.menu.saveItem : strings.menu.createItem}

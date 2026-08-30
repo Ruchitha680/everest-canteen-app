@@ -20,6 +20,9 @@ import {
 } from '../../types';
 import {
   validateReportIssue,
+  MAX_TITLE_LENGTH,
+  MAX_LOCATION_LENGTH,
+  MAX_DESCRIPTION_LENGTH,
   type ReportIssueErrors,
 } from '../../services/reportIssueValidation';
 import { createStyles } from './ReportIssueModal.styles';
@@ -113,6 +116,11 @@ export function ReportIssueModal({
     setSubmitting(false);
   }
 
+  const canSubmit =
+    title.trim().length > 0 &&
+    location.trim().length > 0 &&
+    category.length > 0;
+
   function renderField(options: {
     label: string;
     placeholder: string;
@@ -122,6 +130,7 @@ export function ReportIssueModal({
     errorTestID?: string;
     onChangeText?: (text: string) => void;
     multiline?: boolean;
+    maxLength?: number;
   }) {
     return (
       <View style={styles.fieldBlock}>
@@ -138,6 +147,7 @@ export function ReportIssueModal({
           placeholderTextColor={theme.colors.muted}
           onChangeText={options.onChangeText}
           multiline={options.multiline}
+          maxLength={options.maxLength}
         />
         {options.error && options.errorTestID ? (
           <Text style={styles.errorText} testID={options.errorTestID}>
@@ -164,6 +174,7 @@ export function ReportIssueModal({
             value: title,
             error: errors.title,
             errorTestID: 'report-error-title',
+            maxLength: MAX_TITLE_LENGTH,
             onChangeText: (text) => {
               setTitle(text);
               setErrors((current) => ({ ...current, title: undefined }));
@@ -176,6 +187,7 @@ export function ReportIssueModal({
             value: location,
             error: errors.location,
             errorTestID: 'report-error-location',
+            maxLength: MAX_LOCATION_LENGTH,
             onChangeText: (text) => {
               setLocation(text);
               setErrors((current) => ({ ...current, location: undefined }));
@@ -188,6 +200,7 @@ export function ReportIssueModal({
             value: description,
             error: errors.description,
             errorTestID: 'report-error-description',
+            maxLength: MAX_DESCRIPTION_LENGTH,
             onChangeText: (text) => {
               setDescription(text);
               setErrors((current) => ({ ...current, description: undefined }));
@@ -240,15 +253,15 @@ export function ReportIssueModal({
             accessibilityLabel={
               isEditMode ? strings.tickets.saveChanges : strings.tickets.submit
             }
-            accessibilityState={{ disabled: submitting }}
-            disabled={submitting}
+            accessibilityState={{ disabled: submitting || !canSubmit }}
+            disabled={submitting || !canSubmit}
             onPress={() => {
               void submit();
             }}
             style={[
               styles.button,
               styles.primaryButton,
-              submitting ? styles.primaryButtonDisabled : null,
+              submitting || !canSubmit ? styles.primaryButtonDisabled : null,
             ]}
           >
             {submitting ? (
