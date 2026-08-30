@@ -4,6 +4,7 @@ import { validateReportIssue } from './reportIssueValidation';
 const {
   titleRequired,
   titleInvalid,
+  titleTooLong,
   locationRequired,
   locationInvalid,
   descriptionTooShort,
@@ -71,6 +72,30 @@ describe('reportIssueValidation', () => {
       }),
     ).toEqual({
       title: titleInvalid,
+    });
+  });
+
+  it('accepts a title of exactly 30 characters', () => {
+    expect(
+      validateReportIssue({
+        title: 'Fan'.repeat(10),
+        location: 'Block C',
+        description: 'Wobbling',
+        category: 'electrician',
+      }),
+    ).toEqual({});
+  });
+
+  it('rejects a title longer than 30 characters', () => {
+    expect(
+      validateReportIssue({
+        title: 'Fan'.repeat(11),
+        location: 'Block C',
+        description: 'Wobbling',
+        category: 'electrician',
+      }),
+    ).toEqual({
+      title: titleTooLong,
     });
   });
 
