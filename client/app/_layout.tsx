@@ -25,7 +25,10 @@ import { CartWarningProvider } from '../src/features/cart/context/CartWarningCon
 import { CartMenuSync } from '../src/features/cart/context/CartMenuSync';
 import { MenuDataProvider } from '../src/features/menu/context/MenuDataContext';
 import { TicketsDataProvider } from '../src/features/tickets/context/TicketsDataContext';
-import { useFCMToken } from '../src/features/notifications/hooks/useFCMToken';
+import {
+  requestDeviceNotificationPermission,
+  useFCMToken,
+} from '../src/features/notifications/hooks/useFCMToken';
 import {
   configureNotificationHandler,
   addNotificationListeners,
@@ -35,6 +38,12 @@ function RootLayoutInner(): React.ReactElement {
   useFCMToken();
 
   useEffect(() => {
+    // First-open prompt: ask for Android POST_NOTIFICATIONS before the user
+    // signs in. The OS shows the dialog only while the verdict is still
+    // NOT_DETERMINED, so later opens are no-ops. Token registration stays
+    // gated behind authentication in useFCMToken().
+    void requestDeviceNotificationPermission();
+
     void configureNotificationHandler();
 
     const cleanup = addNotificationListeners(
