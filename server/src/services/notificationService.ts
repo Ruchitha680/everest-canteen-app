@@ -19,6 +19,9 @@ import type {
 
 const MAX_RETRIES = 3;
 const RETRY_DELAYS = [1000, 2000, 4000];
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 const RETRYABLE_ERRORS = [
   'messaging/unavailable',
   'messaging/internal-error',
@@ -69,7 +72,7 @@ function buildUserNotificationPayload(
   const itemNames = getItemNames(order);
   return {
     title: 'Order is Confirmed',
-    body: `${itemNames} (${getTotalRupees(order)})`,
+    body: `Your order is confirmed · ${itemNames} (${getTotalRupees(order)})`,
     data: {
       items: JSON.stringify(order.items),
       total: String(order.amountPaise),
@@ -86,7 +89,7 @@ function buildChefNotificationPayload(
   const safePhone = String(order.userPhone ?? '').trim();
   const phonePart = safePhone ? ` | Phone: ${safePhone}` : '';
   return {
-    title: 'Order is placed',
+    title: 'New order placed',
     body: `${safeUsername}${phonePart} ordered: ${itemNames} (${getTotalRupees(order)})`,
     data: {
       items: JSON.stringify(order.items),
@@ -214,9 +217,7 @@ async function sendWithRetry(
     currentMessages = failedMessages;
 
     if (currentMessages.length > 0 && attempt < MAX_RETRIES) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, RETRY_DELAYS[attempt]),
-      );
+      await sleep(RETRY_DELAYS[attempt] ?? 1000);
     }
   }
 
@@ -230,9 +231,6 @@ interface ExpoPushMessage {
   data?: Record<string, string>;
   channelId: string;
 }
-
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Sends messages to Expo's push service for Android (expo-notifications →
@@ -328,11 +326,8 @@ export async function sendOrderPlacedNotification(
     // captured (e.g. the request predates this field).
     const userTarget = deviceToken ? uniqueTokens([deviceToken]) : userTokens;
     console.log(
-      `[Notification] User ${order.uid}: ${rawUserTokens.length} raw tokens, ${userTokens.length} unique, delivering ${userTarget.length} (deviceToken=${deviceToken ? deviceToken.slice(0, 20) + '...' : 'none'})`,
+      `[Notification] User ${order.uid}: ${rawUserTokens.length} raw tokens, ${userTokens.length} unique, delivering ${userTarget.length} (deviceToken=${deviceToken ? 'yes' : 'none'})`,
     );
-    for (const t of userTarget) {
-      console.log(`[Notification]   -> user token: ${t.slice(0, 25)}...`);
-    }
 
     const chefRecords = await getChefNotificationTokens();
     const chefTokens = chefRecords
