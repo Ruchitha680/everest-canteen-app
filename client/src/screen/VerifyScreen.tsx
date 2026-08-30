@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import strings from '../constants/strings.json';
 import { AppTextInput } from '../components/AppTextInput/AppTextInput';
 import { AppButton } from '../components/AppButton/AppButton';
+import { InlineWarning } from '../components/InlineWarning/InlineWarning';
 import { useTheme } from '../theme/ThemeProvider';
 import { useRegistration } from '../hooks/useRegistration';
 import { useVerificationDetection } from '../features/auth/hooks/useVerificationDetection';
@@ -222,18 +223,17 @@ export function VerifyScreen() {
                 ) : null}
                 {blockedAsAlreadyRegistered ? (
                   <View testID="verify-already-registered">
-                    <Text style={styles.hint}>
-                      {strings.auth.registration.emailAlreadyRegistered}
-                    </Text>
-                    <Pressable
-                      accessibilityRole="link"
-                      testID="verify-go-signin"
-                      onPress={() => router.replace('/sign-in')}
-                    >
-                      <Text style={styles.recheckLink}>
-                        {strings.auth.signIn}
-                      </Text>
-                    </Pressable>
+                    <InlineWarning
+                      message={strings.auth.registration.emailAlreadyRegistered}
+                      testID="verify-already-registered-warning"
+                    />
+                    <View style={styles.alreadyRegisteredActions}>
+                      <AppButton
+                        label={strings.auth.signIn}
+                        onPress={() => router.replace('/sign-in')}
+                        testID="verify-go-signin"
+                      />
+                    </View>
                   </View>
                 ) : null}
               </View>

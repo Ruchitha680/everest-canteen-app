@@ -22,13 +22,13 @@ export const createStyles = (
     title: {
       fontFamily: typography.family.display,
       fontSize: typography.size.lg,
-      color: colors.textPrimary,
+      color: colors.textOnSurface,
       textAlign: 'center',
     },
     message: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
-      color: colors.textPrimary,
+      color: colors.textOnSurface,
       opacity: 0.72,
       textAlign: 'center',
       marginTop: spacing.md,
@@ -37,7 +37,7 @@ export const createStyles = (
     subtitle: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
-      color: colors.textPrimary,
+      color: colors.textOnSurface,
       opacity: 0.72,
     },
   });
