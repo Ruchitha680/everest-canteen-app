@@ -113,6 +113,11 @@ export function ReportIssueModal({
     setSubmitting(false);
   }
 
+  const canSubmit =
+    title.trim().length > 0 &&
+    location.trim().length > 0 &&
+    category.length > 0;
+
   function renderField(options: {
     label: string;
     placeholder: string;
@@ -240,15 +245,15 @@ export function ReportIssueModal({
             accessibilityLabel={
               isEditMode ? strings.tickets.saveChanges : strings.tickets.submit
             }
-            accessibilityState={{ disabled: submitting }}
-            disabled={submitting}
+            accessibilityState={{ disabled: submitting || !canSubmit }}
+            disabled={submitting || !canSubmit}
             onPress={() => {
               void submit();
             }}
             style={[
               styles.button,
               styles.primaryButton,
-              submitting ? styles.primaryButtonDisabled : null,
+              submitting || !canSubmit ? styles.primaryButtonDisabled : null,
             ]}
           >
             {submitting ? (
