@@ -1,11 +1,11 @@
 import { useWindowDimensions } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
-import { AuthGuard } from '../src/features/auth/components/AuthGuard/AuthGuard';
-import { isRole, type Role } from '../src/features/auth/types';
-import { useSession } from '../src/features/auth/context/SessionContext';
-import { MenuScreen } from '../src/features/menu/components/MenuScreen/MenuScreen';
-import { dimensions } from '../src/theme/dimensions';
+import { AuthGuard } from '../../src/features/auth/components/AuthGuard/AuthGuard';
+import { isRole, type Role } from '../../src/features/auth/types';
+import { useSession } from '../../src/features/auth/context/SessionContext';
+import { MenuScreen } from '../../src/features/menu/components/MenuScreen/MenuScreen';
+import { dimensions } from '../../src/theme/dimensions';
 
 /**
  * Protected menu route (spec 010): AuthGuard enforces membership; the URL
