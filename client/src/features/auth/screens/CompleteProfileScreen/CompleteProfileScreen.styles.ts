@@ -5,7 +5,7 @@ import { dimensions } from '../../../../theme/dimensions';
 const CONTENT_MAX_WIDTH = 640;
 
 export const createStyles = (
-  { colors, fonts, spacing, typography, radius, palette, shadow }: Theme,
+  { colors, fonts, spacing, typography, radius }: Theme,
   windowWidth: number,
   topInset: number = 0,
   bottomInset: number = 0,
@@ -85,28 +85,6 @@ export const createStyles = (
     },
     actions: {
       marginTop: spacing.sm,
-    },
-    helpButton: {
-      position: 'absolute',
-      right: spacing.xl,
-      bottom: spacing.xl + bottomInset,
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: palette.white,
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: shadow.shadowColor,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.12,
-      shadowRadius: 8,
-      elevation: 4,
-    },
-    helpIcon: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.xl,
-      lineHeight: typography.size.xl,
-      color: palette.textOnAccentInk,
     },
   });
 };
