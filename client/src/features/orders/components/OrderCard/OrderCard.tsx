@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Pressable, View, Text } from 'react-native';
 
 import type { OrderSummary } from '../../types';
@@ -40,7 +40,7 @@ interface OrderCardProps {
   testIDs?: OrderCardTestIds;
 }
 
-export function OrderCard({
+export const OrderCard = memo(function OrderCard({
   order,
   contact,
   showContact = true,
@@ -147,4 +147,4 @@ export function OrderCard({
       ) : null}
     </View>
   );
-}
+});

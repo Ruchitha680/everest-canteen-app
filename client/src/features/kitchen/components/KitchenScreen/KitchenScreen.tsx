@@ -7,7 +7,10 @@ import { SegmentedToggle } from '../../../../components/SegmentedToggle/Segmente
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { ApiError } from '../../../../services/api/apiClient';
-import { OrderCard } from '../../../orders/components/OrderCard/OrderCard';
+import {
+  OrderCard,
+  type OrderCardTestIds,
+} from '../../../orders/components/OrderCard/OrderCard';
 import type { OrderSummary } from '../../../orders/types';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { useKitchenQueue } from '../../hooks/useKitchenQueue';
@@ -132,6 +135,39 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
     };
   }, [queue, session]);
 
+  // Stable per-order testID objects so the memoized OrderCard skips
+  // re-renders when only unrelated state changes.
+  const queueTestIds = useMemo(
+    () =>
+      new Map(
+        queue.map((order) => [
+          order.orderId,
+          {
+            root: `kitchen-order-${order.orderId}`,
+            status: `kitchen-status-${order.orderId}`,
+            amount: `kitchen-amount-${order.orderId}`,
+            markDone: `mark-done-${order.orderId}`,
+          } satisfies OrderCardTestIds,
+        ]),
+      ),
+    [queue],
+  );
+
+  const deliveredTestIds = useMemo(
+    () =>
+      new Map(
+        deliveredList.map((order) => [
+          order.orderId,
+          {
+            root: `kitchen-order-${order.orderId}`,
+            status: `kitchen-status-${order.orderId}`,
+            amount: `kitchen-amount-${order.orderId}`,
+          } satisfies OrderCardTestIds,
+        ]),
+      ),
+    [deliveredList],
+  );
+
   async function handleMarkDone(order: OrderSummary): Promise<void> {
     if (!session.uid || inFlightRef.current.has(order.orderId)) {
       return;
@@ -235,11 +271,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
                   key={order.orderId}
                   order={order}
                   contact={contacts.get(order.uid)}
-                  testIDs={{
-                    root: `kitchen-order-${order.orderId}`,
-                    status: `kitchen-status-${order.orderId}`,
-                    amount: `kitchen-amount-${order.orderId}`,
-                  }}
+                  testIDs={deliveredTestIds.get(order.orderId)}
                 />
               ))
             )}
@@ -270,12 +302,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
                   order={order}
                   contact={contacts.get(order.uid)}
                   onMarkDone={() => void handleMarkDone(order)}
-                  testIDs={{
-                    root: `kitchen-order-${order.orderId}`,
-                    status: `kitchen-status-${order.orderId}`,
-                    amount: `kitchen-amount-${order.orderId}`,
-                    markDone: `mark-done-${order.orderId}`,
-                  }}
+                  testIDs={queueTestIds.get(order.orderId)}
                 />
               ))
             )}

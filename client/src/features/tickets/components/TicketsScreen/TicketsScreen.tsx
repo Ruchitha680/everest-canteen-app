@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -69,6 +69,25 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const resolveInFlightRef = useRef(false);
   const [resolving, setResolving] = useState(false);
 
+  // Tabs keep inactive screens attached (detachInactiveScreens: false) so
+  // switching never re-layouts the ticket list. Dismiss modal overlays when
+  // the screen loses focus so a form, details or confirmation dialog can't
+  // linger over another tab. A blur listener (not useIsFocused) is used so
+  // tab switches don't force a re-render of the whole list: with no overlay
+  // open the dismiss setters are no-ops and React bails out.
+  const navigation = useNavigation();
+
+  useEffect(
+    () =>
+      navigation.addListener('blur', () => {
+        setIsFormModalVisible(false);
+        setEditingTicket(null);
+        setDetailsTicketId(null);
+        setResolvingTicketId(null);
+      }),
+    [navigation],
+  );
+
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) {
@@ -125,13 +144,17 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     if (Platform.OS !== 'web') {
       return undefined;
     }
+
     const onMessage = (event: MessageEvent): void => {
       const { type, ticketId: eventTicketId } = event.data ?? {};
+
       if (type === 'OPEN_TICKET' && typeof eventTicketId === 'string') {
         setDetailsTicketId(eventTicketId);
       }
     };
+
     window.addEventListener('message', onMessage);
+
     return () => {
       window.removeEventListener('message', onMessage);
     };
@@ -161,11 +184,11 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     setIsFormModalVisible(true);
   }
 
-  function openEditForm(ticketId: string): void {
+  const openEditForm = useCallback((ticketId: string) => {
     setActionError(null);
     setEditingTicket(ticketId);
     setIsFormModalVisible(true);
-  }
+  }, []);
 
   async function submitForm(draft: {
     title: string;
@@ -232,6 +255,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
             onChangeText={setQuery}
             placeholder={strings.tickets.searchPlaceholder}
           />
+
           <TicketCategoryTabs
             categories={TICKET_CATEGORIES}
             selectedId={selectedCategoryId}
