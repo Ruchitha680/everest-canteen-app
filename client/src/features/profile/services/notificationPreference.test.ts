@@ -34,10 +34,10 @@ describe('notificationPreference', () => {
       await expect(readNotificationsEnabled(reader)).resolves.toBe(false);
     });
 
-    it('defaults to enabled while the OS has not decided yet', async () => {
+    it('reports disabled while the OS has not decided yet', async () => {
       const reader: DevicePermissionReader = () => Promise.resolve(-1);
 
-      await expect(readNotificationsEnabled(reader)).resolves.toBe(true);
+      await expect(readNotificationsEnabled(reader)).resolves.toBe(false);
     });
 
     it('falls back safely when the native lookup fails', async () => {

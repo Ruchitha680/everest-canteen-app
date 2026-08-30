@@ -3,11 +3,13 @@ import type { Theme } from '../../../../theme/theme';
 
 interface MenuScreenStyleParams {
   compact: boolean;
+  /** Safe-area bottom inset (gesture/navigation bar) so the FAB clears it. */
+  bottomInset?: number;
 }
 
 export const createStyles = (
   { colors, spacing, typography, fonts, dimensions, shadow }: Theme,
-  { compact }: MenuScreenStyleParams,
+  { compact, bottomInset = 0 }: MenuScreenStyleParams,
 ) =>
   StyleSheet.create({
     screen: {
@@ -60,7 +62,7 @@ export const createStyles = (
     fab: {
       position: 'absolute',
       right: spacing.xl,
-      bottom: compact ? 96 : spacing.xxl,
+      bottom: compact ? bottomInset + 45 : spacing.xxl - 12,
       width: 56,
       height: 56,
       borderRadius: 28,

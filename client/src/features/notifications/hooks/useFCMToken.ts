@@ -1,6 +1,6 @@
 import type { FirebaseApp } from 'firebase/app';
 import { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 import { useSession } from '../../auth/context/SessionContext';
 import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
@@ -233,10 +233,39 @@ async function registerWebToken(
 }
 
 /**
- * Handles the Android registration flow with the native FCM SDK: requests the
- * POST_NOTIFICATIONS permission, obtains a Firebase token, registers it under
- * kind 'web' (shared with browsers), and re-registers rotated tokens. Returns
- * a cleanup handler that removes the token-refresh listener.
+ * Requests the notification permission on Android (POST_NOTIFICATIONS on
+ * Android 13+). The OS only shows the dialog while the verdict is
+ * NOT_DETERMINED, so calling this from the root layout at app startup shows
+ * the prompt on the first open and is a no-op on every later launch between
+ * opens. React Native core is used instead of the deprecated iOS-only
+ * `@react-native-firebase/messaging` requestPermission, which on Android just
+ * resolves AUTHORIZED without ever prompting. The permission is independent of
+ * the native Firebase SDK, so no FCM guard gates the request. FCM tokens
+ * themselves can still be obtained without the permission, so a denial must
+ * never block registration or spam the console. Never throws; returns the
+ * outcome so callers can react to (or reason about) a permanent denial.
+ */
+export async function requestDeviceNotificationPermission(): Promise<
+  'granted' | 'denied' | 'never_ask_again' | null
+> {
+  if (Platform.OS !== 'android') {
+    return null;
+  }
+  try {
+    return await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Handles the Android registration flow with the native FCM SDK: obtains a
+ * Firebase token, registers it under kind 'web' (shared with browsers), and
+ * re-registers rotated tokens. Returns a cleanup handler that removes the
+ * token-refresh listener. The POST_NOTIFICATIONS prompt is owned by
+ * requestDeviceNotificationPermission() at app startup, not this hook.
  */
 async function registerAndroidToken(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
@@ -247,12 +276,6 @@ async function registerAndroidToken(
   }
   const { getMessaging } = await import('@react-native-firebase/messaging');
   const messaging = getMessaging();
-
-  // Prompt for POST_NOTIFICATIONS (Android 13+) if the OS asks for it. The
-  // FCM token itself is still obtainable without the permission — display is
-  // simply suppressed until the user grants it — so a denial must never block
-  // registration or spam the console.
-  await messaging.requestPermission().catch(() => undefined);
 
   const acquire = async (): Promise<void> => {
     try {

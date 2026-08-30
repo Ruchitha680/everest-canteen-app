@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -32,7 +33,8 @@ interface TicketsScreenProps {
 
 export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
-  const styles = createStyles(theme, { compact: isCompact });
+  const bottomInset = useSafeAreaInsets().bottom;
+  const styles = createStyles(theme, { compact: isCompact, bottomInset });
 
   useAndroidBackToMenu(role);
 

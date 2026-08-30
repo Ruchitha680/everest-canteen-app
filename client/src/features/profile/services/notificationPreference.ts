@@ -17,8 +17,10 @@ async function readFCMAndroidPermission(): Promise<number | null> {
  * - Android consults the native FCM SDK (`@react-native-firebase/messaging`
  *   hasPermission), which reflects the POST_NOTIFICATIONS verdict.
  * - Web reads the browser Notification API.
- * Everywhere else, or when the lookup fails, it safely defaults to enabled.
- * Failures never throw.
+ * Notifications are never reported as enabled before the user has actually
+ * granted permission: an unanswered prompt (NOT_DETERMINED) reads as disabled,
+ * and an unsupported platform without a browser Notification API reads as
+ * enabled only as a last-resort neutral default. Failures never throw.
  */
 export async function readNotificationsEnabled(
   readPermission: DevicePermissionReader = () =>
@@ -39,10 +41,7 @@ export async function readNotificationsEnabled(
   if (status >= 1) {
     return true;
   }
-  // DENIED.
-  if (status === 0) {
-    return false;
-  }
-  // NOT_DETERMINED — the OS has not asked yet: default to enabled.
-  return true;
+  // DENIED or NOT_DETERMINED — the prompt was refused or never answered, so
+  // notifications must not be treated as enabled.
+  return false;
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -27,7 +28,8 @@ interface MenuScreenProps {
 
 export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const theme = useTheme();
-  const styles = createStyles(theme, { compact: isCompact });
+  const bottomInset = useSafeAreaInsets().bottom;
+  const styles = createStyles(theme, { compact: isCompact, bottomInset });
   const cart = useCart();
 
   const {
