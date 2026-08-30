@@ -138,6 +138,17 @@ describe('ItemFormModal', () => {
     ).toHaveLength(0);
   });
 
+  it('omits the All pseudo-category from the dropdown and falls back off the All tab', async () => {
+    // Opened while the browsing tab is "All": the form must not offer it as
+    // a real bucket to file an item under, and defaults to a real category.
+    const { tree } = await renderModal({ defaultCategoryId: 'all' });
+
+    await pressSelectTrigger(tree, 'form-category');
+    expect(() => findOne(tree, 'form-category-option-all')).toThrow();
+    expect(findOne(tree, 'form-category-option-breakfast')).toBeDefined();
+    expect(findOne(tree, 'form-category-option-lunch')).toBeDefined();
+  });
+
   it('clamps Min Qty to the 1–20 stepper range', async () => {
     const drafts: ItemDraft[] = [];
     const { tree } = await renderModal({

@@ -7,6 +7,7 @@ import { AppSelect } from '../../../../components/AppSelect/AppSelect';
 import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { MenuCategory, MenuItem } from '../../types';
+import { ALL_CATEGORY_ID } from '../../data/menuData';
 import {
   sanitizePriceInput,
   validateDraft,
@@ -106,12 +107,27 @@ export function ItemFormModal({
 }: ItemFormModalProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
+
+  // The "All" pseudo-category is a browsing filter, never a real bucket to
+  // file an item under — keep it out of the add/edit dropdown.
+  const selectableCategories = categories.filter(
+    (category) => category.id !== ALL_CATEGORY_ID,
+  );
+
+  // Resolve a valid selectable category, falling back to the first real one
+  // (e.g. when the current tab is "All").
+  function resolveCategoryId(preferred?: string | null): string {
+    const candidate = preferred ?? defaultCategoryId;
+    const matched = selectableCategories.find((c) => c.id === candidate);
+    return matched?.id ?? selectableCategories[0]?.id ?? '';
+  }
+
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [minQuantity, setMinQuantity] = useState(DEFAULT_MIN_QUANTITY);
   const [categoryId, setCategoryId] = useState(
-    item?.categoryId ?? defaultCategoryId ?? categories[0]?.id ?? '',
+    resolveCategoryId(item?.categoryId),
   );
   const [errors, setErrors] = useState<ItemFormErrors>({});
   const submittingRef = useRef(false);
@@ -127,9 +143,7 @@ export function ItemFormModal({
     setDescription(item?.description ?? '');
     setPrice(item ? String(item.price) : '');
     setMinQuantity(item?.minQuantity ?? DEFAULT_MIN_QUANTITY);
-    setCategoryId(
-      item?.categoryId ?? defaultCategoryId ?? categories[0]?.id ?? '',
-    );
+    setCategoryId(resolveCategoryId(item?.categoryId));
     setErrors({});
     submittingRef.current = false;
   }, [visible, item, defaultCategoryId, categories]);
@@ -270,7 +284,7 @@ export function ItemFormModal({
             boundsRef={sheetRef}
             placeholder={strings.menu.itemCategoryLabel}
             value={categoryId}
-            options={categories.map((category: MenuCategory) => ({
+            options={selectableCategories.map((category: MenuCategory) => ({
               id: category.id,
               label: category.label,
             }))}
