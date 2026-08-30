@@ -20,7 +20,7 @@ export const createStyles = ({
     container: {
       width: '90%',
       maxWidth: 400,
-      backgroundColor: palette.white,
+      backgroundColor: colors.card,
       borderRadius: radius.card,
       padding: spacing.xl,
       alignItems: 'center',
