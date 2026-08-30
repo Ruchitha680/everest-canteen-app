@@ -159,7 +159,7 @@
     "clearSearch": "Clear search",
     "itemNameLabel": "Name",
     "itemDescriptionLabel": "Description",
-    "itemPriceLabel": "Price ($)",
+    "itemPriceLabel": "Price (₹)",
     "itemMinQtyLabel": "Min Qty",
     "itemCategoryLabel": "Category",
     "saveItem": "Save",
