@@ -1,35 +1,44 @@
-import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
-interface NotificationPermissionsModule {
-  getPermissionsAsync: () => Promise<{ granted: boolean }>;
+export type DevicePermissionReader = () => Promise<number | null>;
+
+/** Reads the Android POST_NOTIFICATIONS verdict via the native FCM SDK. */
+async function readFCMAndroidPermission(): Promise<number> {
+  const { getMessaging } = await import('@react-native-firebase/messaging');
+  return getMessaging().hasPermission();
 }
 
 /**
- * Display-only read of the device notification permission state. Inside Expo
- * Go the native lookup is skipped entirely: expo-notifications throws an
- * unrecoverable invariant there (Android remote-push support was removed with
- * SDK 53) the moment the module is evaluated, red-boxing the Profile screen.
- * Everywhere else it falls back through platform APIs and finally to enabled
- * when the state cannot be determined. Failures never throw.
+ * Display-only read of the device notification permission state.
+ * - Android consults the native FCM SDK (`@react-native-firebase/messaging`
+ *   hasPermission), which reflects the POST_NOTIFICATIONS verdict.
+ * - Web reads the browser Notification API.
+ * Everywhere else, or when the lookup fails, it safely defaults to enabled.
+ * Failures never throw.
  */
-export async function readNotificationsEnabled(): Promise<boolean> {
-  if (Constants.appOwnership === 'expo') {
-    return true;
-  }
-  try {
-    const Notifications =
-      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy require keeps Expo Go from evaluating the crashing module at import time
-      require('expo-notifications') as NotificationPermissionsModule;
-    const settings = await Notifications.getPermissionsAsync();
-    return settings.granted;
-  } catch {
-    try {
-      if (typeof globalThis.Notification !== 'undefined') {
-        return globalThis.Notification.permission === 'granted';
-      }
-    } catch {
-      // fall through to default
+export async function readNotificationsEnabled(
+  readPermission: DevicePermissionReader = () =>
+    Platform.OS === 'android'
+      ? readFCMAndroidPermission()
+      : Promise.resolve(null),
+): Promise<boolean> {
+  const status = await readPermission().catch(() => null);
+
+  if (status === null) {
+    if (typeof globalThis.Notification !== 'undefined') {
+      return globalThis.Notification.permission === 'granted';
     }
     return true;
   }
+
+  // AUTHORIZED / PROVISIONAL / EPHEMERAL.
+  if (status >= 1) {
+    return true;
+  }
+  // DENIED.
+  if (status === 0) {
+    return false;
+  }
+  // NOT_DETERMINED — the OS has not asked yet: default to enabled.
+  return true;
 }

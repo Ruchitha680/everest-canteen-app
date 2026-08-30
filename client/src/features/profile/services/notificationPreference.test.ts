@@ -1,69 +1,74 @@
-import Constants from 'expo-constants';
-import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 
-import { readNotificationsEnabled } from './notificationPreference';
+import {
+  readNotificationsEnabled,
+  type DevicePermissionReader,
+} from './notificationPreference';
 
-jest.mock('expo-notifications', () => ({
-  getPermissionsAsync: jest.fn(),
-}));
-
-jest.mock('expo-constants', () => ({
-  appOwnership: null as string | null,
-}));
-
-const mockGetPermissions = Notifications.getPermissionsAsync as jest.Mock;
-
-function setAppOwnership(value: string | null): void {
-  (Constants as { appOwnership: string | null }).appOwnership = value;
-}
+const originalOS = Platform.OS;
 
 describe('notificationPreference', () => {
   beforeEach(() => {
-    mockGetPermissions.mockReset();
-    setAppOwnership(null);
+    Platform.OS = originalOS;
     delete (globalThis as { Notification?: unknown }).Notification;
   });
 
-  it('reflects a granted device permission', async () => {
-    mockGetPermissions.mockResolvedValue({ granted: true });
-
-    await expect(readNotificationsEnabled()).resolves.toBe(true);
+  afterAll(() => {
+    Platform.OS = originalOS;
   });
 
-  it('reflects a denied device permission', async () => {
-    mockGetPermissions.mockResolvedValue({ granted: false });
+  describe('android permission reader', () => {
+    beforeEach(() => {
+      Platform.OS = 'android';
+    });
 
-    await expect(readNotificationsEnabled()).resolves.toBe(false);
+    it('reflects a granted device permission', async () => {
+      const reader: DevicePermissionReader = () => Promise.resolve(1);
+
+      await expect(readNotificationsEnabled(reader)).resolves.toBe(true);
+    });
+
+    it('reflects a denied device permission', async () => {
+      const reader: DevicePermissionReader = () => Promise.resolve(0);
+
+      await expect(readNotificationsEnabled(reader)).resolves.toBe(false);
+    });
+
+    it('defaults to enabled while the OS has not decided yet', async () => {
+      const reader: DevicePermissionReader = () => Promise.resolve(-1);
+
+      await expect(readNotificationsEnabled(reader)).resolves.toBe(true);
+    });
+
+    it('falls back safely when the native lookup fails', async () => {
+      const reader: DevicePermissionReader = () =>
+        Promise.reject(new Error('no native module'));
+
+      await expect(readNotificationsEnabled(reader)).resolves.toBe(true);
+    });
   });
 
-  it('falls back to the web Notification API when native lookup fails', async () => {
-    mockGetPermissions.mockRejectedValue(new Error('no native module'));
-    (globalThis as { Notification?: unknown }).Notification = {
-      permission: 'granted',
-    };
+  describe('non-android fallbacks', () => {
+    it('reads the web Notification API when available', async () => {
+      Platform.OS = 'web';
+      (globalThis as { Notification?: unknown }).Notification = {
+        permission: 'granted',
+      };
 
-    await expect(readNotificationsEnabled()).resolves.toBe(true);
-  });
+      await expect(readNotificationsEnabled()).resolves.toBe(true);
+    });
 
-  it('falls back to disabled when the web permission is denied', async () => {
-    mockGetPermissions.mockRejectedValue(new Error('no native module'));
-    (globalThis as { Notification?: unknown }).Notification = {
-      permission: 'denied',
-    };
+    it('reflects a denied web permission', async () => {
+      Platform.OS = 'web';
+      (globalThis as { Notification?: unknown }).Notification = {
+        permission: 'denied',
+      };
 
-    await expect(readNotificationsEnabled()).resolves.toBe(false);
-  });
+      await expect(readNotificationsEnabled()).resolves.toBe(false);
+    });
 
-  it('defaults to enabled when every lookup is unavailable', async () => {
-    mockGetPermissions.mockRejectedValue(new Error('no native module'));
-
-    await expect(readNotificationsEnabled()).resolves.toBe(true);
-  });
-
-  it('skips the native lookup entirely inside Expo Go', async () => {
-    setAppOwnership('expo');
-
-    await expect(readNotificationsEnabled()).resolves.toBe(true);
-    expect(mockGetPermissions).not.toHaveBeenCalled();
+    it('defaults to enabled when every lookup is unavailable', async () => {
+      await expect(readNotificationsEnabled()).resolves.toBe(true);
+    });
   });
 });
