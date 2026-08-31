@@ -196,53 +196,68 @@ function addWebNotificationListeners(
   onReceived: (notification: unknown) => void,
   _onTapped: (data: Record<string, unknown>) => void,
 ): () => void {
+  // The Firebase web messaging SDK throws `messaging/unsupported-browser`
+  // when Service Workers are unavailable (including native runtimes). Only
+  // attempt the web push stack when the browser truly supports it, and never
+  // let a nested rejection surface as an uncaught error.
+  const supported =
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator;
+
+  if (!supported) {
+    return () => {};
+  }
+
   let unsubscribe: (() => void) | null = null;
 
   import('firebase/messaging')
-    .then(({ getMessaging, onMessage, isSupported }) => {
-      isSupported().then((supported) => {
-        if (!supported) {
+    .then(({ getMessaging, onMessage, isSupported }) =>
+      isSupported().then((ok) => {
+        if (!ok) {
           return;
         }
-        import('firebase/app').then(({ getApp, getApps }) => {
-          const app = getApps().length > 0 ? getApp() : undefined;
-          if (!app) {
-            return;
-          }
-          const messaging = getMessaging(app);
-          unsubscribe = onMessage(messaging, (payload) => {
-            onReceived(payload);
-
-            const title = payload.notification?.title ?? 'New Notification';
-            const body = payload.notification?.body ?? '';
-
-            const permission =
-              typeof Notification !== 'undefined'
-                ? Notification.permission
-                : 'unsupported';
-
-            if (permission === 'granted') {
-              const ticketId = payload.data?.ticketId;
-              const notification = new Notification(title, {
-                body,
-                icon: '/app-icon-192.png',
-                badge: '/app-icon-192.png',
-                tag: `everest-ticket-${ticketId ?? 'push'}`,
-              });
-              notification.onclick = () => {
-                window.focus();
-                if (ticketId) {
-                  window.postMessage(
-                    { type: 'OPEN_TICKET', ticketId },
-                    window.location.origin,
-                  );
-                }
-              };
+        import('firebase/app')
+          .then(({ getApp, getApps }) => {
+            const app = getApps().length > 0 ? getApp() : undefined;
+            if (!app) {
+              return;
             }
-          });
-        });
-      });
-    })
+            const messaging = getMessaging(app);
+            unsubscribe = onMessage(messaging, (payload) => {
+              onReceived(payload);
+
+              const title = payload.notification?.title ?? 'New Notification';
+              const body = payload.notification?.body ?? '';
+
+              const permission =
+                typeof Notification !== 'undefined'
+                  ? Notification.permission
+                  : 'unsupported';
+
+              if (permission === 'granted') {
+                const ticketId = payload.data?.ticketId;
+                const notification = new Notification(title, {
+                  body,
+                  icon: '/app-icon-192.png',
+                  badge: '/app-icon-192.png',
+                  tag: `everest-ticket-${ticketId ?? 'push'}`,
+                });
+                notification.onclick = () => {
+                  window.focus();
+                  if (ticketId) {
+                    window.postMessage(
+                      { type: 'OPEN_TICKET', ticketId },
+                      window.location.origin,
+                    );
+                  }
+                };
+              }
+            });
+          })
+          .catch(() => undefined);
+      }),
+    )
     .catch(() => undefined);
 
   return () => {
