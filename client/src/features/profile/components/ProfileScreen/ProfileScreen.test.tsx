@@ -20,7 +20,13 @@ jest.mock('../../../auth/context/SessionContext', () => ({
   useSession: () => ({
     clearSession: mockClearSession,
     getIdToken: jest.fn().mockResolvedValue('mock-token'),
+    uid: 'u-1',
   }),
+}));
+
+const mockResetCart = jest.fn();
+jest.mock('../../../cart/context/CartContext', () => ({
+  useCart: () => ({ reset: mockResetCart }),
 }));
 
 jest.mock('../../../../components/AppModal/AppModal', () => ({
@@ -481,6 +487,7 @@ describe('delete account double confirmation (spec 010)', () => {
     mockUnregisterPushTokens.mockReset().mockResolvedValue(undefined);
     mockClearCartQuantities.mockReset().mockResolvedValue(undefined);
     mockClearUserOrders.mockReset().mockResolvedValue(undefined);
+    mockResetCart.mockReset();
     const profileService = jest.requireMock(
       '../../services/profileService',
     ) as {
@@ -548,6 +555,7 @@ describe('delete account double confirmation (spec 010)', () => {
     expect(mockSignOutLocally).toHaveBeenCalledTimes(1);
     expect(mockUnregisterPushTokens).toHaveBeenCalledTimes(1);
     expect(mockClearOwnSession).toHaveBeenCalledWith(READY_USER.profile.uid);
+    expect(mockResetCart).toHaveBeenCalledTimes(1);
     expect(mockClearCartQuantities).toHaveBeenCalledWith(
       READY_USER.profile.uid,
     );
@@ -566,6 +574,7 @@ describe('delete account double confirmation (spec 010)', () => {
 
     expect(mockSignOutLocally).toHaveBeenCalledTimes(1);
     expect(mockClearOwnSession).toHaveBeenCalledWith(READY_USER.profile.uid);
+    expect(mockResetCart).toHaveBeenCalledTimes(1);
     expect(mockClearCartQuantities).toHaveBeenCalledWith(
       READY_USER.profile.uid,
     );
