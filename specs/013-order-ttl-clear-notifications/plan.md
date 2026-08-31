@@ -4,7 +4,7 @@
 
 ## Summary
 
-1. **TTL order cleanup**: `Done` orders are automatically deleted by Firestore's native TTL exactly 48 hours after completion (`expireAt` timestamp written in the Done transition). The nightly 10 PM IST sweep (spec 011: `scheduledCleanup` / `cleanupDoneOrders` / `listDoneOrdersForDeletion`) is removed. A one-time bootstrap script enables the TTL policy and backfills legacy `Done` orders.
+1. **TTL order cleanup**: `Done` orders are automatically deleted by Firestore's native TTL exactly 72 hours after completion (`expireAt` timestamp written in the Done transition). The nightly 10 PM IST sweep (spec 011: `scheduledCleanup` / `cleanupDoneOrders` / `listDoneOrdersForDeletion`) is removed. A one-time bootstrap script enables the TTL policy and backfills legacy `Done` orders.
 2. **Clear FCM notifications**: placing an order notifies the User ("Order is Confirmed" / "Your order is confirmed · items (total)") and the Chef ("New order placed" / "name ordered: items (total)") over Firebase Cloud Messaging — web browser tokens and (new) Android FCM device tokens. No Expo push in the order path.
 3. **Console/back finishing (PR #60 follow-up)**: the remaining 14 notification-module console statements are stripped to silent/fatal-only; the web legal back button is guarded with `canGoBack()` so cold-start opens never emit `GO_BACK not handled`.
 
