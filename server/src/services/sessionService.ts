@@ -24,6 +24,16 @@ export class SessionInvalidatedError extends Error {
   }
 }
 
+/**
+ * A session is considered truly "active" (and thus a genuine single-session
+ * conflict) only if this device has reported a heartbeat within this window.
+ * Active devices ping every 60s, so a 5-minute cutoff cleanly separates a
+ * live session from one that was abandoned without an explicit logout (crashed
+ * app, force-closed tab, cleared browser). Without this, a dead-but-not-invalidated
+ * session would still trigger the "Continue Here" popup on the next login.
+ */
+export const SESSION_STALE_MS = 5 * 60 * 1000;
+
 export class SessionConflictError extends Error {
   existingSession: {
     sessionId: string;
@@ -109,7 +119,22 @@ export async function checkSession(params: CheckSessionParams): Promise<{
   const outcome = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.exists ? (snap.data() ?? {}) : {};
-    const priorActive = snap.exists && typeof data.invalidatedAt !== 'string';
+    const isInvalidated = typeof data.invalidatedAt === 'string';
+    const lastActiveAt =
+      typeof data.lastActiveAt === 'string' ? data.lastActiveAt : null;
+    const lastActiveMs =
+      lastActiveAt === null ? Number.NaN : Date.parse(lastActiveAt);
+    // A prior session counts as an active conflict only if it has not been
+    // invalidated AND is still heartbeating. A stale session (no heartbeat for
+    // longer than SESSION_STALE_MS) belonged to a device that was abandoned
+    // without an explicit logout, so it is treated as expired and the new login
+    // proceeds normally (no "Continue Here" popup). An unparseable/invalid
+    // timestamp is also treated as stale so a corrupt record cannot resurrect
+    // a phantom active session.
+    const isStale =
+      !Number.isFinite(lastActiveMs) ||
+      Date.now() - lastActiveMs >= SESSION_STALE_MS;
+    const priorActive = snap.exists && !isInvalidated && !isStale;
 
     if (priorActive) {
       return {
@@ -121,11 +146,15 @@ export async function checkSession(params: CheckSessionParams): Promise<{
       };
     }
 
+    // Whether the prior session was invalidated or merely stale, this device
+    // claims the session document atomically with the current sessionId.
     tx.set(ref, {
       sessionId,
       createdAt: now,
       lastActiveAt: now,
       invalidatedAt: null,
+      replacedSessionId:
+        typeof data.sessionId === 'string' ? data.sessionId : null,
       deviceInfo: deviceInfo ?? null,
       email,
     });

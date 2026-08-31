@@ -188,8 +188,8 @@ describe('sessionService', () => {
         exists: true,
         data: () => ({
           sessionId: 'session-123',
-          createdAt: '2026-08-26T10:00:00.000Z',
-          lastActiveAt: '2026-08-26T10:05:00.000Z',
+          createdAt: new Date(Date.now() - 60_000).toISOString(),
+          lastActiveAt: new Date(Date.now() - 1_000).toISOString(),
           invalidatedAt: null,
         }),
       });
@@ -202,10 +202,55 @@ describe('sessionService', () => {
 
       expect(result.status).toBe('conflict');
       expect(result.existingSession?.sessionId).toBe('session-123');
-      expect(result.existingSession?.lastActiveAt).toBe(
-        '2026-08-26T10:05:00.000Z',
-      );
       expect(set).not.toHaveBeenCalled();
+    });
+
+    it('registers new session (no conflict) when existing session is stale', async () => {
+      const { set } = setupTx({
+        exists: true,
+        data: () => ({
+          sessionId: 'old-session',
+          createdAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+          lastActiveAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+          invalidatedAt: null,
+        }),
+      });
+
+      const result = await checkSession({
+        uid: 'user-uid-1',
+        email: 'user@everest.engineering',
+        sessionId: 'new-session',
+      });
+
+      expect(result.status).toBe('registered');
+      expect(result.sessionId).toBe('new-session');
+      expect(set).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ sessionId: 'new-session' }),
+      );
+    });
+
+    it('registers new session when existing session lacks a lastActiveAt', async () => {
+      const { set } = setupTx({
+        exists: true,
+        data: () => ({
+          sessionId: 'old-session',
+          createdAt: '2026-08-26T10:00:00.000Z',
+          invalidatedAt: null,
+        }),
+      });
+
+      const result = await checkSession({
+        uid: 'user-uid-1',
+        email: 'user@everest.engineering',
+        sessionId: 'new-session',
+      });
+
+      expect(result.status).toBe('registered');
+      expect(set).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ sessionId: 'new-session' }),
+      );
     });
   });
 
