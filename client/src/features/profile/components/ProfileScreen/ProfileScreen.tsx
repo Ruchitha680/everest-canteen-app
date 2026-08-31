@@ -25,6 +25,7 @@ import {
 } from '../../../auth/services/sessionTracker';
 import { unregisterPushTokens } from '../../../notifications/services/fcmTokenService';
 import { clearCartQuantities } from '../../../cart/services/cartStorage';
+import { useCart } from '../../../cart/context/CartContext';
 import { clearUserOrders } from '../../../orders/services/userOrdersStorage';
 import type { ProfileView } from '../../types';
 import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
@@ -259,7 +260,8 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   );
   const router = useRouter();
   const { state, retry } = useProfile(role);
-  const { getIdToken, clearSession } = useSession();
+  const { getIdToken, clearSession, uid: sessionUid } = useSession();
+  const { reset: resetCart } = useCart();
   const [editVisible, setEditVisible] = useState(false);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleteFinalVisible, setDeleteFinalVisible] = useState(false);
@@ -440,9 +442,17 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
             await signOutLocally().catch(() => undefined);
             const deletedUid =
               state.status === 'ready' ? state.profile.uid : null;
-            if (deletedUid) {
-              clearOwnSession(deletedUid);
-              await clearCartQuantities(deletedUid).catch(() => undefined);
+            // The local cart is keyed by the session uid (CartContext uses
+            // `sessionUid` for `cart:{uid}` and Firestore sync), so prefer it
+            // over the profile-record uid, which can be null or stale when the
+            // account is being removed.
+            const targetUid = sessionUid ?? deletedUid;
+            // Clear the in-memory cart too, otherwise the current provider
+            // keeps showing leftover items until it remounts.
+            resetCart();
+            if (targetUid) {
+              clearOwnSession(targetUid);
+              await clearCartQuantities(targetUid).catch(() => undefined);
             }
             await clearUserOrders().catch(() => undefined);
             markSessionInvalidated();
