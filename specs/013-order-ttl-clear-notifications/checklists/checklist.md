@@ -3,7 +3,7 @@
 ## Cleanup (FR-001..005)
 
 - [ ] TTL policy ACTIVE on `orders.expireAt` (script output)
-- [ ] Done transition writes `completedAt` + `expireAt` (+48h)
+- [ ] Done transition writes `completedAt` + `expireAt` (+72h)
 - [ ] Confirmed orders have no `expireAt`
 - [ ] Legacy Done orders backfilled
 - [ ] `scheduledCleanup` removed from functions + deployed list
