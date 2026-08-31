@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { validateEverestEmail } from '../../../utils/validation';
+import { validateChefOrEverestEmail } from '../../../utils/validation';
 import type { EmailFormatErrorKey } from '../../../types';
 import type { ForgotPasswordState } from '../types';
 import {
@@ -37,7 +37,7 @@ export function useForgotPassword(options: UseForgotPasswordOptions = {}): {
       return;
     }
 
-    const validation = validateEverestEmail(email);
+    const validation = validateChefOrEverestEmail(email);
     if (!validation.valid) {
       setFieldErrorKey(validation.errorKey);
       setState({ kind: 'idle' });
