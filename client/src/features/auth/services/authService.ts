@@ -19,10 +19,6 @@ function chefEmail(): string {
   return (process.env.EXPO_PUBLIC_CHEF_EMAIL ?? '').trim().toLowerCase();
 }
 
-function chefPassword(): string {
-  return process.env.EXPO_PUBLIC_CHEF_PASSWORD ?? '';
-}
-
 function userDomain(): string {
   return (process.env.EXPO_PUBLIC_USER_DOMAIN ?? DEFAULT_USER_DOMAIN)
     .trim()
@@ -31,16 +27,6 @@ function userDomain(): string {
 
 export function validateEmail(email: string): boolean {
   return EMAIL_PATTERN.test(email.trim());
-}
-
-export function matchesChefCredentials(
-  email: string,
-  password: string,
-): boolean {
-  return (
-    email.trim().toLowerCase() === chefEmail() &&
-    password.trim() === chefPassword()
-  );
 }
 
 export function isUserEmail(email: string): boolean {
@@ -155,12 +141,8 @@ export async function signIn(
     if (password.trim().length === 0) {
       return { ok: false, error: 'passwordRequired' };
     }
-    if (!matchesChefCredentials(trimmedEmail, password)) {
-      return { ok: false, error: 'invalidCredentials' };
-    }
-    // Spec 010: mark successful chef sessions as persisted so callers can
-    // rely on built-in storage restoring them; failures stay an error per
-    // the strict chef login contract.
+    // Chef credentials are validated by Firebase Auth directly (no client-side
+    // password check), so password resets via Firebase work immediately.
     try {
       await signInWithEmailAndPassword(
         getFirebaseAuth(),
