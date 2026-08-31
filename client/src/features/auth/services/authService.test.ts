@@ -8,7 +8,7 @@ import {
 } from './authService';
 
 const CHEF_EMAIL = 'ramesh@gmail.com';
-const CHEF_PASSWORD = '31@aug26';
+const CHEF_PASSWORD = '31@Aug26';
 const USER_DOMAIN = '@everest.engineering';
 
 const mockFirebaseSignIn = jest.fn();
