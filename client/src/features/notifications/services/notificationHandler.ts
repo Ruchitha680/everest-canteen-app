@@ -62,6 +62,7 @@ async function displayAndroidNotification(
     android: {
       channelId: isTicket ? TICKET_CHANNEL_ID : ORDERS_CHANNEL_ID,
       pressAction: { id: 'default' },
+      sound: 'default',
     },
   });
 }
@@ -89,11 +90,15 @@ export function configureNotificationHandler(): void {
         id: TICKET_CHANNEL_ID,
         name: 'Tickets',
         importance: AndroidImportance.HIGH,
+        // Use the device's default notification tone so it respects the user's
+        // own system sound settings (silent mode, custom tones, etc.).
+        sound: 'default',
       });
       await notifee.createChannel({
         id: ORDERS_CHANNEL_ID,
         name: 'Orders',
         importance: AndroidImportance.HIGH,
+        sound: 'default',
       });
 
       const messagingModule = await loadFireMessaging();

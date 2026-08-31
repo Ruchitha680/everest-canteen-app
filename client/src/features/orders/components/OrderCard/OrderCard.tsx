@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { Pressable, View, Text } from 'react-native';
+import { ActivityIndicator, Pressable, View, Text } from 'react-native';
 
 import type { OrderSummary } from '../../types';
 import { useSession } from '../../../auth/context/SessionContext';
@@ -37,6 +37,8 @@ interface OrderCardProps {
    * it, so the button simply does not exist there.
    */
   onMarkDone?: () => void;
+  /** True while the mark-as-done API call is in flight. */
+  markingDone?: boolean;
   testIDs?: OrderCardTestIds;
 }
 
@@ -45,6 +47,7 @@ export const OrderCard = memo(function OrderCard({
   contact,
   showContact = true,
   onMarkDone,
+  markingDone = false,
   testIDs,
 }: OrderCardProps) {
   const theme = useTheme();
@@ -135,14 +138,31 @@ export const OrderCard = memo(function OrderCard({
       {onMarkDone ? (
         <Pressable
           onPress={onMarkDone}
+          disabled={markingDone}
+          accessibilityRole="button"
+          accessibilityState={{ busy: markingDone }}
+          accessibilityLabel={`${strings.kitchen.markAsDone} ${order.orderId}`}
           style={({ pressed }) => [
             styles.markDoneButton,
-            pressed && styles.markDonePressed,
+            (pressed || markingDone) && styles.markDonePressed,
           ]}
           testID={testIDs?.markDone ?? `mark-done-${order.orderId}`}
-          accessibilityLabel={`${strings.kitchen.markAsDone} ${order.orderId}`}
         >
-          <Text style={styles.markDoneLabel}>{strings.kitchen.markAsDone}</Text>
+          {markingDone ? (
+            <>
+              <ActivityIndicator
+                size="small"
+                color={theme.colors.textOnAccent}
+              />
+              <Text style={styles.markDoneLabel}>
+                {strings.kitchen.marking}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.markDoneLabel}>
+              {strings.kitchen.markAsDone}
+            </Text>
+          )}
         </Pressable>
       ) : null}
     </View>
