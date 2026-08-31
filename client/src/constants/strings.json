@@ -138,7 +138,7 @@
     "statusOpen": "Open",
     "statusPaused": "Paused",
     "statusSaving": "Saving…",
-    "servicePausedMessage": "Sorry, we're unavailable right now. We'll be back soon!",
+    "servicePausedMessage": "Sorry, we're unavailable right now.\nWe'll be back soon!",
     "editItem": "Edit",
     "hideItem": "Hide",
     "showItem": "Show",
