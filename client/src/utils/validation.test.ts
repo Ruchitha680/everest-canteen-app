@@ -1,14 +1,12 @@
-import { validateEverestEmail } from './validation';
+import { validateChefOrEverestEmail, validateEverestEmail } from './validation';
 
 describe('validateEverestEmail', () => {
-  const ORIGINAL_ENV = { ...process.env };
-
   beforeEach(() => {
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
   });
 
-  afterAll(() => {
-    process.env = ORIGINAL_ENV;
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_USER_DOMAIN;
   });
 
   it('accepts an address whose surrounding whitespace trims away', () => {
@@ -72,5 +70,64 @@ describe('validateEverestEmail', () => {
       valid: false,
       errorKey: 'errorWrongDomain',
     });
+  });
+});
+
+describe('validateChefOrEverestEmail', () => {
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
+    process.env.EXPO_PUBLIC_CHEF_EMAIL = 'everestadmin007@gmail.com';
+  });
+
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_USER_DOMAIN;
+    delete process.env.EXPO_PUBLIC_CHEF_EMAIL;
+  });
+
+  it('accepts an everest.engineering email', () => {
+    expect(
+      validateChefOrEverestEmail('alice@everest.engineering'),
+    ).toStrictEqual({ valid: true });
+  });
+
+  it('accepts the configured chef email', () => {
+    expect(
+      validateChefOrEverestEmail('everestadmin007@gmail.com'),
+    ).toStrictEqual({ valid: true });
+  });
+
+  it('matches the chef email case-insensitively and trims whitespace', () => {
+    expect(
+      validateChefOrEverestEmail('  EVERESTADMIN007@Gmail.COM  '),
+    ).toStrictEqual({ valid: true });
+  });
+
+  it('rejects an empty field with the required key', () => {
+    expect(validateChefOrEverestEmail('')).toStrictEqual({
+      valid: false,
+      errorKey: 'errorRequired',
+    });
+  });
+
+  it('rejects a malformed address with the invalidFormat key', () => {
+    expect(validateChefOrEverestEmail('abc@@x')).toStrictEqual({
+      valid: false,
+      errorKey: 'errorInvalidFormat',
+    });
+  });
+
+  it('rejects a foreign domain that is not the chef email', () => {
+    expect(validateChefOrEverestEmail('bob@gmail.com')).toStrictEqual({
+      valid: false,
+      errorKey: 'errorWrongDomain',
+    });
+  });
+
+  it('rejects the chef email when none is configured', () => {
+    delete process.env.EXPO_PUBLIC_CHEF_EMAIL;
+
+    expect(
+      validateChefOrEverestEmail('everestadmin007@gmail.com'),
+    ).toStrictEqual({ valid: false, errorKey: 'errorWrongDomain' });
   });
 });
