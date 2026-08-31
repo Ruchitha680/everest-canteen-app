@@ -35,6 +35,35 @@ export function validateEverestEmail(rawEmail: string): EmailValidationResult {
 }
 
 /**
+ * Accepts @everest.engineering emails OR the configured chef email.
+ * Used by the forgot-password flow so the chef can reset their password.
+ */
+export function validateChefOrEverestEmail(
+  rawEmail: string,
+): EmailValidationResult {
+  const email = rawEmail.trim();
+
+  if (!email) {
+    return { valid: false, errorKey: 'errorRequired' };
+  }
+
+  if (!EMAIL_PATTERN.test(email)) {
+    return { valid: false, errorKey: 'errorInvalidFormat' };
+  }
+
+  const normalizedEmail = email.toLowerCase();
+  const chefAddr = (process.env.EXPO_PUBLIC_CHEF_EMAIL ?? '')
+    .trim()
+    .toLowerCase();
+
+  if (chefAddr && normalizedEmail === chefAddr) {
+    return { valid: true };
+  }
+
+  return validateEverestEmail(email);
+}
+
+/**
  * Shared Indian mobile validation: expects a bare 10-digit number starting
  * with 6–9. Both registration and profile-edit screens reuse this.
  */
