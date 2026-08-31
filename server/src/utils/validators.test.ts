@@ -1,9 +1,38 @@
 import { ProfileValidationError } from '../services/userProfileService';
 import {
   assertValidProfileEdits,
+  isAcceptedEmail,
   validateIndianMobile,
   validatePersonName,
 } from './validators';
+
+describe('isAcceptedEmail', () => {
+  const ORIGINAL_ENV = { ...process.env };
+  const opts = { everestEmailDomain: 'everest.engineering' };
+
+  afterAll(() => {
+    process.env = ORIGINAL_ENV;
+  });
+
+  it('accepts an everest.engineering email case-insensitively', () => {
+    expect(isAcceptedEmail('USER@EVEREST.Engineering', opts)).toBe(true);
+  });
+
+  it('accepts the configured chef email even on a foreign domain', () => {
+    process.env.CHEF_EMAIL = 'everestadmin007@gmail.com';
+    expect(isAcceptedEmail('EverestAdmin007@Gmail.com', opts)).toBe(true);
+  });
+
+  it('rejects a foreign domain that is not the chef email', () => {
+    process.env.CHEF_EMAIL = 'everestadmin007@gmail.com';
+    expect(isAcceptedEmail('bob@gmail.com', opts)).toBe(false);
+  });
+
+  it('does not special-case a chef email when none is configured', () => {
+    delete process.env.CHEF_EMAIL;
+    expect(isAcceptedEmail('everestadmin007@gmail.com', opts)).toBe(false);
+  });
+});
 
 describe('validatePersonName', () => {
   it.each([
