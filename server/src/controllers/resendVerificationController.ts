@@ -2,8 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { loadEnv } from '../config/env';
 import { rotatePasswordForResend } from '../services/resendVerificationService';
 import { failure, ok } from '../utils/responses';
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { EMAIL_PATTERN, isAcceptedEmail } from '../utils/validators';
 
 export async function resendVerificationHandler(
   req: Request,
@@ -19,8 +18,11 @@ export async function resendVerificationHandler(
       return;
     }
 
-    const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase();
-    if (domain !== loadEnv().everestEmailDomain) {
+    if (
+      !isAcceptedEmail(email, {
+        everestEmailDomain: loadEnv().everestEmailDomain,
+      })
+    ) {
       failure(
         res,
         400,
