@@ -98,6 +98,14 @@ async function readWebFCMToken(
   vapidKey: string,
   serviceWorkerRegistration: ServiceWorkerRegistration,
 ): Promise<string | null> {
+  if (
+    Platform.OS !== 'web' ||
+    typeof window === 'undefined' ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator)
+  ) {
+    return null;
+  }
   const { getMessaging, getToken } = await import('firebase/messaging');
   const token = await getToken(getMessaging(app), {
     vapidKey,
@@ -119,6 +127,9 @@ async function readWebFCMToken(
  * returned so the session can still be registered.
  */
 export async function getWebFCMToken(): Promise<string | null> {
+  if (Platform.OS !== 'web') {
+    return null;
+  }
   try {
     const { getApp, getApps } = await import('firebase/app');
 
@@ -174,6 +185,15 @@ async function registerWebToken(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
   isCancelled: () => boolean,
 ): Promise<() => void> {
+  if (
+    Platform.OS !== 'web' ||
+    typeof window === 'undefined' ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator)
+  ) {
+    return () => {};
+  }
+
   const granted = await requestWebPermission();
   if (!granted) {
     return () => {};
@@ -182,12 +202,10 @@ async function registerWebToken(
   const { getApp, getApps } = await import('firebase/app');
   const app = getApps().length > 0 ? getApp() : undefined;
   if (!app) {
-    console.error('[FCM] No Firebase app found');
     return () => {};
   }
   const vapidKey = process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY;
   if (!vapidKey) {
-    console.error('[FCM] EXPO_PUBLIC_FIREBASE_VAPID_KEY is missing');
     return () => {};
   }
 

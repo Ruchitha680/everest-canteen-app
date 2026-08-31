@@ -71,12 +71,20 @@ export async function unregisterPushTokens(
   for (const [kind, token] of activeSessionTokens) {
     if (kind === 'web') {
       try {
-        const { getMessaging, deleteToken } =
-          await import('firebase/messaging');
-        const { getApp, getApps } = await import('firebase/app');
-        const app = getApps().length > 0 ? getApp() : undefined;
-        if (app) {
-          await deleteToken(getMessaging(app));
+        // The web messaging SDK throws `messaging/unsupported-browser`
+        // without Service Worker support, so only use it in a real browser.
+        const canUseWebMessaging =
+          typeof window !== 'undefined' &&
+          typeof navigator !== 'undefined' &&
+          'serviceWorker' in navigator;
+        if (canUseWebMessaging) {
+          const { getMessaging, deleteToken } =
+            await import('firebase/messaging');
+          const { getApp, getApps } = await import('firebase/app');
+          const app = getApps().length > 0 ? getApp() : undefined;
+          if (app) {
+            await deleteToken(getMessaging(app));
+          }
         }
       } catch {
         // Best-effort: the stored copy is still removed below, so a failed

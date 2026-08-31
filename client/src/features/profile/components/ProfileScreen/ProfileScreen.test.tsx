@@ -50,8 +50,33 @@ jest.mock('../../../../services/api/apiClient', () => ({
 }));
 
 const mockAuthSignOut = jest.fn(() => Promise.resolve());
+const mockSignOutLocally = jest.fn(() => Promise.resolve());
 jest.mock('../../../auth/services/authService', () => ({
   signOut: () => mockAuthSignOut(),
+  signOutLocally: () => mockSignOutLocally(),
+}));
+
+const mockClearOwnSession = jest.fn();
+const mockMarkSessionInvalidated = jest.fn();
+jest.mock('../../../auth/services/sessionTracker', () => ({
+  clearOwnSession: (...args: unknown[]) => mockClearOwnSession(...args),
+  markSessionInvalidated: (...args: unknown[]) =>
+    mockMarkSessionInvalidated(...args),
+}));
+
+const mockUnregisterPushTokens = jest.fn(() => Promise.resolve());
+jest.mock('../../../notifications/services/fcmTokenService', () => ({
+  unregisterPushTokens: () => mockUnregisterPushTokens(),
+}));
+
+const mockClearCartQuantities: jest.Mock<Promise<void>, [string]> = jest.fn();
+jest.mock('../../../cart/services/cartStorage', () => ({
+  clearCartQuantities: (uid: string) => mockClearCartQuantities(uid),
+}));
+
+const mockClearUserOrders = jest.fn(() => Promise.resolve());
+jest.mock('../../../orders/services/userOrdersStorage', () => ({
+  clearUserOrders: () => mockClearUserOrders(),
 }));
 
 jest.mock('../../hooks/useProfile', () => ({
@@ -450,6 +475,12 @@ describe('delete account double confirmation (spec 010)', () => {
     });
     mockClearSession.mockReset();
     mockReplace.mockReset();
+    mockSignOutLocally.mockReset().mockResolvedValue(undefined);
+    mockClearOwnSession.mockReset();
+    mockMarkSessionInvalidated.mockReset();
+    mockUnregisterPushTokens.mockReset().mockResolvedValue(undefined);
+    mockClearCartQuantities.mockReset().mockResolvedValue(undefined);
+    mockClearUserOrders.mockReset().mockResolvedValue(undefined);
     const profileService = jest.requireMock(
       '../../services/profileService',
     ) as {
@@ -514,6 +545,14 @@ describe('delete account double confirmation (spec 010)', () => {
     await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(mockSignOutLocally).toHaveBeenCalledTimes(1);
+    expect(mockUnregisterPushTokens).toHaveBeenCalledTimes(1);
+    expect(mockClearOwnSession).toHaveBeenCalledWith(READY_USER.profile.uid);
+    expect(mockClearCartQuantities).toHaveBeenCalledWith(
+      READY_USER.profile.uid,
+    );
+    expect(mockClearUserOrders).toHaveBeenCalledTimes(1);
+    expect(mockMarkSessionInvalidated).toHaveBeenCalledTimes(1);
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/sign-in');
   });
@@ -525,6 +564,13 @@ describe('delete account double confirmation (spec 010)', () => {
     await pressDialogAction(tree, 'confirm-dialog-confirm');
     await pressDialogAction(tree, 'confirm-dialog-confirm');
 
+    expect(mockSignOutLocally).toHaveBeenCalledTimes(1);
+    expect(mockClearOwnSession).toHaveBeenCalledWith(READY_USER.profile.uid);
+    expect(mockClearCartQuantities).toHaveBeenCalledWith(
+      READY_USER.profile.uid,
+    );
+    expect(mockClearUserOrders).toHaveBeenCalledTimes(1);
+    expect(mockMarkSessionInvalidated).toHaveBeenCalledTimes(1);
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/sign-in');
     expectNoDialogRemains(tree);

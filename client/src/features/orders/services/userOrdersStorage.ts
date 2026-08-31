@@ -59,6 +59,13 @@ export async function saveUserOrders(orders: OrderSummary[]): Promise<void> {
   } catch {}
 }
 
+/** Removes this device's cached order list (e.g. after account deletion). */
+export async function clearUserOrders(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(USER_ORDERS_STORAGE_KEY);
+  } catch {}
+}
+
 export async function fetchAndCacheRemoteUserOrders(
   authToken: string,
 ): Promise<OrderSummary[] | null> {

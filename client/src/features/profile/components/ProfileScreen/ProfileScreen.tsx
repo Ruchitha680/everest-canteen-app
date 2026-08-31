@@ -18,6 +18,14 @@ import { ApiError } from '../../../../services/api/apiClient';
 import { useProfile } from '../../hooks/useProfile';
 import { useSignOut } from '../../hooks/useSignOut';
 import { deleteAccount } from '../../services/profileService';
+import { signOutLocally } from '../../../auth/services/authService';
+import {
+  clearOwnSession,
+  markSessionInvalidated,
+} from '../../../auth/services/sessionTracker';
+import { unregisterPushTokens } from '../../../notifications/services/fcmTokenService';
+import { clearCartQuantities } from '../../../cart/services/cartStorage';
+import { clearUserOrders } from '../../../orders/services/userOrdersStorage';
 import type { ProfileView } from '../../types';
 import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
 import { EditProfileModal } from '../EditProfileModal/EditProfileModal';
@@ -424,6 +432,20 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
               return;
             }
             await deleteAccount(token);
+            // The server has already removed the Firestore session doc and the
+            // Firebase Auth user, so only clear this device's persisted state:
+            // the Firebase Auth session, registered push tokens, and the
+            // session tracker's own-session record (alerting sibling tabs).
+            await unregisterPushTokens(getIdToken).catch(() => undefined);
+            await signOutLocally().catch(() => undefined);
+            const deletedUid =
+              state.status === 'ready' ? state.profile.uid : null;
+            if (deletedUid) {
+              clearOwnSession(deletedUid);
+              await clearCartQuantities(deletedUid).catch(() => undefined);
+            }
+            await clearUserOrders().catch(() => undefined);
+            markSessionInvalidated();
             resetDeleteFlow();
             clearSession();
             router.replace('/sign-in');
