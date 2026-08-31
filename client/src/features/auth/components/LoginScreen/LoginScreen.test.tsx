@@ -215,13 +215,29 @@ describe('LoginScreen', () => {
     expect(style.height).toBe(64);
   });
 
-  it('navigates to the menu with the user role after a successful sign-in', async () => {
+  it('waits for the session to be authenticated before navigating to the menu', async () => {
     mockSignIn.mockResolvedValue({
       ok: true,
       role: 'user',
       sessionPersisted: true,
     });
-    const tree = await renderLoginScreen();
+    mockSession.isAuthenticated = false;
+    mockSession.role = null;
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider colorScheme="light">
+            <LoginScreen />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
 
     await submitWith(tree.root, 'chaitanya@everest.engineering');
 
@@ -229,6 +245,40 @@ describe('LoginScreen', () => {
       'chaitanya@everest.engineering',
       'whatever-non-empty',
     );
+    // Still not authenticated: must NOT navigate to the menu (would bounce).
+    await act(async () => {
+      tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider colorScheme="light">
+            <LoginScreen />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    // Session role resolves → navigate with the user role.
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'user';
+    await act(async () => {
+      tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider colorScheme="light">
+            <LoginScreen />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/menu',
@@ -236,12 +286,14 @@ describe('LoginScreen', () => {
     });
   });
 
-  it('navigates to the menu with the chef role for any other valid email', async () => {
+  it('navigates to the menu with the chef role once the session authenticates', async () => {
     mockSignIn.mockResolvedValue({
       ok: true,
       role: 'chef',
       sessionPersisted: true,
     });
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'chef';
     const tree = await renderLoginScreen();
 
     await submitWith(tree.root, 'chef@gmail.com');
@@ -602,6 +654,24 @@ describe('LoginScreen validation UX', () => {
       submit.props.onPress();
     });
 
+    // Session resolves → navigate only once authenticated.
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'user';
+    await act(async () => {
+      tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider colorScheme={'light'}>
+            <LoginScreen />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/menu',
@@ -739,6 +809,24 @@ describe('LoginScreen submission trust', () => {
         sessionPersisted: true,
         sessionId: 'test-session-id',
       });
+    });
+
+    // Session resolves → navigate only once authenticated.
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'user';
+    await act(async () => {
+      tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider colorScheme={'light'}>
+            <LoginScreen />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
     });
 
     expect(mockReplace).toHaveBeenCalledTimes(1);

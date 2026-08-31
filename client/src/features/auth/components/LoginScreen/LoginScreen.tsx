@@ -200,13 +200,20 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
             return;
           }
 
-          // Spec 010: Firebase-backed sessions get their role reactively via
-          // SessionContext; the callback exists for the simulated-chef
-          // fallback where no platform event will fire.
-          if (!result.sessionPersisted) {
-            onSignIn?.(result.role);
-          }
-          router.replace({ pathname: '/menu', params: { role: result.role } });
+          // Publish the role into the session immediately on every successful
+          // sign-in. This was historically skipped for persisted sessions so
+          // the SessionContext reactor could resolve the role — but that
+          // reactor only re-fires when Firebase emits an auth-state change.
+          // Right after registering an account the user is already signed in,
+          // so no event arrives and isAuthenticated would stay false, leaving
+          // the first tap on "Sign In" unable to navigate. Publishing the known
+          // role here makes role resolution (and thus navigation) deterministic.
+          onSignIn?.(result.role);
+          // Navigate to the menu only once the session reports authenticated
+          // (role resolved) so AuthGuard never bounces back to sign-in while
+          // the async role fetch is still settling. The pendingNavigate effect
+          // below performs the replace, reusing the conflict/takeover pattern.
+          setPendingNavigate(true);
           return;
         }
         if (result.error === 'accountNotFound') {
