@@ -8,6 +8,8 @@ import {
   getSessionStatus,
   SessionNotFoundError,
 } from '../services/sessionService';
+import { ensureChefProfile } from '../services/userProfileService';
+import { isChefIdentity } from '../middleware/requireChef';
 import { updateHeartbeat } from '../models/sessionModel';
 import { failure, ok } from '../utils/responses';
 
@@ -34,6 +36,13 @@ export async function checkSessionHandler(
   }
 
   try {
+    // Chef sessions need a server-side profile (role:'chef') so a restored
+    // session can re-derive the role on refresh/reopen and never bounce back
+    // to Sign-In. Ensure it idempotently on every chef sign-in.
+    if (isChefIdentity(req)) {
+      await ensureChefProfile(uid, email);
+    }
+
     const result = await checkSession({
       uid,
       email,
