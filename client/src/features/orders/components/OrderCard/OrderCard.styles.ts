@@ -131,8 +131,10 @@ export const createStyles = ({
       borderRadius: radius.field,
       minHeight: 52,
       paddingHorizontal: spacing.lg,
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
+      gap: spacing.sm,
     },
     markDonePressed: {
       opacity: 0.85,
