@@ -8,8 +8,16 @@ import {
   sessionStatusHandler,
 } from './sessionController';
 import * as sessionService from '../services/sessionService';
+import { ensureChefProfile } from '../services/userProfileService';
+import { isChefIdentity } from '../middleware/requireChef';
 
 jest.mock('../services/sessionService');
+jest.mock('../services/userProfileService', () => ({
+  ensureChefProfile: jest.fn(),
+}));
+jest.mock('../middleware/requireChef', () => ({
+  isChefIdentity: jest.fn(),
+}));
 
 const mockCheckSession = jest.mocked(sessionService.checkSession);
 const mockInvalidateExistingSession = jest.mocked(
@@ -17,6 +25,8 @@ const mockInvalidateExistingSession = jest.mocked(
 );
 const mockLogoutSession = jest.mocked(sessionService.logoutSession);
 const mockGetSessionStatus = jest.mocked(sessionService.getSessionStatus);
+const mockEnsureChefProfile = jest.mocked(ensureChefProfile);
+const mockIsChefIdentity = jest.mocked(isChefIdentity);
 
 function createReq(
   overrides: Partial<AuthenticatedRequest> = {},
@@ -45,6 +55,11 @@ describe('sessionController', () => {
   });
 
   describe('checkSessionHandler', () => {
+    beforeEach(() => {
+      mockEnsureChefProfile.mockReset();
+      mockIsChefIdentity.mockReset();
+    });
+
     it('returns 401 when uid is missing', async () => {
       const req = createReq();
       const res = createRes();
@@ -52,6 +67,7 @@ describe('sessionController', () => {
       await checkSessionHandler(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(401);
+      expect(mockEnsureChefProfile).not.toHaveBeenCalled();
     });
 
     it('returns 400 when sessionId is missing', async () => {
@@ -101,6 +117,7 @@ describe('sessionController', () => {
       });
       const res = createRes();
 
+      mockIsChefIdentity.mockReturnValue(false);
       mockCheckSession.mockResolvedValue({
         status: 'registered',
         sessionId: 'new-session',
@@ -112,6 +129,56 @@ describe('sessionController', () => {
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'registered' }),
       );
+    });
+
+    it('provisions the chef profile for chef identities before registering', async () => {
+      const req = createReq({
+        body: { sessionId: 'chef-session' },
+        uid: 'chef-uid',
+        email: 'ramesh@gmail.com',
+      });
+      const res = createRes();
+
+      mockIsChefIdentity.mockReturnValue(true);
+      mockCheckSession.mockResolvedValue({
+        status: 'registered',
+        sessionId: 'chef-session',
+        createdAt: '2026-08-26T10:00:00.000Z',
+      });
+
+      await checkSessionHandler(req, res, next);
+
+      expect(mockEnsureChefProfile).toHaveBeenCalledWith(
+        'chef-uid',
+        'ramesh@gmail.com',
+      );
+      expect(mockCheckSession).toHaveBeenCalledWith(
+        expect.objectContaining({ uid: 'chef-uid' }),
+      );
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'registered' }),
+      );
+    });
+
+    it('does not provision a profile for non-chef identities', async () => {
+      const req = createReq({
+        body: { sessionId: 'user-session' },
+        uid: 'user-1',
+        email: 'user@test.com',
+      });
+      const res = createRes();
+
+      mockIsChefIdentity.mockReturnValue(false);
+      mockCheckSession.mockResolvedValue({
+        status: 'registered',
+        sessionId: 'user-session',
+        createdAt: '2026-08-26T10:00:00.000Z',
+      });
+
+      await checkSessionHandler(req, res, next);
+
+      expect(mockEnsureChefProfile).not.toHaveBeenCalled();
+      expect(mockCheckSession).toHaveBeenCalled();
     });
   });
 

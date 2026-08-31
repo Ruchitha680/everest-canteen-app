@@ -1,6 +1,7 @@
 import { auth } from 'firebase-admin';
 import {
   DuplicateProfileEmailError,
+  ensureChefProfile,
   getProfileByEmail,
   InvalidSessionTokenError,
   saveUserProfile,
@@ -305,6 +306,56 @@ describe('getProfileByEmail', () => {
     const profile = await getProfileByEmail('ghost@everest.engineering');
 
     expect(profile).toBeNull();
+  });
+});
+
+describe('ensureChefProfile', () => {
+  function chefHarness(existingProfile?: ProfileSnapshot) {
+    const docChain = {
+      get:
+        existingProfile !== undefined
+          ? jest.fn().mockResolvedValue(existingProfile)
+          : jest.fn().mockResolvedValue({ exists: false, get: jest.fn() }),
+      set: jest.fn().mockResolvedValue(undefined),
+    };
+    const doc = jest.fn().mockReturnValue(docChain);
+    mockGetCanteenFirestore.mockReturnValue({
+      doc,
+    } as never);
+    return { docChain, doc };
+  }
+
+  it('creates the chef profile document with the chef role', async () => {
+    const { docChain, doc } = chefHarness();
+
+    await ensureChefProfile('chef-uid', 'Ramesh@Gmail.com');
+
+    expect(doc).toHaveBeenCalledWith('users/chef-uid');
+    const written = docChain.get;
+    expect(written).toHaveBeenCalled();
+    expect(docChain.set).toHaveBeenCalledTimes(1);
+    const data = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
+    expect(data.uid).toBe('chef-uid');
+    expect(data.email).toBe('ramesh@gmail.com');
+    expect(data.role).toBe('chef');
+    expect(data.status).toBe('active');
+    expect(data.profileComplete).toBe(true);
+    expect(data.createdAt).toBeDefined();
+    expect(data.updatedAt).toBeDefined();
+    expect(docChain.set.mock.calls[0]![1]).toEqual({ merge: true });
+  });
+
+  it('preserves the original createdAt and merges into an existing document', async () => {
+    const { docChain } = chefHarness({
+      exists: true,
+      get: () => 'ORIGINAL_TIMESTAMP',
+    });
+
+    await ensureChefProfile('chef-uid', 'ramesh@gmail.com');
+
+    const data = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
+    expect(data.createdAt).toBe('ORIGINAL_TIMESTAMP');
+    expect(docChain.set.mock.calls[0]![1]).toEqual({ merge: true });
   });
 });
 

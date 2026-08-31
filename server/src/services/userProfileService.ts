@@ -156,6 +156,39 @@ export async function updateProfileFields(
   };
 }
 
+/**
+ * Ensures the chef's Firestore profile document exists with the cheffing role.
+ * Runs idempotently on every chef session registration: a missing document is
+ * created, an existing one is left intact via `{ merge: true }` (only missing
+ * fields are backfilled). Without this document `fetchUserRole` cannot resolve
+ * the chef role on a restored session, which would otherwise bounce an already
+ * signed-in chef back to Sign-In after a refresh/reopen.
+ */
+export async function ensureChefProfile(
+  uid: string,
+  email: string,
+): Promise<void> {
+  ensureFirebaseAdminApp();
+  const normalized = email.trim().toLowerCase();
+  const now = new Date();
+  const docRef = getCanteenFirestore().doc(`users/${uid}`);
+  const existing = await docRef.get();
+  await docRef.set(
+    {
+      uid,
+      email: normalized,
+      role: 'chef',
+      status: 'active',
+      profileComplete: true,
+      updatedAt: now,
+      ...(existing.exists
+        ? { createdAt: existing.get('createdAt') }
+        : { createdAt: now }),
+    },
+    { merge: true },
+  );
+}
+
 export class InvalidSessionTokenError extends Error {
   constructor(message = 'Invalid or expired session token') {
     super(message);
