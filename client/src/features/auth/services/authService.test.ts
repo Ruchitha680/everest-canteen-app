@@ -1,13 +1,12 @@
 import {
   isUserEmail,
-  matchesChefCredentials,
   signIn,
   signOut,
   SIGN_IN_LATENCY_MS,
   validateEmail,
 } from './authService';
 
-const CHEF_EMAIL = 'ramesh@gmail.com';
+const CHEF_EMAIL = 'everestadmin007@gmail.com';
 const CHEF_PASSWORD = '31@Aug26';
 const USER_DOMAIN = '@everest.engineering';
 
@@ -75,30 +74,6 @@ afterEach(() => {
   delete process.env.EXPO_PUBLIC_CHEF_EMAIL;
   delete process.env.EXPO_PUBLIC_CHEF_PASSWORD;
   delete process.env.EXPO_PUBLIC_USER_DOMAIN;
-});
-
-describe('matchesChefCredentials', () => {
-  it('accepts the exact configured chef credentials', () => {
-    expect(matchesChefCredentials(CHEF_EMAIL, CHEF_PASSWORD)).toBe(true);
-  });
-
-  it('matches the chef email case-insensitively and ignores surrounding spaces', () => {
-    expect(
-      matchesChefCredentials('  RAMESH@Gmail.com ', ` ${CHEF_PASSWORD} `),
-    ).toBe(true);
-  });
-
-  it('rejects a wrong or differently-cased password', () => {
-    expect(matchesChefCredentials(CHEF_EMAIL, 'wrong-pass')).toBe(false);
-    expect(matchesChefCredentials(CHEF_EMAIL, '31@AUG26')).toBe(false);
-  });
-
-  it('rejects everything when no chef credentials are configured', () => {
-    delete process.env.EXPO_PUBLIC_CHEF_EMAIL;
-    delete process.env.EXPO_PUBLIC_CHEF_PASSWORD;
-
-    expect(matchesChefCredentials(CHEF_EMAIL, CHEF_PASSWORD)).toBe(false);
-  });
 });
 
 describe('isUserEmail', () => {
@@ -295,8 +270,12 @@ describe('signIn', () => {
     expect(mockFirebaseSignIn).not.toHaveBeenCalled();
   });
 
-  it('rejects the chef email when the password does not match exactly', async () => {
-    const pending = signIn(CHEF_EMAIL, '28@ug31');
+  it('rejects a wrong chef password via Firebase Auth', async () => {
+    mockFirebaseSignIn.mockRejectedValueOnce(
+      authError('auth/invalid-credential'),
+    );
+
+    const pending = signIn(CHEF_EMAIL, 'nope');
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
@@ -304,7 +283,11 @@ describe('signIn', () => {
       ok: false,
       error: 'invalidCredentials',
     });
-    expect(mockFirebaseSignIn).not.toHaveBeenCalled();
+    expect(mockFirebaseSignIn).toHaveBeenCalledWith(
+      {},
+      CHEF_EMAIL.toLowerCase(),
+      'nope',
+    );
   });
 
   it('answers non-chef, non-org emails with organizationOnly', async () => {
