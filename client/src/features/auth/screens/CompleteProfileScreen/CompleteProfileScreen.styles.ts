@@ -86,5 +86,41 @@ export const createStyles = (
     actions: {
       marginTop: spacing.sm,
     },
+    successBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.md,
+      backgroundColor: colors.lightGreen,
+      borderColor: colors.greenBorder,
+      borderWidth: 1,
+      borderRadius: radius.button,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.lg,
+      marginTop: spacing.md,
+    },
+    successIcon: {
+      width: 24,
+      height: 24,
+      minWidth: 24,
+      borderRadius: 12,
+      backgroundColor: colors.success,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    successIconText: {
+      fontFamily: fonts.icons,
+      fontSize: typography.size.sm,
+      lineHeight: typography.size.sm,
+      color: '#FFFFFF',
+    },
+    successText: {
+      flexShrink: 1,
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.sm,
+      lineHeight: 20,
+      color: colors.green,
+      textAlign: 'center',
+    },
   });
 };
