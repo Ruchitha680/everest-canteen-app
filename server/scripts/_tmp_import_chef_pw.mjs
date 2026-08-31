@@ -15,7 +15,9 @@ if (getApps().length === 0) {
     });
   } else {
     initializeApp(
-      process.env.FIREBASE_PROJECT_ID ? { projectId: process.env.FIREBASE_PROJECT_ID } : {},
+      process.env.FIREBASE_PROJECT_ID
+        ? { projectId: process.env.FIREBASE_PROJECT_ID }
+        : {},
     );
   }
 }
@@ -30,7 +32,9 @@ try {
 } catch (error) {
   console.log(
     'deleteUser:',
-    error && typeof error === 'object' && 'code' in error ? error.code : String(error),
+    error && typeof error === 'object' && 'code' in error
+      ? error.code
+      : String(error),
   );
 }
 

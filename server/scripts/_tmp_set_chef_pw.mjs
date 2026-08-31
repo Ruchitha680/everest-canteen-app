@@ -14,7 +14,9 @@ if (getApps().length === 0) {
     });
   } else {
     initializeApp(
-      process.env.FIREBASE_PROJECT_ID ? { projectId: process.env.FIREBASE_PROJECT_ID } : {},
+      process.env.FIREBASE_PROJECT_ID
+        ? { projectId: process.env.FIREBASE_PROJECT_ID }
+        : {},
     );
   }
 }
@@ -27,7 +29,10 @@ try {
   const existing = await getAuth().getUserByEmail(email);
   console.log('existing user:', existing.uid, existing.email);
 } catch (error) {
-  console.log('getUserByEmail failed:', error && typeof error === 'object' && 'code' in error ? error.code : error);
+  console.log(
+    'getUserByEmail failed:',
+    error && typeof error === 'object' && 'code' in error ? error.code : error,
+  );
 }
 
 const result = await getAuth().importUsers(
