@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Prove that (a) orders are auto-removed via TTL 72 hours after being marked Done, and (b) placing an order notifies the User ("Your order is confirmed.") and the Chef ("New order placed") over FCM on web and Android.
+Prove that (a) orders are auto-removed via TTL 48 hours after being marked Done, and (b) placing an order notifies the User ("Your order is confirmed.") and the Chef ("New order placed") over FCM on web and Android.
 
 ## One-time infrastructure (after first deploy)
 
@@ -14,7 +14,7 @@ npm run ttl:enable
 This script:
 1. Mints a bearer token from the configured service-account credential.
 2. Activates Firestore TTL on `orders.expireAt` (idempotent).
-3. Backfills legacy `Done` orders missing `expireAt` with `now + 72h`.
+3. Backfills legacy `Done` orders missing `expireAt` with `now + 48h`.
 4. Prints the resulting field policy state.
 
 Expected output snippet:
@@ -38,16 +38,16 @@ npm install                       # RNFirebase + notifee deps
 
 ## Validation Scenarios
 
-### S1 — Done order gains expireAt (+72h)
+### S1 — Done order gains expireAt (+48h)
 
 1. Mark an order Done as chef.
-2. Check Firestore: document now has `completedAt` (ISO) and `expireAt` (Timestamp ≈ completedAt + 72h).
+2. Check Firestore: document now has `completedAt` (ISO) and `expireAt` (Timestamp ≈ completedAt + 48h).
 3. `Confirmed` orders have neither field.
 
 ### S2 — TTL deletes after expiry
 
 1. Run `npm run ttl:enable` (activates policy).
-2. Force a test `Done` order's `expireAt` into the past, or wait past the 72h window.
+2. Force a test `Done` order's `expireAt` into the past, or wait past the 48h window.
 3. Within the TTL propagation window the document is deleted from Firestore and disappears from the user/chef views automatically.
 
 ### S3 — User + Chef receive clear order notifications (web)

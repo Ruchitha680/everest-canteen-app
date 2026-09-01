@@ -1,6 +1,6 @@
 # Data Model & State Transitions: 013-order-ttl-clear-notifications
 
-Feature: Order TTL cleanup (72h after Done) + clear FCM order notifications.
+Feature: Order TTL cleanup (48h after Done) + clear FCM order notifications.
 Spec: [spec.md](./spec.md)
 
 ---
@@ -17,7 +17,7 @@ Spec: [spec.md](./spec.md)
 | `status` | `'Confirmed' \| 'Done'` | Unchanged |
 | `createdAt` | string (ISO) | Unchanged |
 | `completedAt?` | string (ISO) | **NEW** — written when the order transitions to `Done` |
-| `expireAt?` | Firestore `Timestamp` | **NEW** — `completedAt + 72h`; drives Firestore TTL deletion |
+| `expireAt?` | Firestore `Timestamp` | **NEW** — `completedAt + 48h`; drives Firestore TTL deletion |
 | `items` | `OrderLineItem[]` | Unchanged |
 | `amountPaise` | number | Unchanged |
 | `currency` | `'INR'` | Unchanged |
@@ -25,15 +25,15 @@ Spec: [spec.md](./spec.md)
 ### Additive rules
 
 - `Confirmed` orders: `completedAt` / `expireAt` **absent** — TTL must never touch ongoing orders.
-- `Done` orders: both fields **present**; `expireAt` is exactly 72h after `completedAt`.
-- Legacy `Done` orders (created before this feature): receive `expireAt = now + 72h` via one-time backfill so they are not stranded.
+- `Done` orders: both fields **present**; `expireAt` is exactly 48h after `completedAt`.
+- Legacy `Done` orders (created before this feature): receive `expireAt = now + 48h` via one-time backfill so they are not stranded.
 
 ### Commit path
 
 Single transactional update in `transitionOrderToDone`:
 
 ```
-tx.update(ref, { status: 'Done', completedAt: <now ISO>, expireAt: <Timestamp.now() + 72h> })
+tx.update(ref, { status: 'Done', completedAt: <now ISO>, expireAt: <Timestamp.now() + 48h> })
 ```
 
 ## Firestore TTL policy
@@ -43,7 +43,7 @@ tx.update(ref, { status: 'Done', completedAt: <now ISO>, expireAt: <Timestamp.no
 | Collection group | `orders` |
 | Field | `expireAt` |
 | Policy state | `ACTIVE` |
-| Retention after field value | 72h after the value stored (field includes the +72h offset) |
+| Retention after field value | 48h after the value stored (field includes the +48h offset) |
 
 Enabled via `scripts/enable-order-ttl.mjs` (REST `PATCH` on the field resource using a bearer token minted from the firebase-admin service-account credential). TTL deletion is server-managed by Firestore; client `onSnapshot` subscriptions reflect removal automatically, and deletion does not traverse Firestore security rules.
 

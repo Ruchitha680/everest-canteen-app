@@ -12,7 +12,7 @@
 
 **Acceptance Criteria**
 
-1. Orders should be automatically removed after 72 hours using TTL.
+1. Orders should be automatically removed after 48 hours using TTL.
 2. When a user successfully places an order, both User and Chef should receive a notification.
 3. User notification should clearly say "Your order is confirmed."
 4. Chef should receive a clear notification that a new order has been placed.
@@ -20,20 +20,20 @@
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Orders Auto-Removed 72 Hours After Completion (Priority: P1)
+### User Story 1 - Orders Auto-Removed 48 Hours After Completion (Priority: P1)
 
-Once an order is marked `Done` (delivery), Firestore's native TTL deletes that order document 72 hours later. Confirmed (ongoing) orders are never touched. The existing nightly 10 PM IST sweep (spec 011) is removed — TTL is the single cleanup mechanism.
+Once an order is marked `Done` (delivery), Firestore's native TTL deletes that order document 48 hours later. Confirmed (ongoing) orders are never touched. The existing nightly 10 PM IST sweep (spec 011) is removed — TTL is the single cleanup mechanism.
 
 **Why this priority**: Core acceptance criterion #1 and replaces the old age-agnostic sweep.
 
-**Independent Test**: Create an order, mark it Done, set/observe `expireAt = completedAt + 72h`, fast-forward TTL (or inspect the TTL policy state via the enable script), verify the document is gone after expiry and that `Confirmed` orders keep `expireAt` absent.
+**Independent Test**: Create an order, mark it Done, set/observe `expireAt = completedAt + 48h`, fast-forward TTL (or inspect the TTL policy state via the enable script), verify the document is gone after expiry and that `Confirmed` orders keep `expireAt` absent.
 
 **Acceptance Scenarios**:
 
-1. **Given** a `Done` order, **When** it is completed, **Then** the order document gains `completedAt` (ISO string) and `expireAt` (Firestore Timestamp) equal to `completedAt + 72 hours`.
+1. **Given** a `Done` order, **When** it is completed, **Then** the order document gains `completedAt` (ISO string) and `expireAt` (Firestore Timestamp) equal to `completedAt + 48 hours`.
 2. **Given** a `Confirmed` order, **When** it is placed, **Then** it has no `expireAt` (TTL never deletes ongoing orders).
 3. **Given** the order TTL policy, **When** Firestore applies the TTL, **Then** any order whose `expireAt` has elapsed is deleted automatically.
-4. **Given** existing `Done` orders that predate the feature, **When** the backfill runs, **Then** all of them receive `expireAt = now + 72h` (so legacy orders are not stranded).
+4. **Given** existing `Done` orders that predate the feature, **When** the backfill runs, **Then** all of them receive `expireAt = now + 48h` (so legacy orders are not stranded).
 5. **Given** the feature, **When** the old nightly sweep would have run, **Then** no `scheduledCleanup` function deletes orders anymore.
 
 ### User Story 2 - User Receives "Your order is confirmed." (Priority: P1)
@@ -89,7 +89,7 @@ Normal operations — login, placing an order, navigating back from a legal page
 ### Functional Requirements
 
 - FR-001: Firestore TTL policy is active on `orders.expireAt` (enabled once via the bootstrap script; verified by the script output).
-- FR-002: `transitionOrderToDone` writes `status: 'Done'`, `completedAt` (ISO), and `expireAt` (Timestamp, `completedAt + 72h`).
+- FR-002: `transitionOrderToDone` writes `status: 'Done'`, `completedAt` (ISO), and `expireAt` (Timestamp, `completedAt + 48h`).
 - FR-003: `Confirmed` orders never carry `expireAt`.
 - FR-004: Legacy `Done` orders get `expireAt` via a one-time backfill.
 - FR-005: The old nightly sweep (`scheduledCleanup`, `cleanupDoneOrders`, `listDoneOrdersForDeletion` and its tests) is removed.

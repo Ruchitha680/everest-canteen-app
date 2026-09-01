@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
 
 import { useSession } from '../../auth/context/SessionContext';
 import { signOut as revokeSession } from '../../auth/services/authService';
@@ -7,19 +8,16 @@ import { unregisterPushTokens } from '../../notifications/services/fcmTokenServi
 /**
  * Signs the member out (spec 010, US5): clears local session state eagerly so
  * guarded screens exit immediately, then revokes the persisted Firebase
- * session. Duplicate taps while a sign-out is in flight are ignored; a failed
- * revoke is still handled (best-effort). Push destinations registered during
- * the session are unregistered first so a logged-out Chef stops receiving
- * notifications on that device (Bug 3).
- *
- * Navigation to /sign-in is handled reactively by AuthGuard when
- * clearSession() flips isAuthenticated to false — no explicit router call
- * is needed and avoiding it prevents the double-render blink.
+ * session and routes to sign-in once settled. Duplicate taps while a sign-out
+ * is in flight are ignored; a failed revoke still routes (best-effort). Push
+ * destinations registered during the session are unregistered first so a
+ * logged-out Chef stops receiving notifications on that device (Bug 3).
  */
 export function useSignOut(): {
   signOut: () => Promise<void>;
   isPending: boolean;
 } {
+  const router = useRouter();
   const { clearSession, getIdToken } = useSession();
   const [isPending, setIsPending] = useState(false);
   const inFlightRef = useRef(false);
@@ -35,7 +33,8 @@ export function useSignOut(): {
     await revokeSession().catch(() => undefined);
     inFlightRef.current = false;
     setIsPending(false);
-  }, [clearSession, getIdToken]);
+    router.replace('/sign-in');
+  }, [clearSession, getIdToken, router]);
 
   return { signOut, isPending };
 }

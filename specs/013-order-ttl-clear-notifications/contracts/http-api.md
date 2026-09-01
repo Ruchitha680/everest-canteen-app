@@ -15,7 +15,7 @@ Response unchanged (`{ order }`). Side effects now:
 ### PATCH/… mark order Done (existing route, unchanged shape)
 
 Transition to `Done` also writes `completedAt` (ISO string) and `expireAt`
-(Firestore Timestamp = completedAt + 72h) on the order document. Subsequent
+(Firestore Timestamp = completedAt + 48h) on the order document. Subsequent
 attempts remain idempotent (`already-done` / `conflict`).
 
 ### POST /api/v1/users/fcm-token (unchanged)
@@ -30,7 +30,7 @@ browser tokens). No `'expo'` tokens are produced anymore; legacy records ignored
 | Order created | existing document + none of the new fields |
 | Order → Done | `status:'Done'`, `completedAt`, `expireAt` (transactional) |
 | TTL enable (once) | field policy `orders.expireAt` → ACTIVE |
-| Backfill (once) | legacy `Done` orders get `expireAt = now + 72h` |
+| Backfill (once) | legacy `Done` orders get `expireAt = now + 48h` |
 
 ## Push delivery
 
