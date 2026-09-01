@@ -116,7 +116,7 @@ describe('VerifyScreen', () => {
     });
   });
 
-  it('renders the email input and Send Link button', async () => {
+  it('renders the email input and Send Verification Link button', async () => {
     const root = await renderScreen();
 
     expect(
@@ -124,7 +124,7 @@ describe('VerifyScreen', () => {
         children: 'Email address',
       }),
     ).toBeTruthy();
-    expect(root.findByProps({ children: 'Send Link' }));
+    expect(root.findByProps({ children: 'Send Verification Link' }));
   });
 
   it('forwards typed emails to the hook and submits on press', async () => {
