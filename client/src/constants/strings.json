@@ -73,7 +73,6 @@
       "showPassword": "Show password",
       "hidePassword": "Hide password",
       "createAccount": "Create Account",
-      "successMessage": "Registration successful! Redirecting to the sign In page…",
       "fullNameRequired": "Full Name is required",
       "emailRequired": "Email address is required",
       "emailInvalid": "Enter a valid email address",

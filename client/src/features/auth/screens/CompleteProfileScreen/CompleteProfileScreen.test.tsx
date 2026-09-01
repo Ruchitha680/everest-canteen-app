@@ -188,17 +188,6 @@ describe('CompleteProfileScreen', () => {
     expect(submitIndex).toBeGreaterThan(confirmIndex);
   });
 
-  it('disables Create Account until every required field is non-empty', async () => {
-    const root = await renderScreen();
-    expect(findSubmitButton(root).props.disabled).toBe(true);
-  });
-
-  it('enables Create Account once all required fields are filled', async () => {
-    const root = await renderScreen();
-    await fillValidForm(root);
-    expect(findSubmitButton(root).props.disabled).toBe(false);
-  });
-
   it('renders nothing editable in the email slot without a verified email', async () => {
     const root = await renderScreen({ source: createSource(null) });
 
@@ -222,19 +211,9 @@ describe('CompleteProfileScreen', () => {
       phoneNumber: '9841000000',
       password: 'MySecure#Pass1',
     } satisfies ProfileCompletionPayload);
-
-    const banner = root.findByProps({ testID: 'registration-success' });
-    expect(banner).toBeTruthy();
-    expect(
-      root
-        .findAllByType(Text)
-        .map((node) => node.props.children)
-        .filter((value) => value === registration.successMessage),
-    ).toHaveLength(1);
   });
 
   it('shows the loading state and navigates to Menu after success', async () => {
-    jest.useFakeTimers();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -255,37 +234,19 @@ describe('CompleteProfileScreen', () => {
       await submission;
     });
 
-    expect(root.findByProps({ testID: 'registration-success' })).toBeTruthy();
-
-    await act(async () => {
-      jest.advanceTimersByTime(2500);
-    });
-
     expect(mockReplace).toHaveBeenCalledWith('/menu');
-
-    jest.useRealTimers();
   });
 
-  it('keeps Create Account enabled and shows inline field errors, never completing, when values are invalid', async () => {
+  it('shows inline messages under the offending fields and never completes when invalid', async () => {
     const complete = createCompleteMock();
     const root = await renderScreen({ complete });
-    const inputs = root
-      .findAllByType(TextInput)
-      .filter((node) => node.props.editable !== false);
-    await act(async () => {
-      inputs[0]?.props.onChangeText('Aayush');
-      inputs[1]?.props.onChangeText('123');
-      inputs[2]?.props.onChangeText('MySecure#Pass1');
-      inputs[3]?.props.onChangeText('MySecure#Pass1');
-    });
-
-    expect(findSubmitButton(root).props.disabled).toBe(false);
     await act(async () => {
       findSubmitButton(root).props.onPress();
     });
 
     const texts = root.findAllByType(Text).map((node) => node.props.children);
-    expect(texts).toContain(registration.phoneInvalid);
+    expect(texts).toContain(registration.fullNameRequired);
+    expect(texts).toContain(registration.phoneRequired);
     expect(texts).not.toContain(registration.genericError);
     expect(complete).not.toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalled();
@@ -370,7 +331,6 @@ describe('CompleteProfileScreen', () => {
     });
 
     it('clears the session handoff after successful completion and routes to Menu', async () => {
-      jest.useFakeTimers();
       setVerifiedEmail('aayush@example.com');
       const complete = createCompleteMock();
       const root = await renderSessionScreen({ complete });
@@ -381,17 +341,10 @@ describe('CompleteProfileScreen', () => {
       });
 
       expect(complete).toHaveBeenCalledTimes(1);
-
-      await act(async () => {
-        jest.advanceTimersByTime(2500);
-      });
-
       expect(mockReplace).toHaveBeenCalledWith('/menu');
       await expect(
         sessionVerifiedEmailSource.getVerifiedEmail(),
       ).resolves.toBeNull();
-
-      jest.useRealTimers();
     });
 
     it('blocks completion and returns to Verify when the handoff is missing', async () => {
