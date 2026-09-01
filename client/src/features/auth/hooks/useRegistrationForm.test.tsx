@@ -318,4 +318,95 @@ describe('useRegistrationForm', () => {
     });
     expect(form.errors.fullName).toBeUndefined();
   });
+
+  it('validates the confirmation field on blur: empty, then mismatch, then matching', async () => {
+    await renderForm();
+
+    await act(async () => {
+      form.setPassword('MySecure#Pass1');
+    });
+    await act(async () => {
+      form.blurConfirmPassword();
+    });
+    expect(form.errors.confirmPassword).toBe(
+      registration.confirmPasswordRequired,
+    );
+
+    await act(async () => {
+      form.setConfirmPassword('Different#Pass1');
+    });
+    await act(async () => {
+      form.blurConfirmPassword();
+    });
+    expect(form.errors.confirmPassword).toBe(registration.passwordsDoNotMatch);
+
+    await act(async () => {
+      form.setPassword('MySecure#Pass1');
+      form.setConfirmPassword('MySecure#Pass1');
+    });
+    await act(async () => {
+      form.blurConfirmPassword();
+    });
+    expect(form.errors.confirmPassword).toBeUndefined();
+  });
+
+  it('clears only the field being edited after a failed submit', async () => {
+    const complete = jest.fn();
+    await renderForm({ complete });
+
+    await act(async () => {
+      await form.submit();
+    });
+    expect(form.errors.phoneNumber).toBe(registration.phoneRequired);
+
+    await act(async () => {
+      form.setPhoneNumber('9841000000');
+    });
+    expect(form.errors.phoneNumber).toBeUndefined();
+    expect(form.errors.fullName).toBe(registration.fullNameRequired);
+    expect(form.errors.password).toBe(registration.passwordRequired);
+    expect(form.errors.confirmPassword).toBe(
+      registration.confirmPasswordRequired,
+    );
+  });
+
+  it('editing the password field never touches the confirmation field error', async () => {
+    const complete = jest.fn();
+    await renderForm({ complete });
+
+    await act(async () => {
+      await form.submit();
+    });
+    expect(form.errors.password).toBe(registration.passwordRequired);
+    expect(form.errors.confirmPassword).toBe(
+      registration.confirmPasswordRequired,
+    );
+
+    await act(async () => {
+      form.setPassword('MySecure#Pass1');
+    });
+    expect(form.errors.password).toBeUndefined();
+    expect(form.errors.confirmPassword).toBe(
+      registration.confirmPasswordRequired,
+    );
+    expect(form.errors.fullName).toBe(registration.fullNameRequired);
+  });
+
+  it('clears only the confirmation error when the confirmation field is edited', async () => {
+    const complete = jest.fn();
+    await renderForm({ complete });
+
+    await act(async () => {
+      await form.submit();
+    });
+    expect(form.errors.confirmPassword).toBe(
+      registration.confirmPasswordRequired,
+    );
+
+    await act(async () => {
+      form.setConfirmPassword('MySecure#Pass1');
+    });
+    expect(form.errors.confirmPassword).toBeUndefined();
+    expect(form.errors.password).toBe(registration.passwordRequired);
+  });
 });
