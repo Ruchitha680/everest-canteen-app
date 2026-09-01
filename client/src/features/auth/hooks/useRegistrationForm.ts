@@ -3,6 +3,7 @@ import strings from '../../../constants/strings.json';
 import type { CompleteAccount, ProfileCompletionPayload } from '../types';
 import { completeAccount } from '../services/profileCompletion';
 import {
+  validateConfirmPassword,
   validateFullName,
   validatePassword,
   validatePhoneNumber,
@@ -56,6 +57,22 @@ export function useRegistrationForm({
     [],
   );
 
+  // Removes the error for a single field only, so editing one field can
+  // never clear (or show) an error on an unrelated field.
+  const clearFieldError = useCallback(
+    (field: keyof Omit<RegistrationFormValues, 'email'>) => {
+      setErrors((previous) => {
+        if (!(field in previous)) {
+          return previous;
+        }
+        const next = { ...previous };
+        delete next[field];
+        return next;
+      });
+    },
+    [],
+  );
+
   const setFullName = useCallback(
     (fullName: string) => {
       setField('fullName', fullName);
@@ -76,17 +93,25 @@ export function useRegistrationForm({
     [setField],
   );
   const setPhoneNumber = useCallback(
-    (phoneNumber: string) =>
-      setField('phoneNumber', phoneNumber.replace(/\D+/g, '')),
-    [setField],
+    (phoneNumber: string) => {
+      setField('phoneNumber', phoneNumber.replace(/\D+/g, ''));
+      clearFieldError('phoneNumber');
+    },
+    [setField, clearFieldError],
   );
   const setPassword = useCallback(
-    (password: string) => setField('password', password),
-    [setField],
+    (password: string) => {
+      setField('password', password);
+      clearFieldError('password');
+    },
+    [setField, clearFieldError],
   );
   const setConfirmPassword = useCallback(
-    (confirmPassword: string) => setField('confirmPassword', confirmPassword),
-    [setField],
+    (confirmPassword: string) => {
+      setField('confirmPassword', confirmPassword);
+      clearFieldError('confirmPassword');
+    },
+    [setField, clearFieldError],
   );
 
   const blurFullName = useCallback(() => {
@@ -127,6 +152,22 @@ export function useRegistrationForm({
       return next;
     });
   }, [values.password]);
+
+  const blurConfirmPassword = useCallback(() => {
+    const confirmPasswordError = validateConfirmPassword(
+      values.confirmPassword,
+      values.password,
+    );
+    setErrors((previous) => {
+      const next = { ...previous };
+      if (confirmPasswordError) {
+        next.confirmPassword = confirmPasswordError;
+      } else {
+        delete next.confirmPassword;
+      }
+      return next;
+    });
+  }, [values.confirmPassword, values.password]);
 
   const submit = useCallback(async () => {
     if (submittingRef.current || !verifiedEmail) {
@@ -185,6 +226,7 @@ export function useRegistrationForm({
     setPhoneNumber,
     blurPhoneNumber,
     blurPassword,
+    blurConfirmPassword,
     setPassword,
     setConfirmPassword,
     isSubmitting,
