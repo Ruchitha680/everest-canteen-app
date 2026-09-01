@@ -115,6 +115,9 @@ export function useRegistrationForm({
   );
 
   const blurFullName = useCallback(() => {
+    if (values.fullName.trim() === '' && !errors.fullName) {
+      return;
+    }
     const fullNameError = validateFullName(values.fullName);
     setErrors((previous) => {
       const next = { ...previous };
@@ -125,9 +128,12 @@ export function useRegistrationForm({
       }
       return next;
     });
-  }, [values.fullName]);
+  }, [values.fullName, errors.fullName]);
 
   const blurPhoneNumber = useCallback(() => {
+    if (values.phoneNumber === '' && !errors.phoneNumber) {
+      return;
+    }
     const phoneError = validatePhoneNumber(values.phoneNumber);
     setErrors((previous) => {
       const next = { ...previous };
@@ -138,9 +144,12 @@ export function useRegistrationForm({
       }
       return next;
     });
-  }, [values.phoneNumber]);
+  }, [values.phoneNumber, errors.phoneNumber]);
 
   const blurPassword = useCallback(() => {
+    if (values.password === '' && !errors.password) {
+      return;
+    }
     const passwordError = validatePassword(values.password);
     setErrors((previous) => {
       const next = { ...previous };
@@ -151,9 +160,12 @@ export function useRegistrationForm({
       }
       return next;
     });
-  }, [values.password]);
+  }, [values.password, errors.password]);
 
   const blurConfirmPassword = useCallback(() => {
+    if (values.confirmPassword === '' && !errors.confirmPassword) {
+      return;
+    }
     const confirmPasswordError = validateConfirmPassword(
       values.confirmPassword,
       values.password,
@@ -167,7 +179,7 @@ export function useRegistrationForm({
       }
       return next;
     });
-  }, [values.confirmPassword, values.password]);
+  }, [values.confirmPassword, values.password, errors.confirmPassword]);
 
   const submit = useCallback(async () => {
     if (submittingRef.current || !verifiedEmail) {
