@@ -155,9 +155,6 @@ export async function getChefNotificationTokens(): Promise<
 
     if (snapshot.empty) {
       const chefEmail = getChefEmail();
-      console.log(
-        `[Notification] No chef-role docs; falling back to ${chefEmail}`,
-      );
       snapshot = await usersRef.where('email', '==', chefEmail).limit(1).get();
     }
 
@@ -171,7 +168,6 @@ export async function getChefNotificationTokens(): Promise<
         readTokenRecords(doc.data() as UserDocument),
       ),
     );
-    console.log(`[Notification] Chef tokens: ${tokens.length}`);
     return tokens;
   } catch (err) {
     console.error('[Notification] Chef token lookup failed:', err);
