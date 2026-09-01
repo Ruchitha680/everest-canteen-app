@@ -4,8 +4,10 @@ import {
   getCanteenFirestore,
 } from '../config/firebase';
 import {
+  isImplicitInMemory,
   resolveStoreMode,
   resetInMemoryWarningsForTests,
+  warnInMemory,
   warnInMemoryOnce,
 } from './storeMode';
 import type {
@@ -213,6 +215,21 @@ async function memoryList(): Promise<MenuRecord[]> {
   return [...memoryItems.values()].sort((a, b) => a.createdAt - b.createdAt);
 }
 
+/**
+ * Implicit in-memory mode (no MENU_STORE, no Firebase credentials) is
+ * read-only: mutations fail loudly instead of silently writing to a store
+ * that dies with the process.
+ */
+function ensureDurableMutations(): void {
+  if (isImplicitInMemory()) {
+    throw new MenuStoreUnavailableError(
+      'Firestore is not configured (no FIREBASE_SERVICE_ACCOUNT / ' +
+        'FIREBASE_PROJECT_ID / MENU_STORE). Menu writes are disabled to ' +
+        'avoid silent data loss; reads still work from memory.',
+    );
+  }
+}
+
 export async function listMenuItems(): Promise<ApiMenuItem[]> {
   const records =
     resolveStoreMode() === 'firestore'
@@ -249,7 +266,8 @@ export async function createMenuItem(
         .set(record),
     );
   } else {
-    warnInMemoryOnce('menuService');
+    ensureDurableMutations();
+    warnInMemory('menuService');
     memoryItems.set(record.id, record);
   }
   return stripInternalFields(record);
@@ -271,7 +289,8 @@ export async function updateMenuItem(
       await docRef.set({ ...patch, updatedAt: Date.now() }, { merge: true });
     });
   } else {
-    warnInMemoryOnce('menuService');
+    ensureDurableMutations();
+    warnInMemory('menuService');
     const current = memoryItems.get(id);
     if (!current) {
       throw new MenuItemNotFoundError(id);
@@ -307,7 +326,8 @@ export async function deleteMenuItem(id: string): Promise<void> {
     });
     return;
   }
-  warnInMemoryOnce('menuService');
+  ensureDurableMutations();
+  warnInMemory('menuService');
   if (!memoryItems.delete(id)) {
     throw new MenuItemNotFoundError(id);
   }
@@ -362,7 +382,8 @@ export async function seedMenuItems(
     return { added, skipped };
   }
 
-  warnInMemoryOnce('menuService');
+  ensureDurableMutations();
+  warnInMemory('menuService');
   const baseTime = Date.now();
   items.forEach((item, index) => {
     assert(item !== undefined, `items[${index}] is required`);

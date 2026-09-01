@@ -25,6 +25,9 @@ describe('/api/v1/menu contract', () => {
     // Demo-mode opt-out so unauthenticated mutation scenarios keep working.
     process.env.MENU_WRITE_ALLOW_OPEN = 'on';
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
+    // Explicit opt-in: the mutation scenarios below intentionally exercise
+    // the dev-only in-memory store.
+    process.env.MENU_STORE = 'inmemory';
     app = createApp();
   });
 
@@ -333,6 +336,64 @@ describe('/api/v1/menu contract', () => {
 
       expect(allowed.status).toBe(201);
       delete process.env.MENU_WRITE_ALLOW_OPEN;
+    });
+  });
+
+  describe('implicit in-memory store refuses writes (no silent data loss)', () => {
+    let implicitApp: Express;
+
+    beforeAll(() => {
+      delete process.env.MENU_STORE;
+      delete process.env.FIREBASE_SERVICE_ACCOUNT;
+      delete process.env.FIREBASE_PROJECT_ID;
+      delete process.env.GOOGLE_CLOUD_PROJECT;
+      delete process.env.GCLOUD_PROJECT;
+      delete process.env.MENU_WRITE_TOKEN;
+      process.env.MENU_WRITE_ALLOW_OPEN = 'on';
+      implicitApp = createApp();
+    });
+
+    afterAll(() => {
+      process.env.MENU_STORE = 'inmemory';
+    });
+
+    it('still serves reads from the in-memory store', async () => {
+      const res = await request(implicitApp).get('/api/v1/menu/items');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({ items: [] });
+    });
+
+    it('rejects menu writes with 503 MENU_STORE_UNAVAILABLE', async () => {
+      const created = await request(implicitApp)
+        .post('/api/v1/menu/items')
+        .send(VALID_ITEM);
+      expect(created.status).toBe(503);
+      expect(created.body.error.code).toBe('MENU_STORE_UNAVAILABLE');
+
+      const patched = await request(implicitApp)
+        .patch('/api/v1/menu/items/custom-x')
+        .send({ price: 10 });
+      expect(patched.status).toBe(503);
+
+      const deleted = await request(implicitApp).delete(
+        '/api/v1/menu/items/custom-x',
+      );
+      expect(deleted.status).toBe(503);
+
+      const seeded = await request(implicitApp)
+        .post('/api/v1/menu/seed')
+        .send({
+          items: [
+            {
+              id: 'implicit-x',
+              categoryId: 'lunch',
+              name: 'Implicit',
+              price: 10,
+            },
+          ],
+        });
+      expect(seeded.status).toBe(503);
     });
   });
 });
