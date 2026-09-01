@@ -89,7 +89,8 @@
       "profileSaveFailed": "Your account is ready, but we could not save your profile. Please retry saving.",
       "verificationCheckFailed": "We couldn't confirm your verification just now. Please recheck your status.",
       "verifiedEmailUnavailable": "We couldn't confirm your verified email. Please verify your email again.",
-      "recheckStatus": "Recheck status"
+      "recheckStatus": "Recheck status",
+      "sendLink": "Send Verification Link"
     },
 
     "emailVerified": {
