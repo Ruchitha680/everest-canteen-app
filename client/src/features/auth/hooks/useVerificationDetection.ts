@@ -226,12 +226,12 @@ export function useVerificationDetection({
     [runLanding, runSignInLanding],
   );
 
-  // Background polling while the user waits after Send Link. Auto-navigation
-  // requires a WITNESSED transition: the first poll must see the account
-  // unverified and a later one verified — proof the emailed link was just
-  // clicked in some tab/window. Accounts already verified on first sight are
-  // left untouched: the form stays usable and Send Link remains freely
-  // repeatable.
+  // Background polling while the user waits after Send Verification Link.
+  // Auto-navigation requires a WITNESSED transition: the first poll must see
+  // the account unverified and a later one verified — proof the emailed link
+  // was just clicked in some tab/window. Accounts already verified on first
+  // sight are left untouched: the form stays usable and Send Verification
+  // Link remains freely repeatable.
   const seenVerifiedRef = useRef(false);
   const awaitVerifiedTransition = useCallback(async (): Promise<void> => {
     if (settledRef.current || inFlightRef.current || seenVerifiedRef.current) {
