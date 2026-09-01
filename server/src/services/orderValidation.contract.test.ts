@@ -207,7 +207,7 @@ describe('orderService — cart validation against menu', () => {
     ).rejects.toThrow(/no longer available/i);
   });
 
-  it('succeeds when all items are valid and uses current menu price', async () => {
+  it('succeeds when all items are valid and uses the charged checkout price even if the menu price changed', async () => {
     mockGetCart.mockResolvedValue({
       items: [
         {
@@ -234,9 +234,12 @@ describe('orderService — cart validation against menu', () => {
       razorpaySignature: validSignature(),
     });
 
-    expect(result.order.items[0]!.unitPriceRupees).toBe(20);
-    expect(result.order.items[0]!.lineAmountPaise).toBe(4000);
-    expect(result.order.amountPaise).toBe(4000);
+    // The order must reflect the amount the customer was charged (15), not the
+    // current menu price (20), so a price change can never create a
+    // wrong-total order after payment succeeds.
+    expect(result.order.items[0]!.unitPriceRupees).toBe(15);
+    expect(result.order.items[0]!.lineAmountPaise).toBe(3000);
+    expect(result.order.amountPaise).toBe(3000);
     expect(mockCreateOrder).toHaveBeenCalledTimes(1);
   });
 });

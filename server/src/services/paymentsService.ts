@@ -1,5 +1,7 @@
 import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
+import { replaceCart } from '../models/cartModel';
 import { getMenuItem } from '../models/menuModel';
+import type { CartItemEntry } from '../types/cart';
 import type {
   CheckoutItemRequest,
   CheckoutSessionResponse,
@@ -60,6 +62,7 @@ export async function createCheckoutSession(
 ): Promise<CheckoutSessionResponse> {
   const merged = mergeAndValidateItems(rawItems);
 
+  const cartEntries: CartItemEntry[] = [];
   let amountPaise = 0;
   for (const [itemId, quantity] of merged) {
     const item = await getMenuItem(itemId);
@@ -73,8 +76,20 @@ export async function createCheckoutSession(
         `${item.name} is currently unavailable`,
       );
     }
+    cartEntries.push({
+      itemId,
+      name: item.name,
+      unitPrice: item.price,
+      qty: quantity,
+    });
     amountPaise += Math.round(item.price * 100) * quantity;
   }
+
+  // Snapshot the exact items being charged onto the server cart so order
+  // confirmation reads the same charged items/amount and cannot diverge from
+  // what the customer paid (the previous flow read a possibly-empty server cart
+  // at confirmation time and failed with a 400 after the payment was captured).
+  await replaceCart(uid.trim(), cartEntries);
 
   let keyId: string;
   let keySecret: string;

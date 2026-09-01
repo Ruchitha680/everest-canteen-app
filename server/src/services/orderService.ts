@@ -163,12 +163,24 @@ export async function confirmPaymentAndCreateOrder(
       );
     }
 
+    // Use the price the customer was actually charged at checkout (captured in
+    // the server cart by createCheckoutSession), not a fresh menu read, so the
+    // order amount always matches the Razorpay payment. A menu price change
+    // between checkout and confirmation must never produce a wrong-total order.
+    if (entry.unitPrice !== menuItem.price) {
+      console.warn(
+        `[orderService] Price for "${menuItem.name}" changed since checkout ` +
+          `(charged ₹${entry.unitPrice} vs menu ₹${menuItem.price}); ` +
+          `order will use the charged price`,
+      );
+    }
+
     validatedItems.push({
       itemId: entry.itemId,
       name: menuItem.name,
-      unitPriceRupees: menuItem.price,
+      unitPriceRupees: entry.unitPrice,
       quantity: entry.qty,
-      lineAmountPaise: Math.round(menuItem.price * 100) * entry.qty,
+      lineAmountPaise: Math.round(entry.unitPrice * 100) * entry.qty,
     });
   }
 
