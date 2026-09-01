@@ -60,8 +60,19 @@ export async function fetchRemoteMenuItems(): Promise<MenuItem[] | null> {
 async function mutate(url: string, init: RequestInit): Promise<boolean> {
   try {
     const response = await fetch(url, init);
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      console.warn(
+        `Menu API ${init.method ?? 'GET'} ${url} failed with status ` +
+          `${response.status}${body.trim() ? `: ${body.trim().slice(0, 200)}` : ''}`,
+      );
+    }
     return response.ok;
-  } catch {
+  } catch (error) {
+    console.warn(
+      `Menu API ${init.method ?? 'GET'} ${url} failed: ` +
+        `${(error as Error).message ?? 'network error'}`,
+    );
     return false;
   }
 }
