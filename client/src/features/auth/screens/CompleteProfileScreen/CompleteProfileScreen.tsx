@@ -7,7 +7,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PasswordInputField } from '../../../../components/PasswordInputField/PasswordInputField';
 import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButton';
@@ -56,6 +56,16 @@ export function CompleteProfileScreen({
     null,
   );
   const [handoffMissing, setHandoffMissing] = useState(false);
+  const [registrationSuccess, setRegistrationSuccess] = useState(false);
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (successTimerRef.current) {
+        clearTimeout(successTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (hasDeepLinkParams) {
@@ -92,9 +102,12 @@ export function CompleteProfileScreen({
     authenticatedEmail,
     ...(complete ? { complete } : {}),
     onComplete: () => {
+      setRegistrationSuccess(true);
       clearVerifiedEmail();
       clearPendingRegistrationEmail();
-      router.replace('/menu');
+      successTimerRef.current = setTimeout(() => {
+        router.replace('/menu');
+      }, 2500);
     },
   });
 
@@ -106,6 +119,12 @@ export function CompleteProfileScreen({
     }
     void form.submit();
   }, [form, router, effectiveVerifiedEmail]);
+
+  const canCreateAccount =
+    form.values.fullName.trim().length > 0 &&
+    form.values.phoneNumber.trim().length > 0 &&
+    form.values.password.length > 0 &&
+    form.values.confirmPassword.length > 0;
 
   if (hasDeepLinkParams && deepLink.isProcessing) {
     return (
@@ -222,7 +241,18 @@ export function CompleteProfileScreen({
             title={strings.auth.registration.createAccount}
             onPress={handleSubmit}
             loading={form.isSubmitting}
+            disabled={!canCreateAccount}
           />
+          {registrationSuccess ? (
+            <View style={styles.successBanner} testID="registration-success">
+              <View style={styles.successIcon}>
+                <Text style={styles.successIconText}>{'check'}</Text>
+              </View>
+              <Text style={styles.successText}>
+                {strings.auth.registration.successMessage}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </ScrollView>
     </View>
