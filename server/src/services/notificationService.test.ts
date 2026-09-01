@@ -330,7 +330,6 @@ describe('sendTicketRaisedNotification', () => {
         body: 'AC leaking · Block B / Room 204',
         data: expect.objectContaining({ ticketId: 'TKT-123456' }),
         channelId: 'tickets',
-        sound: 'default',
       },
     ]);
   });
@@ -490,7 +489,6 @@ describe('sendTicketResolvedNotification', () => {
           category: 'electrician',
         }),
         channelId: 'tickets',
-        sound: 'default',
       },
     ]);
   });

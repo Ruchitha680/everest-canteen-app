@@ -403,7 +403,7 @@ describe('sign out wiring (spec 010)', () => {
     mockAuthSignOut.mockReset().mockResolvedValue(undefined);
   });
 
-  it('clears the session eagerly on Sign Out press; guard redirects to sign-in', async () => {
+  it('clears the session eagerly and returns to sign-in on Sign Out press', async () => {
     const tree = await renderScreen();
 
     await act(async () => {
@@ -413,10 +413,7 @@ describe('sign out wiring (spec 010)', () => {
 
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockAuthSignOut).toHaveBeenCalledTimes(1);
-    // Navigation is reactively handled by AuthGuard once clearSession flips
-    // isAuthenticated to false — the hook no longer navigates itself, which
-    // prevents the Sign-In page from rendering twice (the blink).
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
   });
 
   it('leaves Firestore profile data and other actions untouched', async () => {

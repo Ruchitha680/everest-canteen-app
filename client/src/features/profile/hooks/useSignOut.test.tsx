@@ -3,6 +3,12 @@ import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
 const mockClearSession = jest.fn();
+const mockReplace = jest.fn();
+const mockUseRouter = jest.fn(() => ({ replace: mockReplace }));
+
+jest.mock('expo-router', () => ({
+  useRouter: () => mockUseRouter(),
+}));
 
 const mockServiceSignOut = jest.fn();
 
@@ -45,10 +51,11 @@ function triggerOf(tree: renderer.ReactTestRenderer) {
 describe('useSignOut (spec 010)', () => {
   beforeEach(() => {
     mockClearSession.mockReset();
+    mockReplace.mockReset();
     mockServiceSignOut.mockReset();
   });
 
-  it('clears session eagerly, then signs out; no direct navigation (guard redirects)', async () => {
+  it('clears session eagerly, then signs out and routes to sign-in', async () => {
     let release!: () => void;
     mockServiceSignOut.mockImplementationOnce(
       () =>
@@ -66,16 +73,15 @@ describe('useSignOut (spec 010)', () => {
     // Eager local clear precedes the network revoke…
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockServiceSignOut).toHaveBeenCalledTimes(1);
-    // clearSession already flips isAuthenticated to false, which lets
-    // AuthGuard redirect to /sign-in. The hook must not navigate itself,
-    // otherwise the Sign-In page renders twice (the blink).
-    expect(triggerOf(probe).props.children).toBe('pending');
+    // …and navigation waits for the revoke to settle.
+    expect(mockReplace).not.toHaveBeenCalled();
 
     await act(async () => {
       release();
       await Promise.resolve();
     });
 
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
     expect(triggerOf(probe).props.children).toBe('idle');
   });
 
@@ -97,11 +103,11 @@ describe('useSignOut (spec 010)', () => {
       await Promise.resolve();
     });
 
-    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(triggerOf(probe).props.children).toBe('idle');
   });
 
-  it('still clears session when the revoke rejects (best-effort)', async () => {
+  it('still navigates when the revoke rejects (best-effort)', async () => {
     mockServiceSignOut.mockRejectedValueOnce(new Error('offline'));
 
     const probe = await renderProbe();
@@ -111,6 +117,7 @@ describe('useSignOut (spec 010)', () => {
     });
 
     expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
     expect(triggerOf(probe).props.children).toBe('idle');
   });
 });

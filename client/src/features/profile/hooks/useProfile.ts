@@ -37,12 +37,7 @@ export function useProfile(role: Role): UseProfileResult {
           readNotificationsEnabled(),
         ]);
         if (!cancelled) {
-          // Only cache a real profile name for the header. A placeholder
-          // ('User'/'Chef') must never be persisted, otherwise refreshing
-          // would keep showing 'Hi, User' until the real identity resolves.
-          if (email) {
-            setCachedDisplayName(profile.displayName);
-          }
+          setCachedDisplayName(profile.displayName);
           setState({
             status: 'ready',
             profile: { ...profile, notificationsEnabled },

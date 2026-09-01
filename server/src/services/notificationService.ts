@@ -172,11 +172,6 @@ async function sendWithRetry(
         notification: {
           title: msg.payload.title,
           body: msg.payload.body,
-          // Play the device/browser's default notification tone rather than a
-          // bundled sound, so it respects the user's own system settings
-          // (silent mode, custom tones, etc.). Applies to the Android display
-          // payload and the iOS APNs `sound` field alike.
-          sound: 'default',
         },
         data: msg.payload.data,
       })),
@@ -235,7 +230,6 @@ interface ExpoPushMessage {
   body: string;
   data?: Record<string, string>;
   channelId: string;
-  sound: 'default';
 }
 
 /**
@@ -434,7 +428,6 @@ export async function sendTicketRaisedNotification(
         body: payload.body,
         data: payload.data as Record<string, string>,
         channelId: TICKET_CHANNEL_ID,
-        sound: 'default',
       }));
 
     if (fcmMessages.length > 0) {
@@ -485,7 +478,6 @@ export async function sendTicketResolvedNotification(
         body: payload.body,
         data: payload.data as Record<string, string>,
         channelId: TICKET_CHANNEL_ID,
-        sound: 'default',
       }));
 
     if (fcmMessages.length > 0) {
