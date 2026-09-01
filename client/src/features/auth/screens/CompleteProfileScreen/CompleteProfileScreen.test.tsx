@@ -270,6 +270,28 @@ describe('CompleteProfileScreen', () => {
     expect(texts).not.toContain(registration.confirmPasswordRequired);
   });
 
+  it('does not flag an empty field just because focus moves to another field', async () => {
+    const complete = createCompleteMock();
+    const root = await renderScreen({ complete });
+    const inputByLabel = (label: string) =>
+      root
+        .findAllByType(TextInput)
+        .find((node) => node.props.accessibilityLabel === label)!;
+
+    await act(async () => {
+      inputByLabel(registration.fullNameLabel).props.onBlur();
+      inputByLabel(registration.phoneLabel).props.onBlur();
+      inputByLabel(registration.passwordLabel).props.onBlur();
+      inputByLabel(registration.confirmPasswordLabel).props.onBlur();
+    });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).not.toContain(registration.fullNameRequired);
+    expect(texts).not.toContain(registration.phoneRequired);
+    expect(texts).not.toContain(registration.passwordRequired);
+    expect(texts).not.toContain(registration.confirmPasswordRequired);
+  });
+
   it('clears only the edited field error after a failed submit', async () => {
     const complete = createCompleteMock();
     const root = await renderScreen({ complete });
