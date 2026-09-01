@@ -114,7 +114,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [queueTab, session, doneRefresh]);
+  }, [queueTab, session.user?.uid, doneRefresh]);
 
   const deliveredList = useMemo(() => {
     // Only genuinely completed orders may appear under Delivered, even if a
@@ -165,7 +165,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [queue, session]);
+  }, [queue, session.user?.uid]);
 
   // Stable per-order testID objects so the memoized OrderCard skips
   // re-renders when only unrelated state changes.
