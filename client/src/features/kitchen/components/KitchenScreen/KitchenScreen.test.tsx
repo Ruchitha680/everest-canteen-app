@@ -405,6 +405,7 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
   });
 
   it('optimistically removes the card, completes the order, and lists it under Delivered', async () => {
+    jest.useFakeTimers();
     mockMarkOrderDone.mockResolvedValue({
       order: { ...ORDER_A, status: 'Done' },
     });
@@ -412,6 +413,8 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
 
     await act(async () => {
       tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+      // The "Marking…" feedback stays visible briefly before the card leaves.
+      await jest.advanceTimersByTimeAsync(500);
     });
 
     expect(mockMarkOrderDone).toHaveBeenCalledWith('tok-1', 'ORD-2222');
@@ -436,6 +439,8 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
     expect(() =>
       doneCard.findByProps({ testID: 'mark-done-ORD-2222' }),
     ).toThrow();
+
+    jest.useRealTimers();
   });
 
   it('restores the card with a failure notice when the network fails', async () => {
@@ -455,11 +460,14 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
   });
 
   it('treats a CONFLICT rejection as silent convergence', async () => {
+    jest.useFakeTimers();
     mockMarkOrderDone.mockRejectedValue(new ApiError(409, 'CONFLICT', 'done'));
     const tree = await renderWithQueue();
 
     await act(async () => {
       tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+      // The "Marking…" feedback stays visible briefly before the card leaves.
+      await jest.advanceTimersByTimeAsync(500);
     });
 
     expect(() =>
@@ -468,6 +476,7 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
     expect(() =>
       tree.root.findByProps({ children: strings.kitchen.markDoneFailed }),
     ).toThrow();
+    jest.useRealTimers();
   });
 
   it('shows the sign-in notice when the session expires mid-action', async () => {
