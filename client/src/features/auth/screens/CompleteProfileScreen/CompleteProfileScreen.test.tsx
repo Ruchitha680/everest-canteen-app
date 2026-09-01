@@ -252,6 +252,46 @@ describe('CompleteProfileScreen', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
+  it('does not show an error on untouched fields while typing in another', async () => {
+    const complete = createCompleteMock();
+    const root = await renderScreen({ complete });
+    const inputByLabel = (label: string) =>
+      root
+        .findAllByType(TextInput)
+        .find((node) => node.props.accessibilityLabel === label)!;
+
+    await act(async () => {
+      inputByLabel(registration.fullNameLabel).props.onChangeText('Aayush');
+    });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).not.toContain(registration.phoneRequired);
+    expect(texts).not.toContain(registration.passwordRequired);
+    expect(texts).not.toContain(registration.confirmPasswordRequired);
+  });
+
+  it('clears only the edited field error after a failed submit', async () => {
+    const complete = createCompleteMock();
+    const root = await renderScreen({ complete });
+    await act(async () => {
+      findSubmitButton(root).props.onPress();
+    });
+    const inputByLabel = (label: string) =>
+      root
+        .findAllByType(TextInput)
+        .find((node) => node.props.accessibilityLabel === label)!;
+
+    await act(async () => {
+      inputByLabel(registration.phoneLabel).props.onChangeText('9841000000');
+    });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).not.toContain(registration.phoneRequired);
+    expect(texts).toContain(registration.fullNameRequired);
+    expect(texts).toContain(registration.passwordRequired);
+    expect(texts).toContain(registration.confirmPasswordRequired);
+  });
+
   it('shows the mismatch message under the read-only email when it differs from the signed-in user', async () => {
     mockGetAuthenticatedEmail.mockReturnValue('other.user@example.com');
     const complete = createCompleteMock();
