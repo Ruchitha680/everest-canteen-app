@@ -33,10 +33,6 @@ export function warnInMemoryOnce(scope: string): void {
     return;
   }
   warnedScopes.add(scope);
-  console.warn(
-    `[${scope}] MENU_STORE=inmemory — changes are NOT durable. ` +
-      'Set FIREBASE_SERVICE_ACCOUNT (or FIREBASE_PROJECT_ID) to persist to Firestore.',
-  );
 }
 
 /** Test-only: lets suites assert the warning again after a reset. */
