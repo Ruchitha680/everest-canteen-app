@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { unregisterPushTokens } from '../../notifications/services/fcmTokenService';
 import { fetchUserRole } from '../services/roleService';
 import {
   subscribeToSessionInvalidation,
@@ -210,6 +211,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         userRef.current = null;
         setState({ ...IDLE_STATE, reason: 'invalidated' });
         clearOwnSession(user.uid);
+        // Remove this device's FCM token from the server so it no longer
+        // receives push notifications. Must run while the ID token is still
+        // valid (before firebaseSignOut).
+        await unregisterPushTokens(getIdToken).catch(() => undefined);
         // Alert any sibling tabs of this same browser that the shared account's
         // session ended, so they do not wait for their own next poll.
         markSessionInvalidated();
