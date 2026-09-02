@@ -43,7 +43,11 @@ interface CartValue {
   quantities: CartQuantities;
   quantityOf: (itemId: string) => number;
   hasItems: boolean;
-  increment: (itemId: string, minQuantity?: number) => void;
+  increment: (
+    itemId: string,
+    minQuantity?: number,
+    maxQuantity?: number,
+  ) => void;
   decrement: (itemId: string, minQuantity?: number) => void;
   remove: (itemId: string) => void;
   reset: () => void;
@@ -55,6 +59,12 @@ interface CartValue {
 const CartContext = createContext<CartValue | null>(null);
 
 export const CART_SYNC_DEBOUNCE_MS = 300;
+
+/**
+ * Hard ceiling for end-user orders. Regardless of any per-item max the chef
+ * configures, a single item can never be ordered past this count.
+ */
+export const USER_MAX_QUANTITY = 20;
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const { uid } = useSession();
@@ -149,16 +159,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
   quantitiesRef.current = quantities;
 
   const increment = useCallback(
-    (itemId: string, minQuantity?: number) => {
+    (itemId: string, minQuantity?: number, maxQuantity?: number) => {
       const currentQty = quantitiesRef.current[itemId] ?? 0;
+      // The chef-configured max is the sole ceiling; when an item has none
+      // (null/legacy) we fall back to a sane default so "+" stays bounded.
+      const effectiveMax =
+        typeof maxQuantity === 'number' && maxQuantity > 0
+          ? maxQuantity
+          : USER_MAX_QUANTITY;
+      const bounded = (value: number) => Math.min(effectiveMax, value);
       const delta =
         currentQty === 0 && typeof minQuantity === 'number' && minQuantity > 1
           ? minQuantity
           : 1;
-      mutate(itemId, delta);
-      pendingAdds.current += delta;
+      const next = bounded(currentQty + delta);
+      mutate(itemId, next > currentQty ? next - currentQty : 0);
+      const added = next > currentQty ? next - currentQty : 0;
+      pendingAdds.current += added;
 
-      for (let i = 0; i < delta; i += 1) {
+      for (let i = 0; i < added; i += 1) {
         addItemToCart(itemId)
           .then((result) => {
             if (!result.synced) {
