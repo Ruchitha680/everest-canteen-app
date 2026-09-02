@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
 
 import { useSession } from '../../auth/context/SessionContext';
+import { updateSessionFcmToken } from '../../auth/services/sessionService';
 import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
 import {
   registerFCMToken,
@@ -347,6 +348,9 @@ export function useFCMToken(): void {
       await registerFCMToken(token, kind, idToken);
       tokenRef.current = token;
       rememberPushToken(token, kind);
+      // Link the FCM token to the active session so the server can filter
+      // notifications to only this device. Best-effort: failure is non-fatal.
+      await updateSessionFcmToken(token).catch(() => undefined);
     }
 
     let cleanup: (() => void) | null = null;
