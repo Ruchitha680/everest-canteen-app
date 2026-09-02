@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -161,12 +162,15 @@ export function ReportIssueModal({
   return (
     <AppModal visible={visible} onClose={onClose} maxWidth={520}>
       <View ref={sheetRef} style={styles.sheet} testID="report-modal">
-        <View style={styles.sheetContent}>
-          <Text style={styles.title}>
-            {isEditMode
-              ? strings.tickets.editTitle
-              : strings.tickets.reportTitle}
-          </Text>
+        <Text style={styles.title}>
+          {isEditMode ? strings.tickets.editTitle : strings.tickets.reportTitle}
+        </Text>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.sheetContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           {renderField({
             label: strings.tickets.titleLabel,
             placeholder: strings.tickets.titlePlaceholder,
@@ -231,7 +235,7 @@ export function ReportIssueModal({
               </Text>
             ) : null}
           </View>
-        </View>
+        </ScrollView>
         {submitError ? (
           <Text style={styles.errorText} testID="report-error-submit">
             {submitError}
