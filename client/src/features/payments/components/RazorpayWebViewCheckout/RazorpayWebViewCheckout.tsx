@@ -11,6 +11,13 @@ interface Props {
   onResult: (result: CheckoutResult) => void;
 }
 
+// Razorpay can fire handler (payment captured) a few hundred ms AFTER the
+// modal ondismiss. The injected side posts 'settled' (last writer wins) so a
+// genuine success never collapses into a spurious 'cancelled'.
+const CHECKOUT_JS_URL =
+  'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
+const ONDISMISS_GRACE_MS = 500;
+
 function buildCheckoutHtml(
   session: CheckoutSession,
   brandColor: string,
@@ -31,7 +38,7 @@ function buildCheckoutHtml(
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="${CHECKOUT_JS_URL}"></script>
 <style>
   body { margin: 0; background: ${bgColor}; display: flex; justify-content: center; align-items: center; height: 100vh; font-family: -apple-system, sans-serif; }
   .loading { color: ${textColor}; font-size: 16px; }
@@ -42,24 +49,38 @@ function buildCheckoutHtml(
 <script>
 (function() {
   var options = ${escaped};
+  var settled = false;
+  var dismissTimer = null;
+  function settle(payload) {
+    if (settled) {
+      return;
+    }
+    settled = true;
+    if (dismissTimer !== null) {
+      clearTimeout(dismissTimer);
+    }
+    window.ReactNativeWebView.postMessage(JSON.stringify(payload));
+  }
   options.handler = function(response) {
-    window.ReactNativeWebView.postMessage(JSON.stringify({
+    settle({
       kind: 'success',
       razorpay_order_id: response.razorpay_order_id,
       razorpay_payment_id: response.razorpay_payment_id,
       razorpay_signature: response.razorpay_signature
-    }));
+    });
   };
   options.modal = options.modal || {};
   options.modal.ondismiss = function() {
-    window.ReactNativeWebView.postMessage(JSON.stringify({ kind: 'cancelled' }));
+    dismissTimer = setTimeout(function() {
+      settle({ kind: 'cancelled' });
+    }, ${ONDISMISS_GRACE_MS});
   };
   var rzp = new Razorpay(options);
   rzp.on('payment.failed', function(response) {
-    window.ReactNativeWebView.postMessage(JSON.stringify({
+    settle({
       kind: 'failed',
       message: response.error ? response.error.description : 'Payment failed'
-    }));
+    });
   });
   rzp.open();
 })();
