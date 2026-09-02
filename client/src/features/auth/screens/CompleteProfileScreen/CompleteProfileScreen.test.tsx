@@ -334,23 +334,39 @@ describe('CompleteProfileScreen', () => {
   it('clears only the edited field error after a failed submit', async () => {
     const complete = createCompleteMock();
     const root = await renderScreen({ complete });
-    await act(async () => {
-      findSubmitButton(root).props.onPress();
-    });
     const inputByLabel = (label: string) =>
       root
         .findAllByType(TextInput)
         .find((node) => node.props.accessibilityLabel === label)!;
 
     await act(async () => {
-      inputByLabel(registration.phoneLabel).props.onChangeText('9841000000');
+      inputByLabel(registration.fullNameLabel).props.onChangeText('Aayush');
+      inputByLabel(registration.phoneLabel).props.onChangeText('123');
+      inputByLabel(registration.passwordLabel).props.onChangeText(
+        'MySecure#Pass1',
+      );
+      inputByLabel(registration.confirmPasswordLabel).props.onChangeText(
+        'MySecure#Pass2',
+      );
+    });
+
+    await act(async () => {
+      findSubmitButton(root).props.onPress();
     });
 
     const texts = root.findAllByType(Text).map((node) => node.props.children);
-    expect(texts).not.toContain(registration.phoneRequired);
-    expect(texts).toContain(registration.fullNameRequired);
-    expect(texts).toContain(registration.passwordRequired);
-    expect(texts).toContain(registration.confirmPasswordRequired);
+    expect(texts).toContain(registration.phoneInvalid);
+    expect(texts).toContain(registration.passwordsDoNotMatch);
+
+    await act(async () => {
+      inputByLabel(registration.phoneLabel).props.onChangeText('9841000000');
+    });
+
+    const textsAfterEdit = root
+      .findAllByType(Text)
+      .map((node) => node.props.children);
+    expect(textsAfterEdit).not.toContain(registration.phoneInvalid);
+    expect(textsAfterEdit).toContain(registration.passwordsDoNotMatch);
   });
 
   it('shows the mismatch message under the read-only email when it differs from the signed-in user', async () => {
