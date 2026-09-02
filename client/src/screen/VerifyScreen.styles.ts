@@ -25,7 +25,8 @@ export const createStyles = (theme: Theme) =>
       justifyContent: 'center',
     },
     brandIcon: {
-      fontSize: typography.size.xl,
+      width: 48,
+      height: 45,
     },
     brandName: {
       fontFamily: typography.family.semibold,

@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import strings from '../constants/strings.json';
@@ -13,6 +20,7 @@ import { useVerificationDetection } from '../features/auth/hooks/useVerification
 import { subscribeToVerifyReturn } from '../features/auth/services/emailLinkHandoff';
 import { peekPendingRegistrationEmail } from '../features/auth/services/verifiedEmailSource';
 import { createStyles } from './VerifyScreen.styles';
+import logoSource from '../../assets/images/e-canteen-logo.png';
 
 export function VerifyScreen() {
   const theme = useTheme();
@@ -156,7 +164,11 @@ export function VerifyScreen() {
         <>
           <View style={styles.header}>
             <View style={styles.brandBadge}>
-              <Text style={styles.brandIcon}>🍽️</Text>
+              <Image
+                source={logoSource}
+                style={styles.brandIcon}
+                resizeMode="contain"
+              />
             </View>
 
             <Text style={styles.brandName}>E. Canteen</Text>
