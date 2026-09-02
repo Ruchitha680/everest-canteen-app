@@ -43,7 +43,10 @@ import {
   createCheckoutSession,
 } from '../../../payments/services/paymentsApi';
 import { setCart } from '../../../cart/services/cartApi';
-import { openCheckout } from '../../../payments/services/razorpayCheckout';
+import {
+  openCheckout,
+  isNativeRazorpayAvailable,
+} from '../../../payments/services/razorpayCheckout';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 import type { CheckoutResult, CheckoutSession } from '../../../payments/types';
 import { useResponsive } from '../../../../utils/responsive';
@@ -398,7 +401,10 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
       let result: CheckoutResult;
 
-      if (Platform.OS === 'android') {
+      // Android native checkout first (dev build); fall back to the injected
+      // WebView only when the native module is unavailable (Expo Go), so real
+      // installs always use the more reliable native sheet.
+      if (Platform.OS === 'android' && !isNativeRazorpayAvailable()) {
         result = await new Promise<CheckoutResult>((resolve) => {
           webviewResolveRef.current = resolve;
 
@@ -437,7 +443,17 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         // place-order UI never re-renders while the order is being created.
         setProcessingOrder(true);
 
-        await setCart(cart.quantities);
+        // Best-effort server cart sync (the order is now built from the payment
+        // intent snapshot, not the cart), so a cart write hickup must never
+        // fail a genuine order.
+        try {
+          await setCart(cart.quantities);
+        } catch (err) {
+          console.warn(
+            '[checkout] Server cart sync failed after payment:',
+            err,
+          );
+        }
 
         // Capture the current active FCM token so the confirmation
         // notification reaches only the device placing this order.
@@ -453,12 +469,18 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           token,
         );
       } catch {
+        // The payment was already collected: treat this as "confirming…" rather
+        // than a failure. The Razorpay webhook is the authority that will place
+        // the order, so a temporary confirm hiccup must not scare the user into
+        // re-ordering (double charge). Trigger a refresh so the order surfaces.
         setProcessingOrder(false);
+        setOrdersRefresh((count) => count + 1);
         setPaymentPopup({
-          variant: 'error',
-          title: strings.payments.orderNotConfirmedTitle,
-          message: strings.payments.orderNotConfirmed,
+          variant: 'success',
+          title: strings.payments.paymentReceivedWaitTitle,
+          message: strings.payments.paymentReceivedWait,
         });
+        cart.reset();
         return;
       }
 
