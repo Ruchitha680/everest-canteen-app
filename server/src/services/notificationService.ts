@@ -191,9 +191,6 @@ async function sendWithRetry(
         totalSuccess++;
       } else {
         const errorCode = response.error?.code ?? '';
-        console.warn(
-          `[Notification] Send failed (attempt ${attempt}): token ${originalMessage.token.slice(0, 30)}... code=${errorCode || 'unknown'} msg=${response.error?.message ?? ''}`,
-        );
 
         if (RETRYABLE_ERRORS.includes(errorCode) && attempt < MAX_RETRIES) {
           failedMessages.push(originalMessage);
@@ -325,9 +322,6 @@ export async function sendOrderPlacedNotification(
     // to all the ordering user's distinct tokens when no device token was
     // captured (e.g. the request predates this field).
     const userTarget = deviceToken ? uniqueTokens([deviceToken]) : userTokens;
-    console.log(
-      `[Notification] User ${order.uid}: ${rawUserTokens.length} raw tokens, ${userTokens.length} unique, delivering ${userTarget.length} (deviceToken=${deviceToken ? 'yes' : 'none'})`,
-    );
 
     const chefRecords = await getChefNotificationTokens();
     const chefTokens = chefRecords
@@ -351,15 +345,7 @@ export async function sendOrderPlacedNotification(
     }
 
     if (messages.length > 0) {
-      console.log(`[Notification] Sending ${messages.length} notifications`);
-      const result = await sendWithRetry(messages);
-      console.log(
-        `[Notification] Result: ${result.successCount} success, ${result.failureCount} failures`,
-      );
-    } else {
-      console.warn(
-        `[Notification] No tokens to send to for order ${order.orderId}`,
-      );
+      await sendWithRetry(messages);
     }
   } catch (err) {
     console.error('[Notification] Error sending notification:', err);
@@ -371,9 +357,6 @@ export async function sendOrderCompletedNotification(
 ): Promise<void> {
   try {
     const userTokens = await getTokensByUid(order.uid);
-    console.log(
-      `[Notification] Completed: user ${order.uid}: ${userTokens.length} tokens`,
-    );
 
     const messages: Array<{ token: string; payload: NotificationPayload }> = [];
 
@@ -385,17 +368,7 @@ export async function sendOrderCompletedNotification(
     }
 
     if (messages.length > 0) {
-      console.log(
-        `[Notification] Sending ${messages.length} completion notifications`,
-      );
-      const result = await sendWithRetry(messages);
-      console.log(
-        `[Notification] Completed result: ${result.successCount} success, ${result.failureCount} failures`,
-      );
-    } else {
-      console.warn(
-        `[Notification] No tokens to send to for completed order ${order.orderId}`,
-      );
+      await sendWithRetry(messages);
     }
   } catch (err) {
     console.error('[Notification] Error sending completion notification:', err);
@@ -431,29 +404,11 @@ export async function sendTicketRaisedNotification(
       }));
 
     if (fcmMessages.length > 0) {
-      console.log(
-        `[Notification] Sending ${fcmMessages.length} ticket notifications via FCM`,
-      );
-      const result = await sendWithRetry(fcmMessages);
-      console.log(
-        `[Notification] FCM ticket result: ${result.successCount} success, ${result.failureCount} failures`,
-      );
+      await sendWithRetry(fcmMessages);
     }
 
     if (expoMessages.length > 0) {
-      console.log(
-        `[Notification] Sending ${expoMessages.length} ticket notifications via Expo push`,
-      );
-      const result = await sendExpoPush(expoMessages);
-      console.log(
-        `[Notification] Expo ticket result: ${result.successCount} success, ${result.failureCount} failures`,
-      );
-    }
-
-    if (fcmMessages.length === 0 && expoMessages.length === 0) {
-      console.warn(
-        `[Notification] No Chef tokens to notify for ticket ${ticket.ticketId}`,
-      );
+      await sendExpoPush(expoMessages);
     }
   } catch (err) {
     console.error('[Notification] Error sending ticket notification:', err);
@@ -481,29 +436,11 @@ export async function sendTicketResolvedNotification(
       }));
 
     if (fcmMessages.length > 0) {
-      console.log(
-        `[Notification] Ticket resolved: user ${ticket.uid}: sending ${fcmMessages.length} via FCM`,
-      );
-      const result = await sendWithRetry(fcmMessages);
-      console.log(
-        `[Notification] Ticket resolved FCM result: ${result.successCount} success, ${result.failureCount} failures`,
-      );
+      await sendWithRetry(fcmMessages);
     }
 
     if (expoMessages.length > 0) {
-      console.log(
-        `[Notification] Ticket resolved: user ${ticket.uid}: sending ${expoMessages.length} via Expo push`,
-      );
-      const result = await sendExpoPush(expoMessages);
-      console.log(
-        `[Notification] Ticket resolved Expo result: ${result.successCount} success, ${result.failureCount} failures`,
-      );
-    }
-
-    if (fcmMessages.length === 0 && expoMessages.length === 0) {
-      console.warn(
-        `[Notification] No reporter tokens to notify for ticket ${ticket.ticketId}`,
-      );
+      await sendExpoPush(expoMessages);
     }
   } catch (err) {
     console.error(

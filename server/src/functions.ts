@@ -41,12 +41,7 @@ export const cleanupResolvedTickets = onSchedule(
     timeZone: 'Asia/Kolkata',
   },
   async () => {
-    const startTime = new Date().toISOString();
-    console.log(`cleanupResolvedTickets: started at ${startTime}`);
-    const deleted = await purgeResolvedTickets();
-    console.log(
-      `cleanupResolvedTickets: finished at ${new Date().toISOString()}, removed ${deleted} resolved ticket(s)`,
-    );
+    await purgeResolvedTickets();
   },
 );
 
@@ -67,9 +62,6 @@ export const onTicketCreated = onDocumentCreated(
     try {
       const claimed = await claimTicketNotification(ticket.ticketId);
       if (!claimed) {
-        console.log(
-          `onTicketCreated: notification already handled for ${ticket.ticketId}`,
-        );
         return;
       }
       await sendTicketRaisedNotification(ticket);

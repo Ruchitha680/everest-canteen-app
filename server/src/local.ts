@@ -5,6 +5,4 @@ import { loadEnv } from './config/env';
 const env = loadEnv();
 const server = createServer(createApp());
 
-server.listen(env.port, () => {
-  console.log(`e-canteen api listening on http://localhost:${env.port}`);
-});
+server.listen(env.port);

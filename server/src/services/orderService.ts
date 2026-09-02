@@ -92,12 +92,6 @@ async function getUserProfileForOrder(
       ? email.slice(0, email.indexOf('@')).trim()
       : undefined);
 
-  if (!name && !fallbackName) {
-    console.warn(
-      `[orderService] No resolvable profile for uid=${uid} (email=${email ?? 'n/a'}) at order time — order will lack a member snapshot`,
-    );
-  }
-
   return {
     userName: fallbackName,
     userPhone:
@@ -234,10 +228,6 @@ export async function confirmPaymentAndCreateOrder(
       const orderingDeviceToken =
         typeof body.fcmToken === 'string' ? body.fcmToken : undefined;
       await sendOrderPlacedNotification(order, user, orderingDeviceToken);
-    } else {
-      console.warn(
-        `[Order] User doc not found for uid ${uid}, skipping notification`,
-      );
     }
   } catch (err) {
     console.error('[Order] Error triggering notification:', err);
