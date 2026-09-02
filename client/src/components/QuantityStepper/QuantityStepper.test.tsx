@@ -1,5 +1,6 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
+import { TooltipHostProvider } from '../Tooltip/context/TooltipHost';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { QuantityStepper } from './QuantityStepper';
 
@@ -11,18 +12,20 @@ async function renderStepper(disabled = false) {
   };
   await act(async () => {
     tree = renderer.create(
-      <ThemeProvider>
-        <QuantityStepper
-          quantity={0}
-          disabled={disabled}
-          onIncrement={() => {
-            setCount(count + 1);
-          }}
-          onDecrement={() => {
-            setCount(Math.max(0, count - 1));
-          }}
-        />
-      </ThemeProvider>,
+      <TooltipHostProvider>
+        <ThemeProvider>
+          <QuantityStepper
+            quantity={0}
+            disabled={disabled}
+            onIncrement={() => {
+              setCount(count + 1);
+            }}
+            onDecrement={() => {
+              setCount(Math.max(0, count - 1));
+            }}
+          />
+        </ThemeProvider>
+      </TooltipHostProvider>,
     );
   });
   return { tree, getCount: () => count };
@@ -91,26 +94,230 @@ describe('QuantityStepper', () => {
       });
 
     await renderAt(1);
+    // The button is kept interactive so the tooltip can fire on hover/tap,
+    // but it reports "disabled" and no-ops the press at the boundary.
     expect(
       tree.root.findByProps({ testID: 'quantity-stepper-decrement' }).props
         .disabled,
+    ).toBe(false);
+    expect(
+      tree.root.findByProps({ testID: 'quantity-stepper-decrement' }).props
+        .accessibilityState.disabled,
     ).toBe(true);
     expect(
+      tree.root.findByProps({ testID: 'quantity-stepper-decrement' }).props
+        .onPress,
+    ).toBeUndefined();
+    expect(
       tree.root.findByProps({ testID: 'quantity-stepper-increment' }).props
-        .disabled,
+        .accessibilityState.disabled,
     ).toBe(false);
 
     await renderAt(20);
     expect(
       tree.root.findByProps({ testID: 'quantity-stepper-increment' }).props
         .disabled,
+    ).toBe(false);
+    expect(
+      tree.root.findByProps({ testID: 'quantity-stepper-increment' }).props
+        .accessibilityState.disabled,
     ).toBe(true);
     expect(
+      tree.root.findByProps({ testID: 'quantity-stepper-increment' }).props
+        .onPress,
+    ).toBeUndefined();
+    expect(
       tree.root.findByProps({ testID: 'quantity-stepper-decrement' }).props
-        .disabled,
+        .accessibilityState.disabled,
     ).toBe(false);
 
     await renderAt(10);
     expect(count).toBe(10);
+  });
+
+  it('shows the tooltip on the decrement button when at the minimum with minTooltip', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <TooltipHostProvider>
+          <ThemeProvider>
+            <QuantityStepper
+              quantity={1}
+              min={1}
+              minTooltip="Minimum order is 1 units"
+              onIncrement={() => {}}
+              onDecrement={() => {}}
+            />
+          </ThemeProvider>
+        </TooltipHostProvider>,
+      );
+    });
+
+    // Tooltip appears only on hover/tap, so fire the press trigger first.
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'quantity-stepper-decrement-tooltip-bubble',
+      }),
+    ).toThrow();
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'quantity-stepper-decrement-tooltip-trigger' })
+        .props.onPressIn();
+    });
+
+    expect(
+      tree.root.findByProps({ children: 'Minimum order is 1 units' }),
+    ).toBeDefined();
+  });
+
+  it('renders no tooltip when not at the minimum', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <QuantityStepper
+            quantity={3}
+            min={1}
+            minTooltip="Minimum order is 1 units"
+            onIncrement={() => {}}
+            onDecrement={() => {}}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'quantity-stepper-decrement-tooltip-bubble',
+      }),
+    ).toThrow();
+  });
+
+  it('renders no tooltip when at the minimum but minTooltip is omitted', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <QuantityStepper
+            quantity={1}
+            min={1}
+            onIncrement={() => {}}
+            onDecrement={() => {}}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'quantity-stepper-decrement-tooltip-bubble',
+      }),
+    ).toThrow();
+  });
+
+  it('shows the tooltip on the increment button when at the maximum with maxTooltip', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <TooltipHostProvider>
+          <ThemeProvider>
+            <QuantityStepper
+              quantity={20}
+              max={20}
+              maxTooltip="Maximum order is 20 units"
+              onIncrement={() => {}}
+              onDecrement={() => {}}
+            />
+          </ThemeProvider>
+        </TooltipHostProvider>,
+      );
+    });
+
+    // Tooltip appears only on hover/tap, so fire the press trigger first.
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'quantity-stepper-increment-tooltip-bubble',
+      }),
+    ).toThrow();
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'quantity-stepper-increment-tooltip-trigger' })
+        .props.onPressIn();
+    });
+
+    expect(
+      tree.root.findByProps({ children: 'Maximum order is 20 units' }),
+    ).toBeDefined();
+  });
+
+  it('renders no tooltip on the increment button when not at the maximum', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <QuantityStepper
+            quantity={5}
+            max={20}
+            maxTooltip="Maximum order is 20 units"
+            onIncrement={() => {}}
+            onDecrement={() => {}}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'quantity-stepper-increment-tooltip-bubble',
+      }),
+    ).toThrow();
+  });
+
+  it('renders no tooltip on the increment button when maxTooltip is omitted', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <QuantityStepper
+            quantity={20}
+            max={20}
+            onIncrement={() => {}}
+            onDecrement={() => {}}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'quantity-stepper-increment-tooltip-bubble',
+      }),
+    ).toThrow();
+  });
+
+  it('cancels the increment tooltip when the stepper is disabled', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <QuantityStepper
+            quantity={20}
+            max={20}
+            disabled
+            maxTooltip="Maximum order is 20 units"
+            onIncrement={() => {}}
+            onDecrement={() => {}}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'quantity-stepper-increment-tooltip-bubble',
+      }),
+    ).toThrow();
   });
 });
