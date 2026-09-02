@@ -1,10 +1,23 @@
 import { getCanteenFirestore } from '../config/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
+import { randomInt } from 'node:crypto';
 
 import type { OrderDocument } from '../types/order';
 
 /** Completed orders self-delete via Firestore TTL 72 hours after 'Done'. */
 export const ORDER_TTL_HOURS = 72;
+
+const MAX_ORDER_ID_ATTEMPTS = 5;
+
+export async function mintOrderId(): Promise<string> {
+  for (let attempt = 0; attempt < MAX_ORDER_ID_ATTEMPTS; attempt += 1) {
+    const candidate = `ORD-${randomInt(1000, 10000)}`;
+    if (!(await orderIdExists(candidate))) {
+      return candidate;
+    }
+  }
+  throw new Error('Unable to allocate a unique order reference');
+}
 
 export function orderExpireAt(completedAt: Date): Timestamp {
   return Timestamp.fromDate(
