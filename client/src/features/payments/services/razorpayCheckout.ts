@@ -7,7 +7,14 @@ import type {
   CheckoutSession,
 } from '../types';
 
-const CHECKOUT_JS_URL = 'https://checkout.razorpay.com/v1/checkout.js';
+const CHECKOUT_JS_URL =
+  'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
+
+// Razorpay can fire handler(={payment captured}) a few hundred ms AFTER the
+// modal's ondismiss fires (e.g. a card payment settling as the user closes
+// the sheet). We give a genuine success a short grace window so a real charge
+// never resolves as 'cancelled' and leaves the user thinking nothing happened.
+const ONDISMISS_GRACE_MS = 500;
 
 type WebRazorpayInstance = {
   open: () => void;
@@ -178,6 +185,21 @@ async function openWebCheckout(
       resolve({ kind: 'failed', message: 'Razorpay checkout unavailable' });
       return;
     }
+
+    let settled = false;
+    let dismissTimer: ReturnType<typeof setTimeout> | null = null;
+    const settle = (result: CheckoutResult) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (dismissTimer !== null) {
+        clearTimeout(dismissTimer);
+        dismissTimer = null;
+      }
+      resolve(result);
+    };
+
     const checkout = new RazorpayCtor({
       key: session.keyId,
       order_id: session.razorpayOrderId,
@@ -186,12 +208,19 @@ async function openWebCheckout(
       name: 'E-Canteen',
       theme: { color: palette.brandYellow },
       handler: (response) =>
-        resolve({ kind: 'success', confirmation: toConfirmation(response) }),
-      modal: { ondismiss: () => resolve({ kind: 'cancelled' }) },
+        settle({ kind: 'success', confirmation: toConfirmation(response) }),
+      modal: {
+        ondismiss: () => {
+          dismissTimer = setTimeout(
+            () => settle({ kind: 'cancelled' }),
+            ONDISMISS_GRACE_MS,
+          );
+        },
+      },
     });
     checkout.on('payment.failed', (response: unknown) => {
       const res = response as { error?: { description?: string } };
-      resolve({
+      settle({
         kind: 'failed',
         message: res.error?.description ?? 'Payment failed',
       });
