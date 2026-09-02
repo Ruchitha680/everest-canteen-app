@@ -34,6 +34,7 @@ import {
 import {
   getCanteenStatusHandler,
   putCanteenStatusHandler,
+  canteenStatusStreamHandler,
 } from '../controllers/canteenStatusController';
 import {
   resolveNamesController,
@@ -103,6 +104,7 @@ export function createRouter(): Router {
 
   router.get('/api/v1/canteen/status', getCanteenStatusHandler);
   router.put('/api/v1/canteen/status', putCanteenStatusHandler);
+  router.get('/api/v1/canteen/status/stream', canteenStatusStreamHandler);
 
   // Ticket routes
   router.get('/api/v1/tickets', requireAuth, ticketsListController);

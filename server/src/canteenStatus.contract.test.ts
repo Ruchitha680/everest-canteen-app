@@ -1,4 +1,5 @@
 import type { Express } from 'express';
+import http from 'node:http';
 import request from 'supertest';
 import { createApp } from './app';
 import { __resetInMemoryStoreForTests } from './services/menuService';
@@ -138,6 +139,99 @@ describe('/api/v1/canteen/status contract', () => {
       expect(allowed.status).toBe(200);
       expect(allowed.body).toStrictEqual({ status: 'paused' });
       delete process.env.MENU_WRITE_ALLOW_OPEN;
+    });
+  });
+
+  describe('SSE stream /api/v1/canteen/status/stream', () => {
+    let server: http.Server;
+
+    beforeEach((done) => {
+      server = app.listen(0, done);
+    });
+
+    afterEach((done) => {
+      // Destroy all connections so open SSE streams don't block close.
+      server.closeAllConnections();
+      server.close(done);
+    });
+
+    function getPort(): number {
+      return (server.address() as import('net').AddressInfo).port;
+    }
+
+    it('returns 200 with event-stream headers', (done) => {
+      const req = http.request(
+        `http://127.0.0.1:${getPort()}/api/v1/canteen/status/stream`,
+        { method: 'GET' },
+        (res) => {
+          expect(res.statusCode).toBe(200);
+          expect(res.headers['content-type']).toContain('text/event-stream');
+          expect(res.headers['cache-control']).toContain('no-cache');
+          res.destroy();
+          done();
+        },
+      );
+      req.on('error', (err) => {
+        if ((err as NodeJS.ErrnoException).code !== 'ECONNRESET') {
+          done(err);
+        }
+      });
+      req.end();
+    });
+
+    it('streams status changes when PUT is called', (done) => {
+      const received: string[] = [];
+      let buffer = '';
+      const port = getPort();
+
+      const req = http.request(
+        `http://127.0.0.1:${port}/api/v1/canteen/status/stream`,
+        { method: 'GET' },
+        (res) => {
+          res.on('data', (chunk: Buffer) => {
+            buffer += chunk.toString();
+            const lines = buffer.split('\n');
+            buffer = lines.pop() ?? '';
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                received.push(line.slice(6));
+              }
+            }
+          });
+        },
+      );
+      req.on('error', () => {
+        // Destroyed connections surface as 'aborted' on the response in
+        // newer Node (not ECONNRESET on the request); assertions happen in
+        // the PUT completion path below.
+      });
+      req.end();
+
+      // Wait for the SSE connection to establish, then PUT.
+      setTimeout(() => {
+        const putReq = http.request(
+          `http://127.0.0.1:${port}/api/v1/canteen/status`,
+          {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'Content-Length': Buffer.byteLength('{"status":"paused"}'),
+            },
+          },
+          (res) => {
+            res.resume();
+            // Give the SSE write time to arrive, then assert and close.
+            setTimeout(() => {
+              req.destroy();
+              expect(received.length).toBeGreaterThanOrEqual(1);
+              expect(received.some((e) => e.includes('"paused"'))).toBe(true);
+              done();
+            }, 300);
+          },
+        );
+        putReq.write('{"status":"paused"}');
+        putReq.end();
+      }, 50);
     });
   });
 });

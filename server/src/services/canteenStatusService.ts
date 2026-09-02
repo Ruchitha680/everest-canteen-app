@@ -1,6 +1,7 @@
 import { getCanteenFirestore } from '../config/firebase';
 import type { CanteenStatus } from '../types/menu';
 import { CANTEEN_STATUSES } from '../types/menu';
+import { emitCanteenStatusChange } from './canteenStatusEvents';
 import { resolveStoreMode, warnInMemoryOnce } from './storeMode';
 import { ValidationError, withFirestore } from './menuService';
 
@@ -48,6 +49,7 @@ export async function setCanteenStatus(
   if (resolveStoreMode() === 'inmemory') {
     warnInMemoryOnce('canteenStatusService');
     memoryStatus = status;
+    emitCanteenStatusChange(status);
     return memoryStatus;
   }
   await withFirestore(async () => {
@@ -56,5 +58,6 @@ export async function setCanteenStatus(
       .doc(STATUS_DOC_PATH[1])
       .set({ status, updatedAt: Date.now() }, { merge: true });
   });
+  emitCanteenStatusChange(status);
   return status;
 }
