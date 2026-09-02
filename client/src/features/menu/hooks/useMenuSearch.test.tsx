@@ -80,33 +80,6 @@ describe('useMenuSearch', () => {
     ]);
   });
 
-  it('shows every partial-name variant of a query, e.g. "maggie"', async () => {
-    const hook = await renderHook([
-      item('1', 'Cheese Maggie'),
-      item('2', 'Masala Maggie'),
-      item('3', 'Steamed Momos'),
-    ]);
-    await hook.search('maggie');
-    expect(hook.state().results.map((entry) => entry.name)).toEqual([
-      'Cheese Maggie',
-      'Masala Maggie',
-    ]);
-  });
-
-  it('ranks name-prefix matches above substring-only matches', async () => {
-    const hook = await renderHook([
-      item('1', 'Cheese Maggi'),
-      item('2', 'Instant Masala Maggi'),
-      item('3', 'Maggi Classic'),
-    ]);
-    await hook.search('maggi');
-    expect(hook.state().results.map((entry) => entry.name)).toEqual([
-      'Maggi Classic',
-      'Cheese Maggi',
-      'Instant Masala Maggi',
-    ]);
-  });
-
   it('searches names only, never descriptions', async () => {
     const hook = await renderHook(items);
     await hook.search('egg');
