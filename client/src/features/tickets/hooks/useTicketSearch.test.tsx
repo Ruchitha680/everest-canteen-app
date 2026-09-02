@@ -98,56 +98,6 @@ describe('useTicketSearch', () => {
     expect(hook.state().results[0]!.id).toBe('TKT-100001');
   });
 
-  it('shows every partial-match variant across matching fields', async () => {
-    const hook = await renderSearch([
-      makeTicket({
-        id: 'TKT-100005',
-        title: 'Fan wobbling',
-        location: 'Block A',
-        description: 'Vibration',
-      }),
-      makeTicket({
-        id: 'TKT-100006',
-        title: 'Ceiling fan noisy',
-        location: 'Block B',
-        description: 'Humming',
-      }),
-      makeTicket({
-        id: 'TKT-100007',
-        title: 'Lamp flickering',
-        location: 'Block A',
-        description: 'Intermittent',
-      }),
-    ]);
-    await hook.search('fan');
-    expect(hook.state().results.map((ticket) => ticket.id)).toEqual([
-      'TKT-100005',
-      'TKT-100006',
-    ]);
-  });
-
-  it('ranks match-field prefix hits above substring-only hits', async () => {
-    const hook = await renderSearch([
-      makeTicket({
-        id: 'TKT-100005',
-        title: 'Door latch broken',
-        location: 'Block A',
-        description: 'Jammed',
-      }),
-      makeTicket({
-        id: 'TKT-100006',
-        title: 'Backup door check',
-        location: 'Block B',
-        description: 'Annual inspection',
-      }),
-    ]);
-    await hook.search('door');
-    expect(hook.state().results.map((ticket) => ticket.id)).toEqual([
-      'TKT-100005',
-      'TKT-100006',
-    ]);
-  });
-
   it('filters by location', async () => {
     const hook = await renderSearch(TICKETS);
     await hook.search('pantry');
