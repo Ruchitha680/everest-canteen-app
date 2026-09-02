@@ -11,6 +11,9 @@ import { getFirebaseFirestore } from '../../../services/firebase/firebase';
 import { remoteSyncEnabled } from './menuApi';
 import type { MenuItem, ServiceStatus } from '../types';
 
+/** Default ceiling applied to menu items that predate the maxQuantity field. */
+const DEFAULT_MAX_QUANTITY = 20;
+
 /**
  * Live Firestore subscriptions for the shared menu (spec 007 follow-up).
  *
@@ -47,6 +50,12 @@ function toMenuItem(id: string, data: unknown): MenuItem | null {
     isAvailable: record.isAvailable !== false,
     minQuantity:
       typeof record.minQuantity === 'number' ? record.minQuantity : null,
+    // Legacy docs predating the maxQuantity field carry no value; default
+    // them to the standard ceiling so the "+" button is always bounded.
+    maxQuantity:
+      typeof record.maxQuantity === 'number'
+        ? record.maxQuantity
+        : DEFAULT_MAX_QUANTITY,
   };
 }
 
