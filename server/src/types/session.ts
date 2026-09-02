@@ -9,6 +9,9 @@ export interface SessionDocument {
     platform?: 'web' | 'android';
   } | null;
   email: string;
+  /** FCM token of the active device — used to filter notifications so only
+   *  the latest logged-in device receives them. */
+  activeFcmToken?: string;
 }
 
 export type SessionStatus = 'active' | 'invalidated' | 'none';
@@ -59,4 +62,13 @@ export interface SessionStatusResponse {
 export interface HeartbeatResponse {
   status: 'active';
   lastActiveAt: string;
+}
+
+export interface UpdateSessionFcmTokenRequest {
+  fcmToken: string;
+}
+
+export interface UpdateSessionFcmTokenResponse {
+  status: 'updated';
+  fcmToken: string;
 }
