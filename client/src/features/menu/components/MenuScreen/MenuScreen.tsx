@@ -8,6 +8,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
 import type { ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
+import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
 import { useCart } from '../../../cart/context/CartContext';
 import { useMenuData } from '../../context/MenuDataContext';
 import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
@@ -78,11 +79,13 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   menuDataRef.current = { toggleItemAvailability };
 
   const handleIncrement = useCallback((itemId: string) => {
-    const min = itemsRef.current.find(
-      (item) => item.id === itemId,
-    )?.minQuantity;
+    const item = itemsRef.current.find((i) => i.id === itemId);
 
-    cartRef.current.increment(itemId, min ?? undefined);
+    cartRef.current.increment(
+      itemId,
+      item?.minQuantity ?? undefined,
+      item?.maxQuantity ?? DEFAULT_MAX_QUANTITY,
+    );
   }, []);
 
   const handleDecrement = useCallback((itemId: string) => {
