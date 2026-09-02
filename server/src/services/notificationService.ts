@@ -383,10 +383,7 @@ export async function sendOrderCompletedNotification(
 ): Promise<void> {
   try {
     const rawTokens = await getTokensByUid(order.uid);
-    const userTokens = await filterToActiveSessionToken(
-      order.uid,
-      rawTokens,
-    );
+    const userTokens = await filterToActiveSessionToken(order.uid, rawTokens);
 
     const messages: Array<{ token: string; payload: NotificationPayload }> = [];
 
