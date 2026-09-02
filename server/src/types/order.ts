@@ -20,6 +20,14 @@ export interface OrderDocument {
   /** ISO string set when the order transitions to 'Done'. */
   completedAt?: string;
   /**
+   * Razorpay order id this order was paid against. Enables idempotent
+   * lookup so a webhook delivery and a client confirmation can never
+   * create two orders for one payment session.
+   */
+  razorpayOrderId?: string;
+  /** Razorpay payment id captured for this order. */
+  razorpayPaymentId?: string;
+  /**
    * Firestore Timestamp set to `completedAt + 72h` when the order is marked
    * Done; drives Firestore TTL so completed orders self-delete. Absent while
    * the order is ongoing so TTL never touches 'Confirmed' orders.
