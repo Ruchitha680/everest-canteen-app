@@ -61,16 +61,18 @@ export function ReportIssueModal({
   const prevVisibleRef = useRef(false);
   useEffect(() => {
     if (visible && !prevVisibleRef.current) {
-      setTitle(initialValues?.title ?? '');
-      setLocation(initialValues?.location ?? '');
-      setDescription(initialValues?.description ?? '');
-      setCategory(initialValues?.category ?? DEFAULT_CATEGORY);
+      if (isEditMode && initialValues) {
+        setTitle(initialValues.title);
+        setLocation(initialValues.location);
+        setDescription(initialValues.description ?? '');
+        setCategory(initialValues.category);
+      }
       setErrors({});
       setSubmitError(null);
       submittingRef.current = false;
     }
     prevVisibleRef.current = visible;
-  }, [visible, initialValues]);
+  }, [visible, isEditMode, initialValues]);
 
   async function submit(): Promise<void> {
     if (submittingRef.current) {
@@ -106,7 +108,12 @@ export function ReportIssueModal({
       category,
       description: description.trim(),
     });
-    if (!succeeded) {
+    if (succeeded) {
+      setTitle('');
+      setLocation('');
+      setDescription('');
+      setCategory(DEFAULT_CATEGORY);
+    } else {
       setSubmitError(
         isEditMode
           ? strings.tickets.updateFailed
