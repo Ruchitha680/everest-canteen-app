@@ -42,6 +42,7 @@ const SAMPLE_ITEMS: MenuItem[] = [
     imageUrl: '/images/food/breakfast-aloo-paratha.jpg',
     isAvailable: true,
     minQuantity: null,
+    maxQuantity: 20,
   },
 ];
 
@@ -72,6 +73,35 @@ describe('loadMenuItems', () => {
     mockGetItem.mockResolvedValue(JSON.stringify({ items: [] }));
 
     await expect(loadMenuItems()).resolves.toBeNull();
+  });
+
+  it('defaults legacy items without a maxQuantity to the fallback ceiling', async () => {
+    const legacy = [
+      {
+        id: 'legacy-item',
+        categoryId: 'breakfast',
+        name: 'Legacy',
+        price: 10,
+        isAvailable: true,
+        minQuantity: null,
+      },
+    ];
+    mockGetItem.mockResolvedValue(JSON.stringify(legacy));
+
+    const items = await loadMenuItems();
+    const [item] = items ?? [];
+
+    expect(item?.maxQuantity).toBe(20);
+  });
+
+  it('preserves an explicit nullable maxQuantity', async () => {
+    const unbounded = [{ ...SAMPLE_ITEMS[0], maxQuantity: null }];
+    mockGetItem.mockResolvedValue(JSON.stringify(unbounded));
+
+    const items = await loadMenuItems();
+    const [item] = items ?? [];
+
+    expect(item?.maxQuantity).toBeNull();
   });
 });
 
