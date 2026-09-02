@@ -59,16 +59,18 @@ describe('PaymentResultPopup', () => {
     ).toThrow();
   });
 
-  it('shows a centered, non-blocking square overlay with the title and message', () => {
+  it('shows a centered, blocking modal overlay with the title and message', () => {
     const tree = renderPopup({
       variant: 'error',
       title: 'Payment Failed',
       message: 'Please try again.',
     });
 
+    const modal = tree.root.findByProps({ testID: 'payment-result-modal' });
+    expect(modal.props.visible).toBe(true);
+
     const overlay = tree.root.findByProps({ testID: 'payment-result-overlay' });
-    expect(overlay.props.pointerEvents).toBe('box-none');
-    expect(flatten(overlay).position).toBe('absolute');
+    expect(overlay.props.onPress).toBeDefined();
 
     const box = tree.root.findByProps({ testID: 'payment-result-popup' });
     const style = flatten(box);
