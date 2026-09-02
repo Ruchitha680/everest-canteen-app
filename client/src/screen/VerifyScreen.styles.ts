@@ -34,9 +34,13 @@ export const createStyles = (theme: Theme) =>
     },
     content: {
       flex: 1,
+    },
+    contentScroll: {
+      flexGrow: 1,
       alignItems: 'center',
       paddingHorizontal: spacing.l,
       paddingTop: 20,
+      paddingBottom: spacing.xxl,
     },
     form: {
       width: '100%',

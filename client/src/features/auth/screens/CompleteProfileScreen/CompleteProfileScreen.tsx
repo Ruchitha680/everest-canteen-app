@@ -1,5 +1,6 @@
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -12,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PasswordInputField } from '../../../../components/PasswordInputField/PasswordInputField';
 import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButton';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
+import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import strings from '../../../../constants/strings.json';
 import { getAuthenticatedEmail } from '../../../../services/firebase/firebase';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -38,11 +40,14 @@ export function CompleteProfileScreen({
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+
   const styles = useMemo(
     () => createStyles(theme, width, insets.top, insets.bottom),
     [theme, width, insets.top, insets.bottom],
   );
+
   const router = useRouter();
+
   const { mode, oobCode } = useLocalSearchParams<{
     mode?: string;
     oobCode?: string;
@@ -57,6 +62,7 @@ export function CompleteProfileScreen({
   );
   const [handoffMissing, setHandoffMissing] = useState(false);
   const [registrationSuccess, setRegistrationSuccess] = useState(false);
+
   const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -71,17 +77,21 @@ export function CompleteProfileScreen({
     if (hasDeepLinkParams) {
       return;
     }
+
     let active = true;
+
     verifiedEmailSource.getVerifiedEmail().then((email) => {
       if (active) {
         setVerifiedEmail(email);
       }
     });
+
     try {
       setAuthenticatedEmail(getAuthenticatedEmail());
     } catch {
       setAuthenticatedEmail(null);
     }
+
     return () => {
       active = false;
     };
@@ -103,8 +113,10 @@ export function CompleteProfileScreen({
     ...(complete ? { complete } : {}),
     onComplete: () => {
       setRegistrationSuccess(true);
+
       clearVerifiedEmail();
       clearPendingRegistrationEmail();
+
       successTimerRef.current = setTimeout(() => {
         router.replace('/menu');
       }, 2500);
@@ -117,6 +129,7 @@ export function CompleteProfileScreen({
       router.replace('/screen/verify');
       return;
     }
+
     void form.submit();
   }, [form, router, effectiveVerifiedEmail]);
 
@@ -131,11 +144,23 @@ export function CompleteProfileScreen({
       <View
         style={[
           styles.container,
-          { alignItems: 'center', justifyContent: 'center' },
+          {
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
         ]}
       >
         <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={[styles.subtitle, { marginTop: 16, textAlign: 'center' }]}>
+
+        <Text
+          style={[
+            styles.subtitle,
+            {
+              marginTop: 16,
+              textAlign: 'center',
+            },
+          ]}
+        >
           {strings.auth.registration.completingSignIn}
         </Text>
       </View>
@@ -147,14 +172,25 @@ export function CompleteProfileScreen({
       <View
         style={[
           styles.container,
-          { alignItems: 'center', justifyContent: 'center', padding: 24 },
+          {
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          },
         ]}
       >
         <Text
-          style={[styles.subtitle, { textAlign: 'center', marginBottom: 16 }]}
+          style={[
+            styles.subtitle,
+            {
+              textAlign: 'center',
+              marginBottom: 16,
+            },
+          ]}
         >
           {deepLink.error}
         </Text>
+
         <PrimaryButton
           title={strings.auth.signIn}
           onPress={() => router.replace('/sign-in')}
@@ -167,95 +203,118 @@ export function CompleteProfileScreen({
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>{strings.auth.registration.title}</Text>
+
         <Text style={styles.subtitle}>
           {strings.auth.registration.subtitle}
         </Text>
       </View>
 
-      <ScrollView
+      <KeyboardAvoidingContainer
         style={styles.container}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
+        behavior={
+          Platform.OS === 'web'
+            ? undefined
+            : Platform.OS === 'ios'
+              ? 'padding'
+              : 'height'
+        }
       >
-        <Pressable
-          style={styles.backRow}
-          onPress={() => router.replace('/screen/verify')}
-          accessibilityRole="button"
-          accessibilityLabel={strings.auth.registration.back}
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.backChevron}>{'chevron_left'}</Text>
-          <Text style={styles.backText}>{strings.auth.registration.back}</Text>
-        </Pressable>
+          <Pressable
+            style={styles.backRow}
+            onPress={() => router.replace('/screen/verify')}
+            accessibilityRole="button"
+            accessibilityLabel={strings.auth.registration.back}
+          >
+            <Text style={styles.backChevron}>{'chevron_left'}</Text>
 
-        <TextInputField
-          label={strings.auth.registration.fullNameLabel}
-          value={form.values.fullName}
-          onChangeText={form.setFullName}
-          onBlur={form.blurFullName}
-          placeholder={strings.auth.registration.fullNamePlaceholder}
-          autoComplete="name"
-          error={form.errors.fullName}
-        />
-        <EmailAddressField
-          label={strings.auth.registration.emailLabel}
-          value={effectiveVerifiedEmail ?? ''}
-          error={form.errors.email}
-        />
-        <TextInputField
-          label={strings.auth.registration.phoneLabel}
-          value={form.values.phoneNumber}
-          onChangeText={form.setPhoneNumber}
-          placeholder={strings.auth.registration.phonePlaceholder}
-          keyboardType="phone-pad"
-          autoCapitalize="none"
-          autoComplete="tel"
-          onBlur={form.blurPhoneNumber}
-          error={form.errors.phoneNumber}
-        />
-        <PasswordInputField
-          label={strings.auth.registration.passwordLabel}
-          value={form.values.password}
-          onChangeText={form.setPassword}
-          onBlur={form.blurPassword}
-          error={form.errors.password}
-          placeholder={strings.auth.registration.passwordPlaceholder}
-        />
-        <PasswordInputField
-          label={strings.auth.registration.confirmPasswordLabel}
-          value={form.values.confirmPassword}
-          onChangeText={form.setConfirmPassword}
-          onBlur={form.blurConfirmPassword}
-          error={form.errors.confirmPassword}
-          placeholder={strings.auth.registration.passwordPlaceholder}
-        />
-        {handoffMissing || form.errorMessage ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorBannerText}>
-              {handoffMissing
-                ? strings.auth.registration.verifiedEmailUnavailable
-                : form.errorMessage}
+            <Text style={styles.backText}>
+              {strings.auth.registration.back}
             </Text>
-          </View>
-        ) : null}
-        <View style={styles.actions}>
-          <PrimaryButton
-            title={strings.auth.registration.createAccount}
-            onPress={handleSubmit}
-            loading={form.isSubmitting}
-            disabled={!canCreateAccount}
+          </Pressable>
+
+          <TextInputField
+            label={strings.auth.registration.fullNameLabel}
+            value={form.values.fullName}
+            onChangeText={form.setFullName}
+            onBlur={form.blurFullName}
+            placeholder={strings.auth.registration.fullNamePlaceholder}
+            autoComplete="name"
+            error={form.errors.fullName}
           />
-          {registrationSuccess ? (
-            <View style={styles.successBanner} testID="registration-success">
-              <View style={styles.successIcon}>
-                <Text style={styles.successIconText}>{'check'}</Text>
-              </View>
-              <Text style={styles.successText}>
-                {strings.auth.registration.successMessage}
+
+          <EmailAddressField
+            label={strings.auth.registration.emailLabel}
+            value={effectiveVerifiedEmail ?? ''}
+            error={form.errors.email}
+          />
+
+          <TextInputField
+            label={strings.auth.registration.phoneLabel}
+            value={form.values.phoneNumber}
+            onChangeText={form.setPhoneNumber}
+            placeholder={strings.auth.registration.phonePlaceholder}
+            keyboardType="phone-pad"
+            autoCapitalize="none"
+            autoComplete="tel"
+            onBlur={form.blurPhoneNumber}
+            error={form.errors.phoneNumber}
+          />
+
+          <PasswordInputField
+            label={strings.auth.registration.passwordLabel}
+            value={form.values.password}
+            onChangeText={form.setPassword}
+            onBlur={form.blurPassword}
+            error={form.errors.password}
+            placeholder={strings.auth.registration.passwordPlaceholder}
+          />
+
+          <PasswordInputField
+            label={strings.auth.registration.confirmPasswordLabel}
+            value={form.values.confirmPassword}
+            onChangeText={form.setConfirmPassword}
+            onBlur={form.blurConfirmPassword}
+            error={form.errors.confirmPassword}
+            placeholder={strings.auth.registration.passwordPlaceholder}
+          />
+
+          {handoffMissing || form.errorMessage ? (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorBannerText}>
+                {handoffMissing
+                  ? strings.auth.registration.verifiedEmailUnavailable
+                  : form.errorMessage}
               </Text>
             </View>
           ) : null}
-        </View>
-      </ScrollView>
+
+          <View style={styles.actions}>
+            <PrimaryButton
+              title={strings.auth.registration.createAccount}
+              onPress={handleSubmit}
+              loading={form.isSubmitting}
+              disabled={!canCreateAccount}
+            />
+
+            {registrationSuccess ? (
+              <View style={styles.successBanner} testID="registration-success">
+                <View style={styles.successIcon}>
+                  <Text style={styles.successIconText}>{'check'}</Text>
+                </View>
+
+                <Text style={styles.successText}>
+                  {strings.auth.registration.successMessage}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingContainer>
     </View>
   );
 }
