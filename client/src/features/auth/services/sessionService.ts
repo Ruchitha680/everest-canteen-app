@@ -210,3 +210,28 @@ export async function sendHeartbeat(): Promise<{ ok: boolean }> {
     return { ok: false };
   }
 }
+
+export async function updateSessionFcmToken(
+  fcmToken: string,
+): Promise<{ ok: boolean }> {
+  const token = await getIdToken();
+  if (!token) {
+    return { ok: false };
+  }
+
+  const baseUrl = apiBaseUrl();
+
+  try {
+    const response = await fetch(`${baseUrl}/api/v1/sessions/fcm-token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ fcmToken }),
+    });
+    return { ok: response.ok };
+  } catch {
+    return { ok: false };
+  }
+}
