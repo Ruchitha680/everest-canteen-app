@@ -16,6 +16,8 @@ export interface MenuItemDocument {
   price: number;
   available: boolean;
   minQuantity: number | null;
+  /** Optional for now: cart/order services don't enforce a ceiling yet. */
+  maxQuantity?: number | null;
   categoryId: string;
 }
 
