@@ -86,9 +86,7 @@ export function PaymentResultPopup({
 
             <View style={styles.iconCircle}>
               <MaterialIcons
-                name={
-                  popup.variant === 'success' ? 'check-circle' : 'error'
-                }
+                name={popup.variant === 'success' ? 'check-circle' : 'error'}
                 size={responsive.scale(26)}
                 color={
                   popup.variant === 'success'
