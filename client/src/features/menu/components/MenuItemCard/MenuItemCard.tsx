@@ -7,6 +7,7 @@ import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
 import type { MenuItem } from '../../types';
+import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
 import { createStyles } from './MenuItemCard.styles';
 import { FoodImage } from '../FoodImage/FoodImage';
 import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
@@ -145,6 +146,24 @@ export const MenuItemCard = memo(function MenuItemCard({
               <QuantityStepper
                 disabled={unavailable}
                 quantity={quantity}
+                min={item.minQuantity ?? undefined}
+                minTooltip={
+                  item.minQuantity
+                    ? strings.menu.minQuantityTooltip.replace(
+                        '{minQty}',
+                        String(item.minQuantity),
+                      )
+                    : undefined
+                }
+                max={item.maxQuantity ?? DEFAULT_MAX_QUANTITY}
+                maxTooltip={
+                  item.maxQuantity
+                    ? strings.menu.maxQuantityTooltip.replace(
+                        '{maxQty}',
+                        String(item.maxQuantity),
+                      )
+                    : undefined
+                }
                 onIncrement={
                   onIncrement ? () => onIncrement(item.id) : () => {}
                 }
