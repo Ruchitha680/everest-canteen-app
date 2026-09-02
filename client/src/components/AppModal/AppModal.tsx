@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import {
   Keyboard,
   Platform,
@@ -60,6 +60,7 @@ export function AppModal({
   // Web always presents as a centered dialog — a narrow browser window
   // still gets the popup, never the mobile bottom sheet.
   const isDialog = Platform.OS === 'web' || width > dimensions.mobileMaxWidth;
+  const panelPressed = useRef(false);
 
   return (
     <Modal
@@ -70,7 +71,13 @@ export function AppModal({
     >
       <Pressable
         style={styles.overlay}
-        onPress={onClose}
+        onPress={() => {
+          if (panelPressed.current) {
+            panelPressed.current = false;
+            return;
+          }
+          onClose();
+        }}
         testID="bottom-sheet-overlay"
       >
         <View
@@ -91,9 +98,13 @@ export function AppModal({
                 paddingBottom: Math.max(insets.bottom, theme.spacing.lg),
               },
             ]}
-            /* Swallows taps on the panel body so they never bubble to the
-               closing overlay; interactive children handle their own presses. */
-            onPress={(event) => event.stopPropagation()}
+            onPressIn={() => {
+              panelPressed.current = true;
+            }}
+            onPress={(event) => {
+              event.stopPropagation();
+              panelPressed.current = false;
+            }}
           >
             {children}
           </Pressable>
