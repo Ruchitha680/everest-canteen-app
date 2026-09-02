@@ -56,7 +56,7 @@ describe('AppModal', () => {
     const tree = await renderModal({}, 400);
 
     expect(
-      tree.root.findByProps({ testID: 'bottom-sheet-overlay' }).props.style,
+      tree.root.findByProps({ testID: 'bottom-sheet-avoid' }).props.style,
     ).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ justifyContent: 'flex-end' }),
@@ -73,7 +73,7 @@ describe('AppModal', () => {
       const tree = await renderModal({}, 1200);
 
       expect(
-        tree.root.findByProps({ testID: 'bottom-sheet-overlay' }).props.style,
+        tree.root.findByProps({ testID: 'bottom-sheet-avoid' }).props.style,
       ).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ justifyContent: 'center' }),

@@ -16,6 +16,9 @@ export const createStyles = ({
       gap: spacing.md,
       paddingBottom: spacing.md,
     },
+    scroll: {
+      flexShrink: 1,
+    },
     sheetContent: {
       gap: spacing.sm + 2,
     },

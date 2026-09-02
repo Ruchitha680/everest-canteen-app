@@ -6,13 +6,20 @@ export const createStyles = ({ colors, radius, spacing, shadow }: Theme) =>
     overlay: {
       flex: 1,
       backgroundColor: colors.overlay,
+    },
+    avoid: {
+      flex: 1,
+      width: '100%',
+    },
+    avoidSheet: {
       justifyContent: 'flex-end',
     },
-    overlayCentered: {
+    avoidCentered: {
       justifyContent: 'center',
     },
     panel: {
       width: '100%',
+      maxHeight: '100%',
       alignSelf: 'center',
       backgroundColor: colors.card,
     },

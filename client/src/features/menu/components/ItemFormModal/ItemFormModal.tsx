@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
@@ -204,9 +204,12 @@ export function ItemFormModal({
   return (
     <AppModal visible={visible} onClose={onClose}>
       <View ref={sheetRef} style={styles.sheet} testID="item-form-modal">
-        {/* Plain view, not a ScrollView: a scrolling ancestor would clip
-            AppSelect's absolutely-anchored option list. */}
-        <View style={styles.sheetContent}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.sheetContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <Text style={styles.title}>
             {item ? strings.menu.editItemTitle : strings.menu.addItemTitle}
           </Text>
@@ -290,7 +293,7 @@ export function ItemFormModal({
             }))}
             onSelect={chooseCategory}
           />
-        </View>
+        </ScrollView>
         <View style={styles.actionsRow}>
           <Pressable
             testID="form-cancel"
