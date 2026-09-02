@@ -1,0 +1,229 @@
+import { createHmac } from 'node:crypto';
+
+import { WebhookSignatureError, handleRazorpayWebhook } from './webhookService';
+import { getRazorpayWebhookSecret } from '../config/env';
+import {
+  getPaymentIntent,
+  markPaymentIntentFailed,
+} from '../models/paymentIntentModel';
+import { createOrderForPaidIntent } from './orderService';
+
+jest.mock('../config/env', () => ({
+  getRazorpayWebhookSecret: jest.fn(),
+}));
+jest.mock('../models/paymentIntentModel', () => ({
+  getPaymentIntent: jest.fn(),
+  markPaymentIntentFailed: jest.fn(),
+}));
+jest.mock('./orderService', () => ({
+  createOrderForPaidIntent: jest.fn(),
+}));
+
+const mockGetSecret = jest.mocked(getRazorpayWebhookSecret);
+const mockGetPaymentIntent = jest.mocked(getPaymentIntent);
+const mockMarkFailed = jest.mocked(markPaymentIntentFailed);
+const mockCreateOrderForPaidIntent = jest.mocked(createOrderForPaidIntent);
+
+const SECRET = 'rzp_webhook_secret_test';
+
+const CREATED_ORDER = {
+  orderId: 'ORD-1234',
+  uid: 'user-1',
+  status: 'Confirmed' as const,
+  createdAt: '2026-08-24T03:00:00.000Z',
+  items: [],
+  amountPaise: 4000,
+  currency: 'INR' as const,
+};
+
+function sign(body: string): string {
+  return createHmac('sha256', SECRET).update(body).digest('hex');
+}
+
+function capturedBody(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    event: 'payment.captured',
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_29QQoUBi66xm2f',
+          order_id: 'order_RB58MiP5SPFYyM',
+          amount: 4000,
+          status: 'captured',
+          ...overrides,
+        },
+      },
+    },
+  });
+}
+
+const INTENT = {
+  uid: 'user-1',
+  razorpayOrderId: 'order_RB58MiP5SPFYyM',
+  items: [
+    {
+      itemId: 'breakfast-aloo-paratha',
+      name: 'Aloo Paratha',
+      unitPriceRupees: 20,
+      quantity: 2,
+    },
+  ],
+  amountPaise: 4000,
+  currency: 'INR' as const,
+  status: 'pending' as const,
+  createdAt: '2026-08-24T03:00:00.000Z',
+};
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  mockGetSecret.mockReturnValue(SECRET);
+});
+
+describe('webhookService.handleRazorpayWebhook', () => {
+  it('rejects a tampered signature with WebhookSignatureError', async () => {
+    const body = capturedBody();
+
+    await expect(
+      handleRazorpayWebhook(
+        body,
+        `sha256=${createHmac('sha256', 'wrong').update(body).digest('hex')}`,
+      ),
+    ).rejects.toBeInstanceOf(WebhookSignatureError);
+
+    expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing signature header', async () => {
+    await expect(
+      handleRazorpayWebhook(capturedBody(), ''),
+    ).rejects.toBeInstanceOf(WebhookSignatureError);
+  });
+
+  it('accepts the sha256= header form', async () => {
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockCreateOrderForPaidIntent.mockResolvedValue({
+      order: CREATED_ORDER,
+      created: true,
+    });
+
+    await expect(
+      handleRazorpayWebhook(capturedBody(), `sha256=${sign(capturedBody())}`),
+    ).resolves.toBeUndefined();
+  });
+
+  it('accepts Razorpay comma-separated multi-signature headers', async () => {
+    const body = capturedBody();
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockCreateOrderForPaidIntent.mockResolvedValue({
+      order: CREATED_ORDER,
+      created: true,
+    });
+
+    await expect(
+      handleRazorpayWebhook(
+        body,
+        `sha256=stale_signature_ignored,sha256=${sign(body)}`,
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('builds the order on payment.captured', async () => {
+    const body = capturedBody();
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockCreateOrderForPaidIntent.mockResolvedValue({
+      order: CREATED_ORDER,
+      created: true,
+    });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockGetPaymentIntent).toHaveBeenCalledWith('order_RB58MiP5SPFYyM');
+    expect(mockCreateOrderForPaidIntent).toHaveBeenCalledWith({
+      intent: INTENT,
+      razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+    });
+  });
+
+  it('ignores payment.captured without an order id', async () => {
+    const body = capturedBody({ order_id: '' });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+  });
+
+  it('ignores payment.captured for an unknown razorpay order', async () => {
+    const body = capturedBody();
+    mockGetPaymentIntent.mockResolvedValue(null);
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+  });
+
+  it('ignores duplicate payment.captured deliveries once the intent is fulfilled', async () => {
+    const body = capturedBody();
+    mockGetPaymentIntent.mockResolvedValue({ ...INTENT, status: 'fulfilled' });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+  });
+
+  it('refuses to create an order when the captured amount mismatches the intent and marks the intent failed', async () => {
+    const body = capturedBody({ amount: 9999 });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+    expect(mockMarkFailed).toHaveBeenCalledWith(
+      'order_RB58MiP5SPFYyM',
+      'pay_29QQoUBi66xm2f',
+      'webhook amount mismatch',
+    );
+  });
+
+  it('marks the intent failed on payment.failed', async () => {
+    const body = JSON.stringify({
+      event: 'payment.failed',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_29QQoUBi66xm2f',
+            order_id: 'order_RB58MiP5SPFYyM',
+          },
+        },
+      },
+    });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockMarkFailed).toHaveBeenCalledWith(
+      'order_RB58MiP5SPFYyM',
+      'pay_29QQoUBi66xm2f',
+      'webhook payment.failed',
+    );
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+  });
+
+  it('ignores unsupported events without touching models', async () => {
+    const body = JSON.stringify({ event: 'subscription.activated' });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+    expect(mockMarkFailed).not.toHaveBeenCalled();
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+  });
+
+  it('ignores unparseable payload bodies after a valid signature', async () => {
+    await handleRazorpayWebhook('not-json', `sha256=${sign('not-json')}`);
+
+    expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+  });
+});
