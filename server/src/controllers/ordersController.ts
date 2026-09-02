@@ -2,6 +2,10 @@ import type { NextFunction, Request, Response } from 'express';
 
 import type { AuthenticatedRequest } from '../types/http';
 import {
+  PaymentIntentMissingError,
+  PaymentIntentRejectedError,
+} from '../models/paymentIntentModel';
+import {
   OrderValidationError,
   confirmPaymentAndCreateOrder,
   listCompletedOrders,
@@ -27,6 +31,14 @@ export function ordersCreateController(
     .then((result) => created(res, result))
     .catch((err: unknown) => {
       if (err instanceof OrderValidationError) {
+        failure(res, 400, 'VALIDATION', err.message);
+        return;
+      }
+      if (err instanceof PaymentIntentRejectedError) {
+        failure(res, 409, 'CONFLICT', err.message);
+        return;
+      }
+      if (err instanceof PaymentIntentMissingError) {
         failure(res, 400, 'VALIDATION', err.message);
         return;
       }
