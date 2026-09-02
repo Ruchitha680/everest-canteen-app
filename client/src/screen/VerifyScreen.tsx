@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import strings from '../constants/strings.json';
 import { AppTextInput } from '../components/AppTextInput/AppTextInput';
 import { AppButton } from '../components/AppButton/AppButton';
 import { InlineWarning } from '../components/InlineWarning/InlineWarning';
+import { KeyboardAvoidingContainer } from '../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { useTheme } from '../theme/ThemeProvider';
 import { useRegistration } from '../hooks/useRegistration';
 import { useVerificationDetection } from '../features/auth/hooks/useVerificationDetection';
@@ -15,8 +16,11 @@ import { createStyles } from './VerifyScreen.styles';
 
 export function VerifyScreen() {
   const theme = useTheme();
+
   const styles = useMemo(() => createStyles(theme), [theme]);
+
   const registration = useRegistration();
+
   const landingParameters = useLocalSearchParams<{
     mode?: string;
     oobCode?: string;
@@ -24,7 +28,9 @@ export function VerifyScreen() {
   }>();
 
   const busy = registration.submitState === 'sending';
+
   const linkSent = registration.submitState === 'sent';
+
   const hasEmail = registration.email.trim().length > 0;
 
   const onVerified = useCallback(() => {
@@ -51,11 +57,14 @@ export function VerifyScreen() {
   });
 
   const forwardedRef = useRef(false);
+
   useEffect(() => {
     if (forwardedRef.current) {
       return;
     }
+
     forwardedRef.current = true;
+
     detection.handleLandingParameters({
       mode: landingParameters.mode,
       oobCode: landingParameters.oobCode,
@@ -67,35 +76,45 @@ export function VerifyScreen() {
   // just came back from clicking it.
   const returnedFromEmailLink =
     String(landingParameters.src ?? '') === 'verify-return';
+
   const hasDirectLandingParameters =
     Boolean(landingParameters.mode) || Boolean(landingParameters.oobCode);
+
   const shouldAutoResolve =
     returnedFromEmailLink &&
     !hasDirectLandingParameters &&
     Boolean(storedPendingEmail);
 
   const autoResolveRef = useRef(false);
+
   useEffect(() => {
     if (autoResolveRef.current || !shouldAutoResolve) {
       return;
     }
+
     autoResolveRef.current = true;
+
     detection.reCheck();
   }, [detection, shouldAutoResolve]);
 
   const broadcastNavigatedRef = useRef(false);
+
   useEffect(() => {
     if (!linkSent) {
       broadcastNavigatedRef.current = false;
       return undefined;
     }
+
     const unsubscribe = subscribeToVerifyReturn(() => {
       if (broadcastNavigatedRef.current || detection.state !== 'idle') {
         return;
       }
+
       broadcastNavigatedRef.current = true;
+
       onVerified();
     });
+
     return unsubscribe;
   }, [linkSent, detection, onVerified]);
 
@@ -103,11 +122,14 @@ export function VerifyScreen() {
     if (!linkSent || Platform.OS !== 'web') {
       return undefined;
     }
+
     const recheckOnReturn = () => {
       detection.reCheck();
     };
+
     window.addEventListener('focus', recheckOnReturn);
     document.addEventListener('visibilitychange', recheckOnReturn);
+
     return () => {
       window.removeEventListener('focus', recheckOnReturn);
       document.removeEventListener('visibilitychange', recheckOnReturn);
@@ -116,10 +138,12 @@ export function VerifyScreen() {
 
   const directSignInLanding =
     landingParameters.mode === 'signIn' && Boolean(landingParameters.oobCode);
+
   const resolvingEmailReturn =
     ((returnedFromEmailLink && !hasDirectLandingParameters) ||
       directSignInLanding) &&
     (detection.state === 'idle' || detection.state === 'verified');
+
   const showForm = !resolvingEmailReturn;
 
   const blockedAsAlreadyRegistered =
@@ -134,111 +158,142 @@ export function VerifyScreen() {
             <View style={styles.brandBadge}>
               <Text style={styles.brandIcon}>🍽️</Text>
             </View>
+
             <Text style={styles.brandName}>E. Canteen</Text>
           </View>
-          <View style={styles.content}>
-            <View style={styles.form}>
-              <Pressable
-                accessibilityRole="link"
-                testID="verify-back-to-login"
-                onPress={() => {
-                  if (router.canGoBack()) {
-                    router.back();
-                  } else {
-                    router.replace('/sign-in');
+
+          <KeyboardAvoidingContainer
+            style={styles.content}
+            behavior={
+              Platform.OS === 'web'
+                ? undefined
+                : Platform.OS === 'ios'
+                  ? 'padding'
+                  : 'height'
+            }
+          >
+            <ScrollView
+              contentContainerStyle={styles.contentScroll}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.form}>
+                <Pressable
+                  accessibilityRole="link"
+                  testID="verify-back-to-login"
+                  onPress={() => {
+                    if (router.canGoBack()) {
+                      router.back();
+                    } else {
+                      router.replace('/sign-in');
+                    }
+                  }}
+                >
+                  <Text style={styles.backLink}>&lt; Back to login</Text>
+                </Pressable>
+
+                <Text style={styles.title}>Create account</Text>
+
+                <Text style={styles.subtitle}>
+                  Enter your email to get started
+                </Text>
+
+                <AppTextInput
+                  label="Email address"
+                  value={registration.email}
+                  onChangeText={registration.onEmailChange}
+                  error={
+                    registration.validationErrorKey === 'errorRequired'
+                      ? 'Email is required.'
+                      : registration.validationErrorKey === 'errorInvalidFormat'
+                        ? 'Enter a valid email address.'
+                        : registration.validationErrorKey === 'errorWrongDomain'
+                          ? 'Only Everest Engineering emails are accepted.'
+                          : undefined
                   }
-                }}
-              >
-                <Text style={styles.backLink}>&lt; Back to login</Text>
-              </Pressable>
-              <Text style={styles.title}>Create account</Text>
-              <Text style={styles.subtitle}>
-                Enter your email to get started
-              </Text>
-              <AppTextInput
-                label="Email address"
-                value={registration.email}
-                onChangeText={registration.onEmailChange}
-                error={
-                  registration.validationErrorKey === 'errorRequired'
-                    ? 'Email is required.'
-                    : registration.validationErrorKey === 'errorInvalidFormat'
-                      ? 'Enter a valid email address.'
-                      : registration.validationErrorKey === 'errorWrongDomain'
-                        ? 'Only Everest Engineering emails are accepted.'
-                        : undefined
-                }
-                keyboardType="email-address"
-                autoCapitalize="none"
-                placeholder="Enter email"
-                testID="register-email-input"
-              />
-              <View style={styles.buttonContainer}>
-                <AppButton
-                  label={strings.auth.registration.sendLink}
-                  loadingLabel="Sending…"
-                  onPress={() => void registration.submit()}
-                  disabled={busy || linkSent || !hasEmail}
-                  loading={busy}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  placeholder="Enter email"
+                  testID="register-email-input"
                 />
-              </View>
-              <View style={styles.hints}>
-                {linkSent ? (
-                  <View style={styles.linkSentWrap} testID="verify-link-sent">
-                    <View style={styles.linkSentBanner}>
-                      <View style={styles.linkSentIcon}>
-                        <Feather name="check" size={14} color="#fff" />
+
+                <View style={styles.buttonContainer}>
+                  <AppButton
+                    label={strings.auth.registration.sendLink}
+                    loadingLabel="Sending…"
+                    onPress={() => void registration.submit()}
+                    disabled={busy || linkSent || !hasEmail}
+                    loading={busy}
+                  />
+                </View>
+
+                <View style={styles.hints}>
+                  {linkSent ? (
+                    <View style={styles.linkSentWrap} testID="verify-link-sent">
+                      <View style={styles.linkSentBanner}>
+                        <View style={styles.linkSentIcon}>
+                          <Feather name="check" size={14} color="#fff" />
+                        </View>
+
+                        <Text style={styles.linkSentText}>
+                          Verification link sent. Please check in the spam to
+                          complete your profile.
+                        </Text>
                       </View>
-                      <Text style={styles.linkSentText}>
-                        Verification link sent. Please check in the spam to
-                        complete your profile.
+
+                      <Text style={styles.hint}>
+                        If you haven&apos;t got the link, please recheck the
+                        email.
                       </Text>
                     </View>
-                    <Text style={styles.hint}>
-                      If you haven&apos;t got the link, please recheck the
-                      email.
-                    </Text>
-                  </View>
-                ) : null}
-                {detection.state === 'transientError' ? (
-                  <View>
-                    <Text style={styles.hint}>
-                      {strings.auth.registration.verificationCheckFailed}
-                    </Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      testID="verify-recheck"
-                      onPress={() => detection.reCheck()}
-                    >
-                      <Text style={styles.recheckLink}>
-                        {strings.auth.registration.recheckStatus}
+                  ) : null}
+
+                  {detection.state === 'transientError' ? (
+                    <View>
+                      <Text style={styles.hint}>
+                        {strings.auth.registration.verificationCheckFailed}
                       </Text>
-                    </Pressable>
-                  </View>
-                ) : null}
-                {detection.state === 'unrecoverable' ? (
-                  <Text style={styles.hint}>
-                    {strings.auth.registration.verifiedEmailUnavailable}
-                  </Text>
-                ) : null}
-                {blockedAsAlreadyRegistered ? (
-                  <View testID="verify-already-registered">
-                    <InlineWarning
-                      message={strings.auth.registration.emailAlreadyRegistered}
-                      testID="verify-already-registered-warning"
-                    />
-                    <View style={styles.alreadyRegisteredActions}>
-                      <AppButton
-                        label={strings.auth.signIn}
-                        onPress={() => router.replace('/sign-in')}
-                        testID="verify-go-signin"
+
+                      <Pressable
+                        accessibilityRole="button"
+                        testID="verify-recheck"
+                        onPress={() => detection.reCheck()}
+                      >
+                        <Text style={styles.recheckLink}>
+                          {strings.auth.registration.recheckStatus}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+
+                  {detection.state === 'unrecoverable' ? (
+                    <Text style={styles.hint}>
+                      {strings.auth.registration.verifiedEmailUnavailable}
+                    </Text>
+                  ) : null}
+
+                  {blockedAsAlreadyRegistered ? (
+                    <View testID="verify-already-registered">
+                      <InlineWarning
+                        message={
+                          strings.auth.registration.emailAlreadyRegistered
+                        }
+                        testID="verify-already-registered-warning"
                       />
+
+                      <View style={styles.alreadyRegisteredActions}>
+                        <AppButton
+                          label={strings.auth.signIn}
+                          onPress={() => router.replace('/sign-in')}
+                          testID="verify-go-signin"
+                        />
+                      </View>
                     </View>
-                  </View>
-                ) : null}
+                  ) : null}
+                </View>
               </View>
-            </View>
-          </View>
+            </ScrollView>
+          </KeyboardAvoidingContainer>
         </>
       ) : (
         <View style={styles.completingWrap} testID="verify-completing">

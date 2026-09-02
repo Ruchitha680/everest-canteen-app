@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -28,6 +27,7 @@ import { useSessionConflict } from '../../hooks/useSessionConflict';
 import { useSession } from '../../context/SessionContext';
 import { AuthField } from '../AuthField/AuthField';
 import { SessionConflictPrompt } from '../SessionConflictPrompt/SessionConflictPrompt';
+import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { createStyles } from './LoginScreen.styles';
 
 type FieldName = 'email' | 'password';
@@ -281,9 +281,15 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
         </View>
         <Text style={styles.appName}>{strings.auth.appName}</Text>
       </View>
-      <KeyboardAvoidingView
+      <KeyboardAvoidingContainer
         style={styles.scroll}
-        behavior={Platform.OS === 'web' ? undefined : 'padding'}
+        behavior={
+          Platform.OS === 'web'
+            ? undefined
+            : Platform.OS === 'ios'
+              ? 'padding'
+              : 'height'
+        }
       >
         <ScrollView
           style={styles.scroll}
@@ -387,7 +393,7 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
             ) : null}
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContainer>
 
       {conflictInfo ? (
         <SessionConflictPrompt
