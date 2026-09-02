@@ -19,8 +19,24 @@ const SEED_PUSHED_STORAGE_KEY = 'menu.seedPushed.v1';
 export const REMOTE_POLL_INTERVAL_MS = 2000;
 
 /**
+ * Default ceiling applied to persisted items that predate the maxQuantity
+ * field, so existing cached menus still cap orders at a sane limit.
+ */
+const FALLBACK_MAX_QUANTITY = 20;
+
+function normalizeItems(items: MenuItem[]): MenuItem[] {
+  return items.map((item) => ({
+    ...item,
+    maxQuantity:
+      item.maxQuantity === undefined ? FALLBACK_MAX_QUANTITY : item.maxQuantity,
+  }));
+}
+
+/**
  * Loads the persisted menu item list. Returns null when nothing valid is
- * stored yet so callers can fall back to the seeded data.
+ * stored yet so callers can fall back to the seeded data. Legacy entries
+ * without a maxQuantity are defaulted to a sane ceiling so the "+" button is
+ * still bounded.
  */
 export async function loadMenuItems(): Promise<MenuItem[] | null> {
   try {
@@ -29,7 +45,10 @@ export async function loadMenuItems(): Promise<MenuItem[] | null> {
       return null;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as MenuItem[]) : null;
+    if (!Array.isArray(parsed)) {
+      return null;
+    }
+    return normalizeItems(parsed as MenuItem[]);
   } catch {
     return null;
   }
