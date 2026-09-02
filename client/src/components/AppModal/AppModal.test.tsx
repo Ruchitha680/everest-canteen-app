@@ -34,6 +34,13 @@ function overlayOf(tree: renderer.ReactTestRenderer) {
   return tree.root.findByProps({ testID: 'bottom-sheet-overlay' });
 }
 
+function innerPanelOf(tree: renderer.ReactTestRenderer) {
+  return tree.root.findAll((node) => {
+    const onPressIn = node.props.onPressIn;
+    return typeof onPressIn === 'function';
+  })[0]!;
+}
+
 describe('AppModal', () => {
   it('renders children over a dimmed scrim when visible', async () => {
     const tree = await renderModal();
@@ -49,6 +56,38 @@ describe('AppModal', () => {
     await act(async () => {
       overlayOf(tree).props.onPress();
     });
+    expect(closeCalls).toBe(1);
+  });
+
+  it('does not close when the press started inside the panel', async () => {
+    let closeCalls = 0;
+    const tree = await renderModal({ onClose: () => (closeCalls += 1) });
+
+    const innerPanel = innerPanelOf(tree);
+    await act(async () => {
+      innerPanel.props.onPressIn();
+    });
+    await act(async () => {
+      overlayOf(tree).props.onPress();
+    });
+
+    expect(closeCalls).toBe(0);
+  });
+
+  it('closes on overlay tap after a completed panel interaction', async () => {
+    let closeCalls = 0;
+    const tree = await renderModal({ onClose: () => (closeCalls += 1) });
+
+    const innerPanel = innerPanelOf(tree);
+    await act(async () => {
+      innerPanel.props.onPressIn();
+      innerPanel.props.onPress({ stopPropagation: jest.fn() });
+    });
+
+    await act(async () => {
+      overlayOf(tree).props.onPress();
+    });
+
     expect(closeCalls).toBe(1);
   });
 
