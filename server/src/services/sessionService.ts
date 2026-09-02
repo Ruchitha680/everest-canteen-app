@@ -8,6 +8,7 @@ import {
   getSession,
   invalidateSession,
   deleteSession,
+  updateSessionFcmToken,
 } from '../models/sessionModel';
 
 export class SessionNotFoundError extends Error {
@@ -64,6 +65,7 @@ interface CheckSessionParams {
     userAgent?: string;
     platform?: 'web' | 'android';
   };
+  fcmToken?: string;
 }
 
 export async function checkSession(params: CheckSessionParams): Promise<{
@@ -76,7 +78,7 @@ export async function checkSession(params: CheckSessionParams): Promise<{
     lastActiveAt: string;
   };
 }> {
-  const { uid, email, sessionId, takeover, deviceInfo } = params;
+  const { uid, email, sessionId, takeover, deviceInfo, fcmToken } = params;
 
   // A takeover ("Continue here") atomically claims this device as the active
   // session regardless of any prior active session. The previously-active
@@ -102,6 +104,7 @@ export async function checkSession(params: CheckSessionParams): Promise<{
         replacedSessionId: priorSessionId,
         deviceInfo: deviceInfo ?? null,
         email,
+        ...(fcmToken ? { activeFcmToken: fcmToken } : {}),
       });
     });
 
@@ -157,6 +160,7 @@ export async function checkSession(params: CheckSessionParams): Promise<{
         typeof data.sessionId === 'string' ? data.sessionId : null,
       deviceInfo: deviceInfo ?? null,
       email,
+      ...(fcmToken ? { activeFcmToken: fcmToken } : {}),
     });
     return { conflict: false as const };
   });
@@ -287,4 +291,27 @@ export async function getSessionStatus(uid: string): Promise<{
     createdAt: existing.createdAt,
     lastActiveAt: existing.lastActiveAt,
   };
+}
+
+export async function updateActiveFcmToken(
+  uid: string,
+  fcmToken: string,
+): Promise<boolean> {
+  return updateSessionFcmToken(uid, fcmToken);
+}
+
+/**
+ * Returns the FCM token of the currently active device for a user, or null if
+ * no active session exists or no token was registered. Used by the notification
+ * service to target only the latest device instead of broadcasting to all
+ * registered tokens.
+ */
+export async function getActiveSessionFcmToken(
+  uid: string,
+): Promise<string | null> {
+  const session = await getSession(uid);
+  if (!session || session.invalidatedAt) {
+    return null;
+  }
+  return session.activeFcmToken ?? null;
 }
