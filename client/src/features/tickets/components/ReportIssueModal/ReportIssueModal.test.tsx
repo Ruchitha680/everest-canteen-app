@@ -268,23 +268,59 @@ describe('ReportIssueModal', () => {
     );
   });
 
-  it('resets to defaults each time it reopens', async () => {
+  it('keeps an unsaved draft across close and reopen', async () => {
     const session = await makeReopenable();
     // First session: type something, then the parent closes it.
     await changeText(session.tree, 'report-title', 'Draft');
     await session.rerender(false);
-    // Parent reopens: form must start from a clean slate.
+    // Parent reopens: the half-entered form must not be lost.
+    const reopened = await session.rerender(true);
+    expect(findOne(reopened, 'report-title').props.value).toBe('Draft');
+  });
+
+  it('clears the form after a successful submit so the next report starts fresh', async () => {
+    const session = await makeReopenable();
+    await changeText(session.tree, 'report-title', 'Done ticket');
+    await changeText(session.tree, 'report-location', 'Block C / Room 9');
+    await press(findOne(session.tree, 'report-submit'));
+    await session.rerender(false);
     const reopened = await session.rerender(true);
     expect(findOne(reopened, 'report-title').props.value).toBe('');
     expect(findOne(reopened, 'report-location').props.value).toBe('');
   });
 
-  // Small harness to exercise the reset-on-open effect through prop changes.
+  it('loads the edited ticket fresh when edit mode reopens over a report draft', async () => {
+    const session = await makeReopenable();
+    await changeText(session.tree, 'report-title', 'Stale draft');
+    await session.rerender(false);
+    const reopened = await session.rerender(true, {
+      mode: 'edit',
+      initialValues: {
+        title: 'Fan noisy',
+        location: 'Block C / Room 9',
+        category: 'electrician' as const,
+      },
+    });
+    expect(findOne(reopened, 'report-title').props.value).toBe('Fan noisy');
+  });
+
+  // Small harness to exercise the open effect through prop changes.
   async function makeReopenable() {
     let tree!: renderer.ReactTestRenderer;
     const onClose = jest.fn();
     const onSubmit = resolvingSubmit();
-    const renderAt = async (isVisible: boolean) => {
+    const renderAt = async (
+      isVisible: boolean,
+      overrides: {
+        mode?: 'report' | 'edit';
+        initialValues?: {
+          title: string;
+          location: string;
+          category: 'electrician';
+          description?: string;
+        };
+      } = {},
+    ) => {
       await act(async () => {
         tree.update(
           safeArea(
@@ -292,6 +328,17 @@ describe('ReportIssueModal', () => {
               visible={isVisible}
               onClose={onClose}
               onSubmit={onSubmit}
+              mode={overrides.mode}
+              initialValues={
+                overrides.initialValues as
+                  | {
+                      title: string;
+                      location: string;
+                      category: 'electrician';
+                      description?: string;
+                    }
+                  | undefined
+              }
             />,
           ),
         );

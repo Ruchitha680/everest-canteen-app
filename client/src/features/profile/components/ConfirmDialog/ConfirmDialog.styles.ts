@@ -44,8 +44,12 @@ export const createStyles = ({
     },
     button: {
       flex: 1,
+      alignSelf: 'stretch',
+      flexDirection: 'row',
+      gap: spacing.s,
       borderRadius: radius.statusPill,
       paddingVertical: spacing.md + 2,
+      paddingHorizontal: spacing.md,
       alignItems: 'center',
       justifyContent: 'center',
     },
