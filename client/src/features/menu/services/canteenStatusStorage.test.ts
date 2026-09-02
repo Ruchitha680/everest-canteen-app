@@ -26,6 +26,11 @@ jest.mock('./menuRealtime', () => ({
     mockSubscribeStatus(...args),
 }));
 
+jest.mock('./canteenStatusRealtime', () => ({
+  realtimeCanteenStatusSupported: jest.fn(() => false),
+  subscribeRemoteCanteenStatusSSE: jest.fn(() => jest.fn()),
+}));
+
 const mockGetItem = AsyncStorage.getItem as jest.Mock;
 const mockSetItem = AsyncStorage.setItem as jest.Mock;
 
