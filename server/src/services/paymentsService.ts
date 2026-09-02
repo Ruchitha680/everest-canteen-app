@@ -1,10 +1,10 @@
 import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
-import { replaceCart } from '../models/cartModel';
+import { createPaymentIntent } from '../models/paymentIntentModel';
 import { getMenuItem } from '../models/menuModel';
-import type { CartItemEntry } from '../types/cart';
 import type {
   CheckoutItemRequest,
   CheckoutSessionResponse,
+  PaymentIntentItem,
 } from '../types/payments';
 import { MenuItemNotFoundError, MenuItemUnavailableError } from './cartService';
 
@@ -62,7 +62,7 @@ export async function createCheckoutSession(
 ): Promise<CheckoutSessionResponse> {
   const merged = mergeAndValidateItems(rawItems);
 
-  const cartEntries: CartItemEntry[] = [];
+  const intentItems: PaymentIntentItem[] = [];
   let amountPaise = 0;
   for (const [itemId, quantity] of merged) {
     const item = await getMenuItem(itemId);
@@ -76,20 +76,14 @@ export async function createCheckoutSession(
         `${item.name} is currently unavailable`,
       );
     }
-    cartEntries.push({
+    intentItems.push({
       itemId,
       name: item.name,
-      unitPrice: item.price,
-      qty: quantity,
+      unitPriceRupees: item.price,
+      quantity,
     });
     amountPaise += Math.round(item.price * 100) * quantity;
   }
-
-  // Snapshot the exact items being charged onto the server cart so order
-  // confirmation reads the same charged items/amount and cannot diverge from
-  // what the customer paid (the previous flow read a possibly-empty server cart
-  // at confirmation time and failed with a 400 after the payment was captured).
-  await replaceCart(uid.trim(), cartEntries);
 
   let keyId: string;
   let keySecret: string;
@@ -129,6 +123,20 @@ export async function createCheckoutSession(
       'payment provider returned an invalid order',
     );
   }
+
+  // Snapshot the charged items into a dedicated payment intent keyed by the
+  // razorpay order id. Order confirmation (client-driven or via webhook) builds
+  // the order from this intent — never from the mutable server cart — so the
+  // confirmed order always matches exactly what the customer was charged.
+  await createPaymentIntent({
+    uid: uid.trim(),
+    razorpayOrderId: payload.id,
+    items: intentItems,
+    amountPaise,
+    currency: 'INR',
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+  });
 
   return {
     razorpayOrderId: payload.id,
