@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -28,6 +29,7 @@ import { useSession } from '../../context/SessionContext';
 import { AuthField } from '../AuthField/AuthField';
 import { SessionConflictPrompt } from '../SessionConflictPrompt/SessionConflictPrompt';
 import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
+import logoSource from '../../../../../assets/images/e-canteen-logo.png';
 import { createStyles } from './LoginScreen.styles';
 
 type FieldName = 'email' | 'password';
@@ -277,7 +279,11 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
       <StatusBar style="light" />
       <View style={styles.header} testID="login-header">
         <View style={styles.brandBadge}>
-          <Text style={styles.brandIcon}>🍽️</Text>
+          <Image
+            source={logoSource}
+            style={styles.brandIcon}
+            resizeMode="contain"
+          />
         </View>
         <Text style={styles.appName}>{strings.auth.appName}</Text>
       </View>
