@@ -419,6 +419,44 @@ describe('sessionTracker', () => {
       stop();
     });
 
+    it('fires a single status check when focus and visibility change together', async () => {
+      const handlers: Record<string, (() => void) | undefined> = {};
+      Object.defineProperty(global, 'window', {
+        value: {
+          addEventListener: (event: string, handler: () => void) => {
+            handlers[event] = handler;
+          },
+          removeEventListener: jest.fn(),
+        },
+        writable: true,
+      });
+      Object.defineProperty(global, 'document', {
+        value: {
+          addEventListener: (event: string, handler: () => void) => {
+            handlers[event] = handler;
+          },
+          removeEventListener: jest.fn(),
+          visibilityState: 'visible',
+        },
+        writable: true,
+      });
+      mockGetSessionStatus.mockResolvedValue({
+        ok: true,
+        status: 'active',
+      });
+
+      const handler = jest.fn();
+      const stop = startSessionStatusPolling('user-123', handler);
+
+      handlers.visibilitychange?.();
+      handlers.focus?.();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(mockGetSessionStatus).toHaveBeenCalledTimes(1);
+      stop();
+    });
+
     it('stops polling when stop is called', () => {
       mockGetSessionStatus.mockResolvedValue({
         ok: true,

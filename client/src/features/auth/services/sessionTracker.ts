@@ -8,6 +8,11 @@ const STORAGE_KEY_PREFIX = 'everest.sessionInvalidated.';
 const OWN_SESSION_KEY_PREFIX = 'everest.ownSession.';
 const POLL_INTERVAL_MS = 5_000;
 const HEARTBEAT_INTERVAL_MS = 60_000;
+// Browsers fire `visibilitychange` and `focus` together when a tab regains
+// the foreground, so an immediate check runs from both handlers. Skipping any
+// check that already ran within this window collapses the pair into one call
+// and prevents overlapping in-flight requests.
+const TAB_RETURN_THROTTLE_MS = 2_000;
 
 function storageKey(uid: string): string {
   return `${STORAGE_KEY_PREFIX}${uid}`;
@@ -169,11 +174,17 @@ export function startSessionStatusPolling(
   handler: () => void,
 ): () => void {
   let stopped = false;
+  let lastCheckedAt = 0;
 
   const checkNow = async (): Promise<void> => {
     if (stopped) {
       return;
     }
+    const now = Date.now();
+    if (now - lastCheckedAt < TAB_RETURN_THROTTLE_MS) {
+      return;
+    }
+    lastCheckedAt = now;
     try {
       const result = await getSessionStatus();
       if (stopped) {

@@ -283,7 +283,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       retryRestore,
     }),
     [
-      state,
+      state.user,
+      state.role,
+      state.isLoading,
+      state.reason,
       setRole,
       getIdToken,
       clearSession,

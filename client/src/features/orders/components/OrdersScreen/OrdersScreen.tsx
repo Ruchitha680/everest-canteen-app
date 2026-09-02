@@ -222,7 +222,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       mounted = false;
       unsubscribe();
     };
-  }, [session]);
+  }, [session.user?.uid]);
 
   // Ongoing = still being prepared.
   const ongoingOrders = useMemo(
@@ -333,7 +333,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [statusTab, session, ordersRefresh]);
+  }, [statusTab, session.user?.uid, ordersRefresh]);
 
   /**
    * Handles the result returned by the Android Razorpay WebView.
