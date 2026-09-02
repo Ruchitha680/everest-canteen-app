@@ -30,11 +30,16 @@ jest.mock('expo-status-bar', () => ({
 }));
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({
+    push: jest.fn(),
+    replace: jest.fn(),
+    navigate: mockNavigate,
+  }),
   useNavigation: () => ({ addListener: jest.fn(() => jest.fn()) }),
   router: {
     push: jest.fn(),
     replace: jest.fn(),
+    navigate: jest.fn(),
   },
 }));
 
@@ -68,6 +73,7 @@ jest.mock('../../../cart/services/cartStorage', () => ({
 }));
 
 const mockPush = router.push as jest.Mock;
+const mockNavigate = jest.fn();
 
 /** Sibling probe that flips the shared service status inside one provider. */
 function StatusFlipper() {
@@ -205,6 +211,62 @@ describe('MenuScreen', () => {
 
     const userTree = await renderMenu('user');
     expect(exists(userTree, 'fab-add-item')).toBe(false);
+  });
+
+  it('hides the View Cart button for users when the cart is empty', async () => {
+    const tree = await renderMenu('user');
+    expect(exists(tree, 'view-cart-button')).toBe(false);
+  });
+
+  it('never shows the View Cart button for chefs', async () => {
+    const tree = await renderMenu('chef');
+    expect(exists(tree, 'view-cart-button')).toBe(false);
+  });
+
+  it('shows the View Cart button for users once an item is added and hides it when emptied', async () => {
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'quantity-stepper-increment').props.onPress();
+    });
+    expect(exists(tree, 'view-cart-button')).toBe(true);
+
+    const cartIcon = tree.root.findAll(
+      (node) =>
+        node.props &&
+        typeof node.props.name === 'string' &&
+        node.props.name.startsWith('shopping-cart'),
+    );
+    expect(cartIcon.length).toBeGreaterThan(0);
+
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        findOne(tree, 'quantity-stepper-decrement').props.onPress();
+      });
+      // The button stays mounted while it animates out; run the animation to
+      // completion so it unmounts.
+      await act(async () => {
+        jest.advanceTimersByTime(400);
+      });
+      expect(exists(tree, 'view-cart-button')).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('takes the user to the cart/checkout flow when View Cart is tapped', async () => {
+    mockNavigate.mockClear();
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'quantity-stepper-increment').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'view-cart-button').props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('/orders?role=user');
   });
 
   it('adds a new item through the form modal under the chosen category', async () => {
