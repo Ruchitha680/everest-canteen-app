@@ -1,10 +1,12 @@
 import { getMenuItem } from '../models/menuModel';
-import { replaceCart } from '../models/cartModel';
+import { createPaymentIntent } from '../models/paymentIntentModel';
 import { MenuItemNotFoundError, MenuItemUnavailableError } from './cartService';
 import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
 
 jest.mock('../models/menuModel', () => ({ getMenuItem: jest.fn() }));
-jest.mock('../models/cartModel', () => ({ replaceCart: jest.fn() }));
+jest.mock('../models/paymentIntentModel', () => ({
+  createPaymentIntent: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('../config/env', () => ({
   getRazorpayKeyId: jest.fn(),
   getRazorpayKeySecret: jest.fn(),
@@ -17,7 +19,7 @@ import {
 } from './paymentsService';
 
 const mockGetMenuItem = jest.mocked(getMenuItem);
-const mockReplaceCart = jest.mocked(replaceCart);
+const mockCreatePaymentIntent = jest.mocked(createPaymentIntent);
 const mockGetKeyId = jest.mocked(getRazorpayKeyId);
 const mockGetKeySecret = jest.mocked(getRazorpayKeySecret);
 
@@ -37,7 +39,7 @@ function mockFetch(
 describe('paymentsService.createCheckoutSession', () => {
   beforeEach(() => {
     mockGetMenuItem.mockReset();
-    mockReplaceCart.mockReset();
+    mockCreatePaymentIntent.mockReset();
     mockGetKeyId.mockReset();
     mockGetKeySecret.mockReset();
   });
@@ -74,17 +76,27 @@ describe('paymentsService.createCheckoutSession', () => {
     expect(mockGetMenuItem).toHaveBeenCalledTimes(1);
     expect(mockGetMenuItem).toHaveBeenCalledWith('egg-veggie-plate');
 
-    // The charged items are snapshotted onto the server cart so order
-    // confirmation always reads exactly what the customer is paying for.
-    expect(mockReplaceCart).toHaveBeenCalledTimes(1);
-    expect(mockReplaceCart).toHaveBeenCalledWith('user-1', [
-      {
-        itemId: 'egg-veggie-plate',
-        name: 'Egg & Veggie Plate',
-        unitPrice: 10.49,
-        qty: 2,
-      },
-    ]);
+    // The charged items are snapshotted onto a server-side payment intent so
+    // order confirmation always builds exactly what the customer is paying for
+    // (never a mutable client cart).
+    expect(mockCreatePaymentIntent).toHaveBeenCalledTimes(1);
+    expect(mockCreatePaymentIntent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uid: 'user-1',
+        razorpayOrderId: 'order_RB58MiP5SPFYyM',
+        items: [
+          {
+            itemId: 'egg-veggie-plate',
+            name: 'Egg & Veggie Plate',
+            unitPriceRupees: 10.49,
+            quantity: 2,
+          },
+        ],
+        amountPaise: 2098,
+        currency: 'INR',
+        status: 'pending',
+      }),
+    );
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [
       string,
