@@ -9,6 +9,7 @@ import {
   isFcmDeliverable,
   removeTokenFromAllUsers,
 } from './fcmTokenService';
+import { getActiveSessionFcmToken } from './sessionService';
 import type { OrderDocument } from '../types/order';
 import type { TicketDocument } from '../types/ticket';
 import type { UserDocument } from '../types/user';
@@ -42,6 +43,31 @@ function getTotalRupees(order: OrderDocument): string {
 
 function uniqueTokens(tokens: string[]): string[] {
   return Array.from(new Set(tokens));
+}
+
+/**
+ * Filters FCM/Expo token records to only the active session's token when
+ * available. Falls back to the full list when the active session token is not
+ * set (backward compat) or when the active token is not in the list (token
+ * rotated since last registration).
+ */
+async function filterToActiveSessionToken(
+  uid: string,
+  tokens: string[],
+): Promise<string[]> {
+  let activeToken: string | null;
+  try {
+    activeToken = await getActiveSessionFcmToken(uid);
+  } catch {
+    activeToken = null;
+  }
+  if (!activeToken || tokens.length === 0) {
+    return tokens;
+  }
+  if (tokens.includes(activeToken)) {
+    return [activeToken];
+  }
+  return tokens;
 }
 
 /**
@@ -356,7 +382,11 @@ export async function sendOrderCompletedNotification(
   order: OrderDocument,
 ): Promise<void> {
   try {
-    const userTokens = await getTokensByUid(order.uid);
+    const rawTokens = await getTokensByUid(order.uid);
+    const userTokens = await filterToActiveSessionToken(
+      order.uid,
+      rawTokens,
+    );
 
     const messages: Array<{ token: string; payload: NotificationPayload }> = [];
 
@@ -422,9 +452,14 @@ export async function sendTicketResolvedNotification(
     const reporterTokens = await getTokenRecordsByUid(ticket.uid);
     const payload = buildTicketResolvedPayload(ticket);
 
-    const fcmMessages = reporterTokens
+    const rawFcmTokens = reporterTokens
       .filter(isFcmDeliverable)
-      .map((entry) => ({ token: entry.token, payload }));
+      .map((entry) => entry.token);
+    const fcmTokens = await filterToActiveSessionToken(
+      ticket.uid,
+      rawFcmTokens,
+    );
+    const fcmMessages = fcmTokens.map((token) => ({ token, payload }));
     const expoMessages: ExpoPushMessage[] = reporterTokens
       .filter((entry) => entry.kind === 'expo')
       .map((entry) => ({
