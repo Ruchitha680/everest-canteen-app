@@ -171,6 +171,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
         imageUrl: null,
         isAvailable: true,
         minQuantity: draft.minQuantity,
+        maxQuantity: draft.maxQuantity,
       };
       setItems((current) => {
         const next = [...current, created];
