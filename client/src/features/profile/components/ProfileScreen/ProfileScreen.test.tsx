@@ -643,6 +643,9 @@ describe('delete account double confirmation (spec 010)', () => {
 
     const okButton = tree.root.findByProps({ testID: 'confirm-dialog-ok' });
     expect(typeof okButton.props.onPress).toBe('function');
+    const okStyle = flatStyle(okButton);
+    expect(okStyle.paddingVertical).toBeDefined();
+    expect(okStyle.paddingHorizontal).toBeDefined();
     await pressDialogAction(tree, 'confirm-dialog-ok');
 
     expectNoDialogRemains(tree);
