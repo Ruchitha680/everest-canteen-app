@@ -85,6 +85,19 @@ export const createStyles = (
       fontSize: typography.size.md,
       color: colors.textPrimary,
     },
+    skeletonNameShape: {
+      alignSelf: 'flex-start',
+      width: 140,
+      height: compact ? typography.size.lg : typography.size.xl,
+      borderRadius: radius.field,
+      backgroundColor: colors.actionBg,
+    },
+    skeletonAvatarShape: {
+      width: dimensions.avatarSize,
+      height: dimensions.avatarSize,
+      borderRadius: dimensions.avatarSize / 2,
+      backgroundColor: colors.actionBg,
+    },
     maxWidth: {
       alignSelf: 'center',
       width: '100%',

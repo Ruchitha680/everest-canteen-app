@@ -1,5 +1,6 @@
 import {
   ActivityIndicator,
+  LayoutAnimation,
   Platform,
   Pressable,
   ScrollView,
@@ -198,6 +199,14 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     const refresh = () => {
       void loadUserOrders().then((cached) => {
         if (mounted && cached) {
+          // Smoothly reflow the list when an order moves between statuses
+          // (e.g. chef marks it Done). Android needs the explicit hint;
+          // iOS and web animate layout changes natively.
+          if (Platform.OS === 'android') {
+            LayoutAnimation.configureNext(
+              LayoutAnimation.Presets.easeInEaseOut,
+            );
+          }
           setOrders(cached);
         }
       });

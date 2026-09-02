@@ -1,4 +1,10 @@
-import { ScrollView, Text, View } from 'react-native';
+import {
+  LayoutAnimation,
+  Platform,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { useRef, useState, useMemo, useEffect } from 'react';
 
 import { isRole } from '../../../auth/types';
@@ -18,10 +24,7 @@ import {
   fetchCompletedKitchenQueue,
   markOrderDone,
 } from '../../services/kitchenApi';
-import {
-  optimisticallyRemoveOrder,
-  restoreOrder,
-} from '../../services/kitchenQueueStorage';
+import { optimisticallyRemoveOrder } from '../../services/kitchenQueueStorage';
 import { createSegmentOverrides, createStyles } from './KitchenScreen.styles';
 import {
   resolveContactsViaApi,
@@ -30,6 +33,8 @@ import {
 
 const CONVERGED_CODES = new Set(['CONFLICT', 'NOT_FOUND']);
 
+/** Minimum time the "Marking…" state stays visible so the action is felt. */
+const MIN_MARK_DONE_VISIBLE_MS = 500;
 type QueueTab = 'ongoing' | 'delivered';
 
 const QUEUE_TABS: QueueTab[] = ['ongoing', 'delivered'];
@@ -48,6 +53,33 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [doneOrders, setDoneOrders] = useState<OrderSummary[]>([]);
   const [localDone, setLocalDone] = useState<OrderSummary[]>([]);
   const [doneRefresh, setDoneRefresh] = useState(0);
+  const [markingInProgress, setMarkingInProgress] = useState<Set<string>>(
+    () => new Set(),
+  );
+
+  /** Animates the queue/delivered lists when an order moves between statuses. */
+  function animateListChange(): void {
+    if (Platform.OS === 'android') {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    }
+  }
+
+  /** Marks an order as being processed so its button shows "Marking…". */
+  function beginMarking(orderId: string): void {
+    setMarkingInProgress((prev) => new Set(prev).add(orderId));
+  }
+
+  /** Marks an order as no longer being processed. */
+  function endMarking(orderId: string): void {
+    setMarkingInProgress((prev) => {
+      if (!prev.has(orderId)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.delete(orderId);
+      return next;
+    });
+  }
 
   function markDoneLocally(completed: OrderSummary): void {
     setLocalDone((prev) =>
@@ -174,30 +206,44 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
     }
     inFlightRef.current.add(order.orderId);
     setNotice(null);
+    beginMarking(order.orderId);
     try {
-      const removed = await optimisticallyRemoveOrder(order.orderId);
-      refresh();
+      // Keep the "Marking…" button visible long enough to feel the action,
+      // even if the API settles instantly.
+      const startedAt = Date.now();
+      const waitForFeedback = async () => {
+        const elapsed = Date.now() - startedAt;
+        if (elapsed < MIN_MARK_DONE_VISIBLE_MS) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, MIN_MARK_DONE_VISIBLE_MS - elapsed),
+          );
+        }
+      };
 
       const token = await session.getIdToken();
       if (!token) {
-        if (removed) {
-          await restoreOrder(removed);
-        }
-        refresh();
         setNotice(strings.kitchen.signInRequired);
         return;
       }
 
       try {
         const result = await markOrderDone(token, order.orderId);
+        await waitForFeedback();
+        // Success: animate the card out of the pending queue and into the
+        // delivered list. The shared channel confirms shortly; stay removed.
+        animateListChange();
+        await optimisticallyRemoveOrder(order.orderId);
         markDoneLocally(result.order ?? { ...order, status: 'Done' });
-        // Success: the shared channel confirms shortly; stay removed.
       } catch (err) {
         const code = err instanceof ApiError ? err.code : ('NETWORK' as const);
-        if (!CONVERGED_CODES.has(code)) {
-          if (removed) {
-            await restoreOrder(removed);
-          }
+        // CONFLICT/NOT_FOUND mean the order already left the queue
+        // (converged by a sibling action) — treat as silently done.
+        if (CONVERGED_CODES.has(code)) {
+          await waitForFeedback();
+          animateListChange();
+          await optimisticallyRemoveOrder(order.orderId);
+          markDoneLocally({ ...order, status: 'Done' });
+        } else {
           setNotice(
             code === 'UNAUTHORIZED'
               ? strings.kitchen.signInRequired
@@ -205,8 +251,6 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
                 ? strings.kitchen.accessDenied
                 : strings.kitchen.markDoneFailed,
           );
-        } else if (code === 'CONFLICT') {
-          markDoneLocally({ ...order, status: 'Done' });
         }
       } finally {
         refresh();
@@ -214,6 +258,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
       }
     } finally {
       inFlightRef.current.delete(order.orderId);
+      endMarking(order.orderId);
     }
   }
 
@@ -302,6 +347,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
                   order={order}
                   contact={contacts.get(order.uid)}
                   onMarkDone={() => void handleMarkDone(order)}
+                  markingDone={markingInProgress.has(order.orderId)}
                   testIDs={queueTestIds.get(order.orderId)}
                 />
               ))
