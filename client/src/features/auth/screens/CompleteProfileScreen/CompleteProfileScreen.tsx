@@ -224,6 +224,7 @@ export function CompleteProfileScreen({
           label={strings.auth.registration.confirmPasswordLabel}
           value={form.values.confirmPassword}
           onChangeText={form.setConfirmPassword}
+          onBlur={form.blurConfirmPassword}
           error={form.errors.confirmPassword}
           placeholder={strings.auth.registration.passwordPlaceholder}
         />

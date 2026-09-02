@@ -175,7 +175,7 @@ export function VerifyScreen() {
               />
               <View style={styles.buttonContainer}>
                 <AppButton
-                  label="Send Link"
+                  label={strings.auth.registration.sendLink}
                   loadingLabel="Sending…"
                   onPress={() => void registration.submit()}
                   disabled={busy || linkSent || !hasEmail}

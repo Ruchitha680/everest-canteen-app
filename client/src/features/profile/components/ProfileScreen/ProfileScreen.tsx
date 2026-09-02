@@ -1,6 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -367,14 +373,18 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
               }}
               variant="destructiveSoft"
             />
-            <AppButton
-              label={strings.profile.deleteAccount}
+            <Pressable
+              accessibilityRole="button"
+              style={[styles.deleteAction]}
               onPress={() => {
                 setDeleteError(null);
                 setDeleteModalVisible(true);
               }}
-              variant="destructiveOutline"
-            />
+            >
+              <Text style={styles.deleteActionLabel}>
+                {strings.profile.deleteAccount}
+              </Text>
+            </Pressable>
           </View>
         ) : null}
       </View>

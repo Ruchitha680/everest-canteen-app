@@ -294,6 +294,26 @@ describe('ProfileScreen', () => {
       expect(deleteStyle.borderWidth).toBe(1);
     });
 
+    it('makes the whole Delete Account box the press target, not just the label', async () => {
+      const tree = await renderScreen();
+
+      const deleteAction = actionInstance(tree, strings.profile.deleteAccount);
+      const style = flatStyle(deleteAction);
+      expect(style.paddingVertical).toBeDefined();
+      expect(style.paddingHorizontal).toBeDefined();
+      expect(style.borderWidth).toBe(1);
+
+      await act(async () => {
+        deleteAction.props.onPress();
+        await Promise.resolve();
+      });
+      expect(
+        tree.root.findByProps({
+          children: strings.profile.deleteConfirmTitle,
+        }),
+      ).toBeTruthy();
+    });
+
     it('navigates back when the header chevron is pressed', async () => {
       const tree = await renderScreen();
 

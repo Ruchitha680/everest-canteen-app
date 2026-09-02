@@ -59,7 +59,7 @@ export function validatePassword(value: string): string | null {
   return null;
 }
 
-function validateConfirmPassword(
+export function validateConfirmPassword(
   confirmPassword: string,
   password: string,
 ): string | null {
