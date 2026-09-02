@@ -13,11 +13,21 @@ export function createStyles(theme: Theme) {
       justifyContent: 'center',
       padding: spacing.l,
     },
+    center: {
+      flex: 1,
+      width: '100%',
+      maxWidth: 420,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     sheet: {
       width: '100%',
+      maxHeight: '100%',
       maxWidth: 420,
       backgroundColor: colors.card,
       borderRadius: 16,
+    },
+    sheetContent: {
       padding: spacing.l,
       gap: spacing.md,
     },
