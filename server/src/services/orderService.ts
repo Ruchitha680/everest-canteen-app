@@ -95,9 +95,7 @@ async function getUserProfileForOrder(
   };
 }
 
-async function verifyPaymentSoft(
-  razorpayPaymentId: string,
-): Promise<void> {
+async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
   // Soft verification (defense-in-depth, never a blocker): the Razorpay
   // webhook is the hard authority for "this payment was really captured".
   // Any failure here (provider down, rate-limited, slow) must NOT reject
@@ -117,9 +115,7 @@ async function verifyPaymentSoft(
 
   try {
     const response = await fetch(
-      `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(
-        razorpayPaymentId,
-      )}`,
+      `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(razorpayPaymentId)}`,
       {
         headers: {
           Authorization: `Basic ${auth}`,
@@ -130,7 +126,7 @@ async function verifyPaymentSoft(
     if (!response.ok) {
       console.warn(
         `[orderService] Razorpay verification HTTP ${response.status} ` +
-        `for ${razorpayPaymentId}; proceeding on signature authority`,
+          `for ${razorpayPaymentId}; proceeding on signature authority`,
       );
 
       return;
@@ -143,13 +139,13 @@ async function verifyPaymentSoft(
     if (payload.status !== 'captured') {
       console.warn(
         `[orderService] Payment ${razorpayPaymentId} reports status ` +
-        `${JSON.stringify(payload.status)}; proceeding on signature authority`,
+          `${JSON.stringify(payload.status)}; proceeding on signature authority`,
       );
     }
   } catch (err) {
     console.warn(
       `[orderService] Razorpay verification unreachable for ` +
-      `${razorpayPaymentId}; proceeding on signature authority`,
+        `${razorpayPaymentId}; proceeding on signature authority`,
       err,
     );
   }
@@ -191,8 +187,7 @@ export async function createOrderForPaidIntent(input: {
     name: entry.name,
     unitPriceRupees: entry.unitPriceRupees,
     quantity: entry.quantity,
-    lineAmountPaise:
-      Math.round(entry.unitPriceRupees * 100) * entry.quantity,
+    lineAmountPaise: Math.round(entry.unitPriceRupees * 100) * entry.quantity,
   }));
 
   const amountPaise = items.reduce(
@@ -200,32 +195,21 @@ export async function createOrderForPaidIntent(input: {
     0,
   );
 
-  const userProfile = await getUserProfileForOrder(
-    intent.uid,
-    email,
-  );
+  const userProfile = await getUserProfileForOrder(intent.uid, email);
 
   const customerName =
-    typeof input.customerName === 'string'
-      ? input.customerName.trim()
-      : '';
+    typeof input.customerName === 'string' ? input.customerName.trim() : '';
 
   const customerPhone =
-    typeof input.customerPhone === 'string'
-      ? input.customerPhone.trim()
-      : '';
+    typeof input.customerPhone === 'string' ? input.customerPhone.trim() : '';
 
   const buildOrder = (orderId: string): OrderDocument => ({
     orderId,
     uid: intent.uid,
 
-    ...(userProfile.userName
-      ? { userName: userProfile.userName }
-      : {}),
+    ...(userProfile.userName ? { userName: userProfile.userName } : {}),
 
-    ...(userProfile.userPhone
-      ? { userPhone: userProfile.userPhone }
-      : {}),
+    ...(userProfile.userPhone ? { userPhone: userProfile.userPhone } : {}),
 
     // Fall back to the caller-provided snapshot when the server-side
     // profile lookup found nothing.
@@ -300,21 +284,16 @@ export async function createOrderForPaidIntent(input: {
         await sendOrderPlacedNotification(
           claim.order,
           user,
-          typeof input.fcmToken === 'string'
-            ? input.fcmToken
-            : undefined,
+          typeof input.fcmToken === 'string' ? input.fcmToken : undefined,
         );
       } else {
         console.warn(
           `[Order] User doc not found for uid ${intent.uid}, ` +
-          `skipping notification`,
+            `skipping notification`,
         );
       }
     } catch (err) {
-      console.error(
-        '[Order] Error triggering notification:',
-        err,
-      );
+      console.error('[Order] Error triggering notification:', err);
     }
   }
 
@@ -345,13 +324,10 @@ export async function confirmPaymentAndCreateOrder(
   rawConfirmation: unknown,
   email?: string,
 ): Promise<OrderResponse> {
-  const body =
-    (rawConfirmation ?? {}) as Partial<ConfirmPaymentRequest>;
+  const body = (rawConfirmation ?? {}) as Partial<ConfirmPaymentRequest>;
 
   const razorpayOrderId =
-    typeof body.razorpayOrderId === 'string'
-      ? body.razorpayOrderId.trim()
-      : '';
+    typeof body.razorpayOrderId === 'string' ? body.razorpayOrderId.trim() : '';
 
   const razorpayPaymentId =
     typeof body.razorpayPaymentId === 'string'
@@ -363,14 +339,8 @@ export async function confirmPaymentAndCreateOrder(
       ? body.razorpaySignature.trim()
       : '';
 
-  if (
-    !razorpayOrderId ||
-    !razorpayPaymentId ||
-    !razorpaySignature
-  ) {
-    throw new OrderValidationError(
-      'Missing payment confirmation fields',
-    );
+  if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+    throw new OrderValidationError('Missing payment confirmation fields');
   }
 
   /*
@@ -387,15 +357,8 @@ export async function confirmPaymentAndCreateOrder(
     .update(`${razorpayOrderId}|${razorpayPaymentId}`)
     .digest('hex');
 
-  if (
-    !signaturesMatch(
-      expectedSignature,
-      razorpaySignature,
-    )
-  ) {
-    throw new OrderValidationError(
-      'Invalid payment signature',
-    );
+  if (!signaturesMatch(expectedSignature, razorpaySignature)) {
+    throw new OrderValidationError('Invalid payment signature');
   }
 
   /*
@@ -449,14 +412,10 @@ export async function confirmPaymentAndCreateOrder(
   return { order };
 }
 
-export async function listOrders(
-  uid: string,
-): Promise<OrdersListResponse> {
+export async function listOrders(uid: string): Promise<OrdersListResponse> {
   const orders = await listOrdersByUid(uid);
 
-  orders.sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  );
+  orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return { orders };
 }
@@ -475,15 +434,15 @@ export async function listCompletedOrders(): Promise<OrdersListResponse> {
 
 export type OrderDoneResult =
   | {
-    kind: 'ok';
-    order: OrderDocument;
-  }
+      kind: 'ok';
+      order: OrderDocument;
+    }
   | {
-    kind: 'not-found';
-  }
+      kind: 'not-found';
+    }
   | {
-    kind: 'conflict';
-  };
+      kind: 'conflict';
+    };
 
 /**
  * Completes exactly one order.
@@ -503,11 +462,10 @@ export async function markOrderDone(
   orderId: string,
   rawBody: unknown,
 ): Promise<OrderDoneResult> {
-  const body =
-    rawBody as
+  const body = rawBody as
     | {
-      status?: unknown;
-    }
+        status?: unknown;
+      }
     | null
     | undefined;
 
@@ -517,9 +475,7 @@ export async function markOrderDone(
     Object.keys(body).length !== 1 ||
     body.status !== 'Done'
   ) {
-    throw new OrderValidationError(
-      'body must be {"status":"Done"}',
-    );
+    throw new OrderValidationError('body must be {"status":"Done"}');
   }
 
   const outcome = await transitionOrderToDone(orderId);
@@ -565,10 +521,7 @@ export async function markOrderDone(
   try {
     await sendOrderCompletedNotification(found.data);
   } catch (err) {
-    console.error(
-      '[Order] Error triggering completion notification:',
-      err,
-    );
+    console.error('[Order] Error triggering completion notification:', err);
   }
 
   return {
