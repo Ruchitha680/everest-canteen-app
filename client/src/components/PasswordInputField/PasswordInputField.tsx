@@ -13,6 +13,8 @@ interface PasswordInputFieldProps {
   error?: string | null;
   autoComplete?: 'new-password' | 'current-password' | 'off';
   placeholder?: string;
+  returnKeyType?: 'next' | 'done';
+  onSubmitEditing?: () => void;
 }
 
 export function PasswordInputField({
@@ -23,6 +25,8 @@ export function PasswordInputField({
   error,
   autoComplete = 'new-password',
   placeholder,
+  returnKeyType = 'next',
+  onSubmitEditing,
 }: PasswordInputFieldProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -49,6 +53,8 @@ export function PasswordInputField({
         autoCapitalize="none"
         autoComplete={autoComplete}
         placeholder={placeholder}
+        returnKeyType={returnKeyType}
+        onSubmitEditing={onSubmitEditing}
         trailing={
           <Pressable
             onPress={() => setVisible((current) => !current)}
