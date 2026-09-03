@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useNavigation } from 'expo-router';
+import { Animated, Pressable, ScrollView, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
@@ -44,6 +45,53 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   const isChef = role === 'chef';
 
+  // Users get a floating View Cart button whenever their cart has items; it
+  // stays pinned while the menu scrolls. Chefs have no cart checkout flow.
+  const showCartButton = !isChef && cart.hasItems;
+
+  // Slide the View Cart button in from below when the cart gains its first
+  // item and slide it back out when the cart empties. The button is kept
+  // mounted while it animates out so the exit transition is visible, then
+  // unmounted (mounted=false). Values are driven on the native driver.
+  const [cartButtonMounted, setCartButtonMounted] = useState(showCartButton);
+  const cartSlide = useRef(new Animated.Value(showCartButton ? 0 : 1)).current;
+  const cartOpac = useRef(new Animated.Value(showCartButton ? 1 : 0)).current;
+  const cartButtonHeight = useRef(0);
+
+  useEffect(() => {
+    cartSlide.stopAnimation();
+    cartOpac.stopAnimation();
+
+    if (showCartButton) {
+      setCartButtonMounted(true);
+      Animated.parallel([
+        Animated.timing(cartSlide, {
+          toValue: 0,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.timing(cartOpac, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else if (cartButtonMounted) {
+      Animated.parallel([
+        Animated.timing(cartSlide, {
+          toValue: 1,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.timing(cartOpac, {
+          toValue: 0,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+      ]).start(() => setCartButtonMounted(false));
+    }
+  }, [showCartButton, cartButtonMounted, cartSlide, cartOpac]);
+
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     categories[0]?.id ?? '',
   );
@@ -57,6 +105,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   // don't force a re-render of the whole list: with the overlays already
   // closed the dismiss setters are no-ops and React bails out.
   const navigation = useNavigation();
+  const router = useRouter();
 
   useEffect(
     () =>
@@ -252,6 +301,44 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         >
           <Text style={styles.fabIcon}>+</Text>
         </Pressable>
+      ) : null}
+
+      {cartButtonMounted ? (
+        <Animated.View
+          testID="view-cart-anim"
+          pointerEvents={showCartButton ? 'auto' : 'none'}
+          style={{
+            transform: [
+              {
+                translateY: cartSlide.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, cartButtonHeight.current || 64],
+                }),
+              },
+            ],
+            opacity: cartOpac,
+          }}
+          onLayout={(e) => {
+            cartButtonHeight.current = e.nativeEvent.layout.height;
+          }}
+        >
+          <Pressable
+            testID="view-cart-button"
+            accessibilityRole="button"
+            accessibilityLabel={strings.cart.viewCart}
+            style={styles.cartButton}
+            onPress={() => {
+              router.navigate(`/orders?role=${role}`);
+            }}
+          >
+            <Feather
+              name="shopping-cart"
+              size={16}
+              color={styles.cartButtonIcon.color}
+            />
+            <Text style={styles.cartButtonLabel}>{strings.cart.viewCart}</Text>
+          </Pressable>
+        </Animated.View>
       ) : null}
 
       <ItemFormModal

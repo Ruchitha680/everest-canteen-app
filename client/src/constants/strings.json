@@ -245,6 +245,7 @@
   },
 
   "cart": {
+    "viewCart": "View Cart",
     "errors": {
       "network": "Couldn't reach the kitchen. Check your connection and try again.",
       "unavailable": "Sorry, this item just sold out.",
