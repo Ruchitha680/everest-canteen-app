@@ -8,6 +8,7 @@ import {
   TicketNotFoundError,
   TicketStateConflictError,
   TicketValidationError,
+  deleteOwnTicket,
   editOwnTicket,
   getTicketDetails,
   listTicketsForViewer,
@@ -16,6 +17,7 @@ import {
 } from '../services/ticketService';
 import {
   ticketsCreateController,
+  ticketsDeleteController,
   ticketsGetController,
   ticketsListController,
   ticketsResolveController,
@@ -27,6 +29,7 @@ jest.mock('../services/ticketService', () => ({
   listTicketsForViewer: jest.fn(),
   getTicketDetails: jest.fn(),
   editOwnTicket: jest.fn(),
+  deleteOwnTicket: jest.fn(),
   resolveTicketAsChef: jest.fn(),
   TicketValidationError: class TicketValidationError extends Error {},
   TicketNotFoundError: class TicketNotFoundError extends Error {},
@@ -38,6 +41,7 @@ const mockReport = jest.mocked(reportTicket);
 const mockList = jest.mocked(listTicketsForViewer);
 const mockGet = jest.mocked(getTicketDetails);
 const mockEdit = jest.mocked(editOwnTicket);
+const mockDelete = jest.mocked(deleteOwnTicket);
 const mockResolve = jest.mocked(resolveTicketAsChef);
 
 const TICKET: TicketDocument = {
@@ -69,6 +73,7 @@ function buildApp(options: { chef?: boolean } = {}): Express {
   app.post('/api/v1/tickets', ticketsCreateController);
   app.get('/api/v1/tickets/:ticketId', ticketsGetController);
   app.patch('/api/v1/tickets/:ticketId', ticketsUpdateController);
+  app.delete('/api/v1/tickets/:ticketId', ticketsDeleteController);
   app.post('/api/v1/tickets/:ticketId/resolve', ticketsResolveController);
   app.use(errorHandler);
   return app;
@@ -86,6 +91,7 @@ describe('ticketsController', () => {
     mockList.mockReset();
     mockGet.mockReset();
     mockEdit.mockReset();
+    mockDelete.mockReset();
     mockResolve.mockReset();
   });
 
@@ -193,6 +199,38 @@ describe('ticketsController', () => {
 
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('CONFLICT');
+    });
+  });
+
+  describe('delete', () => {
+    it('deletes the caller-owned ticket on success', async () => {
+      mockDelete.mockResolvedValue({ deleted: true });
+
+      const res = await request(app).delete('/api/v1/tickets/TKT-123456');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({ deleted: true });
+      expect(mockDelete).toHaveBeenCalledWith('TKT-123456', 'user-1');
+    });
+
+    it('maps non-owner deletion to 403', async () => {
+      mockDelete.mockRejectedValue(
+        new TicketAccessDeniedError('You can only access your own tickets'),
+      );
+
+      const res = await request(app).delete('/api/v1/tickets/TKT-123456');
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('maps unknown ids to 404', async () => {
+      mockDelete.mockRejectedValue(new TicketNotFoundError('Ticket not found'));
+
+      const res = await request(app).delete('/api/v1/tickets/TKT-000000');
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('NOT_FOUND');
     });
   });
 

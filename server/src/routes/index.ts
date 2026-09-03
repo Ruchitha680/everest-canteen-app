@@ -39,6 +39,7 @@ import {
   resolveNamesController,
   ticketsCleanupController,
   ticketsCreateController,
+  ticketsDeleteController,
   ticketsGetController,
   ticketsListController,
   ticketsResolveController,
@@ -112,6 +113,11 @@ export function createRouter(): Router {
     '/api/v1/tickets/:ticketId',
     requireAuth,
     ticketsUpdateController,
+  );
+  router.delete(
+    '/api/v1/tickets/:ticketId',
+    requireAuth,
+    ticketsDeleteController,
   );
   router.post(
     '/api/v1/tickets/:ticketId/resolve',
