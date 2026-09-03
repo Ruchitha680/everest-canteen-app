@@ -1,5 +1,6 @@
 import { act } from 'react';
 import {
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -152,7 +153,7 @@ describe('LoginScreen', () => {
     expect(style.fontSize).toBe(30);
   });
 
-  it('renders the emoji badge logo like the verify screen header', async () => {
+  it('renders the brand logo badge like the verify screen header', async () => {
     const tree = await renderLoginScreen();
 
     const header = tree.root.findByProps({ testID: 'login-header' });
@@ -161,11 +162,13 @@ describe('LoginScreen', () => {
     expect(headerStyle.paddingTop).toBe(theme.spacing.l * 2 + theme.spacing.m);
     expect(headerStyle.paddingBottom).toBe(50);
 
-    const badge = tree.root.findByProps({ children: '🍽️' }).parent!;
-    const badgeStyle = StyleSheet.flatten(badge.props.style);
-    expect(badgeStyle.width).toBe(64);
-    expect(badgeStyle.height).toBe(64);
-    expect(badgeStyle.borderRadius).toBe(12);
+    const image = tree.root.findByType(Image);
+    const imageStyle = StyleSheet.flatten(image.props.style);
+    expect(imageStyle.width).toBe(48);
+    expect(imageStyle.height).toBe(45);
+    expect(StyleSheet.flatten(image.parent!.props.style).width).toBe(64);
+    expect(StyleSheet.flatten(image.parent!.props.style).height).toBe(64);
+    expect(StyleSheet.flatten(image.parent!.props.style).borderRadius).toBe(12);
   });
 
   it('renders the centralized welcome copy', async () => {

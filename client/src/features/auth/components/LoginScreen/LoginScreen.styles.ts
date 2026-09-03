@@ -51,7 +51,8 @@ export const createStyles = (
       justifyContent: 'center',
     },
     brandIcon: {
-      fontSize: typography.size.xxl,
+      width: 48,
+      height: 45,
     },
     appName: {
       fontFamily: fonts.semibold,
