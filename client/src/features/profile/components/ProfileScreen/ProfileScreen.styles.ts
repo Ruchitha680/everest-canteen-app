@@ -101,6 +101,7 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       fontFamily: fonts.bold,
       fontSize: typography.size.lg,
       color: colors.heading,
+      flexShrink: 1,
     },
     row: {
       alignSelf: 'stretch',

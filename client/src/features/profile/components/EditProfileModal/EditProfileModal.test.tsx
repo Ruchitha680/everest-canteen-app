@@ -13,6 +13,7 @@ import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { ProfileView } from '../../types';
 import { EditProfileModal } from './EditProfileModal';
+import { NAME_MAX_LENGTH } from '../../../../utils/validation';
 
 const PROFILE: ProfileView = {
   role: 'user',
@@ -178,6 +179,26 @@ describe('EditProfileModal', () => {
     expect(
       tree.root.findAllByProps({
         children: strings.profile.editValidation.nameSpacing,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rejects a name that exceeds the maximum length', async () => {
+    const tree = await renderModal();
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-name').props.onChangeText!(
+        'A'.repeat(NAME_MAX_LENGTH + 1) as never,
+      );
+    });
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+    expect(
+      tree.root.findAllByProps({
+        children: `Name must be ${NAME_MAX_LENGTH} characters or fewer`,
       }).length,
     ).toBeGreaterThanOrEqual(1);
   });

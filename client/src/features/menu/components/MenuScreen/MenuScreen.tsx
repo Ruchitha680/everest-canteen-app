@@ -10,6 +10,7 @@ import type { Role } from '../../../auth/types';
 import type { ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
 import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
+import { ALL_CATEGORY_ID } from '../../data/menuData';
 import { useCart } from '../../../cart/context/CartContext';
 import { useMenuData } from '../../context/MenuDataContext';
 import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
@@ -17,6 +18,7 @@ import { MenuItemCard } from '../MenuItemCard/MenuItemCard';
 import { EmptyCategoryState } from '../EmptyCategoryState/EmptyCategoryState';
 import { PausedState } from '../PausedState/PausedState';
 import { ItemFormModal, type ItemDraft } from '../ItemFormModal/ItemFormModal';
+import { AddCategoryModal } from '../AddCategoryModal/AddCategoryModal';
 import { SearchInput } from '../SearchInput/SearchInput';
 import { CenteredState } from '../CenteredState/CenteredState';
 import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
@@ -41,6 +43,8 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     toggleItemAvailability,
     saveItem,
     deleteItem,
+    addCategory,
+    deleteCategory,
   } = useMenuData();
 
   const isChef = role === 'chef';
@@ -97,6 +101,17 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   );
   const [formItem, setFormItem] = useState<'new' | null | string>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  // Label snapshot captured when the Add popup opens, so the just-created
+  // name is never treated as its own "already exists" duplicate while the
+  // modal is still closing.
+  const [addCategoryLabels, setAddCategoryLabels] = useState<string[]>([]);
+  const [pendingDeleteCategoryId, setPendingDeleteCategoryId] = useState<
+    string | null
+  >(null);
+  const [blockedCategoryId, setBlockedCategoryId] = useState<string | null>(
+    null,
+  );
 
   // Tabs keep inactive screens attached (detachInactiveScreens: false) so
   // switching never re-layouts the item list. Dismiss modal overlays when the
@@ -112,6 +127,10 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
       navigation.addListener('blur', () => {
         setFormItem(null);
         setPendingDeleteId(null);
+        setShowAddCategory(false);
+        setAddCategoryLabels([]);
+        setPendingDeleteCategoryId(null);
+        setBlockedCategoryId(null);
       }),
     [navigation],
   );
@@ -224,6 +243,37 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     setPendingDeleteId(null);
   }
 
+  /** Opens the delete confirmation or a targeted notice for non-empty ones. */
+  function requestDeleteCategory(categoryId: string): void {
+    if (items.some((item) => item.categoryId === categoryId)) {
+      setBlockedCategoryId(categoryId);
+      return;
+    }
+    setPendingDeleteCategoryId(categoryId);
+  }
+
+  function confirmDeleteCategory(): void {
+    if (pendingDeleteCategoryId === null) {
+      return;
+    }
+    if (selectedCategoryId === pendingDeleteCategoryId) {
+      setSelectedCategoryId(ALL_CATEGORY_ID);
+    }
+    deleteCategory(pendingDeleteCategoryId);
+    setPendingDeleteCategoryId(null);
+  }
+
+  function openAddCategory(): void {
+    setAddCategoryLabels(categories.map((category) => category.label));
+    setShowAddCategory(true);
+  }
+
+  function handleAddCategory(label: string, emoji?: string): void {
+    addCategory(label, emoji);
+    setAddCategoryLabels([]);
+    setShowAddCategory(false);
+  }
+
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -248,6 +298,8 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
               categories={categories}
               selectedId={selectedCategoryId}
               onSelect={setSelectedCategoryId}
+              isChef={isChef}
+              onAddCategory={openAddCategory}
             />
           </View>
         )}
@@ -258,6 +310,33 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
               <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
 
               <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
+              {isChef &&
+              selectedCategory &&
+              selectedCategory.id !== ALL_CATEGORY_ID &&
+              selectedCategory.isDefault !== true ? (
+                <Pressable
+                  testID="category-heading-delete"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${selectedCategory.label}`}
+                  hitSlop={10}
+                  style={({ pressed }) => [
+                    styles.headingDeleteButton,
+                    pressed && styles.headingDeletePressed,
+                  ]}
+                  onPress={() => {
+                    requestDeleteCategory(selectedCategory.id);
+                  }}
+                >
+                  <Feather
+                    name="trash-2"
+                    size={styles.headingDeleteIcon.fontSize}
+                    color={theme.colors.delete}
+                  />
+                  <Text style={styles.headingDeleteLabel}>
+                    {strings.menu.deleteItem}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
 
             {visibleItems.length === 0 ? (
@@ -361,6 +440,41 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         onConfirm={confirmDelete}
         title={strings.menu.deleteConfirmTitle}
         body={strings.menu.deleteConfirmBody}
+      />
+
+      <AddCategoryModal
+        visible={showAddCategory}
+        existingLabels={addCategoryLabels}
+        onSave={handleAddCategory}
+        onClose={() => {
+          setAddCategoryLabels([]);
+          setShowAddCategory(false);
+        }}
+      />
+
+      <ConfirmDialog
+        visible={pendingDeleteCategoryId !== null}
+        onCancel={() => {
+          setPendingDeleteCategoryId(null);
+        }}
+        onConfirm={confirmDeleteCategory}
+        title={strings.menu.deleteCategoryTitle}
+        body={strings.menu.deleteCategoryBody}
+      />
+
+      <ConfirmDialog
+        visible={blockedCategoryId !== null}
+        variant="info"
+        hideCancel
+        confirmLabel={strings.menu.confirm}
+        onCancel={() => {
+          setBlockedCategoryId(null);
+        }}
+        onConfirm={() => {
+          setBlockedCategoryId(null);
+        }}
+        title={strings.menu.categoryHasItemsTitle}
+        body={strings.menu.categoryHasItemsBody}
       />
     </View>
   );

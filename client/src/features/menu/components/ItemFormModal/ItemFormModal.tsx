@@ -140,9 +140,20 @@ export function ItemFormModal({
   // Bounds the category dropdown so its list stays inside this modal card.
   const sheetRef = useRef<View>(null);
 
-  // Every open starts from a clean slate; closing discards any draft.
+  // Every open starts from a clean slate; closing discards any draft. This
+  // resets only on the open/close transition so live category or item updates
+  // (e.g. the realtime Firestore/poll channel) never clear the draft the chef
+  // is typing. The first render counts as an open when initially visible (e.g.
+  // the modal mounts straight into Edit mode).
+  const prevVisibleRef = useRef<boolean | null>(null);
   useEffect(() => {
-    if (!visible) {
+    const previouslyVisible = prevVisibleRef.current;
+    prevVisibleRef.current = visible;
+    // Reset on the open transition and on the first render when the modal
+    // starts open (e.g. it mounts straight into Edit). Live category or item
+    // updates while open never re-fire this, so a typed draft survives the
+    // realtime Firestore/poll channel.
+    if (!visible || previouslyVisible) {
       return;
     }
     setName(item?.name ?? '');
@@ -153,7 +164,7 @@ export function ItemFormModal({
     setCategoryId(resolveCategoryId(item?.categoryId));
     setErrors({});
     submittingRef.current = false;
-  }, [visible, item, defaultCategoryId, categories]);
+  }, [visible, item]);
 
   const numericPrice = Number(price.trim());
   const canSave =

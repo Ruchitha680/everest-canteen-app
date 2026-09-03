@@ -28,6 +28,7 @@ import {
   deferredVerifiedEmailSource,
 } from '../../services/verifiedEmailSource';
 import { createStyles } from './CompleteProfileScreen.styles';
+import { NAME_MAX_LENGTH } from '../../utils/registrationValidation';
 
 interface CompleteProfileScreenProps {
   verifiedEmailSource?: VerifiedEmailSource;
@@ -249,6 +250,7 @@ export function CompleteProfileScreen({
             onBlur={form.blurFullName}
             placeholder={strings.auth.registration.fullNamePlaceholder}
             autoComplete="name"
+            maxLength={NAME_MAX_LENGTH}
             error={form.errors.fullName}
           />
 
