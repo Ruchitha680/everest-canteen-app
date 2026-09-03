@@ -14,13 +14,14 @@ jest.mock('../services/profileService', () => ({
 }));
 
 jest.mock('../services/notificationPreference', () => ({
-  readNotificationsEnabled: jest.fn(),
+  readNotificationPreference: jest.fn(),
 }));
 
-import { readNotificationsEnabled } from '../services/notificationPreference';
+import { readNotificationPreference } from '../services/notificationPreference';
 import { useProfile } from './useProfile';
 
-const mockReadNotifications = readNotificationsEnabled as unknown as jest.Mock;
+const mockReadNotifications =
+  readNotificationPreference as unknown as jest.Mock;
 
 import type { ProfileLoadState } from '../types';
 
