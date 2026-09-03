@@ -19,6 +19,8 @@ interface TextInputFieldProps {
   onBlur?: () => void;
   trailing?: ReactNode;
   maxLength?: number;
+  returnKeyType?: 'next' | 'done';
+  onSubmitEditing?: () => void;
 }
 
 export function TextInputField({
@@ -36,6 +38,8 @@ export function TextInputField({
   onBlur,
   trailing,
   maxLength,
+  returnKeyType = 'next',
+  onSubmitEditing,
 }: TextInputFieldProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -59,6 +63,8 @@ export function TextInputField({
           {...(onBlur && editable ? { onBlur } : {})}
           accessibilityLabel={label}
           {...(maxLength !== undefined ? { maxLength } : {})}
+          returnKeyType={returnKeyType}
+          onSubmitEditing={onSubmitEditing}
         />
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       </View>

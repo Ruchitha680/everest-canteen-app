@@ -97,6 +97,8 @@ export function ForgotPasswordScreen() {
             autoComplete="email"
             autoCapitalize="none"
             error={fieldErrorKey ? FIELD_ERROR_COPY[fieldErrorKey] : undefined}
+            returnKeyType="done"
+            onSubmitEditing={submit}
           />
           <View style={styles.buttonContainer}>
             <AppButton

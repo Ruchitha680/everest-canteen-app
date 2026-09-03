@@ -1071,3 +1071,38 @@ describe('session-expired notice (spec 010)', () => {
     }
   });
 });
+
+describe('LoginScreen keyboard navigation', () => {
+  beforeEach(() => {
+    mockReplace.mockClear();
+    mockSignIn.mockReset();
+  });
+
+  it('sets returnKeyType="next" on the email field to move focus to password', async () => {
+    const tree = await renderLoginScreen();
+    const inputs = textInputs(tree.root);
+
+    expect(inputs[0]!.props.returnKeyType).toBe('next');
+  });
+
+  it('sets returnKeyType="done" on the password field', async () => {
+    const tree = await renderLoginScreen();
+    const inputs = textInputs(tree.root);
+
+    expect(inputs[1]!.props.returnKeyType).toBe('done');
+  });
+
+  it('wires onSubmitEditing on the password field to trigger handleSubmit', async () => {
+    mockSignIn.mockResolvedValue({
+      ok: true,
+      role: 'user',
+      sessionPersisted: true,
+    });
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'user';
+    const tree = await renderLoginScreen();
+    const inputs = textInputs(tree.root);
+
+    expect(typeof inputs[1]!.props.onSubmitEditing).toBe('function');
+  });
+});

@@ -16,6 +16,8 @@ export interface AuthFieldProps {
   keyboardType?: 'email-address' | 'default' | 'numeric';
   autoComplete?: 'email' | 'password' | 'off';
   testID?: string;
+  returnKeyType?: 'next' | 'done';
+  onSubmitEditing?: () => void;
 }
 
 interface EyeIconProps {
@@ -48,6 +50,8 @@ export function AuthField({
   keyboardType = 'default',
   autoComplete = 'off',
   testID,
+  returnKeyType = 'next',
+  onSubmitEditing,
 }: AuthFieldProps) {
   const theme = useTheme();
   const responsive = useResponsive();
@@ -72,6 +76,8 @@ export function AuthField({
           autoCorrect={false}
           underlineColorAndroid="transparent"
           secureTextEntry={masked}
+          returnKeyType={returnKeyType}
+          onSubmitEditing={onSubmitEditing}
         />
         {secure ? (
           <Pressable
