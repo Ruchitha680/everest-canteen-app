@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
+  Switch,
   Text,
   View,
 } from 'react-native';
@@ -22,6 +23,7 @@ import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import { ApiError } from '../../../../services/api/apiClient';
 import { useProfile } from '../../hooks/useProfile';
+import { useNotificationPreference } from '../../hooks/useNotificationPreference';
 import { useSignOut } from '../../hooks/useSignOut';
 import { deleteAccount } from '../../services/profileService';
 import { signOutLocally } from '../../../auth/services/authService';
@@ -147,21 +149,49 @@ function AccountCard({ profile }: { profile: ProfileView }) {
   );
 }
 
-function NotificationsCard({ profile }: { profile: ProfileView }) {
+function NotificationsCard({
+  enabled,
+  onToggle,
+}: {
+  enabled: boolean;
+  onToggle: (value: boolean) => void;
+}) {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
   return (
     <Card
       testID="profile-card-notifications"
       padding="tight"
       radius={radius.field}
     >
-      <InfoRow
-        label={strings.profile.rows.notifications}
-        value={
-          profile.notificationsEnabled
-            ? strings.profile.notificationsOn
-            : strings.profile.notificationsOff
-        }
-      />
+      <View style={styles.notificationRow}>
+        <View style={styles.notificationLabelGroup}>
+          <AppText variant="subtitle" style={styles.rowLabel}>
+            {strings.profile.rows.notifications}
+          </AppText>
+          <AppText variant="description" style={styles.notificationHint}>
+            {enabled
+              ? strings.profile.notificationsOn
+              : strings.profile.notificationsOff}
+          </AppText>
+        </View>
+        <Switch
+          value={enabled}
+          onValueChange={(value) => {
+            onToggle(value);
+          }}
+          trackColor={{
+            false: theme.colors.border,
+            true: theme.colors.accent,
+          }}
+          thumbColor={theme.colors.card}
+          accessibilityRole="switch"
+          accessibilityLabel={strings.profile.rows.notifications}
+          accessibilityState={{ checked: enabled }}
+          testID="profile-notifications-toggle"
+        />
+      </View>
     </Card>
   );
 }
@@ -271,6 +301,8 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   const router = useRouter();
   const { state, retry } = useProfile(role);
   const { getIdToken, clearSession, uid: sessionUid } = useSession();
+  const { enabled: notificationsEnabled, setEnabled: setNotificationEnabled } =
+    useNotificationPreference(getIdToken);
   const { reset: resetCart } = useCart();
   const [editVisible, setEditVisible] = useState(false);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
@@ -300,7 +332,12 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           }
         />
         <AccountCard profile={state.profile} />
-        <NotificationsCard profile={state.profile} />
+        <NotificationsCard
+          enabled={notificationsEnabled}
+          onToggle={(value) => {
+            void setNotificationEnabled(value);
+          }}
+        />
         <LegalSupportCard />
       </>
     );

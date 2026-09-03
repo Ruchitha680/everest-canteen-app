@@ -125,6 +125,21 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       fontSize: typography.size.md,
       color: colors.text,
     },
+    notificationRow: {
+      alignSelf: 'stretch',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: spacing.md,
+    },
+    notificationLabelGroup: {
+      flexShrink: 1,
+      marginRight: spacing.m,
+    },
+    notificationHint: {
+      marginTop: spacing.xs,
+      color: colors.muted,
+    },
     legalSectionTitle: {
       fontFamily: fonts.semibold,
       fontSize: typography.size.sm,

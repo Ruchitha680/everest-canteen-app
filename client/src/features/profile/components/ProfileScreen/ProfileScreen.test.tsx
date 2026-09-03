@@ -89,6 +89,17 @@ jest.mock('../../hooks/useProfile', () => ({
   useProfile: () => mockUseProfile(),
 }));
 
+const mockSetNotificationEnabled = jest.fn().mockResolvedValue(undefined);
+jest.mock('../../hooks/useNotificationPreference', () => ({
+  useNotificationPreference: () => ({
+    enabled: false,
+    setEnabled: (value: boolean) => {
+      mockSetNotificationEnabled(value);
+      return Promise.resolve();
+    },
+  }),
+}));
+
 import strings from '../../../../constants/strings.json';
 import { ApiError } from '../../../../services/api/apiClient';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
@@ -111,7 +122,6 @@ const READY_USER: ProfileLoadState = {
     displayName: 'Divya Swarupa',
     email: 'divya@everest.engineering',
     phoneNumber: '+911234567890',
-    notificationsEnabled: true,
   },
 };
 
@@ -168,6 +178,7 @@ function flatStyle(
 beforeEach(() => {
   mockUseProfile.mockReset();
   mockBack.mockReset();
+  mockSetNotificationEnabled.mockReset().mockResolvedValue(undefined);
 });
 
 describe('ProfileScreen', () => {
@@ -234,9 +245,31 @@ describe('ProfileScreen', () => {
       ).toBeTruthy();
       expect(
         tree.root.findAllByProps({
-          children: strings.profile.notificationsOn,
+          children: strings.profile.notificationsOff,
         }).length,
       ).toBeGreaterThanOrEqual(1);
+    });
+
+    it('renders a notification toggle switch that reflects the current setting', async () => {
+      const tree = await renderScreen();
+
+      const toggle = tree.root.findByProps({
+        testID: 'profile-notifications-toggle',
+      });
+      expect(toggle).toBeTruthy();
+      expect(toggle.props.value).toBe(false);
+      expect(
+        tree.root.findAllByProps({ children: strings.profile.notificationsOff })
+          .length,
+      ).toBeGreaterThanOrEqual(1);
+
+      await act(async () => {
+        toggle.props.onValueChange(true);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(mockSetNotificationEnabled).toHaveBeenCalledWith(true);
     });
 
     it('renders a single edit entry point beside the display name, not in the card', async () => {

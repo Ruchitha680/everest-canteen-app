@@ -117,7 +117,15 @@ export async function getTokenRecordsByUid(
     return [];
   }
 
-  return readTokenRecords(userDoc.data() as UserDocument);
+  const userData = userDoc.data() as UserDocument;
+
+  // The user opted out of notifications (in-app preference toggled off), so
+  // suppress every push to them regardless of state (foreground/background).
+  if (userData.notificationsEnabled === false) {
+    return [];
+  }
+
+  return readTokenRecords(userData);
 }
 
 /** FCM-web tokens only, for Firebase Cloud Messaging delivery (orders). */
@@ -164,15 +172,34 @@ export async function getChefNotificationTokens(): Promise<
     }
 
     const tokens = uniqueTokenRecords(
-      snapshot.docs.flatMap((doc) =>
-        readTokenRecords(doc.data() as UserDocument),
-      ),
+      snapshot.docs
+        // Skip chefs who opted out of notifications (preference toggled off).
+        .filter(
+          (doc) => (doc.data() as UserDocument).notificationsEnabled !== false,
+        )
+        .flatMap((doc) => readTokenRecords(doc.data() as UserDocument)),
     );
     return tokens;
   } catch (err) {
     console.error('[Notification] Chef token lookup failed:', err);
     return [];
   }
+}
+
+/**
+ * Persists the user's notification preference (in-app toggle). Intentionally
+ * a no-op merge write: this is what the notification-send layer reads to
+ * suppress pushes, so an "off" value stops delivery in every app state.
+ */
+export async function setNotificationsEnabled(
+  uid: string,
+  enabled: boolean,
+): Promise<void> {
+  const db = getCanteenFirestore();
+  await db
+    .collection(USERS_COLLECTION)
+    .doc(uid)
+    .set({ notificationsEnabled: enabled }, { merge: true });
 }
 
 /** Removes a (now-invalid) token from every user who holds it. */

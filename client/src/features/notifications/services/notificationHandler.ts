@@ -1,4 +1,5 @@
 import { NativeModules, Platform } from 'react-native';
+import { getNotificationsEnabledSync } from '../../profile/services/notificationPreference';
 
 const TICKET_CHANNEL_ID = 'tickets';
 const ORDERS_CHANNEL_ID = 'orders';
@@ -48,6 +49,10 @@ async function displayAndroidNotification(
   remoteMessage: RemoteMessage | undefined,
 ): Promise<void> {
   if (!notifee || !remoteMessage) {
+    return;
+  }
+  // Respect the user's in-app notification toggle (foreground delivery).
+  if (!getNotificationsEnabledSync()) {
     return;
   }
   const title = remoteMessage.notification?.title ?? 'New Notification';
@@ -235,7 +240,10 @@ function addWebNotificationListeners(
                   ? Notification.permission
                   : 'unsupported';
 
-              if (permission === 'granted') {
+              // Respect the user's in-app notification toggle.
+              const enabled = getNotificationsEnabledSync();
+
+              if (permission === 'granted' && enabled) {
                 const ticketId = payload.data?.ticketId;
                 const notification = new Notification(title, {
                   body,
