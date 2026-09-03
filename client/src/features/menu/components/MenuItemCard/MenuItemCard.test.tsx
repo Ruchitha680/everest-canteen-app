@@ -177,9 +177,10 @@ describe('MenuItemCard', () => {
     expect(
       tree.root.findByProps({ children: strings.menu.showItem }),
     ).toBeDefined();
-    expect(() =>
-      tree.root.findByProps({ children: strings.menu.hideItem }),
-    ).toThrow();
+    const pill = tree.root.findByProps({ testID: `hide-${availableItem.id}` });
+    expect(
+      pill.findAllByProps({ children: strings.menu.showItem }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('mutes unavailable content and badges it for both themes', async () => {
@@ -200,7 +201,7 @@ describe('MenuItemCard', () => {
       );
       expect(mutedNodes.length).toBeGreaterThan(0);
       expect(
-        tree.root.findByProps({ children: strings.menu.unavailableBadge }),
+        tree.root.findByProps({ testID: 'item-unavailable-badge' }),
       ).toBeDefined();
     }
   });
@@ -222,12 +223,15 @@ describe('MenuItemCard', () => {
           node.props.style.some((entry) => entry?.opacity === 0.55),
       );
       expect(mutedNodes).toHaveLength(0);
-      expect(
-        tree.root.findByProps({ children: strings.menu.hideItem }),
-      ).toBeDefined();
       expect(() =>
-        tree.root.findByProps({ children: strings.menu.unavailableBadge }),
+        tree.root.findByProps({ testID: 'item-unavailable-badge' }),
       ).toThrow();
+      const pill = tree.root.findByProps({
+        testID: `hide-${availableItem.id}`,
+      });
+      expect(
+        pill.findAllByProps({ children: strings.menu.hideItem }).length,
+      ).toBeGreaterThan(0);
     }
   });
 });
