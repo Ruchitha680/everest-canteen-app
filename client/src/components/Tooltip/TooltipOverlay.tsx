@@ -5,12 +5,7 @@ import type { TooltipEntry } from './context/TooltipHost';
 import { computePlacement, type Placement, type Rect } from './positioning';
 import { TooltipBubble } from './TooltipBubble';
 
-/**
- * Positions a single tooltip bubble on native. Measures the trigger via
- * `measureInWindow` (window coordinates) and the bubble's rendered size via
- * `onLayout`, then applies the shared collision placement within the
- * full-window overlay coordinates.
- */
+/** Positions a bubble on native from the measured trigger and bubble size. */
 function NativeBubble({ entry }: { entry: TooltipEntry }) {
   const { width: vw, height: vh } = useWindowDimensions();
   const [trigger, setTrigger] = useState<Rect | null>(null);
