@@ -54,6 +54,7 @@ import {
 import {
   registerFCMTokenHandler,
   removeFCMTokenHandler,
+  setNotificationsEnabledHandler,
 } from '../controllers/fcmTokenController';
 import {
   checkSessionHandler,
@@ -151,6 +152,11 @@ export function createRouter(): Router {
     '/api/v1/users/notification-token',
     requireAuth,
     removeFCMTokenHandler,
+  );
+  router.patch(
+    '/api/v1/users/notification-preference',
+    requireAuth,
+    setNotificationsEnabledHandler,
   );
 
   // Deprecated alias: the old FCM-only route. Kept so clients that still call
