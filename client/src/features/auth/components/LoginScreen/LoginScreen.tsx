@@ -326,6 +326,7 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
               keyboardType="email-address"
               autoComplete="email"
               error={fieldErrors.email}
+              returnKeyType="next"
             />
             <AuthField
               testID="login-password-input"
@@ -336,6 +337,8 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
               secure
               autoComplete="password"
               error={fieldErrors.password}
+              returnKeyType="done"
+              onSubmitEditing={handleSubmit}
             />
             <Pressable
               testID="login-submit"
