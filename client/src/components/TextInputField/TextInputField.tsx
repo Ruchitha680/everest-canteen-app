@@ -18,6 +18,7 @@ interface TextInputFieldProps {
     'name' | 'email' | 'tel' | 'new-password' | 'current-password' | 'off';
   onBlur?: () => void;
   trailing?: ReactNode;
+  maxLength?: number;
 }
 
 export function TextInputField({
@@ -34,6 +35,7 @@ export function TextInputField({
   autoComplete,
   onBlur,
   trailing,
+  maxLength,
 }: TextInputFieldProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -56,6 +58,7 @@ export function TextInputField({
           {...(autoComplete ? { autoComplete } : {})}
           {...(onBlur && editable ? { onBlur } : {})}
           accessibilityLabel={label}
+          {...(maxLength !== undefined ? { maxLength } : {})}
         />
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       </View>
