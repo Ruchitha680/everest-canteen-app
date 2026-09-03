@@ -150,7 +150,6 @@ describe('profileService', () => {
         displayName: 'Divya Swarupa',
         email: 'divya@everest.engineering',
         phoneNumber: '+911234567890',
-        notificationsEnabled: true,
       });
     });
 
@@ -291,7 +290,6 @@ describe('profileService', () => {
         displayName: 'User',
         email: null,
         phoneNumber: null,
-        notificationsEnabled: true,
       });
     });
 

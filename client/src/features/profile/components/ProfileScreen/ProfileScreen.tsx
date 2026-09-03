@@ -300,9 +300,9 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   );
   const router = useRouter();
   const { state, retry } = useProfile(role);
-  const { enabled: notificationsEnabled, setEnabled: setNotificationEnabled } =
-    useNotificationPreference();
   const { getIdToken, clearSession, uid: sessionUid } = useSession();
+  const { enabled: notificationsEnabled, setEnabled: setNotificationEnabled } =
+    useNotificationPreference(getIdToken);
   const { reset: resetCart } = useCart();
   const [editVisible, setEditVisible] = useState(false);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);

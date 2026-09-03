@@ -122,7 +122,6 @@ const READY_USER: ProfileLoadState = {
     displayName: 'Divya Swarupa',
     email: 'divya@everest.engineering',
     phoneNumber: '+911234567890',
-    notificationsEnabled: true,
   },
 };
 
@@ -246,7 +245,7 @@ describe('ProfileScreen', () => {
       ).toBeTruthy();
       expect(
         tree.root.findAllByProps({
-          children: strings.profile.notificationsOn,
+          children: strings.profile.notificationsOff,
         }).length,
       ).toBeGreaterThanOrEqual(1);
     });
@@ -258,19 +257,19 @@ describe('ProfileScreen', () => {
         testID: 'profile-notifications-toggle',
       });
       expect(toggle).toBeTruthy();
-      expect(toggle.props.value).toBe(true);
+      expect(toggle.props.value).toBe(false);
       expect(
-        tree.root.findAllByProps({ children: strings.profile.notificationsOn })
+        tree.root.findAllByProps({ children: strings.profile.notificationsOff })
           .length,
       ).toBeGreaterThanOrEqual(1);
 
       await act(async () => {
-        toggle.props.onValueChange(false);
+        toggle.props.onValueChange(true);
         await Promise.resolve();
         await Promise.resolve();
       });
 
-      expect(mockSetNotificationEnabled).toHaveBeenCalledWith(false);
+      expect(mockSetNotificationEnabled).toHaveBeenCalledWith(true);
     });
 
     it('renders a single edit entry point beside the display name, not in the card', async () => {

@@ -13,15 +13,7 @@ jest.mock('../services/profileService', () => ({
   fetchProfileByEmail: (...args: unknown[]) => mockLoadProfile(...args),
 }));
 
-jest.mock('../services/notificationPreference', () => ({
-  readNotificationPreference: jest.fn(),
-}));
-
-import { readNotificationPreference } from '../services/notificationPreference';
 import { useProfile } from './useProfile';
-
-const mockReadNotifications =
-  readNotificationPreference as unknown as jest.Mock;
 
 import type { ProfileLoadState } from '../types';
 
@@ -58,20 +50,16 @@ describe('useProfile', () => {
     mockLoadProfile.mockReset();
     mockResolveIdentity.mockReset();
     mockResolveIdentity.mockReturnValue('fixed@everest.engineering');
-    mockReadNotifications.mockReset();
-    mockReadNotifications.mockResolvedValue(true);
   });
 
-  it('moves idle → loading → ready with the stored notification flag', async () => {
+  it('moves idle → loading → ready with the fetched profile', async () => {
     mockLoadProfile.mockResolvedValue({
       role: 'user',
       initial: 'D',
       displayName: 'Divya',
       email: 'divya@everest.engineering',
       phoneNumber: null,
-      notificationsEnabled: true,
     });
-    mockReadNotifications.mockResolvedValue(false);
     const { states, Probe } = createProbe();
 
     await act(async () => {
@@ -84,12 +72,11 @@ describe('useProfile', () => {
     if (!ready || ready.status !== 'ready') {
       throw new Error(`expected ready state, got ${ready?.status ?? 'none'}`);
     }
-    expect(ready.profile.notificationsEnabled).toBe(false);
+    expect(ready.profile.displayName).toBe('Divya');
   });
 
   it('falls back to a placeholder profile when no identity is available', async () => {
     mockResolveIdentity.mockReturnValue(null);
-    mockReadNotifications.mockResolvedValue(false);
     const { states, Probe } = createProbe();
 
     await act(async () => {
@@ -106,7 +93,6 @@ describe('useProfile', () => {
       displayName: 'User',
       email: null,
       phoneNumber: null,
-      notificationsEnabled: false,
     });
     expect(mockLoadProfile).not.toHaveBeenCalled();
   });
@@ -130,7 +116,6 @@ describe('useProfile', () => {
       displayName: 'Divya',
       email: 'divya@everest.engineering',
       phoneNumber: null,
-      notificationsEnabled: true,
     });
     const { states, Probe } = createProbe();
     let tree!: renderer.ReactTestRenderer;

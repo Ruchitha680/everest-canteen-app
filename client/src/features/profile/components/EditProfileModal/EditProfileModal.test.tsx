@@ -22,7 +22,6 @@ const PROFILE: ProfileView = {
   displayName: 'Divya Swarupa',
   email: 'divya@everest.engineering',
   phoneNumber: '+911234567890',
-  notificationsEnabled: true,
 };
 
 async function renderModal(
