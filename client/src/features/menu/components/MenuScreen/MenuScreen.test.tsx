@@ -708,6 +708,36 @@ describe('MenuScreen category management', () => {
     expect(exists(tree, 'category-delete-breakfast')).toBe(false);
   });
 
+  it('does not flag a brand-new category as an existing duplicate when adding', async () => {
+    const tree = await renderChefWithAdder();
+
+    await act(async () => {
+      findOne(tree, 'category-add').props.onPress();
+    });
+    // A fresh setup never sustains a sticky duplicate error.
+    expect(exists(tree, 'add-category-error')).toBe(false);
+
+    await act(async () => {
+      findOne(tree, 'add-category-name').props.onChangeText('Snacks');
+    });
+    // "Snacks" already exists — the real duplicate must surface.
+    expect(exists(tree, 'add-category-error')).toBe(true);
+
+    // Replace with a genuinely new name; the stale duplicate clears and no
+    // flash persists for the name being created.
+    await act(async () => {
+      findOne(tree, 'add-category-name').props.onChangeText('Desserts');
+    });
+    expect(exists(tree, 'add-category-error')).toBe(false);
+
+    // Clicking Add inserts "Desserts" optimistically but must not make the
+    // just-created category count as its own duplicate.
+    await act(async () => {
+      findOne(tree, 'add-category-save').props.onPress();
+    });
+    expect(exists(tree, 'add-category-error')).toBe(false);
+  });
+
   it('deletes an empty custom category after confirmation', async () => {
     const tree = await renderChefWithAdder();
 
