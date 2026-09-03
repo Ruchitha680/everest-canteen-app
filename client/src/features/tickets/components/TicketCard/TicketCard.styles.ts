@@ -41,13 +41,18 @@ export const createStyles = (
     cardBody: {
       flex: 1,
     },
-    editIconButton: {
+    cardActions: {
       position: 'absolute',
       top: 0,
       right: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      zIndex: 1,
+    },
+    editIconButton: {
       padding: spacing.sm,
       borderRadius: radius.button,
-      zIndex: 1,
     },
     title: {
       fontFamily: fonts.bold,

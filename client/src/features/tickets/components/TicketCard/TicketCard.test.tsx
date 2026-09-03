@@ -167,6 +167,58 @@ describe('TicketCard', () => {
     expect(exists(resolvedWithEdit, 'edit-t-1')).toBe(false);
   });
 
+  it('shows the delete action only for own tickets with onDelete provided', async () => {
+    const onDelete = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard
+            ticket={makeTicket()}
+            role="user"
+            sessionUid="user-1"
+            onDelete={onDelete}
+          />
+        </ThemeProvider>,
+      );
+    });
+    await act(async () => {
+      findOne(tree, 'delete-t-1').props.onPress();
+    });
+    expect(onDelete).toHaveBeenCalledWith('t-1');
+
+    const other = await act(async () =>
+      renderer.create(
+        <ThemeProvider>
+          <TicketCard
+            ticket={makeTicket()}
+            role="user"
+            sessionUid="someone-else"
+            onDelete={onDelete}
+          />
+        </ThemeProvider>,
+      ),
+    );
+    expect(exists(other, 'delete-t-1')).toBe(false);
+  });
+
+  it('still shows delete for an own resolved ticket with onDelete provided', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard
+            ticket={makeTicket({ status: 'Resolved' })}
+            role="user"
+            sessionUid="user-1"
+            onDelete={jest.fn()}
+          />
+        </ThemeProvider>,
+      );
+    });
+    expect(exists(tree, 'delete-t-1')).toBe(true);
+  });
+
   it('pressing View Details raises the details callback', async () => {
     const onShowDetails = jest.fn();
     let tree!: renderer.ReactTestRenderer;
