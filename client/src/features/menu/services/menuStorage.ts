@@ -72,6 +72,22 @@ function warnRemoteUnavailableOnce(): void {
     return;
   }
   warnedRemoteUnavailable = true;
+  console.warn(
+    'Menu remote sync unavailable: the shared store is not accepting changes. ' +
+      'The app will keep serving the local copy until the server recovers.',
+  );
+}
+
+function logUnsynced(operation: string, rejected: boolean): void {
+  if (rejected) {
+    warnRemoteUnavailableOnce();
+    console.warn(
+      `Menu remote sync: ${operation} could not be synced ` +
+        '(the server rejected the write).',
+    );
+  } else {
+    console.info(`Menu remote sync disabled: ${operation} stays local only.`);
+  }
 }
 
 let warnedSnapshotFailed = false;
@@ -102,8 +118,8 @@ export async function fetchAndCacheRemoteItems(): Promise<MenuItem[] | null> {
 /** Fire-and-forget push of a newly created item to the shared store. */
 export async function syncCreatedItem(item: MenuItem): Promise<void> {
   const pushed = await pushNewMenuItem(item);
-  if (!pushed && remoteSyncEnabled()) {
-    warnRemoteUnavailableOnce();
+  if (!pushed) {
+    logUnsynced('create', remoteSyncEnabled());
   }
 }
 
@@ -113,16 +129,16 @@ export async function syncUpdatedItem(
   patch: Partial<Omit<MenuItem, 'id'>>,
 ): Promise<void> {
   const pushed = await pushMenuItemPatch(id, patch);
-  if (!pushed && remoteSyncEnabled()) {
-    warnRemoteUnavailableOnce();
+  if (!pushed) {
+    logUnsynced(`update of "${id}"`, remoteSyncEnabled());
   }
 }
 
 /** Fire-and-forget removal of an item from the shared store. */
 export async function syncDeletedItem(id: string): Promise<void> {
   const pushed = await pushMenuItemDelete(id);
-  if (!pushed && remoteSyncEnabled()) {
-    warnRemoteUnavailableOnce();
+  if (!pushed) {
+    logUnsynced(`delete of "${id}"`, remoteSyncEnabled());
   }
 }
 

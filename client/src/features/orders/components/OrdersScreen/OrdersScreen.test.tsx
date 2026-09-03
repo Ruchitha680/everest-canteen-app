@@ -71,6 +71,7 @@ jest.mock('../../../payments/services/paymentsApi', () => ({
 }));
 jest.mock('../../../payments/services/razorpayCheckout', () => ({
   openCheckout: jest.fn(),
+  isNativeRazorpayAvailable: jest.fn(() => false),
 }));
 jest.mock('../../services/ordersApi', () => ({
   listOrders: jest.fn(),
@@ -756,7 +757,7 @@ describe('OrdersScreen', () => {
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
   });
 
-  it('treats a rejected confirmation as a failure without clearing the cart', async () => {
+  it('treats a rejected confirmation after payment as "received/confirming" and clears the cart', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -781,9 +782,14 @@ describe('OrdersScreen', () => {
       await flushMicrotasks();
     });
 
-    expect(() =>
-      tree.root.findByProps({ testID: 'orders-payment-message' }),
-    ).toThrow();
+    // Because the payment was already collected, a confirm hiccup is shown as an
+    // optimistic "received / confirming" success, never a scary failure.
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentReceivedWaitTitle,
+      }),
+    ).toBeDefined();
+    expect(mockConfirmAndCreateOrder).toHaveBeenCalledTimes(1);
 
     act(() => {
       tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
@@ -791,9 +797,9 @@ describe('OrdersScreen', () => {
     act(() => {
       tree.root.findByProps({ testID: 'status-tab-ongoing' }).props.onPress();
     });
-    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
-    const button = tree.root.findByProps({ testID: 'place-order-button' });
-    expect(button.props.accessibilityState.disabled).toBe(false);
+    // Cart was cleared: the empty state is shown and Aloo Paratha is gone.
+    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
   });
 });
 

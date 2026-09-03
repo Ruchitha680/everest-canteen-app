@@ -1,20 +1,20 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import { getCanteenFirestore } from '../config/firebase';
-import { getRazorpayKeySecret } from '../config/env';
-import { getCart } from '../models/cartModel';
-import { getMenuItem } from '../models/menuModel';
-import { normalizeIndianPhone } from '../utils/phone';
+import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
 import {
-  createOrder,
+  claimPaymentIntentAndCreateOrder,
+  getPaymentIntent,
+} from '../models/paymentIntentModel';
+import {
   findOrderByOrderId,
   listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
   listOrdersByUid,
-  orderIdExists,
   transitionOrderToDone,
 } from '../models/orderModel';
-import type { ConfirmPaymentRequest } from '../types/payments';
+import { normalizeIndianPhone } from '../utils/phone';
+import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
 import type {
   OrderDocument,
   OrderLineItem,
@@ -34,25 +34,17 @@ export class OrderValidationError extends Error {
   }
 }
 
-const MAX_ORDER_ID_ATTEMPTS = 5;
+const RAZORPAY_PAYMENTS_URL = 'https://api.razorpay.com/v1/payments';
 
 function signaturesMatch(expected: string, provided: string): boolean {
   const expectedBytes = Buffer.from(expected, 'utf8');
   const providedBytes = Buffer.from(provided, 'utf8');
+
   if (expectedBytes.length !== providedBytes.length) {
     return false;
   }
-  return timingSafeEqual(expectedBytes, providedBytes);
-}
 
-async function mintOrderId(): Promise<string> {
-  for (let attempt = 0; attempt < MAX_ORDER_ID_ATTEMPTS; attempt += 1) {
-    const candidate = `ORD-${randomInt(1000, 10000)}`;
-    if (!(await orderIdExists(candidate))) {
-      return candidate;
-    }
-  }
-  throw new Error('Unable to allocate a unique order reference');
+  return timingSafeEqual(expectedBytes, providedBytes);
 }
 
 async function getUserProfileForOrder(
@@ -64,8 +56,10 @@ async function getUserProfileForOrder(
 }> {
   let fullName: unknown;
   let phoneNumber: unknown;
+
   try {
     const snapshot = await getCanteenFirestore().doc(`users/${uid}`).get();
+
     fullName = snapshot.get('fullName');
     phoneNumber = snapshot.get('phoneNumber');
   } catch (error) {
@@ -73,6 +67,7 @@ async function getUserProfileForOrder(
       `[orderService] Failed to resolve profile for uid=${uid} at order time`,
       error,
     );
+
     fullName = undefined;
     phoneNumber = undefined;
   }
@@ -82,10 +77,9 @@ async function getUserProfileForOrder(
       ? fullName.trim()
       : undefined;
 
-  // If the profile document is missing/empty we still want a resolvable link
+  // If the profile document is missing/empty, we still want a resolvable link
   // on the order so an authenticated member never shows as "Unknown member".
-  // Fall back to the verified token's email local-part, which is always
-  // available for an authenticated caller.
+  // Fall back to the verified token's email local-part.
   const fallbackName =
     name ??
     (typeof email === 'string' && email.includes('@')
@@ -101,18 +95,245 @@ async function getUserProfileForOrder(
   };
 }
 
+async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
+  // Soft verification (defense-in-depth, never a blocker): the Razorpay
+  // webhook is the hard authority for "this payment was really captured".
+  // Any failure here (provider down, rate-limited, slow) must NOT reject
+  // a genuinely-paid order on the client-confirm path.
+
+  let keyId: string;
+  let keySecret: string;
+
+  try {
+    keyId = getRazorpayKeyId();
+    keySecret = getRazorpayKeySecret();
+  } catch {
+    return;
+  }
+
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+
+  try {
+    const response = await fetch(
+      `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(razorpayPaymentId)}`,
+      {
+        headers: {
+          Authorization: `Basic ${auth}`,
+        },
+      },
+    );
+
+    if (!response.ok) {
+      console.warn(
+        `[orderService] Razorpay verification HTTP ${response.status} ` +
+          `for ${razorpayPaymentId}; proceeding on signature authority`,
+      );
+
+      return;
+    }
+
+    const payload = (await response.json()) as {
+      status?: unknown;
+    };
+
+    if (payload.status !== 'captured') {
+      console.warn(
+        `[orderService] Payment ${razorpayPaymentId} reports status ` +
+          `${JSON.stringify(payload.status)}; proceeding on signature authority`,
+      );
+    }
+  } catch (err) {
+    console.warn(
+      `[orderService] Razorpay verification unreachable for ` +
+        `${razorpayPaymentId}; proceeding on signature authority`,
+      err,
+    );
+  }
+}
+
+/**
+ * Builds a Confirmed order from a payment intent snapshot and atomically
+ * claims the intent.
+ *
+ * This function is idempotent:
+ * - Client confirmation can call it.
+ * - Razorpay webhook can call it.
+ * - Concurrent calls converge on exactly one order.
+ *
+ * Only the first successful claim creates the order and sends the
+ * order-placed notification.
+ */
+export async function createOrderForPaidIntent(input: {
+  intent: PaymentIntent;
+  razorpayPaymentId: string;
+  email?: string;
+  customerName?: string;
+  customerPhone?: string;
+  fcmToken?: string;
+}): Promise<{
+  order: OrderDocument;
+  created: boolean;
+}> {
+  const { intent, razorpayPaymentId, email } = input;
+
+  // IMPORTANT:
+  // Build the order from the payment intent snapshot rather than reading
+  // fresh menu prices during payment confirmation.
+  //
+  // This guarantees that the order amount matches the amount that was
+  // actually charged at checkout, even if a menu price changes afterward.
+  const items: OrderLineItem[] = intent.items.map((entry) => ({
+    itemId: entry.itemId,
+    name: entry.name,
+    unitPriceRupees: entry.unitPriceRupees,
+    quantity: entry.quantity,
+    lineAmountPaise: Math.round(entry.unitPriceRupees * 100) * entry.quantity,
+  }));
+
+  const amountPaise = items.reduce(
+    (sum, line) => sum + line.lineAmountPaise,
+    0,
+  );
+
+  const userProfile = await getUserProfileForOrder(intent.uid, email);
+
+  const customerName =
+    typeof input.customerName === 'string' ? input.customerName.trim() : '';
+
+  const customerPhone =
+    typeof input.customerPhone === 'string' ? input.customerPhone.trim() : '';
+
+  const buildOrder = (orderId: string): OrderDocument => ({
+    orderId,
+    uid: intent.uid,
+
+    ...(userProfile.userName ? { userName: userProfile.userName } : {}),
+
+    ...(userProfile.userPhone ? { userPhone: userProfile.userPhone } : {}),
+
+    // Fall back to the caller-provided snapshot when the server-side
+    // profile lookup found nothing.
+    ...(userProfile.userName
+      ? {}
+      : customerName
+        ? { userName: customerName }
+        : {}),
+
+    ...(userProfile.userPhone
+      ? {}
+      : customerPhone
+        ? { userPhone: customerPhone }
+        : {}),
+
+    status: 'Confirmed',
+    createdAt: new Date().toISOString(),
+    items,
+    amountPaise,
+    currency: 'INR',
+    razorpayOrderId: intent.razorpayOrderId,
+    razorpayPaymentId,
+  });
+
+  /*
+   * Atomically claim the payment intent and create the order.
+   *
+   * This is the key idempotency protection:
+   *
+   * Client confirmation
+   *          |
+   *          v
+   * claimPaymentIntentAndCreateOrder()
+   *          ^
+   *          |
+   * Razorpay webhook
+   *
+   * Only one request will actually create the order.
+   */
+  const claim = await claimPaymentIntentAndCreateOrder(
+    intent.razorpayOrderId,
+    razorpayPaymentId,
+    buildOrder,
+  );
+
+  /*
+   * Only the first claim triggers a notification.
+   *
+   * A duplicate client request or duplicate webhook delivery receives
+   * the existing order and does not send another notification.
+   */
+  if (claim.kind === 'created') {
+    /*
+     * IMPORTANT:
+     * Await the notification before returning the HTTP response.
+     *
+     * Firebase Cloud Functions can terminate execution after the response
+     * is sent, so fire-and-forget promises may not finish.
+     *
+     * Notification failures are swallowed so they never fail or roll back
+     * an otherwise successful order.
+     */
+    try {
+      const userDoc = await getCanteenFirestore()
+        .collection('users')
+        .doc(intent.uid)
+        .get();
+
+      if (userDoc.exists) {
+        const user = userDoc.data() as UserDocument;
+
+        await sendOrderPlacedNotification(
+          claim.order,
+          user,
+          typeof input.fcmToken === 'string' ? input.fcmToken : undefined,
+        );
+      } else {
+        console.warn(
+          `[Order] User doc not found for uid ${intent.uid}, ` +
+            `skipping notification`,
+        );
+      }
+    } catch (err) {
+      console.error('[Order] Error triggering notification:', err);
+    }
+  }
+
+  return {
+    order: claim.order,
+    created: claim.kind === 'created',
+  };
+}
+
+/**
+ * Confirms a Razorpay payment from the client.
+ *
+ * Flow:
+ *
+ * 1. Validate payment confirmation fields.
+ * 2. Verify Razorpay payment signature.
+ * 3. Load the server-side payment intent.
+ * 4. Verify the payment intent belongs to the authenticated user.
+ * 5. Soft-check the Razorpay payment status.
+ * 6. Atomically create/claim the order using the payment intent snapshot.
+ *
+ * The same order creation function is also used by the webhook handler,
+ * preventing duplicate orders and resolving races between client
+ * confirmation and webhook delivery.
+ */
 export async function confirmPaymentAndCreateOrder(
   uid: string,
   rawConfirmation: unknown,
   email?: string,
 ): Promise<OrderResponse> {
   const body = (rawConfirmation ?? {}) as Partial<ConfirmPaymentRequest>;
+
   const razorpayOrderId =
     typeof body.razorpayOrderId === 'string' ? body.razorpayOrderId.trim() : '';
+
   const razorpayPaymentId =
     typeof body.razorpayPaymentId === 'string'
       ? body.razorpayPaymentId.trim()
       : '';
+
   const razorpaySignature =
     typeof body.razorpaySignature === 'string'
       ? body.razorpaySignature.trim()
@@ -122,7 +343,16 @@ export async function confirmPaymentAndCreateOrder(
     throw new OrderValidationError('Missing payment confirmation fields');
   }
 
+  /*
+   * Razorpay payment signature:
+   *
+   * HMAC_SHA256(
+   *   razorpay_order_id + "|" + razorpay_payment_id,
+   *   RAZORPAY_KEY_SECRET
+   * )
+   */
   const secret = getRazorpayKeySecret();
+
   const expectedSignature = createHmac('sha256', secret)
     .update(`${razorpayOrderId}|${razorpayPaymentId}`)
     .digest('hex');
@@ -131,141 +361,114 @@ export async function confirmPaymentAndCreateOrder(
     throw new OrderValidationError('Invalid payment signature');
   }
 
-  const cart = await getCart(uid);
-  const rawItems = cart?.items ?? [];
+  /*
+   * Never build the order from client-provided cart/menu data here.
+   *
+   * The PaymentIntent contains the server-side snapshot that was used
+   * to create the Razorpay order.
+   */
+  const intent = await getPaymentIntent(razorpayOrderId);
 
-  if (rawItems.length === 0) {
+  if (!intent) {
     throw new OrderValidationError(
-      'Cannot place an order without items in the cart',
+      'Cannot confirm this payment: the checkout session could not be found',
     );
   }
 
-  const validatedItems: OrderLineItem[] = [];
-  for (const entry of rawItems) {
-    const menuItem = await getMenuItem(entry.itemId);
-
-    if (!menuItem) {
-      throw new OrderValidationError(
-        `Item "${entry.name}" is no longer available`,
-      );
-    }
-
-    if (!menuItem.available) {
-      throw new OrderValidationError(
-        `Item "${menuItem.name}" is currently unavailable`,
-      );
-    }
-
-    const minQty = menuItem.minQuantity ?? 1;
-    if (entry.qty < minQty) {
-      throw new OrderValidationError(
-        `Item "${menuItem.name}" requires a minimum of ${minQty} units (you have ${entry.qty})`,
-      );
-    }
-
-    validatedItems.push({
-      itemId: entry.itemId,
-      name: menuItem.name,
-      unitPriceRupees: menuItem.price,
-      quantity: entry.qty,
-      lineAmountPaise: Math.round(menuItem.price * 100) * entry.qty,
-    });
+  /*
+   * Prevent one authenticated user from confirming another user's
+   * payment intent.
+   */
+  if (intent.uid !== uid) {
+    throw new OrderValidationError(
+      'Cannot confirm this payment: checkout session belongs to another user',
+    );
   }
 
-  const items = validatedItems;
+  /*
+   * Defense-in-depth check against Razorpay.
+   *
+   * This intentionally does not block the order if Razorpay's API is
+   * temporarily unavailable. The webhook remains the provider-side
+   * payment authority.
+   */
+  await verifyPaymentSoft(razorpayPaymentId);
 
-  const amountPaise = items.reduce(
-    (sum, line) => sum + line.lineAmountPaise,
-    0,
-  );
-
-  const userProfile = await getUserProfileForOrder(uid, email);
-
-  const customerName =
-    typeof body.customerName === 'string' ? body.customerName.trim() : '';
-  const customerPhone =
-    typeof body.customerPhone === 'string' ? body.customerPhone.trim() : '';
-
-  const order: OrderDocument = {
-    orderId: await mintOrderId(),
-    uid,
-    ...(userProfile.userName ? { userName: userProfile.userName } : {}),
-    ...(userProfile.userPhone ? { userPhone: userProfile.userPhone } : {}),
-    // Fall back to the caller-provided snapshot when the server-side profile
-    // lookup found nothing, so an authenticated member's order is never left
-    // without a resolvable name/phone in Firestore.
-    ...(userProfile.userName
-      ? {}
-      : customerName
-        ? { userName: customerName }
-        : {}),
-    ...(userProfile.userPhone
-      ? {}
-      : customerPhone
-        ? { userPhone: customerPhone }
-        : {}),
-    status: 'Confirmed',
-    createdAt: new Date().toISOString(),
-    items,
-    amountPaise,
-    currency: 'INR',
-  };
-
-  await createOrder(order);
-
-  // Trigger the notification BEFORE the HTTP response is returned. Firebase
-  // Cloud Functions terminates a request as soon as the response is sent, so a
-  // fire-and-forget promise (with its 1-4s retry backoff) may never complete
-  // and no notification would be delivered. Awaited here, notification
-  // failures are swallowed so they never fail or roll back the order (FR-008).
-  try {
-    const userDoc = await getCanteenFirestore()
-      .collection('users')
-      .doc(uid)
-      .get();
-    if (userDoc.exists) {
-      const user = userDoc.data() as UserDocument;
-      const orderingDeviceToken =
-        typeof body.fcmToken === 'string' ? body.fcmToken : undefined;
-      await sendOrderPlacedNotification(order, user, orderingDeviceToken);
-    }
-  } catch (err) {
-    console.error('[Order] Error triggering notification:', err);
-  }
+  /*
+   * Centralized, idempotent order creation.
+   *
+   * The webhook handler should call the same function so that whichever
+   * arrives first wins and both paths converge on one Firestore order.
+   */
+  const { order } = await createOrderForPaidIntent({
+    intent,
+    razorpayPaymentId,
+    email,
+    customerName: body.customerName,
+    customerPhone: body.customerPhone,
+    fcmToken: body.fcmToken,
+  });
 
   return { order };
 }
 
 export async function listOrders(uid: string): Promise<OrdersListResponse> {
   const orders = await listOrdersByUid(uid);
+
   orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
   return { orders };
 }
 
 export async function listPendingOrders(): Promise<OrdersListResponse> {
   const orders = await listConfirmedOrdersNewestFirst();
+
   return { orders };
 }
 
 export async function listCompletedOrders(): Promise<OrdersListResponse> {
   const orders = await listDoneOrdersDescending();
+
   return { orders };
 }
 
 export type OrderDoneResult =
-  | { kind: 'ok'; order: OrderDocument }
-  | { kind: 'not-found' }
-  | { kind: 'conflict' };
+  | {
+      kind: 'ok';
+      order: OrderDocument;
+    }
+  | {
+      kind: 'not-found';
+    }
+  | {
+      kind: 'conflict';
+    };
 
 /**
- * Completes exactly one order (spec 009 US2). The body must be exactly
- * `{ status: 'Done' }`; outcome unions map 1:1 onto the HTTP contract.
+ * Completes exactly one order.
+ *
+ * The body must be exactly:
+ *
+ * {
+ *   status: 'Done'
+ * }
+ *
+ * Outcomes:
+ * - ok         -> order successfully transitioned to Done
+ * - not-found  -> order does not exist
+ * - conflict   -> order was already Done
  */
 export async function markOrderDone(
   orderId: string,
   rawBody: unknown,
 ): Promise<OrderDoneResult> {
-  const body = rawBody as { status?: unknown } | null | undefined;
+  const body = rawBody as
+    | {
+        status?: unknown;
+      }
+    | null
+    | undefined;
+
   if (
     body === null ||
     typeof body !== 'object' ||
@@ -276,28 +479,53 @@ export async function markOrderDone(
   }
 
   const outcome = await transitionOrderToDone(orderId);
+
   if (outcome === 'missing') {
-    return { kind: 'not-found' };
+    return {
+      kind: 'not-found',
+    };
   }
+
   if (outcome === 'already-done') {
-    return { kind: 'conflict' };
+    return {
+      kind: 'conflict',
+    };
   }
 
   const found = await findOrderByOrderId(orderId);
+
   if (!found) {
-    // Vanished between the transaction and re-read; treat as completed.
-    return { kind: 'ok', order: { orderId, status: 'Done' } as OrderDocument };
+    /*
+     * Vanished between the transaction and re-read.
+     * Treat as completed because the transition already succeeded.
+     */
+    return {
+      kind: 'ok',
+      order: {
+        orderId,
+        status: 'Done',
+      } as OrderDocument,
+    };
   }
 
-  // Only the first successful transition ('updated') triggers a completion
-  // notification. Repeat attempts resolve to 'already-done'/'conflict' above
-  // and send nothing, so duplicate notifications are prevented. Failures are
-  // swallowed so they never fail the request or roll back the order.
+  /*
+   * Only the first successful transition triggers a completion
+   * notification.
+   *
+   * Repeat attempts resolve to already-done/conflict above and therefore
+   * do not send duplicate notifications.
+   *
+   * Notification failures are swallowed so they never fail the request
+   * or roll back the order.
+   */
   try {
     await sendOrderCompletedNotification(found.data);
   } catch (err) {
     console.error('[Order] Error triggering completion notification:', err);
   }
 
-  return { kind: 'ok', order: found.data };
+  return {
+    kind: 'ok',
+    order: found.data,
+  };
 }

@@ -94,6 +94,14 @@ export function getRazorpayKeySecret(): string {
   );
 }
 
+export function getRazorpayWebhookSecret(): string {
+  // A dedicated webhook secret is preferred, but falling back to the key
+  // secret keeps webhook signature verification working even when the
+  // dashboard webhook secret is unset (RAZORPAY_KEY_SECRET is already injected
+  // into the api function).
+  return process.env.RAZORPAY_WEBHOOK_SECRET?.trim() ?? getRazorpayKeySecret();
+}
+
 export function getChefEmail(): string {
   return requireRazorpayVar(process.env.CHEF_EMAIL, 'CHEF_EMAIL').toLowerCase();
 }

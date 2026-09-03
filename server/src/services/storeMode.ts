@@ -25,6 +25,18 @@ export function resolveStoreMode(): StoreMode {
   return 'inmemory';
 }
 
+/**
+ * True when the store fell back to in-memory without an explicit opt-in
+ * (no MENU_STORE and no Firebase credentials). In that state mutations are
+ * refused so a misconfigured server can never silently swallow writes.
+ */
+export function isImplicitInMemory(): boolean {
+  return (
+    resolveStoreMode() === 'inmemory' &&
+    process.env.MENU_STORE?.trim().toLowerCase() !== 'inmemory'
+  );
+}
+
 const warnedScopes = new Set<string>();
 
 /** Warns once per scope that in-memory data dies with the process. */
@@ -33,6 +45,17 @@ export function warnInMemoryOnce(scope: string): void {
     return;
   }
   warnedScopes.add(scope);
+}
+
+/**
+ * Warns on every write so an explicit MENU_STORE=inmemory deployment never
+ * looks healthy while silently discarding chef changes on restart.
+ */
+export function warnInMemory(scope: string): void {
+  console.warn(
+    `[${scope}] MENU_STORE=inmemory — this write is NOT durable and dies ` +
+      'with the process. Set MENU_STORE=firestore to persist to Firestore.',
+  );
 }
 
 /** Test-only: lets suites assert the warning again after a reset. */

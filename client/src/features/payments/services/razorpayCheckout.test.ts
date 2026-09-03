@@ -185,14 +185,75 @@ describe('razorpayCheckout.openCheckout', () => {
       });
     });
 
-    it('maps modal dismissal to a cancelled result without confirming', async () => {
+    it('maps modal dismissal to a cancelled result only after the settle grace window', async () => {
+      jest.useFakeTimers();
       setWindowRazorpay(FakeWebRazorpay);
 
       const pending = openCheckout(SESSION);
-      await flushMicrotasks();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
       capturedWebOptions?.modal?.ondismiss?.();
 
-      expect(await pending).toStrictEqual({ kind: 'cancelled' });
+      // A genuine charge can surface in the grace window; wait for it first.
+      capturedWebOptions?.handler?.({
+        razorpay_order_id: 'order_RB58MiP5SPFYyM',
+        razorpay_payment_id: 'pay_web_1',
+        razorpay_signature: 'sig_web',
+      });
+
+      await expect(pending).resolves.toStrictEqual({
+        kind: 'success',
+        confirmation: {
+          razorpayOrderId: 'order_RB58MiP5SPFYyM',
+          razorpayPaymentId: 'pay_web_1',
+          razorpaySignature: 'sig_web',
+        },
+      });
+      jest.useRealTimers();
+    });
+
+    it('resolves as cancelled when dismissal is not followed by a captured payment', async () => {
+      jest.useFakeTimers();
+      setWindowRazorpay(FakeWebRazorpay);
+
+      const pending = openCheckout(SESSION);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      capturedWebOptions?.modal?.ondismiss?.();
+
+      jest.advanceTimersByTime(600);
+
+      await expect(pending).resolves.toStrictEqual({ kind: 'cancelled' });
+      jest.useRealTimers();
+    });
+
+    it('lets a genuine success inside the grace window win over a dismissal', async () => {
+      jest.useFakeTimers();
+      setWindowRazorpay(FakeWebRazorpay);
+
+      const pending = openCheckout(SESSION);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      capturedWebOptions?.modal?.ondismiss?.();
+
+      // handler fires just before the 500ms grace elapses.
+      jest.advanceTimersByTime(300);
+      capturedWebOptions?.handler?.({
+        razorpay_order_id: 'order_RB58MiP5SPFYyM',
+        razorpay_payment_id: 'pay_web_1',
+        razorpay_signature: 'sig_web',
+      });
+
+      await expect(pending).resolves.toMatchObject({
+        kind: 'success',
+        confirmation: {
+          razorpayPaymentId: 'pay_web_1',
+        },
+      });
+      jest.useRealTimers();
     });
 
     it('injects the checkout.js script only once across repeated opens', async () => {
@@ -205,7 +266,13 @@ describe('razorpayCheckout.openCheckout', () => {
       setWindowRazorpay(FakeWebRazorpay);
       const second = openCheckout(SESSION);
       await flushMicrotasks();
-      capturedWebOptions?.modal?.ondismiss?.();
+      // Cancel the second sheet via its handler-free path; call handler to keep
+      // the pending promise from lingering on the grace timer.
+      capturedWebOptions?.handler?.({
+        razorpay_order_id: 'order_RB58MiP5SPFYyM',
+        razorpay_payment_id: 'pay_web_2',
+        razorpay_signature: 'sig_web_2',
+      });
       await second;
 
       expect(document.createElement).toHaveBeenCalledWith('script');

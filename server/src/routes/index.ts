@@ -16,6 +16,7 @@ import {
   cartReplaceController,
 } from '../controllers/cartController';
 import { paymentsController } from '../controllers/paymentsController';
+import { razorpayWebhookController } from '../controllers/webhookController';
 import {
   kitchenListController,
   orderStatusUpdateController,
@@ -85,6 +86,7 @@ export function createRouter(): Router {
   router.put('/api/v1/cart', requireAuth, cartReplaceController);
 
   router.post('/api/v1/payments/order', requireAuth, paymentsController);
+  router.post('/api/v1/webhooks/razorpay', razorpayWebhookController);
 
   router.post('/api/v1/orders', requireAuth, ordersCreateController);
   router.get('/api/v1/orders', requireAuth, ordersListController);

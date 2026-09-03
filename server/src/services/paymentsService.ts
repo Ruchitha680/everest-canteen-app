@@ -1,8 +1,10 @@
 import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
+import { createPaymentIntent } from '../models/paymentIntentModel';
 import { getMenuItem } from '../models/menuModel';
 import type {
   CheckoutItemRequest,
   CheckoutSessionResponse,
+  PaymentIntentItem,
 } from '../types/payments';
 import { MenuItemNotFoundError, MenuItemUnavailableError } from './cartService';
 
@@ -60,6 +62,7 @@ export async function createCheckoutSession(
 ): Promise<CheckoutSessionResponse> {
   const merged = mergeAndValidateItems(rawItems);
 
+  const intentItems: PaymentIntentItem[] = [];
   let amountPaise = 0;
   for (const [itemId, quantity] of merged) {
     const item = await getMenuItem(itemId);
@@ -73,6 +76,12 @@ export async function createCheckoutSession(
         `${item.name} is currently unavailable`,
       );
     }
+    intentItems.push({
+      itemId,
+      name: item.name,
+      unitPriceRupees: item.price,
+      quantity,
+    });
     amountPaise += Math.round(item.price * 100) * quantity;
   }
 
@@ -114,6 +123,20 @@ export async function createCheckoutSession(
       'payment provider returned an invalid order',
     );
   }
+
+  // Snapshot the charged items into a dedicated payment intent keyed by the
+  // razorpay order id. Order confirmation (client-driven or via webhook) builds
+  // the order from this intent — never from the mutable server cart — so the
+  // confirmed order always matches exactly what the customer was charged.
+  await createPaymentIntent({
+    uid: uid.trim(),
+    razorpayOrderId: payload.id,
+    items: intentItems,
+    amountPaise,
+    currency: 'INR',
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+  });
 
   return {
     razorpayOrderId: payload.id,
