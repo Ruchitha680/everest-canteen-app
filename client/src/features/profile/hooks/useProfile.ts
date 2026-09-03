@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { Role } from '../../auth/types';
-import { readNotificationsEnabled } from '../services/notificationPreference';
 import { setCachedDisplayName } from '../services/profileDisplayCache';
 import {
   buildPlaceholderProfile,
@@ -30,12 +29,9 @@ export function useProfile(role: Role): UseProfileResult {
       setState({ status: 'loading' });
       try {
         const email = resolveIdentityEmail(role);
-        const [profile, notificationsEnabled] = await Promise.all([
-          email
-            ? fetchProfileByEmail(email, role)
-            : Promise.resolve(buildPlaceholderProfile(role)),
-          readNotificationsEnabled(),
-        ]);
+        const profile = email
+          ? await fetchProfileByEmail(email, role)
+          : buildPlaceholderProfile(role);
         if (!cancelled) {
           // Only cache a real profile name for the header. A placeholder
           // ('User'/'Chef') must never be persisted, otherwise refreshing
@@ -43,10 +39,7 @@ export function useProfile(role: Role): UseProfileResult {
           if (email) {
             setCachedDisplayName(profile.displayName);
           }
-          setState({
-            status: 'ready',
-            profile: { ...profile, notificationsEnabled },
-          });
+          setState({ status: 'ready', profile });
         }
       } catch (error) {
         if (!cancelled) {

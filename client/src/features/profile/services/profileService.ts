@@ -95,7 +95,6 @@ function toProfileView(
     displayName,
     email,
     phoneNumber: phoneNumber.length > 0 ? phoneNumber : null,
-    notificationsEnabled: true,
   };
 }
 
@@ -112,7 +111,6 @@ export function buildPlaceholderProfile(role: Role): ProfileView {
     displayName,
     email: null,
     phoneNumber: null,
-    notificationsEnabled: true,
   };
 }
 
