@@ -641,19 +641,17 @@ describe('MenuScreen category management', () => {
     return tree;
   }
 
-  /** Finds the first dynamic custom-category pill/delete testID suffix. */
-  function customCategoryDeleteId(
-    tree: renderer.ReactTestRenderer,
-  ): string | null {
+  /** Finds the first dynamic custom-category pill testID suffix. */
+  function customCategoryId(tree: renderer.ReactTestRenderer): string | null {
     const node = tree.root.findAll(
       (n) =>
         typeof n.props.testID === 'string' &&
-        n.props.testID.startsWith('category-delete-custom-'),
+        n.props.testID.startsWith('category-pill-custom-'),
     )[0];
     if (!node) {
       return null;
     }
-    return String(node.props.testID).replace('category-delete-', '');
+    return String(node.props.testID).replace('category-pill-', '');
   }
 
   beforeEach(async () => {
@@ -664,17 +662,8 @@ describe('MenuScreen category management', () => {
     const tree = await renderChefWithAdder();
 
     expect(exists(tree, 'category-add')).toBe(true);
-    for (const id of [
-      'breakfast',
-      'lunch',
-      'veg-curries',
-      'snacks',
-      'drinks',
-      'specials',
-    ]) {
-      expect(exists(tree, `category-delete-${id}`)).toBe(false);
-    }
-    expect(exists(tree, 'category-delete-all')).toBe(false);
+    // "All" is the initial selection and is never deletable.
+    expect(exists(tree, 'category-heading-delete')).toBe(false);
   });
 
   it('does not surface category controls for a user', async () => {
@@ -702,10 +691,20 @@ describe('MenuScreen category management', () => {
     });
     expect(exists(tree, 'add-category-modal')).toBe(false);
 
-    // The new custom category now carries a delete chip.
-    expect(customCategoryDeleteId(tree)).not.toBeNull();
-    // Defaults still never get one.
-    expect(exists(tree, 'category-delete-breakfast')).toBe(false);
+    // The new custom category now exists as a pill; select it to surface the
+    // heading delete button.
+    const customId = customCategoryId(tree);
+    expect(customId).not.toBeNull();
+    await act(async () => {
+      findOne(tree, `category-pill-${customId}`).props.onPress(customId);
+    });
+    expect(exists(tree, 'category-heading-delete')).toBe(true);
+
+    // Default selection still never surfaces the delete affordance.
+    await act(async () => {
+      findOne(tree, 'category-pill-breakfast').props.onPress('breakfast');
+    });
+    expect(exists(tree, 'category-heading-delete')).toBe(false);
   });
 
   it('does not flag a brand-new category as an existing duplicate when adding', async () => {
@@ -752,9 +751,13 @@ describe('MenuScreen category management', () => {
       findOne(tree, 'add-category-save').props.onPress();
     });
 
-    const targetId = customCategoryDeleteId(tree)!;
+    // Select the custom category so its heading delete button appears.
+    const targetId = customCategoryId(tree)!;
     await act(async () => {
-      findOne(tree, `category-delete-${targetId}`).props.onPress();
+      findOne(tree, `category-pill-${targetId}`).props.onPress(targetId);
+    });
+    await act(async () => {
+      findOne(tree, 'category-heading-delete').props.onPress();
     });
 
     expect(
@@ -764,9 +767,44 @@ describe('MenuScreen category management', () => {
       findOne(tree, 'confirm-delete-accept').props.onPress();
     });
 
+    expect(exists(tree, `category-pill-${targetId}`)).toBe(false);
+  });
+
+  it('returns to the All tab when the selected category is deleted', async () => {
+    const tree = await renderChefWithAdder();
+
+    // Add an empty custom category and make it the active tab.
+    await act(async () => {
+      findOne(tree, 'category-add').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'add-category-name').props.onChangeText('Empty');
+    });
+    await act(async () => {
+      findOne(tree, 'add-category-save').props.onPress();
+    });
+
+    const targetId = customCategoryId(tree)!;
+    await act(async () => {
+      findOne(tree, `category-pill-${targetId}`).props.onPress(targetId);
+    });
+
+    // The freshly added custom tab is now selected.
     expect(
-      tree.root.findAll((n) => n.props.testID === `category-delete-${targetId}`)
-        .length,
-    ).toBe(0);
+      findOne(tree, `category-pill-${targetId}`).props.accessibilityState
+        .selected,
+    ).toBe(true);
+
+    // Deleting it via the heading delete button must reset to "All".
+    await act(async () => {
+      findOne(tree, 'category-heading-delete').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'confirm-delete-accept').props.onPress();
+    });
+
+    expect(
+      findOne(tree, 'category-pill-all').props.accessibilityState.selected,
+    ).toBe(true);
   });
 });
