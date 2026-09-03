@@ -8,6 +8,7 @@ export interface EmailValidationResult {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 const PERSON_NAME_PATTERN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
+export const NAME_MAX_LENGTH = 13;
 
 function getConfiguredDomain(): string {
   return (process.env.EXPO_PUBLIC_USER_DOMAIN ?? '').trim();
@@ -88,6 +89,9 @@ export function validatePersonName(rawName: string): string | null {
   }
   if (/ {2}/.test(name)) {
     return 'Please remove extra spaces in the name.';
+  }
+  if (name.length > NAME_MAX_LENGTH) {
+    return `Name must be ${NAME_MAX_LENGTH} characters or fewer`;
   }
   if (!PERSON_NAME_PATTERN.test(name)) {
     return 'Name should contain letters only.';
