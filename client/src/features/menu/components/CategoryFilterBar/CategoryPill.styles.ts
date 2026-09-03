@@ -9,6 +9,9 @@ export const createStyles = ({
   fonts,
 }: Theme) =>
   StyleSheet.create({
+    wrap: {
+      position: 'relative',
+    },
     pill: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -38,5 +41,24 @@ export const createStyles = ({
     labelActive: {
       fontFamily: fonts.bold,
       color: colors.textOnAccent,
+    },
+    deleteButton: {
+      position: 'absolute',
+      top: -spacing.xs,
+      right: -spacing.xs - 2,
+      width: spacing.lg,
+      height: spacing.lg,
+      borderRadius: spacing.lg / 2,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.deleteBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    deletePressed: {
+      opacity: 0.7,
+    },
+    deleteIcon: {
+      fontSize: typography.size.xs,
     },
   });
