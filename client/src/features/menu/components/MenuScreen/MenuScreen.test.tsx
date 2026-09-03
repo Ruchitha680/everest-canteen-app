@@ -85,6 +85,21 @@ function StatusFlipper() {
   );
 }
 
+/** Sibling probe that adds a custom category for chef-management tests. */
+function CategoryAdder() {
+  const { addCategory } = useMenuData();
+  return (
+    <Pressable
+      testID="category-adder"
+      onPress={() => {
+        addCategory('Desserts');
+      }}
+    >
+      <Text>add category</Text>
+    </Pressable>
+  );
+}
+
 async function renderTree(
   role: 'chef' | 'user',
   isCompact = false,
@@ -596,5 +611,132 @@ describe('MenuScreen', () => {
     expect(userCopies().every((card) => !stepperOf(card).props.disabled)).toBe(
       true,
     );
+  });
+});
+
+describe('MenuScreen category management', () => {
+  async function renderChefWithAdder() {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider>
+            <CartProvider>
+              <MenuDataProvider>
+                <TicketsDataProvider>
+                  <MenuScreen role="chef" isCompact={false} />
+                  <CategoryAdder />
+                </TicketsDataProvider>
+              </MenuDataProvider>
+            </CartProvider>
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+    return tree;
+  }
+
+  /** Finds the first dynamic custom-category pill/delete testID suffix. */
+  function customCategoryDeleteId(
+    tree: renderer.ReactTestRenderer,
+  ): string | null {
+    const node = tree.root.findAll(
+      (n) =>
+        typeof n.props.testID === 'string' &&
+        n.props.testID.startsWith('category-delete-custom-'),
+    )[0];
+    if (!node) {
+      return null;
+    }
+    return String(node.props.testID).replace('category-delete-', '');
+  }
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+  });
+
+  it('does not show a delete button for default categories', async () => {
+    const tree = await renderChefWithAdder();
+
+    expect(exists(tree, 'category-add')).toBe(true);
+    for (const id of [
+      'breakfast',
+      'lunch',
+      'veg-curries',
+      'snacks',
+      'drinks',
+      'specials',
+    ]) {
+      expect(exists(tree, `category-delete-${id}`)).toBe(false);
+    }
+    expect(exists(tree, 'category-delete-all')).toBe(false);
+  });
+
+  it('does not surface category controls for a user', async () => {
+    const tree = await renderMenu('user');
+
+    expect(exists(tree, 'category-add')).toBe(false);
+  });
+
+  it('adds a category through the modal and shows its delete button', async () => {
+    const tree = await renderChefWithAdder();
+
+    await act(async () => {
+      findOne(tree, 'category-add').props.onPress();
+    });
+    expect(exists(tree, 'add-category-modal')).toBe(true);
+
+    await act(async () => {
+      findOne(tree, 'add-category-name').props.onChangeText('Desserts');
+    });
+    expect(
+      findOne(tree, 'add-category-save').props.accessibilityState.disabled,
+    ).toBe(false);
+    await act(async () => {
+      findOne(tree, 'add-category-save').props.onPress();
+    });
+    expect(exists(tree, 'add-category-modal')).toBe(false);
+
+    // The new custom category now carries a delete chip.
+    expect(customCategoryDeleteId(tree)).not.toBeNull();
+    // Defaults still never get one.
+    expect(exists(tree, 'category-delete-breakfast')).toBe(false);
+  });
+
+  it('deletes an empty custom category after confirmation', async () => {
+    const tree = await renderChefWithAdder();
+
+    // Add an empty custom category ("Empty" has no items).
+    await act(async () => {
+      findOne(tree, 'category-add').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'add-category-name').props.onChangeText('Empty');
+    });
+    await act(async () => {
+      findOne(tree, 'add-category-save').props.onPress();
+    });
+
+    const targetId = customCategoryDeleteId(tree)!;
+    await act(async () => {
+      findOne(tree, `category-delete-${targetId}`).props.onPress();
+    });
+
+    expect(
+      texts(tree).some((child) => String(child).includes('Delete category?')),
+    ).toBe(true);
+    await act(async () => {
+      findOne(tree, 'confirm-delete-accept').props.onPress();
+    });
+
+    expect(
+      tree.root.findAll((n) => n.props.testID === `category-delete-${targetId}`)
+        .length,
+    ).toBe(0);
   });
 });
