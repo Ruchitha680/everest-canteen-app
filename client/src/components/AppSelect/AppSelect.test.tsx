@@ -149,20 +149,20 @@ describe('AppSelect', () => {
     );
   });
 
-  it('renders the open list in its own modal layer above every host surface', async () => {
+  it('renders the open list inline (not in a detached Modal layer)', async () => {
     const { tree } = await renderSelect();
 
-    // Closed: no dropdown layer exists at all.
+    // Closed: no option rows and no backdrop.
     expect(tree.root.findAllByType(Modal)).toHaveLength(0);
+    expect(() => findOne(tree, 'select-backdrop')).toThrow();
 
     await pressSelectTrigger(tree, 'select');
     for (const option of OPTIONS) {
       expect(findOne(tree, `select-option-${option.id}`)).toBeDefined();
     }
-    // Exactly one extra transparent modal: the dropdown's own layer.
-    expect(tree.root.findAllByType(Modal)).toHaveLength(1);
-    const layer = tree.root.findAllByType(Modal)[0]!;
-    expect(layer.props.transparent).toBe(true);
+    // The dropdown must NOT spawn its own native Modal on top of the host —
+    // it renders inline so it stays visually inside the form card on mobile.
+    expect(tree.root.findAllByType(Modal)).toHaveLength(0);
     expect(findOne(tree, 'select-backdrop')).toBeDefined();
 
     await act(async () => {
@@ -171,7 +171,7 @@ describe('AppSelect', () => {
     await act(async () => {
       findOne(tree, 'select-backdrop').props.onPress();
     });
-    expect(tree.root.findAllByType(Modal)).toHaveLength(0);
+    expect(() => findOne(tree, 'select-option-lunch')).toThrow();
   });
 });
 
