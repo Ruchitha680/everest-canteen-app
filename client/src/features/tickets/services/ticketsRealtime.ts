@@ -40,8 +40,10 @@ function subscribeRemoteTickets(
 
 /**
  * Single unsubscribe that composes snapshot-or-poll updates for the current
- * viewer. Polling also acts as the fallback when a snapshot errors out, so a
- * rules hiccup degrades to near-real-time instead of dead UI.
+ * viewer. Snapshot drives live updates on web; Android polls the API. On web a
+ * failed snapshot just leaves the last list on screen instead of spawning a
+ * 5s poll (which would flood the network tab every load); the screen refetches
+ * on focus/mount.
  */
 export function subscribeToTicketUpdates(
   options: { isChef: boolean; sessionUid: string | null },
@@ -85,7 +87,8 @@ export function subscribeToTicketUpdates(
     unsubscribeSnapshot = subscribeRemoteTickets(
       options,
       onTickets,
-      startPolling,
+      // Web: a failed snapshot must not fall back to a timer poll.
+      () => undefined,
     );
   } else {
     startPolling();
