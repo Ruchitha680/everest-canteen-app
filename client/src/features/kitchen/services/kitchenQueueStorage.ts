@@ -159,15 +159,16 @@ export function subscribeToKitchenQueue(
             (orders) => {
               void saveKitchenQueue(orders).then(handler);
             },
-            // Snapshot failed (network/rules): degrade to polling, loudly.
+            // Snapshot failed (network/rules): keep the known queue on screen.
+            // A timer HTTP poll here would flood the web network tab, so we
+            // rely on focus/mount refetches instead.
             () => {
               warnSnapshotFailedOnce();
-              stopPolling = stopPolling ?? startPolling();
             },
           ),
         );
       } catch {
-        stopPolling = startPolling();
+        warnSnapshotFailedOnce();
       }
     } else {
       stopPolling = startPolling();
