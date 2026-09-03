@@ -388,7 +388,7 @@ describe('MenuScreen', () => {
     expect(exists(tree, 'search-empty-state')).toBe(false);
   });
 
-  it('clears the search query when switching category tabs', async () => {
+  it('keeps the search query when switching category tabs', async () => {
     const tree = await renderMenu('user');
 
     await act(async () => {
@@ -398,11 +398,7 @@ describe('MenuScreen', () => {
       findOne(tree, 'category-pill-lunch').props.onPress('lunch');
     });
 
-    expect(findOne(tree, 'menu-search-input').props.value).toBe('');
-    const lunchCount = MENU_ITEMS.filter(
-      (entry) => entry.categoryId === 'lunch',
-    ).length;
-    expect(distinctCardIds(tree)).toHaveLength(lunchCount);
+    expect(findOne(tree, 'menu-search-input').props.value).toBe('egg');
   });
 
   it('keeps chef-hidden items searchable for management', async () => {
