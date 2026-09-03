@@ -20,10 +20,11 @@ export async function checkSessionHandler(
   next: NextFunction,
 ): Promise<void> {
   const { uid, email } = req as AuthenticatedRequest;
-  const { sessionId, deviceInfo, takeover } = (req.body ?? {}) as {
+  const { sessionId, deviceInfo, takeover, fcmToken } = (req.body ?? {}) as {
     sessionId?: unknown;
     takeover?: unknown;
     deviceInfo?: { userAgent?: string; platform?: 'web' | 'android' };
+    fcmToken?: unknown;
   };
 
   if (!uid || !email) {
@@ -50,6 +51,7 @@ export async function checkSessionHandler(
       sessionId: sessionId.trim(),
       takeover: takeover === true,
       deviceInfo,
+      fcmToken: typeof fcmToken === 'string' ? fcmToken : undefined,
     });
 
     ok(res, result);
