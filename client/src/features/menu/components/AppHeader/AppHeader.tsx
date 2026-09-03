@@ -138,7 +138,7 @@ export function AppHeader({
       <View style={[styles.row, styles.maxWidth]}>
         <View style={styles.greetingBlock}>
           {nameKnown ? (
-            <Text style={styles.greeting}>
+            <Text numberOfLines={1} style={styles.greeting}>
               {strings.profile.greetingTemplate.replace('{name}', displayName)}
             </Text>
           ) : (
