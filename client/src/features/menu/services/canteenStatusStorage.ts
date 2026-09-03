@@ -127,15 +127,16 @@ export function subscribeToCanteenStatus(handler: () => void): () => void {
             (status) => {
               void saveCanteenStatus(status).then(handler);
             },
-            // Snapshot failed (network/rules): degrade to polling, loudly.
+            // Snapshot failed (network/rules): leave the known status on screen.
+            // A 2s HTTP poll here would flood the web network tab, so we rely
+            // on focus/mount refetches instead.
             () => {
               warnSnapshotFailedOnce();
-              stopPolling = stopPolling ?? startPolling();
             },
           ),
         );
       } catch {
-        stopPolling = startPolling();
+        warnSnapshotFailedOnce();
       }
     } else if (realtimeCanteenStatusSupported()) {
       try {
