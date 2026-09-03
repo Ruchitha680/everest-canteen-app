@@ -13,6 +13,12 @@ export const createStyles = ({
       gap: spacing.md,
       paddingBottom: spacing.md,
     },
+    scroll: {
+      flexShrink: 1,
+    },
+    sheetContent: {
+      gap: spacing.sm,
+    },
     title: {
       fontFamily: fonts.bold,
       fontSize: typography.size.lg,
@@ -40,6 +46,31 @@ export const createStyles = ({
       fontSize: typography.size.xs,
       color: colors.error,
       marginTop: -spacing.xs,
+    },
+    iconGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    iconTile: {
+      width: spacing.xxl + spacing.lg,
+      height: spacing.xxl + spacing.lg,
+      borderRadius: radius.field,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    iconTileSelected: {
+      borderColor: colors.accent,
+      backgroundColor: colors.accentSoft,
+    },
+    iconGlyph: {
+      fontSize: typography.size.lg - 4,
+    },
+    iconGlyphSelected: {
+      fontSize: typography.size.lg,
     },
     actionsRow: {
       flexDirection: 'row',
