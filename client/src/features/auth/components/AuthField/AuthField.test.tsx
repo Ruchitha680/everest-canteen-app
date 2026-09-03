@@ -167,4 +167,26 @@ describe('AuthField', () => {
     expect(labelStyle.fontFamily).toBe(theme.typography.family.medium);
     expect(labelStyle.color).toBe(theme.colors.heading);
   });
+
+  it('defaults returnKeyType to "next" for keyboard navigation', async () => {
+    const tree = await renderAuthField();
+
+    const input = tree.root.findByType(TextInput);
+    expect(input.props.returnKeyType).toBe('next');
+  });
+
+  it('allows overriding returnKeyType to "done" for the last field', async () => {
+    const tree = await renderAuthField({ returnKeyType: 'done' });
+
+    const input = tree.root.findByType(TextInput);
+    expect(input.props.returnKeyType).toBe('done');
+  });
+
+  it('passes onSubmitEditing to the TextInput for Enter key submission', async () => {
+    const onSubmitEditing = jest.fn();
+    const tree = await renderAuthField({ onSubmitEditing });
+
+    const input = tree.root.findByType(TextInput);
+    expect(input.props.onSubmitEditing).toBe(onSubmitEditing);
+  });
 });
