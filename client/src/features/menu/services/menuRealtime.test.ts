@@ -1,7 +1,11 @@
 import { Platform } from 'react-native';
 
-import type { MenuItem } from '../types';
-import { realtimeMenuSupported, subscribeRemoteMenu } from './menuRealtime';
+import type { MenuItem, MenuCategory } from '../types';
+import {
+  realtimeMenuSupported,
+  subscribeRemoteMenu,
+  subscribeRemoteMenuCategories,
+} from './menuRealtime';
 
 jest.mock('react-native', () => ({
   Platform: { OS: 'web' },
@@ -121,6 +125,45 @@ describe('menuRealtime', () => {
     const unsubscribe = subscribeRemoteMenu(jest.fn(), onError);
 
     expect(unsubscribe).toBe(stopSpy);
+
+    capturedError?.();
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('delivers mapped categories and falls back to the default emoji', () => {
+    const seen: MenuCategory[][] = [];
+    const unsubscribe = subscribeRemoteMenuCategories((categories) =>
+      seen.push(categories),
+    );
+
+    expect(unsubscribe).toBe(stopSpy);
+    expect(mockCollection).toHaveBeenCalledWith(
+      { fakeDb: true },
+      'menuCategories',
+    );
+    expect(mockOrderBy).toHaveBeenCalledWith('createdAt', 'asc');
+
+    capturedNext({
+      docs: [
+        {
+          id: 'custom-123',
+          data: () => ({ label: 'Desserts', emoji: '🍩', isDefault: false }),
+        },
+        { id: 'custom-456', data: () => ({ label: 'No emoji' }) },
+        { id: 'broken-doc', data: () => ({ price: 5 }) },
+      ],
+    });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toStrictEqual([
+      { id: 'custom-123', label: 'Desserts', emoji: '🍩', isDefault: false },
+      { id: 'custom-456', label: 'No emoji', emoji: '🍽️', isDefault: false },
+    ]);
+  });
+
+  it('surfaces category subscription errors to the fallback hook', () => {
+    const onError = jest.fn();
+    subscribeRemoteMenuCategories(jest.fn(), onError);
 
     capturedError?.();
     expect(onError).toHaveBeenCalledTimes(1);
