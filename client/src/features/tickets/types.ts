@@ -11,11 +11,11 @@ export interface TicketCategory {
   emoji: string;
 }
 
-export const PENDING_TAB_ID = 'pending';
+export const OPEN_TAB_ID = 'open';
 export const RESOLVED_TAB_ID = 'resolved';
 
 export const STATUS_TABS: TicketCategory[] = [
-  { id: PENDING_TAB_ID, label: 'Pending', emoji: '🕒' },
+  { id: OPEN_TAB_ID, label: 'Open', emoji: '🕒' },
   { id: RESOLVED_TAB_ID, label: 'Resolved', emoji: '✅' },
 ];
 
