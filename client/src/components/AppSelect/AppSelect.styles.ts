@@ -34,20 +34,33 @@ export const createStyles = ({
     placeholder: {
       color: colors.muted,
     },
-    /* Invisible full-screen press-catcher living in the dropdown's own
-       modal layer; taps anywhere outside the option list close it. */
+    /* Root layer rendered inline inside the hosting read (not a detached
+       Modal) so the dropdown stays visually within the form card on mobile.
+       Absolutely positioned so it overlays the surrounding content without
+       affecting layout flow. */
+    dropdownLayer: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      zIndex: 10,
+    },
+    /* Invisible full-card press-catcher; taps anywhere outside the option
+       list close it. Sat below the list but above the card's content. */
     dropdownBackdrop: {
       position: 'absolute',
       top: 0,
       left: 0,
       right: 0,
       bottom: 0,
+      zIndex: 10,
     },
-    /* Floating card positioned at window coordinates inside the dropdown's
-       transparent modal layer — above every host surface — scrolling
-       internally past its cap. */
+    /* Floating card positioned at the trigger's local coordinates inside the
+       hosting read — above the backdrop — scrolling internally past its cap. */
     list: {
       position: 'absolute',
+      zIndex: 20,
       backgroundColor: colors.card,
       borderWidth: 1,
       borderColor: colors.border,
