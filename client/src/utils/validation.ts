@@ -8,7 +8,7 @@ export interface EmailValidationResult {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 const PERSON_NAME_PATTERN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
-export const NAME_MAX_LENGTH = 13;
+export const NAME_MAX_LENGTH = 20;
 
 function getConfiguredDomain(): string {
   return (process.env.EXPO_PUBLIC_USER_DOMAIN ?? '').trim();
