@@ -228,7 +228,7 @@ describe('TicketsScreen', () => {
     });
   });
 
-  it('renders status tabs (Pending selected by default) and category chips without All', async () => {
+  it('renders status tabs (Open selected by default) and category chips without All', async () => {
     const tree = await renderScreen('user');
 
     for (const status of STATUS_TABS) {
@@ -243,12 +243,12 @@ describe('TicketsScreen', () => {
       }
     }
 
-    const pending = findOne(tree, 'status-tab-pending');
+    const open = findOne(tree, 'status-tab-open');
 
-    expect(pending.props.accessibilityState.selected).toBe(true);
+    expect(open.props.accessibilityState.selected).toBe(true);
   });
 
-  it('lists only electrician open tickets on the Pending tab (default), then filters per category', async () => {
+  it('lists only electrician open tickets on the Open tab (default), then filters per category', async () => {
     const tree = await renderScreen('user');
 
     expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
@@ -1008,8 +1008,8 @@ describe('TicketsScreen', () => {
       const resolved = findOne(tree, 'status-tab-resolved');
       expect(resolved.props.accessibilityState.selected).toBe(true);
 
-      const pending = findOne(tree, 'status-tab-pending');
-      expect(pending.props.accessibilityState.selected).toBe(false);
+      const open = findOne(tree, 'status-tab-open');
+      expect(open.props.accessibilityState.selected).toBe(false);
     });
   });
 });
