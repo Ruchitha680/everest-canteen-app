@@ -1,10 +1,8 @@
 import {
-  Modal,
   Pressable,
   ScrollView,
   Text,
   View,
-  useWindowDimensions,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -19,7 +17,11 @@ export interface DropdownPlacement {
 }
 
 export interface AppSelectDropdownProps {
-  /** Window-space trigger rect that positions the floating option list. */
+  /**
+   * Trigger rect, in the local coordinates of the nearest positioned
+   * ancestor (the select's own wrap View), that positions the floating
+   * option list.
+   */
   anchor: { x: number; y: number; width: number; height: number } | null;
   placement: DropdownPlacement;
   options: { id: string; label: string }[];
@@ -30,12 +32,12 @@ export interface AppSelectDropdownProps {
 }
 
 /**
- * The dropdown renders in its own transparent Modal layer above everything —
- * including the hosting form modal — so no ancestor scroll view, overflow
- * rule, or press-capture layer can clip it or dismiss it mid-interaction.
- * A full-screen invisible backdrop closes it; the option list floats at the
- * trigger's window position, flipped/clamped by the host so it stays
- * visually inside the modal card and scrolls internally when tall.
+ * The dropdown renders inline inside the hosting read (not its own Modal
+ * layer) so on mobile it stays visually contained within the form card
+ * rather than appearing as a disconnected overlay. An absolute full-card
+ * backdrop (elevated above the list) closes it; the option list floats at
+ * the trigger's local position, flipped/clamped by the host so it stays
+ * inside the modal card and scrolls internally when tall.
  */
 export function AppSelectDropdown({
   anchor,
@@ -48,7 +50,6 @@ export function AppSelectDropdown({
 }: AppSelectDropdownProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
-  const { height: windowHeight } = useWindowDimensions();
 
   const gap = theme.spacing.xs;
   let floatPosition: StyleProp<ViewStyle> = null;
@@ -58,7 +59,7 @@ export function AppSelectDropdown({
   } else if (placement.dropUp) {
     floatPosition = {
       top: undefined,
-      bottom: windowHeight - anchor.y + gap,
+      bottom: gap,
     };
   } else {
     floatPosition = {
@@ -68,13 +69,7 @@ export function AppSelectDropdown({
   }
 
   return (
-    <Modal
-      transparent
-      visible
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={onClose}
-    >
+    <View style={styles.dropdownLayer}>
       <Pressable
         style={styles.dropdownBackdrop}
         onPress={onClose}
@@ -119,6 +114,6 @@ export function AppSelectDropdown({
           </ScrollView>
         </View>
       ) : null}
-    </Modal>
+    </View>
   );
 }
