@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PasswordInputField } from '../../../../components/PasswordInputField/PasswordInputField';
 import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButton';
@@ -19,6 +19,7 @@ import { getAuthenticatedEmail } from '../../../../services/firebase/firebase';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { CompleteAccount, VerifiedEmailSource } from '../../types';
 import { EmailAddressField } from '../../components/EmailAddressField/EmailAddressField';
+import { useSession } from '../../context/SessionContext';
 import { useDeepLinkVerification } from '../../hooks/useDeepLinkVerification';
 import { useRegistrationForm } from '../../hooks/useRegistrationForm';
 import {
@@ -47,6 +48,7 @@ export function CompleteProfileScreen({
   );
 
   const router = useRouter();
+  const { isAuthenticated, setRole } = useSession();
 
   const { mode, oobCode } = useLocalSearchParams<{
     mode?: string;
@@ -62,16 +64,20 @@ export function CompleteProfileScreen({
   );
   const [handoffMissing, setHandoffMissing] = useState(false);
   const [registrationSuccess, setRegistrationSuccess] = useState(false);
-
-  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pendingNavigate, setPendingNavigate] = useState(false);
 
   useEffect(() => {
-    return () => {
-      if (successTimerRef.current) {
-        clearTimeout(successTimerRef.current);
-      }
-    };
-  }, []);
+    // A successful registration is already an active Firebase session (the
+    // profile save finalized the account while signed in), so the role is not
+    // discovered reactively like on a normal restore. Publish it via setRole
+    // so isAuthenticated flips true and the Menu guard never bounces the
+    // freshly registered member back to Sign-In.
+    if (!pendingNavigate || !isAuthenticated) {
+      return;
+    }
+    setPendingNavigate(false);
+    router.replace('/menu');
+  }, [pendingNavigate, isAuthenticated, router]);
 
   useEffect(() => {
     if (hasDeepLinkParams) {
@@ -117,9 +123,8 @@ export function CompleteProfileScreen({
       clearVerifiedEmail();
       clearPendingRegistrationEmail();
 
-      successTimerRef.current = setTimeout(() => {
-        router.replace('/menu');
-      }, 2500);
+      setRole('user');
+      setPendingNavigate(true);
     },
   });
 

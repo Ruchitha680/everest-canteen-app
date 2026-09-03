@@ -31,6 +31,15 @@ jest.mock('../../../../services/firebase/firebase', () => ({
   getAuthenticatedEmail: () => mockGetAuthenticatedEmail(),
 }));
 
+const mockSession = {
+  isAuthenticated: false,
+  setRole: jest.fn(),
+};
+
+jest.mock('../../context/SessionContext', () => ({
+  useSession: () => mockSession,
+}));
+
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const reactNativeModule = require('react-native') as {
   useWindowDimensions: () => {
@@ -60,6 +69,8 @@ beforeEach(() => {
   mockReplace.mockClear();
   mockGetAuthenticatedEmail.mockClear();
   mockGetAuthenticatedEmail.mockReturnValue('aayush@example.com');
+  mockSession.isAuthenticated = false;
+  mockSession.setRole.mockClear();
 });
 
 function createCompleteMock() {
@@ -234,13 +245,23 @@ describe('CompleteProfileScreen', () => {
   });
 
   it('shows the loading state and navigates to Menu after success', async () => {
-    jest.useFakeTimers();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
     const complete = jest.fn().mockReturnValue(gate);
-    const root = await renderScreen({ complete });
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider colorScheme={null}>
+          <CompleteProfileScreen
+            verifiedEmailSource={createSource('aayush@example.com')}
+            complete={complete}
+          />
+        </ThemeProvider>,
+      );
+    });
+    const root = tree.root;
     await fillValidForm(root);
 
     let submission: Promise<void> | undefined;
@@ -257,13 +278,22 @@ describe('CompleteProfileScreen', () => {
 
     expect(root.findByProps({ testID: 'registration-success' })).toBeTruthy();
 
+    expect(mockSession.setRole).toHaveBeenCalledWith('user');
+    expect(mockReplace).not.toHaveBeenCalled();
+
     await act(async () => {
-      jest.advanceTimersByTime(2500);
+      mockSession.isAuthenticated = true;
+      tree.update(
+        <ThemeProvider colorScheme={null}>
+          <CompleteProfileScreen
+            verifiedEmailSource={createSource('aayush@example.com')}
+            complete={complete}
+          />
+        </ThemeProvider>,
+      );
     });
 
     expect(mockReplace).toHaveBeenCalledWith('/menu');
-
-    jest.useRealTimers();
   });
 
   it('keeps Create Account enabled and shows inline field errors, never completing, when values are invalid', async () => {
@@ -429,13 +459,26 @@ describe('CompleteProfileScreen', () => {
           </ThemeProvider>,
         );
       });
-      return tree.root;
+      return {
+        root: tree.root,
+        rerender: async () => {
+          await act(async () => {
+            tree.update(
+              <ThemeProvider colorScheme={null}>
+                <CompleteProfileScreen
+                  {...(options.complete ? { complete: options.complete } : {})}
+                />
+              </ThemeProvider>,
+            );
+          });
+        },
+      };
     }
 
     it('defaults to the session-backed source and shows its pre-filled email', async () => {
       setVerifiedEmail('session.user@everest.engineering');
 
-      const root = await renderSessionScreen();
+      const { root } = await renderSessionScreen();
 
       const emailInput = root
         .findAllByType(TextInput)
@@ -448,10 +491,9 @@ describe('CompleteProfileScreen', () => {
     });
 
     it('clears the session handoff after successful completion and routes to Menu', async () => {
-      jest.useFakeTimers();
       setVerifiedEmail('aayush@example.com');
       const complete = createCompleteMock();
-      const root = await renderSessionScreen({ complete });
+      const { root, rerender } = await renderSessionScreen({ complete });
       await fillValidForm(root);
 
       await act(async () => {
@@ -459,22 +501,22 @@ describe('CompleteProfileScreen', () => {
       });
 
       expect(complete).toHaveBeenCalledTimes(1);
+      expect(mockSession.setRole).toHaveBeenCalledWith('user');
 
       await act(async () => {
-        jest.advanceTimersByTime(2500);
+        mockSession.isAuthenticated = true;
       });
+      await rerender();
 
       expect(mockReplace).toHaveBeenCalledWith('/menu');
       await expect(
         sessionVerifiedEmailSource.getVerifiedEmail(),
       ).resolves.toBeNull();
-
-      jest.useRealTimers();
     });
 
     it('blocks completion and returns to Verify when the handoff is missing', async () => {
       const complete = createCompleteMock();
-      const root = await renderSessionScreen({ complete });
+      const { root } = await renderSessionScreen({ complete });
       await fillValidForm(root);
 
       await act(async () => {
@@ -490,7 +532,7 @@ describe('CompleteProfileScreen', () => {
     it('fires exactly one completion request despite rapid double-taps', async () => {
       setVerifiedEmail('aayush@example.com');
       const complete = createCompleteMock();
-      const root = await renderSessionScreen({ complete });
+      const { root } = await renderSessionScreen({ complete });
       await fillValidForm(root);
 
       await act(async () => {
