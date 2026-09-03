@@ -28,11 +28,8 @@ interface TooltipHostContextValue {
 const TooltipHostContext = createContext<TooltipHostContextValue | null>(null);
 
 /**
- * Global host for tooltip bubbles. Rendered at the app root — outside every
- * `overflow: hidden` card — so tooltips paint above the page instead of being
- * clipped by the card they originate from. Visible tooltips register here;
- * the overlay measures each trigger and positions its bubble with collision
- * handling so it stays fully on-screen and never clipped.
+ * Rendered at the app root so tooltips paint in an overlay outside every card's
+ * `overflow: hidden`, where they are never clipped.
  */
 export function TooltipHostProvider({ children }: { children: ReactNode }) {
   const entriesRef = useRef<Map<string, TooltipEntry>>(new Map());
