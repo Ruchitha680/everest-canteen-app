@@ -752,7 +752,7 @@ describe('TicketsScreen', () => {
 
       expect(exists(tree, 'delete-TKT-100002')).toBe(true);
 
-      expect(exists(tree, 'delete-TKT-100005')).toBe(true);
+      expect(exists(tree, 'delete-TKT-100005')).toBe(false);
     });
 
     it('does not offer delete on tickets created by another user', async () => {

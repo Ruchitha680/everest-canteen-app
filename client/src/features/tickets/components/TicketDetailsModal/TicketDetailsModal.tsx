@@ -165,6 +165,7 @@ export function TicketDetailsModal({
             </View>
             {sessionUid &&
             onDelete &&
+            state.ticket.status === 'Open' &&
             state.ticket.raisedByUid === sessionUid &&
             state.ticket.raisedByUid.length > 0 ? (
               <Pressable

@@ -327,13 +327,13 @@ describe('ticketService', () => {
       expect(mockDeleteById).not.toHaveBeenCalled();
     });
 
-    it('deletes a ticket regardless of Resolved status', async () => {
+    it('rejects deletion of a Resolved ticket', async () => {
       mockGetById.mockResolvedValue(ticket({ status: 'Resolved' }));
 
       await expect(
         deleteOwnTicket('TKT-123456', 'user-1'),
-      ).resolves.toStrictEqual({ deleted: true });
-      expect(mockDeleteById).toHaveBeenCalledWith('TKT-123456');
+      ).rejects.toBeInstanceOf(TicketStateConflictError);
+      expect(mockDeleteById).not.toHaveBeenCalled();
     });
   });
 

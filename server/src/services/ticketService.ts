@@ -254,12 +254,16 @@ export async function editOwnTicket(
  * Owner-only permanent deletion of a ticket. Enforcing ownership here (via
  * requireVisibleTicket) means a user can never remove a ticket raised by
  * someone else, even if they somehow reach the endpoint.
+ * Only unresolved (Open) tickets can be deleted by the owner.
  */
 export async function deleteOwnTicket(
   ticketId: string,
   uid: string,
 ): Promise<{ deleted: true }> {
-  await requireVisibleTicket(ticketId, uid, false);
+  const ticket = await requireVisibleTicket(ticketId, uid, false);
+  if (ticket.status === 'Resolved') {
+    throw new TicketStateConflictError('Resolved tickets cannot be deleted');
+  }
   await deleteTicketById(ticketId);
   return { deleted: true };
 }

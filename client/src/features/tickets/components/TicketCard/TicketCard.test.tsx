@@ -202,7 +202,7 @@ describe('TicketCard', () => {
     expect(exists(other, 'delete-t-1')).toBe(false);
   });
 
-  it('still shows delete for an own resolved ticket with onDelete provided', async () => {
+  it('hides delete for an own resolved ticket even with onDelete provided', async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
@@ -216,7 +216,7 @@ describe('TicketCard', () => {
         </ThemeProvider>,
       );
     });
-    expect(exists(tree, 'delete-t-1')).toBe(true);
+    expect(exists(tree, 'delete-t-1')).toBe(false);
   });
 
   it('pressing View Details raises the details callback', async () => {

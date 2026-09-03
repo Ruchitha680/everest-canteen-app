@@ -50,7 +50,7 @@ export const TicketCard = memo(function TicketCard({
     sessionUid !== undefined &&
     sessionUid.length > 0 &&
     ticket.raisedByUid === sessionUid;
-  const canDelete = isOwnTicket && onDelete !== undefined;
+  const canDelete = isOwnTicket && isOpen && onDelete !== undefined;
 
   const statusBadge = (
     <View
