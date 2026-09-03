@@ -34,9 +34,7 @@ function normalizeItems(items: MenuItem[]): MenuItem[] {
 
 /**
  * Loads the persisted menu item list. Returns null when nothing valid is
- * stored yet so callers can fall back to the seeded data. Legacy entries
- * without a maxQuantity are defaulted to a sane ceiling so the "+" button is
- * still bounded.
+ * stored yet so callers can fall back to the seeded data.
  */
 export async function loadMenuItems(): Promise<MenuItem[] | null> {
   try {
