@@ -5,10 +5,17 @@ export function itemsForCategory(
   items: MenuItem[],
   categoryId: string,
 ): MenuItem[] {
-  if (categoryId === ALL_CATEGORY_ID) {
-    return items;
-  }
-  return items.filter((item) => item.categoryId === categoryId);
+  const filtered =
+    categoryId === ALL_CATEGORY_ID
+      ? items
+      : items.filter((item) => item.categoryId === categoryId);
+
+  return [...filtered].sort((a, b) => {
+    if (a.isAvailable !== b.isAvailable) {
+      return a.isAvailable ? -1 : 1;
+    }
+    return 0;
+  });
 }
 
 export function clampQuantity(value: number): number {
