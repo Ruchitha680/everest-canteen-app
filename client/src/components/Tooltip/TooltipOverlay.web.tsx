@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { TooltipEntry } from './context/TooltipHost';
@@ -6,11 +6,8 @@ import { computePlacement, type Placement, type Rect } from './positioning';
 import { TooltipBubble } from './TooltipBubble';
 
 /**
- * Positions one tooltip bubble on web. The bubble is rendered through a portal
- * into <body> with `position: fixed`, so it escapes every ancestor's
- * `overflow: hidden` (the root cause of the clipped max-quantity tooltip). Its
- * position comes from the trigger's real bounding rect and is re-measured on
- * scroll and resize while visible.
+ * Positions one bubble on web via a portal into <body> with `position: fixed`,
+ * so it escapes every ancestor's `overflow: hidden`.
  */
 function WebBubble({ entry }: { entry: TooltipEntry }) {
   const [trigger, setTrigger] = useState<Rect | null>(null);
@@ -23,10 +20,6 @@ function WebBubble({ entry }: { entry: TooltipEntry }) {
     height: typeof window !== 'undefined' ? window.innerHeight : 0,
   }));
 
-  const bubbleRef = useRef<HTMLElement | null>(null);
-
-  // Capture the rendered bubble's size (independent of its offscreen/onscreen
-  // position) via its onLayout breakpoints.
   const onBubbleLayout = useCallback(
     (e: { nativeEvent: { layout: { width: number; height: number } } }) => {
       setBubbleSize({
@@ -57,8 +50,6 @@ function WebBubble({ entry }: { entry: TooltipEntry }) {
       window.removeEventListener('scroll', remeasure, true);
     };
   }, [remeasure]);
-
-  void bubbleRef;
 
   const placement: Placement | null =
     trigger && bubbleSize && viewport.width > 0
