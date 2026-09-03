@@ -55,6 +55,29 @@ export const createStyles = (
       fontSize: compact ? typography.size.md : typography.size.lg,
       color: colors.heading,
     },
+    headingDeleteButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginLeft: 'auto',
+      gap: spacing.xs + 2,
+      paddingVertical: spacing.sm - 1,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.statusPill,
+      backgroundColor: colors.lightDelete,
+      borderWidth: 1,
+      borderColor: colors.deleteBorder,
+    },
+    headingDeletePressed: {
+      opacity: 0.7,
+    },
+    headingDeleteIcon: {
+      fontSize: typography.size.sm,
+    },
+    headingDeleteLabel: {
+      fontFamily: fonts.medium,
+      fontSize: typography.size.sm,
+      color: colors.delete,
+    },
     cardList: {
       alignItems: 'flex-start',
       gap: spacing.md + 2,
