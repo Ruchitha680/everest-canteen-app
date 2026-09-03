@@ -12,6 +12,7 @@ import { useSession } from '../../auth/context/SessionContext';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import {
   createTicketRequest,
+  deleteTicketRequest,
   fetchTickets,
   resolveTicketRequest,
   updateTicketRequest,
@@ -33,6 +34,7 @@ interface TicketsDataContextValue {
   reportTicket: (draft: TicketDraft) => Promise<boolean>;
   updateTicket: (ticketId: string, draft: TicketEditDraft) => Promise<boolean>;
   resolveTicket: (ticketId: string) => Promise<boolean>;
+  deleteTicket: (ticketId: string) => Promise<boolean>;
 }
 
 /**
@@ -157,14 +159,24 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
     [isChef],
   );
 
+  const deleteTicket = useCallback(async (ticketId: string) => {
+    const result = await deleteTicketRequest(ticketId).catch(() => null);
+    if (!result) {
+      return false;
+    }
+    setTickets((current) => current.filter((ticket) => ticket.id !== ticketId));
+    return true;
+  }, []);
+
   const value = useMemo(
     () => ({
       tickets: sortTickets(tickets),
       reportTicket,
       updateTicket,
       resolveTicket,
+      deleteTicket,
     }),
-    [tickets, reportTicket, updateTicket, resolveTicket],
+    [tickets, reportTicket, updateTicket, resolveTicket, deleteTicket],
   );
 
   return (

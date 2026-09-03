@@ -1,5 +1,6 @@
 import {
   ApiError,
+  apiDelete,
   apiGet,
   apiPatch,
   apiPost,
@@ -192,6 +193,23 @@ export function resolveTicketRequest(
       ),
     ),
   );
+}
+
+/** Permanently deletes the caller's own ticket server-side. */
+export function deleteTicketRequest(
+  ticketId: string,
+): Promise<{ deleted: true } | null> {
+  return request(async (token) => {
+    const payload = await apiDelete<unknown>(
+      `/api/v1/tickets/${encodeURIComponent(ticketId)}`,
+      { authToken: token },
+    );
+    const raw = payload as { deleted?: unknown } | null;
+    if (raw?.deleted !== true) {
+      throw new ApiError(200, 'UNKNOWN', 'Malformed delete response');
+    }
+    return { deleted: true };
+  });
 }
 
 function chefHeaderOptions(isChef: boolean): {

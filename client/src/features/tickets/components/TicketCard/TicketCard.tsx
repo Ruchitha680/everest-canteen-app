@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { SquarePen } from 'lucide-react-native';
+import { SquarePen, Trash2 } from 'lucide-react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -27,6 +27,7 @@ interface TicketCardProps {
   onResolve?: (ticketId: string) => void;
   onShowDetails?: (ticketId: string) => void;
   onEdit?: (ticketId: string) => void;
+  onDelete?: (ticketId: string) => void;
   sessionUid?: string;
 }
 
@@ -36,6 +37,7 @@ export const TicketCard = memo(function TicketCard({
   onResolve,
   onShowDetails,
   onEdit,
+  onDelete,
   sessionUid,
 }: TicketCardProps) {
   const theme = useTheme();
@@ -48,6 +50,7 @@ export const TicketCard = memo(function TicketCard({
     sessionUid !== undefined &&
     sessionUid.length > 0 &&
     ticket.raisedByUid === sessionUid;
+  const canDelete = isOwnTicket && isOpen && onDelete !== undefined;
 
   const statusBadge = (
     <View
@@ -83,18 +86,35 @@ export const TicketCard = memo(function TicketCard({
         />
       </View>
       <View style={styles.cardBody}>
-        {canEdit ? (
-          <Pressable
-            testID={`edit-${ticket.id}`}
-            accessibilityRole="button"
-            accessibilityLabel={strings.tickets.editAction}
-            style={styles.editIconButton}
-            onPress={() => {
-              onEdit?.(ticket.id);
-            }}
-          >
-            <SquarePen size={18} color={theme.colors.textSecondary} />
-          </Pressable>
+        {canEdit || canDelete ? (
+          <View style={styles.cardActions}>
+            {canEdit ? (
+              <Pressable
+                testID={`edit-${ticket.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={strings.tickets.editAction}
+                style={styles.editIconButton}
+                onPress={() => {
+                  onEdit?.(ticket.id);
+                }}
+              >
+                <SquarePen size={18} color={theme.colors.textSecondary} />
+              </Pressable>
+            ) : null}
+            {canDelete ? (
+              <Pressable
+                testID={`delete-${ticket.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={strings.tickets.deleteAction}
+                style={styles.editIconButton}
+                onPress={() => {
+                  onDelete?.(ticket.id);
+                }}
+              >
+                <Trash2 size={18} color={theme.colors.textSecondary} />
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
         <Pressable
           accessibilityLabel={

@@ -5,6 +5,7 @@ import type { Role } from '../../auth/types';
 import { TicketsDataProvider, useTicketsData } from './TicketsDataContext';
 import {
   createTicketRequest,
+  deleteTicketRequest,
   fetchTickets,
   resolveTicketRequest,
   updateTicketRequest,
@@ -21,6 +22,7 @@ jest.mock('../services/ticketApi', () => ({
   fetchTickets: jest.fn(),
   resolveTicketRequest: jest.fn(),
   updateTicketRequest: jest.fn(),
+  deleteTicketRequest: jest.fn(),
 }));
 jest.mock('../services/ticketsRealtime', () => ({
   subscribeToTicketUpdates: jest.fn(),
@@ -34,6 +36,7 @@ const mockFetchTickets = jest.mocked(fetchTickets);
 const mockCreateTicket = jest.mocked(createTicketRequest);
 const mockUpdateTicket = jest.mocked(updateTicketRequest);
 const mockResolveTicket = jest.mocked(resolveTicketRequest);
+const mockDeleteTicket = jest.mocked(deleteTicketRequest);
 const mockSubscribe = jest.mocked(subscribeToTicketUpdates);
 
 function makeSession(sessionUid: string | null, role: Role | null): void {
@@ -79,6 +82,7 @@ let snapshot: {
     draft: Pick<TicketDraft, 'title' | 'location' | 'category'>,
   ) => Promise<boolean>;
   resolveTicket: (id: string) => Promise<boolean>;
+  deleteTicket: (id: string) => Promise<boolean>;
 } | null = null;
 
 /** Latest onTickets handler handed to the realtime subscription. */
@@ -217,6 +221,40 @@ describe('TicketsDataContext', () => {
     expect(succeeded).toBe(true);
     expect(mockResolveTicket).toHaveBeenCalledWith('TKT-100001', false);
     expect(ctx().tickets[0]?.status).toBe('Resolved');
+  });
+
+  it('deleteTicket removes the ticket from the collection on success', async () => {
+    const existing = makeTicket();
+    mockFetchTickets.mockResolvedValue([existing]);
+    mockDeleteTicket.mockResolvedValue({ deleted: true });
+
+    await renderTree(<Reader />);
+    expect(ctx().tickets).toHaveLength(1);
+
+    let succeeded = false;
+    await act(async () => {
+      succeeded = await ctx().deleteTicket('TKT-100001');
+    });
+
+    expect(succeeded).toBe(true);
+    expect(mockDeleteTicket).toHaveBeenCalledWith('TKT-100001');
+    expect(ctx().tickets).toEqual([]);
+  });
+
+  it('deleteTicket keeps the ticket and returns false on failure', async () => {
+    const existing = makeTicket();
+    mockFetchTickets.mockResolvedValue([existing]);
+    mockDeleteTicket.mockResolvedValue(null);
+
+    await renderTree(<Reader />);
+
+    let succeeded = false;
+    await act(async () => {
+      succeeded = await ctx().deleteTicket('TKT-100001');
+    });
+
+    expect(succeeded).toBe(false);
+    expect(ctx().tickets).toEqual([existing]);
   });
 
   it('throws when used outside the provider', async () => {

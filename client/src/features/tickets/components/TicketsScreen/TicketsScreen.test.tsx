@@ -21,6 +21,7 @@ import { TicketsScreen } from './TicketsScreen';
 import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 import {
   createTicketRequest,
+  deleteTicketRequest,
   fetchTicketDetails,
   fetchTickets,
   resolveTicketRequest,
@@ -59,6 +60,7 @@ jest.mock('../../services/ticketApi', () => ({
   fetchTicketDetails: jest.fn(),
   fetchTickets: jest.fn(),
   resolveTicketRequest: jest.fn(),
+  deleteTicketRequest: jest.fn(),
   updateTicketRequest: jest.fn(),
 }));
 
@@ -119,6 +121,7 @@ const mockFetchTicketDetails = jest.mocked(fetchTicketDetails);
 const mockCreateTicket = jest.mocked(createTicketRequest);
 const mockUpdateTicket = jest.mocked(updateTicketRequest);
 const mockResolveTicket = jest.mocked(resolveTicketRequest);
+const mockDeleteTicket = jest.mocked(deleteTicketRequest);
 const mockSubscribe = jest.mocked(subscribeToTicketUpdates);
 
 function makeSession(uid: string | null, role: 'chef' | 'user'): void {
@@ -222,6 +225,7 @@ describe('TicketsScreen', () => {
     mockCreateTicket.mockResolvedValue(null);
     mockUpdateTicket.mockResolvedValue(null);
     mockResolveTicket.mockResolvedValue(null);
+    mockDeleteTicket.mockResolvedValue(null);
 
     mockSubscribe.mockImplementation(() => {
       return () => {};
@@ -751,6 +755,128 @@ describe('TicketsScreen', () => {
       expect(exists(tree, 'resolve-TKT-100001')).toBe(false);
 
       expect(exists(tree, 'resolve-TKT-100002')).toBe(false);
+    });
+  });
+
+  describe('delete own ticket', () => {
+    it('offers delete only on tickets the caller created', async () => {
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'category-pill-plumber').props.onPress();
+      });
+
+      expect(exists(tree, 'delete-TKT-100002')).toBe(true);
+
+      await act(async () => {
+        findOne(tree, 'category-pill-electrician').props.onPress();
+      });
+
+      expect(exists(tree, 'delete-TKT-100001')).toBe(true);
+
+      await act(async () => {
+        findOne(tree, 'status-tab-resolved').props.onPress();
+      });
+
+      expect(exists(tree, 'delete-TKT-100005')).toBe(false);
+    });
+
+    it('does not offer delete on tickets created by another user', async () => {
+      makeSession('user-2', 'user');
+
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'category-pill-plumber').props.onPress();
+      });
+
+      expect(exists(tree, 'delete-TKT-100002')).toBe(false);
+
+      await act(async () => {
+        findOne(tree, 'category-pill-electrician').props.onPress();
+      });
+
+      expect(exists(tree, 'delete-TKT-100001')).toBe(false);
+
+      await act(async () => {
+        findOne(tree, 'status-tab-resolved').props.onPress();
+      });
+
+      expect(exists(tree, 'delete-TKT-100005')).toBe(false);
+    });
+
+    it('asks for confirmation before deleting', async () => {
+      makeSession('user-1', 'user');
+
+      mockDeleteTicket.mockResolvedValue({ deleted: true });
+
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'delete-TKT-100001').props.onPress();
+      });
+
+      expect(exists(tree, 'confirm-dialog')).toBe(true);
+
+      expect(mockDeleteTicket).not.toHaveBeenCalled();
+
+      await act(async () => {
+        findOne(tree, 'confirm-delete-cancel').props.onPress();
+      });
+
+      expect(exists(tree, 'confirm-dialog')).toBe(false);
+
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
+    });
+
+    it('removes the ticket after confirmation and shows a toast', async () => {
+      makeSession('user-1', 'user');
+
+      mockDeleteTicket.mockResolvedValue({ deleted: true });
+
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'delete-TKT-100001').props.onPress();
+      });
+
+      await act(async () => {
+        findOne(tree, 'confirm-delete-accept').props.onPress();
+      });
+
+      expect(mockDeleteTicket).toHaveBeenCalledWith('TKT-100001');
+
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(false);
+
+      expect(exists(tree, 'confirm-dialog')).toBe(false);
+
+      expect(exists(tree, 'tickets-toast')).toBe(true);
+    });
+
+    it('keeps the ticket and surfaces an error when delete fails', async () => {
+      makeSession('user-1', 'user');
+
+      mockDeleteTicket.mockRejectedValue(new ApiError(0, 'NETWORK', 'down'));
+
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'delete-TKT-100001').props.onPress();
+      });
+
+      await act(async () => {
+        findOne(tree, 'confirm-delete-accept').props.onPress();
+      });
+
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
+
+      expect(exists(tree, 'confirm-dialog')).toBe(false);
+
+      const banner = findOne(tree, 'tickets-action-error');
+
+      expect(banner.findByType(Text).props.children).toBe(
+        strings.tickets.actionFailed,
+      );
     });
   });
 

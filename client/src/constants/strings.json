@@ -262,7 +262,11 @@
     "reportFailed": "We couldn't submit your ticket. Please try again.",
     "updateFailed": "We couldn't save your changes. Please try again.",
     "reportSuccess": "Ticket submitted successfully",
-    "updateSuccess": "Ticket updated successfully"
+    "updateSuccess": "Ticket updated successfully",
+    "deleteAction": "Delete ticket",
+    "deleteConfirmTitle": "Delete this ticket?",
+    "deleteConfirmBody": "This will permanently remove your ticket. This cannot be undone.",
+    "deleteSuccess": "Ticket deleted successfully"
   },
 
   "cart": {

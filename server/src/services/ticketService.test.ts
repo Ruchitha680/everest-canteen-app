@@ -3,6 +3,7 @@ import {
   TicketNotFoundError,
   TicketStateConflictError,
   TicketValidationError,
+  deleteOwnTicket,
   editOwnTicket,
   getTicketDetails,
   listTicketsForViewer,
@@ -22,6 +23,7 @@ jest.mock('../models/ticketModel', () => ({
   updateTicketFields: jest.fn(),
   resolveOpenTicketAtomically: jest.fn(),
   deleteResolvedTicketAtomically: jest.fn(),
+  deleteTicketById: jest.fn(),
   listTicketIdsByStatus: jest.fn(),
   getUserDisplayName: jest.fn(),
 }));
@@ -35,6 +37,7 @@ import {
   createTicket,
   claimTicketNotification,
   deleteResolvedTicketAtomically,
+  deleteTicketById,
   getTicketById,
   getUserDisplayName,
   listAllTickets,
@@ -60,6 +63,7 @@ const mockListAll = jest.mocked(listAllTickets);
 const mockUpdateFields = jest.mocked(updateTicketFields);
 const mockResolveAtomic = jest.mocked(resolveOpenTicketAtomically);
 const mockDeleteAtomic = jest.mocked(deleteResolvedTicketAtomically);
+const mockDeleteById = jest.mocked(deleteTicketById);
 const mockIdsByStatus = jest.mocked(listTicketIdsByStatus);
 const mockDisplayName = jest.mocked(getUserDisplayName);
 
@@ -292,6 +296,44 @@ describe('ticketService', () => {
         }),
       ).rejects.toBeInstanceOf(TicketValidationError);
       expect(mockUpdateFields).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteOwnTicket', () => {
+    it('deletes the caller-owned ticket permanently', async () => {
+      mockGetById.mockResolvedValue(ticket({}));
+
+      await expect(
+        deleteOwnTicket('TKT-123456', 'user-1'),
+      ).resolves.toStrictEqual({ deleted: true });
+      expect(mockDeleteById).toHaveBeenCalledWith('TKT-123456');
+    });
+
+    it('rejects when the ticket belongs to another user', async () => {
+      mockGetById.mockResolvedValue(ticket({ uid: 'someone-else' }));
+
+      await expect(
+        deleteOwnTicket('TKT-123456', 'user-1'),
+      ).rejects.toBeInstanceOf(TicketAccessDeniedError);
+      expect(mockDeleteById).not.toHaveBeenCalled();
+    });
+
+    it('rejects when the ticket does not exist', async () => {
+      mockGetById.mockResolvedValue(null);
+
+      await expect(
+        deleteOwnTicket('TKT-000000', 'user-1'),
+      ).rejects.toBeInstanceOf(TicketNotFoundError);
+      expect(mockDeleteById).not.toHaveBeenCalled();
+    });
+
+    it('rejects deletion of a Resolved ticket', async () => {
+      mockGetById.mockResolvedValue(ticket({ status: 'Resolved' }));
+
+      await expect(
+        deleteOwnTicket('TKT-123456', 'user-1'),
+      ).rejects.toBeInstanceOf(TicketStateConflictError);
+      expect(mockDeleteById).not.toHaveBeenCalled();
     });
   });
 

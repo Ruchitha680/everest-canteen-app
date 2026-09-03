@@ -6,6 +6,7 @@ import {
   TicketNotFoundError,
   TicketStateConflictError,
   TicketValidationError,
+  deleteOwnTicket,
   editOwnTicket,
   getTicketDetails,
   listTicketsForViewer,
@@ -120,6 +121,24 @@ export function ticketsUpdateController(
     return;
   }
   editOwnTicket(readTicketId(req), uid, req.body)
+    .then((result) => ok(res, result))
+    .catch((err: unknown) => {
+      if (!sendTicketError(err, res)) {
+        next(err);
+      }
+    });
+}
+
+export function ticketsDeleteController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const uid = requireUid(req, res);
+  if (!uid) {
+    return;
+  }
+  deleteOwnTicket(readTicketId(req), uid)
     .then((result) => ok(res, result))
     .catch((err: unknown) => {
       if (!sendTicketError(err, res)) {

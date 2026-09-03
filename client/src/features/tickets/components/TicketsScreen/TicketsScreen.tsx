@@ -47,7 +47,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   useAndroidBackToMenu(role);
 
-  const { tickets, reportTicket, updateTicket, resolveTicket } =
+  const { tickets, reportTicket, updateTicket, resolveTicket, deleteTicket } =
     useTicketsData();
 
   const { uid: sessionUid } = useSession();
@@ -76,6 +76,8 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     null,
   );
 
+  const [deletingTicketId, setDeletingTicketId] = useState<string | null>(null);
+
   const [actionError, setActionError] = useState<string | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -83,6 +85,8 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resolveInFlightRef = useRef(false);
   const [resolving, setResolving] = useState(false);
+  const deleteInFlightRef = useRef(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Tabs keep inactive screens attached (detachInactiveScreens: false) so
   // switching never re-layouts the ticket list. Dismiss modal overlays when
@@ -99,6 +103,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         setEditingTicket(null);
         setDetailsTicketId(null);
         setResolvingTicketId(null);
+        setDeletingTicketId(null);
       }),
     [navigation],
   );
@@ -263,6 +268,36 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     setActionError(succeeded ? null : strings.tickets.actionFailed);
   }
 
+  const openDeleteForm = useCallback((ticketId: string) => {
+    setActionError(null);
+    setDeletingTicketId(ticketId);
+  }, []);
+
+  async function confirmDelete(): Promise<void> {
+    const ticketId = deletingTicketId;
+
+    if (!ticketId || deleteInFlightRef.current) {
+      return;
+    }
+
+    deleteInFlightRef.current = true;
+    setDeleting(true);
+
+    const succeeded = await deleteTicket(ticketId);
+
+    deleteInFlightRef.current = false;
+    setDeleting(false);
+    setDeletingTicketId(null);
+    setDetailsTicketId(null);
+
+    if (succeeded) {
+      setActionError(null);
+      showToast(strings.tickets.deleteSuccess);
+    } else {
+      setActionError(strings.tickets.actionFailed);
+    }
+  }
+
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -347,6 +382,12 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
                     ? openEditForm
                     : undefined
                 }
+                onDelete={
+                  ticket.raisedByUid.length > 0 &&
+                  ticket.raisedByUid === sessionUid
+                    ? openDeleteForm
+                    : undefined
+                }
               />
             ))}
           </View>
@@ -382,6 +423,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         onClose={() => {
           setDetailsTicketId(null);
         }}
+        onDelete={openDeleteForm}
       />
 
       <ConfirmDialog
@@ -396,6 +438,20 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         body={strings.tickets.resolveConfirmBody}
         variant="resolve"
         loading={resolving}
+      />
+
+      <ConfirmDialog
+        visible={deletingTicketId !== null}
+        onCancel={() => {
+          setDeletingTicketId(null);
+        }}
+        onConfirm={() => {
+          void confirmDelete();
+        }}
+        title={strings.tickets.deleteConfirmTitle}
+        body={strings.tickets.deleteConfirmBody}
+        variant="delete"
+        loading={deleting}
       />
 
       {toastMessage ? (
