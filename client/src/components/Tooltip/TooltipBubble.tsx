@@ -3,11 +3,7 @@ import type { LayoutChangeEvent } from 'react-native';
 
 import type { TooltipStyles } from './Tooltip.styles';
 
-/**
- * Shared visual for a tooltip bubble: the styled body with a bottom arrow that
- * can be shifted horizontally to keep pointing at the trigger when the bubble
- * is anchored left/right rather than centered over it.
- */
+/** Shared bubble body with a bottom arrow that tracks the trigger horizontally. */
 export function TooltipBubble({
   styles,
   content,
