@@ -2,6 +2,7 @@ import {
   claimTicketNotification,
   createTicket,
   deleteResolvedTicketAtomically,
+  deleteTicketById,
   getUserContact,
   getUserDisplayName,
   listTicketsByUid,
@@ -70,6 +71,17 @@ describe('ticketModel', () => {
     expect(mockCollection).toHaveBeenCalledWith('tickets');
     expect(doc).toHaveBeenCalledWith('TKT-123456');
     expect(set).toHaveBeenCalledWith(TICKET);
+  });
+
+  it('deleteTicketById deletes the document under its ticketId', async () => {
+    const deleteFn = jest.fn().mockResolvedValue(undefined);
+    const doc = jest.fn(() => ({ delete: deleteFn }));
+    mockCollection.mockReturnValue({ doc } as never);
+
+    await deleteTicketById('TKT-123456');
+
+    expect(doc).toHaveBeenCalledWith('TKT-123456');
+    expect(deleteFn).toHaveBeenCalledTimes(1);
   });
 
   it('ticketIdExists queries the canteen tickets collection', async () => {

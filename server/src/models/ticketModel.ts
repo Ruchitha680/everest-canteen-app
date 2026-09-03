@@ -114,6 +114,15 @@ export async function deleteResolvedTicketAtomically(
   });
 }
 
+/**
+ * Permanently removes a single ticket document. Ownership/state checks are the
+ * caller's responsibility; the delete itself is idempotent (deleting an
+ * already-deleted id is a Firestore no-op).
+ */
+export async function deleteTicketById(ticketId: string): Promise<void> {
+  await tickets().doc(ticketId).delete();
+}
+
 /** Ids of every ticket currently marked Resolved (cleanup candidates). */
 export async function listTicketIdsByStatus(
   status: TicketStatus,
