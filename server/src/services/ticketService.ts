@@ -4,6 +4,7 @@ import {
   claimTicketNotification,
   createTicket,
   deleteResolvedTicketAtomically,
+  deleteTicketById,
   getTicketById,
   getUserDisplayName,
   listAllTickets,
@@ -247,6 +248,20 @@ export async function editOwnTicket(
     updatedAt: new Date().toISOString(),
   };
   return { ticket: await ensureRaisedByName(updated) };
+}
+
+/**
+ * Owner-only permanent deletion of a ticket. Enforcing ownership here (via
+ * requireVisibleTicket) means a user can never remove a ticket raised by
+ * someone else, even if they somehow reach the endpoint.
+ */
+export async function deleteOwnTicket(
+  ticketId: string,
+  uid: string,
+): Promise<{ deleted: true }> {
+  await requireVisibleTicket(ticketId, uid, false);
+  await deleteTicketById(ticketId);
+  return { deleted: true };
 }
 
 function outcomeToTicket(
