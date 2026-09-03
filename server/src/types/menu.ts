@@ -64,3 +64,47 @@ export interface CanteenStatusResponse {
 export interface UpdateCanteenStatusRequest {
   status: CanteenStatus;
 }
+
+/**
+ * Shape shared with the client's MenuCategory
+ * (client/src/features/menu/types.ts). Custom categories created by the chef
+ * have isDefault: false and can be deleted; the built-in categories carry
+ * isDefault: true and may not be deleted.
+ */
+export interface ApiMenuCategory {
+  id: string;
+  label: string;
+  emoji: string;
+  isDefault: boolean;
+}
+
+/** Internal document layout persisted in the menu category store. */
+export interface MenuCategoryRecord extends ApiMenuCategory {
+  branchId: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CreateMenuCategoryRequest {
+  id?: string;
+  label: string;
+  emoji?: string;
+}
+
+/**
+ * The six built-in categories a chef may not delete. The client "All"
+ * pseudo-category is a browsing filter only and is never persisted here.
+ */
+export const DEFAULT_MENU_CATEGORIES: ApiMenuCategory[] = [
+  { id: 'breakfast', label: 'Breakfast', emoji: '🍳', isDefault: true },
+  { id: 'lunch', label: 'Lunch', emoji: '🥗', isDefault: true },
+  { id: 'veg-curries', label: 'Veg Curries', emoji: '🍛', isDefault: true },
+  { id: 'snacks', label: 'Snacks', emoji: '🍪', isDefault: true },
+  { id: 'drinks', label: 'Drinks', emoji: '🥤', isDefault: true },
+  { id: 'specials', label: 'Other', emoji: '🍱', isDefault: true },
+];
+
+export interface CreateMenuCategoryRequestBody {
+  label: string;
+  emoji?: string;
+}
