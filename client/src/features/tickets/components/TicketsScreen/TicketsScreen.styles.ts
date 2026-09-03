@@ -4,13 +4,16 @@ import type { Theme } from '../../../../theme/theme';
 
 interface TicketsScreenStyleParams {
   compact: boolean;
-  /** Safe-area bottom inset (gesture/navigation bar) so the FAB clears it. */
-  bottomInset?: number;
 }
+
+// The tab bar footer already absorbs the safe-area inset, so a fixed offset
+// keeps the gap between the floating button and the footer identical across
+// every device (vs. adding the device-specific inset here).
+const FLOAT_BOTTOM_OFFSET = 20;
 
 export const createStyles = (
   { colors, spacing, typography, fonts, dimensions, radius, shadow }: Theme,
-  { compact, bottomInset = 0 }: TicketsScreenStyleParams,
+  { compact }: TicketsScreenStyleParams,
 ) =>
   StyleSheet.create({
     screen: {
@@ -46,7 +49,7 @@ export const createStyles = (
     fab: {
       position: 'absolute',
       right: spacing.xl,
-      bottom: compact ? 96 + bottomInset : spacing.xl + 8,
+      bottom: FLOAT_BOTTOM_OFFSET,
       width: 64,
       height: 64,
       borderRadius: 32,

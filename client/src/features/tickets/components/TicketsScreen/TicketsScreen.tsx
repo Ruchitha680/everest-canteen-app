@@ -41,8 +41,14 @@ interface TicketsScreenProps {
 
 export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
+
   const bottomInset = useSafeAreaInsets().bottom;
-  const styles = createStyles(theme, { compact: isCompact, bottomInset });
+
+  const styles = createStyles(theme, {
+    compact: isCompact,
+    bottomInset,
+  });
+
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
 
   useAndroidBackToMenu(role);
@@ -59,7 +65,9 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     ticketId?: string;
   }>();
 
-  const { tab: deepLinkTab } = useLocalSearchParams<{ tab?: string }>();
+  const { tab: deepLinkTab } = useLocalSearchParams<{
+    tab?: string;
+  }>();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState('electrician');
 
@@ -67,7 +75,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const [isFormModalVisible, setIsFormModalVisible] = useState(false);
 
-  /** Present while editing an own ticket; null means raise-report mode. */
   const [editingTicket, setEditingTicket] = useState<string | null>(null);
 
   const [detailsTicketId, setDetailsTicketId] = useState<string | null>(null);
@@ -83,9 +90,13 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const resolveInFlightRef = useRef(false);
+
   const [resolving, setResolving] = useState(false);
+
   const deleteInFlightRef = useRef(false);
+
   const [deleting, setDeleting] = useState(false);
 
   // Tabs keep inactive screens attached (detachInactiveScreens: false) so
@@ -149,16 +160,10 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     results: visibleTickets,
   } = useTicketSearch(categoryTickets);
 
-  // Reset search when switching category tabs.
   useEffect(() => {
     setQuery('');
   }, [selectedCategoryId, selectedStatusId, setQuery]);
 
-  // A push notification may deep-link to a specific ticket: on Web the service
-  // worker (notificationclick) either focuses an open tab and posts an
-  // OPEN_TICKET window message, or opens /tickets?ticketId=...; on native the
-  // notification tap routes here with the same query param. Both just open the
-  // details modal for that ticket.
   useEffect(() => {
     if (typeof deepLinkTicketId === 'string' && deepLinkTicketId.length > 0) {
       setDetailsTicketId(deepLinkTicketId);
@@ -265,6 +270,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     resolveInFlightRef.current = false;
     setResolving(false);
     setResolvingTicketId(null);
+
     setActionError(succeeded ? null : strings.tickets.actionFailed);
   }
 
