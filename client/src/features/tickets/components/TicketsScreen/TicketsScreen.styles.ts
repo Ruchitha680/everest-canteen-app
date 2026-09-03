@@ -33,21 +33,6 @@ export const createStyles = (
       gap: spacing.md,
       paddingBottom: spacing.xs,
     },
-    sectionHeading: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      marginTop: 0,
-    },
-    sectionEmoji: {
-      fontSize: typography.size.md,
-    },
-    sectionTitle: {
-      fontFamily: fonts.extrabold,
-      fontSize: compact ? typography.size.md : typography.size.lg,
-      lineHeight: compact ? typography.size.md + 6 : typography.size.lg + 6,
-      color: colors.heading,
-    },
     cardList: {
       alignItems: 'flex-start',
       gap: spacing.md + 2,
