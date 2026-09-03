@@ -16,7 +16,7 @@ import {
   TicketsDataProvider,
   useTicketsData,
 } from '../../context/TicketsDataContext';
-import { TICKET_CATEGORIES, type Ticket } from '../../types';
+import { STATUS_TABS, TICKET_CATEGORIES, type Ticket } from '../../types';
 import { TicketsScreen } from './TicketsScreen';
 import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 import {
@@ -228,27 +228,32 @@ describe('TicketsScreen', () => {
     });
   });
 
-  it('renders one filter pill per ticket category with All selected by default', async () => {
+  it('renders status tabs (Pending selected by default) and category chips without All', async () => {
     const tree = await renderScreen('user');
 
-    for (const category of TICKET_CATEGORIES) {
-      expect(exists(tree, `category-pill-${category.id}`)).toBe(true);
+    for (const status of STATUS_TABS) {
+      expect(exists(tree, `status-tab-${status.id}`)).toBe(true);
     }
 
-    const firstCategory = TICKET_CATEGORIES[0]!;
+    for (const category of TICKET_CATEGORIES) {
+      if (category.id === 'all') {
+        expect(exists(tree, `category-pill-${category.id}`)).toBe(false);
+      } else {
+        expect(exists(tree, `category-pill-${category.id}`)).toBe(true);
+      }
+    }
 
-    expect(firstCategory.id).toBe('all');
+    const pending = findOne(tree, 'status-tab-pending');
 
-    const first = findOne(tree, `category-pill-${firstCategory.id}`);
-
-    expect(first.props.accessibilityState.selected).toBe(true);
+    expect(pending.props.accessibilityState.selected).toBe(true);
   });
 
-  it('lists all tickets on the All tab, then filters per category', async () => {
+  it('lists only open tickets on the Pending tab (default), then filters per category', async () => {
     const tree = await renderScreen('user');
 
     expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
     expect(exists(tree, 'ticket-card-TKT-100002')).toBe(true);
+    expect(exists(tree, 'ticket-card-TKT-100005')).toBe(false);
 
     await act(async () => {
       findOne(tree, 'category-pill-electrician').props.onPress();
@@ -263,6 +268,18 @@ describe('TicketsScreen', () => {
 
     expect(exists(tree, 'ticket-card-TKT-100002')).toBe(true);
     expect(exists(tree, 'ticket-card-TKT-100001')).toBe(false);
+  });
+
+  it('lists only resolved tickets on the Resolved tab', async () => {
+    const tree = await renderScreen('user');
+
+    await act(async () => {
+      findOne(tree, 'status-tab-resolved').props.onPress();
+    });
+
+    expect(exists(tree, 'ticket-card-TKT-100005')).toBe(true);
+    expect(exists(tree, 'ticket-card-TKT-100001')).toBe(false);
+    expect(exists(tree, 'ticket-card-TKT-100002')).toBe(false);
   });
 
   it('shows the empty state for a category without tickets', async () => {
@@ -404,7 +421,7 @@ describe('TicketsScreen', () => {
 
     expect(exists(tree, 'report-modal')).toBe(false);
 
-    for (const category of TICKET_CATEGORIES) {
+    for (const category of TICKET_CATEGORIES.filter((c) => c.id !== 'all')) {
       await act(async () => {
         findOne(tree, `category-pill-${category.id}`).props.onPress();
       });
@@ -694,6 +711,10 @@ describe('TicketsScreen', () => {
 
       expect(mockResolveTicket).toHaveBeenCalledWith('TKT-100001', true);
 
+      await act(async () => {
+        findOne(tree, 'status-tab-resolved').props.onPress();
+      });
+
       expect(
         findOne(tree, 'ticket-status-TKT-100001').findByType(Text).props
           .children,
@@ -741,7 +762,7 @@ describe('TicketsScreen', () => {
   });
 
   describe('search tickets', () => {
-    it('renders a search bar between tabs and heading', async () => {
+    it('renders a search bar above the filter tabs', async () => {
       const tree = await renderScreen('user');
 
       expect(exists(tree, 'menu-search')).toBe(true);
@@ -975,6 +996,23 @@ describe('TicketsScreen', () => {
 
       expect(exists(tree, 'ticket-details-content')).toBe(false);
       expect(mockFetchTicketDetails).not.toHaveBeenCalled();
+    });
+
+    it('selects the Resolved tab when launched with tab=resolved', async () => {
+      makeSession('chef-1', 'chef');
+      mockUseLocalSearchParams.mockReturnValue({
+        ticketId: 'TKT-100005',
+        tab: 'resolved',
+      });
+      mockFetchTicketDetails.mockResolvedValue(deepLinkedTicket('TKT-100005'));
+
+      const tree = await renderScreen('chef');
+
+      const resolved = findOne(tree, 'status-tab-resolved');
+      expect(resolved.props.accessibilityState.selected).toBe(true);
+
+      const pending = findOne(tree, 'status-tab-pending');
+      expect(pending.props.accessibilityState.selected).toBe(false);
     });
   });
 });
