@@ -202,16 +202,17 @@ export function subscribeToMenuItems(handler: () => void): () => void {
             (items) => {
               void saveMenuItems(items).then(handler);
             },
-            // Snapshot failed (network/rules): degrade to polling, loudly.
+            // Snapshot failed (network/rules): leave the last items on screen.
+            // Polling over HTTP on a timer would add steady load on web, so we
+            // avoid it; the screen refetches on focus/mount instead.
             () => {
               warnSnapshotFailedOnce();
-              stopPolling = stopPolling ?? startPolling();
             },
           ),
         );
       } catch {
         // Firebase init can throw when the web config is incomplete.
-        stopPolling = startPolling();
+        warnSnapshotFailedOnce();
       }
     } else {
       stopPolling = startPolling();
