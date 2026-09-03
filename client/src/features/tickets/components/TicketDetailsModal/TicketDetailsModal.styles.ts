@@ -19,6 +19,11 @@ export const createStyles = ({
       fontSize: typography.size.lg,
       color: colors.heading,
     },
+    headerRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
     message: {
       fontFamily: fonts.regular,
       fontSize: typography.size.sm,
