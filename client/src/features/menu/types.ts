@@ -15,7 +15,7 @@ export interface MenuItem {
   isAvailable: boolean;
   minQuantity: number | null;
   /** Hard ceiling for the quantity stepper / cart. Optional for legacy
-   *  persisted data; when absent, orders are unbounded. */
+   *  persisted data; when absent, services default to a standard ceiling. */
   maxQuantity?: number | null;
 }
 
