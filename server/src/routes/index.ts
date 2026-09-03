@@ -32,6 +32,11 @@ import {
   updateMenuItemHandler,
 } from '../controllers/menuController';
 import {
+  createCategoryHandler,
+  deleteCategoryHandler,
+  listCategoriesHandler,
+} from '../controllers/menuCategoryController';
+import {
   getCanteenStatusHandler,
   putCanteenStatusHandler,
   canteenStatusStreamHandler,
@@ -101,6 +106,10 @@ export function createRouter(): Router {
   router.patch('/api/v1/menu/items/:id', updateMenuItemHandler);
   router.delete('/api/v1/menu/items/:id', deleteMenuItemHandler);
   router.post('/api/v1/menu/seed', seedMenuHandler);
+
+  router.get('/api/v1/menu/categories', listCategoriesHandler);
+  router.post('/api/v1/menu/categories', createCategoryHandler);
+  router.delete('/api/v1/menu/categories/:id', deleteCategoryHandler);
 
   router.get('/api/v1/canteen/status', getCanteenStatusHandler);
   router.put('/api/v1/canteen/status', putCanteenStatusHandler);
