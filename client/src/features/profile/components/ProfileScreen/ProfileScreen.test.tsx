@@ -208,16 +208,29 @@ describe('ProfileScreen', () => {
       expect(json).toContain('"borderRadius":18');
     });
 
-    it('shows the role badge for the active role', async () => {
+    it('does not show a role badge for the user role', async () => {
       const tree = await renderScreen();
 
       expect(
-        tree.root.findByProps({
-          children: strings.profile.roleBadge.user,
-        }),
-      ).toBeTruthy();
+        tree.root.findAllByProps({ testID: 'profile-role-badge' }).length,
+      ).toBe(0);
+    });
+
+    it('shows the chef role badge for the chef role', async () => {
+      mockUseProfile.mockReturnValue({
+        state: {
+          ...READY_USER,
+          profile: { ...READY_USER.profile, role: 'chef' },
+        },
+        retry: jest.fn(),
+      });
+      const tree = await renderScreen();
+
       expect(
         tree.root.findByProps({ testID: 'profile-role-badge' }),
+      ).toBeTruthy();
+      expect(
+        tree.root.findByProps({ children: strings.profile.roleBadge.chef }),
       ).toBeTruthy();
     });
 

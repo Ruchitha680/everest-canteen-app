@@ -109,13 +109,13 @@ function IdentityBlock({
           </Pressable>
         ) : null}
       </View>
-      <View style={styles.roleBadge} testID="profile-role-badge">
-        <AppText variant="description" style={styles.roleBadgeText}>
-          {profile.role === 'chef'
-            ? strings.profile.roleBadge.chef
-            : strings.profile.roleBadge.user}
-        </AppText>
-      </View>
+      {profile.role === 'chef' ? (
+        <View style={styles.roleBadge} testID="profile-role-badge">
+          <AppText variant="description" style={styles.roleBadgeText}>
+            {strings.profile.roleBadge.chef}
+          </AppText>
+        </View>
+      ) : null}
     </View>
   );
 }
