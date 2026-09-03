@@ -16,11 +16,9 @@ export interface Placement {
 }
 
 /**
- * Compute where to place a tooltip bubble for a given trigger rect and bubble
- * size, keeping it fully on-screen. Preferred placement is above the trigger,
- * right-anchored so it never spills past the trigger's right edge (the stepper
- * hugs the card's bottom-right). Flips below when there is no room above, and
- * shifts horizontally only as far as needed to stay within the viewport.
+ * Places a bubble above the trigger by default (right-anchored so it never
+ * spills past the stepper's right edge), flipping below and clamping to the
+ * viewport when there isn't room.
  */
 export function computePlacement(
   trigger: Rect,
