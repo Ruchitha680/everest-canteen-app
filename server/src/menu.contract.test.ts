@@ -70,6 +70,14 @@ describe('/api/v1/menu contract', () => {
         { ...VALID_ITEM, minQuantity: 0 },
         'minQuantity must be null or a positive integer',
       ],
+      [
+        { ...VALID_ITEM, maxQuantity: 0 },
+        'maxQuantity must be null or a positive integer',
+      ],
+      [
+        { ...VALID_ITEM, maxQuantity: 2.5 },
+        'maxQuantity must be null or a positive integer',
+      ],
     ])(
       'rejects invalid payload %j with 400 VALIDATION',
       async (body, message) => {
@@ -87,6 +95,7 @@ describe('/api/v1/menu contract', () => {
         .send({
           ...VALID_ITEM,
           minQuantity: 2,
+          maxQuantity: 20,
           imageUrl: '/images/food/x.jpg',
         });
 
@@ -95,9 +104,19 @@ describe('/api/v1/menu contract', () => {
         name: 'Veg Biryani',
         price: 70,
         minQuantity: 2,
+        maxQuantity: 20,
         imageUrl: '/images/food/x.jpg',
         isAvailable: true,
       });
+    });
+
+    it('defaults a created item maxQuantity to the 20-unit ceiling when omitted', async () => {
+      const res = await request(app)
+        .post('/api/v1/menu/items')
+        .send(VALID_ITEM);
+
+      expect(res.status).toBe(201);
+      expect(res.body.item.maxQuantity).toBe(20);
     });
 
     // The chef optimistically pins a client id when adding an item; the
@@ -142,6 +161,34 @@ describe('/api/v1/menu contract', () => {
         isAvailable: false,
         price: 75,
       });
+    });
+
+    it('updates maxQuantity and returns the merged item', async () => {
+      const createdItem = await request(app)
+        .post('/api/v1/menu/items')
+        .send({ ...VALID_ITEM, maxQuantity: 20 });
+      const id = createdItem.body.item.id as string;
+
+      const res = await request(app)
+        .patch(`/api/v1/menu/items/${id}`)
+        .send({ maxQuantity: 30 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.item.maxQuantity).toBe(30);
+    });
+
+    it('rejects an invalid maxQuantity patch with 400', async () => {
+      const createdItem = await request(app)
+        .post('/api/v1/menu/items')
+        .send(VALID_ITEM);
+      const id = createdItem.body.item.id as string;
+
+      const res = await request(app)
+        .patch(`/api/v1/menu/items/${id}`)
+        .send({ maxQuantity: 0 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
     });
 
     it('returns 404 for an unknown id', async () => {

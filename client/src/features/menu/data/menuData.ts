@@ -77,6 +77,9 @@ export const MENU_CATEGORIES: MenuCategory[] = [
   { id: 'specials', label: 'Other', emoji: '🍱' },
 ];
 
+/** Default ceiling every seeded item gets unless overridden to null. */
+export const DEFAULT_MAX_QUANTITY = 20;
+
 function item(
   categoryId: string,
   rawName: string,
@@ -96,6 +99,7 @@ function item(
     imageUrl: FOOD_IMAGES[id] ?? null,
     isAvailable: true,
     minQuantity: minMatch ? Number(minMatch[1]) : null,
+    maxQuantity: DEFAULT_MAX_QUANTITY,
     ...overrides,
   };
 }

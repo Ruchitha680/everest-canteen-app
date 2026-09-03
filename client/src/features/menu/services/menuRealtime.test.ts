@@ -44,6 +44,7 @@ const RECORD = {
   imageUrl: null,
   isAvailable: true,
   minQuantity: null,
+  maxQuantity: 30,
   branchId: 'everest-hq',
   createdAt: 1,
   updatedAt: 2,
@@ -91,8 +92,28 @@ describe('menuRealtime', () => {
         imageUrl: null,
         isAvailable: true,
         minQuantity: null,
+        maxQuantity: 30,
       },
     ]);
+  });
+
+  it('defaults a legacy doc without maxQuantity to the 20-unit ceiling', () => {
+    const seen: MenuItem[][] = [];
+    subscribeRemoteMenu((items) => seen.push(items));
+
+    capturedNext({
+      docs: [
+        {
+          id: 'legacy-item',
+          data: () => ({ ...RECORD, maxQuantity: undefined }),
+        },
+      ],
+    });
+
+    const [first] = seen ?? [];
+    const [legacy] = first ?? [];
+
+    expect(legacy?.maxQuantity).toBe(20);
   });
 
   it('passes unsubscribe through and surfaces errors to the fallback hook', () => {

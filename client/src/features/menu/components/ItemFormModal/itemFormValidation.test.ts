@@ -3,6 +3,7 @@ import {
   sanitizePriceInput,
   validateDescription,
   validateDraft,
+  validateMaxQty,
   validateMinQty,
   validateName,
   validatePrice,
@@ -103,6 +104,26 @@ describe('itemFormValidation', () => {
     });
   });
 
+  describe('validateMaxQty', () => {
+    it.each([
+      ['', '1', strings.menu.maxQtyRequired],
+      [undefined, '1', strings.menu.maxQtyRequired],
+      ['abc', '1', strings.menu.maxQtyNotWhole],
+      ['1.5', '1', strings.menu.maxQtyNotWhole],
+      ['-1', '1', strings.menu.maxQtyAtLeastOne],
+      ['0', '1', strings.menu.maxQtyAtLeastOne],
+      ['2', '5', strings.menu.maxQtyTooLow],
+    ])('blocks %j with the right message', (input, min, expected) => {
+      expect(validateMaxQty(input, min)).toBe(expected);
+    });
+
+    it('accepts a max at or above the min', () => {
+      expect(validateMaxQty('20', '1')).toBeNull();
+      expect(validateMaxQty('5', '5')).toBeNull();
+      expect(validateMaxQty('10', '5')).toBeNull();
+    });
+  });
+
   describe('isDuplicateName', () => {
     const items = [
       { id: 'a', name: 'Samosa', categoryId: 'snacks' },
@@ -130,6 +151,7 @@ describe('itemFormValidation', () => {
       description: 'Warm',
       price: '45',
       minQuantity: '1',
+      maxQuantity: '20',
       categoryId: 'drinks',
     };
 
@@ -139,6 +161,7 @@ describe('itemFormValidation', () => {
         description: null,
         price: null,
         minQty: null,
+        maxQty: null,
       });
     });
 
@@ -159,6 +182,7 @@ describe('itemFormValidation', () => {
         description: strings.menu.descriptionRequired,
         price: strings.menu.priceTooLow,
         minQty: strings.menu.minQtyAtLeastOne,
+        maxQty: null,
       });
     });
 
@@ -173,6 +197,7 @@ describe('itemFormValidation', () => {
         description: null,
         price: null,
         minQty: null,
+        maxQty: null,
       });
     });
   });

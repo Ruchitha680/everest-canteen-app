@@ -12,6 +12,7 @@ export interface ApiMenuItem {
   imageUrl: string | null;
   isAvailable: boolean;
   minQuantity: number | null;
+  maxQuantity: number | null;
 }
 
 /** Internal document layout persisted in the menu store. */
@@ -29,6 +30,7 @@ export interface CreateMenuItemRequest {
   price: number;
   imageUrl?: string | null;
   minQuantity?: number | null;
+  maxQuantity?: number | null;
 }
 
 export interface UpdateMenuItemRequest {
@@ -39,6 +41,7 @@ export interface UpdateMenuItemRequest {
   imageUrl?: string | null;
   isAvailable?: boolean;
   minQuantity?: number | null;
+  maxQuantity?: number | null;
 }
 
 export interface SeedMenuRequest {

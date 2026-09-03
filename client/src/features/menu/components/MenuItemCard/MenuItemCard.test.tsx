@@ -1,6 +1,7 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
 import strings from '../../../../constants/strings.json';
+import { TooltipHostProvider } from '../../../../components/Tooltip/context/TooltipHost';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { MenuItem } from '../../types';
 import { MenuItemCard } from './MenuItemCard';
@@ -22,7 +23,11 @@ const unavailableItem: MenuItem = { ...availableItem, isAvailable: false };
 async function renderCard(ui: React.ReactElement) {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
-    tree = renderer.create(<ThemeProvider>{ui}</ThemeProvider>);
+    tree = renderer.create(
+      <TooltipHostProvider>
+        <ThemeProvider>{ui}</ThemeProvider>
+      </TooltipHostProvider>,
+    );
   });
   return tree;
 }
@@ -111,6 +116,42 @@ describe('MenuItemCard', () => {
       tree.root.findByProps({ testID: 'quantity-stepper-increment' }).props
         .disabled,
     ).toBe(true);
+  });
+
+  it('disables the increment button at the item max and shows the max tooltip', async () => {
+    const boundedItem: MenuItem = {
+      ...availableItem,
+      maxQuantity: 20,
+    };
+    const tree = await renderCard(
+      <MenuItemCard item={boundedItem} role="user" quantity={20} />,
+    );
+
+    // At max the "+" is kept interactive so the tooltip can fire on hover,
+    // but it reports disabled and no-ops the press.
+    const inc = tree.root.findByProps({
+      testID: 'quantity-stepper-increment',
+    });
+    expect(inc.props.accessibilityState.disabled).toBe(true);
+    expect(inc.props.onPress).toBeUndefined();
+
+    // Tooltip is hidden until the "+" is hovered/tapped.
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'quantity-stepper-increment-tooltip-bubble',
+      }),
+    ).toThrow();
+
+    const message = strings.menu.maxQuantityTooltip.replace(
+      '{maxQty}',
+      String(20),
+    );
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'quantity-stepper-increment-tooltip-trigger' })
+        .props.onPressIn();
+    });
+    expect(tree.root.findByProps({ children: message })).toBeDefined();
   });
 
   it('truncates long names to one line and descriptions to two', async () => {

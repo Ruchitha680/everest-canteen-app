@@ -20,6 +20,7 @@ export interface ItemDraft {
   description: string;
   price: number;
   minQuantity: number | null;
+  maxQuantity?: number | null;
   categoryId: string;
 }
 
@@ -34,9 +35,13 @@ interface ItemFormModalProps {
 }
 
 const DEFAULT_MIN_QUANTITY = 1;
+const DEFAULT_MAX_QUANTITY = 20;
 /** Stepper bounds for Min Qty — same floor the validator enforces. */
 const MIN_QTY_FLOOR = 1;
 const MIN_QTY_CEILING = 20;
+/** Stepper bounds for Max Qty — must stay at or above the minimum. */
+const MAX_QTY_FLOOR = 1;
+const MAX_QTY_CEILING = 50;
 
 interface FormFieldProps {
   label: string;
@@ -126,6 +131,7 @@ export function ItemFormModal({
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [minQuantity, setMinQuantity] = useState(DEFAULT_MIN_QUANTITY);
+  const [maxQuantity, setMaxQuantity] = useState(DEFAULT_MAX_QUANTITY);
   const [categoryId, setCategoryId] = useState(
     resolveCategoryId(item?.categoryId),
   );
@@ -143,6 +149,7 @@ export function ItemFormModal({
     setDescription(item?.description ?? '');
     setPrice(item ? String(item.price) : '');
     setMinQuantity(item?.minQuantity ?? DEFAULT_MIN_QUANTITY);
+    setMaxQuantity(item?.maxQuantity ?? DEFAULT_MAX_QUANTITY);
     setCategoryId(resolveCategoryId(item?.categoryId));
     setErrors({});
     submittingRef.current = false;
@@ -170,6 +177,11 @@ export function ItemFormModal({
     setErrors((current) => ({ ...current, minQty: undefined }));
   }
 
+  function changeMaxQuantity(next: number): void {
+    setMaxQuantity(Math.min(MAX_QTY_CEILING, Math.max(MAX_QTY_FLOOR, next)));
+    setErrors((current) => ({ ...current, maxQty: undefined }));
+  }
+
   function submit(): void {
     if (submittingRef.current) {
       return;
@@ -180,6 +192,7 @@ export function ItemFormModal({
         description,
         price,
         minQuantity: String(minQuantity),
+        maxQuantity: String(maxQuantity),
         categoryId,
       },
       items,
@@ -197,6 +210,7 @@ export function ItemFormModal({
       description: description.trim(),
       price: Math.floor(numericPrice * 100) / 100,
       minQuantity,
+      maxQuantity,
       categoryId,
     });
   }
@@ -275,6 +289,30 @@ export function ItemFormModal({
                 {errors.minQty ? (
                   <Text style={styles.errorText} testID="form-error-min-qty">
                     {errors.minQty}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+            <View style={styles.halfField}>
+              <View style={styles.fieldBlock}>
+                <Text style={styles.label}>{strings.menu.itemMaxQtyLabel}</Text>
+                <View style={styles.stepperSlot}>
+                  <QuantityStepper
+                    testID="form-item-max-qty"
+                    quantity={maxQuantity}
+                    min={MAX_QTY_FLOOR}
+                    max={MAX_QTY_CEILING}
+                    onIncrement={() => {
+                      changeMaxQuantity(maxQuantity + 1);
+                    }}
+                    onDecrement={() => {
+                      changeMaxQuantity(maxQuantity - 1);
+                    }}
+                  />
+                </View>
+                {errors.maxQty ? (
+                  <Text style={styles.errorText} testID="form-error-max-qty">
+                    {errors.maxQty}
                   </Text>
                 ) : null}
               </View>

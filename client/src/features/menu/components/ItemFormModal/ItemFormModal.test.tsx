@@ -161,15 +161,19 @@ describe('ItemFormModal', () => {
     const decrement = () => findOne(tree, 'form-item-min-qty-decrement');
 
     // "−" is disabled at the floor of 1.
-    expect(decrement().props.disabled).toBe(true);
-    for (let i = 0; i < 25; i += 1) {
+    expect(decrement().props.accessibilityState.disabled).toBe(true);
+    for (
+      let i = 0;
+      i < 25 && !increment().props.accessibilityState.disabled;
+      i += 1
+    ) {
       await act(async () => {
         increment().props.onPress();
       });
     }
     expect(findOne(tree, 'form-item-min-qty-count').props.children).toBe(20);
     // "+" is disabled at the ceiling of 20.
-    expect(increment().props.disabled).toBe(true);
+    expect(increment().props.accessibilityState.disabled).toBe(true);
 
     await act(async () => {
       findOne(tree, 'form-item-name').props.onChangeText('Honey Tea');
@@ -353,6 +357,7 @@ describe('ItemFormModal', () => {
       description: 'Chilled',
       price: 6049,
       minQuantity: 1,
+      maxQuantity: 20,
       categoryId: 'drinks',
     });
 
