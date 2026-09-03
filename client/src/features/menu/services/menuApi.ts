@@ -12,7 +12,7 @@ export function remoteSyncEnabled(): boolean {
   return process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC === 'on';
 }
 
-function writeHeaders(): Record<string, string> {
+export function writeHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };

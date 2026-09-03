@@ -31,6 +31,7 @@ describe('menuModel.getMenuItem', () => {
       price: 15,
       available: true,
       minQuantity: null,
+      maxQuantity: null,
       categoryId: '',
     });
   });

@@ -1,4 +1,9 @@
-import { ALL_CATEGORY_ID, type Ticket, type TicketDraft } from '../types';
+import {
+  ALL_CATEGORY_ID,
+  type Ticket,
+  type TicketDraft,
+  type TicketStatus,
+} from '../types';
 import { resolveNamesBatch } from './userNameResolver';
 
 /**
@@ -26,6 +31,13 @@ export function ticketsForCategory(
     return tickets;
   }
   return tickets.filter((ticket) => ticket.category === categoryId);
+}
+
+export function ticketsForStatus(
+  tickets: Ticket[],
+  status: TicketStatus,
+): Ticket[] {
+  return tickets.filter((ticket) => ticket.status === status);
 }
 
 let lastStamp: string | null = null;

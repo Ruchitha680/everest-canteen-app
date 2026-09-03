@@ -8,7 +8,7 @@ interface MenuScreenStyleParams {
 }
 
 export const createStyles = (
-  { colors, spacing, typography, fonts, dimensions, shadow }: Theme,
+  { colors, spacing, typography, fonts, dimensions, radius, shadow }: Theme,
   { compact, bottomInset = 0 }: MenuScreenStyleParams,
 ) =>
   StyleSheet.create({
@@ -55,6 +55,29 @@ export const createStyles = (
       fontSize: compact ? typography.size.md : typography.size.lg,
       color: colors.heading,
     },
+    headingDeleteButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginLeft: 'auto',
+      gap: spacing.xs + 2,
+      paddingVertical: spacing.sm - 1,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.statusPill,
+      backgroundColor: colors.lightDelete,
+      borderWidth: 1,
+      borderColor: colors.deleteBorder,
+    },
+    headingDeletePressed: {
+      opacity: 0.7,
+    },
+    headingDeleteIcon: {
+      fontSize: typography.size.sm,
+    },
+    headingDeleteLabel: {
+      fontFamily: fonts.medium,
+      fontSize: typography.size.sm,
+      color: colors.delete,
+    },
     cardList: {
       alignItems: 'flex-start',
       gap: spacing.md + 2,
@@ -80,6 +103,31 @@ export const createStyles = (
       fontSize: typography.size.xxl,
       color: colors.textPrimary,
       lineHeight: 30,
+    },
+    cartButton: {
+      position: 'absolute',
+      alignSelf: 'center',
+      bottom: compact ? bottomInset + 45 : spacing.xxl - 12,
+      borderRadius: radius.button,
+      backgroundColor: colors.accent,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+      shadowColor: shadow.shadowColor,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      elevation: 6,
+    },
+    cartButtonIcon: {
+      color: colors.textPrimary,
+    },
+    cartButtonLabel: {
+      fontFamily: fonts.extrabold,
+      fontSize: typography.size.sm,
+      color: colors.textPrimary,
     },
     tabBarSpacer: {
       height: 76,

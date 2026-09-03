@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData';
+import { ALL_CATEGORY_ID, MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData';
 import type { ItemDraft } from '../components/ItemFormModal/ItemFormModal';
 import type { MenuCategory, MenuItem, ServiceStatus } from '../types';
 import {
@@ -20,6 +20,19 @@ import {
   syncDeletedItem,
   syncUpdatedItem,
 } from '../services/menuStorage';
+import {
+  BASE_CATEGORIES,
+  fetchAndCacheRemoteCategories,
+  loadCategories,
+  makeCategory,
+  mergeCategories,
+  orderCategories,
+  sameCategories,
+  saveCategories,
+  subscribeToCategories,
+  syncCreatedCategory,
+  syncDeletedCategory,
+} from '../services/categoryStorage';
 import {
   fetchAndCacheRemoteCanteenStatus,
   loadCanteenStatus,
@@ -43,6 +56,12 @@ export interface MenuDataContextValue {
   toggleItemAvailability: (itemId: string) => void;
   saveItem: (draft: ItemDraft, existingItemId?: string) => void;
   deleteItem: (itemId: string) => void;
+  addCategory: (label: string, emoji?: string) => void;
+  /**
+   * Removes a custom category. Default categories and categories that still
+   * contain items are left untouched and return false.
+   */
+  deleteCategory: (categoryId: string) => boolean;
 }
 
 const MenuDataContext = createContext<MenuDataContextValue | undefined>(
@@ -51,6 +70,7 @@ const MenuDataContext = createContext<MenuDataContextValue | undefined>(
 
 export function MenuDataProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<MenuItem[]>(MENU_ITEMS);
+  const [categories, setCategories] = useState<MenuCategory[]>(MENU_CATEGORIES);
   const [status, setStatus] = useState<ServiceStatus>('open');
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [hasRestored, setHasRestored] = useState(false);
@@ -60,6 +80,8 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   // stale render closure (see toggleItemAvailability / toggleStatus).
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const categoriesRef = useRef(categories);
+  categoriesRef.current = categories;
   const statusRef = useRef(status);
   statusRef.current = status;
 
@@ -83,6 +105,14 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
         setStatus(storedStatus);
       }
 
+      // Restore custom categories so a refreshed session keeps the chef's
+      // added buckets (the built-in defaults are implicit).
+      const storedCategories = await loadCategories();
+      if (!cancelled && storedCategories && storedCategories.length > 0) {
+        categoriesRef.current = storedCategories;
+        setCategories(storedCategories);
+      }
+
       // Bootstrap the shared store from the seed on its very first run,
       // then adopt the shared list as authoritative (unless the chef
       // already changed something during this launch).
@@ -97,6 +127,13 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       if (!cancelled && remoteStatus) {
         setStatus(remoteStatus);
       }
+
+      // Adopt the shared category list (defaults + any chef-created customs).
+      const remoteCategories = await fetchAndCacheRemoteCategories();
+      if (!cancelled && remoteCategories && !dirtyRef.current) {
+        categoriesRef.current = remoteCategories;
+        setCategories(remoteCategories);
+      }
     })();
     return () => {
       cancelled = true;
@@ -109,6 +146,13 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     }
     void saveMenuItems(items);
   }, [items, hasRestored]);
+
+  useEffect(() => {
+    if (!hasRestored) {
+      return;
+    }
+    void saveCategories(categories);
+  }, [categories, hasRestored]);
 
   // Live-follow writes made elsewhere: another web tab (storage events) or
   // the shared API poll — every open view shows the same list without a
@@ -136,6 +180,26 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
         if (stored && !dirtyRef.current) {
           statusRef.current = stored;
           setStatus(stored);
+        }
+      });
+    });
+    return unsubscribe;
+  }, []);
+
+  // Live-follow the shared category list so chef-created categories reach
+  // open screens without a reload. The subscribed list holds only custom
+  // categories (defaults live in constants), so merge them back on.
+  useEffect(() => {
+    const unsubscribe = subscribeToCategories(() => {
+      void loadCategories().then((stored) => {
+        if (stored && !dirtyRef.current) {
+          const merged = mergeCategories(BASE_CATEGORIES, stored);
+          // Skip when identical: realtime snapshots deliver the same data over
+          // and over, and a fresh reference would churn consumers for nothing.
+          if (!sameCategories(merged, categoriesRef.current)) {
+            categoriesRef.current = merged;
+            setCategories(merged);
+          }
         }
       });
     });
@@ -171,6 +235,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
         imageUrl: null,
         isAvailable: true,
         minQuantity: draft.minQuantity,
+        maxQuantity: draft.maxQuantity,
       };
       setItems((current) => {
         const next = [...current, created];
@@ -200,6 +265,33 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     void syncDeletedItem(itemId);
   }
 
+  function addCategory(label: string, emoji?: string): void {
+    dirtyRef.current = true;
+    const created = makeCategory(label, emoji);
+    const next = orderCategories([...categoriesRef.current, created]);
+    categoriesRef.current = next;
+    setCategories(next);
+    void syncCreatedCategory(created);
+  }
+
+  function deleteCategory(categoryId: string): boolean {
+    const category = categoriesRef.current.find((c) => c.id === categoryId);
+    if (!category || category.isDefault || category.id === ALL_CATEGORY_ID) {
+      return false;
+    }
+    // A category that still contains items must not be deleted; the caller
+    // shows a targeted notice instead.
+    if (itemsRef.current.some((item) => item.categoryId === categoryId)) {
+      return false;
+    }
+    dirtyRef.current = true;
+    const next = categoriesRef.current.filter((c) => c.id !== categoryId);
+    categoriesRef.current = next;
+    setCategories(next);
+    void syncDeletedCategory(categoryId);
+    return true;
+  }
+
   // Short SAVING beat for the pill, then persist the flip: local cache
   // immediately, shared store fire-and-forget (offline tolerance SC-004).
   function toggleStatus(): void {
@@ -221,15 +313,17 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       items,
-      categories: MENU_CATEGORIES,
+      categories,
       status,
       isSavingStatus,
       toggleStatus,
       toggleItemAvailability,
       saveItem,
       deleteItem,
+      addCategory,
+      deleteCategory,
     }),
-    [items, status, isSavingStatus],
+    [items, categories, status, isSavingStatus],
   );
 
   return (

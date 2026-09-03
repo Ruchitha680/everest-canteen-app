@@ -17,6 +17,7 @@ import { useProfile } from '../../../profile/hooks/useProfile';
 import { useCart } from '../../../cart/context/CartContext';
 import { useCartValidation } from '../../../cart/hooks/useCartValidation';
 import { useMenuData } from '../../../menu/context/MenuDataContext';
+import { DEFAULT_MAX_QUANTITY } from '../../../menu/data/menuData';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import { FoodImage } from '../../../menu/components/FoodImage/FoodImage';
@@ -267,6 +268,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
               price: item.price,
               imageUrl: item.imageUrl,
               qty,
+              minQuantity: item.minQuantity,
+              maxQuantity: item.maxQuantity,
               isUnavailable: itemValidation?.isUnavailable ?? false,
               isBelowMinimum: itemValidation?.isBelowMinimum ?? false,
               requiredMinimum: itemValidation?.requiredMinimum ?? null,
@@ -614,8 +617,37 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                               <View style={styles.metaStepper}>
                                 <QuantityStepper
                                   quantity={line.qty}
-                                  onIncrement={() => cart.increment(line.id)}
-                                  onDecrement={() => cart.decrement(line.id)}
+                                  onIncrement={() =>
+                                    cart.increment(
+                                      line.id,
+                                      line.minQuantity ?? undefined,
+                                      line.maxQuantity ?? DEFAULT_MAX_QUANTITY,
+                                    )
+                                  }
+                                  onDecrement={() =>
+                                    cart.decrement(
+                                      line.id,
+                                      line.minQuantity ?? undefined,
+                                    )
+                                  }
+                                  min={line.minQuantity ?? undefined}
+                                  minTooltip={
+                                    line.minQuantity
+                                      ? strings.menu.minQuantityTooltip.replace(
+                                          '{minQty}',
+                                          String(line.minQuantity),
+                                        )
+                                      : undefined
+                                  }
+                                  max={line.maxQuantity ?? DEFAULT_MAX_QUANTITY}
+                                  maxTooltip={
+                                    line.maxQuantity
+                                      ? strings.menu.maxQuantityTooltip.replace(
+                                          '{maxQty}',
+                                          String(line.maxQuantity),
+                                        )
+                                      : undefined
+                                  }
                                   testID={`cart-stepper-${line.id}`}
                                   disabled={line.isUnavailable}
                                 />

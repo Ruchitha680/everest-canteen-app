@@ -18,6 +18,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { buildAutofillResetCss } from '../src/theme/autofill';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
+import { TooltipHostProvider } from '../src/components/Tooltip/context/TooltipHost';
 import { ToastProvider } from '../src/features/toast/context/ToastContext';
 import { SessionProvider } from '../src/features/auth/context/SessionContext';
 import { CartProvider } from '../src/features/cart/context/CartContext';
@@ -65,7 +66,11 @@ function RootLayoutInner(): React.ReactElement {
         if (!ticketId) {
           return;
         }
-        router.push({ pathname: '/tickets', params: { ticketId } });
+        const params: Record<string, string> = { ticketId };
+        if (data?.type === 'ticket-resolved') {
+          params.tab = 'resolved';
+        }
+        router.push({ pathname: '/tickets', params });
       },
     );
 
@@ -129,9 +134,11 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <SessionProvider>
-          <RootLayoutInner />
-        </SessionProvider>
+        <TooltipHostProvider>
+          <SessionProvider>
+            <RootLayoutInner />
+          </SessionProvider>
+        </TooltipHostProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

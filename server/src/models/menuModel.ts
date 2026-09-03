@@ -19,6 +19,7 @@ export async function getMenuItem(
     price: data.price as number,
     available: (data.isAvailable ?? data.available) as boolean,
     minQuantity: (data.minQuantity as number | null) ?? null,
+    maxQuantity: (data.maxQuantity as number | null) ?? null,
     categoryId: (data.categoryId as string) ?? '',
   };
 }

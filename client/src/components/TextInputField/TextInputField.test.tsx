@@ -71,6 +71,12 @@ describe('TextInputField', () => {
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
+  it('passes a maxLength through to the native TextInput', async () => {
+    const root = await renderField({ maxLength: 30 });
+
+    expect(root.findByType(TextInput).props.maxLength).toBe(30);
+  });
+
   it('shows the field-level error message only when provided', async () => {
     const clean = await renderField();
     const cleanTexts = clean

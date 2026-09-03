@@ -8,6 +8,10 @@ import {
   remoteSyncEnabled,
 } from './menuApi';
 import { subscribeRemoteCanteenStatus } from './menuRealtime';
+import {
+  realtimeCanteenStatusSupported,
+  subscribeRemoteCanteenStatusSSE,
+} from './canteenStatusRealtime';
 import { REMOTE_POLL_INTERVAL_MS } from './menuStorage';
 
 const CANTEEN_STATUS_STORAGE_KEY = 'canteen.status.v1';
@@ -126,6 +130,22 @@ export function subscribeToCanteenStatus(handler: () => void): () => void {
             // Snapshot failed (network/rules): degrade to polling, loudly.
             () => {
               warnSnapshotFailedOnce();
+              stopPolling = stopPolling ?? startPolling();
+            },
+          ),
+        );
+      } catch {
+        stopPolling = startPolling();
+      }
+    } else if (realtimeCanteenStatusSupported()) {
+      try {
+        unsubscribers.push(
+          subscribeRemoteCanteenStatusSSE(
+            (status) => {
+              void saveCanteenStatus(status).then(handler);
+            },
+            // SSE failed: degrade to polling.
+            () => {
               stopPolling = stopPolling ?? startPolling();
             },
           ),

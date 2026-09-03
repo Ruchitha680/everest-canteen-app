@@ -30,11 +30,16 @@ jest.mock('expo-status-bar', () => ({
 }));
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({
+    push: jest.fn(),
+    replace: jest.fn(),
+    navigate: mockNavigate,
+  }),
   useNavigation: () => ({ addListener: jest.fn(() => jest.fn()) }),
   router: {
     push: jest.fn(),
     replace: jest.fn(),
+    navigate: jest.fn(),
   },
 }));
 
@@ -68,6 +73,7 @@ jest.mock('../../../cart/services/cartStorage', () => ({
 }));
 
 const mockPush = router.push as jest.Mock;
+const mockNavigate = jest.fn();
 
 /** Sibling probe that flips the shared service status inside one provider. */
 function StatusFlipper() {
@@ -75,6 +81,21 @@ function StatusFlipper() {
   return (
     <Pressable testID="flip-status" onPress={toggleStatus}>
       <Text>flip</Text>
+    </Pressable>
+  );
+}
+
+/** Sibling probe that adds a custom category for chef-management tests. */
+function CategoryAdder() {
+  const { addCategory } = useMenuData();
+  return (
+    <Pressable
+      testID="category-adder"
+      onPress={() => {
+        addCategory('Desserts');
+      }}
+    >
+      <Text>add category</Text>
     </Pressable>
   );
 }
@@ -205,6 +226,62 @@ describe('MenuScreen', () => {
 
     const userTree = await renderMenu('user');
     expect(exists(userTree, 'fab-add-item')).toBe(false);
+  });
+
+  it('hides the View Cart button for users when the cart is empty', async () => {
+    const tree = await renderMenu('user');
+    expect(exists(tree, 'view-cart-button')).toBe(false);
+  });
+
+  it('never shows the View Cart button for chefs', async () => {
+    const tree = await renderMenu('chef');
+    expect(exists(tree, 'view-cart-button')).toBe(false);
+  });
+
+  it('shows the View Cart button for users once an item is added and hides it when emptied', async () => {
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'quantity-stepper-increment').props.onPress();
+    });
+    expect(exists(tree, 'view-cart-button')).toBe(true);
+
+    const cartIcon = tree.root.findAll(
+      (node) =>
+        node.props &&
+        typeof node.props.name === 'string' &&
+        node.props.name.startsWith('shopping-cart'),
+    );
+    expect(cartIcon.length).toBeGreaterThan(0);
+
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        findOne(tree, 'quantity-stepper-decrement').props.onPress();
+      });
+      // The button stays mounted while it animates out; run the animation to
+      // completion so it unmounts.
+      await act(async () => {
+        jest.advanceTimersByTime(400);
+      });
+      expect(exists(tree, 'view-cart-button')).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('takes the user to the cart/checkout flow when View Cart is tapped', async () => {
+    mockNavigate.mockClear();
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'quantity-stepper-increment').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'view-cart-button').props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('/orders?role=user');
   });
 
   it('adds a new item through the form modal under the chosen category', async () => {
@@ -388,7 +465,7 @@ describe('MenuScreen', () => {
     expect(exists(tree, 'search-empty-state')).toBe(false);
   });
 
-  it('clears the search query when switching category tabs', async () => {
+  it('keeps the search query when switching category tabs', async () => {
     const tree = await renderMenu('user');
 
     await act(async () => {
@@ -398,11 +475,7 @@ describe('MenuScreen', () => {
       findOne(tree, 'category-pill-lunch').props.onPress('lunch');
     });
 
-    expect(findOne(tree, 'menu-search-input').props.value).toBe('');
-    const lunchCount = MENU_ITEMS.filter(
-      (entry) => entry.categoryId === 'lunch',
-    ).length;
-    expect(distinctCardIds(tree)).toHaveLength(lunchCount);
+    expect(findOne(tree, 'menu-search-input').props.value).toBe('egg');
   });
 
   it('keeps chef-hidden items searchable for management', async () => {
@@ -534,5 +607,200 @@ describe('MenuScreen', () => {
     expect(userCopies().every((card) => !stepperOf(card).props.disabled)).toBe(
       true,
     );
+  });
+});
+
+describe('MenuScreen category management', () => {
+  async function renderChefWithAdder() {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider>
+            <CartProvider>
+              <MenuDataProvider>
+                <TicketsDataProvider>
+                  <MenuScreen role="chef" isCompact={false} />
+                  <CategoryAdder />
+                </TicketsDataProvider>
+              </MenuDataProvider>
+            </CartProvider>
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+    return tree;
+  }
+
+  /** Finds the first dynamic custom-category pill testID suffix. */
+  function customCategoryId(tree: renderer.ReactTestRenderer): string | null {
+    const node = tree.root.findAll(
+      (n) =>
+        typeof n.props.testID === 'string' &&
+        n.props.testID.startsWith('category-pill-custom-'),
+    )[0];
+    if (!node) {
+      return null;
+    }
+    return String(node.props.testID).replace('category-pill-', '');
+  }
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+  });
+
+  it('does not show a delete button for default categories', async () => {
+    const tree = await renderChefWithAdder();
+
+    expect(exists(tree, 'category-add')).toBe(true);
+    // "All" is the initial selection and is never deletable.
+    expect(exists(tree, 'category-heading-delete')).toBe(false);
+  });
+
+  it('does not surface category controls for a user', async () => {
+    const tree = await renderMenu('user');
+
+    expect(exists(tree, 'category-add')).toBe(false);
+  });
+
+  it('adds a category through the modal and shows its delete button', async () => {
+    const tree = await renderChefWithAdder();
+
+    await act(async () => {
+      findOne(tree, 'category-add').props.onPress();
+    });
+    expect(exists(tree, 'add-category-modal')).toBe(true);
+
+    await act(async () => {
+      findOne(tree, 'add-category-name').props.onChangeText('Desserts');
+    });
+    expect(
+      findOne(tree, 'add-category-save').props.accessibilityState.disabled,
+    ).toBe(false);
+    await act(async () => {
+      findOne(tree, 'add-category-save').props.onPress();
+    });
+    expect(exists(tree, 'add-category-modal')).toBe(false);
+
+    // The new custom category now exists as a pill; select it to surface the
+    // heading delete button.
+    const customId = customCategoryId(tree);
+    expect(customId).not.toBeNull();
+    await act(async () => {
+      findOne(tree, `category-pill-${customId}`).props.onPress(customId);
+    });
+    expect(exists(tree, 'category-heading-delete')).toBe(true);
+
+    // Default selection still never surfaces the delete affordance.
+    await act(async () => {
+      findOne(tree, 'category-pill-breakfast').props.onPress('breakfast');
+    });
+    expect(exists(tree, 'category-heading-delete')).toBe(false);
+  });
+
+  it('does not flag a brand-new category as an existing duplicate when adding', async () => {
+    const tree = await renderChefWithAdder();
+
+    await act(async () => {
+      findOne(tree, 'category-add').props.onPress();
+    });
+    // A fresh setup never sustains a sticky duplicate error.
+    expect(exists(tree, 'add-category-error')).toBe(false);
+
+    await act(async () => {
+      findOne(tree, 'add-category-name').props.onChangeText('Snacks');
+    });
+    // "Snacks" already exists — the real duplicate must surface.
+    expect(exists(tree, 'add-category-error')).toBe(true);
+
+    // Replace with a genuinely new name; the stale duplicate clears and no
+    // flash persists for the name being created.
+    await act(async () => {
+      findOne(tree, 'add-category-name').props.onChangeText('Desserts');
+    });
+    expect(exists(tree, 'add-category-error')).toBe(false);
+
+    // Clicking Add inserts "Desserts" optimistically but must not make the
+    // just-created category count as its own duplicate.
+    await act(async () => {
+      findOne(tree, 'add-category-save').props.onPress();
+    });
+    expect(exists(tree, 'add-category-error')).toBe(false);
+  });
+
+  it('deletes an empty custom category after confirmation', async () => {
+    const tree = await renderChefWithAdder();
+
+    // Add an empty custom category ("Empty" has no items).
+    await act(async () => {
+      findOne(tree, 'category-add').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'add-category-name').props.onChangeText('Empty');
+    });
+    await act(async () => {
+      findOne(tree, 'add-category-save').props.onPress();
+    });
+
+    // Select the custom category so its heading delete button appears.
+    const targetId = customCategoryId(tree)!;
+    await act(async () => {
+      findOne(tree, `category-pill-${targetId}`).props.onPress(targetId);
+    });
+    await act(async () => {
+      findOne(tree, 'category-heading-delete').props.onPress();
+    });
+
+    expect(
+      texts(tree).some((child) => String(child).includes('Delete category?')),
+    ).toBe(true);
+    await act(async () => {
+      findOne(tree, 'confirm-delete-accept').props.onPress();
+    });
+
+    expect(exists(tree, `category-pill-${targetId}`)).toBe(false);
+  });
+
+  it('returns to the All tab when the selected category is deleted', async () => {
+    const tree = await renderChefWithAdder();
+
+    // Add an empty custom category and make it the active tab.
+    await act(async () => {
+      findOne(tree, 'category-add').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'add-category-name').props.onChangeText('Empty');
+    });
+    await act(async () => {
+      findOne(tree, 'add-category-save').props.onPress();
+    });
+
+    const targetId = customCategoryId(tree)!;
+    await act(async () => {
+      findOne(tree, `category-pill-${targetId}`).props.onPress(targetId);
+    });
+
+    // The freshly added custom tab is now selected.
+    expect(
+      findOne(tree, `category-pill-${targetId}`).props.accessibilityState
+        .selected,
+    ).toBe(true);
+
+    // Deleting it via the heading delete button must reset to "All".
+    await act(async () => {
+      findOne(tree, 'category-heading-delete').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'confirm-delete-accept').props.onPress();
+    });
+
+    expect(
+      findOne(tree, 'category-pill-all').props.accessibilityState.selected,
+    ).toBe(true);
   });
 });

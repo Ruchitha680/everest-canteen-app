@@ -45,6 +45,8 @@ export class MenuStoreUnavailableError extends Error {
 const COLLECTION_ID = 'menuItems';
 /** Reserved for the future multi-branch layout; every v1 record uses it. */
 export const DEFAULT_BRANCH_ID = 'everest-hq';
+/** Default ceiling applied to seeded items unless explicitly overridden. */
+export const DEFAULT_MAX_QUANTITY = 20;
 
 const memoryItems = new Map<string, MenuRecord>();
 
@@ -103,6 +105,12 @@ export function validateCreateRequest(
       (Number.isInteger(request.minQuantity) && request.minQuantity > 0),
     'minQuantity must be null or a positive integer',
   );
+  assert(
+    request.maxQuantity === undefined ||
+      request.maxQuantity === null ||
+      (Number.isInteger(request.maxQuantity) && request.maxQuantity > 0),
+    'maxQuantity must be null or a positive integer',
+  );
 }
 
 export function validateUpdateRequest(
@@ -159,6 +167,14 @@ export function validateUpdateRequest(
     );
     patch.minQuantity = request.minQuantity;
   }
+  if (request.maxQuantity !== undefined) {
+    assert(
+      request.maxQuantity === null ||
+        (Number.isInteger(request.maxQuantity) && request.maxQuantity > 0),
+      'maxQuantity must be null or a positive integer',
+    );
+    patch.maxQuantity = request.maxQuantity;
+  }
   return patch;
 }
 
@@ -172,6 +188,12 @@ function stripInternalFields(record: MenuRecord): ApiMenuItem {
     imageUrl: record.imageUrl ?? null,
     isAvailable: record.isAvailable,
     minQuantity: record.minQuantity ?? null,
+    // Legacy docs predating the maxQuantity field carry no value; default
+    // them to the standard ceiling so the "+" button is always bounded.
+    maxQuantity:
+      typeof record.maxQuantity === 'number'
+        ? record.maxQuantity
+        : DEFAULT_MAX_QUANTITY,
   };
 }
 
@@ -238,6 +260,7 @@ export async function createMenuItem(
     imageUrl: request.imageUrl ?? null,
     isAvailable: true,
     minQuantity: request.minQuantity ?? null,
+    maxQuantity: request.maxQuantity ?? null,
     categoryId: trimmed(request.categoryId),
   };
 
@@ -340,6 +363,7 @@ export async function seedMenuItems(
           price: item.price,
           imageUrl: item.imageUrl,
           minQuantity: item.minQuantity,
+          maxQuantity: item.maxQuantity,
         });
         const docRef = collection.doc(item.id);
         const exists = (await docRef.get()).exists;
@@ -351,6 +375,7 @@ export async function seedMenuItems(
           ...item,
           imageUrl: item.imageUrl ?? null,
           minQuantity: item.minQuantity ?? null,
+          maxQuantity: item.maxQuantity ?? DEFAULT_MAX_QUANTITY,
           isAvailable: item.isAvailable ?? true,
           branchId: DEFAULT_BRANCH_ID,
           createdAt: baseTime + index,
@@ -374,6 +399,7 @@ export async function seedMenuItems(
       price: item.price,
       imageUrl: item.imageUrl,
       minQuantity: item.minQuantity,
+      maxQuantity: item.maxQuantity,
     });
     if (memoryItems.has(item.id)) {
       skipped += 1;
@@ -383,6 +409,7 @@ export async function seedMenuItems(
       ...item,
       imageUrl: item.imageUrl ?? null,
       minQuantity: item.minQuantity ?? null,
+      maxQuantity: item.maxQuantity ?? DEFAULT_MAX_QUANTITY,
       isAvailable: item.isAvailable ?? true,
       branchId: DEFAULT_BRANCH_ID,
       createdAt: baseTime + index,

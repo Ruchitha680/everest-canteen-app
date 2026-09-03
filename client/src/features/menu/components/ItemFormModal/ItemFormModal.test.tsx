@@ -161,15 +161,19 @@ describe('ItemFormModal', () => {
     const decrement = () => findOne(tree, 'form-item-min-qty-decrement');
 
     // "−" is disabled at the floor of 1.
-    expect(decrement().props.disabled).toBe(true);
-    for (let i = 0; i < 25; i += 1) {
+    expect(decrement().props.accessibilityState.disabled).toBe(true);
+    for (
+      let i = 0;
+      i < 25 && !increment().props.accessibilityState.disabled;
+      i += 1
+    ) {
       await act(async () => {
         increment().props.onPress();
       });
     }
     expect(findOne(tree, 'form-item-min-qty-count').props.children).toBe(20);
     // "+" is disabled at the ceiling of 20.
-    expect(increment().props.disabled).toBe(true);
+    expect(increment().props.accessibilityState.disabled).toBe(true);
 
     await act(async () => {
       findOne(tree, 'form-item-name').props.onChangeText('Honey Tea');
@@ -353,6 +357,7 @@ describe('ItemFormModal', () => {
       description: 'Chilled',
       price: 6049,
       minQuantity: 1,
+      maxQuantity: 20,
       categoryId: 'drinks',
     });
 
@@ -425,5 +430,42 @@ describe('ItemFormModal', () => {
     expect(
       tree.root.findByProps({ children: strings.menu.saveItem }),
     ).toBeDefined();
+  });
+
+  it('keeps the typed draft when live category/data identity churns while open', async () => {
+    const session = await renderModal();
+
+    await act(async () => {
+      findOne(session.tree, 'form-item-name').props.onChangeText('Honey Tea');
+      findOne(session.tree, 'form-item-price').props.onChangeText('45');
+    });
+
+    // A realtime snapshot delivers a fresh array reference with identical
+    // content — it must not clear the chef's typed draft.
+    const categoriesCopy = CATEGORIES.map((category) => ({ ...category }));
+    const itemsCopy: NonNullable<ModalProps['items']> = [];
+    await act(async () => {
+      session.tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider>
+            <ItemFormModal
+              {...session.props}
+              categories={categoriesCopy}
+              items={itemsCopy}
+            />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+
+    expect(findOne(session.tree, 'form-item-name').props.value).toBe(
+      'Honey Tea',
+    );
+    expect(findOne(session.tree, 'form-item-price').props.value).toBe('45');
   });
 });

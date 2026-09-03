@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useNavigation } from 'expo-router';
+import { Animated, Pressable, ScrollView, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
@@ -8,6 +9,8 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
 import type { ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
+import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
+import { ALL_CATEGORY_ID } from '../../data/menuData';
 import { useCart } from '../../../cart/context/CartContext';
 import { useMenuData } from '../../context/MenuDataContext';
 import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
@@ -15,6 +18,7 @@ import { MenuItemCard } from '../MenuItemCard/MenuItemCard';
 import { EmptyCategoryState } from '../EmptyCategoryState/EmptyCategoryState';
 import { PausedState } from '../PausedState/PausedState';
 import { ItemFormModal, type ItemDraft } from '../ItemFormModal/ItemFormModal';
+import { AddCategoryModal } from '../AddCategoryModal/AddCategoryModal';
 import { SearchInput } from '../SearchInput/SearchInput';
 import { CenteredState } from '../CenteredState/CenteredState';
 import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
@@ -39,15 +43,75 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     toggleItemAvailability,
     saveItem,
     deleteItem,
+    addCategory,
+    deleteCategory,
   } = useMenuData();
 
   const isChef = role === 'chef';
+
+  // Users get a floating View Cart button whenever their cart has items; it
+  // stays pinned while the menu scrolls. Chefs have no cart checkout flow.
+  const showCartButton = !isChef && cart.hasItems;
+
+  // Slide the View Cart button in from below when the cart gains its first
+  // item and slide it back out when the cart empties. The button is kept
+  // mounted while it animates out so the exit transition is visible, then
+  // unmounted (mounted=false). Values are driven on the native driver.
+  const [cartButtonMounted, setCartButtonMounted] = useState(showCartButton);
+  const cartSlide = useRef(new Animated.Value(showCartButton ? 0 : 1)).current;
+  const cartOpac = useRef(new Animated.Value(showCartButton ? 1 : 0)).current;
+  const cartButtonHeight = useRef(0);
+
+  useEffect(() => {
+    cartSlide.stopAnimation();
+    cartOpac.stopAnimation();
+
+    if (showCartButton) {
+      setCartButtonMounted(true);
+      Animated.parallel([
+        Animated.timing(cartSlide, {
+          toValue: 0,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.timing(cartOpac, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else if (cartButtonMounted) {
+      Animated.parallel([
+        Animated.timing(cartSlide, {
+          toValue: 1,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+        Animated.timing(cartOpac, {
+          toValue: 0,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+      ]).start(() => setCartButtonMounted(false));
+    }
+  }, [showCartButton, cartButtonMounted, cartSlide, cartOpac]);
 
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     categories[0]?.id ?? '',
   );
   const [formItem, setFormItem] = useState<'new' | null | string>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  // Label snapshot captured when the Add popup opens, so the just-created
+  // name is never treated as its own "already exists" duplicate while the
+  // modal is still closing.
+  const [addCategoryLabels, setAddCategoryLabels] = useState<string[]>([]);
+  const [pendingDeleteCategoryId, setPendingDeleteCategoryId] = useState<
+    string | null
+  >(null);
+  const [blockedCategoryId, setBlockedCategoryId] = useState<string | null>(
+    null,
+  );
 
   // Tabs keep inactive screens attached (detachInactiveScreens: false) so
   // switching never re-layouts the item list. Dismiss modal overlays when the
@@ -56,12 +120,17 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   // don't force a re-render of the whole list: with the overlays already
   // closed the dismiss setters are no-ops and React bails out.
   const navigation = useNavigation();
+  const router = useRouter();
 
   useEffect(
     () =>
       navigation.addListener('blur', () => {
         setFormItem(null);
         setPendingDeleteId(null);
+        setShowAddCategory(false);
+        setAddCategoryLabels([]);
+        setPendingDeleteCategoryId(null);
+        setBlockedCategoryId(null);
       }),
     [navigation],
   );
@@ -78,11 +147,13 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   menuDataRef.current = { toggleItemAvailability };
 
   const handleIncrement = useCallback((itemId: string) => {
-    const min = itemsRef.current.find(
-      (item) => item.id === itemId,
-    )?.minQuantity;
+    const item = itemsRef.current.find((i) => i.id === itemId);
 
-    cartRef.current.increment(itemId, min ?? undefined);
+    cartRef.current.increment(
+      itemId,
+      item?.minQuantity ?? undefined,
+      item?.maxQuantity ?? DEFAULT_MAX_QUANTITY,
+    );
   }, []);
 
   const handleDecrement = useCallback((itemId: string) => {
@@ -145,11 +216,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   const { query, setQuery, results } = useMenuSearch(visibleItems);
 
-  // Search applies within one category tab; switching tabs resets it.
-  useEffect(() => {
-    setQuery('');
-  }, [selectedCategoryId, setQuery]);
-
   const selectedCategory = categories.find(
     (category) => category.id === selectedCategoryId,
   );
@@ -170,6 +236,37 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
     deleteItem(pendingDeleteId);
     setPendingDeleteId(null);
+  }
+
+  /** Opens the delete confirmation or a targeted notice for non-empty ones. */
+  function requestDeleteCategory(categoryId: string): void {
+    if (items.some((item) => item.categoryId === categoryId)) {
+      setBlockedCategoryId(categoryId);
+      return;
+    }
+    setPendingDeleteCategoryId(categoryId);
+  }
+
+  function confirmDeleteCategory(): void {
+    if (pendingDeleteCategoryId === null) {
+      return;
+    }
+    if (selectedCategoryId === pendingDeleteCategoryId) {
+      setSelectedCategoryId(ALL_CATEGORY_ID);
+    }
+    deleteCategory(pendingDeleteCategoryId);
+    setPendingDeleteCategoryId(null);
+  }
+
+  function openAddCategory(): void {
+    setAddCategoryLabels(categories.map((category) => category.label));
+    setShowAddCategory(true);
+  }
+
+  function handleAddCategory(label: string, emoji?: string): void {
+    addCategory(label, emoji);
+    setAddCategoryLabels([]);
+    setShowAddCategory(false);
   }
 
   return (
@@ -196,6 +293,8 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
               categories={categories}
               selectedId={selectedCategoryId}
               onSelect={setSelectedCategoryId}
+              isChef={isChef}
+              onAddCategory={openAddCategory}
             />
           </View>
         )}
@@ -206,6 +305,33 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
               <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
 
               <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
+              {isChef &&
+              selectedCategory &&
+              selectedCategory.id !== ALL_CATEGORY_ID &&
+              selectedCategory.isDefault !== true ? (
+                <Pressable
+                  testID="category-heading-delete"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${selectedCategory.label}`}
+                  hitSlop={10}
+                  style={({ pressed }) => [
+                    styles.headingDeleteButton,
+                    pressed && styles.headingDeletePressed,
+                  ]}
+                  onPress={() => {
+                    requestDeleteCategory(selectedCategory.id);
+                  }}
+                >
+                  <Feather
+                    name="trash-2"
+                    size={styles.headingDeleteIcon.fontSize}
+                    color={theme.colors.delete}
+                  />
+                  <Text style={styles.headingDeleteLabel}>
+                    {strings.menu.deleteItem}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
 
             {visibleItems.length === 0 ? (
@@ -251,6 +377,44 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         </Pressable>
       ) : null}
 
+      {cartButtonMounted ? (
+        <Animated.View
+          testID="view-cart-anim"
+          pointerEvents={showCartButton ? 'auto' : 'none'}
+          style={{
+            transform: [
+              {
+                translateY: cartSlide.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, cartButtonHeight.current || 64],
+                }),
+              },
+            ],
+            opacity: cartOpac,
+          }}
+          onLayout={(e) => {
+            cartButtonHeight.current = e.nativeEvent.layout.height;
+          }}
+        >
+          <Pressable
+            testID="view-cart-button"
+            accessibilityRole="button"
+            accessibilityLabel={strings.cart.viewCart}
+            style={styles.cartButton}
+            onPress={() => {
+              router.navigate(`/orders?role=${role}`);
+            }}
+          >
+            <Feather
+              name="shopping-cart"
+              size={16}
+              color={styles.cartButtonIcon.color}
+            />
+            <Text style={styles.cartButtonLabel}>{strings.cart.viewCart}</Text>
+          </Pressable>
+        </Animated.View>
+      ) : null}
+
       <ItemFormModal
         visible={formItem !== null}
         categories={categories}
@@ -271,6 +435,41 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         onConfirm={confirmDelete}
         title={strings.menu.deleteConfirmTitle}
         body={strings.menu.deleteConfirmBody}
+      />
+
+      <AddCategoryModal
+        visible={showAddCategory}
+        existingLabels={addCategoryLabels}
+        onSave={handleAddCategory}
+        onClose={() => {
+          setAddCategoryLabels([]);
+          setShowAddCategory(false);
+        }}
+      />
+
+      <ConfirmDialog
+        visible={pendingDeleteCategoryId !== null}
+        onCancel={() => {
+          setPendingDeleteCategoryId(null);
+        }}
+        onConfirm={confirmDeleteCategory}
+        title={strings.menu.deleteCategoryTitle}
+        body={strings.menu.deleteCategoryBody}
+      />
+
+      <ConfirmDialog
+        visible={blockedCategoryId !== null}
+        variant="info"
+        hideCancel
+        confirmLabel={strings.menu.confirm}
+        onCancel={() => {
+          setBlockedCategoryId(null);
+        }}
+        onConfirm={() => {
+          setBlockedCategoryId(null);
+        }}
+        title={strings.menu.categoryHasItemsTitle}
+        body={strings.menu.categoryHasItemsBody}
       />
     </View>
   );

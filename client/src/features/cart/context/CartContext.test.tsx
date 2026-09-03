@@ -410,6 +410,86 @@ describe('CartContext minQuantity', () => {
     expect(mockAddItemToCart).toHaveBeenCalledWith('item-1');
   });
 
+  it('clamps increments at the maxQuantity', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 19 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.increment('item-1', undefined, 20);
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(20);
+    expect(mockAddItemToCart).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops calling addItemToCart once the maxQuantity is reached', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 20 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.increment('item-1', undefined, 20);
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(20);
+    expect(mockAddItemToCart).toHaveBeenCalledTimes(0);
+  });
+
+  it('re-enables increments once the quantity drops below the max', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 19 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.increment('item-1', undefined, 20);
+    });
+    expect(latest.quantityOf('item-1')).toBe(20);
+
+    await act(async () => {
+      latest.decrement('item-1');
+    });
+    expect(latest.quantityOf('item-1')).toBe(19);
+
+    await act(async () => {
+      latest.increment('item-1', undefined, 20);
+    });
+    expect(latest.quantityOf('item-1')).toBe(20);
+  });
+
   it('removes item entirely when decrementing at minQuantity', async () => {
     mockLoadCart.mockResolvedValue({ 'item-1': 2 });
 

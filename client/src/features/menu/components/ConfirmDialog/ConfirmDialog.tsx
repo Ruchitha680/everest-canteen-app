@@ -12,9 +12,11 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   title: string;
   body: string;
-  variant?: 'delete' | 'resolve';
+  variant?: 'delete' | 'resolve' | 'info';
   confirmLabel?: string;
   loading?: boolean;
+  /** Hides the cancel button, leaving a single confirmation/dismiss action. */
+  hideCancel?: boolean;
 }
 
 export function ConfirmDialog({
@@ -26,13 +28,17 @@ export function ConfirmDialog({
   variant = 'delete',
   confirmLabel,
   loading = false,
+  hideCancel = false,
 }: ConfirmDialogProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
   const isResolve = variant === 'resolve';
-  const iconName = isResolve ? 'check-circle' : 'trash-2';
-  const iconColor = isResolve ? theme.colors.accent : theme.colors.delete;
-  const iconBg = isResolve ? theme.colors.accentSoft : theme.colors.lightDelete;
+  const isInfo = variant === 'info';
+  const iconName = isResolve ? 'check-circle' : isInfo ? 'info' : 'trash-2';
+  const iconColor =
+    isResolve || isInfo ? theme.colors.accent : theme.colors.delete;
+  const iconBg =
+    isResolve || isInfo ? theme.colors.accentSoft : theme.colors.lightDelete;
   const buttonLabel =
     confirmLabel ??
     (isResolve ? strings.menu.confirm : strings.menu.deleteItem);
@@ -50,15 +56,17 @@ export function ConfirmDialog({
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.body}>{body}</Text>
         <View style={styles.actions}>
-          <Pressable
-            testID="confirm-delete-cancel"
-            accessibilityRole="button"
-            accessibilityLabel={strings.menu.cancel}
-            style={[styles.button, styles.cancelButton]}
-            onPress={onCancel}
-          >
-            <Text style={styles.cancelLabel}>{strings.menu.cancel}</Text>
-          </Pressable>
+          {!hideCancel ? (
+            <Pressable
+              testID="confirm-delete-cancel"
+              accessibilityRole="button"
+              accessibilityLabel={strings.menu.cancel}
+              style={[styles.button, styles.cancelButton]}
+              onPress={onCancel}
+            >
+              <Text style={styles.cancelLabel}>{strings.menu.cancel}</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             testID="confirm-delete-accept"
             accessibilityRole="button"
@@ -67,19 +75,33 @@ export function ConfirmDialog({
             disabled={loading}
             style={[
               styles.button,
-              isResolve ? styles.resolveButton : styles.deleteButton,
+              isResolve
+                ? styles.resolveButton
+                : isInfo
+                  ? styles.infoButton
+                  : styles.deleteButton,
               loading ? styles.confirmButtonDisabled : null,
             ]}
             onPress={onConfirm}
           >
             {loading ? (
               <ActivityIndicator
-                color={isResolve ? theme.colors.accent : theme.colors.delete}
+                color={
+                  isResolve || isInfo
+                    ? theme.colors.accent
+                    : theme.colors.delete
+                }
                 size="small"
               />
             ) : (
               <Text
-                style={isResolve ? styles.resolveLabel : styles.deleteLabel}
+                style={
+                  isResolve
+                    ? styles.resolveLabel
+                    : isInfo
+                      ? styles.infoLabel
+                      : styles.deleteLabel
+                }
               >
                 {buttonLabel}
               </Text>
