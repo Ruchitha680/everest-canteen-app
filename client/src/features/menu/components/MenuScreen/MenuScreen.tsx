@@ -10,6 +10,7 @@ import type { Role } from '../../../auth/types';
 import type { ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
 import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
+import { ALL_CATEGORY_ID } from '../../data/menuData';
 import { useCart } from '../../../cart/context/CartContext';
 import { useMenuData } from '../../context/MenuDataContext';
 import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
@@ -255,6 +256,9 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     if (pendingDeleteCategoryId === null) {
       return;
     }
+    if (selectedCategoryId === pendingDeleteCategoryId) {
+      setSelectedCategoryId(ALL_CATEGORY_ID);
+    }
     deleteCategory(pendingDeleteCategoryId);
     setPendingDeleteCategoryId(null);
   }
@@ -296,7 +300,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
               onSelect={setSelectedCategoryId}
               isChef={isChef}
               onAddCategory={openAddCategory}
-              onDeleteCategory={requestDeleteCategory}
             />
           </View>
         )}
@@ -307,6 +310,33 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
               <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
 
               <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
+              {isChef &&
+              selectedCategory &&
+              selectedCategory.id !== ALL_CATEGORY_ID &&
+              selectedCategory.isDefault !== true ? (
+                <Pressable
+                  testID="category-heading-delete"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${selectedCategory.label}`}
+                  hitSlop={10}
+                  style={({ pressed }) => [
+                    styles.headingDeleteButton,
+                    pressed && styles.headingDeletePressed,
+                  ]}
+                  onPress={() => {
+                    requestDeleteCategory(selectedCategory.id);
+                  }}
+                >
+                  <Feather
+                    name="trash-2"
+                    size={styles.headingDeleteIcon.fontSize}
+                    color={theme.colors.delete}
+                  />
+                  <Text style={styles.headingDeleteLabel}>
+                    {strings.menu.deleteItem}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
 
             {visibleItems.length === 0 ? (
