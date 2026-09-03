@@ -101,6 +101,10 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const [formItem, setFormItem] = useState<'new' | null | string>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [showAddCategory, setShowAddCategory] = useState(false);
+  // Label snapshot captured when the Add popup opens, so the just-created
+  // name is never treated as its own "already exists" duplicate while the
+  // modal is still closing.
+  const [addCategoryLabels, setAddCategoryLabels] = useState<string[]>([]);
   const [pendingDeleteCategoryId, setPendingDeleteCategoryId] = useState<
     string | null
   >(null);
@@ -123,6 +127,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         setFormItem(null);
         setPendingDeleteId(null);
         setShowAddCategory(false);
+        setAddCategoryLabels([]);
         setPendingDeleteCategoryId(null);
         setBlockedCategoryId(null);
       }),
@@ -254,8 +259,14 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     setPendingDeleteCategoryId(null);
   }
 
+  function openAddCategory(): void {
+    setAddCategoryLabels(categories.map((category) => category.label));
+    setShowAddCategory(true);
+  }
+
   function handleAddCategory(label: string, emoji?: string): void {
     addCategory(label, emoji);
+    setAddCategoryLabels([]);
     setShowAddCategory(false);
   }
 
@@ -284,9 +295,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
               selectedId={selectedCategoryId}
               onSelect={setSelectedCategoryId}
               isChef={isChef}
-              onAddCategory={() => {
-                setShowAddCategory(true);
-              }}
+              onAddCategory={openAddCategory}
               onDeleteCategory={requestDeleteCategory}
             />
           </View>
@@ -405,9 +414,10 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
       <AddCategoryModal
         visible={showAddCategory}
-        existingLabels={categories.map((category) => category.label)}
+        existingLabels={addCategoryLabels}
         onSave={handleAddCategory}
         onClose={() => {
+          setAddCategoryLabels([]);
           setShowAddCategory(false);
         }}
       />
