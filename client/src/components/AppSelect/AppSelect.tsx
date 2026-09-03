@@ -77,11 +77,12 @@ export function resolvePlacement(
 }
 
 /**
- * Compact native-style select. The option list renders inside its own
- * transparent modal layer (see AppSelectDropdown), so it floats above any
- * hosting surface, stays steady until an option or outside tap resolves it,
- * scrolls internally past its max height, and flips above the trigger when
- * there is no room beneath it.
+ * Compact native-style select. The option list renders inline inside the
+ * hosting read (see AppSelectDropdown), so it stays visually contained
+ * within the form card on mobile rather than floating in a detached overlay
+ * layer. It stays steady until an option or outside tap resolves it, scrolls
+ * internally past its max height, and flips above the trigger when there is
+ * no room beneath it. An optional boundsRef keeps it inside a given card.
  */
 export function AppSelect({
   value,
@@ -106,6 +107,10 @@ export function AppSelect({
     maxListHeight: MAX_LIST_HEIGHT,
   });
   const triggerRef = useRef<View>(null);
+  // Anchors the floating list relative to the wrap (nearest positioned
+  // ancestor) so it renders inline inside the hosting read, not in a
+  // detached Modal layer.
+  const wrapRef = useRef<View>(null);
   // Until this timestamp passes since the last state change, extra toggle
   // deliveries of the same press are ignored (RN-web multi-dispatch).
   const lastToggleAtRef = useRef(0);
@@ -125,18 +130,25 @@ export function AppSelect({
     setOpen(true);
     setAnchor(null);
     setPlacement({ dropUp: false, maxListHeight: MAX_LIST_HEIGHT });
-    triggerRef.current?.measureInWindow((x, y, width, height) => {
-      setAnchor({ x, y, width, height });
+    triggerRef.current?.measureInWindow((tx, ty, width, height) => {
       const bounds = boundsRef?.current;
       if (bounds) {
         // Contained mode: stay visually inside the hosting card.
         bounds.measureInWindow((_bx, by, _bw, bh) => {
-          setPlacement(resolvePlacement(y, height, by, bh, theme.spacing.xs));
+          setPlacement(resolvePlacement(ty, height, by, bh, theme.spacing.xs));
         });
+      }
+      // Position the list in the local frame of the wrap View so it renders
+      // inline, anchored under the trigger rather than floating in a
+      // separate overlay layer.
+      wrapRef.current?.measureInWindow((wx, wy, _ww, _wh) => {
+        setAnchor({ x: tx - wx, y: ty - wy, width, height });
+      });
+      if (bounds) {
         return;
       }
-      const spaceBelow = windowHeight - (y + height);
-      const spaceAbove = y;
+      const spaceBelow = windowHeight - (ty + height);
+      const spaceAbove = ty;
       if (
         spaceBelow < MIN_LIST_HEIGHT + theme.spacing.lg &&
         spaceAbove > spaceBelow
@@ -182,7 +194,7 @@ export function AppSelect({
   }
 
   return (
-    <View style={styles.wrap}>
+    <View ref={wrapRef} testID={`${triggerTestID}-wrap`} style={styles.wrap}>
       <Pressable
         ref={triggerRef}
         testID={triggerTestID}
