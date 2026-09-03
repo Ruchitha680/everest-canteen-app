@@ -2,6 +2,7 @@ import { act } from 'react';
 import renderer from 'react-test-renderer';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { AddCategoryModal } from './AddCategoryModal';
+import { CATEGORY_ICONS } from './categoryIcons';
 
 async function renderModal(
   onSave: (label: string, emoji?: string) => void,
@@ -24,7 +25,7 @@ async function renderModal(
 }
 
 describe('AddCategoryModal', () => {
-  it('saves a label with an emoji', async () => {
+  it('saves a label with the default icon preselected', async () => {
     let saved: { label: string; emoji?: string } | null = null;
     const tree = await renderModal((label, emoji) => {
       saved = { label, emoji };
@@ -34,9 +35,6 @@ describe('AddCategoryModal', () => {
       tree.root
         .findByProps({ testID: 'add-category-name' })
         .props.onChangeText('Desserts');
-      tree.root
-        .findByProps({ testID: 'add-category-emoji' })
-        .props.onChangeText('🍩');
     });
     expect(
       tree.root.findByProps({ testID: 'add-category-save' }).props
@@ -46,24 +44,28 @@ describe('AddCategoryModal', () => {
     await act(async () => {
       tree.root.findByProps({ testID: 'add-category-save' }).props.onPress();
     });
-    expect(saved).toEqual({ label: 'Desserts', emoji: '🍩' });
+    expect(saved).toEqual({ label: 'Desserts', emoji: CATEGORY_ICONS[0] });
   });
 
-  it('saves an undefined emoji when the field is blank', async () => {
+  it('saves the chosen icon when a tile is selected', async () => {
     let saved: { label: string; emoji?: string } | null = null;
     const tree = await renderModal((label, emoji) => {
       saved = { label, emoji };
     });
 
+    const chosen = CATEGORY_ICONS[3];
     await act(async () => {
       tree.root
         .findByProps({ testID: 'add-category-name' })
         .props.onChangeText('Desserts');
+      tree.root
+        .findByProps({ testID: `add-category-icon-${chosen}` })
+        .props.onPress();
     });
     await act(async () => {
       tree.root.findByProps({ testID: 'add-category-save' }).props.onPress();
     });
-    expect(saved).toEqual({ label: 'Desserts', emoji: undefined });
+    expect(saved).toEqual({ label: 'Desserts', emoji: chosen });
   });
 
   it('disables save for an empty name', async () => {
