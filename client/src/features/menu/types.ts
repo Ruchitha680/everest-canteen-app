@@ -2,6 +2,9 @@ export interface MenuCategory {
   id: string;
   label: string;
   emoji: string;
+  /** True for the built-in categories (Breakfast, Lunch, ...) that the chef
+   *  cannot delete. Undefined for the "All" pseudo-category. */
+  isDefault?: boolean;
 }
 
 export interface MenuItem {
