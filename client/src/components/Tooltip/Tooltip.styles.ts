@@ -28,9 +28,7 @@ export function createStyles(theme: Theme) {
       ...theme.shadow,
       zIndex: 20,
     },
-    // Themed bubble used by the root-level host overlay. It omits the
-    // in-flow `bottom: '100%'` anchoring because the host positions it with
-    // explicit top/left relative to the measured trigger.
+    // Host-overlay variant: no `bottom: '100%'` anchor (the host sets top/left).
     bubblePlain: {
       position: 'absolute',
       minWidth: 120,
