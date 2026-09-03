@@ -166,3 +166,20 @@ export async function deleteAccount(authToken: string): Promise<void> {
     authToken,
   });
 }
+
+/**
+ * Persists the user's notification toggle server-side so the backend stops
+ * sending pushes when disabled (gates delivery in every app state, not just
+ * the foreground). Uses the server's Admin SDK since Firestore rules deny
+ * direct client writes to `users`.
+ */
+export async function setNotificationsEnabled(
+  enabled: boolean,
+  authToken: string,
+): Promise<void> {
+  await apiPatch(
+    `${profileApiBaseUrl()}/api/v1/users/notification-preference`,
+    { enabled },
+    { authToken },
+  );
+}
