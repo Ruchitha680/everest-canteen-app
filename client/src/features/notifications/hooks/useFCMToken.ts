@@ -163,6 +163,31 @@ export async function getWebFCMToken(): Promise<string | null> {
   }
 }
 
+/**
+ * Returns this platform's current FCM token without installing the long-lived
+ * registration listeners. Bridges web and Android:
+ * - web: browser FCM token (see getWebFCMToken).
+ * - android: native Firebase Cloud Messaging token via @react-native-firebase.
+ * Used so a login/order request can carry the device token the server needs to
+ * store as the active session token and target notifications only at this
+ * device. Returns null when FCM is unavailable or the read fails.
+ */
+export async function getDeviceFCMToken(): Promise<string | null> {
+  if (Platform.OS === 'web') {
+    return getWebFCMToken();
+  }
+  if (Platform.OS !== 'android' || !hasNativeFirebaseMessaging()) {
+    return null;
+  }
+  try {
+    const { getMessaging } = await import('@react-native-firebase/messaging');
+    const token = await getMessaging().getToken();
+    return token || null;
+  } catch {
+    return null;
+  }
+}
+
 async function requestWebPermission(): Promise<boolean> {
   if (typeof Notification === 'undefined') {
     return false;

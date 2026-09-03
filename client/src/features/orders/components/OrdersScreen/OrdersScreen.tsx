@@ -47,7 +47,7 @@ import { openCheckout } from '../../../payments/services/razorpayCheckout';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 import type { CheckoutResult, CheckoutSession } from '../../../payments/types';
 import { useResponsive } from '../../../../utils/responsive';
-import { getWebFCMToken } from '../../../notifications/hooks/useFCMToken';
+import { getDeviceFCMToken } from '../../../notifications/hooks/useFCMToken';
 import { createSegmentOverrides, createStyles } from './OrdersScreen.styles';
 
 type StatusTab = 'ongoing' | 'delivered';
@@ -441,7 +441,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
         // Capture the current active FCM token so the confirmation
         // notification reaches only the device placing this order.
-        const fcmToken = Platform.OS === 'web' ? await getWebFCMToken() : null;
+        const fcmToken = await getDeviceFCMToken();
 
         await confirmAndCreateOrder(
           {

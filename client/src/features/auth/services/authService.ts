@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import { apiBaseUrl } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import type { Role, SignInResult, ValidationError } from '../types';
 import { checkSession, logoutSession } from './sessionService';
 import { storeOwnSession } from './sessionTracker';
@@ -84,6 +85,7 @@ export function generateSessionId(): string {
 
 async function checkSessionConflict(role: Role): Promise<SignInResult> {
   const sessionId = generateSessionId();
+  const fcmToken = await getDeviceFCMToken();
   const result = await checkSession({
     sessionId,
     deviceInfo: {
@@ -91,6 +93,7 @@ async function checkSessionConflict(role: Role): Promise<SignInResult> {
       userAgent:
         typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
     },
+    fcmToken: fcmToken ?? undefined,
   });
 
   if (!result.ok) {

@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import strings from '../../../constants/strings.json';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import { generateSessionId } from '../services/authService';
 import { checkSession } from '../services/sessionService';
 import {
@@ -46,7 +47,11 @@ export function useSessionConflict(): UseSessionConflictReturn {
       pendingSessionIdRef.current = sessionId;
 
       try {
-        const result = await checkSession({ sessionId });
+        const fcmToken = await getDeviceFCMToken();
+        const result = await checkSession({
+          sessionId,
+          fcmToken: fcmToken ?? undefined,
+        });
 
         if (result.ok && result.status === 'conflict') {
           setConflictInfoState(result.existingSession);
@@ -82,6 +87,7 @@ export function useSessionConflict(): UseSessionConflictReturn {
         // makes it idempotent: it succeeds no matter what prior session state
         // exists (no exact `sessionId` match required).
         const sessionId = generateSessionId();
+        const fcmToken = await getDeviceFCMToken();
         const result = await checkSession({
           sessionId,
           takeover: true,
@@ -91,6 +97,7 @@ export function useSessionConflict(): UseSessionConflictReturn {
                 ? 'web'
                 : 'android',
           },
+          fcmToken: fcmToken ?? undefined,
         });
 
         if (result.ok && result.status === 'registered') {
