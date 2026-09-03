@@ -10,7 +10,7 @@ import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import {
   ALL_CATEGORY_ID,
-  PENDING_TAB_ID,
+  OPEN_TAB_ID,
   RESOLVED_TAB_ID,
   STATUS_TABS,
   TICKET_CATEGORIES,
@@ -63,7 +63,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const [selectedCategoryId, setSelectedCategoryId] = useState('electrician');
 
-  const [selectedStatusId, setSelectedStatusId] = useState(PENDING_TAB_ID);
+  const [selectedStatusId, setSelectedStatusId] = useState(OPEN_TAB_ID);
 
   const [isFormModalVisible, setIsFormModalVisible] = useState(false);
 
@@ -288,7 +288,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
               label:
                 tab.id === RESOLVED_TAB_ID
                   ? strings.tickets.resolvedTabLabel
-                  : strings.tickets.pendingTabLabel,
+                  : strings.tickets.openTabLabel,
             }))}
             activeKey={selectedStatusId}
             onChange={setSelectedStatusId}
@@ -314,13 +314,13 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
         {visibleTickets.length === 0 ? (
           <CenteredState
-            emoji={query.length > 0 ? '🔍' : strings.menu.emptyCategoryEmoji}
+            emoji={query.length > 0 ? '🔍' : strings.tickets.emptyEmoji}
             message={
               query.length > 0
                 ? strings.tickets.searchNoResults
                 : selectedStatusId === RESOLVED_TAB_ID
                   ? strings.tickets.emptyResolvedMessage
-                  : strings.tickets.emptyPendingMessage
+                  : strings.tickets.emptyOpenMessage
             }
             testID={
               query.length > 0 ? 'search-empty-state' : 'empty-category-state'
