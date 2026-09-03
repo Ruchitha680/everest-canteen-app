@@ -70,7 +70,7 @@ export function QuantityStepper({
       ]}
     >
       <Tooltip
-        content={minTooltip ?? ''}
+        content={atMin ? (minTooltip ?? '') : ''}
         testID={`${testID}-decrement-tooltip`}
       >
         <Pressable
@@ -104,7 +104,7 @@ export function QuantityStepper({
         {quantity}
       </Text>
       <Tooltip
-        content={maxTooltip ?? ''}
+        content={atMax ? (maxTooltip ?? '') : ''}
         testID={`${testID}-increment-tooltip`}
       >
         <Pressable
