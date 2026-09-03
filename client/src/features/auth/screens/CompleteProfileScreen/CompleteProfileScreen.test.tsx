@@ -801,7 +801,7 @@ describe('CompleteProfileScreen', () => {
       }
     });
 
-    it('shows the dot placeholder on both password fields and keeps the eye toggle working', async () => {
+    it('shows a text placeholder on both password fields and keeps the eye toggle working', async () => {
       const root = await renderScreen();
 
       const passwordInputs = () =>
@@ -815,7 +815,11 @@ describe('CompleteProfileScreen', () => {
           );
       expect(passwordInputs()).toHaveLength(2);
       for (const input of passwordInputs()) {
-        expect(input.props.placeholder).toBe(registration.passwordPlaceholder);
+        const expectedPlaceholder =
+          input.props.accessibilityLabel === registration.passwordLabel
+            ? registration.passwordPlaceholder
+            : registration.confirmPasswordPlaceholder;
+        expect(input.props.placeholder).toBe(expectedPlaceholder);
         expect(input.props.value).toBe('');
         expect(input.props.secureTextEntry).toBe(true);
       }
