@@ -2,7 +2,7 @@ import { ProfileValidationError } from '../services/userProfileService';
 import { getChefEmail } from '../config/env';
 
 export const PERSON_NAME_PATTERN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
-export const NAME_MAX_LENGTH = 13;
+export const NAME_MAX_LENGTH = 20;
 export const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
