@@ -20,17 +20,9 @@ interface TooltipProps {
 }
 
 /**
- * Lightweight tooltip. It appears while the wrapped node is hovered (web) or
- * pressed (mobile) so a full explanation can be shown on demand without
- * permanently cluttering the UI. Callers that need the bubble locked on can
- * pass the `visible` prop. Note: a visually-disabled trigger stays interactive
- * (see QuantityStepper) so it can still fire these pointer events.
- *
- * While shown, the tooltip registers itself with the root TooltipHost, which
- * paints the bubble in a root-level overlay that escapes any card's
- * `overflow: hidden`. The overlay positions it from the trigger's real bounds
- * with viewport collision handling, so it never renders clipped at a card or
- * screen edge.
+ * Tooltip shown on hover (web) or press (mobile) of the wrapped node. When
+ * visible it registers with the root TooltipHost, which paints the bubble in a
+ * root-level overlay that escapes any ancestor's `overflow: hidden`.
  */
 export function Tooltip({
   content,
@@ -65,13 +57,9 @@ export function Tooltip({
     return () => host.unregister(hostId);
   }, [show, content, styles, host, hostId]);
 
-  // On native, the touch responder is granted to the deepest pressable, so an
-  // inner stepper Pressable swallows presses (and `onPressIn`) that would
-  // otherwise reach this Tooltip's own Pressable wrapper. To surface the
-  // tooltip there reliably, we also attach the press/hover handlers directly
-  // onto the wrapped node so the exact Pressable the user touches fires them.
-  // The outer trigger Pressable is kept for web hover and as the positioned
-  // anchor target for the overlay.
+  // Attach the press/hover handlers to the wrapped node too: on native the
+  // responder goes to the innermost Pressable, so an inner stepper button
+  // would otherwise swallow the tooltip's own press detection.
   const childHandlers = {
     onPressIn: () => setPressed(true),
     onPressOut: () => setPressed(false),
