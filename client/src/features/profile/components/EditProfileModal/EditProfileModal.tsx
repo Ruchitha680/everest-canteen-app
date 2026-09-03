@@ -21,6 +21,7 @@ import {
   validatePersonName,
   validateIndianMobile,
   stripPhonePrefix,
+  NAME_MAX_LENGTH,
 } from '../../../../utils/validation';
 
 /** Per-field copy shown directly beneath the offending input. */
@@ -191,6 +192,7 @@ export function EditProfileModal({
                   onChangeText={updateName}
                   placeholderTextColor={theme.colors.textSecondary}
                   editable={!saving}
+                  maxLength={NAME_MAX_LENGTH}
                   testID="edit-input-name"
                 />
                 {fieldErrors.fullName ? (
