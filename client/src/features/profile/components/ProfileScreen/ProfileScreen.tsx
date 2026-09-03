@@ -88,7 +88,11 @@ function IdentityBlock({
         </AppText>
       </View>
       <View style={styles.nameRow} testID="profile-name-row">
-        <AppText variant="sectionHeading" style={styles.identityName}>
+        <AppText
+          variant="sectionHeading"
+          style={styles.identityName}
+          numberOfLines={1}
+        >
           {profile.displayName}
         </AppText>
         {onEditPress ? (
