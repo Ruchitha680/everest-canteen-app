@@ -66,10 +66,7 @@ describe('CategoryFilterBar chef controls', () => {
     { id: 'custom-desserts', label: 'Desserts', emoji: '🍩', isDefault: false },
   ];
 
-  async function renderChefBar(
-    onAddCategory?: () => void,
-    onDeleteCategory?: (id: string) => void,
-  ) {
+  async function renderChefBar(onAddCategory?: () => void) {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
@@ -80,7 +77,6 @@ describe('CategoryFilterBar chef controls', () => {
             onSelect={() => {}}
             isChef
             onAddCategory={onAddCategory}
-            onDeleteCategory={onDeleteCategory}
           />
         </ThemeProvider>,
       );
@@ -91,37 +87,6 @@ describe('CategoryFilterBar chef controls', () => {
   it('shows the add-category affordance for the chef', async () => {
     const tree = await renderChefBar();
     expect(tree.root.findByProps({ testID: 'category-add' })).toBeDefined();
-  });
-
-  it('shows a delete button only on custom (non-default) categories', async () => {
-    const tree = await renderChefBar();
-
-    expect(
-      tree.root.findByProps({ testID: 'category-delete-custom-desserts' }),
-    ).toBeDefined();
-
-    // Defaults never get a delete button.
-    for (const category of MENU_CATEGORIES) {
-      expect(
-        tree.root.findAll(
-          (node) => node.props.testID === `category-delete-${category.id}`,
-        ).length,
-      ).toBe(0);
-    }
-  });
-
-  it('reports custom category deletion upward', async () => {
-    let deleted = '';
-    const tree = await renderChefBar(undefined, (id) => {
-      deleted = id;
-    });
-
-    await act(async () => {
-      tree.root
-        .findByProps({ testID: 'category-delete-custom-desserts' })
-        .props.onPress();
-    });
-    expect(deleted).toBe('custom-desserts');
   });
 
   it('reports the add affordance upward', async () => {
@@ -152,11 +117,6 @@ describe('CategoryFilterBar chef controls', () => {
 
     expect(
       tree.root.findAll((node) => node.props.testID === 'category-add').length,
-    ).toBe(0);
-    expect(
-      tree.root.findAll(
-        (node) => node.props.testID === 'category-delete-custom-desserts',
-      ).length,
     ).toBe(0);
   });
 });
