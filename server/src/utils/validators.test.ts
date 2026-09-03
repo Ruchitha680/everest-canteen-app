@@ -38,7 +38,7 @@ describe('validatePersonName', () => {
   it.each([
     ['Divya', 'single word'],
     ['Divya Swarupa', 'multi word'],
-    ['  Ravi Kumar Teja  ', 'surrounding whitespace is trimmed'],
+    ['  Ravi Kumar  ', 'surrounding whitespace is trimmed'],
     ['Divya ', 'trailing space is trimmed before checking'],
   ])('accepts %s (%s)', (name) => {
     expect(validatePersonName(name)).toBeNull();
@@ -58,6 +58,12 @@ describe('validatePersonName', () => {
   it('calls out extra spaces explicitly instead of the letters rule', () => {
     expect(validatePersonName('Divya  Swarupa')).toBe(
       'Please remove extra spaces in the name.',
+    );
+  });
+
+  it('rejects a name beyond the maximum length', () => {
+    expect(validatePersonName('A'.repeat(31))).toBe(
+      'Name must be 13 characters or fewer.',
     );
   });
 });
