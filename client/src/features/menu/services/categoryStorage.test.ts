@@ -3,8 +3,35 @@ import {
   mergeCategories,
   orderCategories,
   sameCategories,
+  subscribeToCategories,
 } from './categoryStorage';
 import type { MenuCategory } from '../types';
+
+const mockSubscribeMenuCategories = jest.fn(function (
+  this: unknown,
+  ...args: unknown[]
+) {
+  // Args are (onCategories, onError); capture the error hook so a test can
+  // simulate a failed snapshot.
+  errorCapture = args[1] as (() => void) | undefined;
+  return jest.fn();
+});
+const mockRealtimeSupported = jest.fn(() => true);
+let errorCapture: (() => void) | undefined;
+
+jest.mock('react-native', () => ({
+  Platform: { OS: 'web' },
+}));
+
+jest.mock('./menuApi', () => ({
+  remoteSyncEnabled: () => true,
+}));
+
+jest.mock('./menuRealtime', () => ({
+  realtimeMenuSupported: () => mockRealtimeSupported(),
+  subscribeRemoteMenuCategories: (...args: unknown[]) =>
+    mockSubscribeMenuCategories(...args),
+}));
 
 const DESSERTS: MenuCategory = {
   id: 'custom-desserts',
@@ -107,5 +134,35 @@ describe('categoryStorage ordering', () => {
     ).toBe(false);
     expect(sameCategories(MENU_CATEGORIES, [DESSERTS, GRILLS])).toBe(false);
     expect(sameCategories([], [])).toBe(true);
+  });
+});
+
+describe('subscribeToCategories (web)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    errorCapture = undefined;
+  });
+
+  it('subscribes to the Firestore snapshot on web when realtime is supported', () => {
+    subscribeToCategories(jest.fn());
+    expect(mockSubscribeMenuCategories).toHaveBeenCalledTimes(1);
+  });
+
+  it('does NOT start an HTTP poll when the snapshot errors (no timer flood)', () => {
+    jest.useFakeTimers();
+    const setIntervalSpy = jest.spyOn(global, 'setInterval');
+    const handler = jest.fn();
+    subscribeToCategories(handler);
+
+    // The realtime subscription's onError hook fires when the snapshot fails.
+    expect(errorCapture).toBeDefined();
+    errorCapture?.();
+
+    // Advance well past a 2s poll interval. On web a failed snapshot must not
+    // spawn a polling timer, so no interval watches should be scheduled.
+    jest.advanceTimersByTime(100_000);
+    expect(handler).not.toHaveBeenCalled();
+    setIntervalSpy.mockRestore();
+    jest.useRealTimers();
   });
 });

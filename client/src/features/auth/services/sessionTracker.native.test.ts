@@ -66,7 +66,7 @@ describe('sessionTracker (native)', () => {
     const handler = jest.fn();
     const stop = startSessionStatusPolling('user-123', handler);
 
-    await jest.advanceTimersByTimeAsync(5_000);
+    await jest.advanceTimersByTimeAsync(30_000);
 
     expect(handler).toHaveBeenCalledTimes(1);
     stop();
@@ -83,7 +83,7 @@ describe('sessionTracker (native)', () => {
     const handler = jest.fn();
     const stop = startSessionStatusPolling('user-123', handler);
 
-    await jest.advanceTimersByTimeAsync(5_000);
+    await jest.advanceTimersByTimeAsync(30_000);
 
     expect(handler).not.toHaveBeenCalled();
     stop();

@@ -232,7 +232,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      jest.advanceTimersByTime(5_000);
+      jest.advanceTimersByTime(30_000);
 
       return Promise.resolve().then(() => {
         expect(handler).toHaveBeenCalledTimes(1);
@@ -249,7 +249,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      jest.advanceTimersByTime(5_000);
+      jest.advanceTimersByTime(30_000);
 
       return Promise.resolve().then(() => {
         expect(handler).toHaveBeenCalledTimes(1);
@@ -266,7 +266,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      jest.advanceTimersByTime(5_000);
+      jest.advanceTimersByTime(30_000);
 
       return Promise.resolve().then(() => {
         expect(handler).not.toHaveBeenCalled();
@@ -283,7 +283,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      jest.advanceTimersByTime(5_000);
+      jest.advanceTimersByTime(30_000);
 
       return Promise.resolve().then(() => {
         expect(handler).not.toHaveBeenCalled();
@@ -309,7 +309,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      await jest.advanceTimersByTimeAsync(5_000);
+      await jest.advanceTimersByTimeAsync(30_000);
 
       expect(handler).toHaveBeenCalledTimes(1);
       stop();
@@ -333,7 +333,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      await jest.advanceTimersByTimeAsync(5_000);
+      await jest.advanceTimersByTimeAsync(30_000);
 
       return Promise.resolve().then(() => {
         expect(handler).not.toHaveBeenCalled();
@@ -467,7 +467,7 @@ describe('sessionTracker', () => {
       const stop = startSessionStatusPolling('user-123', handler);
 
       stop();
-      jest.advanceTimersByTime(5_000);
+      jest.advanceTimersByTime(30_000);
 
       return Promise.resolve().then(() => {
         expect(handler).not.toHaveBeenCalled();

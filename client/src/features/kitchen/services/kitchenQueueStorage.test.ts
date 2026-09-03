@@ -141,7 +141,7 @@ describe('shared-store queue sync (remote sync on)', () => {
     expect(stopRealtime).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to polling with a fresh token when the channel errors', async () => {
+  it('does NOT start HTTP polling when the snapshot channel errors', async () => {
     jest.useFakeTimers();
     let signalError: (() => void) | undefined;
     mockSubscribeQueue.mockImplementation(
@@ -151,18 +151,17 @@ describe('shared-store queue sync (remote sync on)', () => {
       },
     );
     mockGetItem.mockResolvedValue(JSON.stringify([ORDER_A]));
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ orders: [ORDER_A, ORDER_B] }),
-    });
+    global.fetch = jest.fn();
 
     const handler = jest.fn();
     const unsubscribe = subscribeToKitchenQueue(handler, getAuthToken);
 
     signalError?.();
-    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS);
-    expect(global.fetch).toHaveBeenCalled();
-    expect(handler).toHaveBeenCalledTimes(1);
+    // Advance well past the poll interval: a failed web snapshot must not
+    // start a 2s HTTP poll.
+    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 10);
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
 
     unsubscribe();
   });

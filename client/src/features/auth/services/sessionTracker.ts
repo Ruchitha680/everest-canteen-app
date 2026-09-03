@@ -6,7 +6,11 @@ import { getSessionStatus, sendHeartbeat } from './sessionService';
 
 const STORAGE_KEY_PREFIX = 'everest.sessionInvalidated.';
 const OWN_SESSION_KEY_PREFIX = 'everest.ownSession.';
-const POLL_INTERVAL_MS = 5_000;
+// How often each tab re-checks its session status with the server. Raised from
+// 5s to 30s to cut web background HTTP traffic: replaced-session sign-out still
+// triggers instantly via the cross-tab `storage` listener, so the poll only
+// guards against same-browser cross-tab gaps and other-device logins.
+const POLL_INTERVAL_MS = 30_000;
 const HEARTBEAT_INTERVAL_MS = 60_000;
 // Browsers fire `visibilitychange` and `focus` together when a tab regains
 // the foreground, so an immediate check runs from both handlers. Skipping any

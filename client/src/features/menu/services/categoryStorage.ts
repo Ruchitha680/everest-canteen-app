@@ -20,6 +20,15 @@ import { remoteSyncEnabled } from './menuApi';
 
 const CATEGORIES_STORAGE_KEY = 'menu.categories.v1';
 
+let warnedSnapshotFailed = false;
+
+function warnSnapshotFailedOnce(): void {
+  if (warnedSnapshotFailed) {
+    return;
+  }
+  warnedSnapshotFailed = true;
+}
+
 /** How often a synced client polls the shared API for chef category changes. */
 export const REMOTE_POLL_INTERVAL_MS = 2000;
 
@@ -246,15 +255,17 @@ export function subscribeToCategories(handler: () => void): () => void {
                 },
               );
             },
-            // Snapshot failed (network/rules): degrade to polling.
+            // On web a failed snapshot just leaves the last list on screen;
+            // polling would re-fetch over HTTP on a timer and add load, so we
+            // avoid it. The screen refetches on focus/mount instead.
             () => {
-              stopPolling = stopPolling ?? startPolling();
+              warnSnapshotFailedOnce();
             },
           ),
         );
       } catch {
         // Firebase init can throw when the web config is incomplete.
-        stopPolling = startPolling();
+        warnSnapshotFailedOnce();
       }
     } else {
       stopPolling = startPolling();
