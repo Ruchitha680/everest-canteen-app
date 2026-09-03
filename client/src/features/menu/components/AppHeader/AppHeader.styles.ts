@@ -23,6 +23,7 @@ export const createStyles = (
     },
     greetingBlock: {
       flex: 1,
+      flexShrink: 1,
       gap: 2,
     },
     greeting: {
