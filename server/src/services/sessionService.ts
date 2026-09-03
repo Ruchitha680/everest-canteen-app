@@ -10,6 +10,7 @@ import {
   deleteSession,
   updateSessionFcmToken,
 } from '../models/sessionModel';
+import { removeToken } from './fcmTokenService';
 
 export class SessionNotFoundError extends Error {
   constructor(message: string) {
@@ -90,11 +91,13 @@ export async function checkSession(params: CheckSessionParams): Promise<{
     const ref = db.doc(`sessions/${uid}`);
     const now = new Date().toISOString();
 
-    await db.runTransaction(async (tx) => {
+    const priorFcmToken = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const data = snap.exists ? (snap.data() ?? {}) : {};
       const priorSessionId =
         typeof data.sessionId === 'string' ? data.sessionId : null;
+      const priorActiveFcmToken =
+        typeof data.activeFcmToken === 'string' ? data.activeFcmToken : null;
 
       tx.set(ref, {
         sessionId,
@@ -106,7 +109,16 @@ export async function checkSession(params: CheckSessionParams): Promise<{
         email,
         ...(fcmToken ? { activeFcmToken: fcmToken } : {}),
       });
+
+      return priorActiveFcmToken;
     });
+
+    // The previously-active device no longer owns this session. Drop its FCM
+    // token from the user's notification pool so it can never receive pushes
+    // again, even if it is never gracefully signed out.
+    if (priorFcmToken && priorFcmToken !== fcmToken) {
+      await removeToken(uid, priorFcmToken).catch(() => undefined);
+    }
 
     return { status: 'registered', sessionId, createdAt: now };
   }
@@ -138,6 +150,8 @@ export async function checkSession(params: CheckSessionParams): Promise<{
       !Number.isFinite(lastActiveMs) ||
       Date.now() - lastActiveMs >= SESSION_STALE_MS;
     const priorActive = snap.exists && !isInvalidated && !isStale;
+    const priorActiveFcmToken =
+      typeof data.activeFcmToken === 'string' ? data.activeFcmToken : null;
 
     if (priorActive) {
       return {
@@ -162,7 +176,7 @@ export async function checkSession(params: CheckSessionParams): Promise<{
       email,
       ...(fcmToken ? { activeFcmToken: fcmToken } : {}),
     });
-    return { conflict: false as const };
+    return { conflict: false as const, priorActiveFcmToken };
   });
 
   if (outcome.conflict) {
@@ -176,6 +190,12 @@ export async function checkSession(params: CheckSessionParams): Promise<{
         lastActiveAt: outcome.lastActiveAt,
       },
     };
+  }
+
+  // A new login has claimed the session: the superseded device's token must
+  // leave the notification pool so it can never receive pushes again.
+  if (outcome.priorActiveFcmToken && outcome.priorActiveFcmToken !== fcmToken) {
+    await removeToken(uid, outcome.priorActiveFcmToken).catch(() => undefined);
   }
 
   return { status: 'registered', sessionId, createdAt: now };
@@ -204,6 +224,12 @@ export async function invalidateExistingSession(
     throw new SessionNotFoundError('Session not found');
   }
 
+  // The invalidated device must stop receiving pushes: remove its active FCM
+  // token from the user's notification pool.
+  if (existing.activeFcmToken) {
+    await removeToken(uid, existing.activeFcmToken).catch(() => undefined);
+  }
+
   return { invalidatedAt: result.invalidatedAt };
 }
 
@@ -217,6 +243,13 @@ export async function logoutSession(
   }
 
   await deleteSession(uid);
+
+  // The logging-out device must stop receiving pushes. Even though the client
+  // also best-effort unregisters its token, doing this server-side guarantees
+  // the token leaves the notification pool regardless of client state.
+  if (existing.activeFcmToken) {
+    await removeToken(uid, existing.activeFcmToken).catch(() => undefined);
+  }
 
   return {
     sessionId: existing.sessionId,
@@ -259,6 +292,11 @@ export async function invalidateOnPasswordReset(
   const existing = await getSession(uid);
   if (existing && !existing.invalidatedAt) {
     await invalidateSession(uid);
+    // The invalidated device must stop receiving pushes after a password
+    // reset drops the account's existing session.
+    if (existing.activeFcmToken) {
+      await removeToken(uid, existing.activeFcmToken).catch(() => undefined);
+    }
   }
 
   return { invalidated: true };
