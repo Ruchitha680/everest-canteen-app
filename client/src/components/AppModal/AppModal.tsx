@@ -19,6 +19,8 @@ interface AppModalProps {
   children: React.ReactNode;
   /** Panel width cap; defaults to the app-wide sheet width. */
   maxWidth?: number;
+  /** Allow tapping the dimmed overlay to close. Defaults to true. */
+  closeOnOutsidePress?: boolean;
 }
 
 /**
@@ -32,6 +34,7 @@ export function AppModal({
   onClose,
   children,
   maxWidth,
+  closeOnOutsidePress = true,
 }: AppModalProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -76,7 +79,9 @@ export function AppModal({
             panelPressed.current = false;
             return;
           }
-          onClose();
+          if (closeOnOutsidePress) {
+            onClose();
+          }
         }}
         testID="bottom-sheet-overlay"
       >
