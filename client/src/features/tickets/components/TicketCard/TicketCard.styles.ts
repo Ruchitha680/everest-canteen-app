@@ -27,10 +27,10 @@ export const createStyles = (
       marginRight: spacing.md,
     },
     statusDot: {
-      width: 15,
-      height: 15,
-      borderRadius: 7.5,
-      marginTop: 7,
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      marginTop: 8,
     },
     dotOpen: {
       backgroundColor: colors.error,

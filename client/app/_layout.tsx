@@ -66,7 +66,11 @@ function RootLayoutInner(): React.ReactElement {
         if (!ticketId) {
           return;
         }
-        router.push({ pathname: '/tickets', params: { ticketId } });
+        const params: Record<string, string> = { ticketId };
+        if (data?.type === 'ticket-resolved') {
+          params.tab = 'resolved';
+        }
+        router.push({ pathname: '/tickets', params });
       },
     );
 

@@ -10,14 +10,22 @@ import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import {
   ALL_CATEGORY_ID,
+  OPEN_TAB_ID,
+  RESOLVED_TAB_ID,
+  STATUS_TABS,
   TICKET_CATEGORIES,
   type TicketCategoryId,
 } from '../../types';
 import { useTicketsData } from '../../context/TicketsDataContext';
-import { ticketsForCategory } from '../../services/ticketService';
+import {
+  ticketsForCategory,
+  ticketsForStatus,
+} from '../../services/ticketService';
 import { useTicketSearch } from '../../hooks/useTicketSearch';
 import { SearchInput } from '../../../menu/components/SearchInput/SearchInput';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
+import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
+import { createSegmentOverrides } from '../../../orders/components/OrdersScreen/OrdersScreen.styles';
 import { TicketCategoryTabs } from '../TicketCategoryTabs/TicketCategoryTabs';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
@@ -35,6 +43,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
   const bottomInset = useSafeAreaInsets().bottom;
   const styles = createStyles(theme, { compact: isCompact, bottomInset });
+  const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
 
   useAndroidBackToMenu(role);
 
@@ -50,7 +59,11 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     ticketId?: string;
   }>();
 
-  const [selectedCategoryId, setSelectedCategoryId] = useState(ALL_CATEGORY_ID);
+  const { tab: deepLinkTab } = useLocalSearchParams<{ tab?: string }>();
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState('electrician');
+
+  const [selectedStatusId, setSelectedStatusId] = useState(OPEN_TAB_ID);
 
   const [isFormModalVisible, setIsFormModalVisible] = useState(false);
 
@@ -111,9 +124,18 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     }, 3000);
   }
 
+  const statusTickets = useMemo(
+    () =>
+      ticketsForStatus(
+        tickets,
+        selectedStatusId === RESOLVED_TAB_ID ? 'Resolved' : 'Open',
+      ),
+    [tickets, selectedStatusId],
+  );
+
   const categoryTickets = useMemo(
-    () => ticketsForCategory(tickets, selectedCategoryId),
-    [tickets, selectedCategoryId],
+    () => ticketsForCategory(statusTickets, selectedCategoryId),
+    [statusTickets, selectedCategoryId],
   );
 
   const {
@@ -122,14 +144,10 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     results: visibleTickets,
   } = useTicketSearch(categoryTickets);
 
-  const selectedCategory = TICKET_CATEGORIES.find(
-    (category) => category.id === selectedCategoryId,
-  );
-
   // Reset search when switching category tabs.
   useEffect(() => {
     setQuery('');
-  }, [selectedCategoryId, setQuery]);
+  }, [selectedCategoryId, selectedStatusId, setQuery]);
 
   // A push notification may deep-link to a specific ticket: on Web the service
   // worker (notificationclick) either focuses an open tab and posts an
@@ -141,6 +159,12 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
       setDetailsTicketId(deepLinkTicketId);
     }
   }, [deepLinkTicketId]);
+
+  useEffect(() => {
+    if (deepLinkTab === RESOLVED_TAB_ID) {
+      setSelectedStatusId(RESOLVED_TAB_ID);
+    }
+  }, [deepLinkTab]);
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
@@ -258,17 +282,28 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
             placeholder={strings.tickets.searchPlaceholder}
           />
 
+          <SegmentedToggle
+            options={STATUS_TABS.map((tab) => ({
+              key: tab.id,
+              label:
+                tab.id === RESOLVED_TAB_ID
+                  ? strings.tickets.resolvedTabLabel
+                  : strings.tickets.openTabLabel,
+            }))}
+            activeKey={selectedStatusId}
+            onChange={setSelectedStatusId}
+            testIDPrefix="status-tab"
+            styleOverrides={segmentStyles}
+          />
+
           <TicketCategoryTabs
-            categories={TICKET_CATEGORIES}
+            categories={TICKET_CATEGORIES.filter(
+              (category) => category.id !== ALL_CATEGORY_ID,
+            )}
             selectedId={selectedCategoryId}
             onSelect={setSelectedCategoryId}
             isCompact={isCompact}
           />
-        </View>
-
-        <View style={styles.sectionHeading} testID="category-heading">
-          <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
-          <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
         </View>
 
         {actionError ? (
@@ -279,15 +314,13 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
         {visibleTickets.length === 0 ? (
           <CenteredState
-            emoji={
-              query.length > 0
-                ? '🔍'
-                : (selectedCategory?.emoji ?? strings.menu.emptyCategoryEmoji)
-            }
+            emoji={query.length > 0 ? '🔍' : strings.tickets.emptyEmoji}
             message={
               query.length > 0
                 ? strings.tickets.searchNoResults
-                : strings.tickets.emptyMessage
+                : selectedStatusId === RESOLVED_TAB_ID
+                  ? strings.tickets.emptyResolvedMessage
+                  : strings.tickets.emptyOpenMessage
             }
             testID={
               query.length > 0 ? 'search-empty-state' : 'empty-category-state'
