@@ -4,6 +4,7 @@ import {
   MenuStoreUnavailableError,
   ValidationError,
 } from '../services/menuService';
+import { CategoryNotEmptyError } from '../services/menuCategoryService';
 import { failure } from './responses';
 
 /**
@@ -36,6 +37,10 @@ export function handleDomainError(
   }
   if (error instanceof MenuItemNotFoundError) {
     failure(res, 404, 'NOT_FOUND', error.message);
+    return;
+  }
+  if (error instanceof CategoryNotEmptyError) {
+    failure(res, 400, 'VALIDATION', error.message);
     return;
   }
   if (error instanceof MenuStoreUnavailableError) {
