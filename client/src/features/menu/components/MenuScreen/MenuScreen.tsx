@@ -216,11 +216,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   const { query, setQuery, results } = useMenuSearch(visibleItems);
 
-  // Search applies within one category tab; switching tabs resets it.
-  useEffect(() => {
-    setQuery('');
-  }, [selectedCategoryId, setQuery]);
-
   const selectedCategory = categories.find(
     (category) => category.id === selectedCategoryId,
   );
