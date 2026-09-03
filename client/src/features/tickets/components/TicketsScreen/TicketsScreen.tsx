@@ -61,7 +61,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const { tab: deepLinkTab } = useLocalSearchParams<{ tab?: string }>();
 
-  const [selectedCategoryId, setSelectedCategoryId] = useState(ALL_CATEGORY_ID);
+  const [selectedCategoryId, setSelectedCategoryId] = useState('electrician');
 
   const [selectedStatusId, setSelectedStatusId] = useState(PENDING_TAB_ID);
 
