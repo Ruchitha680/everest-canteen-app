@@ -1,13 +1,7 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  fonts,
-}: Theme) =>
+export const createStyles = ({ colors, spacing, typography, fonts }: Theme) =>
   StyleSheet.create({
     row: {
       flexDirection: 'row',
@@ -15,29 +9,24 @@ export const createStyles = ({
       paddingVertical: spacing.xs,
     },
     addButton: {
-      flexDirection: 'row',
+      width: 40,
+      height: 40,
       alignItems: 'center',
-      gap: spacing.xs,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
+      justifyContent: 'center',
+      backgroundColor: colors.accentSoft,
+      borderWidth: 2,
       borderStyle: 'dashed',
       borderColor: colors.accent,
-      borderRadius: radius.category,
-      paddingVertical: spacing.sm + 2,
-      paddingHorizontal: spacing.lg,
+      borderRadius: 20,
     },
     addButtonPressed: {
-      opacity: 0.7,
+      opacity: 0.75,
     },
     addIcon: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.md,
+      fontFamily: fonts.medium,
+      fontSize: typography.size.md + 2,
       color: colors.accent,
-      lineHeight: typography.size.md,
-    },
-    addLabel: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.sm,
-      color: colors.accent,
+      lineHeight: typography.size.md + 2,
+      textAlign: 'center',
     },
   });
