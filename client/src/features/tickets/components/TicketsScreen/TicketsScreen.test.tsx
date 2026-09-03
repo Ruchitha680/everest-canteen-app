@@ -248,19 +248,12 @@ describe('TicketsScreen', () => {
     expect(pending.props.accessibilityState.selected).toBe(true);
   });
 
-  it('lists only open tickets on the Pending tab (default), then filters per category', async () => {
+  it('lists only electrician open tickets on the Pending tab (default), then filters per category', async () => {
     const tree = await renderScreen('user');
 
     expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
-    expect(exists(tree, 'ticket-card-TKT-100002')).toBe(true);
-    expect(exists(tree, 'ticket-card-TKT-100005')).toBe(false);
-
-    await act(async () => {
-      findOne(tree, 'category-pill-electrician').props.onPress();
-    });
-
-    expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
     expect(exists(tree, 'ticket-card-TKT-100002')).toBe(false);
+    expect(exists(tree, 'ticket-card-TKT-100005')).toBe(false);
 
     await act(async () => {
       findOne(tree, 'category-pill-plumber').props.onPress();
@@ -768,12 +761,12 @@ describe('TicketsScreen', () => {
       expect(exists(tree, 'menu-search')).toBe(true);
     });
 
-    it('filters tickets by title across all categories', async () => {
+    it('filters electrician tickets by title (default category)', async () => {
       const tree = await renderScreen('user');
 
       expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
 
-      expect(exists(tree, 'ticket-card-TKT-100002')).toBe(true);
+      expect(exists(tree, 'ticket-card-TKT-100002')).toBe(false);
 
       await act(async () => {
         findOne(tree, 'menu-search-input').props.onChangeText('Fan');
@@ -786,6 +779,10 @@ describe('TicketsScreen', () => {
 
     it('filters by location', async () => {
       const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'category-pill-plumber').props.onPress();
+      });
 
       await act(async () => {
         findOne(tree, 'menu-search-input').props.onChangeText('Pantry');
