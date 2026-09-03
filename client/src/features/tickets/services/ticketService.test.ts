@@ -3,6 +3,7 @@ import {
   createTicket,
   resolveTicket,
   ticketsForCategory,
+  ticketsForStatus,
 } from './ticketService';
 import { ALL_CATEGORY_ID, type Ticket } from '../types';
 
@@ -47,6 +48,27 @@ describe('ticketService', () => {
         ticket({ id: 'c', category: 'cleaner' }),
       ];
       expect(ticketsForCategory(tickets, ALL_CATEGORY_ID)).toEqual(tickets);
+    });
+  });
+
+  describe('ticketsForStatus', () => {
+    it('returns only tickets with the requested status', () => {
+      const tickets = [
+        ticket({ id: 'a', status: 'Open' }),
+        ticket({ id: 'b', status: 'Resolved' }),
+        ticket({ id: 'c', status: 'Resolved' }),
+      ];
+      expect(ticketsForStatus(tickets, 'Resolved').map((t) => t.id)).toEqual([
+        'b',
+        'c',
+      ]);
+      expect(ticketsForStatus(tickets, 'Open').map((t) => t.id)).toEqual(['a']);
+    });
+
+    it('returns an empty array when no tickets match', () => {
+      expect(
+        ticketsForStatus([ticket({ status: 'Open' })], 'Resolved'),
+      ).toEqual([]);
     });
   });
 
