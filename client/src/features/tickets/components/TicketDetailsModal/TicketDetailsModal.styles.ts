@@ -85,4 +85,22 @@ export const createStyles = ({
     statusResolvedText: {
       color: colors.green,
     },
+    loadingOverlay: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.md,
+      backgroundColor: colors.overlay,
+      elevation: 40,
+      zIndex: 40,
+    },
+    loadingLabel: {
+      fontFamily: fonts.medium,
+      fontSize: typography.size.sm,
+      color: colors.muted,
+    },
   });
