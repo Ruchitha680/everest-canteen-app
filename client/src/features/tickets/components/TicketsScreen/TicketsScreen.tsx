@@ -420,6 +420,10 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         ticketId={detailsTicketId}
         isChef={isChef}
         sessionUid={sessionUidOpt}
+        onDelete={(ticketId) => {
+          setDetailsTicketId(null);
+          openDeleteForm(ticketId);
+        }}
         onClose={() => {
           setDetailsTicketId(null);
         }}

@@ -103,4 +103,13 @@ export const createStyles = ({
       fontSize: typography.size.sm,
       color: colors.muted,
     },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    iconButton: {
+      padding: spacing.xs + 2,
+      borderRadius: radius.button,
+    },
   });

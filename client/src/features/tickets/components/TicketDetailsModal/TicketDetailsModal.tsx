@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Trash2 } from 'lucide-react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppButton } from '../../../../components/AppButton/AppButton';
@@ -20,6 +21,7 @@ interface TicketDetailsModalProps {
   /** Viewer's uid for "Raised by you" distinction. */
   sessionUid?: string;
   onClose: () => void;
+  onDelete?: (ticketId: string) => void;
 }
 
 type DetailsState =
@@ -48,6 +50,7 @@ export function TicketDetailsModal({
   isChef,
   sessionUid,
   onClose,
+  onDelete,
 }: TicketDetailsModalProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -117,27 +120,44 @@ export function TicketDetailsModal({
                 <Text style={styles.heading}>
                   {strings.tickets.detailsTitle}
                 </Text>
-                <View
-                  style={[
-                    styles.statusBadge,
-                    state.ticket.status === 'Open'
-                      ? styles.statusOpen
-                      : styles.statusResolved,
-                  ]}
-                  testID={`ticket-details-status-${state.ticket.id}`}
-                >
-                  <Text
+                <View style={styles.headerActions}>
+                  <View
                     style={[
-                      styles.statusBadgeText,
+                      styles.statusBadge,
                       state.ticket.status === 'Open'
-                        ? styles.statusOpenText
-                        : styles.statusResolvedText,
+                        ? styles.statusOpen
+                        : styles.statusResolved,
                     ]}
+                    testID={`ticket-details-status-${state.ticket.id}`}
                   >
-                    {state.ticket.status === 'Open'
-                      ? strings.tickets.statusOpen
-                      : strings.tickets.statusResolved}
-                  </Text>
+                    <Text
+                      style={[
+                        styles.statusBadgeText,
+                        state.ticket.status === 'Open'
+                          ? styles.statusOpenText
+                          : styles.statusResolvedText,
+                      ]}
+                    >
+                      {state.ticket.status === 'Open'
+                        ? strings.tickets.statusOpen
+                        : strings.tickets.statusResolved}
+                    </Text>
+                  </View>
+                  {onDelete &&
+                  sessionUid &&
+                  sessionUid.length > 0 &&
+                  state.ticket.raisedByUid === sessionUid &&
+                  state.ticket.status === 'Open' ? (
+                    <Pressable
+                      testID={`ticket-details-delete-${state.ticket.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={strings.tickets.deleteAction}
+                      style={styles.iconButton}
+                      onPress={() => onDelete(state.ticket.id)}
+                    >
+                      <Trash2 size={18} color={theme.colors.error} />
+                    </Pressable>
+                  ) : null}
                 </View>
               </View>
               <Text style={styles.title}>{state.ticket.title}</Text>
