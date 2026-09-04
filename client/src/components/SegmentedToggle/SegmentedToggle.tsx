@@ -70,19 +70,16 @@ export function SegmentedToggle({
                 style={[
                   styles.label,
                   isActive && styles.labelActive,
-                  isActive ? styleOverrides?.labelActive : styleOverrides?.label,
+                  isActive
+                    ? styleOverrides?.labelActive
+                    : styleOverrides?.label,
                 ]}
               >
                 {option.label}
               </Text>
 
               {option.badge != null && option.badge >= 1 ? (
-                <View
-                  style={[
-                    styles.badge,
-                    isActive && styles.badgeActive,
-                  ]}
-                >
+                <View style={[styles.badge, isActive && styles.badgeActive]}>
                   <Text
                     style={[
                       styles.badgeText,
