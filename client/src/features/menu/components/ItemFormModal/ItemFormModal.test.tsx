@@ -468,4 +468,48 @@ describe('ItemFormModal', () => {
     );
     expect(findOne(session.tree, 'form-item-price').props.value).toBe('45');
   });
+
+  describe('keyboard navigation', () => {
+    it('uses "next" on the name and description fields and "done" on price', async () => {
+      const { tree } = await renderModal();
+
+      expect(findOne(tree, 'form-item-name').props.returnKeyType).toBe('next');
+      expect(findOne(tree, 'form-item-description').props.returnKeyType).toBe(
+        'next',
+      );
+      expect(findOne(tree, 'form-item-price').props.returnKeyType).toBe('done');
+    });
+
+    it('submits the form when Enter is pressed on the price field', async () => {
+      const drafts: ItemDraft[] = [];
+      const { tree } = await renderModal({
+        onSave: (draft) => {
+          drafts.push(draft);
+        },
+      });
+
+      await act(async () => {
+        findOne(tree, 'form-item-name').props.onChangeText('Honey Tea');
+        findOne(tree, 'form-item-description').props.onChangeText(
+          'Warm honey tea',
+        );
+        findOne(tree, 'form-item-price').props.onChangeText('45');
+      });
+
+      await act(async () => {
+        findOne(tree, 'form-item-price').props.onSubmitEditing();
+      });
+
+      expect(drafts).toHaveLength(1);
+      expect(drafts[0]?.name).toBe('Honey Tea');
+    });
+
+    it('selects price text on focus for quick replacement', async () => {
+      const { tree } = await renderModal();
+
+      expect(findOne(tree, 'form-item-price').props.selectTextOnFocus).toBe(
+        true,
+      );
+    });
+  });
 });

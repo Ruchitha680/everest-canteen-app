@@ -189,4 +189,11 @@ describe('AuthField', () => {
     const input = tree.root.findByType(TextInput);
     expect(input.props.onSubmitEditing).toBe(onSubmitEditing);
   });
+
+  it('passes selectTextOnFocus to the TextInput for quick replacement', async () => {
+    const tree = await renderAuthField({ selectTextOnFocus: true });
+
+    const input = tree.root.findByType(TextInput);
+    expect(input.props.selectTextOnFocus).toBe(true);
+  });
 });

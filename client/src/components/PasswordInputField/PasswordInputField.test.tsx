@@ -165,4 +165,11 @@ describe('PasswordInputField', () => {
     const input = root.findByType(TextInput);
     expect(input.props.onSubmitEditing).toBe(onSubmitEditing);
   });
+
+  it('passes selectTextOnFocus through to the inner TextInput', async () => {
+    const root = await renderPassword({ selectTextOnFocus: true });
+
+    const input = root.findByType(TextInput);
+    expect(input.props.selectTextOnFocus).toBe(true);
+  });
 });

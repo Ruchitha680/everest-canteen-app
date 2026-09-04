@@ -118,4 +118,23 @@ describe('AddCategoryModal', () => {
     });
     expect(closed).toBe(true);
   });
+
+  it('uses a "done" return key and submits on Enter in the name field', async () => {
+    let saved: { label: string; emoji?: string } | null = null;
+    const tree = await renderModal((label, emoji) => {
+      saved = { label, emoji };
+    });
+
+    const nameInput = tree.root.findByProps({ testID: 'add-category-name' });
+    expect(nameInput.props.returnKeyType).toBe('done');
+    expect(nameInput.props.selectTextOnFocus).toBe(true);
+
+    await act(async () => {
+      nameInput.props.onChangeText('Desserts');
+    });
+    await act(async () => {
+      nameInput.props.onSubmitEditing();
+    });
+    expect(saved).toEqual({ label: 'Desserts', emoji: CATEGORY_ICONS[0] });
+  });
 });

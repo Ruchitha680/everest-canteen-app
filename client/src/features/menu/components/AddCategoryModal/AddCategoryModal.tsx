@@ -79,6 +79,9 @@ export function AddCategoryModal({
             autoCapitalize="words"
             maxLength={MAX_LABEL_LENGTH}
             onChangeText={setLabel}
+            returnKeyType="done"
+            onSubmitEditing={submit}
+            selectTextOnFocus
           />
           {labelIsDuplicate ? (
             <Text style={styles.errorText} testID="add-category-error">
