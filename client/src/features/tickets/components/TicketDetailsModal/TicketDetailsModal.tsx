@@ -98,7 +98,7 @@ export function TicketDetailsModal({
         ) : null}
         {state.kind === 'ready' ? (
           <View style={styles.content} testID="ticket-details-content">
-            <Text style={styles.title}>{state.ticket.title}</Text>{' '}
+            <Text style={styles.title}>{state.ticket.title}</Text>
             <View style={styles.rows}>
               <DetailRow
                 label={strings.tickets.locationLabel}
