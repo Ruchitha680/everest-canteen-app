@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppButton } from '../../../../components/AppButton/AppButton';
@@ -20,7 +19,6 @@ interface TicketDetailsModalProps {
   /** Viewer's uid for "Raised by you" distinction. */
   sessionUid?: string;
   onClose: () => void;
-  onDelete?: (ticketId: string) => void;
 }
 
 type DetailsState =
@@ -49,7 +47,6 @@ export function TicketDetailsModal({
   isChef,
   sessionUid,
   onClose,
-  onDelete,
 }: TicketDetailsModalProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -163,24 +160,6 @@ export function TicketDetailsModal({
                   : strings.tickets.statusResolved}
               </Text>
             </View>
-            {sessionUid &&
-            onDelete &&
-            state.ticket.status === 'Open' &&
-            state.ticket.raisedByUid === sessionUid &&
-            state.ticket.raisedByUid.length > 0 ? (
-              <Pressable
-                testID={`delete-${state.ticket.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={strings.tickets.deleteAction}
-                style={styles.deleteButton}
-                onPress={() => onDelete(state.ticket.id)}
-              >
-                <Feather name="trash-2" size={16} color={theme.colors.delete} />
-                <Text style={styles.deleteLabel}>
-                  {strings.tickets.deleteAction}
-                </Text>
-              </Pressable>
-            ) : null}
           </View>
         ) : null}
         <AppButton

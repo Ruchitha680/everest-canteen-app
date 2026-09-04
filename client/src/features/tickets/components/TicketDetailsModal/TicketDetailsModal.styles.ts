@@ -80,21 +80,4 @@ export const createStyles = ({
     statusResolvedText: {
       color: colors.green,
     },
-    deleteButton: {
-      alignSelf: 'flex-start',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      borderWidth: 1,
-      borderColor: colors.deleteBorder,
-      backgroundColor: colors.lightDelete,
-      borderRadius: radius.button,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-    },
-    deleteLabel: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.sm,
-      color: colors.delete,
-    },
   });
