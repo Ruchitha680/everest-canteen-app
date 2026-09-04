@@ -22,6 +22,7 @@ export const createStyles = (
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
       alignSelf: 'center',
+      overflow: 'hidden',
     },
     dotGutter: {
       marginRight: spacing.md,
@@ -60,6 +61,7 @@ export const createStyles = (
       fontSize: s(typography.size.md),
       lineHeight: s(typography.size.md + 6),
       color: colors.heading,
+      paddingRight: s(60),
     },
     metaStack: {
       alignItems: 'flex-start',
