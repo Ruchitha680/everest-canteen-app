@@ -92,6 +92,7 @@ export function TicketDetailsModal({
         visible={visible && state.kind !== 'loading'}
         onClose={onClose}
         maxWidth={520}
+        closeOnOutsidePress={false}
       >
         <View style={styles.sheet} testID="ticket-details-modal">
           {state.kind === 'error' ? (
