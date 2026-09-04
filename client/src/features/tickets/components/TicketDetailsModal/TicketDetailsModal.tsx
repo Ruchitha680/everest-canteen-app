@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -52,6 +52,17 @@ export function TicketDetailsModal({
   const theme = useTheme();
   const styles = createStyles(theme);
   const [state, setState] = useState<DetailsState>({ kind: 'loading' });
+  const prevVisibleRef = useRef(false);
+
+  // Reset to loading synchronously the moment the modal becomes visible so a
+  // stale ready/error card can't flash on reopen before the full-screen loader
+  // renders.
+  if (visible && !prevVisibleRef.current) {
+    prevVisibleRef.current = true;
+    setState({ kind: 'loading' });
+  } else if (!visible) {
+    prevVisibleRef.current = false;
+  }
 
   useEffect(() => {
     if (!visible || !ticketId) {
