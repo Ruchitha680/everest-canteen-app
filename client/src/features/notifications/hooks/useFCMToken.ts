@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
 
 import { useSession } from '../../auth/context/SessionContext';
+import { updateSessionFcmToken } from '../../auth/services/sessionService';
 import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
 import {
   registerFCMToken,
@@ -159,6 +160,31 @@ export async function getWebFCMToken(): Promise<string | null> {
     // Fall back to the last known-good token so this session can still
     // be registered and continue receiving notifications.
     return readCachedWebToken();
+  }
+}
+
+/**
+ * Returns this platform's current FCM token without installing the long-lived
+ * registration listeners. Bridges web and Android:
+ * - web: browser FCM token (see getWebFCMToken).
+ * - android: native Firebase Cloud Messaging token via @react-native-firebase.
+ * Used so a login/order request can carry the device token the server needs to
+ * store as the active session token and target notifications only at this
+ * device. Returns null when FCM is unavailable or the read fails.
+ */
+export async function getDeviceFCMToken(): Promise<string | null> {
+  if (Platform.OS === 'web') {
+    return getWebFCMToken();
+  }
+  if (Platform.OS !== 'android' || !hasNativeFirebaseMessaging()) {
+    return null;
+  }
+  try {
+    const { getMessaging } = await import('@react-native-firebase/messaging');
+    const token = await getMessaging().getToken();
+    return token || null;
+  } catch {
+    return null;
   }
 }
 
@@ -347,6 +373,9 @@ export function useFCMToken(): void {
       await registerFCMToken(token, kind, idToken);
       tokenRef.current = token;
       rememberPushToken(token, kind);
+      // Link the FCM token to the active session so the server can filter
+      // notifications to only this device. Best-effort: failure is non-fatal.
+      await updateSessionFcmToken(token).catch(() => undefined);
     }
 
     let cleanup: (() => void) | null = null;

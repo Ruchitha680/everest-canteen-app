@@ -7,6 +7,7 @@ import {
   getWebTokensByUid,
   removeTokenFromAllUsers,
 } from './fcmTokenService';
+import { getActiveSessionFcmToken } from './sessionService';
 import {
   sendOrderCompletedNotification,
   sendOrderPlacedNotification,
@@ -33,6 +34,9 @@ jest.mock('./fcmTokenService', () => ({
       record.kind === 'web' || record.kind === 'fcm',
   ),
 }));
+jest.mock('./sessionService', () => ({
+  getActiveSessionFcmToken: jest.fn(),
+}));
 
 const mockGetMessaging = jest.mocked(getMessaging);
 const mockGetChefTokens = jest.mocked(getChefNotificationTokens);
@@ -41,6 +45,7 @@ const mockGetTokensByUid = jest.mocked(getTokensByUid);
 const mockGetWebTokensByUid = jest.mocked(getWebTokensByUid);
 const mockEnsureFirebaseAdminApp = jest.mocked(ensureFirebaseAdminApp);
 const mockRemoveToken = jest.mocked(removeTokenFromAllUsers);
+const mockGetActiveSessionFcmToken = jest.mocked(getActiveSessionFcmToken);
 
 function makeOrder(overrides: Record<string, unknown> = {}) {
   return {
@@ -76,9 +81,10 @@ describe('notificationService.sendOrderCompletedNotification', () => {
     } as never);
   });
 
-  it('sends a completion notification to the owning user tokens only', async () => {
+  it('sends a completion notification to the active session token only', async () => {
     const order = makeOrder();
     mockGetTokensByUid.mockResolvedValue(['token-a', 'token-b']);
+    mockGetActiveSessionFcmToken.mockResolvedValue('token-a');
 
     await sendOrderCompletedNotification(order);
 
@@ -91,7 +97,7 @@ describe('notificationService.sendOrderCompletedNotification', () => {
       notification: { title: string; body: string };
       data: Record<string, string>;
     }>;
-    expect(messages).toHaveLength(2);
+    expect(messages).toHaveLength(1);
 
     for (const message of messages) {
       expect(message.token).toMatch(/^token-/);
@@ -123,6 +129,45 @@ describe('notificationService.sendOrderCompletedNotification', () => {
     await expect(
       sendOrderCompletedNotification(order),
     ).resolves.toBeUndefined();
+  });
+
+  it('filters to the active session token when available', async () => {
+    const order = makeOrder();
+    mockGetTokensByUid.mockResolvedValue(['token-a', 'token-b', 'token-c']);
+    mockGetActiveSessionFcmToken.mockResolvedValue('token-b');
+
+    await sendOrderCompletedNotification(order);
+
+    expect(mockGetActiveSessionFcmToken).toHaveBeenCalledWith('user-1');
+    const messages = mockSendEach.mock.calls[0]![0] as Array<{
+      token: string;
+    }>;
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.token).toBe('token-b');
+  });
+
+  it('sends nothing when no active session token is set (fail-closed)', async () => {
+    const order = makeOrder();
+    mockGetTokensByUid.mockResolvedValue(['token-a', 'token-b']);
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
+
+    await sendOrderCompletedNotification(order);
+
+    const messages = mockSendEach.mock.calls[0]?.[0] as
+      Array<{ token: string }> | undefined;
+    expect(messages ?? []).toHaveLength(0);
+  });
+
+  it('sends only the active token even if it rotated out of the pool', async () => {
+    const order = makeOrder();
+    mockGetTokensByUid.mockResolvedValue(['token-a', 'token-b']);
+    mockGetActiveSessionFcmToken.mockResolvedValue('rotated-token-c');
+
+    await sendOrderCompletedNotification(order);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<{ token: string }>;
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.token).toBe('rotated-token-c');
   });
 });
 
@@ -159,6 +204,10 @@ describe('notificationService.sendOrderPlacedNotification', () => {
         registeredAt: '2026-08-28T03:00:00.000Z',
       },
     ]);
+    // By default the active session token is one of the user's registered
+    // tokens, so order-confirmation without a deviceToken still reaches the
+    // latest device via the fail-closed filter.
+    mockGetActiveSessionFcmToken.mockResolvedValue('user-token-a');
   });
 
   it('notifies the user with "Your order is confirmed." wording over FCM', async () => {
@@ -208,6 +257,35 @@ describe('notificationService.sendOrderPlacedNotification', () => {
     );
     expect(messages.map((m) => m.token)).not.toContain('user-token-a');
     expect(messages.map((m) => m.token)).not.toContain('user-token-b');
+  });
+
+  it('notifies only the active session token when no device token is present', async () => {
+    const order = makeOrder();
+    const user = makeUser();
+
+    await sendOrderPlacedNotification(order, user);
+
+    const userMessages = mockSendEach.mock.calls[0]![0] as Array<{
+      token: string;
+    }>;
+    const deliveredWebTokens = userMessages
+      .filter((m) => m.token.startsWith('user-token'))
+      .map((m) => m.token);
+    expect(deliveredWebTokens).toEqual(['user-token-a']);
+  });
+
+  it('sends no user notification when no active session token is set (fail-closed)', async () => {
+    const order = makeOrder();
+    const user = makeUser();
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
+
+    await sendOrderPlacedNotification(order, user);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<{ token: string }>;
+    const userTokens = messages
+      .filter((m) => m.token.startsWith('user-token'))
+      .map((m) => m.token);
+    expect(userTokens).toHaveLength(0);
   });
 
   it('never throws to the caller on delivery failure', async () => {
@@ -395,16 +473,14 @@ describe('sendTicketResolvedNotification', () => {
     global.fetch = originalFetch;
   });
 
-  it('sends the ticket-resolved payload to the reporter web tokens via FCM', async () => {
+  it('sends the ticket-resolved payload to the active session token via FCM', async () => {
     mockGetTokenRecordsByUid.mockResolvedValue([
       webToken('user-token-1'),
       webToken('user-token-2'),
     ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('user-token-2');
     const sendEach = jest.fn().mockResolvedValue({
-      responses: [
-        { success: true, error: undefined },
-        { success: true, error: undefined },
-      ],
+      responses: [{ success: true, error: undefined }],
     });
     mockGetMessaging.mockReturnValue({ sendEach } as never);
 
@@ -419,7 +495,6 @@ describe('sendTicketResolvedNotification', () => {
       data: Record<string, string>;
     }>;
     expect(messages.map((message) => message.token)).toStrictEqual([
-      'user-token-1',
       'user-token-2',
     ]);
     for (const message of messages) {
@@ -437,6 +512,7 @@ describe('sendTicketResolvedNotification', () => {
 
   it('delivers Android (fcm) reporter tokens via Firebase Cloud Messaging', async () => {
     mockGetTokenRecordsByUid.mockResolvedValue([fcmToken('android-fcm-token')]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('android-fcm-token');
     const sendEach = jest.fn().mockResolvedValue({
       responses: [{ success: true, error: undefined }],
     });
@@ -493,16 +569,14 @@ describe('sendTicketResolvedNotification', () => {
     ]);
   });
 
-  it('fans out to the specific reporter on web and Android (fcm) via FCM', async () => {
+  it('delivers only the active session token to the reporter via FCM', async () => {
     mockGetTokenRecordsByUid.mockResolvedValue([
       webToken('user-web-token'),
       fcmToken('user-android-fcm-token'),
     ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('user-android-fcm-token');
     const sendEach = jest.fn().mockResolvedValue({
-      responses: [
-        { success: true, error: undefined },
-        { success: true, error: undefined },
-      ],
+      responses: [{ success: true, error: undefined }],
     });
     mockGetMessaging.mockReturnValue({ sendEach } as never);
     const fetchMock = jest.fn();
@@ -517,7 +591,7 @@ describe('sendTicketResolvedNotification', () => {
       sendEach.mock.calls[0][0].map(
         (message: { token: string }) => message.token,
       ),
-    ).toStrictEqual(['user-web-token', 'user-android-fcm-token']);
+    ).toStrictEqual(['user-android-fcm-token']);
   });
 
   it('is a no-op when the reporter has no registered tokens', async () => {
@@ -549,5 +623,41 @@ describe('sendTicketResolvedNotification', () => {
     await expect(
       sendTicketResolvedNotification(TICKET),
     ).resolves.toBeUndefined();
+  });
+
+  it('filters FCM tokens to the active session when available', async () => {
+    mockGetTokenRecordsByUid.mockResolvedValue([
+      webToken('user-web-1'),
+      webToken('user-web-2'),
+      fcmToken('user-android'),
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('user-web-2');
+    const sendEach = jest.fn().mockResolvedValue({
+      responses: [{ success: true, error: undefined }],
+    });
+    mockGetMessaging.mockReturnValue({ sendEach } as never);
+    global.fetch = jest.fn() as unknown as typeof fetch;
+
+    await sendTicketResolvedNotification(TICKET);
+
+    expect(mockGetActiveSessionFcmToken).toHaveBeenCalledWith('user-1');
+    const messages = sendEach.mock.calls[0]![0] as Array<{ token: string }>;
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.token).toBe('user-web-2');
+  });
+
+  it('sends nothing when no active session token is set (fail-closed)', async () => {
+    mockGetTokenRecordsByUid.mockResolvedValue([
+      webToken('user-web-1'),
+      fcmToken('user-android'),
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
+    const sendEach = jest.fn();
+    mockGetMessaging.mockReturnValue({ sendEach } as never);
+    global.fetch = jest.fn() as unknown as typeof fetch;
+
+    await sendTicketResolvedNotification(TICKET);
+
+    expect(sendEach).not.toHaveBeenCalled();
   });
 });

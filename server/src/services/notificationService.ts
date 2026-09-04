@@ -9,6 +9,7 @@ import {
   isFcmDeliverable,
   removeTokenFromAllUsers,
 } from './fcmTokenService';
+import { getActiveSessionFcmToken } from './sessionService';
 import type { OrderDocument } from '../types/order';
 import type { TicketDocument } from '../types/ticket';
 import type { UserDocument } from '../types/user';
@@ -42,6 +43,33 @@ function getTotalRupees(order: OrderDocument): string {
 
 function uniqueTokens(tokens: string[]): string[] {
   return Array.from(new Set(tokens));
+}
+
+/**
+ * Filters FCM/Expo token records to only the active session's token.
+ *
+ * This is intentionally FAIL-CLOSED: notifications must reach only the single
+ * latest logged-in device. The active token is authoritatively stored on the
+ * session at login/takeover, so when it is set we target exactly that one
+ * token — even if it has rotated out of the accumulated pool. When no active
+ * session token exists we notify nothing rather than broadcasting to every
+ * device that ever registered (which is what caused duplicate notifications
+ * across sessions).
+ */
+async function filterToActiveSessionToken(
+  uid: string,
+  tokens: string[],
+): Promise<string[]> {
+  let activeToken: string | null;
+  try {
+    activeToken = await getActiveSessionFcmToken(uid);
+  } catch {
+    activeToken = null;
+  }
+  if (!activeToken || tokens.length === 0) {
+    return [];
+  }
+  return [activeToken];
 }
 
 /**
@@ -318,10 +346,13 @@ export async function sendOrderPlacedNotification(
     const userTokens = uniqueTokens(rawUserTokens);
     // Prefer the exact device token that placed the order: the ordering
     // customer must be notified only on the device they are actively using,
-    // never broadcast to every device/session that ever registered. Fall back
-    // to all the ordering user's distinct tokens when no device token was
-    // captured (e.g. the request predates this field).
-    const userTarget = deviceToken ? uniqueTokens([deviceToken]) : userTokens;
+    // never broadcast to every device/session that ever registered. When no
+    // device token was captured, fall back to the fail-closed active-session
+    // filter so only the latest logged-in device is notified (never the full
+    // accumulation of all registered tokens).
+    const userTarget = deviceToken
+      ? uniqueTokens([deviceToken])
+      : await filterToActiveSessionToken(order.uid, userTokens);
 
     const chefRecords = await getChefNotificationTokens();
     const chefTokens = chefRecords
@@ -356,7 +387,8 @@ export async function sendOrderCompletedNotification(
   order: OrderDocument,
 ): Promise<void> {
   try {
-    const userTokens = await getTokensByUid(order.uid);
+    const rawTokens = await getTokensByUid(order.uid);
+    const userTokens = await filterToActiveSessionToken(order.uid, rawTokens);
 
     const messages: Array<{ token: string; payload: NotificationPayload }> = [];
 
@@ -422,9 +454,14 @@ export async function sendTicketResolvedNotification(
     const reporterTokens = await getTokenRecordsByUid(ticket.uid);
     const payload = buildTicketResolvedPayload(ticket);
 
-    const fcmMessages = reporterTokens
+    const rawFcmTokens = reporterTokens
       .filter(isFcmDeliverable)
-      .map((entry) => ({ token: entry.token, payload }));
+      .map((entry) => entry.token);
+    const fcmTokens = await filterToActiveSessionToken(
+      ticket.uid,
+      rawFcmTokens,
+    );
+    const fcmMessages = fcmTokens.map((token) => ({ token, payload }));
     const expoMessages: ExpoPushMessage[] = reporterTokens
       .filter((entry) => entry.kind === 'expo')
       .map((entry) => ({

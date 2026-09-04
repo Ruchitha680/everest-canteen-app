@@ -26,6 +26,8 @@ export async function getSession(uid: string): Promise<SessionDocument | null> {
     invalidatedAt: (data.invalidatedAt as string | null) ?? null,
     deviceInfo: (data.deviceInfo as SessionDocument['deviceInfo']) ?? null,
     email: data.email as string,
+    activeFcmToken:
+      typeof data.activeFcmToken === 'string' ? data.activeFcmToken : undefined,
   };
 }
 
@@ -81,4 +83,18 @@ export async function updateHeartbeat(
   await docRef(uid).update({ lastActiveAt });
 
   return { lastActiveAt };
+}
+
+export async function updateSessionFcmToken(
+  uid: string,
+  fcmToken: string,
+): Promise<boolean> {
+  const snapshot = await docRef(uid).get();
+
+  if (!snapshot.exists) {
+    return false;
+  }
+
+  await docRef(uid).update({ activeFcmToken: fcmToken });
+  return true;
 }

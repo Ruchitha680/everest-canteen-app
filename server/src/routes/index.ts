@@ -63,6 +63,7 @@ import {
   logoutSessionHandler,
   sessionStatusHandler,
   heartbeatHandler,
+  updateSessionFcmTokenHandler,
 } from '../controllers/sessionController';
 
 export function createRouter(): Router {
@@ -178,6 +179,11 @@ export function createRouter(): Router {
   router.post('/api/v1/sessions/logout', requireAuth, logoutSessionHandler);
   router.get('/api/v1/sessions/status', requireAuth, sessionStatusHandler);
   router.post('/api/v1/sessions/heartbeat', requireAuth, heartbeatHandler);
+  router.post(
+    '/api/v1/sessions/fcm-token',
+    requireAuth,
+    updateSessionFcmTokenHandler,
+  );
 
   return router;
 }

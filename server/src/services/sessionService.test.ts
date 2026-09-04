@@ -4,6 +4,7 @@ import {
   invalidateOnPasswordReset,
   logoutSession,
   getSessionStatus,
+  getActiveSessionFcmToken,
   SessionNotFoundError,
 } from './sessionService';
 
@@ -11,6 +12,7 @@ jest.mock('../models/sessionModel', () => ({
   getSession: jest.fn(),
   invalidateSession: jest.fn(),
   deleteSession: jest.fn(),
+  updateSessionFcmToken: jest.fn(),
 }));
 
 jest.mock('../config/firebase', () => {
@@ -57,6 +59,7 @@ function createSessionDoc(
     lastActiveAt: string;
     invalidatedAt: string | null;
     email: string;
+    activeFcmToken: string;
   }> = {},
 ) {
   return {
@@ -133,6 +136,23 @@ describe('sessionService', () => {
           sessionId: 'new-session',
           replacedSessionId: null,
         }),
+      );
+    });
+
+    it('stores activeFcmToken during takeover when fcmToken is provided', async () => {
+      const { set } = setupTx({ exists: false });
+
+      await checkSession({
+        uid: 'user-uid-1',
+        email: 'user@everest.engineering',
+        sessionId: 'new-session',
+        takeover: true,
+        fcmToken: 'fcm-token-xyz',
+      });
+
+      expect(set).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ activeFcmToken: 'fcm-token-xyz' }),
       );
     });
   });
@@ -227,6 +247,37 @@ describe('sessionService', () => {
       expect(set).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ sessionId: 'new-session' }),
+      );
+    });
+
+    it('stores activeFcmToken when fcmToken is provided', async () => {
+      const { set } = setupTx({ exists: false });
+
+      await checkSession({
+        uid: 'user-uid-1',
+        email: 'user@everest.engineering',
+        sessionId: 'new-session',
+        fcmToken: 'fcm-token-abc',
+      });
+
+      expect(set).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ activeFcmToken: 'fcm-token-abc' }),
+      );
+    });
+
+    it('omits activeFcmToken when fcmToken is not provided', async () => {
+      const { set } = setupTx({ exists: false });
+
+      await checkSession({
+        uid: 'user-uid-1',
+        email: 'user@everest.engineering',
+        sessionId: 'new-session',
+      });
+
+      expect(set).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.not.objectContaining({ activeFcmToken: expect.anything() }),
       );
     });
 
@@ -417,6 +468,47 @@ describe('sessionService', () => {
 
       expect(result.status).toBe('invalidated');
       expect(result.invalidatedAt).toBe('2026-08-26T09:00:00.000Z');
+    });
+  });
+
+  describe('getActiveSessionFcmToken', () => {
+    it('returns the active session FCM token when session is active', async () => {
+      mockGetSession.mockResolvedValue(
+        createSessionDoc({ activeFcmToken: 'fcm-token-123' }),
+      );
+
+      const result = await getActiveSessionFcmToken('user-uid-1');
+
+      expect(result).toBe('fcm-token-123');
+    });
+
+    it('returns null when session is invalidated', async () => {
+      mockGetSession.mockResolvedValue(
+        createSessionDoc({
+          invalidatedAt: '2026-08-26T09:00:00.000Z',
+          activeFcmToken: 'fcm-token-stale',
+        }),
+      );
+
+      const result = await getActiveSessionFcmToken('user-uid-1');
+
+      expect(result).toBeNull();
+    });
+
+    it('returns null when no session exists', async () => {
+      mockGetSession.mockResolvedValue(null);
+
+      const result = await getActiveSessionFcmToken('user-uid-1');
+
+      expect(result).toBeNull();
+    });
+
+    it('returns null when session has no activeFcmToken', async () => {
+      mockGetSession.mockResolvedValue(createSessionDoc());
+
+      const result = await getActiveSessionFcmToken('user-uid-1');
+
+      expect(result).toBeNull();
     });
   });
 });
