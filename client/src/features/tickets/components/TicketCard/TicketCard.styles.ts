@@ -42,14 +42,20 @@ export const createStyles = (
     cardBody: {
       flex: 1,
     },
+    cardHeader: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.xs,
+    },
+    titlePressable: {
+      flex: 1,
+      minWidth: 0,
+    },
     cardActions: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-      zIndex: 1,
+      flexShrink: 0,
     },
     editIconButton: {
       padding: spacing.sm,
@@ -61,7 +67,6 @@ export const createStyles = (
       fontSize: s(typography.size.md),
       lineHeight: s(typography.size.md + 6),
       color: colors.heading,
-      paddingRight: s(60),
     },
     metaStack: {
       alignItems: 'flex-start',
