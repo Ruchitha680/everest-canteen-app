@@ -194,6 +194,8 @@ export function EditProfileModal({
                   editable={!saving}
                   maxLength={NAME_MAX_LENGTH}
                   testID="edit-input-name"
+                  returnKeyType="next"
+                  selectTextOnFocus
                 />
                 {fieldErrors.fullName ? (
                   <AppText variant="description" style={styles.fieldErrorText}>
@@ -243,6 +245,11 @@ export function EditProfileModal({
                   placeholderTextColor={theme.colors.textSecondary}
                   editable={!saving}
                   testID="edit-input-phone"
+                  returnKeyType="done"
+                  onSubmitEditing={() => {
+                    void handleSave();
+                  }}
+                  selectTextOnFocus
                 />
                 {fieldErrors.phoneNumber ? (
                   <AppText variant="description" style={styles.fieldErrorText}>

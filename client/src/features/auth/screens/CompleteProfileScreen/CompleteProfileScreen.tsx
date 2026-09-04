@@ -253,6 +253,7 @@ export function CompleteProfileScreen({
             maxLength={NAME_MAX_LENGTH}
             error={form.errors.fullName}
             returnKeyType="next"
+            selectTextOnFocus
           />
 
           <EmailAddressField
@@ -272,6 +273,7 @@ export function CompleteProfileScreen({
             onBlur={form.blurPhoneNumber}
             error={form.errors.phoneNumber}
             returnKeyType="next"
+            selectTextOnFocus
           />
 
           <PasswordInputField
@@ -282,6 +284,7 @@ export function CompleteProfileScreen({
             error={form.errors.password}
             placeholder={strings.auth.registration.passwordPlaceholder}
             returnKeyType="next"
+            selectTextOnFocus
           />
 
           <PasswordInputField
@@ -293,6 +296,7 @@ export function CompleteProfileScreen({
             placeholder={strings.auth.registration.confirmPasswordPlaceholder}
             returnKeyType="done"
             onSubmitEditing={handleSubmit}
+            selectTextOnFocus
           />
 
           {handoffMissing || form.errorMessage ? (

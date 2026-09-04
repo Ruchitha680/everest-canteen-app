@@ -371,4 +371,37 @@ describe('ReportIssueModal', () => {
     const { tree } = await renderModal({ visible: false });
     expect(exists(tree, 'report-title')).toBe(false);
   });
+
+  describe('keyboard navigation', () => {
+    it('uses "next" on title/location and "done" on description', async () => {
+      const { tree } = await renderModal();
+
+      expect(findOne(tree, 'report-title').props.returnKeyType).toBe('next');
+      expect(findOne(tree, 'report-location').props.returnKeyType).toBe('next');
+      expect(findOne(tree, 'report-description').props.returnKeyType).toBe(
+        'done',
+      );
+    });
+
+    it('selects title text on focus for quick replacement', async () => {
+      const { tree } = await renderModal();
+
+      expect(findOne(tree, 'report-title').props.selectTextOnFocus).toBe(true);
+    });
+
+    it('submits the form when Enter is pressed on the description field', async () => {
+      const { tree, onSubmit } = await renderModal();
+
+      await changeText(tree, 'report-title', 'Broken light');
+      await changeText(tree, 'report-location', 'Corridor 3');
+      await act(async () => {
+        findOne(tree, 'report-description').props.onSubmitEditing();
+      });
+
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Broken light' }),
+      );
+    });
+  });
 });

@@ -15,6 +15,7 @@ interface PasswordInputFieldProps {
   placeholder?: string;
   returnKeyType?: 'next' | 'done';
   onSubmitEditing?: () => void;
+  selectTextOnFocus?: boolean;
 }
 
 export function PasswordInputField({
@@ -27,6 +28,7 @@ export function PasswordInputField({
   placeholder,
   returnKeyType = 'next',
   onSubmitEditing,
+  selectTextOnFocus,
 }: PasswordInputFieldProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -55,6 +57,7 @@ export function PasswordInputField({
         placeholder={placeholder}
         returnKeyType={returnKeyType}
         onSubmitEditing={onSubmitEditing}
+        selectTextOnFocus={selectTextOnFocus}
         trailing={
           <Pressable
             onPress={() => setVisible((current) => !current)}

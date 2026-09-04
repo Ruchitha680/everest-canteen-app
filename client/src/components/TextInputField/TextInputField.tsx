@@ -21,6 +21,7 @@ interface TextInputFieldProps {
   maxLength?: number;
   returnKeyType?: 'next' | 'done';
   onSubmitEditing?: () => void;
+  selectTextOnFocus?: boolean;
 }
 
 export function TextInputField({
@@ -40,6 +41,7 @@ export function TextInputField({
   maxLength,
   returnKeyType = 'next',
   onSubmitEditing,
+  selectTextOnFocus,
 }: TextInputFieldProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -65,6 +67,7 @@ export function TextInputField({
           {...(maxLength !== undefined ? { maxLength } : {})}
           returnKeyType={returnKeyType}
           onSubmitEditing={onSubmitEditing}
+          selectTextOnFocus={selectTextOnFocus}
         />
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       </View>

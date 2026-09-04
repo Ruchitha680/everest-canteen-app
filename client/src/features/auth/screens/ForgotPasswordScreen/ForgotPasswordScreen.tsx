@@ -99,6 +99,7 @@ export function ForgotPasswordScreen() {
             error={fieldErrorKey ? FIELD_ERROR_COPY[fieldErrorKey] : undefined}
             returnKeyType="done"
             onSubmitEditing={submit}
+            selectTextOnFocus
           />
           <View style={styles.buttonContainer}>
             <AppButton

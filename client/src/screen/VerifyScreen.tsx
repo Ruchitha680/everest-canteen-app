@@ -225,6 +225,7 @@ export function VerifyScreen() {
                   }
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  selectTextOnFocus
                   placeholder="Enter email"
                   testID="register-email-input"
                 />

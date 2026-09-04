@@ -139,6 +139,9 @@ export function ReportIssueModal({
     onChangeText?: (text: string) => void;
     multiline?: boolean;
     maxLength?: number;
+    returnKeyType?: 'next' | 'done';
+    onSubmitEditing?: () => void;
+    selectTextOnFocus?: boolean;
   }) {
     return (
       <View style={styles.fieldBlock}>
@@ -156,6 +159,13 @@ export function ReportIssueModal({
           onChangeText={options.onChangeText}
           multiline={options.multiline}
           maxLength={options.maxLength}
+          {...(options.returnKeyType
+            ? { returnKeyType: options.returnKeyType }
+            : {})}
+          {...(options.onSubmitEditing
+            ? { onSubmitEditing: options.onSubmitEditing }
+            : {})}
+          selectTextOnFocus={options.selectTextOnFocus}
         />
         {options.error && options.errorTestID ? (
           <Text style={styles.errorText} testID={options.errorTestID}>
@@ -186,6 +196,8 @@ export function ReportIssueModal({
             error: errors.title,
             errorTestID: 'report-error-title',
             maxLength: MAX_TITLE_LENGTH,
+            returnKeyType: 'next',
+            selectTextOnFocus: true,
             onChangeText: (text) => {
               setTitle(text);
               setErrors((current) => ({ ...current, title: undefined }));
@@ -199,6 +211,7 @@ export function ReportIssueModal({
             error: errors.location,
             errorTestID: 'report-error-location',
             maxLength: MAX_LOCATION_LENGTH,
+            returnKeyType: 'next',
             onChangeText: (text) => {
               setLocation(text);
               setErrors((current) => ({ ...current, location: undefined }));
@@ -212,11 +225,15 @@ export function ReportIssueModal({
             error: errors.description,
             errorTestID: 'report-error-description',
             maxLength: MAX_DESCRIPTION_LENGTH,
+            multiline: true,
+            returnKeyType: 'done',
+            onSubmitEditing: () => {
+              void submit();
+            },
             onChangeText: (text) => {
               setDescription(text);
               setErrors((current) => ({ ...current, description: undefined }));
             },
-            multiline: true,
           })}
           <View style={styles.fieldBlock}>
             <Text style={styles.label}>{strings.tickets.categoryLabel}</Text>

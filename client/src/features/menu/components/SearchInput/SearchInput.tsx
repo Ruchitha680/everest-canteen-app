@@ -50,6 +50,7 @@ export function SearchInput({
         }}
         maxLength={MAX_QUERY_LENGTH}
         returnKeyType="search"
+        selectTextOnFocus
       />
       {hasQuery ? (
         <Pressable

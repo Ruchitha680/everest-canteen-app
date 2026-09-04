@@ -354,4 +354,49 @@ describe('EditProfileModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(mockSaveProfileEdits).not.toHaveBeenCalled();
   });
+
+  describe('keyboard navigation', () => {
+    it('uses "next" on the name field and "done" on the phone field', async () => {
+      const tree = await renderModal();
+
+      expect(inputByTestId(tree, 'edit-input-name').props.returnKeyType).toBe(
+        'next',
+      );
+      expect(inputByTestId(tree, 'edit-input-phone').props.returnKeyType).toBe(
+        'done',
+      );
+    });
+
+    it('selects name and phone text on focus for quick replacement', async () => {
+      const tree = await renderModal();
+
+      expect(
+        inputByTestId(tree, 'edit-input-name').props.selectTextOnFocus,
+      ).toBe(true);
+      expect(
+        inputByTestId(tree, 'edit-input-phone').props.selectTextOnFocus,
+      ).toBe(true);
+    });
+
+    it('saves the profile when Enter is pressed on the phone field', async () => {
+      const onSaved = jest.fn();
+      const tree = await renderModal({ onSaved });
+      mockSaveProfileEdits.mockResolvedValue(undefined as never);
+
+      await act(async () => {
+        inputByTestId(tree, 'edit-input-name').props.onChangeText!(
+          'Divya S' as never,
+        );
+        inputByTestId(tree, 'edit-input-phone').props.onChangeText!(
+          '+919876543210' as never,
+        );
+      });
+      await act(async () => {
+        inputByTestId(tree, 'edit-input-phone').props.onSubmitEditing();
+      });
+
+      expect(mockSaveProfileEdits).toHaveBeenCalledTimes(1);
+      expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+  });
 });

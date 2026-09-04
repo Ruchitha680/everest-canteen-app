@@ -18,6 +18,7 @@ export interface AuthFieldProps {
   testID?: string;
   returnKeyType?: 'next' | 'done';
   onSubmitEditing?: () => void;
+  selectTextOnFocus?: boolean;
 }
 
 interface EyeIconProps {
@@ -52,6 +53,7 @@ export function AuthField({
   testID,
   returnKeyType = 'next',
   onSubmitEditing,
+  selectTextOnFocus,
 }: AuthFieldProps) {
   const theme = useTheme();
   const responsive = useResponsive();
@@ -78,6 +80,7 @@ export function AuthField({
           secureTextEntry={masked}
           returnKeyType={returnKeyType}
           onSubmitEditing={onSubmitEditing}
+          selectTextOnFocus={selectTextOnFocus}
         />
         {secure ? (
           <Pressable

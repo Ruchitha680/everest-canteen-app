@@ -12,6 +12,11 @@ interface AppTextInputProps {
   keyboardType?: 'default' | 'email-address';
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   testID?: string;
+  returnKeyType?: 'next' | 'done' | 'search';
+  onSubmitEditing?: () => void;
+  selectTextOnFocus?: boolean;
+  maxLength?: number;
+  editable?: boolean;
 }
 
 export function AppTextInput({
@@ -23,6 +28,11 @@ export function AppTextInput({
   keyboardType,
   autoCapitalize,
   testID,
+  returnKeyType,
+  onSubmitEditing,
+  selectTextOnFocus,
+  maxLength,
+  editable,
 }: AppTextInputProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -46,6 +56,11 @@ export function AppTextInput({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         testID={testID}
+        {...(returnKeyType ? { returnKeyType } : {})}
+        {...(onSubmitEditing ? { onSubmitEditing } : {})}
+        selectTextOnFocus={selectTextOnFocus}
+        {...(maxLength !== undefined ? { maxLength } : {})}
+        {...(editable !== undefined ? { editable } : {})}
       />
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>

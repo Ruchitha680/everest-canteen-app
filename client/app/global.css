@@ -38,8 +38,3 @@ input:-webkit-autofill:active {
     caret-color: #e6e6e6;
   }
 }
-
-[data-testid='login-email-input']::selection,
-[data-testid='login-password-input']::selection {
-  background-color: transparent;
-}

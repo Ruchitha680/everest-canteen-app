@@ -54,6 +54,9 @@ interface FormFieldProps {
   autoCapitalize?: 'none' | 'words' | 'sentences';
   multiline?: boolean;
   onChangeText: (text: string) => void;
+  returnKeyType?: 'next' | 'done';
+  onSubmitEditing?: () => void;
+  selectTextOnFocus?: boolean;
 }
 
 /** One shared labelled input row used by both the Add and Edit forms. */
@@ -68,6 +71,9 @@ function FormField({
   autoCapitalize,
   multiline = false,
   onChangeText,
+  returnKeyType,
+  onSubmitEditing,
+  selectTextOnFocus,
 }: FormFieldProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -90,6 +96,9 @@ function FormField({
         textAlignVertical={multiline ? 'top' : undefined}
         onChangeText={onChangeText}
         multiline={multiline}
+        {...(returnKeyType ? { returnKeyType } : {})}
+        {...(onSubmitEditing ? { onSubmitEditing } : {})}
+        selectTextOnFocus={selectTextOnFocus}
       />
       {error ? (
         <Text style={styles.errorText} testID={errorTestID}>
@@ -246,6 +255,7 @@ export function ItemFormModal({
             placeholder={strings.menu.itemNameLabel}
             error={errors.name}
             autoCapitalize="words"
+            returnKeyType="next"
             onChangeText={(text) => {
               setName(text);
               setErrors((current) => ({ ...current, name: undefined }));
@@ -259,6 +269,7 @@ export function ItemFormModal({
             placeholder={strings.menu.itemDescriptionLabel}
             error={errors.description}
             multiline
+            returnKeyType="next"
             onChangeText={(text) => {
               setDescription(text);
               setErrors((current) => ({ ...current, description: undefined }));
@@ -274,6 +285,9 @@ export function ItemFormModal({
                 placeholder={strings.menu.itemPriceLabel}
                 error={errors.price}
                 keyboardType="numeric"
+                returnKeyType="done"
+                onSubmitEditing={submit}
+                selectTextOnFocus
                 onChangeText={(text) => {
                   setPrice(sanitizePriceInput(text));
                   setErrors((current) => ({ ...current, price: undefined }));

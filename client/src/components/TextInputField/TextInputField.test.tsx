@@ -77,6 +77,12 @@ describe('TextInputField', () => {
     expect(root.findByType(TextInput).props.maxLength).toBe(30);
   });
 
+  it('passes selectTextOnFocus through to the native TextInput', async () => {
+    const root = await renderField({ selectTextOnFocus: true });
+
+    expect(root.findByType(TextInput).props.selectTextOnFocus).toBe(true);
+  });
+
   it('shows the field-level error message only when provided', async () => {
     const clean = await renderField();
     const cleanTexts = clean
