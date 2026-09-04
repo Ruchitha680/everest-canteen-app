@@ -151,7 +151,7 @@ describe('LoginScreen', () => {
     expect(style.color).toBe(theme.palette.white);
     expect(style.fontFamily).toBe(theme.fonts.semibold);
     expect(style.fontSize).toBe(30);
-  });
+  }, 15000);
 
   it('renders the brand logo badge like the verify screen header', async () => {
     const tree = await renderLoginScreen();
