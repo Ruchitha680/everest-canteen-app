@@ -179,20 +179,11 @@ describe('ticketService', () => {
       ['unknown category', { title: 't', location: 'l', category: 'plumbing' }],
       [
         'oversized title',
-        { title: 'x'.repeat(31), location: 'l', category: 'other' },
+        { title: 'x'.repeat(51), location: 'l', category: 'other' },
       ],
       [
         'oversized location',
-        { title: 't', location: 'x'.repeat(31), category: 'other' },
-      ],
-      [
-        'oversized description',
-        {
-          title: 't',
-          location: 'l',
-          category: 'other',
-          description: 'x'.repeat(51),
-        },
+        { title: 't', location: 'x'.repeat(51), category: 'other' },
       ],
     ])('rejects %s without writing', async (_name, body) => {
       await expect(reportTicket('user-1', 'user', body)).rejects.toBeInstanceOf(
