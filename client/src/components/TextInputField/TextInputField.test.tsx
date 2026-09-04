@@ -83,6 +83,38 @@ describe('TextInputField', () => {
     expect(root.findByType(TextInput).props.selectTextOnFocus).toBe(true);
   });
 
+  it('forwards a testID to the native TextInput', async () => {
+    const root = await renderField({ testID: 'form-item-name' });
+
+    expect(root.findByType(TextInput).props.testID).toBe('form-item-name');
+  });
+
+  it('forwards an errorTestID to the error message text', async () => {
+    const root = await renderField({
+      error: strings.auth.registration.fullNameRequired,
+      errorTestID: 'form-error-name',
+    });
+
+    expect(
+      root.findByProps({ children: strings.auth.registration.fullNameRequired })
+        .props.testID,
+    ).toBe('form-error-name');
+  });
+
+  it('renders multiline inputs with top-aligned text', async () => {
+    const root = await renderField({ multiline: true });
+
+    const input = root.findByType(TextInput);
+    expect(input.props.multiline).toBe(true);
+    expect(StyleSheet.flatten(input.props.style).textAlignVertical).toBe('top');
+  });
+
+  it('passes a numeric keyboard type through to the native TextInput', async () => {
+    const root = await renderField({ keyboardType: 'number-pad' });
+
+    expect(root.findByType(TextInput).props.keyboardType).toBe('number-pad');
+  });
+
   it('shows the field-level error message only when provided', async () => {
     const clean = await renderField();
     const cleanTexts = clean

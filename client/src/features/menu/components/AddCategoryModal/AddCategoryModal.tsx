@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
+import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { CATEGORY_ICONS } from './categoryIcons';
 import { createStyles } from './AddCategoryModal.styles';
@@ -69,25 +70,22 @@ export function AddCategoryModal({
         >
           <Text style={styles.title}>{strings.menu.addCategoryTitle}</Text>
 
-          <Text style={styles.label}>{strings.menu.categoryNameLabel}</Text>
-          <TextInput
+          <TextInputField
+            label={strings.menu.categoryNameLabel}
             testID="add-category-name"
-            style={styles.input}
+            errorTestID="add-category-error"
             value={label}
             placeholder={strings.menu.categoryNamePlaceholder}
-            placeholderTextColor={theme.colors.muted}
+            error={
+              labelIsDuplicate ? strings.menu.categoryNameDuplicate : undefined
+            }
             autoCapitalize="words"
             maxLength={MAX_LABEL_LENGTH}
-            onChangeText={setLabel}
             returnKeyType="done"
             onSubmitEditing={submit}
             selectTextOnFocus
+            onChangeText={setLabel}
           />
-          {labelIsDuplicate ? (
-            <Text style={styles.errorText} testID="add-category-error">
-              {strings.menu.categoryNameDuplicate}
-            </Text>
-          ) : null}
 
           <Text style={styles.label}>{strings.menu.pickIconLabel}</Text>
           <View style={styles.iconGrid} testID="add-category-icon-grid">

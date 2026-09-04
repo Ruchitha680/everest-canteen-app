@@ -30,23 +30,6 @@ export const createStyles = ({
       fontSize: typography.size.sm,
       color: colors.heading,
     },
-    input: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.field,
-      paddingVertical: spacing.md - 2,
-      paddingHorizontal: spacing.lg,
-      fontFamily: fonts.regular,
-      fontSize: typography.size.sm,
-      color: colors.text,
-    },
-    errorText: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.xs,
-      color: colors.error,
-      marginTop: -spacing.xs,
-    },
     iconGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',

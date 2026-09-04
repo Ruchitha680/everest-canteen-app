@@ -27,6 +27,10 @@ export const createStyles = ({ colors, spacing, typography, radius }: Theme) =>
     inputWithTrailing: {
       paddingRight: spacing.xxl + spacing.lg,
     },
+    multilineInput: {
+      minHeight: typography.size.lg * 4,
+      textAlignVertical: 'top',
+    },
     trailing: {
       position: 'absolute',
       right: spacing.md,

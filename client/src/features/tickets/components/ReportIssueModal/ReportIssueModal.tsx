@@ -4,13 +4,13 @@ import {
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
 import { AppSelect } from '../../../../components/AppSelect/AppSelect';
+import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import {
   ALL_CATEGORY_ID,
@@ -129,53 +129,6 @@ export function ReportIssueModal({
     location.trim().length > 0 &&
     category.length > 0;
 
-  function renderField(options: {
-    label: string;
-    placeholder: string;
-    testID: string;
-    value: string;
-    error?: string;
-    errorTestID?: string;
-    onChangeText?: (text: string) => void;
-    multiline?: boolean;
-    maxLength?: number;
-    returnKeyType?: 'next' | 'done';
-    onSubmitEditing?: () => void;
-    selectTextOnFocus?: boolean;
-  }) {
-    return (
-      <View style={styles.fieldBlock}>
-        <Text style={styles.label}>{options.label}</Text>
-        <TextInput
-          testID={options.testID}
-          style={[
-            styles.input,
-            options.error ? styles.inputError : null,
-            options.multiline ? styles.multilineInput : null,
-          ]}
-          value={options.value}
-          placeholder={options.placeholder}
-          placeholderTextColor={theme.colors.muted}
-          onChangeText={options.onChangeText}
-          multiline={options.multiline}
-          maxLength={options.maxLength}
-          {...(options.returnKeyType
-            ? { returnKeyType: options.returnKeyType }
-            : {})}
-          {...(options.onSubmitEditing
-            ? { onSubmitEditing: options.onSubmitEditing }
-            : {})}
-          selectTextOnFocus={options.selectTextOnFocus}
-        />
-        {options.error && options.errorTestID ? (
-          <Text style={styles.errorText} testID={options.errorTestID}>
-            {options.error}
-          </Text>
-        ) : null}
-      </View>
-    );
-  }
-
   return (
     <AppModal visible={visible} onClose={onClose} maxWidth={520}>
       <View ref={sheetRef} style={styles.sheet} testID="report-modal">
@@ -188,53 +141,53 @@ export function ReportIssueModal({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {renderField({
-            label: strings.tickets.titleLabel,
-            placeholder: strings.tickets.titlePlaceholder,
-            testID: 'report-title',
-            value: title,
-            error: errors.title,
-            errorTestID: 'report-error-title',
-            maxLength: MAX_TITLE_LENGTH,
-            returnKeyType: 'next',
-            selectTextOnFocus: true,
-            onChangeText: (text) => {
+          <TextInputField
+            label={strings.tickets.titleLabel}
+            placeholder={strings.tickets.titlePlaceholder}
+            testID="report-title"
+            errorTestID="report-error-title"
+            value={title}
+            error={errors.title}
+            maxLength={MAX_TITLE_LENGTH}
+            returnKeyType="next"
+            selectTextOnFocus
+            onChangeText={(text) => {
               setTitle(text);
               setErrors((current) => ({ ...current, title: undefined }));
-            },
-          })}
-          {renderField({
-            label: strings.tickets.locationLabel,
-            placeholder: strings.tickets.locationPlaceholder,
-            testID: 'report-location',
-            value: location,
-            error: errors.location,
-            errorTestID: 'report-error-location',
-            maxLength: MAX_LOCATION_LENGTH,
-            returnKeyType: 'next',
-            onChangeText: (text) => {
+            }}
+          />
+          <TextInputField
+            label={strings.tickets.locationLabel}
+            placeholder={strings.tickets.locationPlaceholder}
+            testID="report-location"
+            errorTestID="report-error-location"
+            value={location}
+            error={errors.location}
+            maxLength={MAX_LOCATION_LENGTH}
+            returnKeyType="next"
+            onChangeText={(text) => {
               setLocation(text);
               setErrors((current) => ({ ...current, location: undefined }));
-            },
-          })}
-          {renderField({
-            label: strings.tickets.descriptionLabel,
-            placeholder: strings.tickets.descriptionPlaceholder,
-            testID: 'report-description',
-            value: description,
-            error: errors.description,
-            errorTestID: 'report-error-description',
-            maxLength: MAX_DESCRIPTION_LENGTH,
-            multiline: true,
-            returnKeyType: 'done',
-            onSubmitEditing: () => {
+            }}
+          />
+          <TextInputField
+            label={strings.tickets.descriptionLabel}
+            placeholder={strings.tickets.descriptionPlaceholder}
+            testID="report-description"
+            errorTestID="report-error-description"
+            value={description}
+            error={errors.description}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            multiline
+            returnKeyType="done"
+            onSubmitEditing={() => {
               void submit();
-            },
-            onChangeText: (text) => {
+            }}
+            onChangeText={(text) => {
               setDescription(text);
               setErrors((current) => ({ ...current, description: undefined }));
-            },
-          })}
+            }}
+          />
           <View style={styles.fieldBlock}>
             <Text style={styles.label}>{strings.tickets.categoryLabel}</Text>
             <AppSelect
