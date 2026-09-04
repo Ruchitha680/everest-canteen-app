@@ -62,8 +62,8 @@ describe('validatePersonName', () => {
   });
 
   it('rejects a name beyond the maximum length', () => {
-    expect(validatePersonName('A'.repeat(31))).toBe(
-      'Name must be 13 characters or fewer.',
+    expect(validatePersonName('A'.repeat(21))).toBe(
+      'Name must be 20 characters or fewer.',
     );
   });
 });

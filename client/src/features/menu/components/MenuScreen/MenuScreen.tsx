@@ -304,7 +304,9 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
             <View style={styles.sectionHeading} testID="category-heading">
               <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
 
-              <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
+              <Text numberOfLines={1} style={styles.sectionTitle}>
+                {selectedCategory?.label}
+              </Text>
               {isChef &&
               selectedCategory &&
               selectedCategory.id !== ALL_CATEGORY_ID &&

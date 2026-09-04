@@ -599,7 +599,7 @@ describe('MenuScreen', () => {
     expect(
       chefCopies().every((card) => {
         const badges = card.findAllByProps({
-          children: strings.menu.unavailableBadge,
+          testID: 'item-unavailable-badge',
         });
         return badges.length === 0;
       }),

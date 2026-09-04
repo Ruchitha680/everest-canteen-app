@@ -135,7 +135,7 @@ export default function TabsLayout() {
 
   const ordersDotWarning = !isKitchen && hasUnavailable;
 
-  const showStatusToggle = role === 'chef' && activeTab === 'menu';
+  const showStatusToggle = role === 'chef';
 
   // The shared header has no backdrop of its own; it used to sit on each
   // screen's themed page background. Restore that per-tab backdrop here so

@@ -53,7 +53,10 @@ export const MenuItemCard = memo(function MenuItemCard({
           />
           {unavailable ? (
             <View style={styles.badgeRow}>
-              <View style={styles.unavailableBadge}>
+              <View
+                style={styles.unavailableBadge}
+                testID="item-unavailable-badge"
+              >
                 <Text style={styles.unavailableText}>
                   {strings.menu.unavailableBadge}
                 </Text>

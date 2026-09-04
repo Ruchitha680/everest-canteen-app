@@ -5,7 +5,7 @@ export type RegistrationFieldErrors = Partial<
   Record<keyof RegistrationFormValues, string>
 >;
 
-export const NAME_MAX_LENGTH = 13;
+export const NAME_MAX_LENGTH = 20;
 const MIN_PASSWORD_LENGTH = 8;
 const UPPERCASE_PATTERN = /[A-Z]/;
 const SPECIAL_CHARACTER_PATTERN = /[\p{P}\p{S}]/u;

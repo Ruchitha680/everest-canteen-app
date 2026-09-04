@@ -51,6 +51,7 @@ export const createStyles = (
       fontSize: typography.size.md,
     },
     sectionTitle: {
+      flexShrink: 1,
       fontFamily: fonts.extrabold,
       fontSize: compact ? typography.size.md : typography.size.lg,
       color: colors.heading,

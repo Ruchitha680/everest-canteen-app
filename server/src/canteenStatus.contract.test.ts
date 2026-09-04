@@ -18,6 +18,10 @@ describe('/api/v1/canteen/status contract', () => {
     // Demo-mode opt-out so unauthenticated mutation scenarios keep working.
     process.env.MENU_WRITE_ALLOW_OPEN = 'on';
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
+    // Pin the in-memory store (already the documented mode for this suite) so
+    // firebase/cloud env vars set by the CI runner can't redirect it to
+    // Firestore and break these scenarios.
+    process.env.MENU_STORE = 'inmemory';
     app = createApp();
   });
 
