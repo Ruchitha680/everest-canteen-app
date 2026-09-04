@@ -27,6 +27,7 @@ export function AddCategoryModal({
   const styles = createStyles(theme);
   const [label, setLabel] = useState('');
   const [selectedIcon, setSelectedIcon] = useState(CATEGORY_ICONS[0] ?? '');
+  const [submitted, setSubmitted] = useState(false);
   const submittingRef = useRef(false);
 
   // A genuine open (mount starting open, or transitioning closed→open) starts
@@ -42,17 +43,32 @@ export function AddCategoryModal({
     }
     setLabel('');
     setSelectedIcon(CATEGORY_ICONS[0] ?? '');
+    setSubmitted(false);
     submittingRef.current = false;
   }, [visible]);
 
   const validLabel = label.trim();
+  // Must start with a letter — spaces, numbers and special characters are
+  // allowed after the first character.
+  const labelStartsWithLetter = /^[A-Za-z]/.test(validLabel);
   const labelIsDuplicate = existingLabels.some(
     (existing) => existing.toLowerCase() === validLabel.toLowerCase(),
   );
-  const canSave = validLabel.length > 0 && !labelIsDuplicate;
 
   function submit(): void {
     if (submittingRef.current) {
+      return;
+    }
+    if (validLabel.length === 0) {
+      setSubmitted(true);
+      return;
+    }
+    if (!labelStartsWithLetter) {
+      setSubmitted(true);
+      return;
+    }
+    if (labelIsDuplicate) {
+      setSubmitted(true);
       return;
     }
     submittingRef.current = true;
@@ -77,14 +93,25 @@ export function AddCategoryModal({
             value={label}
             placeholder={strings.menu.categoryNamePlaceholder}
             error={
-              labelIsDuplicate ? strings.menu.categoryNameDuplicate : undefined
+              !submitted
+                ? undefined
+                : validLabel.length === 0
+                  ? strings.menu.categoryNameRequired
+                  : !labelStartsWithLetter
+                    ? strings.menu.categoryNameInvalid
+                    : labelIsDuplicate
+                      ? strings.menu.categoryNameDuplicate
+                      : undefined
             }
             autoCapitalize="words"
             maxLength={MAX_LABEL_LENGTH}
             returnKeyType="done"
             onSubmitEditing={submit}
             selectTextOnFocus
-            onChangeText={setLabel}
+            onChangeText={(text) => {
+              setLabel(text);
+              setSubmitted(false);
+            }}
           />
 
           <Text style={styles.label}>{strings.menu.pickIconLabel}</Text>
@@ -126,13 +153,10 @@ export function AddCategoryModal({
           </Pressable>
           <Pressable
             testID="add-category-save"
-            accessibilityState={{ disabled: !canSave }}
-            disabled={!canSave}
             onPress={submit}
             style={[
               styles.button,
               styles.primaryButton,
-              !canSave ? styles.primaryButtonDisabled : null,
             ]}
           >
             <Text style={[styles.buttonLabel, styles.primaryLabel]}>
