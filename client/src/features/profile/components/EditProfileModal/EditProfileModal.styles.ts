@@ -40,34 +40,6 @@ export function createStyles(theme: Theme) {
     fieldGroup: {
       gap: spacing.xs,
     },
-    fieldLabel: {
-      color: colors.textSecondary,
-    },
-    input: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 10,
-      backgroundColor: colors.surface,
-      paddingHorizontal: spacing.m,
-      paddingVertical: spacing.s,
-      color: colors.text,
-      fontSize: typography.size.md,
-    },
-    inputRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-    },
-    inputFlex: {
-      flex: 1,
-    },
-    disabledInput: {
-      backgroundColor: colors.actionBg,
-      color: colors.textSecondary,
-    },
-    fieldErrorText: {
-      color: colors.error,
-    },
     infoText: {
       color: colors.textSecondary,
       textAlign: 'center',

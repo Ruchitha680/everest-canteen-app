@@ -36,25 +36,6 @@ export const createStyles = ({
       color: colors.heading,
       marginBottom: spacing.xs,
     },
-    input: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.field,
-      paddingVertical: spacing.md - 2,
-      paddingHorizontal: spacing.lg,
-      fontFamily: fonts.regular,
-      fontSize: typography.size.sm,
-      color: colors.text,
-    },
-    multilineInput: {
-      minHeight: 88,
-      paddingTop: spacing.md - 2,
-      textAlignVertical: 'top',
-    },
-    inputError: {
-      borderColor: colors.error,
-    },
     errorText: {
       fontFamily: fonts.medium,
       fontSize: typography.size.xs,

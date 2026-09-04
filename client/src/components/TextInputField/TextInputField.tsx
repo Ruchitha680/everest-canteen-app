@@ -13,12 +13,16 @@ interface TextInputFieldProps {
   secureTextEntry?: boolean;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   readOnly?: boolean;
-  keyboardType?: 'default' | 'phone-pad' | 'email-address' | 'numeric';
+  keyboardType?:
+    'default' | 'phone-pad' | 'email-address' | 'numeric' | 'number-pad';
   autoComplete?:
     'name' | 'email' | 'tel' | 'new-password' | 'current-password' | 'off';
   onBlur?: () => void;
   trailing?: ReactNode;
   maxLength?: number;
+  multiline?: boolean;
+  testID?: string;
+  errorTestID?: string;
   returnKeyType?: 'next' | 'done';
   onSubmitEditing?: () => void;
   selectTextOnFocus?: boolean;
@@ -39,6 +43,9 @@ export function TextInputField({
   onBlur,
   trailing,
   maxLength,
+  multiline = false,
+  testID,
+  errorTestID,
   returnKeyType = 'next',
   onSubmitEditing,
   selectTextOnFocus,
@@ -51,7 +58,12 @@ export function TextInputField({
       <Text style={styles.label}>{label}</Text>
       <View>
         <TextInput
-          style={[styles.input, trailing ? styles.inputWithTrailing : null]}
+          testID={testID}
+          style={[
+            styles.input,
+            trailing ? styles.inputWithTrailing : null,
+            multiline ? styles.multilineInput : null,
+          ]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -61,6 +73,8 @@ export function TextInputField({
           autoCapitalize={autoCapitalize}
           readOnly={readOnly}
           keyboardType={keyboardType}
+          multiline={multiline}
+          textAlignVertical={multiline ? 'top' : undefined}
           {...(autoComplete ? { autoComplete } : {})}
           {...(onBlur && editable ? { onBlur } : {})}
           accessibilityLabel={label}
@@ -71,7 +85,11 @@ export function TextInputField({
         />
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <Text style={styles.error} testID={errorTestID}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }

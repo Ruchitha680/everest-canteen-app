@@ -5,7 +5,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  TextInput,
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -13,6 +12,7 @@ import { Feather } from '@expo/vector-icons';
 import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { AppButton } from '../../../../components/AppButton/AppButton';
+import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { ProfileView } from '../../types';
 import { saveProfileEdits } from '../../services/profileService';
@@ -183,79 +183,55 @@ export function EditProfileModal({
               </AppText>
 
               <View style={styles.fieldGroup} testID="edit-field-name">
-                <AppText variant="description" style={styles.fieldLabel}>
-                  {strings.profile.rows.fullName}
-                </AppText>
-                <TextInput
-                  style={styles.input}
+                <TextInputField
+                  label={strings.profile.rows.fullName}
                   value={fullName}
                   onChangeText={updateName}
-                  placeholderTextColor={theme.colors.textSecondary}
                   editable={!saving}
                   maxLength={NAME_MAX_LENGTH}
                   testID="edit-input-name"
+                  error={fieldErrors.fullName}
                   returnKeyType="next"
                   selectTextOnFocus
                 />
-                {fieldErrors.fullName ? (
-                  <AppText variant="description" style={styles.fieldErrorText}>
-                    {fieldErrors.fullName}
-                  </AppText>
-                ) : null}
               </View>
 
               <View style={styles.fieldGroup} testID="edit-field-email">
-                <AppText variant="description" style={styles.fieldLabel}>
-                  {strings.profile.rows.email}
-                </AppText>
-                <View style={styles.inputRow}>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      styles.inputFlex,
-                      styles.disabledInput,
-                    ]}
-                    value={email}
-                    onChangeText={setEmail}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    placeholderTextColor={theme.colors.textSecondary}
-                    editable={false}
-                    testID="edit-input-email"
-                  />
-                  <Feather
-                    name="lock"
-                    size={14}
-                    color={theme.colors.textSecondary}
-                    testID="edit-email-lock"
-                  />
-                </View>
+                <TextInputField
+                  label={strings.profile.rows.email}
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  editable={false}
+                  testID="edit-input-email"
+                  trailing={
+                    <Feather
+                      name="lock"
+                      size={14}
+                      color={theme.colors.textSecondary}
+                      testID="edit-email-lock"
+                    />
+                  }
+                />
               </View>
 
               <View style={styles.fieldGroup} testID="edit-field-phone">
-                <AppText variant="description" style={styles.fieldLabel}>
-                  {strings.profile.rows.phone}
-                </AppText>
-                <TextInput
-                  style={styles.input}
+                <TextInputField
+                  label={strings.profile.rows.phone}
                   value={phoneNumber}
                   onChangeText={updatePhone}
                   keyboardType="phone-pad"
                   placeholder="10-digit mobile number"
-                  placeholderTextColor={theme.colors.textSecondary}
                   editable={!saving}
                   testID="edit-input-phone"
+                  error={fieldErrors.phoneNumber}
                   returnKeyType="done"
                   onSubmitEditing={() => {
                     void handleSave();
                   }}
                   selectTextOnFocus
                 />
-                {fieldErrors.phoneNumber ? (
-                  <AppText variant="description" style={styles.fieldErrorText}>
-                    {fieldErrors.phoneNumber}
-                  </AppText>
-                ) : null}
               </View>
 
               {infoMessage ? (

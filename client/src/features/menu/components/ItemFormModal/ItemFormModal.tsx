@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
 import { AppSelect } from '../../../../components/AppSelect/AppSelect';
 import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
+import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { MenuCategory, MenuItem } from '../../types';
 import { ALL_CATEGORY_ID } from '../../data/menuData';
@@ -42,72 +43,6 @@ const MIN_QTY_CEILING = 20;
 /** Stepper bounds for Max Qty — must stay at or above the minimum. */
 const MAX_QTY_FLOOR = 1;
 const MAX_QTY_CEILING = 50;
-
-interface FormFieldProps {
-  label: string;
-  testID: string;
-  errorTestID: string;
-  value: string;
-  placeholder: string;
-  error?: string | null;
-  keyboardType?: 'default' | 'numeric' | 'number-pad';
-  autoCapitalize?: 'none' | 'words' | 'sentences';
-  multiline?: boolean;
-  onChangeText: (text: string) => void;
-  returnKeyType?: 'next' | 'done';
-  onSubmitEditing?: () => void;
-  selectTextOnFocus?: boolean;
-}
-
-/** One shared labelled input row used by both the Add and Edit forms. */
-function FormField({
-  label,
-  testID,
-  errorTestID,
-  value,
-  placeholder,
-  error,
-  keyboardType = 'default',
-  autoCapitalize,
-  multiline = false,
-  onChangeText,
-  returnKeyType,
-  onSubmitEditing,
-  selectTextOnFocus,
-}: FormFieldProps) {
-  const theme = useTheme();
-  const styles = createStyles(theme);
-
-  return (
-    <View style={styles.fieldBlock}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput
-        testID={testID}
-        style={[
-          styles.input,
-          multiline && styles.multiline,
-          error ? styles.inputError : null,
-        ]}
-        value={value}
-        placeholder={placeholder}
-        placeholderTextColor={theme.colors.muted}
-        keyboardType={keyboardType}
-        autoCapitalize={autoCapitalize}
-        textAlignVertical={multiline ? 'top' : undefined}
-        onChangeText={onChangeText}
-        multiline={multiline}
-        {...(returnKeyType ? { returnKeyType } : {})}
-        {...(onSubmitEditing ? { onSubmitEditing } : {})}
-        selectTextOnFocus={selectTextOnFocus}
-      />
-      {error ? (
-        <Text style={styles.errorText} testID={errorTestID}>
-          {error}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
 
 /** Chef create/edit modal over local static data (spec 006, US1). */
 export function ItemFormModal({
@@ -247,7 +182,7 @@ export function ItemFormModal({
           <Text style={styles.title}>
             {item ? strings.menu.editItemTitle : strings.menu.addItemTitle}
           </Text>
-          <FormField
+          <TextInputField
             label={strings.menu.itemNameLabel}
             testID="form-item-name"
             errorTestID="form-error-name"
@@ -261,7 +196,7 @@ export function ItemFormModal({
               setErrors((current) => ({ ...current, name: undefined }));
             }}
           />
-          <FormField
+          <TextInputField
             label={strings.menu.itemDescriptionLabel}
             testID="form-item-description"
             errorTestID="form-error-description"
@@ -277,7 +212,7 @@ export function ItemFormModal({
           />
           <View style={styles.fieldRow}>
             <View style={styles.halfField}>
-              <FormField
+              <TextInputField
                 label={strings.menu.itemPriceLabel}
                 testID="form-item-price"
                 errorTestID="form-error-price"
