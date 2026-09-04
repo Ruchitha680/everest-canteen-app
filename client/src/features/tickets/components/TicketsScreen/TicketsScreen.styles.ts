@@ -35,7 +35,7 @@ export const createStyles = (
       backgroundColor: colors.surface,
       gap: spacing.lg,
       paddingTop: spacing.md,
-      paddingBottom: spacing.xs,
+      paddingBottom: spacing.md,
     },
     cardList: {
       alignItems: 'flex-start',
