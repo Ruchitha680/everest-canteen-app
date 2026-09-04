@@ -72,6 +72,8 @@ export function LegalPage({ title, children }: LegalPageProps) {
               variant="sectionHeading"
               style={styles.headerTitle}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
             >
               {title}
             </AppText>

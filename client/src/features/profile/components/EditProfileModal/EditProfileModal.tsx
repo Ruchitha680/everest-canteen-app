@@ -247,21 +247,25 @@ export function EditProfileModal({
               ) : null}
 
               <View style={styles.actionsRow}>
-                <AppButton
-                  label={strings.profile.editCancel}
-                  onPress={onClose}
-                  variant="destructiveOutline"
-                  disabled={saving}
-                  testID="edit-cancel"
-                />
-                <AppButton
-                  label={strings.profile.editSave}
-                  onPress={() => {
-                    void handleSave();
-                  }}
-                  disabled={saving}
-                  testID="edit-save"
-                />
+                <View style={styles.actionButton}>
+                  <AppButton
+                    label={strings.profile.editCancel}
+                    onPress={onClose}
+                    variant="destructiveOutline"
+                    disabled={saving}
+                    testID="edit-cancel"
+                  />
+                </View>
+                <View style={styles.actionButton}>
+                  <AppButton
+                    label={strings.profile.editSave}
+                    onPress={() => {
+                      void handleSave();
+                    }}
+                    disabled={saving}
+                    testID="edit-save"
+                  />
+                </View>
               </View>
             </ScrollView>
           </Pressable>
