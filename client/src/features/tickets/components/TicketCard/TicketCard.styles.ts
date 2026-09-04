@@ -55,6 +55,7 @@ export const createStyles = (
       borderRadius: radius.button,
     },
     title: {
+      ...typography.wrap,
       fontFamily: fonts.bold,
       fontSize: s(typography.size.md),
       lineHeight: s(typography.size.md + 6),
@@ -76,12 +77,12 @@ export const createStyles = (
       gap: spacing.sm,
     },
     location: {
+      ...typography.wrap,
       fontFamily: fonts.regular,
       fontSize: s(typography.size.sm),
       lineHeight: s(typography.size.sm + 4),
       color: colors.muted,
       flex: 1,
-      flexShrink: 1,
     },
     time: {
       fontFamily: fonts.regular,
