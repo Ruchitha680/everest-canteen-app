@@ -59,6 +59,19 @@ describe('AppModal', () => {
     expect(closeCalls).toBe(1);
   });
 
+  it('does not close on scrim tap when closeOnOutsidePress is false', async () => {
+    let closeCalls = 0;
+    const tree = await renderModal({
+      onClose: () => (closeCalls += 1),
+      closeOnOutsidePress: false,
+    });
+
+    await act(async () => {
+      overlayOf(tree).props.onPress();
+    });
+    expect(closeCalls).toBe(0);
+  });
+
   it('does not close when the press started inside the panel', async () => {
     let closeCalls = 0;
     const tree = await renderModal({ onClose: () => (closeCalls += 1) });

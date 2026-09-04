@@ -85,7 +85,9 @@ export function TicketDetailsModal({
   return (
     <AppModal visible={visible} onClose={onClose} maxWidth={520}>
       <View style={styles.sheet} testID="ticket-details-modal">
-        <Text style={styles.heading}>{strings.tickets.detailsTitle}</Text>
+        {state.kind !== 'ready' ? (
+          <Text style={styles.heading}>{strings.tickets.detailsTitle}</Text>
+        ) : null}
         {state.kind === 'loading' ? (
           <Text style={styles.message} testID="ticket-details-loading">
             {strings.tickets.detailsLoading}
@@ -98,6 +100,31 @@ export function TicketDetailsModal({
         ) : null}
         {state.kind === 'ready' ? (
           <View style={styles.content} testID="ticket-details-content">
+            <View style={styles.headerRow}>
+              <Text style={styles.heading}>{strings.tickets.detailsTitle}</Text>
+              <View
+                style={[
+                  styles.statusBadge,
+                  state.ticket.status === 'Open'
+                    ? styles.statusOpen
+                    : styles.statusResolved,
+                ]}
+                testID={`ticket-details-status-${state.ticket.id}`}
+              >
+                <Text
+                  style={[
+                    styles.statusBadgeText,
+                    state.ticket.status === 'Open'
+                      ? styles.statusOpenText
+                      : styles.statusResolvedText,
+                  ]}
+                >
+                  {state.ticket.status === 'Open'
+                    ? strings.tickets.statusOpen
+                    : strings.tickets.statusResolved}
+                </Text>
+              </View>
+            </View>
             <Text style={styles.title}>{state.ticket.title}</Text>
             <View style={styles.rows}>
               <DetailRow
@@ -137,28 +164,6 @@ export function TicketDetailsModal({
                 }
                 testID={`ticket-raised-by-${state.ticket.id}`}
               />
-            </View>
-            <View
-              style={[
-                styles.statusBadge,
-                state.ticket.status === 'Open'
-                  ? styles.statusOpen
-                  : styles.statusResolved,
-              ]}
-              testID={`ticket-details-status-${state.ticket.id}`}
-            >
-              <Text
-                style={[
-                  styles.statusBadgeText,
-                  state.ticket.status === 'Open'
-                    ? styles.statusOpenText
-                    : styles.statusResolvedText,
-                ]}
-              >
-                {state.ticket.status === 'Open'
-                  ? strings.tickets.statusOpen
-                  : strings.tickets.statusResolved}
-              </Text>
             </View>
           </View>
         ) : null}

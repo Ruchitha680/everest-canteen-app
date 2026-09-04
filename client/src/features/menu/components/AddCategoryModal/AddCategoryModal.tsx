@@ -59,7 +59,7 @@ export function AddCategoryModal({
   }
 
   return (
-    <AppModal visible={visible} onClose={onClose}>
+    <AppModal visible={visible} onClose={onClose} closeOnOutsidePress={false}>
       <View style={styles.sheet} testID="add-category-modal">
         <ScrollView
           style={styles.scroll}
