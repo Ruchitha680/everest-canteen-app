@@ -13,7 +13,6 @@ export const createStyles = (
   StyleSheet.create({
     header: {
       paddingTop: (compact ? spacing.md : spacing.xl) + topInset,
-      paddingHorizontal: spacing.xl,
       paddingBottom: spacing.md,
     },
     row: {
@@ -103,5 +102,6 @@ export const createStyles = (
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
+      paddingHorizontal: spacing.xl,
     },
   });
