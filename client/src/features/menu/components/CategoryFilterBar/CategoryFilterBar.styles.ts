@@ -3,6 +3,14 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = ({ colors, spacing, typography, fonts }: Theme) =>
   StyleSheet.create({
+    container: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    scroll: {
+      flex: 1,
+    },
     row: {
       flexDirection: 'row',
       gap: spacing.sm + 2,
