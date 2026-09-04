@@ -10,6 +10,7 @@ import { TICKET_CATEGORIES, type Ticket } from '../../types';
 import { fetchTicketDetails } from '../../services/ticketApi';
 import { formatOrderTimestamp } from '../../../orders/components/OrderCard/formatOrderTimestamp';
 import { createStyles } from './TicketDetailsModal.styles';
+import { LoadingOverlay } from './LoadingOverlay';
 
 interface TicketDetailsModalProps {
   visible: boolean;
@@ -83,22 +84,22 @@ export function TicketDetailsModal({
   }, [visible, ticketId, isChef]);
 
   return (
-    <AppModal visible={visible} onClose={onClose} maxWidth={520}>
-      <View style={styles.sheet} testID="ticket-details-modal">
-        {state.kind !== 'ready' ? (
-          <Text style={styles.heading}>{strings.tickets.detailsTitle}</Text>
-        ) : null}
-        {state.kind === 'loading' ? (
-          <Text style={styles.message} testID="ticket-details-loading">
-            {strings.tickets.detailsLoading}
-          </Text>
-        ) : null}
-        {state.kind === 'error' ? (
-          <Text style={styles.errorText} testID="ticket-details-error">
-            {state.message}
-          </Text>
-        ) : null}
-        {state.kind === 'ready' ? (
+    <>
+      {visible && state.kind === 'loading' ? (
+        <LoadingOverlay a11yLabel={strings.tickets.detailsLoading} />
+      ) : null}
+      <AppModal
+        visible={visible && state.kind !== 'loading'}
+        onClose={onClose}
+        maxWidth={520}
+      >
+        <View style={styles.sheet} testID="ticket-details-modal">
+          {state.kind === 'error' ? (
+            <Text style={styles.errorText} testID="ticket-details-error">
+              {state.message}
+            </Text>
+          ) : null}
+          {state.kind === 'ready' ? (
           <View style={styles.content} testID="ticket-details-content">
             <View style={styles.headerRow}>
               <Text style={styles.heading}>{strings.tickets.detailsTitle}</Text>
@@ -167,13 +168,14 @@ export function TicketDetailsModal({
             </View>
           </View>
         ) : null}
-        <AppButton
-          label={strings.tickets.close}
-          onPress={onClose}
-          testID="ticket-details-close"
-        />
-      </View>
-    </AppModal>
+          <AppButton
+            label={strings.tickets.close}
+            onPress={onClose}
+            testID="ticket-details-close"
+          />
+        </View>
+      </AppModal>
+    </>
   );
 }
 
