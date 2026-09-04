@@ -150,23 +150,7 @@ export const MenuItemCard = memo(function MenuItemCard({
                 disabled={unavailable}
                 quantity={quantity}
                 min={item.minQuantity ?? undefined}
-                minTooltip={
-                  item.minQuantity
-                    ? strings.menu.minQuantityTooltip.replace(
-                        '{minQty}',
-                        String(item.minQuantity),
-                      )
-                    : undefined
-                }
                 max={item.maxQuantity ?? DEFAULT_MAX_QUANTITY}
-                maxTooltip={
-                  item.maxQuantity
-                    ? strings.menu.maxQuantityTooltip.replace(
-                        '{maxQty}',
-                        String(item.maxQuantity),
-                      )
-                    : undefined
-                }
                 onIncrement={
                   onIncrement ? () => onIncrement(item.id) : () => {}
                 }
