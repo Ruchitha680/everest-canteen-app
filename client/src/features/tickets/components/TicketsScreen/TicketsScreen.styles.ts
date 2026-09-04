@@ -33,7 +33,7 @@ export const createStyles = (
     },
     filterBarSticky: {
       backgroundColor: colors.surface,
-      gap: spacing.lg,
+      gap: compact ? spacing.lg + 2 : spacing.md,
       paddingTop: spacing.md,
       paddingBottom: spacing.md,
     },
