@@ -164,6 +164,7 @@
     "categoryNamePlaceholder": "e.g. Desserts, Non-veg Curries",
     "pickIconLabel": "Pick an icon",
     "categoryNameRequired": "Category name is required",
+    "categoryNameInvalid": "Category name must start with a letter",
     "categoryNameTooLong": "Category name must be 30 characters or fewer",
     "categoryNameDuplicate": "A category with this name already exists",
     "deleteCategoryTitle": "Delete category?",
