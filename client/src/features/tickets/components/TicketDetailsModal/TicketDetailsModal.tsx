@@ -112,74 +112,76 @@ export function TicketDetailsModal({
             </Text>
           ) : null}
           {state.kind === 'ready' ? (
-          <View style={styles.content} testID="ticket-details-content">
-            <View style={styles.headerRow}>
-              <Text style={styles.heading}>{strings.tickets.detailsTitle}</Text>
-              <View
-                style={[
-                  styles.statusBadge,
-                  state.ticket.status === 'Open'
-                    ? styles.statusOpen
-                    : styles.statusResolved,
-                ]}
-                testID={`ticket-details-status-${state.ticket.id}`}
-              >
-                <Text
-                  style={[
-                    styles.statusBadgeText,
-                    state.ticket.status === 'Open'
-                      ? styles.statusOpenText
-                      : styles.statusResolvedText,
-                  ]}
-                >
-                  {state.ticket.status === 'Open'
-                    ? strings.tickets.statusOpen
-                    : strings.tickets.statusResolved}
+            <View style={styles.content} testID="ticket-details-content">
+              <View style={styles.headerRow}>
+                <Text style={styles.heading}>
+                  {strings.tickets.detailsTitle}
                 </Text>
+                <View
+                  style={[
+                    styles.statusBadge,
+                    state.ticket.status === 'Open'
+                      ? styles.statusOpen
+                      : styles.statusResolved,
+                  ]}
+                  testID={`ticket-details-status-${state.ticket.id}`}
+                >
+                  <Text
+                    style={[
+                      styles.statusBadgeText,
+                      state.ticket.status === 'Open'
+                        ? styles.statusOpenText
+                        : styles.statusResolvedText,
+                    ]}
+                  >
+                    {state.ticket.status === 'Open'
+                      ? strings.tickets.statusOpen
+                      : strings.tickets.statusResolved}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.title}>{state.ticket.title}</Text>
+              <View style={styles.rows}>
+                <DetailRow
+                  label={strings.tickets.locationLabel}
+                  value={state.ticket.location}
+                />
+                <DetailRow
+                  label={strings.tickets.categoryLabel}
+                  value={
+                    TICKET_CATEGORIES.find(
+                      (entry) => entry.id === state.ticket.category,
+                    )?.label ?? state.ticket.category
+                  }
+                />
+                {state.ticket.description.length > 0 ? (
+                  <DetailRow
+                    label={strings.tickets.descriptionLabel}
+                    value={state.ticket.description}
+                  />
+                ) : null}
+                <DetailRow
+                  label={strings.tickets.createdLabel}
+                  value={
+                    state.ticket.createdAt
+                      ? formatOrderTimestamp(state.ticket.createdAt)
+                      : state.ticket.time
+                  }
+                />
+                <DetailRow
+                  label={strings.tickets.raisedByLabel}
+                  value={
+                    sessionUid &&
+                    state.ticket.raisedByUid === sessionUid &&
+                    state.ticket.raisedByUid.length > 0
+                      ? `${state.ticket.raisedByName} (${strings.tickets.raisedByYou ?? 'you'})`
+                      : state.ticket.raisedByName
+                  }
+                  testID={`ticket-raised-by-${state.ticket.id}`}
+                />
               </View>
             </View>
-            <Text style={styles.title}>{state.ticket.title}</Text>
-            <View style={styles.rows}>
-              <DetailRow
-                label={strings.tickets.locationLabel}
-                value={state.ticket.location}
-              />
-              <DetailRow
-                label={strings.tickets.categoryLabel}
-                value={
-                  TICKET_CATEGORIES.find(
-                    (entry) => entry.id === state.ticket.category,
-                  )?.label ?? state.ticket.category
-                }
-              />
-              {state.ticket.description.length > 0 ? (
-                <DetailRow
-                  label={strings.tickets.descriptionLabel}
-                  value={state.ticket.description}
-                />
-              ) : null}
-              <DetailRow
-                label={strings.tickets.createdLabel}
-                value={
-                  state.ticket.createdAt
-                    ? formatOrderTimestamp(state.ticket.createdAt)
-                    : state.ticket.time
-                }
-              />
-              <DetailRow
-                label={strings.tickets.raisedByLabel}
-                value={
-                  sessionUid &&
-                  state.ticket.raisedByUid === sessionUid &&
-                  state.ticket.raisedByUid.length > 0
-                    ? `${state.ticket.raisedByName} (${strings.tickets.raisedByYou ?? 'you'})`
-                    : state.ticket.raisedByName
-                }
-                testID={`ticket-raised-by-${state.ticket.id}`}
-              />
-            </View>
-          </View>
-        ) : null}
+          ) : null}
           <AppButton
             label={strings.tickets.close}
             onPress={onClose}
