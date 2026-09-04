@@ -36,12 +36,13 @@ export function CategoryFilterBar({
   }, [selectedId]);
 
   return (
-    <View testID="category-filter-bar">
+    <View testID="category-filter-bar" style={styles.container}>
       <ScrollView
         ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
+        style={styles.scroll}
       >
         {categories.map((category) => (
           <View
@@ -57,21 +58,21 @@ export function CategoryFilterBar({
             />
           </View>
         ))}
-        {isChef ? (
-          <Pressable
-            testID="category-add"
-            accessibilityRole="button"
-            accessibilityLabel={strings.menu.addCategoryAccessibilityLabel}
-            style={({ pressed }) => [
-              styles.addButton,
-              pressed && styles.addButtonPressed,
-            ]}
-            onPress={onAddCategory}
-          >
-            <Text style={styles.addIcon}>+</Text>
-          </Pressable>
-        ) : null}
       </ScrollView>
+      {isChef ? (
+        <Pressable
+          testID="category-add"
+          accessibilityRole="button"
+          accessibilityLabel={strings.menu.addCategoryAccessibilityLabel}
+          style={({ pressed }) => [
+            styles.addButton,
+            pressed && styles.addButtonPressed,
+          ]}
+          onPress={onAddCategory}
+        >
+          <Text style={styles.addIcon}>+</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
