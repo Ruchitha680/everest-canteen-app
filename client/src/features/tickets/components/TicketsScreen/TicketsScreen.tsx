@@ -423,7 +423,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         onClose={() => {
           setDetailsTicketId(null);
         }}
-        onDelete={openDeleteForm}
       />
 
       <ConfirmDialog
