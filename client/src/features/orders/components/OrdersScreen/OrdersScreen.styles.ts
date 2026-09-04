@@ -311,18 +311,22 @@ export function createSegmentOverrides({
   colors,
   shadow,
   fonts,
-}: Pick<Theme, 'colors' | 'shadow' | 'fonts'>): SegmentStyleOverrides {
+  radius,
+}: Pick<
+  Theme,
+  'colors' | 'shadow' | 'fonts' | 'radius'
+>): SegmentStyleOverrides {
   return {
     track: {
       height: 48,
-      borderRadius: 16,
+      borderRadius: radius.field,
       borderWidth: 1,
       borderColor: colors.borderSoft,
       backgroundColor: colors.trackBg,
       padding: 4,
     },
     segment: {
-      borderRadius: 14,
+      borderRadius: radius.field,
     },
     segmentActive: {
       backgroundColor: colors.card,

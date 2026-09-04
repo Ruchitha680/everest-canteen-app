@@ -38,8 +38,9 @@ export const createStyles = (
     },
     filterBarSticky: {
       backgroundColor: colors.surface,
-      gap: spacing.md,
-      paddingBottom: spacing.xs,
+      gap: spacing.lg,
+      paddingTop: spacing.m,
+      paddingBottom: spacing.md,
     },
     sectionHeading: {
       flexDirection: 'row',

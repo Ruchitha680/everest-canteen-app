@@ -8,7 +8,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       gap: spacing.sm,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: radius.control,
+      borderRadius: radius.field,
       backgroundColor: colors.card,
       padding: spacing.xs,
     },
@@ -17,7 +17,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       paddingVertical: spacing.sm,
-      borderRadius: radius.control,
+      borderRadius: radius.field,
     },
     segmentActive: {
       backgroundColor: colors.splashBackground,
