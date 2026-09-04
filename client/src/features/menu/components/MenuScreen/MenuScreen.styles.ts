@@ -40,7 +40,7 @@ export const createStyles = (
       backgroundColor: colors.surface,
       gap: spacing.lg,
       paddingTop: spacing.m,
-      paddingBottom: spacing.xs,
+      paddingBottom: spacing.md,
     },
     sectionHeading: {
       flexDirection: 'row',
