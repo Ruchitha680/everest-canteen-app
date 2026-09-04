@@ -1,6 +1,7 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import strings from '../../../../constants/strings.json';
 import { AddCategoryModal } from './AddCategoryModal';
 import { CATEGORY_ICONS } from './categoryIcons';
 
@@ -36,11 +37,6 @@ describe('AddCategoryModal', () => {
         .findByProps({ testID: 'add-category-name' })
         .props.onChangeText('Desserts');
     });
-    expect(
-      tree.root.findByProps({ testID: 'add-category-save' }).props
-        .accessibilityState.disabled,
-    ).toBe(false);
-
     await act(async () => {
       tree.root.findByProps({ testID: 'add-category-save' }).props.onPress();
     });
@@ -68,16 +64,96 @@ describe('AddCategoryModal', () => {
     expect(saved).toEqual({ label: 'Desserts', emoji: chosen });
   });
 
-  it('disables save for an empty name', async () => {
-    const tree = await renderModal(() => {});
+  it('shows required error and does not save when name is empty', async () => {
+    let saved: { label: string; emoji?: string } | null = null;
+    const tree = await renderModal((label, emoji) => {
+      saved = { label, emoji };
+    });
 
+    await act(async () => {
+      tree.root.findByProps({ testID: 'add-category-save' }).props.onPress();
+    });
+    expect(saved).toBeNull();
     expect(
-      tree.root.findByProps({ testID: 'add-category-save' }).props
-        .accessibilityState.disabled,
-    ).toBe(true);
+      tree.root.findByProps({ testID: 'add-category-error' }).props.children,
+    ).toBe(strings.menu.categoryNameRequired);
   });
 
-  it('shows a duplicate notice and disables save for an existing label', async () => {
+  it('shows an invalid-name error and does not save when name begins with a digit', async () => {
+    let saved: { label: string; emoji?: string } | null = null;
+    const tree = await renderModal((label, emoji) => {
+      saved = { label, emoji };
+    });
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'add-category-name' })
+        .props.onChangeText('1 Dosa');
+    });
+    await act(async () => {
+      tree.root.findByProps({ testID: 'add-category-save' }).props.onPress();
+    });
+    expect(saved).toBeNull();
+    expect(
+      tree.root.findByProps({ testID: 'add-category-error' }).props.children,
+    ).toBe(strings.menu.categoryNameInvalid);
+  });
+
+  it('saves a name with spaces and numbers when it starts with a letter', async () => {
+    let saved: { label: string; emoji?: string } | null = null;
+    const tree = await renderModal((label, emoji) => {
+      saved = { label, emoji };
+    });
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'add-category-name' })
+        .props.onChangeText('Dosa 2');
+    });
+    await act(async () => {
+      tree.root.findByProps({ testID: 'add-category-save' }).props.onPress();
+    });
+    expect(saved).toEqual({ label: 'Dosa 2', emoji: CATEGORY_ICONS[0] });
+  });
+
+  it('saves a name with special characters when it starts with a letter', async () => {
+    let saved: { label: string; emoji?: string } | null = null;
+    const tree = await renderModal((label, emoji) => {
+      saved = { label, emoji };
+    });
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'add-category-name' })
+        .props.onChangeText('Dosa!');
+    });
+    await act(async () => {
+      tree.root.findByProps({ testID: 'add-category-save' }).props.onPress();
+    });
+    expect(saved).toEqual({ label: 'Dosa!', emoji: CATEGORY_ICONS[0] });
+  });
+
+  it('shows an invalid-name error and does not save when name begins with a special character', async () => {
+    let saved: { label: string; emoji?: string } | null = null;
+    const tree = await renderModal((label, emoji) => {
+      saved = { label, emoji };
+    });
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'add-category-name' })
+        .props.onChangeText('!Dosa');
+    });
+    await act(async () => {
+      tree.root.findByProps({ testID: 'add-category-save' }).props.onPress();
+    });
+    expect(saved).toBeNull();
+    expect(
+      tree.root.findByProps({ testID: 'add-category-error' }).props.children,
+    ).toBe(strings.menu.categoryNameInvalid);
+  });
+
+  it('shows a duplicate notice for an existing label', async () => {
     const tree = await renderModal(() => {}, ['Breakfast']);
 
     await act(async () => {
@@ -85,14 +161,13 @@ describe('AddCategoryModal', () => {
         .findByProps({ testID: 'add-category-name' })
         .props.onChangeText('breakfast');
     });
+    await act(async () => {
+      tree.root.findByProps({ testID: 'add-category-save' }).props.onPress();
+    });
 
     expect(
       tree.root.findByProps({ testID: 'add-category-error' }),
     ).toBeDefined();
-    expect(
-      tree.root.findByProps({ testID: 'add-category-save' }).props
-        .accessibilityState.disabled,
-    ).toBe(true);
   });
 
   it('reports close through the cancel button', async () => {
