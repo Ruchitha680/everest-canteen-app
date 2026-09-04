@@ -101,9 +101,7 @@ export function TicketDetailsModal({
         {state.kind === 'ready' ? (
           <View style={styles.content} testID="ticket-details-content">
             <View style={styles.headerRow}>
-              <Text style={styles.heading}>
-                {strings.tickets.detailsTitle}
-              </Text>
+              <Text style={styles.heading}>{strings.tickets.detailsTitle}</Text>
               <View
                 style={[
                   styles.statusBadge,

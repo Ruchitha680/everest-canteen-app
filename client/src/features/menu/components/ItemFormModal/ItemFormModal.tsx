@@ -227,11 +227,7 @@ export function ItemFormModal({
   }
 
   return (
-    <AppModal
-      visible={visible}
-      onClose={onClose}
-      closeOnOutsidePress={false}
-    >
+    <AppModal visible={visible} onClose={onClose} closeOnOutsidePress={false}>
       <View ref={sheetRef} style={styles.sheet} testID="item-form-modal">
         <ScrollView
           style={styles.scroll}
