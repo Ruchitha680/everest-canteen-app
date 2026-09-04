@@ -81,6 +81,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [placing, setPlacing] = useState(false);
   const [processingOrder, setProcessingOrder] = useState(false);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [ordersLoaded, setOrdersLoaded] = useState(false);
   const [paymentPopup, setPaymentPopup] = useState<PaymentPopup | null>(null);
   const closePaymentPopup = useCallback(() => setPaymentPopup(null), []);
 
@@ -202,16 +203,16 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
     const refresh = () => {
       void loadUserOrders().then((cached) => {
-        if (mounted && cached) {
-          // Smoothly reflow the list when an order moves between statuses
-          // (e.g. chef marks it Done). Android needs the explicit hint;
-          // iOS and web animate layout changes natively.
-          if (Platform.OS === 'android') {
-            LayoutAnimation.configureNext(
-              LayoutAnimation.Presets.easeInEaseOut,
-            );
+        if (mounted) {
+          if (cached) {
+            if (Platform.OS === 'android') {
+              LayoutAnimation.configureNext(
+                LayoutAnimation.Presets.easeInEaseOut,
+              );
+            }
+            setOrders(cached);
           }
-          setOrders(cached);
+          setOrdersLoaded(true);
         }
       });
     };
@@ -327,12 +328,16 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
             setProcessingOrder(false);
           }
         }
+        if (!cancelled) {
+          setOrdersLoaded(true);
+        }
       })
       .catch(() => {
         // Fetch failed; drop the loader so the screen isn't stuck.
         // The order will still surface via the next refresh or realtime listener.
         if (!cancelled) {
           setProcessingOrder(false);
+          setOrdersLoaded(true);
         }
       });
 
@@ -517,6 +522,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
               options={STATUS_TABS.map((tab) => ({
                 key: tab,
                 label: strings.orders[tab],
+                ...(tab === 'ongoing' ? { badge: ongoingOrders.length } : {}),
               }))}
               activeKey={statusTab}
               onChange={(key) => setStatusTab(key as StatusTab)}
@@ -552,7 +558,15 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                   {strings.orders.delivered}
                 </Text>
 
-                {doneOrders.length === 0 ? (
+                {!ordersLoaded ? (
+                  <View style={styles.emptyScreen}>
+                    <ActivityIndicator
+                      size="large"
+                      color={theme.colors.orangeDeep}
+                      testID="orders-delivered-loading"
+                    />
+                  </View>
+                ) : doneOrders.length === 0 ? (
                   <View style={styles.emptyScreen}>
                     <CenteredState
                       emoji="📦"
