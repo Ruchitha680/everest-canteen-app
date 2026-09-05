@@ -5,6 +5,7 @@ import {
   ScrollView,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -37,6 +38,11 @@ interface ReportIssueModalProps {
 
 const DEFAULT_CATEGORY: TicketCategoryId = 'electrician';
 
+/** The sheet must never outgrow the viewport so its scroll area can take over. */
+function maxSheetHeight(windowHeight: number): number {
+  return Math.min(Math.round(windowHeight * 0.92), 680);
+}
+
 export function ReportIssueModal({
   visible,
   onClose,
@@ -45,7 +51,8 @@ export function ReportIssueModal({
   initialValues,
 }: ReportIssueModalProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const { height: windowHeight } = useWindowDimensions();
+  const styles = createStyles(theme, maxSheetHeight(windowHeight));
   const isEditMode = mode === 'edit';
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');

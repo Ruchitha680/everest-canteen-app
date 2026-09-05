@@ -2,21 +2,25 @@ import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  fonts,
-}: Theme) =>
+export const createStyles = (
+  {
+    colors,
+    radius,
+    spacing,
+    typography,
+    fonts,
+  }: Theme,
+  sheetMaxHeight: number,
+) =>
   StyleSheet.create({
     sheet: {
-      maxHeight: '100%',
+      maxHeight: sheetMaxHeight,
       gap: spacing.md,
       paddingBottom: spacing.md,
     },
     scroll: {
-      flex: 1,
+      flexGrow: 1,
+      flexShrink: 1,
     },
     sheetContent: {
       gap: spacing.sm + 2,
