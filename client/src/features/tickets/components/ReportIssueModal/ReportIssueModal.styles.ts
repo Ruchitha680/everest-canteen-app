@@ -3,13 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  {
-    colors,
-    radius,
-    spacing,
-    typography,
-    fonts,
-  }: Theme,
+  { colors, radius, spacing, typography, fonts }: Theme,
   sheetMaxHeight: number,
 ) =>
   StyleSheet.create({

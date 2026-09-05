@@ -2,13 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  fonts,
-  spacing,
-  radius,
-  typography,
-}: Theme) =>
+export const createStyles = ({ colors, fonts, spacing, typography }: Theme) =>
   StyleSheet.create({
     sheet: {
       gap: spacing.md,
@@ -18,11 +12,6 @@ export const createStyles = ({
       fontFamily: fonts.bold,
       fontSize: typography.size.lg,
       color: colors.heading,
-    },
-    headerRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
     },
     message: {
       fontFamily: fonts.regular,
@@ -36,13 +25,6 @@ export const createStyles = ({
     },
     content: {
       gap: spacing.md,
-    },
-    title: {
-      ...typography.wrap,
-      fontFamily: fonts.bold,
-      fontSize: typography.size.md,
-      lineHeight: typography.size.md + 6,
-      color: colors.heading,
     },
     rows: {
       gap: spacing.sm + 2,
@@ -66,26 +48,12 @@ export const createStyles = ({
       fontSize: typography.size.sm,
       color: colors.text,
     },
-    statusBadge: {
-      alignSelf: 'flex-start',
-      borderRadius: radius.statusPill,
-      paddingHorizontal: spacing.md + 2,
-      paddingVertical: spacing.xs + 2,
-    },
-    statusOpen: {
-      backgroundColor: colors.lightDelete,
-    },
-    statusResolved: {
-      backgroundColor: colors.lightGreen,
-    },
-    statusBadgeText: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.sm,
-    },
     statusOpenText: {
+      fontFamily: fonts.semibold,
       color: colors.error,
     },
     statusResolvedText: {
+      fontFamily: fonts.semibold,
       color: colors.green,
     },
     loadingOverlay: {

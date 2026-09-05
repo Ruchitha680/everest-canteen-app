@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, type StyleProp, type TextStyle } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppButton } from '../../../../components/AppButton/AppButton';
@@ -113,35 +113,12 @@ export function TicketDetailsModal({
           ) : null}
           {state.kind === 'ready' ? (
             <View style={styles.content} testID="ticket-details-content">
-              <View style={styles.headerRow}>
-                <Text style={styles.heading}>
-                  {strings.tickets.detailsTitle}
-                </Text>
-                <View
-                  style={[
-                    styles.statusBadge,
-                    state.ticket.status === 'Open'
-                      ? styles.statusOpen
-                      : styles.statusResolved,
-                  ]}
-                  testID={`ticket-details-status-${state.ticket.id}`}
-                >
-                  <Text
-                    style={[
-                      styles.statusBadgeText,
-                      state.ticket.status === 'Open'
-                        ? styles.statusOpenText
-                        : styles.statusResolvedText,
-                    ]}
-                  >
-                    {state.ticket.status === 'Open'
-                      ? strings.tickets.statusOpen
-                      : strings.tickets.statusResolved}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.title}>{state.ticket.title}</Text>
+              <Text style={styles.heading}>{strings.tickets.detailsTitle}</Text>
               <View style={styles.rows}>
+                <DetailRow
+                  label={strings.tickets.titleLabel}
+                  value={state.ticket.title}
+                />
                 <DetailRow
                   label={strings.tickets.locationLabel}
                   value={state.ticket.location}
@@ -154,19 +131,19 @@ export function TicketDetailsModal({
                     )?.label ?? state.ticket.category
                   }
                 />
-                {state.ticket.description.length > 0 ? (
-                  <DetailRow
-                    label={strings.tickets.descriptionLabel}
-                    value={state.ticket.description}
-                  />
-                ) : null}
                 <DetailRow
-                  label={strings.tickets.createdLabel}
+                  label={strings.tickets.statusLabel}
                   value={
-                    state.ticket.createdAt
-                      ? formatOrderTimestamp(state.ticket.createdAt)
-                      : state.ticket.time
+                    state.ticket.status === 'Open'
+                      ? strings.tickets.statusOpen
+                      : strings.tickets.statusResolved
                   }
+                  valueStyle={
+                    state.ticket.status === 'Open'
+                      ? styles.statusOpenText
+                      : styles.statusResolvedText
+                  }
+                  testID={`ticket-details-status-${state.ticket.id}`}
                 />
                 <DetailRow
                   label={strings.tickets.raisedByLabel}
@@ -179,6 +156,20 @@ export function TicketDetailsModal({
                   }
                   testID={`ticket-raised-by-${state.ticket.id}`}
                 />
+                <DetailRow
+                  label={strings.tickets.createdLabel}
+                  value={
+                    state.ticket.createdAt
+                      ? formatOrderTimestamp(state.ticket.createdAt)
+                      : state.ticket.time
+                  }
+                />
+                {state.ticket.description.length > 0 ? (
+                  <DetailRow
+                    label={strings.tickets.descriptionLabel}
+                    value={state.ticket.description}
+                  />
+                ) : null}
               </View>
             </View>
           ) : null}
@@ -196,10 +187,12 @@ export function TicketDetailsModal({
 function DetailRow({
   label,
   value,
+  valueStyle,
   testID,
 }: {
   label: string;
   value: string;
+  valueStyle?: StyleProp<TextStyle>;
   testID?: string;
 }) {
   const theme = useTheme();
@@ -207,7 +200,7 @@ function DetailRow({
   return (
     <View style={styles.row}>
       <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={styles.detailValue} testID={testID}>
+      <Text style={[styles.detailValue, valueStyle]} testID={testID}>
         {value}
       </Text>
     </View>
