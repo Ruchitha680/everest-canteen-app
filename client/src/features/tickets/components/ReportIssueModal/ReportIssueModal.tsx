@@ -130,7 +130,12 @@ export function ReportIssueModal({
     category.length > 0;
 
   return (
-    <AppModal visible={visible} onClose={onClose} maxWidth={520}>
+    <AppModal
+      visible={visible}
+      onClose={onClose}
+      maxWidth={520}
+      closeOnOutsidePress={false}
+    >
       <View ref={sheetRef} style={styles.sheet} testID="report-modal">
         <Text style={styles.title}>
           {isEditMode ? strings.tickets.editTitle : strings.tickets.reportTitle}
