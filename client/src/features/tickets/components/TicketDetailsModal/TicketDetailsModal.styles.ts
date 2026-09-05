@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
 
@@ -8,6 +8,7 @@ export const createStyles = ({
   spacing,
   radius,
   typography,
+  palette,
 }: Theme) =>
   StyleSheet.create({
     sheet: {
@@ -38,12 +39,20 @@ export const createStyles = ({
       gap: spacing.md,
     },
     rows: {
-      gap: spacing.sm + 2,
+      flexDirection: 'column',
     },
     row: {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor:
+        Platform.OS !== 'web' && colors.card === palette.darkCard
+          ? colors.muted
+          : colors.borderSoft,
     },
     detailLabel: {
       ...typography.wrap,
