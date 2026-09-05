@@ -11,13 +11,12 @@ export const createStyles = ({
 }: Theme) =>
   StyleSheet.create({
     sheet: {
-      minHeight: 340,
-      justifyContent: 'space-between',
+      maxHeight: '100%',
       gap: spacing.md,
       paddingBottom: spacing.md,
     },
     scroll: {
-      flexShrink: 1,
+      flex: 1,
     },
     sheetContent: {
       gap: spacing.sm + 2,
@@ -38,6 +37,7 @@ export const createStyles = ({
       fontSize: typography.size.lg,
       color: colors.heading,
       marginBottom: spacing.xs,
+      flexShrink: 0,
     },
     errorText: {
       fontFamily: fonts.medium,
@@ -48,6 +48,7 @@ export const createStyles = ({
       flexDirection: 'row',
       justifyContent: 'flex-end',
       gap: spacing.sm,
+      flexShrink: 0,
     },
     button: {
       flex: 1,
