@@ -311,25 +311,29 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
             a Fragment) so stickyHeaderIndices can pin only it — the ticket
             list below stays free to scroll. */}
         <View style={styles.filterBarSticky}>
-          <SearchInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={strings.tickets.searchPlaceholder}
-          />
+          <View style={styles.filterItem}>
+            <SearchInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={strings.tickets.searchPlaceholder}
+            />
+          </View>
 
-          <SegmentedToggle
-            options={STATUS_TABS.map((tab) => ({
-              key: tab.id,
-              label:
-                tab.id === RESOLVED_TAB_ID
-                  ? strings.tickets.resolvedTabLabel
-                  : strings.tickets.openTabLabel,
-            }))}
-            activeKey={selectedStatusId}
-            onChange={setSelectedStatusId}
-            testIDPrefix="status-tab"
-            styleOverrides={segmentStyles}
-          />
+          <View style={styles.filterItem}>
+            <SegmentedToggle
+              options={STATUS_TABS.map((tab) => ({
+                key: tab.id,
+                label:
+                  tab.id === RESOLVED_TAB_ID
+                    ? strings.tickets.resolvedTabLabel
+                    : strings.tickets.openTabLabel,
+              }))}
+              activeKey={selectedStatusId}
+              onChange={setSelectedStatusId}
+              testIDPrefix="status-tab"
+              styleOverrides={segmentStyles}
+            />
+          </View>
 
           <TicketCategoryTabs
             categories={TICKET_CATEGORIES.filter(
