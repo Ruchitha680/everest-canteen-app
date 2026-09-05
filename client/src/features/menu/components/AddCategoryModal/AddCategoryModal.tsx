@@ -154,10 +154,7 @@ export function AddCategoryModal({
           <Pressable
             testID="add-category-save"
             onPress={submit}
-            style={[
-              styles.button,
-              styles.primaryButton,
-            ]}
+            style={[styles.button, styles.primaryButton]}
           >
             <Text style={[styles.buttonLabel, styles.primaryLabel]}>
               {strings.menu.addCategory}
