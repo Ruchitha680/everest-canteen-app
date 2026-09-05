@@ -145,10 +145,12 @@ export function TicketDetailsModal({
                   label={strings.tickets.titleLabel}
                   value={state.ticket.title}
                 />
+                <View style={styles.divider} />
                 <DetailRow
                   label={strings.tickets.locationLabel}
                   value={state.ticket.location}
                 />
+                <View style={styles.divider} />
                 <DetailRow
                   label={strings.tickets.categoryLabel}
                   value={
@@ -156,7 +158,13 @@ export function TicketDetailsModal({
                       (entry) => entry.id === state.ticket.category,
                     )?.label ?? state.ticket.category
                   }
+                  icon={
+                    TICKET_CATEGORIES.find(
+                      (entry) => entry.id === state.ticket.category,
+                    )?.emoji
+                  }
                 />
+                <View style={styles.divider} />
                 <DetailRow
                   label={strings.tickets.raisedByLabel}
                   value={
@@ -168,6 +176,7 @@ export function TicketDetailsModal({
                   }
                   testID={`ticket-raised-by-${state.ticket.id}`}
                 />
+                <View style={styles.divider} />
                 <DetailRow
                   label={strings.tickets.createdLabel}
                   value={
@@ -177,10 +186,13 @@ export function TicketDetailsModal({
                   }
                 />
                 {state.ticket.description.length > 0 ? (
-                  <DetailRow
-                    label={strings.tickets.descriptionLabel}
-                    value={state.ticket.description}
-                  />
+                  <>
+                    <View style={styles.divider} />
+                    <DetailRow
+                      label={strings.tickets.descriptionLabel}
+                      value={state.ticket.description}
+                    />
+                  </>
                 ) : null}
               </View>
             </View>
@@ -199,10 +211,12 @@ export function TicketDetailsModal({
 function DetailRow({
   label,
   value,
+  icon,
   testID,
 }: {
   label: string;
   value: string;
+  icon?: string;
   testID?: string;
 }) {
   const theme = useTheme();
@@ -211,7 +225,7 @@ function DetailRow({
     <View style={styles.row}>
       <Text style={styles.detailLabel}>{label}</Text>
       <Text style={styles.detailValue} testID={testID}>
-        {value}
+        {icon ? `${icon} ${value}` : value}
       </Text>
     </View>
   );
