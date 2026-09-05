@@ -224,7 +224,6 @@
     "cancel": "Cancel",
     "statusOpen": "Open",
     "statusResolved": "Resolved",
-    "statusLabel": "Status",
     "markResolved": "Mark as Resolved",
     "editAction": "Edit ticket",
     "viewDetails": "View Details",
