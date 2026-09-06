@@ -11,6 +11,7 @@ export const createStyles = (
       maxHeight: sheetMaxHeight,
       gap: spacing.md,
       paddingBottom: spacing.md,
+      overflow: 'hidden',
     },
     scroll: {
       flexGrow: 1,

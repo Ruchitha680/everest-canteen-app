@@ -67,6 +67,7 @@ export async function deleteSession(uid: string): Promise<boolean> {
 
 export async function updateHeartbeat(
   uid: string,
+  sessionId?: string,
 ): Promise<{ lastActiveAt: string } | null> {
   const snapshot = await docRef(uid).get();
 
@@ -76,6 +77,10 @@ export async function updateHeartbeat(
 
   const data = snapshot.data() ?? {};
   if (data.invalidatedAt) {
+    return null;
+  }
+
+  if (data.sessionId && sessionId !== data.sessionId) {
     return null;
   }
 

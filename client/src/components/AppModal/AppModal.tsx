@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import {
   Keyboard,
   Platform,
@@ -39,7 +39,7 @@ export function AppModal({
   const theme = useTheme();
   const styles = createStyles(theme);
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { height: windowHeight, width } = useWindowDimensions();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -64,6 +64,23 @@ export function AppModal({
   // still gets the popup, never the mobile bottom sheet.
   const isDialog = Platform.OS === 'web' || width > dimensions.mobileMaxWidth;
   const panelPressed = useRef(false);
+
+  const panelMaxHeight = useMemo(() => {
+    if (keyboardHeight <= 0) {
+      return undefined;
+    }
+    const bottomInset = isDialog
+      ? insets.bottom
+      : Math.max(insets.bottom, theme.spacing.lg);
+    return windowHeight - keyboardHeight - insets.top - bottomInset;
+  }, [
+    keyboardHeight,
+    windowHeight,
+    insets.top,
+    insets.bottom,
+    isDialog,
+    theme.spacing.lg,
+  ]);
 
   return (
     <Modal
@@ -90,8 +107,6 @@ export function AppModal({
           style={[
             styles.avoid,
             isDialog ? styles.avoidCentered : styles.avoidSheet,
-            !isDialog &&
-              keyboardHeight > 0 && { paddingBottom: keyboardHeight },
           ]}
         >
           <Pressable
@@ -102,6 +117,7 @@ export function AppModal({
               !isDialog && {
                 paddingBottom: Math.max(insets.bottom, theme.spacing.lg),
               },
+              panelMaxHeight !== undefined && { maxHeight: panelMaxHeight },
             ]}
             onPressIn={() => {
               panelPressed.current = true;

@@ -1,7 +1,7 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   type Auth,
-  browserSessionPersistence,
+  browserLocalPersistence,
   getAuth,
   initializeAuth,
   type Persistence,
@@ -48,13 +48,16 @@ export function getFirebaseAuth(): Auth {
   if (!cachedAuth) {
     const app = ensureApp();
     if (Platform.OS === 'web') {
-      // Each browser tab owns an isolated Firebase auth session (per-tab
-      // sessionStorage) so a freshly opened tab can never silently restore a
-      // session that a different tab or device owns anymore. The session
-      // survives the active tab's refresh, matching single-session semantics.
+      // localStorage-backed persistence makes one Firebase login the account
+      // of the whole browser: every tab of this browser shares the same
+      // signed-in state, so a freshly opened tab shows the member's session
+      // instead of a second sign-in. Single-session semantics are still
+      // enforced server-side (sessions/{uid}) and reconciled per-tab by the
+      // status poll, which signs the whole browser out when another device
+      // takes the session over.
       try {
         cachedAuth = initializeAuth(app, {
-          persistence: browserSessionPersistence,
+          persistence: browserLocalPersistence,
         });
       } catch {
         // Already initialized earlier in this session (e.g. fast refresh).

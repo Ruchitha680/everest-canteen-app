@@ -7,6 +7,7 @@ const mockCheckSession = jest.fn();
 const mockGenerateSessionId = jest.fn();
 const mockStoreOwnSession = jest.fn();
 const mockMarkSessionInvalidated = jest.fn();
+const mockClearOwnSession = jest.fn();
 
 jest.mock('../services/sessionService', () => ({
   checkSession: (...args: unknown[]) => mockCheckSession(...args),
@@ -21,6 +22,7 @@ jest.mock('../services/sessionTracker', () => ({
   storeOwnSession: (...args: unknown[]) => mockStoreOwnSession(...args),
   markSessionInvalidated: (...args: unknown[]) =>
     mockMarkSessionInvalidated(...args),
+  clearOwnSession: (...args: unknown[]) => mockClearOwnSession(...args),
 }));
 
 jest.mock('../../../services/firebase/firebase', () => ({
@@ -96,6 +98,7 @@ describe('useSessionConflict', () => {
         createdAt: '2026-08-26T10:00:00.000Z',
         lastActiveAt: '2026-08-26T10:05:00.000Z',
       });
+      expect(mockClearOwnSession).toHaveBeenCalledWith('uid-1');
     });
 
     it('sets error when check fails', async () => {
@@ -212,6 +215,7 @@ describe('useSessionConflict', () => {
 
       expect(mockCheckSession).not.toHaveBeenCalled();
       expect(mockStoreOwnSession).not.toHaveBeenCalled();
+      expect(mockClearOwnSession).toHaveBeenCalledWith('uid-1');
       expect(harness.state.conflictInfo).toBeNull();
     });
   });

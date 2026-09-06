@@ -124,7 +124,9 @@ export async function invalidateSession(params: {
   }
 }
 
-export async function logoutSession(): Promise<SessionInvalidationResult> {
+export async function logoutSession(
+  sessionId?: string,
+): Promise<SessionInvalidationResult> {
   const token = await getIdToken();
   if (!token) {
     return { ok: false, error: 'invalidCredentials' };
@@ -136,8 +138,10 @@ export async function logoutSession(): Promise<SessionInvalidationResult> {
     const response = await fetch(`${baseUrl}/api/v1/sessions/logout`, {
       method: 'POST',
       headers: {
+        'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
+      body: JSON.stringify({ sessionId }),
     });
 
     if (!response.ok) {
@@ -191,7 +195,9 @@ export async function getSessionStatus(): Promise<SessionStatusResult> {
   }
 }
 
-export async function sendHeartbeat(): Promise<{ ok: boolean }> {
+export async function sendHeartbeat(
+  sessionId?: string,
+): Promise<{ ok: boolean }> {
   const token = await getIdToken();
   if (!token) {
     return { ok: false };
@@ -203,13 +209,36 @@ export async function sendHeartbeat(): Promise<{ ok: boolean }> {
     const response = await fetch(`${baseUrl}/api/v1/sessions/heartbeat`, {
       method: 'POST',
       headers: {
+        'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
+      body: JSON.stringify({ sessionId }),
     });
     return { ok: response.ok };
   } catch {
     return { ok: false };
   }
+}
+
+export function sendLogoutBeacon(sessionId?: string): void {
+  const user = getFirebaseAuth().currentUser;
+  if (!user) {
+    return;
+  }
+  void user
+    .getIdToken()
+    .then((token) => {
+      void fetch(`${apiBaseUrl()}/api/v1/sessions/logout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ sessionId }),
+        keepalive: true,
+      });
+    })
+    .catch(() => undefined);
 }
 
 export async function updateSessionFcmToken(

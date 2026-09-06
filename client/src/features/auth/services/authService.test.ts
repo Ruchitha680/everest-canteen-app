@@ -15,6 +15,9 @@ const mockFirebaseSignOut = jest.fn();
 const mockGetFirebaseAuth = jest.fn();
 const mockFetch = jest.fn();
 const mockCheckSession = jest.fn();
+const mockLogoutSession = jest.fn();
+const mockStoreOwnSession = jest.fn();
+const mockGetOwnSession = jest.fn();
 
 jest.mock('firebase/auth', () => ({
   signInWithEmailAndPassword: (...args: unknown[]) =>
@@ -26,6 +29,12 @@ jest.mock('../../../services/firebase/firebase', () => ({
 }));
 jest.mock('./sessionService', () => ({
   checkSession: (...args: unknown[]) => mockCheckSession(...args),
+  logoutSession: (...args: unknown[]) => mockLogoutSession(...args),
+}));
+jest.mock('../services/sessionTracker', () => ({
+  storeOwnSession: (uid: string, sessionId: string) =>
+    mockStoreOwnSession(uid, sessionId),
+  getOwnSession: (uid: string) => mockGetOwnSession(uid),
 }));
 
 function authError(code: string): Error {
@@ -66,6 +75,11 @@ beforeEach(() => {
     status: 'registered',
     sessionId: 'test-session-id',
   });
+  mockLogoutSession.mockReset();
+  mockLogoutSession.mockResolvedValue({ ok: true });
+  mockStoreOwnSession.mockReset();
+  mockGetOwnSession.mockReset();
+  mockGetOwnSession.mockResolvedValue('own-session-1');
   mockUserDirectory(true);
   global.fetch = mockFetch as unknown as typeof fetch;
 });
@@ -517,6 +531,20 @@ describe('signOut (spec 010)', () => {
 
     const [authArg] = mockFirebaseSignOut.mock.calls[0] ?? [];
     expect(authArg).toEqual({ appId: 'test-auth' });
+  });
+
+  it('passes the stored own sessionId to the server logout', async () => {
+    mockGetFirebaseAuth.mockReturnValue({
+      currentUser: { uid: 'uid-1' },
+      appId: 'test-auth',
+    });
+    mockGetOwnSession.mockResolvedValue('own-session-1');
+    mockFirebaseSignOut.mockResolvedValueOnce(undefined);
+
+    await expect(signOut()).resolves.toBeUndefined();
+
+    expect(mockGetOwnSession).toHaveBeenCalledWith('uid-1');
+    expect(mockLogoutSession).toHaveBeenCalledWith('own-session-1');
   });
 
   it('resolves even when the underlying revoke fails (best-effort)', async () => {

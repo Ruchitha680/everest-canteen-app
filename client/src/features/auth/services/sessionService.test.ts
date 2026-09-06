@@ -3,15 +3,16 @@ import {
   invalidateSession,
   logoutSession,
   getSessionStatus,
+  sendHeartbeat,
+  sendLogoutBeacon,
 } from './sessionService';
 
 const mockGetIdToken = jest.fn();
 const mockCurrentUser = { getIdToken: mockGetIdToken };
+const mockGetFirebaseAuth = jest.fn();
 
 jest.mock('../../../services/firebase/firebase', () => ({
-  getFirebaseAuth: () => ({
-    currentUser: mockCurrentUser,
-  }),
+  getFirebaseAuth: () => mockGetFirebaseAuth(),
 }));
 
 jest.mock('../../../services/registrationApi', () => ({
@@ -25,6 +26,7 @@ describe('sessionService (client)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetIdToken.mockResolvedValue('mock-token');
+    mockGetFirebaseAuth.mockReturnValue({ currentUser: mockCurrentUser });
   });
 
   describe('checkSession', () => {
@@ -159,9 +161,65 @@ describe('sessionService (client)', () => {
           Promise.resolve({ status: 'logged_out', sessionId: 'session-123' }),
       });
 
-      const result = await logoutSession();
+      const result = await logoutSession('session-123');
 
       expect(result.ok).toBe(true);
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://localhost:3000/api/v1/sessions/logout',
+        expect.objectContaining({
+          body: expect.stringContaining('"sessionId":"session-123"'),
+        }),
+      );
+    });
+  });
+
+  describe('sendHeartbeat', () => {
+    it('returns not ok when not authenticated', async () => {
+      mockGetIdToken.mockResolvedValue(null);
+
+      const result = await sendHeartbeat('session-123');
+
+      expect(result.ok).toBe(false);
+    });
+
+    it('sends the owning sessionId in the body', async () => {
+      mockFetch.mockResolvedValue({ ok: true });
+
+      await sendHeartbeat('session-123');
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://localhost:3000/api/v1/sessions/heartbeat',
+        expect.objectContaining({
+          body: expect.stringContaining('"sessionId":"session-123"'),
+        }),
+      );
+    });
+  });
+
+  describe('sendLogoutBeacon', () => {
+    it('stays silent without a signed-in user', () => {
+      mockGetFirebaseAuth.mockReturnValueOnce({ currentUser: null });
+
+      sendLogoutBeacon('session-123');
+
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('sends a keepalive logout with the owning sessionId', async () => {
+      mockGetIdToken.mockResolvedValue('mock-token');
+      mockFetch.mockResolvedValue({ ok: true });
+
+      sendLogoutBeacon('session-123');
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://localhost:3000/api/v1/sessions/logout',
+        expect.objectContaining({
+          keepalive: true,
+          body: expect.stringContaining('"sessionId":"session-123"'),
+        }),
+      );
     });
   });
 

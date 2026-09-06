@@ -65,10 +65,14 @@ export function AuthField({
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputWrap, error ? styles.inputWrapError : null]}>
+      <View style={styles.inputWrap}>
         <TextInput
           testID={testID}
-          style={styles.input}
+          style={[
+            styles.input,
+            secure ? styles.inputSecure : null,
+            error ? styles.inputError : null,
+          ]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}

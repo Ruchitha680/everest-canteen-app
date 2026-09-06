@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -39,8 +41,9 @@ interface ReportIssueModalProps {
 const DEFAULT_CATEGORY: TicketCategoryId = 'electrician';
 
 /** The sheet must never outgrow the viewport so its scroll area can take over. */
-function maxSheetHeight(windowHeight: number): number {
-  return Math.min(Math.round(windowHeight * 0.92), 680);
+function maxSheetHeight(windowHeight: number, keyboardHeight: number): number {
+  const available = windowHeight - keyboardHeight;
+  return Math.min(Math.round(available * 0.92), 680);
 }
 
 export function ReportIssueModal({
@@ -52,7 +55,11 @@ export function ReportIssueModal({
 }: ReportIssueModalProps) {
   const theme = useTheme();
   const { height: windowHeight } = useWindowDimensions();
-  const styles = createStyles(theme, maxSheetHeight(windowHeight));
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const styles = createStyles(
+    theme,
+    maxSheetHeight(windowHeight, keyboardHeight),
+  );
   const isEditMode = mode === 'edit';
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
@@ -63,6 +70,26 @@ export function ReportIssueModal({
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const sheetRef = useRef<View>(null);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      return;
+    }
+    const showEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardHeight(event.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const prevVisibleRef = useRef(false);
   useEffect(() => {

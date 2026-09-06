@@ -96,6 +96,7 @@ export async function logoutSessionHandler(
   next: NextFunction,
 ): Promise<void> {
   const { uid } = req as AuthenticatedRequest;
+  const { sessionId } = (req.body ?? {}) as { sessionId?: unknown };
 
   if (!uid) {
     failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
@@ -103,7 +104,10 @@ export async function logoutSessionHandler(
   }
 
   try {
-    const result = await logoutSession(uid);
+    const result = await logoutSession(
+      uid,
+      typeof sessionId === 'string' ? sessionId : undefined,
+    );
     ok(res, { status: 'logged_out', ...result });
   } catch (err) {
     if (err instanceof SessionNotFoundError) {
@@ -140,6 +144,7 @@ export async function heartbeatHandler(
   next: NextFunction,
 ): Promise<void> {
   const { uid } = req as AuthenticatedRequest;
+  const { sessionId } = (req.body ?? {}) as { sessionId?: unknown };
 
   if (!uid) {
     failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
@@ -147,7 +152,10 @@ export async function heartbeatHandler(
   }
 
   try {
-    const result = await updateHeartbeat(uid);
+    const result = await updateHeartbeat(
+      uid,
+      typeof sessionId === 'string' ? sessionId : undefined,
+    );
     if (!result) {
       failure(res, 400, 'SESSION_NOT_FOUND', 'No active session');
       return;

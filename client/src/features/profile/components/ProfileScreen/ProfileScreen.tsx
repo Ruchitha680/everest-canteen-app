@@ -1,12 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Switch,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +9,7 @@ import strings from '../../../../constants/strings.json';
 import { AppButton } from '../../../../components/AppButton/AppButton';
 import { AppText } from '../../../../components/AppText/AppText';
 import { Card } from '../../../../components/Card/Card';
+import { ToggleSwitch } from '../../../../components/ToggleSwitch/ToggleSwitch';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
 import type { Role } from '../../../auth/types';
@@ -175,23 +170,16 @@ function NotificationsCard({
             {strings.profile.rows.notifications}
           </AppText>
         </View>
-        <Switch
-          value={enabled}
-          onValueChange={(value) => {
-            onToggle(value);
-          }}
-          trackColor={{
-            false: theme.colors.border,
-            true: theme.colors.accent,
-          }}
-          thumbColor={theme.colors.card}
-          {...({ activeThumbColor: theme.colors.card } as object)}
-          style={styles.switchControl}
-          accessibilityRole="switch"
-          accessibilityLabel={strings.profile.rows.notifications}
-          accessibilityState={{ checked: enabled }}
-          testID="profile-notifications-toggle"
-        />
+        <View style={styles.switchControl}>
+          <ToggleSwitch
+            value={enabled}
+            onValueChange={(value) => {
+              onToggle(value);
+            }}
+            accessibilityLabel={strings.profile.rows.notifications}
+            testID="profile-notifications-toggle"
+          />
+        </View>
       </View>
     </Card>
   );
