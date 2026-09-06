@@ -147,9 +147,9 @@ describe('AuthField', () => {
   it('styles the field with shared tokens: 64px tall, rounded, card surface, border', async () => {
     const tree = await renderAuthField();
 
-    const input = tree.root.findByType(TextInput);
-    const wrap = input.parent;
-    const style = StyleSheet.flatten(wrap?.props.style);
+    const style = StyleSheet.flatten(
+      tree.root.findByType(TextInput).props.style,
+    );
 
     expect(style.height).toBe(64);
     expect(style.borderRadius).toBe(radius.field);

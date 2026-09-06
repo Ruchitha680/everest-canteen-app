@@ -103,6 +103,9 @@ export const palette = {
   darkLegalOrangeIcon: '#E8A85C',
   darkLegalPurpleBg: '#262038',
   darkLegalPurpleIcon: '#9B7EC7',
+
+  autofillBlueLight: '#E8F0FE', // Soft browser-style autofill tint (light).
+  autofillBlueDark: '#2E3A52', // Muted navy autofill tint that fits dark cards.
 } as const;
 
 export const lightColors = {

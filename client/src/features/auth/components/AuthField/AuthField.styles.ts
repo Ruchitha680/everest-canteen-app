@@ -20,29 +20,34 @@ export const createStyles = (
       marginBottom: spacing.sm,
     },
     inputWrap: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      position: 'relative',
+    },
+    input: {
       height: s(64),
       borderRadius: radius.field,
       backgroundColor: colors.card,
       borderWidth: 1,
       borderColor: colors.cardBorder,
       paddingHorizontal: spacing.lg,
-    },
-    inputWrapError: {
-      borderColor: colors.error,
-    },
-    input: {
-      flex: 1,
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.text,
       outlineWidth: 0,
       outlineColor: 'transparent',
     },
+    inputSecure: {
+      paddingRight: spacing.xxl + spacing.lg,
+    },
+    inputError: {
+      borderColor: colors.error,
+    },
     toggle: {
+      position: 'absolute',
+      right: spacing.md,
+      top: 0,
+      bottom: 0,
+      justifyContent: 'center',
       paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
     },
     icon: {
       alignItems: 'center',
