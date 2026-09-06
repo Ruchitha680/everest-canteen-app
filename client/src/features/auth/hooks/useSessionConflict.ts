@@ -7,6 +7,7 @@ import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import { generateSessionId } from '../services/authService';
 import { checkSession } from '../services/sessionService';
 import {
+  clearOwnSession,
   storeOwnSession,
   markSessionInvalidated,
 } from '../services/sessionTracker';
@@ -56,6 +57,10 @@ export function useSessionConflict(): UseSessionConflictReturn {
         if (result.ok && result.status === 'conflict') {
           setConflictInfoState(result.existingSession);
           pendingSessionIdRef.current = sessionId;
+          const uid = getFirebaseAuth().currentUser?.uid;
+          if (uid) {
+            clearOwnSession(uid);
+          }
         } else if (!result.ok) {
           setError(strings.auth.session.checkFailed);
         }
@@ -123,11 +128,12 @@ export function useSessionConflict(): UseSessionConflictReturn {
     }, [conflictInfo]);
 
   const goBack = useCallback(async (): Promise<void> => {
-    // "Go back" just closes the prompt and stays on the sign-in screen. The
-    // other (active) device's session is left untouched, and this device makes
-    // no server call and does not sign itself out of Firebase.
     setError(null);
     setConflictInfoState(null);
+    const uid = getFirebaseAuth().currentUser?.uid;
+    if (uid) {
+      clearOwnSession(uid);
+    }
   }, []);
 
   const reset = useCallback(() => {
