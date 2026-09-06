@@ -3,7 +3,6 @@ import type { Theme } from '../../../../theme/theme';
 
 interface MenuScreenStyleParams {
   compact: boolean;
-  /** Safe-area bottom inset (gesture/navigation bar) so the FAB clears it. */
   bottomInset?: number;
 }
 
@@ -27,20 +26,20 @@ export const createStyles = (
       maxWidth: dimensions.menuCardMaxWidth,
       gap: spacing.md,
     },
-    // The paused notice fills the viewport so it sits in the middle of
-    // the screen instead of hugging the top of the scroll area.
+
     pausedContent: {
       flexGrow: 1,
       justifyContent: 'center',
     },
     menuColumn: {
       gap: spacing.md,
+      paddingTop: spacing.xs,
     },
     filterBarSticky: {
       backgroundColor: colors.surface,
-      gap: spacing.lg,
+      gap: spacing.md,
       paddingTop: spacing.m,
-      paddingBottom: spacing.md,
+      paddingBottom: spacing.sm,
     },
     sectionHeading: {
       flexDirection: 'row',

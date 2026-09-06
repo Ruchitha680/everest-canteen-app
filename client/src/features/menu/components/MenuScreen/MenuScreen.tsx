@@ -99,6 +99,14 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     categories[0]?.id ?? '',
   );
+
+  const scrollRef = useRef<ScrollView>(null);
+
+  // Reset scroll position to the top whenever the user switches categories
+  // so the new category's items are always visible from the start.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [selectedCategoryId]);
   const [formItem, setFormItem] = useState<'new' | null | string>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [showAddCategory, setShowAddCategory] = useState(false);
@@ -272,6 +280,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   return (
     <View style={styles.screen}>
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={
           showPaused ? styles.pausedContent : styles.content
