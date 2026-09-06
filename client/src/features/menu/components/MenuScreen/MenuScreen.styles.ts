@@ -26,7 +26,7 @@ export const createStyles = (
       maxWidth: dimensions.menuCardMaxWidth,
       gap: spacing.md,
     },
-    
+
     pausedContent: {
       flexGrow: 1,
       justifyContent: 'center',
