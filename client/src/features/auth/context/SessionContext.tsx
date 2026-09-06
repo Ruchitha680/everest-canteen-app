@@ -94,17 +94,13 @@ async function reclaimSessionOnRestore(uid: string): Promise<void> {
   if (!status?.ok) {
     return;
   }
-  if (status.status === 'invalidated') {
-    return;
-  }
-  if (status.status === 'active' && status.sessionId !== ownSessionId) {
+  if (status.status !== 'none') {
     return;
   }
   const sessionId = generateSessionId();
   const fcmToken = await getDeviceFCMToken().catch(() => null);
   const result = await checkSession({
     sessionId,
-    takeover: status.status === 'active',
     fcmToken: fcmToken ?? undefined,
   });
   if (result.ok && result.status === 'registered') {
