@@ -141,6 +141,10 @@ export function createStyles(theme: Theme, topInset: number = 0) {
     notificationLabelGroup: {
       flex: 1,
     },
+    switchControl: {
+      // Android's native Switch has a fixed footprint; scale shrinks it.
+      transform: [{ scale: 0.8 }],
+    },
     legalSectionTitle: {
       fontFamily: fonts.semibold,
       fontSize: typography.size.sm,

@@ -185,7 +185,8 @@ function NotificationsCard({
             true: theme.colors.accent,
           }}
           thumbColor={theme.colors.card}
-          {...({ activeThumbColor: theme.colors.green } as object)}
+          {...({ activeThumbColor: theme.colors.card } as object)}
+          style={styles.switchControl}
           accessibilityRole="switch"
           accessibilityLabel={strings.profile.rows.notifications}
           accessibilityState={{ checked: enabled }}
