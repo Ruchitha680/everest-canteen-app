@@ -523,32 +523,26 @@ describe('SessionContext', () => {
       await mountSignedIn();
 
       expect(mockCheckSession).toHaveBeenCalledWith(
-        expect.objectContaining({ takeover: false }),
+        expect.objectContaining({
+          sessionId: expect.any(String),
+          fcmToken: undefined,
+        }),
       );
       expect(mockStoreOwnSession.mock.calls[0][0]).toBe('uid-9');
       expect(mockStoreOwnSession).toHaveBeenCalledTimes(1);
     });
 
-    it('takeover-reclaims when the server still shows this tab own session (refresh before beacon lands)', async () => {
+    it('does nothing when the server still shows this tab own session', async () => {
       mockGetOwnSession.mockResolvedValue('own-session');
       mockGetSessionStatus.mockResolvedValue({
         ok: true,
         status: 'active',
         sessionId: 'own-session',
       });
-      mockCheckSession.mockResolvedValue({
-        ok: true,
-        status: 'registered',
-        sessionId: 'owned-session',
-      });
 
       await mountSignedIn();
 
-      expect(mockCheckSession).toHaveBeenCalledWith(
-        expect.objectContaining({ takeover: true }),
-      );
-      expect(mockStoreOwnSession).toHaveBeenCalledTimes(1);
-      expect(mockStoreOwnSession.mock.calls[0][0]).toBe('uid-9');
+      expect(mockCheckSession).not.toHaveBeenCalled();
     });
 
     it('does nothing when another login owns the active session', async () => {
