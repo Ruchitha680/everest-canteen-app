@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +42,22 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const bottomInset = useSafeAreaInsets().bottom;
   const styles = createStyles(theme, { compact: isCompact, bottomInset });
   const cart = useCart();
+  const { width: windowWidth } = useWindowDimensions();
+
+  const fabRight = useMemo(() => {
+    const { menuCardMaxWidth, avatarSize } = theme.dimensions;
+    const gap = theme.spacing.xl;
+    // Centered content column; on narrow windows the column spans full width.
+    const columnRight =
+      windowWidth > menuCardMaxWidth
+        ? (windowWidth + menuCardMaxWidth) / 2
+        : windowWidth;
+    // Menu cards sit one padding step inside the column; gap keeps the + clear.
+    const cardsRight = columnRight - gap;
+    const fabLeft = cardsRight + gap + theme.spacing.sm + theme.spacing.md;
+    const desiredInset = windowWidth - (fabLeft + avatarSize);
+    return Math.max(gap, desiredInset);
+  }, [theme, windowWidth]);
 
   const {
     items,
@@ -379,7 +402,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
           testID="fab-add-item"
           accessibilityRole="button"
           accessibilityLabel={strings.menu.addItem}
-          style={styles.fab}
+          style={[styles.fab, { right: fabRight }]}
           onPress={() => {
             setFormItem('new');
           }}

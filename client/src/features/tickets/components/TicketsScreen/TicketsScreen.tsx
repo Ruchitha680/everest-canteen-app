@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 
@@ -44,6 +51,23 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const styles = createStyles(theme, { compact: isCompact });
 
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
+
+  const { width: windowWidth } = useWindowDimensions();
+
+  const fabRight = useMemo(() => {
+    const { menuCardMaxWidth, avatarSize } = theme.dimensions;
+    const gap = theme.spacing.xl;
+    // Centered content column; on narrow windows the column spans full width.
+    const columnRight =
+      windowWidth > menuCardMaxWidth
+        ? (windowWidth + menuCardMaxWidth) / 2
+        : windowWidth;
+    // Menu cards sit one padding step inside the column; gap keeps the + clear.
+    const cardsRight = columnRight - gap;
+    const fabLeft = cardsRight + gap + theme.spacing.sm + theme.spacing.md;
+    const desiredInset = windowWidth - (fabLeft + avatarSize);
+    return Math.max(gap, desiredInset);
+  }, [theme, windowWidth]);
 
   useAndroidBackToMenu(role);
 
@@ -402,7 +426,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         testID="fab-report-ticket"
         accessibilityRole="button"
         accessibilityLabel={strings.tickets.reportTitle}
-        style={styles.fab}
+        style={[styles.fab, { right: fabRight }]}
         onPress={openRaiseForm}
       >
         <Text style={styles.fabIcon}>+</Text>
