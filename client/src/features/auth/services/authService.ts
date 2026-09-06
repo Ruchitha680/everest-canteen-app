@@ -9,7 +9,7 @@ import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import type { Role, SignInResult, ValidationError } from '../types';
 import { checkSession, logoutSession } from './sessionService';
-import { storeOwnSession } from './sessionTracker';
+import { getOwnSession, storeOwnSession } from './sessionTracker';
 
 export const SIGN_IN_LATENCY_MS = 500;
 
@@ -190,7 +190,9 @@ export async function signIn(
  */
 export async function signOut(): Promise<void> {
   try {
-    await logoutSession();
+    const uid = getFirebaseAuth().currentUser?.uid;
+    const sessionId = uid ? await getOwnSession(uid) : null;
+    await logoutSession(sessionId ?? undefined);
   } catch {
     // Best-effort: session cleanup failed, proceed with Firebase sign-out.
   }

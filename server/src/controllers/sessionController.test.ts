@@ -3,15 +3,20 @@ import type { Response } from 'express';
 import type { AuthenticatedRequest } from '../types/http';
 import {
   checkSessionHandler,
+  heartbeatHandler,
   invalidateSessionHandler,
   logoutSessionHandler,
   sessionStatusHandler,
 } from './sessionController';
 import * as sessionService from '../services/sessionService';
+import { updateHeartbeat } from '../models/sessionModel';
 import { ensureChefProfile } from '../services/userProfileService';
 import { isChefIdentity } from '../middleware/requireChef';
 
 jest.mock('../services/sessionService');
+jest.mock('../models/sessionModel', () => ({
+  updateHeartbeat: jest.fn(),
+}));
 jest.mock('../services/userProfileService', () => ({
   ensureChefProfile: jest.fn(),
 }));
@@ -27,6 +32,7 @@ const mockLogoutSession = jest.mocked(sessionService.logoutSession);
 const mockGetSessionStatus = jest.mocked(sessionService.getSessionStatus);
 const mockEnsureChefProfile = jest.mocked(ensureChefProfile);
 const mockIsChefIdentity = jest.mocked(isChefIdentity);
+const mockUpdateHeartbeat = jest.mocked(updateHeartbeat);
 
 function createReq(
   overrides: Partial<AuthenticatedRequest> = {},
@@ -252,8 +258,11 @@ describe('sessionController', () => {
       expect(res.status).toHaveBeenCalledWith(401);
     });
 
-    it('logs out successfully', async () => {
-      const req = createReq({ uid: 'user-1' });
+    it('logs out successfully when the sessionId matches', async () => {
+      const req = createReq({
+        uid: 'user-1',
+        body: { sessionId: 'session-123' },
+      });
       const res = createRes();
 
       mockLogoutSession.mockResolvedValue({
@@ -263,12 +272,28 @@ describe('sessionController', () => {
 
       await logoutSessionHandler(req, res, next);
 
+      expect(mockLogoutSession).toHaveBeenCalledWith('user-1', 'session-123');
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'logged_out',
           sessionId: 'session-123',
         }),
       );
+    });
+
+    it('returns 400 when the session is owned by another login', async () => {
+      const req = createReq({
+        uid: 'user-1',
+        body: { sessionId: 'session-superseded' },
+      });
+      const res = createRes();
+      mockLogoutSession.mockRejectedValue(
+        new sessionService.SessionNotFoundError('No active session'),
+      );
+
+      await logoutSessionHandler(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(400);
     });
   });
 
@@ -298,6 +323,48 @@ describe('sessionController', () => {
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'active' }),
       );
+    });
+  });
+
+  describe('heartbeatHandler', () => {
+    it('returns 401 when uid is missing', async () => {
+      const req = createReq();
+      const res = createRes();
+
+      await heartbeatHandler(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(401);
+    });
+
+    it('passes the sessionId from the body through to the model', async () => {
+      const req = createReq({
+        uid: 'user-1',
+        body: { sessionId: 'session-abc' },
+      });
+      const res = createRes();
+      mockUpdateHeartbeat.mockResolvedValue({
+        lastActiveAt: '2026-08-26T10:05:00.000Z',
+      });
+
+      await heartbeatHandler(req, res, next);
+
+      expect(mockUpdateHeartbeat).toHaveBeenCalledWith('user-1', 'session-abc');
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'heartbeat' }),
+      );
+    });
+
+    it('returns 400 when no active session matches the heartbeat', async () => {
+      const req = createReq({
+        uid: 'user-1',
+        body: { sessionId: 'session-superseded' },
+      });
+      const res = createRes();
+      mockUpdateHeartbeat.mockResolvedValue(null);
+
+      await heartbeatHandler(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(400);
     });
   });
 });

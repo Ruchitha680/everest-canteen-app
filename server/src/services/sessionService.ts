@@ -29,12 +29,12 @@ export class SessionInvalidatedError extends Error {
 /**
  * A session is considered truly "active" (and thus a genuine single-session
  * conflict) only if this device has reported a heartbeat within this window.
- * Active devices ping every 60s, so a 5-minute cutoff cleanly separates a
+ * Active devices ping every 60s, so a 2-minute cutoff cleanly separates a
  * live session from one that was abandoned without an explicit logout (crashed
  * app, force-closed tab, cleared browser). Without this, a dead-but-not-invalidated
  * session would still trigger the "Continue Here" popup on the next login.
  */
-export const SESSION_STALE_MS = 5 * 60 * 1000;
+export const SESSION_STALE_MS = 2 * 60 * 1000;
 
 export class SessionConflictError extends Error {
   existingSession: {
@@ -235,10 +235,15 @@ export async function invalidateExistingSession(
 
 export async function logoutSession(
   uid: string,
+  sessionId?: string,
 ): Promise<{ sessionId: string; invalidatedAt: string }> {
   const existing = await getSession(uid);
 
   if (!existing) {
+    throw new SessionNotFoundError('No active session');
+  }
+
+  if (existing.sessionId !== sessionId) {
     throw new SessionNotFoundError('No active session');
   }
 

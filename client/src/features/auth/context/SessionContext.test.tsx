@@ -28,13 +28,21 @@ jest.mock('../services/sessionTracker', () => ({
     return jest.fn();
   },
   startHeartbeatPolling: () => jest.fn(),
+  subscribeToPageUnloadLogout: () => jest.fn(),
   clearOwnSession: (uid: string) => mockClearOwnSession(uid),
   getOwnSession: (uid: string) => mockGetOwnSession(uid),
+  storeOwnSession: (uid: string, sessionId: string) =>
+    mockStoreOwnSession(uid, sessionId),
   markSessionInvalidated: () => mockMarkSessionInvalidated(),
 }));
 
 jest.mock('../services/sessionService', () => ({
   getSessionStatus: () => mockGetSessionStatus(),
+  checkSession: (...args: unknown[]) => mockCheckSession(...args),
+}));
+
+jest.mock('../../notifications/hooks/useFCMToken', () => ({
+  getDeviceFCMToken: () => mockGetDeviceFCMToken(),
 }));
 
 const mockGetFirebaseAuth = jest.fn();
@@ -45,8 +53,11 @@ const mockSubscribeToSessionInvalidation = jest.fn();
 const mockStartSessionStatusPolling = jest.fn();
 const mockClearOwnSession = jest.fn();
 const mockGetOwnSession = jest.fn();
+const mockStoreOwnSession = jest.fn();
 const mockGetSessionStatus = jest.fn();
+const mockCheckSession = jest.fn();
 const mockMarkSessionInvalidated = jest.fn();
+const mockGetDeviceFCMToken = jest.fn();
 
 import { SessionProvider, useSession } from './SessionContext';
 
@@ -130,8 +141,12 @@ describe('SessionContext', () => {
     mockClearOwnSession.mockReset();
     mockGetOwnSession.mockReset();
     mockGetSessionStatus.mockReset();
+    mockCheckSession.mockReset();
+    mockStoreOwnSession.mockReset();
+    mockGetDeviceFCMToken.mockReset();
     mockMarkSessionInvalidated.mockReset();
     mockFirebaseSignOut.mockResolvedValue(undefined);
+    mockGetDeviceFCMToken.mockResolvedValue(null);
     // Default re-verification state: the server's active session is NOT this
     // tab's own, so the invalidation routine is allowed to sign out.
     mockGetSessionStatus.mockResolvedValue({
@@ -482,5 +497,86 @@ describe('SessionContext', () => {
     });
 
     expect(listener.unsubscribe).toHaveBeenCalled();
+  });
+
+  describe('reclaimSessionOnRestore', () => {
+    async function mountSignedIn() {
+      const tree = await renderProvider();
+      const listener = captureListener();
+      mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+      await act(async () => {
+        listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+      });
+      await settle(tree);
+      return tree;
+    }
+
+    it('re-registers when the server reports no session after a refresh', async () => {
+      mockGetOwnSession.mockResolvedValue('own-session');
+      mockGetSessionStatus.mockResolvedValue({ ok: true, status: 'none' });
+      mockCheckSession.mockResolvedValue({
+        ok: true,
+        status: 'registered',
+        sessionId: 'owned-session',
+      });
+
+      await mountSignedIn();
+
+      expect(mockCheckSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sessionId: expect.any(String),
+          fcmToken: undefined,
+        }),
+      );
+      expect(mockStoreOwnSession.mock.calls[0][0]).toBe('uid-9');
+      expect(mockStoreOwnSession).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing when the server still shows this tab own session', async () => {
+      mockGetOwnSession.mockResolvedValue('own-session');
+      mockGetSessionStatus.mockResolvedValue({
+        ok: true,
+        status: 'active',
+        sessionId: 'own-session',
+      });
+
+      await mountSignedIn();
+
+      expect(mockCheckSession).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when another login owns the active session', async () => {
+      mockGetOwnSession.mockResolvedValue('own-session');
+      mockGetSessionStatus.mockResolvedValue({
+        ok: true,
+        status: 'active',
+        sessionId: 'other-session',
+      });
+
+      await mountSignedIn();
+
+      expect(mockCheckSession).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when the session was invalidated', async () => {
+      mockGetOwnSession.mockResolvedValue('own-session');
+      mockGetSessionStatus.mockResolvedValue({
+        ok: true,
+        status: 'invalidated',
+      });
+
+      await mountSignedIn();
+
+      expect(mockCheckSession).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when the tab holds no own session', async () => {
+      mockGetOwnSession.mockResolvedValue(null);
+      mockGetSessionStatus.mockResolvedValue({ ok: true, status: 'none' });
+
+      await mountSignedIn();
+
+      expect(mockCheckSession).not.toHaveBeenCalled();
+    });
   });
 });
