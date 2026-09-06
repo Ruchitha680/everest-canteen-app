@@ -73,10 +73,6 @@ export const createStyles = ({
       backgroundColor: colors.accent,
       borderColor: colors.accent,
     },
-    primaryButtonDisabled: {
-      backgroundColor: colors.disabledSurface,
-      borderColor: colors.disabledSurface,
-    },
     buttonLabel: {
       fontFamily: fonts.semibold,
       fontSize: typography.size.sm,

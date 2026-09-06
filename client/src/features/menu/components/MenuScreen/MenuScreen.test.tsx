@@ -679,9 +679,6 @@ describe('MenuScreen category management', () => {
     await act(async () => {
       findOne(tree, 'add-category-name').props.onChangeText('Desserts');
     });
-    expect(
-      findOne(tree, 'add-category-save').props.accessibilityState.disabled,
-    ).toBe(false);
     await act(async () => {
       findOne(tree, 'add-category-save').props.onPress();
     });
@@ -709,13 +706,19 @@ describe('MenuScreen category management', () => {
     await act(async () => {
       findOne(tree, 'category-add').props.onPress();
     });
-    // A fresh setup never sustains a sticky duplicate error.
+    // A fresh setup never sustains a sticky error before saving.
     expect(exists(tree, 'add-category-error')).toBe(false);
 
     await act(async () => {
       findOne(tree, 'add-category-name').props.onChangeText('Snacks');
     });
-    // "Snacks" already exists — the real duplicate must surface.
+    // Before saving, no validation error surfaces.
+    expect(exists(tree, 'add-category-error')).toBe(false);
+
+    await act(async () => {
+      findOne(tree, 'add-category-save').props.onPress();
+    });
+    // "Snacks" already exists — the duplicate surfaces only after saving.
     expect(exists(tree, 'add-category-error')).toBe(true);
 
     // Replace with a genuinely new name; the stale duplicate clears and no
