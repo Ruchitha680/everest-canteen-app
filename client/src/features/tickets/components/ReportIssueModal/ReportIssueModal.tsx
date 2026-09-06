@@ -56,7 +56,10 @@ export function ReportIssueModal({
   const theme = useTheme();
   const { height: windowHeight } = useWindowDimensions();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const styles = createStyles(theme, maxSheetHeight(windowHeight, keyboardHeight));
+  const styles = createStyles(
+    theme,
+    maxSheetHeight(windowHeight, keyboardHeight),
+  );
   const isEditMode = mode === 'edit';
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
