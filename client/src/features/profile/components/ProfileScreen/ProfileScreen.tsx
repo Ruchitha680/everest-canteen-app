@@ -170,14 +170,16 @@ function NotificationsCard({
             {strings.profile.rows.notifications}
           </AppText>
         </View>
-        <ToggleSwitch
-          value={enabled}
-          onValueChange={(value) => {
-            onToggle(value);
-          }}
-          accessibilityLabel={strings.profile.rows.notifications}
-          testID="profile-notifications-toggle"
-        />
+        <View style={styles.switchControl}>
+          <ToggleSwitch
+            value={enabled}
+            onValueChange={(value) => {
+              onToggle(value);
+            }}
+            accessibilityLabel={strings.profile.rows.notifications}
+            testID="profile-notifications-toggle"
+          />
+        </View>
       </View>
     </Card>
   );

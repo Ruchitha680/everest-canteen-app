@@ -34,7 +34,7 @@ export const createStyles = ({ colors }: Theme) => {
       elevation: 2,
     },
     knobOn: {
-      backgroundColor: colors.green,
+      backgroundColor: colors.card,
     },
     knobOff: {
       backgroundColor: colors.card,

@@ -64,7 +64,6 @@ export const createStyles = (
       shadowOpacity: 0.15,
       shadowRadius: 12,
       elevation: 5,
-      marginRight: compact ? 0 : '14%',
     },
     fabIcon: {
       fontFamily: fonts.regular,
