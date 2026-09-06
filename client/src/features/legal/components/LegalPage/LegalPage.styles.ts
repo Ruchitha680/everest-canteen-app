@@ -49,7 +49,7 @@ export function createStyles(theme: Theme, topInset: number = 0) {
     },
     headerTitle: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.lg,
+      fontSize: typography.size.md,
       color: colors.heading,
       flexShrink: 1,
     },

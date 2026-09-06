@@ -13,8 +13,6 @@ interface AppTextProps {
   children: ReactNode;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
-  adjustsFontSizeToFit?: boolean;
-  minimumFontScale?: number;
   testID?: string;
 }
 
@@ -27,8 +25,6 @@ export function AppText({
   children,
   style,
   numberOfLines,
-  adjustsFontSizeToFit,
-  minimumFontScale,
   testID,
 }: AppTextProps) {
   const theme = useTheme();
@@ -41,8 +37,6 @@ export function AppText({
     <Text
       style={[variantStyle, style]}
       numberOfLines={numberOfLines}
-      adjustsFontSizeToFit={adjustsFontSizeToFit}
-      minimumFontScale={minimumFontScale}
       testID={testID}
     >
       {children}
