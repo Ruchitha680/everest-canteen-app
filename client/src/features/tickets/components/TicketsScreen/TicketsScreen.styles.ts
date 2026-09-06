@@ -53,8 +53,8 @@ export const createStyles = (
       position: 'absolute',
       right: spacing.xl,
       bottom: FLOAT_BOTTOM_OFFSET,
-      width: 64,
-      height: 64,
+      width: 54,
+      height: 54,
       borderRadius: 32,
       backgroundColor: colors.accent,
       alignItems: 'center',
@@ -64,6 +64,7 @@ export const createStyles = (
       shadowOpacity: 0.15,
       shadowRadius: 12,
       elevation: 5,
+      marginRight: compact ? 0 : '14%',
     },
     fabIcon: {
       fontFamily: fonts.regular,
