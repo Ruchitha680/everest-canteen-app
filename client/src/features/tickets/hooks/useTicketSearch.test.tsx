@@ -105,11 +105,10 @@ describe('useTicketSearch', () => {
     expect(hook.state().results[0]!.id).toBe('TKT-100002');
   });
 
-  it('filters by description', async () => {
+  it('does not match the description (only visible fields are searched)', async () => {
     const hook = await renderSearch(TICKETS);
     await hook.search('overflow');
-    expect(hook.state().results).toHaveLength(1);
-    expect(hook.state().results[0]!.id).toBe('TKT-100002');
+    expect(hook.state().results).toHaveLength(0);
   });
 
   it('matches across multiple fields for different tickets', async () => {

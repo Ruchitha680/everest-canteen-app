@@ -15,12 +15,18 @@ export interface ReportIssueErrors {
   category?: string;
 }
 
-export const MAX_TITLE_LENGTH = 30;
-export const MAX_LOCATION_LENGTH = 30;
-export const MAX_DESCRIPTION_LENGTH = 50;
+export const MAX_TITLE_LENGTH = 50;
+export const MAX_LOCATION_LENGTH = 50;
 
 const TITLE_REGEX = /^[a-zA-Z\s]+$/;
 const LOCATION_REGEX = /^[a-zA-Z0-9\s,\/.#]+$/;
+
+/** Replaces {max} / {count} placeholders in a length-limit message template. */
+function tooLongMessage(template: string, max: number, count: number): string {
+  return template
+    .replace('{max}', String(max))
+    .replace('{count}', String(count));
+}
 
 /**
  * Report-an-Issue field validation (spec 007 FR-009): all fields are
@@ -38,7 +44,11 @@ export function validateReportIssue(
   if (trimmedTitle.length === 0) {
     errors.title = strings.tickets.titleRequired;
   } else if (trimmedTitle.length > MAX_TITLE_LENGTH) {
-    errors.title = strings.tickets.titleTooLong;
+    errors.title = tooLongMessage(
+      strings.tickets.titleTooLong,
+      MAX_TITLE_LENGTH,
+      trimmedTitle.length,
+    );
   } else if (!TITLE_REGEX.test(trimmedTitle)) {
     errors.title = strings.tickets.titleInvalid;
   }
@@ -46,15 +56,17 @@ export function validateReportIssue(
   if (trimmedLocation.length === 0) {
     errors.location = strings.tickets.locationRequired;
   } else if (trimmedLocation.length > MAX_LOCATION_LENGTH) {
-    errors.location = strings.tickets.locationTooLong;
+    errors.location = tooLongMessage(
+      strings.tickets.locationTooLong,
+      MAX_LOCATION_LENGTH,
+      trimmedLocation.length,
+    );
   } else if (!LOCATION_REGEX.test(trimmedLocation)) {
     errors.location = strings.tickets.locationInvalid;
   }
 
   if (trimmedDescription.length > 0 && trimmedDescription.length < 3) {
     errors.description = strings.tickets.descriptionTooShort;
-  } else if (trimmedDescription.length > MAX_DESCRIPTION_LENGTH) {
-    errors.description = strings.tickets.descriptionTooLong;
   }
 
   if (!draft.category) {

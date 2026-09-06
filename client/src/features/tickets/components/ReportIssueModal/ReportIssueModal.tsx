@@ -5,6 +5,7 @@ import {
   ScrollView,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -23,7 +24,6 @@ import {
   validateReportIssue,
   MAX_TITLE_LENGTH,
   MAX_LOCATION_LENGTH,
-  MAX_DESCRIPTION_LENGTH,
   type ReportIssueErrors,
 } from '../../services/reportIssueValidation';
 import { createStyles } from './ReportIssueModal.styles';
@@ -38,6 +38,11 @@ interface ReportIssueModalProps {
 
 const DEFAULT_CATEGORY: TicketCategoryId = 'electrician';
 
+/** The sheet must never outgrow the viewport so its scroll area can take over. */
+function maxSheetHeight(windowHeight: number): number {
+  return Math.min(Math.round(windowHeight * 0.92), 680);
+}
+
 export function ReportIssueModal({
   visible,
   onClose,
@@ -46,7 +51,8 @@ export function ReportIssueModal({
   initialValues,
 }: ReportIssueModalProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const { height: windowHeight } = useWindowDimensions();
+  const styles = createStyles(theme, maxSheetHeight(windowHeight));
   const isEditMode = mode === 'edit';
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
@@ -60,16 +66,25 @@ export function ReportIssueModal({
 
   const prevVisibleRef = useRef(false);
   useEffect(() => {
-    if (visible && !prevVisibleRef.current) {
-      if (isEditMode && initialValues) {
-        setTitle(initialValues.title);
-        setLocation(initialValues.location);
-        setDescription(initialValues.description ?? '');
-        setCategory(initialValues.category);
+    if (visible) {
+      if (!prevVisibleRef.current) {
+        if (isEditMode && initialValues) {
+          setTitle(initialValues.title);
+          setLocation(initialValues.location);
+          setDescription(initialValues.description ?? '');
+          setCategory(initialValues.category);
+        } else {
+          // A freshly-opened Report (Add) form always starts blank, even if
+          // a previous session was cancelled mid-entry or was an Edit.
+          setTitle('');
+          setLocation('');
+          setDescription('');
+          setCategory(DEFAULT_CATEGORY);
+        }
+        setErrors({});
+        setSubmitError(null);
+        submittingRef.current = false;
       }
-      setErrors({});
-      setSubmitError(null);
-      submittingRef.current = false;
     }
     prevVisibleRef.current = visible;
   }, [visible, isEditMode, initialValues]);
@@ -124,11 +139,6 @@ export function ReportIssueModal({
     setSubmitting(false);
   }
 
-  const canSubmit =
-    title.trim().length > 0 &&
-    location.trim().length > 0 &&
-    category.length > 0;
-
   return (
     <AppModal
       visible={visible}
@@ -182,7 +192,6 @@ export function ReportIssueModal({
             errorTestID="report-error-description"
             value={description}
             error={errors.description}
-            maxLength={MAX_DESCRIPTION_LENGTH}
             multiline
             returnKeyType="done"
             onSubmitEditing={() => {
@@ -194,7 +203,10 @@ export function ReportIssueModal({
             }}
           />
           <View style={styles.fieldBlock}>
-            <Text style={styles.label}>{strings.tickets.categoryLabel}</Text>
+            <Text style={styles.label}>
+              {strings.tickets.categoryLabel}
+              <Text style={styles.required}> *</Text>
+            </Text>
             <AppSelect
               triggerTestID="report-category"
               accessibilityLabel={strings.tickets.categoryLabel}
@@ -239,15 +251,15 @@ export function ReportIssueModal({
             accessibilityLabel={
               isEditMode ? strings.tickets.saveChanges : strings.tickets.submit
             }
-            accessibilityState={{ disabled: submitting || !canSubmit }}
-            disabled={submitting || !canSubmit}
+            accessibilityState={{ disabled: submitting }}
+            disabled={submitting}
             onPress={() => {
               void submit();
             }}
             style={[
               styles.button,
               styles.primaryButton,
-              submitting || !canSubmit ? styles.primaryButtonDisabled : null,
+              submitting ? styles.primaryButtonDisabled : null,
             ]}
           >
             {submitting ? (

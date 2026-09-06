@@ -62,9 +62,8 @@ const TICKET_CATEGORIES: TicketCategoryId[] = [
   'other',
 ];
 
-const MAX_DESCRIPTION_LENGTH = 50;
-const MAX_TITLE_LENGTH = 30;
-const MAX_LOCATION_LENGTH = 30;
+const MAX_TITLE_LENGTH = 50;
+const MAX_LOCATION_LENGTH = 50;
 const MAX_TICKET_ID_ATTEMPTS = 5;
 
 interface RawTicketFields {
@@ -113,11 +112,6 @@ function parseTicketFields(raw: unknown): {
 
 function readOptionalDescription(raw: unknown): string {
   const description = readTrimmed(((raw ?? {}) as RawTicketFields).description);
-  if (description.length > MAX_DESCRIPTION_LENGTH) {
-    throw new TicketValidationError(
-      `Description must be ${MAX_DESCRIPTION_LENGTH} characters or fewer`,
-    );
-  }
   return description;
 }
 

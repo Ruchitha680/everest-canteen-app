@@ -86,48 +86,51 @@ export const TicketCard = memo(function TicketCard({
         />
       </View>
       <View style={styles.cardBody}>
-        {canEdit || canDelete ? (
-          <View style={styles.cardActions}>
-            {canEdit ? (
-              <Pressable
-                testID={`edit-${ticket.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={strings.tickets.editAction}
-                style={styles.editIconButton}
-                onPress={() => {
-                  onEdit?.(ticket.id);
-                }}
-              >
-                <SquarePen size={18} color={theme.colors.textSecondary} />
-              </Pressable>
-            ) : null}
-            {canDelete ? (
-              <Pressable
-                testID={`delete-${ticket.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={strings.tickets.deleteAction}
-                style={styles.editIconButton}
-                onPress={() => {
-                  onDelete?.(ticket.id);
-                }}
-              >
-                <Trash2 size={18} color={theme.colors.textSecondary} />
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-        <Pressable
-          accessibilityLabel={
-            isOwnTicket
-              ? `${ticket.title}, ${strings.tickets.raisedByLabel} ${strings.tickets.raisedByYou ?? 'you'}`
-              : ticket.title
-          }
-          onPress={onShowDetails ? () => onShowDetails(ticket.id) : undefined}
-        >
-          <Text numberOfLines={2} style={styles.title}>
-            {ticket.title}
-          </Text>
-        </Pressable>
+        <View style={styles.cardHeader}>
+          <Pressable
+            accessibilityLabel={
+              isOwnTicket
+                ? `${ticket.title}, ${strings.tickets.raisedByLabel} ${strings.tickets.raisedByYou ?? 'you'}`
+                : ticket.title
+            }
+            onPress={onShowDetails ? () => onShowDetails(ticket.id) : undefined}
+            style={styles.titlePressable}
+          >
+            <Text numberOfLines={2} style={styles.title}>
+              {ticket.title}
+            </Text>
+          </Pressable>
+          {canEdit || canDelete ? (
+            <View style={styles.cardActions}>
+              {canEdit ? (
+                <Pressable
+                  testID={`edit-${ticket.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.tickets.editAction}
+                  style={styles.editIconButton}
+                  onPress={() => {
+                    onEdit?.(ticket.id);
+                  }}
+                >
+                  <SquarePen size={18} color={theme.colors.textSecondary} />
+                </Pressable>
+              ) : null}
+              {canDelete ? (
+                <Pressable
+                  testID={`delete-${ticket.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.tickets.deleteAction}
+                  style={styles.editIconButton}
+                  onPress={() => {
+                    onDelete?.(ticket.id);
+                  }}
+                >
+                  <Trash2 size={18} color={theme.colors.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
         <View style={styles.metaStack}>
           <View style={styles.metaLine}>
             <Feather name="map-pin" size={16} color={theme.colors.muted} />

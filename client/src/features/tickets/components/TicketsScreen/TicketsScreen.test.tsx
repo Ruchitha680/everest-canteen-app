@@ -919,16 +919,25 @@ describe('TicketsScreen', () => {
       expect(exists(tree, 'ticket-card-TKT-100001')).toBe(false);
     });
 
-    it('filters by description', async () => {
+    it('only matches visible fields, not the hidden description', async () => {
       const tree = await renderScreen('user');
 
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
+
+      // 'Wobbling' only appears in the card-invisible description, so it must
+      // not surface the ticket.
       await act(async () => {
         findOne(tree, 'menu-search-input').props.onChangeText('Wobbling');
       });
 
-      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(false);
 
-      expect(exists(tree, 'ticket-card-TKT-100002')).toBe(false);
+      // A title match still finds it.
+      await act(async () => {
+        findOne(tree, 'menu-search-input').props.onChangeText('Fan');
+      });
+
+      expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
     });
 
     it('shows search-no-results when nothing matches', async () => {

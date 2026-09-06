@@ -22,6 +22,7 @@ export const createStyles = (
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
       alignSelf: 'center',
+      overflow: 'hidden',
     },
     dotGutter: {
       marginRight: spacing.md,
@@ -41,20 +42,27 @@ export const createStyles = (
     cardBody: {
       flex: 1,
     },
+    cardHeader: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.xs,
+    },
+    titlePressable: {
+      flex: 1,
+      minWidth: 0,
+    },
     cardActions: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-      zIndex: 1,
+      flexShrink: 0,
     },
     editIconButton: {
       padding: spacing.sm,
       borderRadius: radius.button,
     },
     title: {
+      ...typography.wrap,
       fontFamily: fonts.bold,
       fontSize: s(typography.size.md),
       lineHeight: s(typography.size.md + 6),
@@ -76,12 +84,12 @@ export const createStyles = (
       gap: spacing.sm,
     },
     location: {
+      ...typography.wrap,
       fontFamily: fonts.regular,
       fontSize: s(typography.size.sm),
       lineHeight: s(typography.size.sm + 4),
       color: colors.muted,
       flex: 1,
-      flexShrink: 1,
     },
     time: {
       fontFamily: fonts.regular,

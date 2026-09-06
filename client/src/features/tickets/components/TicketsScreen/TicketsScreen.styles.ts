@@ -33,9 +33,11 @@ export const createStyles = (
     },
     filterBarSticky: {
       backgroundColor: colors.surface,
-      gap: spacing.lg,
       paddingTop: spacing.md,
       paddingBottom: spacing.md,
+    },
+    filterItem: {
+      marginBottom: compact ? spacing.lg + 8 : spacing.md,
     },
     cardList: {
       alignItems: 'flex-start',
