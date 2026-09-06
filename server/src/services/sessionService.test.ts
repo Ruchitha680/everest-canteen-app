@@ -250,6 +250,30 @@ describe('sessionService', () => {
       );
     });
 
+    it('treats a session without a heartbeat for 3 minutes as stale, not a conflict', async () => {
+      const { set } = setupTx({
+        exists: true,
+        data: () => ({
+          sessionId: 'old-session',
+          createdAt: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
+          lastActiveAt: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
+          invalidatedAt: null,
+        }),
+      });
+
+      const result = await checkSession({
+        uid: 'user-uid-1',
+        email: 'user@everest.engineering',
+        sessionId: 'new-session',
+      });
+
+      expect(result.status).toBe('registered');
+      expect(set).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ sessionId: 'new-session' }),
+      );
+    });
+
     it('stores activeFcmToken when fcmToken is provided', async () => {
       const { set } = setupTx({ exists: false });
 
@@ -355,15 +379,33 @@ describe('sessionService', () => {
   });
 
   describe('logoutSession', () => {
-    it('deletes the session and returns info', async () => {
+    it('deletes the session and returns info when the sessionId matches', async () => {
       mockGetSession.mockResolvedValue(createSessionDoc());
       mockDeleteSession.mockResolvedValue(true);
 
-      const result = await logoutSession('user-uid-1');
+      const result = await logoutSession('user-uid-1', 'session-123');
 
       expect(result.sessionId).toBe('session-123');
       expect(result.invalidatedAt).toBeDefined();
       expect(mockDeleteSession).toHaveBeenCalledWith('user-uid-1');
+    });
+
+    it('refuses to delete a session owned by another login', async () => {
+      mockGetSession.mockResolvedValue(createSessionDoc());
+
+      await expect(
+        logoutSession('user-uid-1', 'session-other'),
+      ).rejects.toThrow(SessionNotFoundError);
+      expect(mockDeleteSession).not.toHaveBeenCalled();
+    });
+
+    it('refuses to delete when no sessionId is provided', async () => {
+      mockGetSession.mockResolvedValue(createSessionDoc());
+
+      await expect(logoutSession('user-uid-1')).rejects.toThrow(
+        SessionNotFoundError,
+      );
+      expect(mockDeleteSession).not.toHaveBeenCalled();
     });
 
     it('throws SessionNotFoundError when no session exists', async () => {
