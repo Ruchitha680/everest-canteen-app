@@ -12,16 +12,20 @@ import type { ReactNode } from 'react';
 
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { unregisterPushTokens } from '../../notifications/services/fcmTokenService';
+import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import { fetchUserRole } from '../services/roleService';
+import { generateSessionId } from '../services/authService';
 import {
   subscribeToSessionInvalidation,
+  subscribeToPageUnloadLogout,
   startSessionStatusPolling,
   startHeartbeatPolling,
   clearOwnSession,
   getOwnSession,
   markSessionInvalidated,
+  storeOwnSession,
 } from '../services/sessionTracker';
-import { getSessionStatus } from '../services/sessionService';
+import { checkSession, getSessionStatus } from '../services/sessionService';
 import type { Role, SessionEndReason } from '../types';
 
 interface SessionUser {
@@ -78,6 +82,33 @@ function readCurrentUser(): {
     return getFirebaseAuth().currentUser ?? null;
   } catch {
     return null;
+  }
+}
+
+async function reclaimSessionOnRestore(uid: string): Promise<void> {
+  const ownSessionId = await getOwnSession(uid).catch(() => null);
+  if (!ownSessionId) {
+    return;
+  }
+  const status = await getSessionStatus().catch(() => null);
+  if (!status?.ok) {
+    return;
+  }
+  if (status.status === 'invalidated') {
+    return;
+  }
+  if (status.status === 'active' && status.sessionId !== ownSessionId) {
+    return;
+  }
+  const sessionId = generateSessionId();
+  const fcmToken = await getDeviceFCMToken().catch(() => null);
+  const result = await checkSession({
+    sessionId,
+    takeover: status.status === 'active',
+    fcmToken: fcmToken ?? undefined,
+  });
+  if (result.ok && result.status === 'registered') {
+    storeOwnSession(uid, sessionId);
   }
 }
 
@@ -232,12 +263,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     const unsubPolling = startSessionStatusPolling(user.uid, endSession);
 
-    const unsubHeartbeat = startHeartbeatPolling();
+    const unsubHeartbeat = startHeartbeatPolling(user.uid);
+
+    const unsubPageUnload = subscribeToPageUnloadLogout();
+
+    void reclaimSessionOnRestore(user.uid);
 
     return () => {
       unsubInvalidation();
       unsubPolling();
       unsubHeartbeat();
+      unsubPageUnload();
     };
   }, [state.user]);
 
