@@ -2,7 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
-import { getSessionStatus, sendHeartbeat } from './sessionService';
+import {
+  getSessionStatus,
+  sendHeartbeat,
+  sendLogoutBeacon,
+} from './sessionService';
 
 const STORAGE_KEY_PREFIX = 'everest.sessionInvalidated.';
 const OWN_SESSION_KEY_PREFIX = 'everest.ownSession.';
@@ -105,6 +109,18 @@ export async function getOwnSession(uid: string): Promise<string | null> {
   }
 }
 
+function getOwnSessionSync(uid: string): string | null {
+  const storage = safeGetSessionStorage();
+  if (!storage) {
+    return null;
+  }
+  try {
+    return storage.getItem(ownSessionKey(uid));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Clears this device's recorded sessionId (e.g. after it was replaced). Also
  * scrubs the legacy shared-storage key so an abandoned tab never resurrects
@@ -173,6 +189,30 @@ export function subscribeToSessionInvalidation(
   return () => window.removeEventListener('storage', listener);
 }
 
+export function subscribeToPageUnloadLogout(): () => void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    return () => {};
+  }
+
+  const onPageHide = (event: PageTransitionEvent): void => {
+    if (event.persisted) {
+      return;
+    }
+    const uid = getFirebaseAuth().currentUser?.uid;
+    if (!uid) {
+      return;
+    }
+    const ownSessionId = getOwnSessionSync(uid);
+    if (!ownSessionId) {
+      return;
+    }
+    sendLogoutBeacon(ownSessionId);
+  };
+
+  window.addEventListener('pagehide', onPageHide);
+  return () => window.removeEventListener('pagehide', onPageHide);
+}
+
 export function startSessionStatusPolling(
   uid: string,
   handler: () => void,
@@ -213,6 +253,12 @@ export function startSessionStatusPolling(
       if (result.ok && result.status === 'active' && result.sessionId) {
         const ownSessionId = await getOwnSession(uid);
         if (ownSessionId && ownSessionId !== result.sessionId) {
+          handler();
+        }
+      }
+      if (result.ok && result.status === 'none') {
+        const ownSessionId = await getOwnSession(uid);
+        if (ownSessionId) {
           handler();
         }
       }
@@ -259,14 +305,20 @@ export function startSessionStatusPolling(
   };
 }
 
-export function startHeartbeatPolling(): () => void {
+export function startHeartbeatPolling(uid: string): () => void {
   let stopped = false;
 
   const timer = setInterval(() => {
     if (stopped) {
       return;
     }
-    void sendHeartbeat();
+    void (async () => {
+      const sessionId = await getOwnSession(uid).catch(() => null);
+      if (!sessionId) {
+        return;
+      }
+      void sendHeartbeat(sessionId);
+    })();
   }, HEARTBEAT_INTERVAL_MS);
 
   return () => {
