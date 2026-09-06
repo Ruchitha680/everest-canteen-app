@@ -55,7 +55,7 @@ export function createStyles(theme: Theme) {
       marginTop: spacing.xs,
     },
     actionButton: {
-      flex: 1,
+      width: 148,
     },
   });
 }

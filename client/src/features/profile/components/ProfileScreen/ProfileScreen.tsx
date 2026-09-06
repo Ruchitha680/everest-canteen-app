@@ -165,7 +165,7 @@ function NotificationsCard({
     >
       <View style={styles.notificationRow}>
         <Feather
-          name={enabled ? 'bell' : 'bell-off'}
+          name="bell"
           size={20}
           color={enabled ? theme.colors.green : theme.colors.muted}
           style={styles.notificationIcon}
@@ -182,7 +182,7 @@ function NotificationsCard({
           }}
           trackColor={{
             false: theme.colors.border,
-            true: theme.colors.green,
+            true: theme.colors.accent,
           }}
           thumbColor={theme.colors.card}
           accessibilityRole="switch"
