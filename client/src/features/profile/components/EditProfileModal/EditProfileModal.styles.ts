@@ -53,9 +53,10 @@ export function createStyles(theme: Theme) {
       justifyContent: 'space-between',
       alignItems: 'center',
       marginTop: spacing.xs,
+      gap: spacing.md,
     },
     actionButton: {
-      width: 148,
+      flex: 1,
     },
   });
 }

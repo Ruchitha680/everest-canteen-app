@@ -7,11 +7,11 @@ const AUTOFILL_COLORS: Record<
   { background: string; text: string }
 > = {
   light: {
-    background: palette.white,
+    background: palette.autofillBlueLight,
     text: palette.textGray,
   },
   dark: {
-    background: palette.darkCard,
+    background: palette.autofillBlueDark,
     text: palette.darkText,
   },
 };
@@ -23,6 +23,7 @@ input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,
 input:-webkit-autofill:active {
+  background-color: ${background} !important;
   -webkit-box-shadow: 0 0 0 1000px ${background} inset !important;
   -webkit-text-fill-color: ${text} !important;
   caret-color: ${text};

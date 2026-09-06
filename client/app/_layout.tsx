@@ -1,7 +1,7 @@
 import './global.css';
 
 import { useEffect } from 'react';
-import { AppState, Platform, useColorScheme } from 'react-native';
+import { AppState } from 'react-native';
 
 import {
   Poppins_400Regular,
@@ -16,7 +16,6 @@ import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { buildAutofillResetCss } from '../src/theme/autofill';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
 import { TooltipHostProvider } from '../src/components/Tooltip/context/TooltipHost';
 import { ToastProvider } from '../src/features/toast/context/ToastContext';
@@ -106,26 +105,6 @@ export default function RootLayout() {
     Poppins_800ExtraBold,
     MaterialSymbols_400Regular,
   });
-
-  const colorScheme = useColorScheme();
-
-  useEffect(() => {
-    if (Platform.OS !== 'web') {
-      return;
-    }
-
-    const style = document.createElement('style');
-
-    style.textContent = buildAutofillResetCss(
-      colorScheme === 'dark' ? 'dark' : 'light',
-    );
-
-    document.head.appendChild(style);
-
-    return () => {
-      style.remove();
-    };
-  }, [colorScheme]);
 
   if (!fontsLoaded) {
     return null;
