@@ -54,5 +54,8 @@ export function createStyles(theme: Theme) {
       alignItems: 'center',
       marginTop: spacing.xs,
     },
+    actionButton: {
+      width: 148,
+    },
   });
 }

@@ -256,11 +256,6 @@ describe('ProfileScreen', () => {
       expect(
         tree.root.findByProps({ testID: 'profile-card-notifications' }),
       ).toBeTruthy();
-      expect(
-        tree.root.findAllByProps({
-          children: strings.profile.notificationsOff,
-        }).length,
-      ).toBeGreaterThanOrEqual(1);
     });
 
     it('renders a notification toggle switch that reflects the current setting', async () => {
@@ -271,10 +266,6 @@ describe('ProfileScreen', () => {
       });
       expect(toggle).toBeTruthy();
       expect(toggle.props.value).toBe(false);
-      expect(
-        tree.root.findAllByProps({ children: strings.profile.notificationsOff })
-          .length,
-      ).toBeGreaterThanOrEqual(1);
 
       await act(async () => {
         toggle.props.onValueChange(true);

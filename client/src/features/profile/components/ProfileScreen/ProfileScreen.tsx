@@ -5,7 +5,6 @@ import {
   Pressable,
   ScrollView,
   Switch,
-  Text,
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -18,7 +17,6 @@ import { AppText } from '../../../../components/AppText/AppText';
 import { Card } from '../../../../components/Card/Card';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
-import type { ColorToken } from '../../../../theme/colors';
 import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import { ApiError } from '../../../../services/api/apiClient';
@@ -166,14 +164,15 @@ function NotificationsCard({
       radius={radius.field}
     >
       <View style={styles.notificationRow}>
+        <Feather
+          name="bell"
+          size={20}
+          color={enabled ? theme.colors.green : theme.colors.muted}
+          style={styles.notificationIcon}
+        />
         <View style={styles.notificationLabelGroup}>
           <AppText variant="subtitle" style={styles.rowLabel}>
             {strings.profile.rows.notifications}
-          </AppText>
-          <AppText variant="description" style={styles.notificationHint}>
-            {enabled
-              ? strings.profile.notificationsOn
-              : strings.profile.notificationsOff}
           </AppText>
         </View>
         <Switch
@@ -186,6 +185,7 @@ function NotificationsCard({
             true: theme.colors.accent,
           }}
           thumbColor={theme.colors.card}
+          {...({ activeThumbColor: theme.colors.green } as object)}
           accessibilityRole="switch"
           accessibilityLabel={strings.profile.rows.notifications}
           accessibilityState={{ checked: enabled }}
@@ -197,46 +197,31 @@ function NotificationsCard({
 }
 
 interface LegalItem {
-  icon: React.ComponentProps<typeof Feather>['name'];
   title: string;
   route: string;
   testId: string;
-  iconBg: ColorToken;
-  iconColor: ColorToken;
 }
 
 const LEGAL_ITEMS: LegalItem[] = [
   {
-    icon: 'shield',
     title: strings.legal.privacyPolicy,
     route: '/privacy-policy',
     testId: 'legal-privacy-policy',
-    iconBg: 'legalBlueBg',
-    iconColor: 'legalBlueIcon',
   },
   {
-    icon: 'file-text',
     title: strings.legal.termsOfService,
     route: '/terms-of-service',
     testId: 'legal-terms-of-service',
-    iconBg: 'legalGreenBg',
-    iconColor: 'legalGreenIcon',
   },
   {
-    icon: 'rotate-ccw',
     title: strings.legal.refundCancellation,
     route: '/refund-cancellation',
     testId: 'legal-refund-cancellation',
-    iconBg: 'legalOrangeBg',
-    iconColor: 'legalOrangeIcon',
   },
   {
-    icon: 'headphones',
     title: strings.legal.contactSupport,
     route: '/contact-support',
     testId: 'legal-contact-support',
-    iconBg: 'legalPurpleBg',
-    iconColor: 'legalPurpleIcon',
   },
 ];
 
@@ -257,18 +242,6 @@ function LegalSupportCard() {
             testID={item.testId}
           >
             <View style={[styles.legalRow, isLast && styles.rowLast]}>
-              <View
-                style={[
-                  styles.legalIconContainer,
-                  { backgroundColor: theme.colors[item.iconBg] },
-                ]}
-              >
-                <Feather
-                  name={item.icon}
-                  size={20}
-                  color={theme.colors[item.iconColor]}
-                />
-              </View>
               <AppText variant="description" style={styles.legalText}>
                 {item.title}
               </AppText>
@@ -414,18 +387,14 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
               }}
               variant="destructiveSoft"
             />
-            <Pressable
-              accessibilityRole="button"
-              style={[styles.deleteAction]}
+            <AppButton
+              label={strings.profile.deleteAccount}
               onPress={() => {
                 setDeleteError(null);
                 setDeleteModalVisible(true);
               }}
-            >
-              <Text style={styles.deleteActionLabel}>
-                {strings.profile.deleteAccount}
-              </Text>
-            </Pressable>
+              variant="destructiveOutline"
+            />
           </View>
         ) : null}
       </View>

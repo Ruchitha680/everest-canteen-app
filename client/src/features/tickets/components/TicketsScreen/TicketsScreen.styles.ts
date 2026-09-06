@@ -53,9 +53,9 @@ export const createStyles = (
       position: 'absolute',
       right: spacing.xl,
       bottom: FLOAT_BOTTOM_OFFSET,
-      width: 54,
-      height: 54,
-      borderRadius: 32,
+      width: dimensions.avatarSize,
+      height: dimensions.avatarSize,
+      borderRadius: dimensions.avatarSize / 2,
       backgroundColor: colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
@@ -68,8 +68,8 @@ export const createStyles = (
     },
     fabIcon: {
       fontFamily: fonts.regular,
-      fontSize: 24,
-      lineHeight: 28,
+      fontSize: typography.size.lg,
+      lineHeight: 20,
       color: colors.textOnAccent,
     },
     toast: {
