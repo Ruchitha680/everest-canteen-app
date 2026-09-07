@@ -100,6 +100,19 @@ function CategoryAdder() {
   );
 }
 
+/** Sibling probe that removes a seed item, simulating a realtime sync overwrite. */
+function ItemRemover() {
+  const { deleteItem } = useMenuData();
+  return (
+    <Pressable
+      testID="remove-item"
+      onPress={() => deleteItem('breakfast-aloo-paratha')}
+    >
+      <Text>remove</Text>
+    </Pressable>
+  );
+}
+
 async function renderTree(
   role: 'chef' | 'user',
   isCompact = false,
@@ -150,6 +163,33 @@ async function renderBothRoles() {
               <TicketsDataProvider>
                 <MenuScreen role="chef" isCompact={false} />
                 <MenuScreen role="user" isCompact={false} />
+              </TicketsDataProvider>
+            </MenuDataProvider>
+          </CartProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+  });
+  return tree;
+}
+
+/** Chef screen with an ItemRemover probe for simulating sync overwrites. */
+async function renderWithRemover(role: 'chef' | 'user' = 'chef') {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <SafeAreaProvider
+        initialMetrics={{
+          insets: { top: 0, bottom: 0, left: 0, right: 0 },
+          frame: { x: 0, y: 0, width: 0, height: 0 },
+        }}
+      >
+        <ThemeProvider>
+          <CartProvider>
+            <MenuDataProvider>
+              <TicketsDataProvider>
+                <MenuScreen role={role} isCompact={false} />
+                <ItemRemover />
               </TicketsDataProvider>
             </MenuDataProvider>
           </CartProvider>
@@ -326,6 +366,52 @@ describe('MenuScreen', () => {
     expect(breakfastIds.some((id) => id.startsWith('menu-item-custom-'))).toBe(
       true,
     );
+  });
+
+  it('shows Save button when opening the edit modal via the card pill', async () => {
+    const tree = await renderMenu('chef');
+
+    await act(async () => {
+      findOne(tree, 'edit-breakfast-aloo-paratha').props.onPress();
+    });
+
+    expect(exists(tree, 'item-form-modal')).toBe(true);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.editItemTitle }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.saveItem }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.createItem }).length,
+    ).toBe(0);
+  });
+
+  it('keeps Save label after the edited item is removed from the list', async () => {
+    const tree = await renderWithRemover();
+
+    await act(async () => {
+      findOne(tree, 'edit-breakfast-aloo-paratha').props.onPress();
+    });
+
+    expect(exists(tree, 'item-form-modal')).toBe(true);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.saveItem }).length,
+    ).toBeGreaterThan(0);
+
+    // Simulate a realtime sync overwrite removing the item from context
+    await act(async () => {
+      findOne(tree, 'remove-item').props.onPress();
+    });
+
+    // isEdit is derived from formItem state, not the items lookup — must
+    // still say Save, never fall back to Add Item.
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.saveItem }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.createItem }).length,
+    ).toBe(0);
   });
 
   it('replaces the user browsing area with the paused message and restores it', async () => {

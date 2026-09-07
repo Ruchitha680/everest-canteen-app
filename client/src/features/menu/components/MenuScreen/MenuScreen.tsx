@@ -455,6 +455,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         items={items}
         defaultCategoryId={selectedCategoryId}
         item={editingItem}
+        isEdit={formItem !== 'new' && formItem !== null}
         onSave={handleSaveDraft}
         onClose={() => {
           setFormItem(null);
