@@ -1,4 +1,4 @@
-import { addItemAtomic, replaceCart } from '../models/cartModel';
+import { addItemAtomic, getCart, replaceCart } from '../models/cartModel';
 import { getMenuItem } from '../models/menuModel';
 import type { CartResponse } from '../types/cart';
 
@@ -49,6 +49,31 @@ export async function addItemToCart(
     unitPrice: item.price,
   });
 
+  return {
+    cart: {
+      items: stored.items.map(({ itemId, name, unitPrice, qty }) => ({
+        itemId,
+        name,
+        unitPrice,
+        qty,
+      })),
+      updatedAt: stored.updatedAt,
+    },
+  };
+}
+
+export type GetCartResult =
+  | {
+      cart: CartResponse['cart'];
+    }
+  | { cart: null };
+
+export async function getCartForUser(uid: string): Promise<GetCartResult> {
+  const trimmedUid = uid.trim();
+  const stored = await getCart(trimmedUid);
+  if (!stored) {
+    return { cart: null };
+  }
   return {
     cart: {
       items: stored.items.map(({ itemId, name, unitPrice, qty }) => ({
