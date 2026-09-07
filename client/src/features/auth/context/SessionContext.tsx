@@ -171,11 +171,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           return;
         }
         wasAuthenticatedRef.current = result.ok;
-        setState({
-          user,
-          role: result.ok ? result.role : null,
-          isLoading: false,
-          reason: null,
+        setState((prev) => {
+          // If an active sign-in already published the role via setRole (from
+          // the same successful signIn response), don't let a failed role
+          // re-fetch erase it. That race kept the session unauthenticated even
+          // though Firebase had authenticated, stranding the member on the
+          // sign-in screen with no error. On a fresh restore (no setRole yet,
+          // prev.role is null) the original fail-safe behavior is preserved.
+          if (prev.role && !result.ok) {
+            return { ...prev, isLoading: false };
+          }
+          return {
+            user,
+            role: result.ok ? result.role : null,
+            isLoading: false,
+            reason: null,
+          };
         });
       });
     },

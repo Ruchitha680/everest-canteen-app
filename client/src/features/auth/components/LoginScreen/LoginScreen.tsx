@@ -227,7 +227,12 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
         });
       })
       .catch(() => {
-        // Unexpected local failure: recover silently, never expose credentials.
+        // Unexpected local failure: surface a message so the member is never
+        // silently left on an apparently-inert sign-in screen. Never expose
+        // credentials — only the generic error string.
+        setFieldErrors({
+          [ERROR_FIELD.unexpectedError]: strings.auth.errors.unexpectedError,
+        });
       })
       .finally(() => {
         submittingRef.current = false;

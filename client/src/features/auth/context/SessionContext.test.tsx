@@ -251,6 +251,26 @@ describe('SessionContext', () => {
     );
   });
 
+  it('keeps a role published via setRole even when the re-fetch fails', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    // The async /users/profile re-fetch fails (transient network), but an
+    // active sign-in already published the role synchronously via setRole.
+    mockFetchUserRole.mockResolvedValue({ ok: false });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    // LoginScreen calls onSignIn -> setRole right after the signIn resolves.
+    await act(async () => {
+      tree.root.findByProps({ testID: 'probe' }).props.onPress();
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:true|role:chef|user:uid-9|reason:null',
+    );
+  });
+
   it('retryRestore re-attempts the role fetch after a failure', async () => {
     let captured!: ReturnType<typeof useSession>;
     const tree = await renderProvider((s) => {
