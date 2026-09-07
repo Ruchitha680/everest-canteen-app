@@ -431,6 +431,60 @@ describe('OrdersScreen', () => {
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
   });
 
+  it('forces the Ongoing tab when the View Cart tab param is present on focus', async () => {
+    mockViewCartTab = 'ongoing';
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props
+        .accessibilityState.selected,
+    ).toBe(true);
+
+    // Navigation via View Cart refocuses the screen with the same `tab=ongoing`
+    // param; the retained Delivered selection must be discarded.
+    act(() => {
+      mockFocusCallback.current?.();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-ongoing' }).props
+        .accessibilityState.selected,
+    ).toBe(true);
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props
+        .accessibilityState.selected,
+    ).toBe(false);
+  });
+
+  it('retains the active tab on refocus without the View Cart tab param', async () => {
+    mockViewCartTab = undefined;
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    act(() => {
+      mockFocusCallback.current?.();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props
+        .accessibilityState.selected,
+    ).toBe(true);
+  });
+
   it('sums quantities across products for the total item count', async () => {
     const tree = await renderOrders();
 
