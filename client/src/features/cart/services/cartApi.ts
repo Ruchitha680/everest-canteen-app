@@ -1,4 +1,9 @@
-import { ApiError, apiPost, apiPut } from '../../../services/api/apiClient';
+import {
+  ApiError,
+  apiGet,
+  apiPost,
+  apiPut,
+} from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 
@@ -62,6 +67,32 @@ async function currentTokenOrNull(): Promise<string | null> {
 
 function malformedCartError(): ApiError {
   return new ApiError(200, 'UNKNOWN', 'Malformed cart response');
+}
+
+/**
+ * Fetches the user's server-side cart. Returns null when the user has no
+ * server cart yet (or remote sync / auth is unavailable) so callers can
+ * distinguish "no cart on server" from "empty cart".
+ */
+export async function getCart(): Promise<ServerCart | null> {
+  if (!remoteSyncEnabled()) {
+    return null;
+  }
+  const token = await currentTokenOrNull();
+  if (!token) {
+    return null;
+  }
+  const result = await apiGet<{ cart: unknown }>('/api/v1/cart', {
+    authToken: token,
+  });
+  if (result.cart === null || result.cart === undefined) {
+    return null;
+  }
+  const cart = parseCart(result);
+  if (!cart) {
+    throw malformedCartError();
+  }
+  return cart;
 }
 
 export async function addItemToCart(itemId: string): Promise<AddItemResult> {
