@@ -19,6 +19,8 @@ jest.mock('expo-router', () => ({
   Redirect: () => null,
   useRouter: () => ({ push: jest.fn() }),
   useIsFocused: () => true,
+  useLocalSearchParams: () => ({}),
+  useFocusEffect: () => {},
 }));
 
 jest.mock('../../../cart/services/cartApi', () => ({

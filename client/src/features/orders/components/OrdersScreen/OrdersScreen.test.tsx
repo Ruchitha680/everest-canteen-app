@@ -17,10 +17,16 @@ import { act } from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
+let mockViewCartTab: string | undefined;
+
 jest.mock('expo-router', () => ({
   Redirect: () => null,
   useRouter: () => ({ push: mockRouterPush }),
   useIsFocused: () => true,
+  useLocalSearchParams: () => ({ tab: mockViewCartTab }),
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    mockFocusCallback.current = effect as () => void;
+  },
 }));
 
 jest.mock('../../../cart/services/cartApi', () => ({
@@ -165,9 +171,17 @@ beforeEach(() => {
     uid: 'user-1',
     getIdToken: async () => 'tok-1',
   };
+  mockViewCartTab = undefined;
+  mockFocusCallback.current = null;
 });
 
 const mockRouterPush = jest.fn();
+
+// Simulates expo-router's useFocusEffect: it never runs the effect on its own
+// (the real one fires on focus), it just captures the latest callback so tests
+// can replay a "refocus" by invoking it. `mockViewCartTab` backs the `tab`
+// search param (set by the View Cart button).
+const mockFocusCallback: { current: (() => void) | null } = { current: null };
 
 function SessionRoleSetter() {
   const session = useSession();
