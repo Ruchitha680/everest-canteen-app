@@ -15,6 +15,7 @@ import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { clampQuantity } from '../../menu/services/menuService';
 import {
   addItemToCart,
+  getCart,
   removeItemFromCart,
   setCart,
 } from '../services/cartApi';
@@ -66,6 +67,24 @@ export const CART_SYNC_DEBOUNCE_MS = 300;
  */
 export const USER_MAX_QUANTITY = 20;
 
+function quantitiesFromServerCart(
+  items: Array<{ itemId: string; qty: number }>,
+): CartQuantities {
+  const next: CartQuantities = {};
+  for (const entry of items) {
+    if (
+      entry &&
+      typeof entry.itemId === 'string' &&
+      entry.itemId.length > 0 &&
+      typeof entry.qty === 'number' &&
+      entry.qty > 0
+    ) {
+      next[entry.itemId] = clampQuantity(entry.qty);
+    }
+  }
+  return next;
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const { uid } = useSession();
   const [quantities, setQuantities] = useState<CartQuantities>({});
@@ -74,6 +93,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const pendingAdds = useRef(0);
   const lastRemoved = useRef<{ itemId: string; qty: number } | null>(null);
   const lastPersistedRef = useRef<string | null>(null);
+
+  // Mirror the authoritative local cart to the server (debounced) so payment
+  // confirmation can snapshot exactly what the user sees. lastSyncedRef holds
+  // the JSON snapshot already mirrored to the server; mirror-skip it so a
+  // fresh mount can't push an accidentally-empty cart over the server copy.
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSyncedRef = useRef<string>('{}');
 
   // Hydrate from local storage on mount (silent — font gate masks timing).
   // Track the uid that was last hydrated so we re-load when auth resolves
@@ -84,11 +110,38 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return;
     }
     hydratedUidRef.current = uid;
+    // A fresh reconciliation pass must not inherit a stale snapshot from the
+    // previous session (which would let the empty-cart wipe corrupt the
+    // server copy before the restore below resolves).
+    lastSyncedRef.current = '{}';
     loadCartQuantities(uid).then((loaded) => {
-      if (Object.keys(loaded).length > 0) {
+      const localSnapshot = JSON.stringify(loaded);
+      lastPersistedRef.current = localSnapshot;
+      if (uid === null) {
+        // Guest session — the on-device guest cart is authoritative here.
         setQuantities(loaded);
-        lastPersistedRef.current = JSON.stringify(loaded);
+        return;
       }
+      // Authenticated session — restore the previous device's server cart
+      // exactly; when the server has no cart yet (or is unreachable) keep the
+      // device-local cart so the pre-login (guest) items carry over.
+      getCart()
+        .then((serverCart) => {
+          if (!serverCart || serverCart.items.length === 0) {
+            if (Object.keys(loaded).length > 0) {
+              setQuantities(loaded);
+            }
+            return;
+          }
+          const adopted = quantitiesFromServerCart(serverCart.items);
+          lastSyncedRef.current = JSON.stringify(adopted);
+          setQuantities(adopted);
+        })
+        .catch(() => {
+          if (Object.keys(loaded).length > 0) {
+            setQuantities(loaded);
+          }
+        });
     });
   }, [uid]);
 
@@ -134,6 +187,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
           })
           .catch(() => undefined);
       }
+      if (pendingSnapshot === lastSyncedRef.current) {
+        return;
+      }
+      let auth: ReturnType<typeof getFirebaseAuth>;
+      try {
+        auth = getFirebaseAuth();
+      } catch {
+        return;
+      }
+      if (!auth.currentUser) {
+        return;
+      }
+      setCart(latestQuantitiesRef.current)
+        .then(() => {
+          lastSyncedRef.current = pendingSnapshot;
+        })
+        .catch(() => undefined);
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
@@ -238,8 +308,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   // Mirror the authoritative local cart to the server (debounced) so payment
   // confirmation can snapshot exactly what the user sees.
-  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastSyncedRef = useRef<string | null>(null);
   useEffect(() => {
     const snapshot = JSON.stringify(quantities);
     if (snapshot === lastSyncedRef.current) {
