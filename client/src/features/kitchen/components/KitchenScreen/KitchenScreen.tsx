@@ -282,78 +282,83 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
   return (
     <View style={styles.screen}>
       <View style={styles.body}>
-        <SegmentedToggle
-          options={QUEUE_TABS.map((tab) => ({
-            key: tab,
-            label: strings.orders[tab],
-          }))}
-          activeKey={queueTab}
-          onChange={(key) => setQueueTab(key as QueueTab)}
-          styleOverrides={segmentStyles}
-          testIDPrefix="kitchen-tab"
-        />
-        {queueTab === 'delivered' ? (
-          <ScrollView
-            style={styles.list}
-            testID="kitchen-delivered-list"
-            showsVerticalScrollIndicator={false}
-          >
-            <Text style={styles.heading} testID="kitchen-delivered-heading">
-              {strings.orders.delivered}
-            </Text>
-            {doneOrders.length === 0 && deliveredList.length === 0 ? (
-              <View
-                style={[styles.emptyShell, styles.emptyCard]}
-                testID="kitchen-delivered-empty"
-              >
-                <Text style={styles.emptyText}>
-                  {strings.orders.deliveredEmpty}
-                </Text>
-              </View>
-            ) : (
-              deliveredList.map((order) => (
-                <OrderCard
-                  key={order.orderId}
-                  order={order}
-                  contact={contacts.get(order.uid)}
-                  testIDs={deliveredTestIds.get(order.orderId)}
-                />
-              ))
-            )}
-          </ScrollView>
-        ) : (
-          <ScrollView
-            style={styles.list}
-            testID="kitchen-queue-list"
-            showsVerticalScrollIndicator={false}
-          >
-            <Text style={styles.heading}>{strings.kitchen.title}</Text>
-            {notice !== null ? (
-              <Text style={styles.notice} testID="kitchen-notice">
-                {notice}
+        <View style={styles.headerBar} testID="kitchen-filter-bar">
+          <SegmentedToggle
+            options={QUEUE_TABS.map((tab) => ({
+              key: tab,
+              label: strings.orders[tab],
+            }))}
+            activeKey={queueTab}
+            onChange={(key) => setQueueTab(key as QueueTab)}
+            styleOverrides={segmentStyles}
+            testIDPrefix="kitchen-tab"
+          />
+        </View>
+        <ScrollView
+          key={queueTab}
+          style={styles.list}
+          showsVerticalScrollIndicator={false}
+          testID={
+            queueTab === 'delivered'
+              ? 'kitchen-delivered-list'
+              : 'kitchen-queue-list'
+          }
+        >
+          {queueTab === 'delivered' ? (
+            <>
+              <Text style={styles.heading} testID="kitchen-delivered-heading">
+                {strings.orders.delivered}
               </Text>
-            ) : null}
-            {queue.length === 0 ? (
-              <View
-                style={[styles.emptyShell, styles.emptyCard]}
-                testID="kitchen-empty"
-              >
-                <Text style={styles.emptyText}>{strings.kitchen.empty}</Text>
-              </View>
-            ) : (
-              queue.map((order) => (
-                <OrderCard
-                  key={order.orderId}
-                  order={order}
-                  contact={contacts.get(order.uid)}
-                  onMarkDone={() => void handleMarkDone(order)}
-                  markingDone={markingInProgress.has(order.orderId)}
-                  testIDs={queueTestIds.get(order.orderId)}
-                />
-              ))
-            )}
-          </ScrollView>
-        )}
+              {doneOrders.length === 0 && deliveredList.length === 0 ? (
+                <View
+                  style={[styles.emptyShell, styles.emptyCard]}
+                  testID="kitchen-delivered-empty"
+                >
+                  <Text style={styles.emptyText}>
+                    {strings.orders.deliveredEmpty}
+                  </Text>
+                </View>
+              ) : (
+                deliveredList.map((order) => (
+                  <OrderCard
+                    key={order.orderId}
+                    order={order}
+                    contact={contacts.get(order.uid)}
+                    testIDs={deliveredTestIds.get(order.orderId)}
+                  />
+                ))
+              )}
+            </>
+          ) : (
+            <>
+              <Text style={styles.heading}>{strings.kitchen.title}</Text>
+              {notice !== null ? (
+                <Text style={styles.notice} testID="kitchen-notice">
+                  {notice}
+                </Text>
+              ) : null}
+              {queue.length === 0 ? (
+                <View
+                  style={[styles.emptyShell, styles.emptyCard]}
+                  testID="kitchen-empty"
+                >
+                  <Text style={styles.emptyText}>{strings.kitchen.empty}</Text>
+                </View>
+              ) : (
+                queue.map((order) => (
+                  <OrderCard
+                    key={order.orderId}
+                    order={order}
+                    contact={contacts.get(order.uid)}
+                    onMarkDone={() => void handleMarkDone(order)}
+                    markingDone={markingInProgress.has(order.orderId)}
+                    testIDs={queueTestIds.get(order.orderId)}
+                  />
+                ))
+              )}
+            </>
+          )}
+        </ScrollView>
       </View>
     </View>
   );

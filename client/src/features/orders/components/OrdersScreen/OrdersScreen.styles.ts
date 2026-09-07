@@ -27,6 +27,10 @@ export const createStyles = (
       paddingHorizontal: spacing.xl,
       paddingTop: spacing.xl + 4,
     },
+    headerBar: {
+      backgroundColor: colors.pageBg,
+      paddingBottom: spacing.xxl,
+    },
     bottomBar: {
       marginTop: 'auto',
     },
@@ -64,7 +68,6 @@ export const createStyles = (
       fontSize: isCompact ? typography.size.lg : typography.size.xl,
       color: colors.heading,
       marginBottom: spacing.lg,
-      marginTop: spacing.lg,
     },
     sectionHeading: {
       marginTop: spacing.xxl + 11,

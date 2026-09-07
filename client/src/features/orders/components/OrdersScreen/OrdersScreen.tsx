@@ -518,346 +518,366 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       ) : (
         <>
           <View style={styles.body}>
-            <SegmentedToggle
-              options={STATUS_TABS.map((tab) => ({
-                key: tab,
-                label: strings.orders[tab],
-                ...(tab === 'ongoing' ? { badge: ongoingOrders.length } : {}),
-              }))}
-              activeKey={statusTab}
-              onChange={(key) => setStatusTab(key as StatusTab)}
-              styleOverrides={segmentStyles}
-              testIDPrefix="status-tab"
-            />
+            <View style={styles.headerBar} testID="orders-filter-bar">
+              <SegmentedToggle
+                options={STATUS_TABS.map((tab) => ({
+                  key: tab,
+                  label: strings.orders[tab],
+                  ...(tab === 'ongoing' ? { badge: ongoingOrders.length } : {}),
+                }))}
+                activeKey={statusTab}
+                onChange={(key) => setStatusTab(key as StatusTab)}
+                styleOverrides={segmentStyles}
+                testIDPrefix="status-tab"
+              />
+            </View>
 
-            {statusTab === 'ongoing' && toastMessage ? (
-              <View
-                style={styles.removalBanner}
-                testID="removal-banner"
-                accessibilityRole="alert"
-              >
-                <View style={styles.removalBannerIcon}>
-                  <MaterialIcons
-                    name="error"
-                    size={14}
-                    color={theme.colors.textPrimary}
-                  />
-                </View>
-
-                <Text style={styles.removalBannerText}>{toastMessage}</Text>
-              </View>
-            ) : null}
-
-            {statusTab === 'delivered' ? (
-              <ScrollView
-                style={styles.list}
-                testID="orders-delivered-list"
-                showsVerticalScrollIndicator={false}
-              >
-                <Text style={styles.heading} testID="orders-delivered-heading">
-                  {strings.orders.delivered}
-                </Text>
-
-                {!ordersLoaded ? (
-                  <View style={styles.emptyScreen}>
-                    <ActivityIndicator
-                      size="large"
-                      color={theme.colors.orangeDeep}
-                      testID="orders-delivered-loading"
-                    />
-                  </View>
-                ) : doneOrders.length === 0 ? (
-                  <View style={styles.emptyScreen}>
-                    <CenteredState
-                      emoji="📦"
-                      message={strings.orders.deliveredEmpty}
-                      testID="orders-delivered-empty"
-                    />
-                  </View>
-                ) : (
-                  <View style={styles.activeOrders}>
-                    {doneOrders.map((order) => (
-                      <OrderCard
-                        key={order.orderId}
-                        order={order}
-                        showContact={false}
-                      />
-                    ))}
-                  </View>
-                )}
-              </ScrollView>
-            ) : (
-              <ScrollView
-                style={styles.list}
-                testID="orders-history-list"
-                showsVerticalScrollIndicator={false}
-              >
-                <Text style={styles.heading}>{strings.orders.title}</Text>
-
-                {lines.length === 0 ? (
-                  <View
-                    style={[styles.bigCard, styles.emptyCard]}
-                    testID="orders-empty"
-                  >
+            <ScrollView
+              key={statusTab}
+              style={styles.list}
+              showsVerticalScrollIndicator={false}
+              testID={
+                statusTab === 'delivered'
+                  ? 'orders-delivered-list'
+                  : 'orders-history-list'
+              }
+            >
+              {statusTab === 'ongoing' && toastMessage ? (
+                <View
+                  style={styles.removalBanner}
+                  testID="removal-banner"
+                  accessibilityRole="alert"
+                >
+                  <View style={styles.removalBannerIcon}>
                     <MaterialIcons
-                      name="shopping-cart"
-                      size={48}
-                      color={theme.colors.muted}
-                      style={styles.emptyCartIcon}
-                      testID="orders-empty-icon"
+                      name="error"
+                      size={14}
+                      color={theme.colors.textPrimary}
                     />
-
-                    <Text style={styles.emptyText}>{strings.orders.empty}</Text>
                   </View>
-                ) : (
-                  <View style={styles.bigCard}>
-                    {lines.map((line, index) => (
-                      <View
-                        key={line.id}
-                        testID={`order-line-${line.id}`}
-                        style={[
-                          styles.lineRow,
-                          index < lines.length - 1 && styles.lineDivider,
-                          line.isUnavailable && styles.lineUnavailable,
-                        ]}
-                      >
-                        <View style={styles.imageBox}>
-                          <FoodImage uri={line.imageUrl} label={line.name} />
-                        </View>
 
-                        <View style={styles.lineInfo}>
-                          <View style={styles.nameRow}>
-                            <Text
-                              numberOfLines={2}
-                              style={[
-                                styles.name,
-                                line.isUnavailable && styles.nameStrikethrough,
-                              ]}
-                            >
-                              {line.name}
-                            </Text>
+                  <Text style={styles.removalBannerText}>{toastMessage}</Text>
+                </View>
+              ) : null}
 
-                            {line.isUnavailable ? (
-                              <View style={styles.unavailableBadge}>
-                                <Text style={styles.unavailableBadgeText}>
-                                  {strings.realtimeSync.unavailableBadge}
-                                </Text>
-                              </View>
-                            ) : null}
+              {statusTab === 'delivered' ? (
+                <>
+                  <Text
+                    style={styles.heading}
+                    testID="orders-delivered-heading"
+                  >
+                    {strings.orders.delivered}
+                  </Text>
+
+                  {!ordersLoaded ? (
+                    <View style={styles.emptyScreen}>
+                      <ActivityIndicator
+                        size="large"
+                        color={theme.colors.orangeDeep}
+                        testID="orders-delivered-loading"
+                      />
+                    </View>
+                  ) : doneOrders.length === 0 ? (
+                    <View style={styles.emptyScreen}>
+                      <CenteredState
+                        emoji="📦"
+                        message={strings.orders.deliveredEmpty}
+                        testID="orders-delivered-empty"
+                      />
+                    </View>
+                  ) : (
+                    <View style={styles.activeOrders}>
+                      {doneOrders.map((order) => (
+                        <OrderCard
+                          key={order.orderId}
+                          order={order}
+                          showContact={false}
+                        />
+                      ))}
+                    </View>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Text style={styles.heading}>{strings.orders.title}</Text>
+
+                  {lines.length === 0 ? (
+                    <View
+                      style={[styles.bigCard, styles.emptyCard]}
+                      testID="orders-empty"
+                    >
+                      <MaterialIcons
+                        name="shopping-cart"
+                        size={48}
+                        color={theme.colors.muted}
+                        style={styles.emptyCartIcon}
+                        testID="orders-empty-icon"
+                      />
+
+                      <Text style={styles.emptyText}>
+                        {strings.orders.empty}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={styles.bigCard}>
+                      {lines.map((line, index) => (
+                        <View
+                          key={line.id}
+                          testID={`order-line-${line.id}`}
+                          style={[
+                            styles.lineRow,
+                            index < lines.length - 1 && styles.lineDivider,
+                            line.isUnavailable && styles.lineUnavailable,
+                          ]}
+                        >
+                          <View style={styles.imageBox}>
+                            <FoodImage uri={line.imageUrl} label={line.name} />
                           </View>
 
-                          <View style={styles.metaRow}>
-                            <Text style={styles.price}>{`₹${line.price}`}</Text>
-
-                            <View style={styles.metaControls}>
-                              <View style={styles.metaStepper}>
-                                <QuantityStepper
-                                  quantity={line.qty}
-                                  onIncrement={() =>
-                                    cart.increment(
-                                      line.id,
-                                      line.minQuantity ?? undefined,
-                                      line.maxQuantity ?? DEFAULT_MAX_QUANTITY,
-                                    )
-                                  }
-                                  onDecrement={() =>
-                                    cart.decrement(
-                                      line.id,
-                                      line.minQuantity ?? undefined,
-                                    )
-                                  }
-                                  min={line.minQuantity ?? undefined}
-                                  minTooltip={
-                                    line.minQuantity
-                                      ? strings.menu.minQuantityTooltip.replace(
-                                          '{minQty}',
-                                          String(line.minQuantity),
-                                        )
-                                      : undefined
-                                  }
-                                  max={line.maxQuantity ?? DEFAULT_MAX_QUANTITY}
-                                  maxTooltip={
-                                    line.maxQuantity
-                                      ? strings.menu.maxQuantityTooltip.replace(
-                                          '{maxQty}',
-                                          String(line.maxQuantity),
-                                        )
-                                      : undefined
-                                  }
-                                  testID={`cart-stepper-${line.id}`}
-                                  disabled={line.isUnavailable}
-                                />
-                              </View>
-
-                              <Pressable
-                                testID={`cart-remove-${line.id}`}
-                                onPress={() => cart.remove(line.id)}
-                                accessibilityRole="button"
-                                accessibilityLabel={`${strings.orders.removeItem} ${line.name}`}
-                                style={styles.removeButton}
-                                hitSlop={8}
+                          <View style={styles.lineInfo}>
+                            <View style={styles.nameRow}>
+                              <Text
+                                numberOfLines={2}
+                                style={[
+                                  styles.name,
+                                  line.isUnavailable &&
+                                    styles.nameStrikethrough,
+                                ]}
                               >
-                                <MaterialIcons
-                                  name="close"
-                                  size={16}
-                                  color={theme.colors.muted}
-                                />
-                              </Pressable>
+                                {line.name}
+                              </Text>
+
+                              {line.isUnavailable ? (
+                                <View style={styles.unavailableBadge}>
+                                  <Text style={styles.unavailableBadgeText}>
+                                    {strings.realtimeSync.unavailableBadge}
+                                  </Text>
+                                </View>
+                              ) : null}
+                            </View>
+
+                            <View style={styles.metaRow}>
+                              <Text
+                                style={styles.price}
+                              >{`₹${line.price}`}</Text>
+
+                              <View style={styles.metaControls}>
+                                <View style={styles.metaStepper}>
+                                  <QuantityStepper
+                                    quantity={line.qty}
+                                    onIncrement={() =>
+                                      cart.increment(
+                                        line.id,
+                                        line.minQuantity ?? undefined,
+                                        line.maxQuantity ??
+                                          DEFAULT_MAX_QUANTITY,
+                                      )
+                                    }
+                                    onDecrement={() =>
+                                      cart.decrement(
+                                        line.id,
+                                        line.minQuantity ?? undefined,
+                                      )
+                                    }
+                                    min={line.minQuantity ?? undefined}
+                                    minTooltip={
+                                      line.minQuantity
+                                        ? strings.menu.minQuantityTooltip.replace(
+                                            '{minQty}',
+                                            String(line.minQuantity),
+                                          )
+                                        : undefined
+                                    }
+                                    max={
+                                      line.maxQuantity ?? DEFAULT_MAX_QUANTITY
+                                    }
+                                    maxTooltip={
+                                      line.maxQuantity
+                                        ? strings.menu.maxQuantityTooltip.replace(
+                                            '{maxQty}',
+                                            String(line.maxQuantity),
+                                          )
+                                        : undefined
+                                    }
+                                    testID={`cart-stepper-${line.id}`}
+                                    disabled={line.isUnavailable}
+                                  />
+                                </View>
+
+                                <Pressable
+                                  testID={`cart-remove-${line.id}`}
+                                  onPress={() => cart.remove(line.id)}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`${strings.orders.removeItem} ${line.name}`}
+                                  style={styles.removeButton}
+                                  hitSlop={8}
+                                >
+                                  <MaterialIcons
+                                    name="close"
+                                    size={16}
+                                    color={theme.colors.muted}
+                                  />
+                                </Pressable>
+                              </View>
                             </View>
                           </View>
                         </View>
-                      </View>
-                    ))}
-
-                    {lines
-                      .filter((line) => line.isBelowMinimum)
-                      .map((line) => (
-                        <View key={`warn-${line.id}`} style={styles.warningRow}>
-                          <InlineWarning
-                            message={strings.realtimeSync.minQuantityWarning
-                              .replace('{itemName}', line.name)
-                              .replace(
-                                '{minQty}',
-                                String(line.requiredMinimum),
-                              )}
-                            testID={`warning-${line.id}`}
-                          />
-                        </View>
                       ))}
 
-                    <View style={styles.feeRows} testID="orders-fee-rows">
-                      <View style={styles.feeRow}>
-                        <Text style={styles.feeLabel}>
-                          {totals.feesWaived
-                            ? strings.orders.feeProcessingLabel
-                            : strings.orders.feeProcessingRateLabel}
+                      {lines
+                        .filter((line) => line.isBelowMinimum)
+                        .map((line) => (
+                          <View
+                            key={`warn-${line.id}`}
+                            style={styles.warningRow}
+                          >
+                            <InlineWarning
+                              message={strings.realtimeSync.minQuantityWarning
+                                .replace('{itemName}', line.name)
+                                .replace(
+                                  '{minQty}',
+                                  String(line.requiredMinimum),
+                                )}
+                              testID={`warning-${line.id}`}
+                            />
+                          </View>
+                        ))}
+
+                      <View style={styles.feeRows} testID="orders-fee-rows">
+                        <View style={styles.feeRow}>
+                          <Text style={styles.feeLabel}>
+                            {totals.feesWaived
+                              ? strings.orders.feeProcessingLabel
+                              : strings.orders.feeProcessingRateLabel}
+                          </Text>
+
+                          <Text
+                            style={styles.feeValue}
+                            testID="orders-fee-processing"
+                          >
+                            {totals.formattedProcessingFee}
+                          </Text>
+                        </View>
+
+                        <View style={styles.feeRow}>
+                          <Text style={styles.feeLabel}>
+                            {totals.feesWaived
+                              ? strings.orders.feeSettlementLabel
+                              : strings.orders.feeSettlementRateLabel}
+                          </Text>
+
+                          <Text
+                            style={styles.feeValue}
+                            testID="orders-fee-settlement"
+                          >
+                            {totals.formattedSettlementFee}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.totalBand}>
+                        <Text style={styles.totalLabel}>
+                          {`${strings.orders.totalLabel} · ${totals.countLabel}`}
                         </Text>
 
                         <Text
-                          style={styles.feeValue}
-                          testID="orders-fee-processing"
+                          style={styles.totalValue}
+                          testID="orders-grand-total"
                         >
-                          {totals.formattedProcessingFee}
+                          {totals.formattedTotal}
                         </Text>
                       </View>
 
-                      <View style={styles.feeRow}>
-                        <Text style={styles.feeLabel}>
-                          {totals.feesWaived
-                            ? strings.orders.feeSettlementLabel
-                            : strings.orders.feeSettlementRateLabel}
-                        </Text>
-
-                        <Text
-                          style={styles.feeValue}
-                          testID="orders-fee-settlement"
-                        >
-                          {totals.formattedSettlementFee}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.totalBand}>
-                      <Text style={styles.totalLabel}>
-                        {`${strings.orders.totalLabel} · ${totals.countLabel}`}
-                      </Text>
-
-                      <Text
-                        style={styles.totalValue}
-                        testID="orders-grand-total"
-                      >
-                        {totals.formattedTotal}
-                      </Text>
-                    </View>
-
-                    <View style={styles.placeOrderArea}>
-                      <Pressable
-                        testID="place-order-button"
-                        onPress={() => {
-                          void handlePlaceOrder();
-                        }}
-                        disabled={
-                          totals.totalItems === 0 ||
-                          placing ||
-                          !validation.canPlaceOrder ||
-                          canteenStatus === 'paused'
-                        }
-                        accessibilityRole="button"
-                        accessibilityLabel={`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
-                        accessibilityState={{
-                          disabled:
+                      <View style={styles.placeOrderArea}>
+                        <Pressable
+                          testID="place-order-button"
+                          onPress={() => {
+                            void handlePlaceOrder();
+                          }}
+                          disabled={
                             totals.totalItems === 0 ||
                             placing ||
                             !validation.canPlaceOrder ||
-                            canteenStatus === 'paused',
-                        }}
-                        style={(state) => {
-                          const { pressed, hovered } = state as typeof state & {
-                            hovered?: boolean;
-                          };
-
-                          return [
-                            styles.placeOrderButton,
-                            (hovered || pressed) &&
-                              styles.placeOrderButtonHovered,
-                            (totals.totalItems === 0 ||
+                            canteenStatus === 'paused'
+                          }
+                          accessibilityRole="button"
+                          accessibilityLabel={`${strings.orders.placeOrder} · ${totals.formattedTotal}`}
+                          accessibilityState={{
+                            disabled:
+                              totals.totalItems === 0 ||
+                              placing ||
                               !validation.canPlaceOrder ||
-                              canteenStatus === 'paused') &&
-                              styles.placeOrderButtonDisabled,
-                          ];
-                        }}
-                      >
-                        <View style={styles.placeOrderContent}>
-                          <Text
-                            style={styles.placeOrderLabel}
-                            testID="place-order-label"
-                          >
-                            {strings.orders.placeOrder}
-                          </Text>
-                          <Text
-                            style={styles.placeOrderAmount}
-                            testID="place-order-amount"
-                          >
-                            {totals.formattedTotal}
-                          </Text>
-                        </View>
-                      </Pressable>
+                              canteenStatus === 'paused',
+                          }}
+                          style={(state) => {
+                            const { pressed, hovered } =
+                              state as typeof state & {
+                                hovered?: boolean;
+                              };
+
+                            return [
+                              styles.placeOrderButton,
+                              (hovered || pressed) &&
+                                styles.placeOrderButtonHovered,
+                              (totals.totalItems === 0 ||
+                                !validation.canPlaceOrder ||
+                                canteenStatus === 'paused') &&
+                                styles.placeOrderButtonDisabled,
+                            ];
+                          }}
+                        >
+                          <View style={styles.placeOrderContent}>
+                            <Text
+                              style={styles.placeOrderLabel}
+                              testID="place-order-label"
+                            >
+                              {strings.orders.placeOrder}
+                            </Text>
+                            <Text
+                              style={styles.placeOrderAmount}
+                              testID="place-order-amount"
+                            >
+                              {totals.formattedTotal}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      </View>
                     </View>
-                  </View>
-                )}
+                  )}
 
-                {canteenStatus === 'paused' ? (
-                  <Text
-                    style={styles.pausedMessage}
-                    testID="orders-paused-message"
-                  >
-                    {strings.orders.servicePausedMessage}
+                  {canteenStatus === 'paused' ? (
+                    <Text
+                      style={styles.pausedMessage}
+                      testID="orders-paused-message"
+                    >
+                      {strings.orders.servicePausedMessage}
+                    </Text>
+                  ) : null}
+
+                  <Text style={[styles.heading, styles.sectionHeading]}>
+                    {strings.orders.placedOrders}
                   </Text>
-                ) : null}
 
-                <Text style={[styles.heading, styles.sectionHeading]}>
-                  {strings.orders.placedOrders}
-                </Text>
-
-                {ongoingOrders.length === 0 ? (
-                  <CenteredState
-                    emoji="🧾"
-                    message={strings.orders.activeEmpty}
-                    testID="orders-active-empty"
-                  />
-                ) : (
-                  <View style={styles.activeOrders}>
-                    {ongoingOrders.map((order) => (
-                      <OrderCard
-                        key={order.orderId}
-                        order={order}
-                        showContact={false}
-                      />
-                    ))}
-                  </View>
-                )}
-              </ScrollView>
-            )}
+                  {ongoingOrders.length === 0 ? (
+                    <CenteredState
+                      emoji="🧾"
+                      message={strings.orders.activeEmpty}
+                      testID="orders-active-empty"
+                    />
+                  ) : (
+                    <View style={styles.activeOrders}>
+                      {ongoingOrders.map((order) => (
+                        <OrderCard
+                          key={order.orderId}
+                          order={order}
+                          showContact={false}
+                        />
+                      ))}
+                    </View>
+                  )}
+                </>
+              )}
+            </ScrollView>
           </View>
 
           {webviewCheckout ? (

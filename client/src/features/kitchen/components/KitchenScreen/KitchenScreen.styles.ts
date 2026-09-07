@@ -18,6 +18,10 @@ export const createStyles = (
       paddingHorizontal: spacing.xl,
       paddingTop: spacing.xl + 4,
     },
+    headerBar: {
+      backgroundColor: colors.pageBg,
+      paddingBottom: spacing.xxl,
+    },
     bottomBar: {
       marginTop: 'auto',
     },
