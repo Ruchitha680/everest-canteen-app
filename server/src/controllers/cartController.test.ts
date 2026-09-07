@@ -5,14 +5,20 @@ import { errorHandler } from '../middleware/errorHandler';
 import {
   addItemToCart,
   CartValidationError,
+  getCartForUser,
   MenuItemNotFoundError,
   MenuItemUnavailableError,
   setCart,
 } from '../services/cartService';
-import { cartController, cartReplaceController } from './cartController';
+import {
+  cartController,
+  cartGetController,
+  cartReplaceController,
+} from './cartController';
 
 jest.mock('../services/cartService', () => ({
   addItemToCart: jest.fn(),
+  getCartForUser: jest.fn(),
   setCart: jest.fn(),
   CartValidationError: class CartValidationError extends Error {},
   MenuItemNotFoundError: class MenuItemNotFoundError extends Error {},
@@ -20,6 +26,7 @@ jest.mock('../services/cartService', () => ({
 }));
 
 const mockAddItemToCart = jest.mocked(addItemToCart);
+const mockGetCartForUser = jest.mocked(getCartForUser);
 const mockSetCart = jest.mocked(setCart);
 
 function buildApp(): Express {
@@ -30,10 +37,62 @@ function buildApp(): Express {
     next();
   });
   app.post('/api/v1/cart/items', cartController);
+  app.get('/api/v1/cart', cartGetController);
   app.put('/api/v1/cart', cartReplaceController);
   app.use(errorHandler);
   return app;
 }
+
+describe('cartController GET /api/v1/cart', () => {
+  let app: Express;
+
+  beforeEach(() => {
+    app = buildApp();
+    mockGetCartForUser.mockReset();
+  });
+
+  it('answers 200 with the stored cart when a document exists', async () => {
+    const cart = {
+      items: [
+        { itemId: 'snacks-samosa', name: 'Samosa', unitPrice: 15, qty: 1 },
+      ],
+      updatedAt: 1755937200000,
+    };
+    mockGetCartForUser.mockResolvedValue({ cart });
+
+    const res = await request(app).get('/api/v1/cart');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toStrictEqual({ cart });
+  });
+
+  it('answers 200 with cart:null when the user has no cart', async () => {
+    mockGetCartForUser.mockResolvedValue({ cart: null });
+
+    const res = await request(app).get('/api/v1/cart');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toStrictEqual({ cart: null });
+  });
+
+  it('scopes the read by the authenticated uid', async () => {
+    mockGetCartForUser.mockResolvedValue({ cart: null });
+
+    await request(app).get('/api/v1/cart');
+
+    expect(mockGetCartForUser).toHaveBeenCalledTimes(1);
+    expect(mockGetCartForUser).toHaveBeenCalledWith('user-1');
+  });
+
+  it('lets unexpected failures reach the global handler as 500 INTERNAL', async () => {
+    mockGetCartForUser.mockRejectedValue(new Error('firestore down'));
+
+    const res = await request(app).get('/api/v1/cart');
+
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('INTERNAL');
+  });
+});
 
 describe('cartController', () => {
   let app: Express;
