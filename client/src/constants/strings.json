@@ -195,6 +195,7 @@
     "priceInvalid": "Enter a valid amount",
     "pricePrecision": "Price can have at most 2 decimal places",
     "priceTooLow": "Price must be greater than 0",
+    "priceTooHigh": "Price must be 500 or less",
     "minQtyRequired": "Min Qty is required",
     "minQtyNotWhole": "Min Qty must be a whole number",
     "minQtyAtLeastOne": "Min Qty must be at least 1",
