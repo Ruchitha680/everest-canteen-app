@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -43,9 +43,16 @@ function tabForPath(pathname: string): MenuTab {
 /**
  * The tab navigator takes no props and never needs to re-render when the shell
  * above it does (cart, service status, focus changes). Screen content updates
- * arrive through the contexts the screens consume themselves.
+ * arrive through the contexts the screens consume themselves. The per-screen
+ * `sceneStyle` prop themes the react-navigation scene container that wraps
+ * each tab's content, so a reload never exposes the navigator's default white
+ * background below the header while content is still mounting.
  */
-const TabsNavigator = memo(function TabsNavigator() {
+const TabsNavigator = memo(function TabsNavigator({
+  sceneStyle,
+}: {
+  sceneStyle: Record<MenuTab, import('react-native').ViewStyle>;
+}) {
   return (
     <Tabs
       initialRouteName="menu"
@@ -55,9 +62,12 @@ const TabsNavigator = memo(function TabsNavigator() {
         tabBarStyle: styles.hiddenTabBar,
       }}
     >
-      <Tabs.Screen name="menu" />
-      <Tabs.Screen name="orders" />
-      <Tabs.Screen name="tickets" />
+      <Tabs.Screen name="menu" options={{ sceneStyle: sceneStyle.menu }} />
+      <Tabs.Screen name="orders" options={{ sceneStyle: sceneStyle.orders }} />
+      <Tabs.Screen
+        name="tickets"
+        options={{ sceneStyle: sceneStyle.tickets }}
+      />
     </Tabs>
   );
 });
@@ -144,6 +154,18 @@ export default function TabsLayout() {
   const headerBackdrop =
     activeTab === 'orders' ? theme.colors.pageBg : theme.colors.surface;
 
+  // The tab scene container (the box between the header and the bottom bar)
+  // must match the same themed background or a reload flashes the navigator's
+  // default white before each screen paints its own background.
+  const sceneStyle = useMemo(
+    () => ({
+      menu: { backgroundColor: theme.colors.surface },
+      orders: { backgroundColor: theme.colors.pageBg },
+      tickets: { backgroundColor: theme.colors.surface },
+    }),
+    [theme.colors.surface, theme.colors.pageBg],
+  );
+
   function handleSelectTab(tab: MenuTab): void {
     if (tab === activeTab) {
       return;
@@ -173,7 +195,7 @@ export default function TabsLayout() {
       />
 
       <View style={styles.content}>
-        <TabsNavigator />
+        <TabsNavigator sceneStyle={sceneStyle} />
       </View>
 
       {isCompact ? (
