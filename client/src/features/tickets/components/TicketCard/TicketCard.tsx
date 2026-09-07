@@ -42,7 +42,10 @@ export const TicketCard = memo(function TicketCard({
 }: TicketCardProps) {
   const theme = useTheme();
   const responsive = useResponsive();
-  const styles = createStyles(theme, { scale: responsive.scale });
+  const styles = createStyles(theme, {
+    scale: responsive.scale,
+    phone: responsive.isPhone,
+  });
   const isOpen = ticket.status === 'Open';
   const canResolve = role === 'chef' && isOpen && onResolve !== undefined;
   const canEdit = isOpen && onEdit !== undefined;
@@ -137,8 +140,13 @@ export const TicketCard = memo(function TicketCard({
             <Text style={styles.location} numberOfLines={1}>
               {truncateLocation(ticket.location)}
             </Text>
-            <Feather name="clock" size={15} color={theme.colors.muted} />
-            <Text style={styles.time}>{ticket.time}</Text>
+            <View
+              style={styles.metaTimeRow}
+              testID={`ticket-meta-time-${ticket.id}`}
+            >
+              <Feather name="clock" size={15} color={theme.colors.muted} />
+              <Text style={styles.time}>{ticket.time}</Text>
+            </View>
           </View>
           {isOwnTicket ? (
             <View

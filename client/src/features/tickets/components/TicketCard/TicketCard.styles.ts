@@ -4,8 +4,9 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
   { colors, dimensions, fonts, spacing, radius, typography }: Theme,
-  sizes: { scale: (base: number) => number } = {
+  sizes: { scale: (base: number) => number; phone: boolean } = {
     scale: (base: number) => Math.round(base),
+    phone: false,
   },
 ) => {
   const s = sizes.scale;
@@ -79,16 +80,9 @@ export const createStyles = (
       gap: spacing.sm,
     },
     metaLine: {
-      gap: spacing.sm,
-    },
-    metaLocationRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: spacing.sm,
-    },
-    metaTimeRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      flexWrap: 'wrap',
       gap: spacing.sm,
     },
     location: {
@@ -98,6 +92,13 @@ export const createStyles = (
       lineHeight: s(typography.size.sm + 4),
       color: colors.muted,
       flex: 1,
+    },
+    metaTimeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      flexShrink: 0,
+      ...(sizes.phone ? { flexBasis: '100%' } : {}),
     },
     time: {
       fontFamily: fonts.regular,
