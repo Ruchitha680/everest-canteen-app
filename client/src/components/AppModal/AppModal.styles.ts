@@ -1,7 +1,11 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
-export const createStyles = ({ colors, radius, spacing, shadow }: Theme) =>
+export const createStyles = (
+  { colors, radius, spacing, shadow }: Theme,
+  /** Viewport width, used to inset the mobile dialog from the screen edges. */
+  viewportWidth: number,
+) =>
   StyleSheet.create({
     overlay: {
       flex: 1,
@@ -31,7 +35,9 @@ export const createStyles = ({ colors, radius, spacing, shadow }: Theme) =>
       paddingHorizontal: spacing.xl,
     },
     dialog: {
-      maxWidth: 520,
+      // Keep an even inset from the screen edges on narrow/web viewports so
+      // the dialog reads as a centered card instead of stretching edge-to-edge.
+      maxWidth: Math.min(520, Math.max(0, viewportWidth - spacing.xl * 2)),
       borderRadius: radius.card,
       paddingTop: spacing.xl,
       paddingHorizontal: spacing.xl,
