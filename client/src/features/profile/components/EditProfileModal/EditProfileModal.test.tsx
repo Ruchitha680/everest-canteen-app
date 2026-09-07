@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { TextInput } from 'react-native';
+import { StyleSheet, TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
 
 const mockSaveProfileEdits = jest.fn();
@@ -11,6 +11,7 @@ jest.mock('../../services/profileService', () => ({
 
 import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { getTheme } from '../../../../theme/theme';
 import type { ProfileView } from '../../types';
 import { EditProfileModal } from './EditProfileModal';
 import { NAME_MAX_LENGTH } from '../../../../utils/validation';
@@ -220,7 +221,7 @@ describe('EditProfileModal', () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it('shows a neutral "no changes" notice without saving when nothing changed', async () => {
+  it('shows a red "no changes" notice without saving when nothing changed', async () => {
     const tree = await renderModal();
 
     await act(async () => {
@@ -228,11 +229,12 @@ describe('EditProfileModal', () => {
     });
 
     expect(mockSaveProfileEdits).not.toHaveBeenCalled();
-    expect(
-      tree.root.findAllByProps({
-        children: strings.profile.editNoChanges,
-      }).length,
-    ).toBeGreaterThanOrEqual(1);
+    const notices = tree.root.findAllByProps({
+      children: strings.profile.editNoChanges,
+    });
+    expect(notices.length).toBeGreaterThanOrEqual(1);
+    const style = StyleSheet.flatten(notices[0]!.props.style);
+    expect(style.color).toBe(getTheme('light').colors.error);
   });
 
   it.each([

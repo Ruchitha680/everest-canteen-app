@@ -41,7 +41,7 @@ export function createStyles(theme: Theme) {
       gap: spacing.xs,
     },
     infoText: {
-      color: colors.textSecondary,
+      color: colors.error,
       textAlign: 'center',
     },
     errorText: {
