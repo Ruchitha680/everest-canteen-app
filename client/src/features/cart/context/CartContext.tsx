@@ -123,19 +123,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return;
       }
       // Authenticated session — restore the previous device's server cart
-      // exactly; when the server has no cart yet (or is unreachable) keep the
-      // device-local cart so the pre-login (guest) items carry over.
+      // exactly; when the server has no cart at all (or is unreachable) keep
+      // the device-local cart so the pre-login (guest) items carry over.
       getCart()
         .then((serverCart) => {
-          if (!serverCart || serverCart.items.length === 0) {
-            if (Object.keys(loaded).length > 0) {
-              setQuantities(loaded);
-            }
+          if (serverCart) {
+            // Server has a cart document (possibly empty). Adopt it exactly so
+            // removals — including "remove all → empty" — propagate across
+            // devices regardless of any stale device-local leftovers.
+            const adopted = quantitiesFromServerCart(serverCart.items);
+            lastSyncedRef.current = JSON.stringify(adopted);
+            setQuantities(adopted);
             return;
           }
-          const adopted = quantitiesFromServerCart(serverCart.items);
-          lastSyncedRef.current = JSON.stringify(adopted);
-          setQuantities(adopted);
+          // Server has no cart document at all (first login / never synced).
+          // Keep the device-local guest cart so first-time sign-in carries over.
+          if (Object.keys(loaded).length > 0) {
+            setQuantities(loaded);
+          }
         })
         .catch(() => {
           if (Object.keys(loaded).length > 0) {
