@@ -31,6 +31,9 @@ export function createStyles(theme: Theme) {
       padding: spacing.l,
       gap: spacing.md,
     },
+    scroll: {
+      flexShrink: 1,
+    },
     title: {
       fontFamily: fonts.bold,
       fontSize: typography.size.lg,
