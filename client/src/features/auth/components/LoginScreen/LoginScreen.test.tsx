@@ -855,6 +855,24 @@ describe('LoginScreen submission trust', () => {
       tree.root.findByProps({ children: strings.auth.signIn }),
     ).toBeDefined();
   });
+
+  it('surfaces a message when sign-in rejects unexpectedly', async () => {
+    mockSignIn.mockRejectedValueOnce(new Error('network'));
+    const tree = await renderLoginScreen();
+    await fillValidInputs(tree.root);
+    const submit = tree.root.findByProps({ testID: 'login-submit' });
+
+    await act(async () => {
+      submit.props.onPress();
+    });
+
+    const message = strings.auth.errors.unexpectedError;
+    const rendered = tree.root
+      .findAllByType(Text)
+      .map((node) => node.props.children);
+    expect(rendered).toContain(message);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
 });
 
 describe('LoginScreen theming & responsiveness', () => {

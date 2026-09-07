@@ -69,11 +69,16 @@ function mapFirebaseAuthError(error: unknown): ValidationError {
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
+    case 'auth/user-not-found':
       return 'invalidCredentials';
     case 'auth/too-many-requests':
       return 'tooManyRequests';
     case 'auth/user-disabled':
       return 'userDisabled';
+    case 'auth/network-request-failed':
+    case 'auth/network-request-queued':
+    case 'auth/timeout':
+      return 'networkError';
     default:
       return 'unexpectedError';
   }
@@ -85,7 +90,10 @@ export function generateSessionId(): string {
 
 async function checkSessionConflict(role: Role): Promise<SignInResult> {
   const sessionId = generateSessionId();
-  const fcmToken = await getDeviceFCMToken();
+  const fcmToken = await Promise.race([
+    getDeviceFCMToken().catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+  ]);
   const result = await checkSession({
     sessionId,
     deviceInfo: {
@@ -97,6 +105,7 @@ async function checkSessionConflict(role: Role): Promise<SignInResult> {
   });
 
   if (!result.ok) {
+    console.error('[signIn][checkSession] failed:', result.error);
     return { ok: false, error: result.error };
   }
 
@@ -113,7 +122,13 @@ async function checkSessionConflict(role: Role): Promise<SignInResult> {
   const auth = getFirebaseAuth();
   const uid = auth.currentUser?.uid;
   if (uid) {
-    storeOwnSession(uid, result.sessionId);
+    try {
+      storeOwnSession(uid, result.sessionId);
+    } catch (error) {
+      // Best-effort bookmarking of the own session id. A storage failure here
+      // must never fail a successful server-side registration.
+      console.error('[signIn][storeOwnSession] failed:', error);
+    }
   }
 
   return {
@@ -152,8 +167,9 @@ export async function signIn(
         normalizedEmail,
         password.trim(),
       );
-      return checkSessionConflict('chef');
+      return await checkSessionConflict('chef');
     } catch {
+      console.error('[signIn] Chef sign-in failed');
       return { ok: false, error: 'invalidCredentials' };
     }
   }
@@ -174,8 +190,17 @@ export async function signIn(
         normalizedEmail,
         password.trim(),
       );
-      return checkSessionConflict('user');
+      return await checkSessionConflict('user');
     } catch (error) {
+      console.error('[signIn] Auth error:', error);
+      const code = (error as { code?: string } | null)?.code;
+      if (!code) {
+        // Non-Firebase failure (e.g. local storage write or FCM token lookup
+        // after a successful sign-in). Surfacing a network-style message is
+        // more accurate than the generic catch-all when storage is blocked.
+        console.error('[signIn] Non-Firebase error after sign-in:', error);
+        return { ok: false, error: 'networkError' };
+      }
       return { ok: false, error: mapFirebaseAuthError(error) };
     }
   }

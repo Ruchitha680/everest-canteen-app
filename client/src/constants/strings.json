@@ -39,6 +39,7 @@
       "accountNotFound": "No account found. Please register to continue.",
       "tooManyRequests": "Too many attempts. Please try again later.",
       "userDisabled": "This account has been disabled. Contact support.",
+      "networkError": "Check your connection and try again.",
       "unexpectedError": "Something went wrong. Please try again."
     },
 

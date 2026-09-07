@@ -15,6 +15,8 @@ function mapError(code?: string): ValidationError {
       return 'unexpectedError';
     case 'SESSION_INVALIDATED':
       return 'unexpectedError';
+    case 'NETWORK_ERROR':
+      return 'networkError';
     default:
       return 'unexpectedError';
   }
@@ -87,7 +89,7 @@ export async function checkSession(params: {
       sessionId: body.sessionId ?? params.sessionId,
     };
   } catch {
-    return { ok: false, error: 'unexpectedError' };
+    return { ok: false, error: 'networkError' };
   }
 }
 
@@ -120,7 +122,7 @@ export async function invalidateSession(params: {
 
     return { ok: true, sessionId: params.sessionId };
   } catch {
-    return { ok: false, error: 'unexpectedError' };
+    return { ok: false, error: 'networkError' };
   }
 }
 
@@ -154,7 +156,7 @@ export async function logoutSession(
     const result = (await response.json()) as { sessionId?: string };
     return { ok: true, sessionId: result.sessionId ?? '' };
   } catch {
-    return { ok: false, error: 'unexpectedError' };
+    return { ok: false, error: 'networkError' };
   }
 }
 
@@ -191,7 +193,7 @@ export async function getSessionStatus(): Promise<SessionStatusResult> {
       sessionId: body.sessionId,
     };
   } catch {
-    return { ok: false, error: 'unexpectedError' };
+    return { ok: false, error: 'networkError' };
   }
 }
 

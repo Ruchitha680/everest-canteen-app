@@ -48,7 +48,8 @@ export function useSessionConflict(): UseSessionConflictReturn {
       pendingSessionIdRef.current = sessionId;
 
       try {
-        const fcmToken = await getDeviceFCMToken();
+        // Best-effort: a token failure must never prevent conflict detection.
+        const fcmToken = await getDeviceFCMToken().catch(() => null);
         const result = await checkSession({
           sessionId,
           fcmToken: fcmToken ?? undefined,
@@ -86,24 +87,44 @@ export function useSessionConflict(): UseSessionConflictReturn {
       setError(null);
 
       try {
-        // The device's Firebase auth has already succeeded during the initial
-        // sign-in, so a takeover is an atomic claim of the active session
-        // rather than a full re-sign-in. Running as `takeover` on the server
-        // makes it idempotent: it succeeds no matter what prior session state
-        // exists (no exact `sessionId` match required).
         const sessionId = generateSessionId();
-        const fcmToken = await getDeviceFCMToken();
-        const result = await checkSession({
+        const deviceInfo: { platform?: 'web' | 'android' } = {
+          platform:
+            typeof Platform !== 'undefined' && Platform.OS === 'web'
+              ? 'web'
+              : 'android',
+        };
+
+        // Best-effort: a token failure must never prevent a takeover attempt.
+        const fcmToken = await getDeviceFCMToken().catch(() => null);
+        let result = await checkSession({
           sessionId,
           takeover: true,
-          deviceInfo: {
-            platform:
-              typeof Platform !== 'undefined' && Platform.OS === 'web'
-                ? 'web'
-                : 'android',
-          },
+          deviceInfo,
           fcmToken: fcmToken ?? undefined,
         });
+
+        // A stale or expired Firebase ID token is the most common cause of a
+        // failed takeover. Force-refresh the token once and retry before giving
+        // up — the second attempt carries a fresh credential.
+        if (!result.ok) {
+          const auth = getFirebaseAuth();
+          const uid = auth.currentUser?.uid;
+          if (uid) {
+            try {
+              await auth.currentUser.getIdToken(true);
+            } catch {
+              // Token refresh itself failed — fall through to the retry; the
+              // server will reject it again but the error is now accurate.
+            }
+          }
+          result = await checkSession({
+            sessionId,
+            takeover: true,
+            deviceInfo,
+            fcmToken: fcmToken ?? undefined,
+          });
+        }
 
         if (result.ok && result.status === 'registered') {
           const auth = getFirebaseAuth();

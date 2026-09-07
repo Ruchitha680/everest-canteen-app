@@ -251,6 +251,70 @@ describe('SessionContext', () => {
     );
   });
 
+  it('keeps a role published via setRole even when the re-fetch fails', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    // The async /users/profile re-fetch fails (transient network), but an
+    // active sign-in already published the role synchronously via setRole.
+    mockFetchUserRole.mockResolvedValue({ ok: false });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    // LoginScreen calls onSignIn -> setRole right after the signIn resolves.
+    await act(async () => {
+      tree.root.findByProps({ testID: 'probe' }).props.onPress();
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:true|role:chef|user:uid-9|reason:null',
+    );
+  });
+
+  it('keeps a role published before the auth event when the re-fetch fails', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: false });
+
+    // LoginScreen publishes the role once the signIn promise settles; the
+    // Firebase auth-state event for the same user has not fired yet (it is
+    // queued behind the token refresh / session-check latency).
+    await act(async () => {
+      tree.root.findByProps({ testID: 'probe' }).props.onPress();
+    });
+    expect(await settle(tree)).toContain('role:chef');
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:true|role:chef|user:uid-9|reason:null',
+    );
+  });
+
+  it('keeps the resolved role when auth state re-emits and the re-fetch fails', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+
+    // A second determination for the same member (e.g. an id-token refresh)
+    // must not wipe the already-resolved role while its re-fetch is in flight.
+    mockFetchUserRole.mockResolvedValue({ ok: false });
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:true|role:user|user:uid-9|reason:null',
+    );
+  });
+
   it('retryRestore re-attempts the role fetch after a failure', async () => {
     let captured!: ReturnType<typeof useSession>;
     const tree = await renderProvider((s) => {

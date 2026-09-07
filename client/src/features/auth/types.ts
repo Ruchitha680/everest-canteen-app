@@ -17,6 +17,7 @@ export type ValidationError =
   | 'accountNotFound'
   | 'tooManyRequests'
   | 'userDisabled'
+  | 'networkError'
   | 'unexpectedError';
 
 export type SignInResult =
