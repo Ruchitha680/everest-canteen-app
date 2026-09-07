@@ -322,6 +322,7 @@
 
   "payments": {
     "processing": "Placing order…",
+    "redirectingToPayment": "Redirecting to payment…",
     "signInRequired": "Please sign in with your Everest email before placing an order.",
     "paymentSuccess": "Your order is confirmed.",
     "orderNotConfirmed": "Payment unsuccessful. Order is not confirmed. Please order again.",
