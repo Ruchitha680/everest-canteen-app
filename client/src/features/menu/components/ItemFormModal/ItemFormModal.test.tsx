@@ -17,6 +17,7 @@ interface ModalProps {
   items?: Parameters<typeof ItemFormModal>[0]['items'];
   defaultCategoryId?: string;
   item?: Parameters<typeof ItemFormModal>[0]['item'];
+  isEdit?: boolean;
   onSave: (draft: ItemDraft) => void;
   onClose: () => void;
 }
@@ -419,7 +420,7 @@ describe('ItemFormModal', () => {
       isAvailable: true,
       minQuantity: 2,
     };
-    const { tree } = await renderModal({ item: existing });
+    const { tree } = await renderModal({ item: existing, isEdit: true });
 
     expect(findOne(tree, 'form-item-name').props.value).toBe('Masala Dosa');
     expect(findOne(tree, 'form-item-price').props.value).toBe('50');
@@ -430,6 +431,41 @@ describe('ItemFormModal', () => {
     expect(
       tree.root.findByProps({ children: strings.menu.saveItem }),
     ).toBeDefined();
+  });
+
+  it('keeps the edit labels if the mode prop flips while open', async () => {
+    const session = await renderModal({ isEdit: true });
+    expect(
+      session.tree.root.findByProps({ children: strings.menu.saveItem }),
+    ).toBeDefined();
+
+    // Simulate the moment Cancel/Save is pressed: the parent resets its
+    // mode state while the sheet is still animating out. The open-time
+    // snapshot must keep the labels on "Edit Item"/"Save" until it unmounts.
+    await act(async () => {
+      session.tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider>
+            <ItemFormModal {...session.props} isEdit={false} />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+
+    expect(
+      session.tree.root.findByProps({ children: strings.menu.editItemTitle }),
+    ).toBeDefined();
+    expect(
+      session.tree.root.findByProps({ children: strings.menu.saveItem }),
+    ).toBeDefined();
+    expect(
+      session.tree.root.findAllByProps({ children: strings.menu.createItem }),
+    ).toHaveLength(0);
   });
 
   it('keeps the typed draft when live category/data identity churns while open', async () => {

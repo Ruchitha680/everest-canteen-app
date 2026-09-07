@@ -31,6 +31,13 @@ interface ItemFormModalProps {
   items?: MenuItem[];
   defaultCategoryId?: string;
   item?: MenuItem | null;
+  /**
+   * Whether the sheet is editing an existing item as opposed to creating a
+   * new one. Drives the title/save-button labels independently of `item`,
+   * which a realtime data sync may briefly drop out from under an open
+   * edit (in that case we still must say Save, never Add Item).
+   */
+  isEdit?: boolean;
   onSave: (draft: ItemDraft) => void;
   onClose: () => void;
 }
@@ -51,6 +58,7 @@ export function ItemFormModal({
   items = [],
   defaultCategoryId,
   item,
+  isEdit = false,
   onSave,
   onClose,
 }: ItemFormModalProps) {
@@ -83,6 +91,12 @@ export function ItemFormModal({
   const submittingRef = useRef(false);
   // Bounds the category dropdown so its list stays inside this modal card.
   const sheetRef = useRef<View>(null);
+  // Edit/add mode snapshot from the latest OPEN. The props flip back to
+  // add-mode the instant the chef hits Cancel/Save, but the modal stays
+  // mounted while it animates out — re-deriving the labels live would show
+  // "Add Item" during the whole close transition. Locking the mode at open
+  // keeps the sheet reading "Save"/"Edit Item" until it fully closes.
+  const [openedMode, setOpenedMode] = useState(isEdit);
 
   // Every open starts from a clean slate; closing discards any draft. This
   // resets only on the open/close transition so live category or item updates
@@ -100,6 +114,7 @@ export function ItemFormModal({
     if (!visible || previouslyVisible) {
       return;
     }
+    setOpenedMode(isEdit);
     setName(item?.name ?? '');
     setDescription(item?.description ?? '');
     setPrice(item ? String(item.price) : '');
@@ -108,7 +123,7 @@ export function ItemFormModal({
     setCategoryId(resolveCategoryId(item?.categoryId));
     setErrors({});
     submittingRef.current = false;
-  }, [visible, item]);
+  }, [visible, item, isEdit]);
 
   const numericPrice = Number(price.trim());
   const canSave =
@@ -180,7 +195,9 @@ export function ItemFormModal({
           showsVerticalScrollIndicator={false}
         >
           <Text style={styles.title}>
-            {item ? strings.menu.editItemTitle : strings.menu.addItemTitle}
+            {openedMode
+              ? strings.menu.editItemTitle
+              : strings.menu.addItemTitle}
           </Text>
           <TextInputField
             label={strings.menu.itemNameLabel}
@@ -312,7 +329,7 @@ export function ItemFormModal({
             ]}
           >
             <Text style={[styles.buttonLabel, styles.primaryLabel]}>
-              {item ? strings.menu.saveItem : strings.menu.createItem}
+              {openedMode ? strings.menu.saveItem : strings.menu.createItem}
             </Text>
           </Pressable>
         </View>
