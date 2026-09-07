@@ -653,6 +653,34 @@ describe('OrdersScreen', () => {
     ).toThrow();
   });
 
+  it('shows the redirect loader while Razorpay is opening', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    // Keep Razorpay pending so the redirect overlay stays on screen.
+    mockOpenCheckout.mockReturnValue(new Promise(() => {}));
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'payment-redirect-overlay' }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-processing' }),
+    ).toThrow();
+  });
+
   it('shows the placed-orders empty state on the Ongoing tab when history is empty', async () => {
     mockListOrders.mockResolvedValue({ orders: [] });
     const tree = await renderOrders();

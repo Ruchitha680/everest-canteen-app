@@ -515,6 +515,17 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
             {strings.orders.processingOrder}
           </Text>
         </View>
+      ) : placing && !webviewCheckout ? (
+        <View
+          style={styles.processingOverlayFull}
+          testID="payment-redirect-overlay"
+        >
+          <ActivityIndicator size="large" color={theme.colors.orangeDeep} />
+
+          <Text style={styles.processingText}>
+            {strings.payments.redirectingToPayment}
+          </Text>
+        </View>
       ) : (
         <>
           <View style={styles.body}>
