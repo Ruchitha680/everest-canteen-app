@@ -4,7 +4,7 @@ import {
   itemsForCategory,
   slugify,
 } from './menuService';
-import { MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData';
+import { ALL_CATEGORY_ID, MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData';
 
 describe('menuService', () => {
   it('filters items by category', () => {
@@ -56,5 +56,46 @@ describe('menuService', () => {
 
     const unavailable = MENU_ITEMS.filter((item) => !item.isAvailable);
     expect(unavailable.length).toBeGreaterThanOrEqual(1);
+  });
+
+  describe('role-based sorting', () => {
+    it('user view sorts available items before unavailable items', () => {
+      const lunchItems = itemsForCategory(MENU_ITEMS, 'lunch', 'user');
+      const firstUnavailable = lunchItems.findIndex((i) => !i.isAvailable);
+      const lastAvailable = lunchItems
+        .map((i, idx) => ({ available: i.isAvailable, idx }))
+        .filter((i) => i.available)
+        .pop()?.idx;
+
+      if (firstUnavailable >= 0 && lastAvailable != null) {
+        expect(lastAvailable).toBeLessThan(firstUnavailable);
+      }
+    });
+
+    it('chef view preserves original item order regardless of availability', () => {
+      const lunchChef = itemsForCategory(MENU_ITEMS, 'lunch', 'chef');
+      const lunchSeed = MENU_ITEMS.filter((i) => i.categoryId === 'lunch');
+
+      expect(lunchChef.map((i) => i.id)).toEqual(lunchSeed.map((i) => i.id));
+    });
+
+    it('chef view on All category preserves original order', () => {
+      const allChef = itemsForCategory(MENU_ITEMS, ALL_CATEGORY_ID, 'chef');
+
+      expect(allChef.map((i) => i.id)).toEqual(MENU_ITEMS.map((i) => i.id));
+    });
+
+    it('user view on All category sorts available first', () => {
+      const allUser = itemsForCategory(MENU_ITEMS, ALL_CATEGORY_ID, 'user');
+      const firstUnavailable = allUser.findIndex((i) => !i.isAvailable);
+      const lastAvailable = allUser
+        .map((i, idx) => ({ available: i.isAvailable, idx }))
+        .filter((i) => i.available)
+        .pop()?.idx;
+
+      if (firstUnavailable >= 0 && lastAvailable != null) {
+        expect(lastAvailable).toBeLessThan(firstUnavailable);
+      }
+    });
   });
 });

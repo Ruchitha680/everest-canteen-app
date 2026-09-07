@@ -1,14 +1,20 @@
 import type { MenuItem } from '../types';
+import type { Role } from '../../auth/types';
 import { ALL_CATEGORY_ID } from '../data/menuData';
 
 export function itemsForCategory(
   items: MenuItem[],
   categoryId: string,
+  role?: Role,
 ): MenuItem[] {
   const filtered =
     categoryId === ALL_CATEGORY_ID
       ? items
       : items.filter((item) => item.categoryId === categoryId);
+
+  if (role === 'chef') {
+    return filtered;
+  }
 
   return [...filtered].sort((a, b) => {
     if (a.isAvailable !== b.isAvailable) {

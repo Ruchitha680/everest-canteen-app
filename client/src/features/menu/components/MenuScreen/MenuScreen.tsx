@@ -241,8 +241,8 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
       : (items.find((item) => item.id === formItem) ?? null);
 
   const visibleItems = useMemo(
-    () => itemsForCategory(items, selectedCategoryId),
-    [items, selectedCategoryId],
+    () => itemsForCategory(items, selectedCategoryId, role),
+    [items, selectedCategoryId, role],
   );
 
   const { query, setQuery, results } = useMenuSearch(visibleItems);
