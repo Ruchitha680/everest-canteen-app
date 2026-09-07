@@ -47,6 +47,7 @@ const ERROR_FIELD: Record<
   passwordRequired: 'password',
   invalidCredentials: 'password',
   tooManyRequests: 'password',
+  networkError: 'password',
   unexpectedError: 'password',
 };
 

@@ -207,6 +207,46 @@ describe('signIn', () => {
     );
   });
 
+  it('does not let a rejected session check reject the whole sign-in', async () => {
+    mockFirebaseSignIn.mockResolvedValueOnce({
+      user: { uid: 'uid-real-1' },
+    });
+    mockCheckSession.mockRejectedValueOnce(new Error('session-check down'));
+
+    const pending = signIn('chaitanya@everest.engineering', 'test@123');
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: false,
+      error: 'networkError',
+    });
+  });
+
+  it('does not let a failing local session bookmark fail the sign-in', async () => {
+    mockFirebaseSignIn.mockResolvedValueOnce({
+      user: { uid: 'uid-real-1' },
+    });
+    mockGetFirebaseAuth.mockReturnValue({
+      currentUser: { uid: 'uid-real-1' },
+    });
+    mockStoreOwnSession.mockImplementationOnce(() => {
+      throw new Error('quota exceeded');
+    });
+
+    const pending = signIn('chaitanya@everest.engineering', 'test@123');
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      role: 'user',
+      sessionPersisted: true,
+      sessionId: 'test-session-id',
+    });
+    expect(mockStoreOwnSession).toHaveBeenCalled();
+  });
+
   it.each([['auth/invalid-credential'], ['auth/wrong-password']])(
     'maps %s to invalidCredentials for a wrong password',
     async (code) => {
@@ -226,7 +266,7 @@ describe('signIn', () => {
   it.each([
     ['auth/too-many-requests', 'tooManyRequests'],
     ['auth/user-disabled', 'userDisabled'],
-    ['auth/network-request-failed', 'unexpectedError'],
+    ['auth/network-request-failed', 'networkError'],
   ] as const)('maps %s from Firebase to %s', async (code, expectedError) => {
     mockFirebaseSignIn.mockRejectedValueOnce(authError(code));
 
@@ -266,7 +306,7 @@ describe('signIn', () => {
 
     await expect(pending).resolves.toEqual({
       ok: false,
-      error: 'unexpectedError',
+      error: 'invalidCredentials',
     });
     expect(mockFirebaseSignIn).toHaveBeenCalled();
   });
