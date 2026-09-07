@@ -163,7 +163,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       signingOutRef.current = false;
       wasAuthenticatedRef.current = false;
       if (mountedRef.current) {
-        setState({ user, role: null, isLoading: true, reason: null });
+        setState((prev) => {
+          // A fresh determination must never wipe a role that a successful
+          // sign-in already published: LoginScreen calls setRole right after
+          // the signIn promise resolves, and the Firebase auth-state event for
+          // that same user can land AFTER that publish (it is queued behind the
+          // token refresh / session-check latency). Resetting role to null
+          // unconditionally and then failing the role re-fetch left the member
+          // stranded on the sign-in screen with isAuthenticated=false and no
+          // error, while the persisted Firebase session logged them straight in
+          // on the next page load. Preserve the role while the sign-in settles,
+          // for the same member or an in-flight login whose event has not fired.
+          const sameMember = prev.user === null || prev.user.uid === user.uid;
+          const preservedRole = sameMember ? prev.role : null;
+          return {
+            user,
+            role: preservedRole,
+            // Once a role is known no page needs to wait on the re-fetch; only
+            // the first resolution (no role yet) keeps the loading gate on.
+            isLoading: preservedRole !== null ? prev.isLoading : true,
+            reason: null,
+          };
+        });
       }
       void fetchUserRole(user.email).then((result) => {
         // A newer auth event superseded this fetch; drop the stale result.
