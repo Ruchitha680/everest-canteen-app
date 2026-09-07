@@ -13,6 +13,7 @@ import {
 import { userExistsHandler } from '../controllers/userExistsController';
 import {
   cartController,
+  cartGetController,
   cartReplaceController,
 } from '../controllers/cartController';
 import { paymentsController } from '../controllers/paymentsController';
@@ -84,6 +85,7 @@ export function createRouter(): Router {
   router.get('/api/v1/users/exists', userExistsHandler);
 
   router.post('/api/v1/cart/items', requireAuth, cartController);
+  router.get('/api/v1/cart', requireAuth, cartGetController);
   router.put('/api/v1/cart', requireAuth, cartReplaceController);
 
   router.post('/api/v1/payments/order', requireAuth, paymentsController);
