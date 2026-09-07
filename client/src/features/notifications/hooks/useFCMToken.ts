@@ -44,8 +44,10 @@ async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
 
     if (swRegistration.installing) {
       await new Promise<void>((resolve) => {
-        swRegistration.installing!.addEventListener('statechange', (e) => {
-          if ((e.target as ServiceWorker).state === 'activated') {
+        const sw = swRegistration.installing!;
+        sw.addEventListener('statechange', (e) => {
+          const state = (e.target as ServiceWorker).state;
+          if (state === 'activated' || state === 'redundant') {
             resolve();
           }
         });
@@ -353,6 +355,8 @@ export function useFCMToken(): void {
 
   useEffect(() => {
     if (!isAuthenticated) {
+      idTokenRef.current = null;
+      tokenRef.current = null;
       return;
     }
 
