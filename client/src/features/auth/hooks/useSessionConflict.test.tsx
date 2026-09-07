@@ -26,7 +26,12 @@ jest.mock('../services/sessionTracker', () => ({
 }));
 
 jest.mock('../../../services/firebase/firebase', () => ({
-  getFirebaseAuth: () => ({ currentUser: { uid: 'uid-1' } }),
+  getFirebaseAuth: () => ({
+    currentUser: {
+      uid: 'uid-1',
+      getIdToken: () => Promise.resolve('fresh-token'),
+    },
+  }),
 }));
 
 import { useSessionConflict } from './useSessionConflict';
@@ -187,6 +192,7 @@ describe('useSessionConflict', () => {
       mockGenerateSessionId.mockReturnValue('takeover-session');
       mockCheckSession
         .mockResolvedValueOnce(conflictResponse)
+        .mockResolvedValueOnce({ ok: false, error: 'unexpectedError' })
         .mockResolvedValueOnce({ ok: false, error: 'unexpectedError' });
 
       const harness = createHarness();
@@ -201,6 +207,43 @@ describe('useSessionConflict', () => {
       });
 
       expect(harness.state.error).toBe(strings.auth.session.invalidationFailed);
+    });
+
+    it('retries takeover with a fresh token when the first attempt fails', async () => {
+      mockGenerateSessionId.mockReturnValue('takeover-session');
+      mockCheckSession
+        .mockResolvedValueOnce(conflictResponse)
+        .mockResolvedValueOnce({ ok: false, error: 'unexpectedError' })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 'registered',
+          sessionId: 'takeover-session',
+        });
+
+      const harness = createHarness();
+      await harness.render();
+
+      await act(async () => {
+        await harness.state.checkForConflict('new-session');
+      });
+
+      await act(async () => {
+        const result = await harness.state.continueHere();
+        expect(result.ok).toBe(true);
+      });
+
+      expect(mockCheckSession).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          takeover: true,
+          sessionId: 'takeover-session',
+        }),
+      );
+      expect(mockStoreOwnSession).toHaveBeenCalledWith(
+        'uid-1',
+        'takeover-session',
+      );
+      expect(harness.state.error).toBeNull();
+      expect(harness.state.conflictInfo).toBeNull();
     });
   });
 
