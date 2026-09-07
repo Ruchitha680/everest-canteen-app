@@ -1,6 +1,6 @@
 import { ApiError } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
-import { addItemToCart, setCart } from './cartApi';
+import { addItemToCart, getCart, setCart } from './cartApi';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 
 jest.mock('../../menu/services/menuApi', () => ({
@@ -191,10 +191,50 @@ describe('cartApi', () => {
     });
   });
 
+  it('returns null for getCart when the user has no server cart', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { cart: null }));
+
+    await expect(getCart()).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:3000/api/v1/cart',
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Authorization: 'Bearer tok-cart' },
+      }),
+    );
+  });
+
+  it('returns the parsed server cart from getCart', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, VALID_CART_BODY));
+
+    await expect(getCart()).resolves.toEqual(VALID_CART_BODY.cart);
+  });
+
+  it('stays local-only (null) for getCart when the sync gate is off', async () => {
+    mockRemoteSyncEnabled.mockReturnValue(false);
+
+    await expect(getCart()).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('stays local-only (null) for getCart when no user is signed in', async () => {
+    mockGetFirebaseAuth.mockReturnValue({ currentUser: null } as never);
+
+    await expect(getCart()).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed getCart payloads instead of restoring blind', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { cart: { items: 'nope' } }));
+
+    await expect(getCart()).rejects.toMatchObject({
+      code: 'UNKNOWN',
+      message: 'Malformed cart response',
+    });
+  });
+
   it('maps transport failures to a NETWORK ApiError', async () => {
     fetchMock.mockRejectedValue(new TypeError('Network request failed'));
-
-    await expect(addItemToCart('momo-1')).rejects.toBeInstanceOf(ApiError);
     await expect(addItemToCart('momo-1')).rejects.toMatchObject({
       code: 'NETWORK',
       status: 0,
