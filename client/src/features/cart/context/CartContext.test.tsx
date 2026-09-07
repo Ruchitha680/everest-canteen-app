@@ -665,6 +665,17 @@ describe('CartContext server restore', () => {
     expect(session.state().quantityOf('local-only')).toBe(2);
   });
 
+  it('adopts the empty server cart (remove-all) over stale local leftovers', async () => {
+    mockSessionUid = 'user-1';
+    mockLoadCart.mockResolvedValue({ 'local-only': 2 });
+    mockGetCart.mockResolvedValue(serverCart([]));
+
+    const session = await renderStateProbe();
+
+    expect(session.state().quantityOf('local-only')).toBe(0);
+    expect(session.state().hasItems).toBe(false);
+  });
+
   it('keeps the device-local cart when the server restore fails', async () => {
     mockSessionUid = 'user-1';
     mockLoadCart.mockResolvedValue({ 'local-only': 2 });
