@@ -38,7 +38,7 @@ export const createStyles = (
       // Keep an even inset from the screen edges on narrow/web viewports so
       // the dialog reads as a centered card instead of stretching edge-to-edge.
       maxWidth: Math.min(520, Math.max(0, viewportWidth - spacing.xl * 2)),
-      borderRadius: radius.card,
+      borderRadius: 16,
       paddingTop: spacing.xl,
       paddingHorizontal: spacing.xl,
       paddingBottom: spacing.xl,
