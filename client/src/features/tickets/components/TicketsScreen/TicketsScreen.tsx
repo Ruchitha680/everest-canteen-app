@@ -125,6 +125,20 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   // open the dismiss setters are no-ops and React bails out.
   const navigation = useNavigation();
 
+  const scrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [selectedStatusId, selectedCategoryId]);
+
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      }),
+    [navigation],
+  );
+
   useEffect(
     () =>
       navigation.addListener('blur', () => {
@@ -325,6 +339,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   return (
     <View style={styles.screen}>
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
