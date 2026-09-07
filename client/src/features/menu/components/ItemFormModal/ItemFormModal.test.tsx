@@ -346,7 +346,7 @@ describe('ItemFormModal', () => {
     await act(async () => {
       findOne(tree, 'form-item-name').props.onChangeText('Cold Coffee');
       findOne(tree, 'form-item-description').props.onChangeText('Chilled');
-      findOne(tree, 'form-item-price').props.onChangeText('6049');
+      findOne(tree, 'form-item-price').props.onChangeText('60.49');
     });
     await act(async () => {
       findOne(tree, 'form-save').props.onPress();
@@ -356,7 +356,7 @@ describe('ItemFormModal', () => {
     expect(drafts[0]).toEqual({
       name: 'Cold Coffee',
       description: 'Chilled',
-      price: 6049,
+      price: 60.49,
       minQuantity: 1,
       maxQuantity: 20,
       categoryId: 'drinks',
