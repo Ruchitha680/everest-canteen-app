@@ -12,6 +12,7 @@ export const createStyles = (
       gap: spacing.md,
       paddingBottom: spacing.md,
       overflow: 'hidden',
+      flexShrink: 0.5,
     },
     scroll: {
       flexGrow: 1,
