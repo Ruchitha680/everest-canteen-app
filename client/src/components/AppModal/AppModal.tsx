@@ -63,7 +63,9 @@ export function AppModal({
   // Web always presents as a centered dialog — a narrow browser window
   // still gets the popup, never the mobile bottom sheet.
   const isDialog = Platform.OS === 'web' || width > dimensions.mobileMaxWidth;
-  const panelPressed = useRef(false);
+  // Layout rect of the content panel, measured relative to the overlay so a
+  // tap on the overlay can be judged as inside/outside the panel.
+  const panelLayout = useRef({ x: 0, y: 0, width: 0, height: 0 });
 
   const panelMaxHeight = useMemo(() => {
     if (keyboardHeight <= 0) {
@@ -91,14 +93,25 @@ export function AppModal({
     >
       <Pressable
         style={styles.overlay}
-        onPress={() => {
-          if (panelPressed.current) {
-            panelPressed.current = false;
+        onPress={(event) => {
+          if (!closeOnOutsidePress) {
             return;
           }
-          if (closeOnOutsidePress) {
-            onClose();
+          // rnw and native both report the tap relative to the overlay;
+          // the panel is measured in the same coordinate space.
+          const { locationX, locationY } = event?.nativeEvent ?? {};
+          if (typeof locationX === 'number' && typeof locationY === 'number') {
+            const { x, y, width, height } = panelLayout.current;
+            const insidePanel =
+              locationX >= x &&
+              locationX <= x + width &&
+              locationY >= y &&
+              locationY <= y + height;
+            if (insidePanel) {
+              return;
+            }
           }
+          onClose();
         }}
         testID="bottom-sheet-overlay"
       >
@@ -109,7 +122,8 @@ export function AppModal({
             isDialog ? styles.avoidCentered : styles.avoidSheet,
           ]}
         >
-          <Pressable
+          <View
+            testID="bottom-sheet-panel"
             style={[
               styles.panel,
               isDialog ? styles.dialog : styles.sheet,
@@ -119,16 +133,13 @@ export function AppModal({
               },
               panelMaxHeight !== undefined && { maxHeight: panelMaxHeight },
             ]}
-            onPressIn={() => {
-              panelPressed.current = true;
-            }}
-            onPress={(event) => {
-              event.stopPropagation();
-              panelPressed.current = false;
+            onLayout={(event) => {
+              const { x, y, width, height } = event.nativeEvent.layout;
+              panelLayout.current = { x, y, width, height };
             }}
           >
             {children}
-          </Pressable>
+          </View>
         </View>
       </Pressable>
     </Modal>
