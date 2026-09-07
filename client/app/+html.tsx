@@ -15,6 +15,12 @@ export default function RootLayout({ children }: PropsWithChildren) {
         <link rel="icon" type="image/png" href="/favicon.png" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#065F46" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var color=dark?'#1C1C1E':'#E3A73B';var d=document.documentElement;d.style.backgroundColor=color;if(document.body){document.body.style.backgroundColor=color;}}catch(e){}})();",
+          }}
+        />
         <ScrollViewStyleReset />
       </head>
       <body>{children}</body>
