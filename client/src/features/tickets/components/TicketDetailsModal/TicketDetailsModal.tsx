@@ -100,7 +100,10 @@ export function TicketDetailsModal({
   return (
     <>
       {visible && state.kind === 'loading' ? (
-        <LoadingOverlay a11yLabel={strings.tickets.detailsLoading} />
+        <LoadingOverlay
+          a11yLabel={strings.tickets.detailsLoading}
+          onRequestClose={onClose}
+        />
       ) : null}
       <AppModal
         visible={visible && state.kind !== 'loading'}
