@@ -79,9 +79,16 @@ export const createStyles = (
       gap: spacing.sm,
     },
     metaLine: {
+      gap: spacing.sm,
+    },
+    metaLocationRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+    },
+    metaTimeRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      flexWrap: 'wrap',
       gap: spacing.sm,
     },
     location: {
@@ -98,7 +105,6 @@ export const createStyles = (
       lineHeight: s(typography.size.sm + 4),
       color: colors.muted,
       flexShrink: 0,
-      marginLeft: spacing.xs,
     },
     badge: {
       flexDirection: 'row',

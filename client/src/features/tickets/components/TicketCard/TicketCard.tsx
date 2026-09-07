@@ -10,7 +10,7 @@ import type { Role } from '../../../auth/types';
 import type { Ticket } from '../../types';
 import { createStyles } from './TicketCard.styles';
 
-const MAX_LOCATION_WORDS = 7;
+const MAX_LOCATION_WORDS = 12;
 
 function truncateLocation(
   location: string,
