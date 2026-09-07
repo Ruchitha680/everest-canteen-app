@@ -81,6 +81,7 @@ export const createStyles = (
     metaLine: {
       flexDirection: 'row',
       alignItems: 'center',
+      flexWrap: 'wrap',
       gap: spacing.sm,
     },
     location: {
