@@ -75,29 +75,28 @@ beforeEach(() => {
 });
 
 describe('EditProfileModal', () => {
-  it('prefills all three fields from the current profile', async () => {
+  it('prefills name and phone fields from the current profile', async () => {
     const tree = await renderModal();
 
     expect(inputByTestId(tree, 'edit-input-name').props.value).toBe(
       'Divya Swarupa',
-    );
-    expect(inputByTestId(tree, 'edit-input-email').props.value).toBe(
-      'divya@everest.engineering',
     );
     expect(inputByTestId(tree, 'edit-input-phone').props.value).toBe(
       '1234567890',
     );
   });
 
-  it('keeps email read-only while name and phone stay editable', async () => {
+  it('keeps name and phone editable without an email field', async () => {
     const tree = await renderModal();
 
-    expect(inputByTestId(tree, 'edit-input-email').props.editable).toBe(false);
+    expect(
+      tree.root.findAllByProps({ testID: 'edit-input-email' }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({ testID: 'edit-email-lock' }),
+    ).toHaveLength(0);
     expect(inputByTestId(tree, 'edit-input-name').props.editable).toBe(true);
     expect(inputByTestId(tree, 'edit-input-phone').props.editable).toBe(true);
-    expect(
-      tree.root.findAllByProps({ testID: 'edit-email-lock' }).length,
-    ).toBeGreaterThanOrEqual(1);
   });
 
   it('saves edited values for every field and reports success once', async () => {
@@ -119,7 +118,6 @@ describe('EditProfileModal', () => {
     expect(mockSaveProfileEdits).toHaveBeenCalledWith({
       uid: 'uid-1',
       fullName: 'Divya S',
-      email: 'divya@everest.engineering',
       phoneNumber: '9876543210',
     });
     expect(onSaved).toHaveBeenCalledTimes(1);

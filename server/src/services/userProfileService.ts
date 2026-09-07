@@ -70,7 +70,6 @@ export async function getProfileByEmail(
 export interface UpdateProfileFieldsInput {
   uid: string;
   fullName: string;
-  email: string;
   phoneNumber: string;
 }
 
@@ -83,8 +82,8 @@ export class ProfileNotFoundError extends Error {
 
 /**
  * Applies profile edits for an existing account via the Admin SDK
- * (bypasses Firestore rules). Email changes are reflected in both the
- * Firestore document and the Firebase Auth user.
+ * (bypasses Firestore rules). Email is preserved from the existing
+ * Firestore document and is no longer accepted from the client.
  */
 export async function updateProfileFields(
   input: UpdateProfileFieldsInput,
@@ -93,14 +92,10 @@ export async function updateProfileFields(
 
   const uid = input.uid.trim();
   const fullName = input.fullName.trim();
-  const email = input.email.trim().toLowerCase();
   const rawPhoneNumber = input.phoneNumber.trim();
 
   if (!uid) {
     throw new ProfileValidationError('Account id is required');
-  }
-  if (!EMAIL_INPUT_PATTERN.test(email)) {
-    throw new ProfileValidationError('A valid email address is required');
   }
   // Edit flow enforces the stricter Indian mobile + letters-only rules
   // (registration keeps its legacy phone handling).
@@ -116,25 +111,10 @@ export async function updateProfileFields(
     throw new ProfileNotFoundError();
   }
 
-  const currentEmail =
+  const email =
     typeof existing.get('email') === 'string'
       ? String(existing.get('email')).trim().toLowerCase()
       : '';
-  const emailChanged = email !== currentEmail;
-  if (emailChanged) {
-    try {
-      await auth().updateUser(uid, { email });
-    } catch (error) {
-      const code =
-        typeof error === 'object' && error !== null && 'code' in error
-          ? String((error as { code: unknown }).code)
-          : '';
-      if (code.includes('email-already-exists')) {
-        throw new ProfileValidationError('Email is already in use');
-      }
-      throw error;
-    }
-  }
 
   const now = new Date();
   await docRef.set(
@@ -213,7 +193,6 @@ export class DuplicateProfileEmailError extends Error {
 }
 
 const PHONE_PATTERN = /^\d{7,15}$/;
-const EMAIL_INPUT_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function saveUserProfile(
   input: SaveUserProfileInput,

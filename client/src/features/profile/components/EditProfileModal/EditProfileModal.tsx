@@ -7,7 +7,6 @@ import {
   ScrollView,
   View,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
@@ -52,8 +51,9 @@ interface EditProfileModalProps {
 
 /**
  * Single edit entry point for the Profile screen (round 4): opens from the
- * pencil beside the display name and updates Full Name / Email / Phone via
- * the server API. `onSaved` lets the screen refetch stored truth.
+ * pencil beside the display name and updates Full Name and Phone via the
+ * server API. Email is immutable and preserved server-side. `onSaved` lets
+ * the screen refetch stored truth.
  */
 export function EditProfileModal({
   visible,
@@ -65,7 +65,6 @@ export function EditProfileModal({
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -75,7 +74,6 @@ export function EditProfileModal({
   useEffect(() => {
     if (visible) {
       setFullName(profile.displayName);
-      setEmail(profile.email ?? '');
       const raw = profile.phoneNumber ?? '';
       setPhoneNumber(raw ? stripPhonePrefix(raw) : '');
       setFieldErrors({});
@@ -148,7 +146,6 @@ export function EditProfileModal({
       await saveProfileEdits({
         uid: profile.uid,
         fullName,
-        email,
         phoneNumber,
       });
       onSaved();
@@ -193,26 +190,6 @@ export function EditProfileModal({
                   error={fieldErrors.fullName}
                   returnKeyType="next"
                   selectTextOnFocus
-                />
-              </View>
-
-              <View style={styles.fieldGroup} testID="edit-field-email">
-                <TextInputField
-                  label={strings.profile.rows.email}
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  editable={false}
-                  testID="edit-input-email"
-                  trailing={
-                    <Feather
-                      name="lock"
-                      size={14}
-                      color={theme.colors.textSecondary}
-                      testID="edit-email-lock"
-                    />
-                  }
                 />
               </View>
 

@@ -45,7 +45,7 @@ describe('patchUserProfileHandler', () => {
   it('rejects payloads without an account id', async () => {
     const response = await request(app)
       .patch('/api/v1/users/profile')
-      .send({ fullName: 'X' });
+      .send({ fullName: 'X', phoneNumber: '' });
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION');
@@ -62,7 +62,6 @@ describe('patchUserProfileHandler', () => {
     const response = await request(app).patch('/api/v1/users/profile').send({
       uid: 'u1',
       fullName: 'Divya',
-      email: 'a@b.co',
       phoneNumber: '12345',
     });
 
@@ -75,7 +74,7 @@ describe('patchUserProfileHandler', () => {
 
     const response = await request(app)
       .patch('/api/v1/users/profile')
-      .send({ uid: 'gone', fullName: 'A', email: 'a@b.co', phoneNumber: '' });
+      .send({ uid: 'gone', fullName: 'A', phoneNumber: '' });
 
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe('VALIDATION');
@@ -92,7 +91,6 @@ describe('patchUserProfileHandler', () => {
     const response = await request(app).patch('/api/v1/users/profile').send({
       uid: 'u1',
       fullName: 'Divya S',
-      email: 'divya@everest.engineering',
       phoneNumber: '+911234567890',
     });
 
@@ -101,8 +99,30 @@ describe('patchUserProfileHandler', () => {
     expect(mockUpdateProfileFields).toHaveBeenCalledWith({
       uid: 'u1',
       fullName: 'Divya S',
-      email: 'divya@everest.engineering',
       phoneNumber: '+911234567890',
+    });
+  });
+
+  it('preserves the existing email even when the client omits it', async () => {
+    mockUpdateProfileFields.mockResolvedValue({
+      uid: 'u1',
+      email: 'divya@everest.engineering',
+      fullName: 'Divya S',
+      phoneNumber: '+911234567890',
+    });
+
+    const response = await request(app).patch('/api/v1/users/profile').send({
+      uid: 'u1',
+      fullName: 'Divya S',
+      phoneNumber: '1234567890',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.email).toBe('divya@everest.engineering');
+    expect(mockUpdateProfileFields).toHaveBeenCalledWith({
+      uid: 'u1',
+      fullName: 'Divya S',
+      phoneNumber: '1234567890',
     });
   });
 });
