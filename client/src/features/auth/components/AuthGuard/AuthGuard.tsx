@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import type { ReactNode } from 'react';
 
+import { SceneLoader } from '../../../../components/SceneLoader/SceneLoader';
 import { useSession } from '../../context/SessionContext';
 
 interface AuthGuardProps {
@@ -18,7 +19,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
   const { isLoading, isAuthenticated } = useSession();
 
   if (isLoading) {
-    return null;
+    return <SceneLoader />;
   }
   if (!isAuthenticated) {
     return <Redirect href="/sign-in" />;

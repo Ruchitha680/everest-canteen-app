@@ -1,6 +1,8 @@
 import { act } from 'react';
-import { Text } from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 import renderer from 'react-test-renderer';
+
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
 
 jest.mock('expo-router', () => ({
   Redirect: ({ href }: { href: string }) => {
@@ -22,9 +24,11 @@ async function renderGuard(): Promise<renderer.ReactTestRenderer> {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
-      <AuthGuard>
-        <Text testID="protected">protected-content</Text>
-      </AuthGuard>,
+      <ThemeProvider colorScheme="light">
+        <AuthGuard>
+          <Text testID="protected">protected-content</Text>
+        </AuthGuard>
+      </ThemeProvider>,
     );
   });
   return tree;
@@ -49,12 +53,14 @@ describe('AuthGuard', () => {
     mockUseSession.mockReturnValue(session());
   });
 
-  it('renders nothing while the initial determination is loading', async () => {
+  it('shows a spinner while the initial determination is loading', async () => {
     mockUseSession.mockReturnValue(session({ isLoading: true }));
 
     const tree = await renderGuard();
 
-    expect(tree.root.findAllByType(Text)).toHaveLength(0);
+    expect(tree.root.findAllByType(ActivityIndicator).length).toBeGreaterThan(
+      0,
+    );
     expect(mockRedirectHrefs).toEqual([]);
   });
 
@@ -83,9 +89,11 @@ describe('AuthGuard', () => {
     mockUseSession.mockReturnValue(session({ isAuthenticated: false }));
     await act(async () => {
       tree.update(
-        <AuthGuard>
-          <Text testID="protected">protected-content</Text>
-        </AuthGuard>,
+        <ThemeProvider colorScheme="light">
+          <AuthGuard>
+            <Text testID="protected">protected-content</Text>
+          </AuthGuard>
+        </ThemeProvider>,
       );
     });
 
@@ -97,16 +105,20 @@ describe('AuthGuard', () => {
     const tree = await renderGuard();
     await act(async () => {
       tree.update(
-        <AuthGuard>
-          <Text testID="protected">protected-content</Text>
-        </AuthGuard>,
+        <ThemeProvider colorScheme="light">
+          <AuthGuard>
+            <Text testID="protected">protected-content</Text>
+          </AuthGuard>
+        </ThemeProvider>,
       );
     });
     await act(async () => {
       tree.update(
-        <AuthGuard>
-          <Text testID="protected">protected-content</Text>
-        </AuthGuard>,
+        <ThemeProvider colorScheme="light">
+          <AuthGuard>
+            <Text testID="protected">protected-content</Text>
+          </AuthGuard>
+        </ThemeProvider>,
       );
     });
 

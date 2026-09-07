@@ -77,6 +77,15 @@ describe('theme', () => {
     expect(dark.splashBackground).toBe(light.splashBackground);
   });
 
+  it('matches the loader background to each mode', () => {
+    const light = getTheme('light').colors;
+    const dark = getTheme('dark').colors;
+
+    expect(light.loadingBackground).toBe('#E3A73B');
+    expect(dark.loadingBackground).toBe('#1C1C1E');
+    expect(dark.loadingBackground).not.toBe(light.loadingBackground);
+  });
+
   it('flips the splash ink from dark charcoal to white', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;

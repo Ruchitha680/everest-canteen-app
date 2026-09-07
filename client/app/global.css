@@ -9,6 +9,21 @@
   display: none;
 }
 
+/* Theme-matched bootstrap background so a cold start or reload never paints a
+   blank white page before React hydrates and mounts its loading screen. The
+   inline <script> in +html.tsx covers the same window pre-paint. */
+html,
+body {
+  background-color: #e3a73b;
+}
+
+@media (prefers-color-scheme: dark) {
+  html,
+  body {
+    background-color: #1c1c1e;
+  }
+}
+
 input:focus,
 input:focus-visible,
 input:focus-within {

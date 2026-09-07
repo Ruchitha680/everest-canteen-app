@@ -1,7 +1,12 @@
 import './global.css';
 
-import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  AppState,
+  Platform,
+  useColorScheme,
+  type ColorSchemeName,
+} from 'react-native';
 
 import {
   Poppins_400Regular,
@@ -17,6 +22,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ThemeProvider } from '../src/theme/ThemeProvider';
+import { LoadingScreen } from '../src/components/LoadingScreen/LoadingScreen';
 import { TooltipHostProvider } from '../src/components/Tooltip/context/TooltipHost';
 import { ToastProvider } from '../src/features/toast/context/ToastContext';
 import { SessionProvider } from '../src/features/auth/context/SessionContext';
@@ -96,6 +102,21 @@ function RootLayoutInner(): React.ReactElement {
   );
 }
 
+function resolveBootstrapScheme(
+  systemScheme: ColorSchemeName | null,
+): ColorSchemeName {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light';
+    } catch {
+      // matchMedia is unavailable during static export prerender.
+    }
+  }
+  return systemScheme ?? 'light';
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     Poppins_400Regular,
@@ -106,8 +127,32 @@ export default function RootLayout() {
     MaterialSymbols_400Regular,
   });
 
+  const colorScheme = useColorScheme();
+  const [bootstrapScheme, setBootstrapScheme] = useState<ColorSchemeName>(() =>
+    resolveBootstrapScheme(colorScheme),
+  );
+  const [didMount, setDidMount] = useState(false);
+
+  useEffect(() => {
+    setBootstrapScheme(colorScheme ?? 'light');
+  }, [colorScheme]);
+
+  useEffect(() => {
+    setDidMount(true);
+  }, []);
+
   if (!fontsLoaded) {
-    return null;
+    // Before the first client render the root renders nothing so it matches
+    // the static export; afterwards a theme-aware loader keeps reloads from
+    // ever showing a blank white screen while the Poppins fonts load.
+    if (!didMount) {
+      return null;
+    }
+    return (
+      <ThemeProvider colorScheme={bootstrapScheme}>
+        <LoadingScreen />
+      </ThemeProvider>
+    );
   }
 
   return (
