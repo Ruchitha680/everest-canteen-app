@@ -8,7 +8,7 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
   { colors, dimensions, radius, spacing, typography, fonts }: Theme,
-  isCompact = false,
+  _isCompact = false,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
   },
@@ -65,7 +65,7 @@ export const createStyles = (
 
     heading: {
       fontFamily: fonts.extrabold,
-      fontSize: isCompact ? typography.size.lg : typography.size.xl,
+      fontSize: 15,
       color: colors.heading,
       marginBottom: spacing.lg,
     },

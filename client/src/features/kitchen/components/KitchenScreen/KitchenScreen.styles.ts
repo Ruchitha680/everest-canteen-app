@@ -4,8 +4,12 @@ import type { Theme } from '../../../../theme/theme';
 export const createStyles = (
   { colors, dimensions, radius, spacing, typography, fonts }: Theme,
   _isCompact = false,
-) =>
-  StyleSheet.create({
+  sizes: { scale: (base: number) => number } = {
+    scale: (base: number) => Math.round(base),
+  },
+) => {
+  const s = sizes.scale;
+  return StyleSheet.create({
     screen: {
       flex: 1,
       backgroundColor: colors.pageBg,
@@ -29,8 +33,8 @@ export const createStyles = (
       flex: 1,
     },
     heading: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.xl,
+      fontFamily: fonts.extrabold,
+      fontSize: 15,
       color: colors.heading,
       marginBottom: spacing.lg,
     },
@@ -45,22 +49,23 @@ export const createStyles = (
     emptyCard: {
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: 160,
+      minHeight: s(160),
     },
     emptyText: {
       fontFamily: fonts.regular,
-      fontSize: typography.size.md,
+      fontSize: s(typography.size.md),
       color: colors.muted,
       textAlign: 'center',
     },
     notice: {
       fontFamily: fonts.medium,
-      fontSize: typography.size.md,
+      fontSize: s(typography.size.md),
       color: colors.heading,
       textAlign: 'center',
       paddingHorizontal: spacing.xl,
     },
   });
+};
 
 export interface SegmentStyleOverrides {
   track?: ViewStyle;

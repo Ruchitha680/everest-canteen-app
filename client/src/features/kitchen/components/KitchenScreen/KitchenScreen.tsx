@@ -12,6 +12,7 @@ import { useSession } from '../../../auth/context/SessionContext';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 import { ApiError } from '../../../../services/api/apiClient';
 import {
   OrderCard,
@@ -42,7 +43,8 @@ const QUEUE_TABS: QueueTab[] = ['ongoing', 'delivered'];
 export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
   const theme = useTheme();
-  const styles = createStyles(theme, isCompact);
+  const responsive = useResponsive();
+  const styles = createStyles(theme, isCompact, { scale: responsive.scale });
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
   const inFlightRef = useRef<Set<string>>(new Set());
 
