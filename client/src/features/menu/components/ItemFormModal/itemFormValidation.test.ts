@@ -75,11 +75,13 @@ describe('itemFormValidation', () => {
       ['1.234', strings.menu.pricePrecision],
       ['0', strings.menu.priceTooLow],
       ['0.00', strings.menu.priceTooLow],
+      ['501', strings.menu.priceTooHigh],
+      ['999', strings.menu.priceTooHigh],
     ])('blocks %j with the right message', (input, expected) => {
       expect(validatePrice(input)).toBe(expected);
     });
 
-    it.each(['45', '45.5', '45.55', '0.01'])(
+    it.each(['45', '45.5', '45.55', '0.01', '500', '499.99'])(
       'accepts %j as a valid price',
       (input) => {
         expect(validatePrice(input)).toBeNull();
