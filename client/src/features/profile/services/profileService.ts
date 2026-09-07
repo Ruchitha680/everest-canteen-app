@@ -117,7 +117,6 @@ export function buildPlaceholderProfile(role: Role): ProfileView {
 export interface SaveProfileEditsInput {
   uid: string;
   fullName: string;
-  email: string;
   phoneNumber: string;
 }
 
@@ -132,7 +131,6 @@ export async function saveProfileEdits(
   await apiPatch(`${profileApiBaseUrl()}/api/v1/users/profile`, {
     uid: input.uid.trim(),
     fullName: input.fullName.trim(),
-    email: input.email.trim().toLowerCase(),
     phoneNumber: stripPhonePrefix(input.phoneNumber),
   });
 }

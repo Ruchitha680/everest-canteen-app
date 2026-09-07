@@ -230,16 +230,30 @@ describe('profileService', () => {
       await saveProfileEdits({
         uid: ' uid-9 ',
         fullName: '  Divya Swarupa  ',
-        email: ' Divya@Everest.Engineering ',
         phoneNumber: ' +911234567890 ',
       });
 
       expect(mockApiPatch).toHaveBeenCalledWith('/api/v1/users/profile', {
         uid: 'uid-9',
         fullName: 'Divya Swarupa',
-        email: 'divya@everest.engineering',
         phoneNumber: '1234567890',
       });
+    });
+
+    it('does not send email in the PATCH payload', async () => {
+      mockApiPatch.mockResolvedValue(undefined);
+
+      await saveProfileEdits({
+        uid: 'u1',
+        fullName: 'Test User',
+        phoneNumber: '9876543210',
+      });
+
+      const payload = mockApiPatch.mock.calls[0]?.[1] as Record<
+        string,
+        unknown
+      >;
+      expect(payload.email).toBeUndefined();
     });
   });
 
@@ -262,7 +276,6 @@ describe('profileService', () => {
       await saveProfileEdits({
         uid: 'u1',
         fullName: 'Test',
-        email: 'test@everest.engineering',
         phoneNumber: '9876543210',
       });
 

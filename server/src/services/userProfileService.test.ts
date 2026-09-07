@@ -4,6 +4,7 @@ import {
   ensureChefProfile,
   getProfileByEmail,
   InvalidSessionTokenError,
+  updateProfileFields,
   saveUserProfile,
   deleteUserProfile,
 } from './userProfileService';
@@ -306,6 +307,103 @@ describe('getProfileByEmail', () => {
     const profile = await getProfileByEmail('ghost@everest.engineering');
 
     expect(profile).toBeNull();
+  });
+});
+
+describe('updateProfileFields', () => {
+  function snapshot(options?: {
+    email?: string;
+    phoneNumber?: string | null;
+  }): ProfileSnapshot {
+    return {
+      exists: true,
+      get: (key: string) => {
+        if (key === 'email') {
+          return options?.email ?? 'member@everest.engineering';
+        }
+        if (key === 'phoneNumber') {
+          return options?.phoneNumber !== undefined
+            ? options.phoneNumber
+            : null;
+        }
+        return undefined;
+      },
+    };
+  }
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+  });
+
+  it('updates the editable fields and preserves the stored email', async () => {
+    const { docChain, doc } = firestoreHarness({
+      existingProfile: snapshot({ email: 'original@everest.engineering' }),
+    });
+
+    const result = await updateProfileFields({
+      uid: 'uid-1',
+      fullName: 'Updated Name',
+      phoneNumber: '9876543210',
+    });
+
+    expect(doc).toHaveBeenCalledWith('users/uid-1');
+    const written = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
+    expect(written.uid).toBe('uid-1');
+    expect(written.fullName).toBe('Updated Name');
+    expect(written.phoneNumber).toBe('9876543210');
+    expect(written.email).toBe('original@everest.engineering');
+    expect(written.updatedAt).toBeDefined();
+    expect(docChain.set.mock.calls[0]![1]).toEqual({ merge: true });
+    expect(result).toEqual({
+      uid: 'uid-1',
+      email: 'original@everest.engineering',
+      fullName: 'Updated Name',
+      phoneNumber: '9876543210',
+    });
+  });
+
+  it('throws a not-found error for unknown accounts', async () => {
+    firestoreHarness();
+
+    await expect(
+      updateProfileFields({
+        uid: 'gone',
+        fullName: 'A Name',
+        phoneNumber: '9876543210',
+      }),
+    ).rejects.toThrow('Profile account not found');
+  });
+
+  it('rejects invalid names before reading the document', async () => {
+    const { docChain } = firestoreHarness({
+      existingProfile: snapshot(),
+    });
+
+    await expect(
+      updateProfileFields({
+        uid: 'uid-1',
+        fullName: '123',
+        phoneNumber: '9876543210',
+      }),
+    ).rejects.toThrow('letters only');
+
+    expect(docChain.set).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid mobile number before reading the document', async () => {
+    const { docChain } = firestoreHarness({
+      existingProfile: snapshot(),
+    });
+
+    await expect(
+      updateProfileFields({
+        uid: 'uid-1',
+        fullName: 'A Name',
+        phoneNumber: '12345',
+      }),
+    ).rejects.toThrow('10-digit');
+
+    expect(docChain.set).not.toHaveBeenCalled();
   });
 });
 

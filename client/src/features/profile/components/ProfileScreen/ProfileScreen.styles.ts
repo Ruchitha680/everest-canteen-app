@@ -108,9 +108,6 @@ export function createStyles(theme: Theme, topInset: number = 0) {
     },
     row: {
       alignSelf: 'stretch',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
       paddingVertical: spacing.md,
@@ -119,11 +116,12 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       borderBottomWidth: 0,
     },
     rowLabel: {
-      flexShrink: 1,
+      fontFamily: fonts.medium,
+      fontSize: typography.size.sm,
+      color: colors.muted,
+      marginBottom: spacing.sm,
     },
     rowValue: {
-      flex: 1,
-      textAlign: 'right',
       fontFamily: fonts.medium,
       fontSize: typography.size.md,
       color: colors.text,

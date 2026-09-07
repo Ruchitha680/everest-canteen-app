@@ -46,7 +46,6 @@ export async function patchUserProfileHandler(
     const body = (req.body ?? {}) as Record<string, unknown>;
     const uid = typeof body.uid === 'string' ? body.uid : '';
     const fullName = typeof body.fullName === 'string' ? body.fullName : '';
-    const email = typeof body.email === 'string' ? body.email : '';
     const phoneNumber =
       typeof body.phoneNumber === 'string' ? body.phoneNumber : '';
 
@@ -59,7 +58,6 @@ export async function patchUserProfileHandler(
       const profile = await updateProfileFields({
         uid,
         fullName,
-        email,
         phoneNumber,
       });
       ok(res, { user: profile });
