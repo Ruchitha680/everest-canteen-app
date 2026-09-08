@@ -5,6 +5,7 @@ import {
   Pressable,
   ScrollView,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -19,13 +20,24 @@ import { useRegistration } from '../hooks/useRegistration';
 import { useVerificationDetection } from '../features/auth/hooks/useVerificationDetection';
 import { subscribeToVerifyReturn } from '../features/auth/services/emailLinkHandoff';
 import { peekPendingRegistrationEmail } from '../features/auth/services/verifiedEmailSource';
+import { dimensions } from '../theme/dimensions';
+import { scale as scaleByWidth } from '../utils/responsive';
+import { SUBMIT_LABEL_SIZE } from '../features/auth/components/LoginScreen/LoginScreen.styles';
 import { createStyles } from './VerifyScreen.styles';
 import logoSource from '../../assets/images/e-canteen-logo.png';
 
 export function VerifyScreen() {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const isCompact = width <= dimensions.mobileMaxWidth;
 
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(
+    () =>
+      createStyles(theme, isCompact, (base: number) =>
+        scaleByWidth(width, base),
+      ),
+    [theme, isCompact, width],
+  );
 
   const registration = useRegistration();
 
@@ -237,6 +249,7 @@ export function VerifyScreen() {
                     onPress={() => void registration.submit()}
                     disabled={busy || linkSent || !hasEmail}
                     loading={busy}
+                    labelStyle={{ fontSize: SUBMIT_LABEL_SIZE }}
                   />
                 </View>
 
@@ -299,6 +312,7 @@ export function VerifyScreen() {
                           label={strings.auth.signIn}
                           onPress={() => router.replace('/sign-in')}
                           testID="verify-go-signin"
+                          labelStyle={{ fontSize: SUBMIT_LABEL_SIZE }}
                         />
                       </View>
                     </View>
