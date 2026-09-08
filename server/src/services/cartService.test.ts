@@ -1,8 +1,9 @@
-import { addItemAtomic, replaceCart } from '../models/cartModel';
+import { addItemAtomic, getCart, replaceCart } from '../models/cartModel';
 import { getMenuItem } from '../models/menuModel';
 import {
   addItemToCart,
   CartValidationError,
+  getCartForUser,
   MenuItemNotFoundError,
   MenuItemUnavailableError,
   setCart,
@@ -11,11 +12,13 @@ import {
 jest.mock('../models/menuModel', () => ({ getMenuItem: jest.fn() }));
 jest.mock('../models/cartModel', () => ({
   addItemAtomic: jest.fn(),
+  getCart: jest.fn(),
   replaceCart: jest.fn(),
 }));
 
 const mockGetMenuItem = jest.mocked(getMenuItem);
 const mockAddItemAtomic = jest.mocked(addItemAtomic);
+const mockGetCart = jest.mocked(getCart);
 const mockReplaceCart = jest.mocked(replaceCart);
 
 const SAMOSA = {
@@ -187,5 +190,44 @@ describe('cartService.setCart', () => {
     ]);
     expect(result.cart.items).toEqual([]);
     expect(mockReplaceCart).toHaveBeenCalledWith('user-1', []);
+  });
+});
+
+describe('cartService.getCartForUser', () => {
+  beforeEach(() => {
+    mockGetCart.mockReset();
+  });
+
+  it('returns the stored cart verbatim when a document exists', async () => {
+    mockGetCart.mockResolvedValue({
+      items: [
+        { itemId: 'snacks-samosa', name: 'Samosa', unitPrice: 15, qty: 3 },
+      ],
+      updatedAt: 1755937200000,
+    });
+
+    const result = await getCartForUser(' user-1 ');
+
+    expect(mockGetCart).toHaveBeenCalledWith('user-1');
+    expect(result).toEqual({
+      cart: {
+        items: [
+          { itemId: 'snacks-samosa', name: 'Samosa', unitPrice: 15, qty: 3 },
+        ],
+        updatedAt: 1755937200000,
+      },
+    });
+  });
+
+  it('returns cart:null when the user has no cart document', async () => {
+    mockGetCart.mockResolvedValue(null);
+
+    await expect(getCartForUser('user-1')).resolves.toEqual({ cart: null });
+  });
+
+  it('propagates model failures to the caller', async () => {
+    mockGetCart.mockRejectedValue(new Error('firestore down'));
+
+    await expect(getCartForUser('user-1')).rejects.toThrow('firestore down');
   });
 });

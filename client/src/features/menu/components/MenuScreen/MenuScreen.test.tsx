@@ -45,6 +45,7 @@ jest.mock('expo-router', () => ({
 
 jest.mock('../../../cart/services/cartApi', () => ({
   addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+  getCart: jest.fn().mockResolvedValue(null),
   setItemQuantity: jest.fn().mockResolvedValue({ ok: true, synced: false }),
   removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
   setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),

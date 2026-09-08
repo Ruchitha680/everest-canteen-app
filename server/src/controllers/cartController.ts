@@ -4,11 +4,29 @@ import type { AuthenticatedRequest } from '../types/http';
 import {
   addItemToCart,
   CartValidationError,
+  getCartForUser,
   MenuItemNotFoundError,
   MenuItemUnavailableError,
   setCart,
 } from '../services/cartService';
 import { failure, ok } from '../utils/responses';
+
+export function cartGetController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const { uid } = req as AuthenticatedRequest;
+
+  if (!uid) {
+    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    return;
+  }
+
+  getCartForUser(uid)
+    .then((result) => ok(res, result))
+    .catch(next);
+}
 
 export function cartController(
   req: Request,
