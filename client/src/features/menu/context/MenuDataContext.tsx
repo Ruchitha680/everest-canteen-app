@@ -51,6 +51,11 @@ export interface MenuDataContextValue {
   items: MenuItem[];
   categories: MenuCategory[];
   status: ServiceStatus;
+  /**
+   * True once the persisted cache has been restored AND the first remote sync
+   * pass has completed, so `items` reflects the live shared menu.
+   */
+  isMenuReady: boolean;
   isSavingStatus: boolean;
   toggleStatus: () => void;
   toggleItemAvailability: (itemId: string) => void;
@@ -74,6 +79,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<ServiceStatus>('open');
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [hasRestored, setHasRestored] = useState(false);
+  const [isMenuReady, setIsMenuReady] = useState(false);
   /** Set once the chef edits anything locally; blocks stale remote overwrites. */
   const dirtyRef = useRef(false);
   // Latest-committed snapshots so rapid taps read fresh state instead of a
@@ -133,6 +139,10 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       if (!cancelled && remoteCategories && !dirtyRef.current) {
         categoriesRef.current = remoteCategories;
         setCategories(remoteCategories);
+      }
+
+      if (!cancelled) {
+        setIsMenuReady(true);
       }
     })();
     return () => {
@@ -315,6 +325,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       items,
       categories,
       status,
+      isMenuReady,
       isSavingStatus,
       toggleStatus,
       toggleItemAvailability,
@@ -323,7 +334,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       addCategory,
       deleteCategory,
     }),
-    [items, categories, status, isSavingStatus],
+    [items, categories, status, isMenuReady, isSavingStatus],
   );
 
   return (

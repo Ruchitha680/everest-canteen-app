@@ -44,6 +44,8 @@ interface CartValue {
   quantities: CartQuantities;
   quantityOf: (itemId: string) => number;
   hasItems: boolean;
+  /** True once the on-device cart has been restored from storage/server. */
+  hydrated: boolean;
   increment: (
     itemId: string,
     minQuantity?: number,
@@ -55,10 +57,6 @@ interface CartValue {
   errorKey: CartSyncErrorKey | null;
   dismissError: () => void;
   adjustMinQuantities: (mins: Record<string, number>) => void;
-  /** Seeds items that aren't in the cart yet (qty 0) up to their chef
-   *  configured minimum, so the stepper starts at the minimum quantity.
-   *  Items the user has deliberately removed are left alone. */
-  seedMinQuantities: (mins: Record<string, number>) => void;
 }
 
 const CartContext = createContext<CartValue | null>(null);
@@ -93,13 +91,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const { uid } = useSession();
   const [quantities, setQuantities] = useState<CartQuantities>({});
   const [errorKey, setErrorKey] = useState<CartSyncErrorKey | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   const pendingAdds = useRef(0);
   const lastRemoved = useRef<{ itemId: string; qty: number } | null>(null);
   const lastPersistedRef = useRef<string | null>(null);
-  // Items the user has explicitly removed this session. seedMinQuantities
-  // skips them so a deliberate decrease-to-zero is never silently undone.
-  const clearedMinItemsRef = useRef<Set<string>>(new Set());
 
   // Mirror the authoritative local cart to the server (debounced) so payment
   // confirmation can snapshot exactly what the user sees. lastSyncedRef holds
@@ -127,6 +123,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (uid === null) {
         // Guest session — the on-device guest cart is authoritative here.
         setQuantities(loaded);
+        setHydrated(true);
         return;
       }
       // Authenticated session — restore the previous device's server cart
@@ -141,6 +138,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             const adopted = quantitiesFromServerCart(serverCart.items);
             lastSyncedRef.current = JSON.stringify(adopted);
             setQuantities(adopted);
+            setHydrated(true);
             return;
           }
           // Server has no cart document at all (first login / never synced).
@@ -148,11 +146,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
           if (Object.keys(loaded).length > 0) {
             setQuantities(loaded);
           }
+          setHydrated(true);
         })
         .catch(() => {
           if (Object.keys(loaded).length > 0) {
             setQuantities(loaded);
           }
+          setHydrated(true);
         });
     });
   }, [uid]);
@@ -277,7 +277,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const remove = useCallback((itemId: string) => {
-    clearedMinItemsRef.current.add(itemId);
     setQuantities((current) => {
       lastRemoved.current = { itemId, qty: current[itemId] ?? 0 };
       const next = { ...current };
@@ -306,26 +305,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       for (const [itemId, minQty] of Object.entries(mins)) {
         const currentQty = current[itemId] ?? 0;
         if (currentQty > 0 && minQty > 1 && currentQty < minQty) {
-          next[itemId] = clampQuantity(minQty);
-          changed = true;
-        }
-      }
-      return changed ? next : current;
-    });
-  }, []);
-
-  const seedMinQuantities = useCallback((mins: Record<string, number>) => {
-    setQuantities((current) => {
-      let changed = false;
-      const next = { ...current };
-      for (const [itemId, minQty] of Object.entries(mins)) {
-        if (minQty <= 0) {
-          continue;
-        }
-        if (clearedMinItemsRef.current.has(itemId)) {
-          continue;
-        }
-        if ((current[itemId] ?? 0) === 0) {
           next[itemId] = clampQuantity(minQty);
           changed = true;
         }
@@ -377,6 +356,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       quantities,
       quantityOf: (itemId) => clampQuantity(quantities[itemId] ?? 0),
       hasItems,
+      hydrated,
       increment,
       decrement: (itemId, minQuantity?: number) => {
         const currentQty = quantitiesRef.current[itemId] ?? 0;
@@ -392,9 +372,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       },
       remove,
       adjustMinQuantities,
-      seedMinQuantities,
       reset: () => {
-        clearedMinItemsRef.current.clear();
         setQuantities({});
       },
       errorKey,
@@ -403,11 +381,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [
       quantities,
       hasItems,
+      hydrated,
       increment,
       mutate,
       remove,
       adjustMinQuantities,
-      seedMinQuantities,
       errorKey,
     ],
   );

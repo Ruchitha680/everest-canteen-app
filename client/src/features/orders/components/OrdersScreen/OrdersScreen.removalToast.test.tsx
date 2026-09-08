@@ -99,6 +99,7 @@ jest.mock('../../../menu/context/MenuDataContext', () => ({
     items: mockMenuItems,
     categories: [],
     status: 'open',
+    isMenuReady: true,
     isSavingStatus: false,
     toggleStatus: jest.fn(),
     toggleItemAvailability: jest.fn(),

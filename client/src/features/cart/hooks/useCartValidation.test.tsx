@@ -35,6 +35,7 @@ function setup(cartQuantities: Record<string, number>, menuItems: MenuItem[]) {
     quantityOf: (id: string) =>
       Math.max(0, Math.floor(cartQuantities[id] ?? 0)),
     hasItems: Object.values(cartQuantities).some((qty) => qty > 0),
+    hydrated: true,
     increment: jest.fn(),
     decrement: jest.fn(),
     remove: jest.fn(),
@@ -46,6 +47,7 @@ function setup(cartQuantities: Record<string, number>, menuItems: MenuItem[]) {
     items: menuItems,
     categories: [],
     status: 'open' as const,
+    isMenuReady: true,
     isSavingStatus: false,
     toggleStatus: jest.fn(),
     toggleItemAvailability: jest.fn(),

@@ -53,3 +53,26 @@ export async function clearCartQuantities(
     // Best-effort: swallow storage errors.
   }
 }
+
+/** One-time migration key so the min-quantity sweep runs at most once. */
+function sweepFlagKey(userId: string | null): string {
+  return `${storageKey(userId)}:seeded:sweep:v1`;
+}
+
+export async function hasSeededSweepRun(
+  userId: string | null,
+): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(sweepFlagKey(userId))) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export async function markSeededSweepRun(userId: string | null): Promise<void> {
+  try {
+    await AsyncStorage.setItem(sweepFlagKey(userId), '1');
+  } catch {
+    // Best-effort: swallow storage errors.
+  }
+}
