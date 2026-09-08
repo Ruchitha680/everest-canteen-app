@@ -14,6 +14,13 @@ const OWN_SESSION_KEY_PREFIX = 'everest.ownSession.';
 // user decides whether a closing tab is the last one (the only case where the
 // shared session may be torn down via the logout beacon).
 const TAB_REGISTRY_KEY_PREFIX = 'everest.sessionTab.';
+// A sessionStorage marker (survives reloads within the same tab, dies with the
+// tab) left by `pagehide` when the last signed-in tab unloads. The freshly
+// booted page reads it to learn that the unload was an in-app navigation or
+// reload (same tab, so the beacon may have deleted the shared server session
+// that reclaimSessionOnRestore is about to re-register) rather than a cross-device
+// sign-out — and gives the reclaim a grace window before treating 'none' as dead.
+const SAME_TAB_RELOAD_KEY = 'everest.sameTabReload.';
 // How often each tab re-checks its session status with the server. Raised from
 // 5s to 30s to cut web background HTTP traffic: replaced-session sign-out still
 // triggers instantly via the cross-tab `storage` listener, so the poll only
@@ -25,6 +32,11 @@ const HEARTBEAT_INTERVAL_MS = 60_000;
 // check that already ran within this window collapses the pair into one call
 // and prevents overlapping in-flight requests.
 const TAB_RETURN_THROTTLE_MS = 2_000;
+// After a same-tab reload the pagehide logout beacon on the previous page may
+// have deleted the shared server session before this freshly booted tab's
+// reclaimSessionOnRestore re-registered. The status poll stays silent about a
+// transient 'none' for this window so the reclaim wins the race.
+const RECLAIM_GRACE_MS = 5_000;
 
 function storageKey(uid: string): string {
   return `${STORAGE_KEY_PREFIX}${uid}`;
@@ -40,6 +52,17 @@ function safeGetLocalStorage(): Storage | null {
   }
   try {
     return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function safeGetSessionStorage(): Storage | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    return window.sessionStorage;
   } catch {
     return null;
   }
@@ -166,6 +189,48 @@ export function subscribeToSessionInvalidation(
   return () => window.removeEventListener('storage', listener);
 }
 
+/**
+ * Leaves a same-tab reload marker in sessionStorage as the last signed-in tab
+ * unloads. sessionStorage survives reloads and same-origin typed navigation
+ * within the tab, so the page that boots next can tell it is the continuation
+ * of an in-app navigation (the previous page's logout beacon may have deleted
+ * the shared server session) instead of a brand-new tab or a cross-device
+ * sign-out. A genuinely closed tab takes its sessionStorage with it, so no
+ * marker ever leaks to a later unrelated boot.
+ */
+export function markSameTabReload(): void {
+  const storage = safeGetSessionStorage();
+  if (!storage) {
+    return;
+  }
+  try {
+    storage.setItem(SAME_TAB_RELOAD_KEY, Date.now().toString());
+  } catch {
+    // sessionStorage unavailable — ignore; the beacon either did not fire or
+    // the recover path will treat the boot as a fresh tab regardless.
+  }
+}
+
+/**
+ * Reads and clears the same-tab reload marker left by the previous page's
+ * pagehide. True means this boot is the continuation of a same-tab navigation
+ * or reload, so the status poll grants reclaimSessionOnRestore a grace window
+ * before treating a transient 'none' session status as a sign-out.
+ */
+export function consumeSameTabReloadMarker(): boolean {
+  const storage = safeGetSessionStorage();
+  if (!storage) {
+    return false;
+  }
+  try {
+    const marker = storage.getItem(SAME_TAB_RELOAD_KEY);
+    storage.removeItem(SAME_TAB_RELOAD_KEY);
+    return marker !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function subscribeToPageUnloadLogout(): () => void {
   if (Platform.OS !== 'web' || typeof window === 'undefined') {
     return () => {};
@@ -234,6 +299,12 @@ export function subscribeToPageUnloadLogout(): () => void {
     if (hasSiblingTab()) {
       return;
     }
+    // Record that this unload is (or could be) a same-tab in-app navigation:
+    // if the browser really tears this tab down the marker dies with its
+    // sessionStorage; if a successor page boots in this same tab (typed URL,
+    // reload) the marker tells it the beacon just deleted the shared session
+    // that its own reclaim is about to re-register.
+    markSameTabReload();
     sendLogoutBeacon(ownSessionId);
   };
 
@@ -250,6 +321,14 @@ export function startSessionStatusPolling(
 ): () => void {
   let stopped = false;
   let lastCheckedAt = 0;
+
+  // If the previous page in this same tab unloaded (pagehide marked it), the
+  // logout beacon may have just deleted the shared server session. Hold off
+  // treating a transient 'none' as a sign-out while reclaimSessionOnRestore
+  // re-registers this device's session.
+  const bootGraceUntil = consumeSameTabReloadMarker()
+    ? Date.now() + RECLAIM_GRACE_MS
+    : 0;
 
   const checkNow = async (): Promise<void> => {
     if (stopped) {
@@ -288,6 +367,13 @@ export function startSessionStatusPolling(
         }
       }
       if (result.ok && result.status === 'none') {
+        // Within the boot reclaim grace a 'none' is expected — the previous
+        // page's logout beacon deleted the session just before this same tab
+        // reloaded, and reclaimSessionOnRestore is re-registering it. Do not
+        // sign the member out mid-reclaim.
+        if (Date.now() < bootGraceUntil) {
+          return;
+        }
         const ownSessionId = await getOwnSession(uid);
         if (ownSessionId) {
           handler();
