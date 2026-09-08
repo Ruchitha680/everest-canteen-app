@@ -9,16 +9,25 @@ import {
 } from './sessionService';
 
 const STORAGE_KEY_PREFIX = 'everest.sessionInvalidated.';
+const SESSION_SIGNED_OUT_KEY_PREFIX = 'everest.signedOut.';
 const OWN_SESSION_KEY_PREFIX = 'everest.ownSession.';
 const TAB_REGISTRY_KEY_PREFIX = 'everest.sessionTab.';
 const SAME_TAB_RELOAD_KEY = 'everest.sameTabReload.';
-const POLL_INTERVAL_MS = 30_000;
+// How often each tab re-checks its session status with the server. Lowered to
+// 10s so other-device sign-outs resolve faster; replaced-session sign-out still
+// triggers instantly via the cross-tab `storage` listener, so the poll only
+// guards against same-browser cross-tab gaps and other-device logins.
+export const POLL_INTERVAL_MS = 10_000;
 const HEARTBEAT_INTERVAL_MS = 60_000;
 const TAB_RETURN_THROTTLE_MS = 2_000;
 const RECLAIM_GRACE_MS = 5_000;
 
 function storageKey(uid: string): string {
   return `${STORAGE_KEY_PREFIX}${uid}`;
+}
+
+function sessionSignedOutKey(uid: string): string {
+  return `${SESSION_SIGNED_OUT_KEY_PREFIX}${uid}`;
 }
 
 function ownSessionKey(uid: string): string {
@@ -167,6 +176,47 @@ export function consumeSameTabReloadMarker(): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Writes the cross-tab "deliberate sign-out" sentinel keyed by the signed-in
+ * user's uid. Member-initiated sign-outs write this before Firebase signs the
+ * shared browser session out so sibling tabs map the ensuing auth-null event to
+ * a silent 'signedOut' instead of a bogus 'expired' notice. Deliberately
+ * separate from the invalidation sentinel: takeover sign-outs must still
+ * display the "logged in from another device" overlay.
+ */
+export function markSessionSignedOut(): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    return;
+  }
+  const uid = getFirebaseAuth().currentUser?.uid;
+  if (!uid) {
+    return;
+  }
+  try {
+    localStorage.setItem(sessionSignedOutKey(uid), Date.now().toString());
+  } catch {
+    // localStorage unavailable — ignore.
+  }
+}
+
+export function subscribeToSessionSignedOut(
+  uid: string,
+  handler: () => void,
+): () => void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    return () => {};
+  }
+
+  const listener = (event: StorageEvent) => {
+    if (event.key === sessionSignedOutKey(uid) || event.key === null) {
+      handler();
+    }
+  };
+
+  window.addEventListener('storage', listener);
+  return () => window.removeEventListener('storage', listener);
 }
 
 export function subscribeToPageUnloadLogout(): () => void {
