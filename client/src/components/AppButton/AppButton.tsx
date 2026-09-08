@@ -1,5 +1,11 @@
 import { useMemo } from 'react';
-import { ActivityIndicator, Pressable, Text } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  type StyleProp,
+  type TextStyle,
+} from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './AppButton.styles';
 
@@ -12,6 +18,8 @@ interface AppButtonProps {
   loading?: boolean;
   loadingLabel?: string;
   variant?: 'primary' | 'destructiveSoft' | 'destructiveOutline';
+  /** Optional label typography override (e.g. to match a page's primary CTA). */
+  labelStyle?: StyleProp<TextStyle>;
 }
 
 export function AppButton({
@@ -22,6 +30,7 @@ export function AppButton({
   loading = false,
   loadingLabel,
   variant = 'primary',
+  labelStyle,
 }: AppButtonProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -56,6 +65,7 @@ export function AppButton({
           isSoftDestructive || isOutlineDestructive
             ? styles.labelDestructive
             : null,
+          labelStyle,
         ]}
       >
         {loading && loadingLabel ? loadingLabel : label}
