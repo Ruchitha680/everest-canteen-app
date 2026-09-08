@@ -2,36 +2,52 @@ import { useEffect, useRef } from 'react';
 
 import type { MenuItem } from '../../menu/types';
 import { useMenuData } from '../../menu/context/MenuDataContext';
+import { useSession } from '../../auth/context/SessionContext';
 import { useCart } from './CartContext';
 import { useCartWarning } from './CartWarningContext';
+import { hasSeededSweepRun, markSeededSweepRun } from '../services/cartStorage';
 
 export function CartMenuSync() {
-  const { quantities, remove, seedMinQuantities } = useCart();
-  const { items } = useMenuData();
+  const { quantities, remove, hydrated } = useCart();
+  const { items, isMenuReady } = useMenuData();
+  const { uid } = useSession();
   const { recordRemoval } = useCartWarning();
   const prevItemsRef = useRef<MenuItem[]>(items);
+  const sweepStartedRef = useRef(false);
+
+  // One-time cleanup: older builds auto-added every available item with a
+  // min-quantity to the cart on each load. Strip any of those stale auto-seeded
+  // entries exactly once (per device) once the live menu and cart both settle.
+  useEffect(() => {
+    if (!isMenuReady || !hydrated || sweepStartedRef.current) {
+      return;
+    }
+    sweepStartedRef.current = true;
+    void (async () => {
+      const alreadySwept = await hasSeededSweepRun(uid);
+      if (alreadySwept) {
+        return;
+      }
+      const seededIds = new Set(
+        items
+          .filter(
+            (item) =>
+              typeof item.minQuantity === 'number' && item.minQuantity > 0,
+          )
+          .map((item) => item.id),
+      );
+      for (const [itemId, qty] of Object.entries(quantities)) {
+        if (qty > 0 && seededIds.has(itemId)) {
+          remove(itemId);
+        }
+      }
+      await markSeededSweepRun(uid);
+    })();
+  }, [isMenuReady, hydrated, items, quantities, remove, uid]);
 
   useEffect(() => {
     const prevItems = prevItemsRef.current;
     prevItemsRef.current = items;
-
-    // An item with a chef-set minimum quantity starts in the cart at that
-    // minimum so the stepper never shows a starting count below the floor.
-    // Items the user has already removed are skipped by seedMinQuantities.
-    const seedMins: Record<string, number> = {};
-    for (const item of items) {
-      if (
-        item.isAvailable &&
-        item.minQuantity !== null &&
-        item.minQuantity > 0 &&
-        (quantities[item.id] ?? 0) === 0
-      ) {
-        seedMins[item.id] = item.minQuantity;
-      }
-    }
-    if (Object.keys(seedMins).length > 0) {
-      seedMinQuantities(seedMins);
-    }
 
     const prevMap = new Map(prevItems.map((m) => [m.id, m]));
 
@@ -53,7 +69,7 @@ export function CartMenuSync() {
         continue;
       }
     }
-  }, [items, quantities, remove, recordRemoval, seedMinQuantities]);
+  }, [items, quantities, remove, recordRemoval]);
 
   return null;
 }

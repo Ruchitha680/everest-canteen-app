@@ -1,5 +1,6 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { MenuItem } from '../../menu/types';
 import { CartMenuSync } from './CartMenuSync';
@@ -9,10 +10,14 @@ import { useCartWarning } from './CartWarningContext';
 const mockUseCart = jest.fn();
 const mockUseMenuData = jest.fn();
 const mockRemove = jest.fn();
-const mockSeedMinQuantities = jest.fn();
+let mockUid: string | null = null;
 
 jest.mock('../context/CartContext', () => ({
   useCart: () => mockUseCart(),
+}));
+
+jest.mock('../../auth/context/SessionContext', () => ({
+  useSession: () => ({ uid: mockUid }),
 }));
 
 jest.mock('../../menu/context/MenuDataContext', () => ({
@@ -60,18 +65,19 @@ function setup(cartQuantities: Record<string, number>, menuItems: MenuItem[]) {
     quantityOf: (id: string) =>
       Math.max(0, Math.floor(cartQuantities[id] ?? 0)),
     hasItems: Object.values(cartQuantities).some((qty) => qty > 0),
+    hydrated: true,
     increment: jest.fn(),
     decrement: jest.fn(),
     remove: mockRemove,
     reset: jest.fn(),
     errorKey: null,
     dismissError: jest.fn(),
-    seedMinQuantities: mockSeedMinQuantities,
   });
   mockUseMenuData.mockReturnValue({
     items: menuItems,
     categories: [],
     status: 'open' as const,
+    isMenuReady: true,
     isSavingStatus: false,
     toggleStatus: jest.fn(),
     toggleItemAvailability: jest.fn(),
@@ -79,14 +85,15 @@ function setup(cartQuantities: Record<string, number>, menuItems: MenuItem[]) {
     deleteItem: jest.fn(),
   });
   mockRemove.mockReset();
-  mockSeedMinQuantities.mockReset();
   capturedEntries = [];
 }
 
 describe('CartMenuSync', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
     capturedEntries = [];
+    mockUid = null;
+    await AsyncStorage.clear();
   });
 
   it('renders without crashing', async () => {
@@ -120,6 +127,7 @@ describe('CartMenuSync', () => {
         items: [makeMenuItem({ id: 'item-1', isAvailable: false })],
         categories: [],
         status: 'open' as const,
+        isMenuReady: true,
         isSavingStatus: false,
         toggleStatus: jest.fn(),
         toggleItemAvailability: jest.fn(),
@@ -155,6 +163,7 @@ describe('CartMenuSync', () => {
         items: [],
         categories: [],
         status: 'open' as const,
+        isMenuReady: true,
         isSavingStatus: false,
         toggleStatus: jest.fn(),
         toggleItemAvailability: jest.fn(),
@@ -209,6 +218,7 @@ describe('CartMenuSync', () => {
         items: [],
         categories: [],
         status: 'open' as const,
+        isMenuReady: true,
         isSavingStatus: false,
         toggleStatus: jest.fn(),
         toggleItemAvailability: jest.fn(),
@@ -229,61 +239,69 @@ describe('CartMenuSync', () => {
     ]);
   });
 
-  it('seeds available items at their minimum quantity when not in cart', async () => {
-    const items = [
-      makeMenuItem({ id: 'item-1', minQuantity: 1 }),
-      makeMenuItem({ id: 'item-2', minQuantity: 3 }),
-      makeMenuItem({ id: 'item-3', minQuantity: 2 }),
-    ];
-    setup({ 'item-3': 2 }, items);
+  describe('one-time seeded sweep', () => {
+    async function renderSync() {
+      let tree!: renderer.ReactTestRenderer;
+      await act(async () => {
+        tree = renderer.create(
+          <Wrapper>
+            <CartMenuSync />
+          </Wrapper>,
+        );
+      });
+      return tree;
+    }
 
-    await act(async () => {
-      renderer.create(
-        <Wrapper>
-          <CartMenuSync />
-        </Wrapper>,
-      );
+    it('removes auto-seeded min-quantity items once on first run', async () => {
+      const items = [
+        makeMenuItem({ id: 'item-min', minQuantity: 2 }),
+        makeMenuItem({ id: 'item-1', minQuantity: null }),
+      ];
+      setup({ 'item-min': 2, 'item-1': 3 }, items);
+
+      await renderSync();
+
+      // Flush the async flag check + removals.
+      await act(async () => {});
+      expect(mockRemove).toHaveBeenCalledWith('item-min');
+      expect(mockRemove).not.toHaveBeenCalledWith('item-1');
     });
 
-    expect(mockSeedMinQuantities).toHaveBeenCalledWith({
-      'item-1': 1,
-      'item-2': 3,
-    });
-  });
+    it('does not re-strip after the migration flag is set', async () => {
+      const items = [makeMenuItem({ id: 'item-min', minQuantity: 2 })];
+      setup({ 'item-min': 2 }, items);
 
-  it('does not seed items already in the cart or without a minimum', async () => {
-    const items = [
-      makeMenuItem({ id: 'item-1', minQuantity: 1 }),
-      makeMenuItem({ id: 'item-2', minQuantity: 3 }),
-    ];
-    setup({ 'item-1': 1, 'item-2': 4 }, items);
+      await renderSync();
+      await act(async () => {});
 
-    await act(async () => {
-      renderer.create(
-        <Wrapper>
-          <CartMenuSync />
-        </Wrapper>,
-      );
+      // First run strips the seeded entry and persists the flag.
+      mockRemove.mockClear();
+
+      // Remount (fresh session): the flag now stops the sweep.
+      setup({ 'item-min': 2 }, items);
+      await renderSync();
+      await act(async () => {});
+      expect(mockRemove).not.toHaveBeenCalled();
     });
 
-    expect(mockSeedMinQuantities).not.toHaveBeenCalled();
-  });
+    it('waits until the live menu and hydrated cart settle', async () => {
+      const items = [makeMenuItem({ id: 'item-min', minQuantity: 2 })];
+      setup({ 'item-min': 2 }, items);
+      mockUseMenuData.mockReturnValue({
+        items,
+        categories: [],
+        status: 'open' as const,
+        isMenuReady: false,
+        isSavingStatus: false,
+        toggleStatus: jest.fn(),
+        toggleItemAvailability: jest.fn(),
+        saveItem: jest.fn(),
+        deleteItem: jest.fn(),
+      });
 
-  it('does not seed unavailable items', async () => {
-    const items = [
-      makeMenuItem({ id: 'item-1', minQuantity: 1, isAvailable: false }),
-    ];
-
-    setup({}, items);
-
-    await act(async () => {
-      renderer.create(
-        <Wrapper>
-          <CartMenuSync />
-        </Wrapper>,
-      );
+      await renderSync();
+      await act(async () => {});
+      expect(mockRemove).not.toHaveBeenCalled();
     });
-
-    expect(mockSeedMinQuantities).not.toHaveBeenCalled();
   });
 });
