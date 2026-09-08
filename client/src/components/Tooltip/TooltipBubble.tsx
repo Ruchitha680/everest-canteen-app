@@ -1,7 +1,12 @@
 import { Text, View } from 'react-native';
-import type { LayoutChangeEvent } from 'react-native';
+import type { LayoutChangeEvent, MouseEvent } from 'react-native';
 
 import type { TooltipStyles } from './Tooltip.styles';
+
+type WebBubbleHandlers = {
+  onMouseEnter?: (event: MouseEvent) => void;
+  onMouseLeave?: (event: MouseEvent) => void;
+};
 
 /** Shared bubble body with a bottom arrow that tracks the trigger horizontally. */
 export function TooltipBubble({
@@ -11,6 +16,9 @@ export function TooltipBubble({
   testID,
   onLayout,
   extraStyle,
+  interactive = false,
+  onMouseEnter,
+  onMouseLeave,
 }: {
   styles: TooltipStyles;
   content: string;
@@ -18,15 +26,17 @@ export function TooltipBubble({
   testID?: string;
   onLayout?: (event: LayoutChangeEvent) => void;
   extraStyle?: Record<string, unknown>;
-}) {
+  interactive?: boolean;
+} & WebBubbleHandlers) {
   return (
     <View
       testID={testID}
       onLayout={onLayout}
+      {...({ onMouseEnter, onMouseLeave } as WebBubbleHandlers)}
       style={[
         styles.bubblePlain,
         { left: placement.left, top: placement.top },
-        { pointerEvents: 'none' },
+        interactive ? { pointerEvents: 'auto' } : { pointerEvents: 'none' },
         extraStyle,
       ]}
     >

@@ -23,6 +23,8 @@ export interface TooltipEntry {
 interface TooltipHostContextValue {
   register: (entry: TooltipEntry) => void;
   unregister: (id: string) => void;
+  isBubbleHovered: (id: string) => boolean;
+  setBubbleHovered: (id: string, hovered: boolean) => void;
 }
 
 const TooltipHostContext = createContext<TooltipHostContextValue | null>(null);
@@ -33,6 +35,7 @@ const TooltipHostContext = createContext<TooltipHostContextValue | null>(null);
  */
 export function TooltipHostProvider({ children }: { children: ReactNode }) {
   const entriesRef = useRef<Map<string, TooltipEntry>>(new Map());
+  const bubbleHoveredRef = useRef<Set<string>>(new Set());
   const [, force] = useState(0);
 
   const commit = useCallback(() => force((n) => n + 1), []);
@@ -54,9 +57,26 @@ export function TooltipHostProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const isBubbleHovered = useCallback(
+    (id: string) => bubbleHoveredRef.current.has(id),
+    [],
+  );
+
+  const setBubbleHovered = useCallback(
+    (id: string, hovered: boolean) => {
+      const changed = hovered
+        ? bubbleHoveredRef.current.add(id)
+        : bubbleHoveredRef.current.delete(id);
+      if (changed) {
+        commit();
+      }
+    },
+    [commit],
+  );
+
   const value = useMemo<TooltipHostContextValue>(
-    () => ({ register, unregister }),
-    [register, unregister],
+    () => ({ register, unregister, isBubbleHovered, setBubbleHovered }),
+    [register, unregister, isBubbleHovered, setBubbleHovered],
   );
 
   return (
@@ -77,5 +97,7 @@ export function useTooltipHost(): TooltipHostContextValue {
   return {
     register: () => undefined,
     unregister: () => undefined,
+    isBubbleHovered: () => false,
+    setBubbleHovered: () => undefined,
   };
 }
