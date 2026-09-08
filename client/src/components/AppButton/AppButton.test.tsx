@@ -1,7 +1,6 @@
 import { act } from 'react';
 import type { ComponentProps } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
-import { StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { AppButton } from './AppButton';

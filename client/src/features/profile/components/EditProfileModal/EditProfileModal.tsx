@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { AppButton } from '../../../../components/AppButton/AppButton';
+import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { ProfileView } from '../../types';
@@ -165,12 +159,13 @@ export function EditProfileModal({
       testID="profile-edit-modal"
     >
       <Pressable style={styles.overlay} testID="edit-overlay">
-        <KeyboardAvoidingView
+        <KeyboardAvoidingContainer
           style={styles.center}
           behavior={Platform.OS === 'web' ? undefined : 'padding'}
         >
           <Pressable style={styles.sheet} onPress={() => {}}>
             <ScrollView
+              style={styles.scroll}
               contentContainerStyle={styles.sheetContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
@@ -246,7 +241,7 @@ export function EditProfileModal({
               </View>
             </ScrollView>
           </Pressable>
-        </KeyboardAvoidingView>
+        </KeyboardAvoidingContainer>
       </Pressable>
     </Modal>
   );
