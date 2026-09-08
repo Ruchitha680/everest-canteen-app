@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Platform, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { router, useLocalSearchParams } from 'expo-router';
 import strings from '../constants/strings.json';
@@ -11,6 +11,9 @@ import {
 } from '../features/auth/services/verifiedEmailSource';
 import { subscribeToVerifyReturn } from '../features/auth/services/emailLinkHandoff';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { getTheme } from '../theme/theme';
+import { FORM_MAX_WIDTH } from '../features/auth/components/LoginScreen/LoginScreen.styles';
+import { createStyles } from './VerifyScreen.styles';
 import type { SubmitState } from '../types';
 import { VerifyScreen } from './VerifyScreen';
 
@@ -125,6 +128,55 @@ describe('VerifyScreen', () => {
       }),
     ).toBeTruthy();
     expect(root.findByProps({ children: 'Send Verification Link' }));
+  });
+
+  it('uses the sign-in page typography for heading, subtext, link, and CTA', async () => {
+    const root = await renderScreen();
+    const theme = getTheme('light');
+
+    const brand = root.findByProps({ children: 'E. Canteen' });
+    const brandStyle = StyleSheet.flatten(brand.props.style);
+    expect(brandStyle.fontFamily).toBe(theme.typography.family.semibold);
+    expect(brandStyle.fontSize).toBe(30);
+
+    const title = root.findByProps({ children: 'Create account' });
+    const titleStyle = StyleSheet.flatten(title.props.style);
+    expect(titleStyle.fontFamily).toBe(theme.typography.family.display);
+    expect(titleStyle.fontSize).toBe(26);
+    expect(titleStyle.lineHeight).toBe(31);
+    expect(titleStyle.color).toBe(theme.colors.introTitle);
+
+    const subtitle = root.findByProps({
+      children: 'Enter your email to get started',
+    });
+    const subtitleStyle = StyleSheet.flatten(subtitle.props.style);
+    expect(subtitleStyle.fontFamily).toBe(theme.typography.family.regular);
+    expect(subtitleStyle.fontSize).toBe(19);
+    expect(subtitleStyle.lineHeight).toBe(24);
+    expect(subtitleStyle.color).toBe(theme.colors.introMuted);
+
+    const backLink = root.findByProps({ testID: 'verify-back-to-login' });
+    const backLinkStyle = StyleSheet.flatten(
+      backLink.findByType(Text).props.style,
+    );
+    expect(backLinkStyle.fontFamily).toBe(theme.typography.family.semibold);
+    expect(backLinkStyle.fontSize).toBe(theme.typography.size.md);
+
+    const cta = root.findByProps({ children: 'Send Verification Link' });
+    const ctaStyle = StyleSheet.flatten(cta.props.style);
+    expect(ctaStyle.fontFamily).toBe(theme.typography.family.semibold);
+    expect(ctaStyle.fontSize).toBe(18);
+  });
+
+  it('constrains the form to the same max width as the sign-in page', () => {
+    const theme = getTheme('light');
+
+    expect(StyleSheet.flatten(createStyles(theme, true).form).maxWidth).toBe(
+      FORM_MAX_WIDTH,
+    );
+    expect(StyleSheet.flatten(createStyles(theme, false).form).maxWidth).toBe(
+      FORM_MAX_WIDTH,
+    );
   });
 
   it('forwards typed emails to the hook and submits on press', async () => {
