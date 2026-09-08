@@ -23,6 +23,10 @@ jest.mock('../services/sessionTracker', () => ({
     mockSubscribeToSessionInvalidation(uid, handler);
     return jest.fn();
   },
+  subscribeToSessionSignedOut: (uid: string, handler: () => void) => {
+    mockSubscribeToSessionSignedOut(uid, handler);
+    return jest.fn();
+  },
   startSessionStatusPolling: (uid: string, handler: () => void) => {
     mockStartSessionStatusPolling(uid, handler);
     return jest.fn();
@@ -50,6 +54,7 @@ const mockOnAuthStateChanged = jest.fn();
 const mockFetchUserRole = jest.fn();
 const mockFirebaseSignOut = jest.fn();
 const mockSubscribeToSessionInvalidation = jest.fn();
+const mockSubscribeToSessionSignedOut = jest.fn();
 const mockStartSessionStatusPolling = jest.fn();
 const mockClearOwnSession = jest.fn();
 const mockGetOwnSession = jest.fn();
@@ -137,6 +142,7 @@ describe('SessionContext', () => {
     mockFetchUserRole.mockReset();
     mockFirebaseSignOut.mockReset();
     mockSubscribeToSessionInvalidation.mockReset();
+    mockSubscribeToSessionSignedOut.mockReset();
     mockStartSessionStatusPolling.mockReset();
     mockClearOwnSession.mockReset();
     mockGetOwnSession.mockReset();
@@ -520,6 +526,39 @@ describe('SessionContext', () => {
     expect(mockClearOwnSession).toHaveBeenCalledWith('uid-9');
     expect(mockMarkSessionInvalidated).toHaveBeenCalled();
     expect(mockFirebaseSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('a deliberate sibling sign-out ends the session silently', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+
+    const signedOutHandler = mockSubscribeToSessionSignedOut.mock.calls[0][1];
+    await act(async () => {
+      signedOutHandler();
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:signedOut',
+    );
+    expect(mockClearOwnSession).toHaveBeenCalledWith('uid-9');
+    // The sibling already signs the shared Firebase session out; this tab
+    // must not run the invalidation takeover routine.
+    expect(mockFirebaseSignOut).not.toHaveBeenCalled();
+    expect(mockMarkSessionInvalidated).not.toHaveBeenCalled();
+
+    // The auth-null fired by the sibling's Firebase sign-out stays silent.
+    await act(async () => {
+      listener.emit(null);
+    });
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:signedOut',
+    );
   });
 
   it('ignores a stale invalidation broadcast when this tab still owns the active session', async () => {
