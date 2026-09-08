@@ -2,9 +2,24 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../theme/theme';
 import { radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
+import {
+  INTRO_TITLE_FONT,
+  INTRO_TITLE_SIZE_COMPACT,
+  INTRO_TITLE_SIZE_WIDE,
+  INTRO_TITLE_LINE_HEIGHT_COMPACT,
+  INTRO_TITLE_LINE_HEIGHT_WIDE,
+  INTRO_SUBTITLE_SIZE,
+  INTRO_SUBTITLE_LINE_HEIGHT,
+  FORM_MAX_WIDTH,
+} from '../features/auth/components/LoginScreen/LoginScreen.styles';
 
-export const createStyles = (theme: Theme) =>
-  StyleSheet.create({
+export const createStyles = (
+  theme: Theme,
+  isCompact: boolean,
+  scales?: (base: number) => number,
+) => {
+  const s = scales ?? ((base: number) => Math.round(base));
+  return StyleSheet.create({
     screen: {
       flex: 1,
       backgroundColor: theme.colors.surface,
@@ -45,25 +60,33 @@ export const createStyles = (theme: Theme) =>
     },
     form: {
       width: '100%',
-      maxWidth: 420,
+      maxWidth: FORM_MAX_WIDTH,
       marginTop: spacing.l + spacing.s,
     },
     backLink: {
-      fontFamily: typography.family.regular,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: theme.colors.textSecondary,
       marginBottom: spacing.l,
     },
     title: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.lg,
-      color: theme.colors.textOnSurface,
+      fontFamily: INTRO_TITLE_FONT,
+      fontSize: s(isCompact ? INTRO_TITLE_SIZE_COMPACT : INTRO_TITLE_SIZE_WIDE),
+      lineHeight: s(
+        isCompact
+          ? INTRO_TITLE_LINE_HEIGHT_COMPACT
+          : INTRO_TITLE_LINE_HEIGHT_WIDE,
+      ),
+      color: theme.colors.introTitle,
+      textAlign: 'left',
       marginBottom: spacing.s,
     },
     subtitle: {
       fontFamily: typography.family.regular,
-      fontSize: 14,
-      color: theme.colors.placeholder,
+      fontSize: s(INTRO_SUBTITLE_SIZE),
+      lineHeight: s(INTRO_SUBTITLE_LINE_HEIGHT),
+      color: theme.colors.introMuted,
+      textAlign: 'left',
       marginBottom: spacing.l,
     },
     buttonContainer: {
@@ -140,3 +163,4 @@ export const createStyles = (theme: Theme) =>
       textAlign: 'center',
     },
   });
+};
