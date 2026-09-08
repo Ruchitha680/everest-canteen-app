@@ -38,6 +38,7 @@ jest.mock('../services/sessionTracker', () => ({
   storeOwnSession: (uid: string, sessionId: string) =>
     mockStoreOwnSession(uid, sessionId),
   markSessionInvalidated: () => mockMarkSessionInvalidated(),
+  hasSignedOutSignal: (uid: string) => mockHasSignedOutSignal(uid),
 }));
 
 jest.mock('../services/sessionService', () => ({
@@ -63,6 +64,7 @@ const mockGetSessionStatus = jest.fn();
 const mockCheckSession = jest.fn();
 const mockMarkSessionInvalidated = jest.fn();
 const mockGetDeviceFCMToken = jest.fn();
+const mockHasSignedOutSignal = jest.fn();
 
 import { SessionProvider, useSession } from './SessionContext';
 
@@ -151,6 +153,9 @@ describe('SessionContext', () => {
     mockStoreOwnSession.mockReset();
     mockGetDeviceFCMToken.mockReset();
     mockMarkSessionInvalidated.mockReset();
+    mockHasSignedOutSignal.mockReset();
+    // A genuine remote expiry (no sibling sign-out sentinel) stays 'expired'.
+    mockHasSignedOutSignal.mockReturnValue(false);
     mockFirebaseSignOut.mockResolvedValue(undefined);
     mockGetDeviceFCMToken.mockResolvedValue(null);
     // Default re-verification state: the server's active session is NOT this
@@ -556,6 +561,28 @@ describe('SessionContext', () => {
     await act(async () => {
       listener.emit(null);
     });
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:signedOut',
+    );
+  });
+
+  it('an auth-null before the sibling storage event is silent when a sign-out sentinel exists', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+    mockHasSignedOutSignal.mockReturnValue(true);
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+
+    // The sibling wrote its sign-out sentinel, but this tab's storage event is
+    // still throttled/queued when the shared Firebase session's auth-null lands.
+    await act(async () => {
+      listener.emit(null);
+    });
+
     expect(await settle(tree)).toBe(
       'loading:false|auth:false|role:null|user:null|reason:signedOut',
     );
