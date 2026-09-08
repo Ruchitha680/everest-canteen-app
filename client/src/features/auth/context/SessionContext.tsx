@@ -23,6 +23,7 @@ import {
   startHeartbeatPolling,
   clearOwnSession,
   getOwnSession,
+  hasSignedOutSignal,
   markSessionInvalidated,
   storeOwnSession,
 } from '../services/sessionTracker';
@@ -142,16 +143,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const handleAuthEvent = useCallback(
     (user: SessionUser | null, wasResolvedBefore: boolean) => {
       if (!user) {
+        const lastUid = userRef.current?.uid ?? null;
         const reasonOverride = pendingEndReasonRef.current;
         pendingEndReasonRef.current = null;
+        // A sibling tab's deliberate sign-out can end the shared Firebase
+        // session before THIS tab's `storage` event is handled. The sentinel is
+        // written by the sibling before it signs out, so reading it again at the
+        // auth-null moment keeps the end reason 'signedOut' (silent) regardless
+        // of event ordering instead of mis-labelling it 'expired'.
         const reason: SessionEndReason = !wasResolvedBefore
           ? null
           : (reasonOverride ??
-            (signingOutRef.current
+            (lastUid !== null && hasSignedOutSignal(lastUid)
               ? 'signedOut'
-              : wasAuthenticatedRef.current
-                ? 'expired'
-                : null));
+              : signingOutRef.current
+                ? 'signedOut'
+                : wasAuthenticatedRef.current
+                  ? 'expired'
+                  : null));
         signingOutRef.current = false;
         wasAuthenticatedRef.current = false;
         userRef.current = null;
