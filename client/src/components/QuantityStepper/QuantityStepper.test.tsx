@@ -382,4 +382,62 @@ describe('QuantityStepper', () => {
       }),
     ).toThrow();
   });
+
+  it('keeps the tooltip visible briefly after the finger lifts (no mobile blink)', async () => {
+    jest.useFakeTimers();
+    let tree!: renderer.ReactTestRenderer;
+    try {
+      await act(async () => {
+        tree = renderer.create(
+          <TooltipHostProvider>
+            <ThemeProvider>
+              <QuantityStepper
+                quantity={1}
+                min={1}
+                minTooltip="Minimum order is 1 units"
+                onIncrement={() => {}}
+                onDecrement={() => {}}
+              />
+            </ThemeProvider>
+          </TooltipHostProvider>,
+        );
+      });
+
+      const trigger = () =>
+        tree.root.findByProps({
+          testID: 'quantity-stepper-decrement-tooltip-trigger',
+        });
+      const bubbleVisible = () => {
+        try {
+          tree.root.findByProps({ children: 'Minimum order is 1 units' });
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      expect(bubbleVisible()).toBe(false);
+
+      // Tap: press then release.
+      await act(async () => {
+        trigger().props.onPressIn();
+      });
+      expect(bubbleVisible()).toBe(true);
+
+      // Releasing the finger must NOT blink the tooltip away immediately; it
+      // stays readable for a short grace so it never flashes on/off.
+      await act(async () => {
+        trigger().props.onPressOut();
+      });
+      expect(bubbleVisible()).toBe(true);
+
+      // Once the grace window elapses without re-engagement it hides again.
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(bubbleVisible()).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
