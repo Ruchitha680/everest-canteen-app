@@ -49,12 +49,17 @@ import {
   createCheckoutSession,
 } from '../../../payments/services/paymentsApi';
 import { setCart } from '../../../cart/services/cartApi';
+import { ApiError } from '../../../../services/api/apiClient';
 import {
   openCheckout,
   isNativeRazorpayAvailable,
 } from '../../../payments/services/razorpayCheckout';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
-import type { CheckoutResult, CheckoutSession } from '../../../payments/types';
+import type {
+  CheckoutConfirmation,
+  CheckoutResult,
+  CheckoutSession,
+} from '../../../payments/types';
 import { useResponsive } from '../../../../utils/responsive';
 import { getDeviceFCMToken } from '../../../notifications/hooks/useFCMToken';
 import { createSegmentOverrides, createStyles } from './OrdersScreen.styles';
@@ -62,6 +67,33 @@ import { createSegmentOverrides, createStyles } from './OrdersScreen.styles';
 type StatusTab = 'ongoing' | 'delivered';
 
 const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
+
+const MAX_ORDER_CONFIRM_ATTEMPTS = 3;
+
+function isTransientApiError(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 0 || err.status >= 500);
+}
+
+async function confirmOrderWithRetry(
+  confirmation: CheckoutConfirmation,
+  authToken: string,
+): Promise<{ order: { orderId: string } }> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < MAX_ORDER_CONFIRM_ATTEMPTS; attempt += 1) {
+    try {
+      return await confirmAndCreateOrder(confirmation, authToken);
+    } catch (err) {
+      lastError = err;
+      if (
+        !isTransientApiError(err) ||
+        attempt === MAX_ORDER_CONFIRM_ATTEMPTS - 1
+      ) {
+        throw err;
+      }
+    }
+  }
+  throw lastError;
+}
 
 export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
@@ -454,6 +486,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           title: strings.payments.paymentCancelledTitle,
           message: strings.payments.paymentCancelled,
         });
+        // The UPI sheet can dismiss mid-redirect even when the payment later
+        // succeeds; the webhook places it then, so refresh to surface it.
+        setOrdersRefresh((count) => count + 1);
         return;
       }
 
@@ -463,6 +498,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           title: strings.payments.paymentFailedTitle,
           message: result.message || strings.payments.paymentFailed,
         });
+        setOrdersRefresh((count) => count + 1);
         return;
       }
 
@@ -487,7 +523,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         // notification reaches only the device placing this order.
         const fcmToken = await getDeviceFCMToken();
 
-        await confirmAndCreateOrder(
+        await confirmOrderWithRetry(
           {
             ...result.confirmation,
             customerName: ownContact?.name,
