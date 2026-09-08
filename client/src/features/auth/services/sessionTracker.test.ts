@@ -3,8 +3,11 @@ import {
   consumeSameTabReloadMarker,
   getOwnSession,
   markSessionInvalidated,
+  markSessionSignedOut,
+  POLL_INTERVAL_MS,
   storeOwnSession,
   subscribeToSessionInvalidation,
+  subscribeToSessionSignedOut,
   subscribeToPageUnloadLogout,
   startSessionStatusPolling,
   startHeartbeatPolling,
@@ -156,6 +159,117 @@ describe('sessionTracker', () => {
     });
   });
 
+  describe('markSessionSignedOut', () => {
+    it('writes the signed-out sentinel keyed by the current user uid', () => {
+      const mockSetItem = jest.fn();
+      Object.defineProperty(global, 'localStorage', {
+        value: { setItem: mockSetItem },
+        writable: true,
+      });
+      mockGetFirebaseAuth.mockReturnValue({
+        currentUser: { uid: 'user-123' },
+      });
+
+      markSessionSignedOut();
+
+      expect(mockSetItem).toHaveBeenCalledWith(
+        'everest.signedOut.user-123',
+        expect.any(String),
+      );
+    });
+
+    it('does not write when there is no signed-in user', () => {
+      const mockSetItem = jest.fn();
+      Object.defineProperty(global, 'localStorage', {
+        value: { setItem: mockSetItem },
+        writable: true,
+      });
+      mockGetFirebaseAuth.mockReturnValue({ currentUser: null });
+
+      markSessionSignedOut();
+
+      expect(mockSetItem).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('subscribeToSessionSignedOut', () => {
+    it('registers a storage event listener', () => {
+      const addSpy = jest.fn();
+      const removeSpy = jest.fn();
+      Object.defineProperty(global, 'window', {
+        value: {
+          addEventListener: addSpy,
+          removeEventListener: removeSpy,
+        },
+        writable: true,
+      });
+
+      const unsub = subscribeToSessionSignedOut('user-123', jest.fn());
+
+      expect(addSpy).toHaveBeenCalledWith('storage', expect.any(Function));
+
+      unsub();
+
+      expect(removeSpy).toHaveBeenCalledWith('storage', expect.any(Function));
+    });
+
+    it('calls handler when the matching signed-out key changes', () => {
+      const holder: { handler: ((event: StorageEvent) => void) | null } = {
+        handler: null,
+      };
+      Object.defineProperty(global, 'window', {
+        value: {
+          addEventListener: jest.fn(
+            (event: string, handler: (e: StorageEvent) => void) => {
+              if (event === 'storage') {
+                holder.handler = handler;
+              }
+            },
+          ),
+          removeEventListener: jest.fn(),
+        },
+        writable: true,
+      });
+
+      const handler = jest.fn();
+      subscribeToSessionSignedOut('user-123', handler);
+
+      holder.handler?.({
+        key: 'everest.signedOut.user-123',
+      } as StorageEvent);
+
+      expect(handler).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not call handler for a different user key', () => {
+      const holder: { handler: ((event: StorageEvent) => void) | null } = {
+        handler: null,
+      };
+      Object.defineProperty(global, 'window', {
+        value: {
+          addEventListener: jest.fn(
+            (event: string, handler: (e: StorageEvent) => void) => {
+              if (event === 'storage') {
+                holder.handler = handler;
+              }
+            },
+          ),
+          removeEventListener: jest.fn(),
+        },
+        writable: true,
+      });
+
+      const handler = jest.fn();
+      subscribeToSessionSignedOut('user-123', handler);
+
+      holder.handler?.({
+        key: 'everest.sessionInvalidated.user-123',
+      } as StorageEvent);
+
+      expect(handler).not.toHaveBeenCalled();
+    });
+  });
+
   describe('own-session helpers (shared localStorage on web)', () => {
     it('storeOwnSession writes to localStorage and clears the invalidation sentinel', () => {
       const localStorage = { setItem: jest.fn(), removeItem: jest.fn() };
@@ -238,7 +352,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      jest.advanceTimersByTime(30_000);
+      jest.advanceTimersByTime(POLL_INTERVAL_MS);
 
       return Promise.resolve().then(() => {
         expect(handler).toHaveBeenCalledTimes(1);
@@ -255,7 +369,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      jest.advanceTimersByTime(30_000);
+      jest.advanceTimersByTime(POLL_INTERVAL_MS);
 
       return Promise.resolve().then(() => {
         expect(handler).toHaveBeenCalledTimes(1);
@@ -272,7 +386,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      jest.advanceTimersByTime(30_000);
+      jest.advanceTimersByTime(POLL_INTERVAL_MS);
 
       return Promise.resolve().then(() => {
         expect(handler).not.toHaveBeenCalled();
@@ -289,7 +403,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      jest.advanceTimersByTime(30_000);
+      jest.advanceTimersByTime(POLL_INTERVAL_MS);
 
       return Promise.resolve().then(() => {
         expect(handler).not.toHaveBeenCalled();
@@ -315,7 +429,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      await jest.advanceTimersByTimeAsync(30_000);
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
 
       expect(handler).toHaveBeenCalledTimes(1);
       stop();
@@ -339,7 +453,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      await jest.advanceTimersByTimeAsync(30_000);
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
 
       return Promise.resolve().then(() => {
         expect(handler).not.toHaveBeenCalled();
@@ -361,7 +475,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      await jest.advanceTimersByTimeAsync(30_000);
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
 
       expect(handler).toHaveBeenCalledTimes(1);
       stop();
@@ -381,7 +495,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      await jest.advanceTimersByTimeAsync(30_000);
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
 
       expect(handler).not.toHaveBeenCalled();
       stop();
