@@ -13,6 +13,10 @@ export function createStyles(theme: Theme, topInset: number = 0) {
     },
     container: {
       flexGrow: 1,
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
+      paddingHorizontal: spacing.l,
     },
     headerBar: {
       backgroundColor: colors.card,
@@ -20,17 +24,11 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       borderBottomColor: colors.border,
       paddingTop: spacing.m + topInset,
       paddingBottom: spacing.m,
-      alignSelf: 'center',
-      width: '100%',
-      maxWidth: dimensions.menuCardMaxWidth,
     },
     headerInner: {
       flexDirection: 'row',
       alignItems: 'center',
       width: '100%',
-      maxWidth: dimensions.menuCardMaxWidth,
-      alignSelf: 'center',
-      paddingHorizontal: spacing.l,
     },
     headerGroup: {
       flexDirection: 'row',
@@ -55,10 +53,6 @@ export function createStyles(theme: Theme, topInset: number = 0) {
     content: {
       flexGrow: 1,
       alignItems: 'center',
-      maxWidth: dimensions.menuCardMaxWidth,
-      width: '100%',
-      alignSelf: 'center',
-      paddingHorizontal: spacing.l,
       paddingTop: spacing.lg,
       paddingBottom: spacing.xxl,
       gap: spacing.md + 2,
@@ -129,15 +123,24 @@ export function createStyles(theme: Theme, topInset: number = 0) {
     notificationRow: {
       alignSelf: 'stretch',
       flexDirection: 'row',
+      flexWrap: 'nowrap',
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingVertical: spacing.md,
     },
     notificationIcon: {
       marginRight: spacing.md,
+      alignSelf: 'center',
+    },
+    notificationLabel: {
+      fontFamily: fonts.medium,
+      fontSize: typography.size.sm,
+      color: colors.muted,
     },
     notificationLabelGroup: {
       flex: 1,
+      alignItems: 'flex-start',
+      justifyContent: 'center',
     },
     switchControl: {
       // Android's native Switch has a fixed footprint; scale shrinks it.
