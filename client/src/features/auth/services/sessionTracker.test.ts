@@ -2,6 +2,7 @@ import {
   clearOwnSession,
   consumeSameTabReloadMarker,
   getOwnSession,
+  hasInvalidationSignal,
   hasSignedOutSignal,
   markSessionInvalidated,
   markSessionSignedOut,
@@ -288,6 +289,26 @@ describe('sessionTracker', () => {
       });
 
       expect(hasSignedOutSignal('user-123')).toBe(false);
+    });
+  });
+
+  describe('hasInvalidationSignal', () => {
+    it('returns true when a sibling wrote the takeover sentinel', () => {
+      Object.defineProperty(global, 'window', {
+        value: { localStorage: { getItem: () => '123' } },
+        writable: true,
+      });
+
+      expect(hasInvalidationSignal('user-123')).toBe(true);
+    });
+
+    it('returns false when no takeover sentinel is present', () => {
+      Object.defineProperty(global, 'window', {
+        value: { localStorage: { getItem: () => null } },
+        writable: true,
+      });
+
+      expect(hasInvalidationSignal('user-123')).toBe(false);
     });
   });
 
