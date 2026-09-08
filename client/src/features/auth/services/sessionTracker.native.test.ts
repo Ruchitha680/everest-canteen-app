@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   clearOwnSession,
   getOwnSession,
+  POLL_INTERVAL_MS,
   storeOwnSession,
   startSessionStatusPolling,
 } from './sessionTracker';
@@ -66,7 +67,7 @@ describe('sessionTracker (native)', () => {
     const handler = jest.fn();
     const stop = startSessionStatusPolling('user-123', handler);
 
-    await jest.advanceTimersByTimeAsync(30_000);
+    await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
 
     expect(handler).toHaveBeenCalledTimes(1);
     stop();
@@ -83,7 +84,7 @@ describe('sessionTracker (native)', () => {
     const handler = jest.fn();
     const stop = startSessionStatusPolling('user-123', handler);
 
-    await jest.advanceTimersByTimeAsync(30_000);
+    await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
 
     expect(handler).not.toHaveBeenCalled();
     stop();
