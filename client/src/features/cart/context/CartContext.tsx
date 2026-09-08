@@ -54,6 +54,10 @@ interface CartValue {
   errorKey: CartSyncErrorKey | null;
   dismissError: () => void;
   adjustMinQuantities: (mins: Record<string, number>) => void;
+  /** Seeds items that aren't in the cart yet (qty 0) up to their chef
+   *  configured minimum, so the stepper starts at the minimum quantity.
+   *  Items the user has deliberately removed are left alone. */
+  seedMinQuantities: (mins: Record<string, number>) => void;
 }
 
 const CartContext = createContext<CartValue | null>(null);
@@ -74,6 +78,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const pendingAdds = useRef(0);
   const lastRemoved = useRef<{ itemId: string; qty: number } | null>(null);
   const lastPersistedRef = useRef<string | null>(null);
+  // Items the user has explicitly removed this session. seedMinQuantities
+  // skips them so a deliberate decrease-to-zero is never silently undone.
+  const clearedMinItemsRef = useRef<Set<string>>(new Set());
 
   // Hydrate from local storage on mount (silent — font gate masks timing).
   // Track the uid that was last hydrated so we re-load when auth resolves
@@ -195,6 +202,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const remove = useCallback((itemId: string) => {
+    clearedMinItemsRef.current.add(itemId);
     setQuantities((current) => {
       lastRemoved.current = { itemId, qty: current[itemId] ?? 0 };
       const next = { ...current };
@@ -223,6 +231,26 @@ export function CartProvider({ children }: { children: ReactNode }) {
       for (const [itemId, minQty] of Object.entries(mins)) {
         const currentQty = current[itemId] ?? 0;
         if (currentQty > 0 && minQty > 1 && currentQty < minQty) {
+          next[itemId] = clampQuantity(minQty);
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, []);
+
+  const seedMinQuantities = useCallback((mins: Record<string, number>) => {
+    setQuantities((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const [itemId, minQty] of Object.entries(mins)) {
+        if (minQty <= 0) {
+          continue;
+        }
+        if (clearedMinItemsRef.current.has(itemId)) {
+          continue;
+        }
+        if ((current[itemId] ?? 0) === 0) {
           next[itemId] = clampQuantity(minQty);
           changed = true;
         }
@@ -281,7 +309,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const currentQty = quantitiesRef.current[itemId] ?? 0;
         if (
           typeof minQuantity === 'number' &&
-          minQuantity > 1 &&
+          minQuantity > 0 &&
           currentQty === minQuantity
         ) {
           remove(itemId);
@@ -291,7 +319,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       },
       remove,
       adjustMinQuantities,
+      seedMinQuantities,
       reset: () => {
+        clearedMinItemsRef.current.clear();
         setQuantities({});
       },
       errorKey,
@@ -304,6 +334,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       mutate,
       remove,
       adjustMinQuantities,
+      seedMinQuantities,
       errorKey,
     ],
   );
