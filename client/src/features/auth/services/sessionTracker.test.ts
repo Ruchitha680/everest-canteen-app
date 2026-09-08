@@ -2,6 +2,7 @@ import {
   clearOwnSession,
   consumeSameTabReloadMarker,
   getOwnSession,
+  hasSignedOutSignal,
   markSessionInvalidated,
   markSessionSignedOut,
   POLL_INTERVAL_MS,
@@ -270,6 +271,26 @@ describe('sessionTracker', () => {
     });
   });
 
+  describe('hasSignedOutSignal', () => {
+    it('returns true when a sibling wrote the sign-out sentinel', () => {
+      Object.defineProperty(global, 'window', {
+        value: { localStorage: { getItem: () => '123' } },
+        writable: true,
+      });
+
+      expect(hasSignedOutSignal('user-123')).toBe(true);
+    });
+
+    it('returns false when no sentinel is present', () => {
+      Object.defineProperty(global, 'window', {
+        value: { localStorage: { getItem: () => null } },
+        writable: true,
+      });
+
+      expect(hasSignedOutSignal('user-123')).toBe(false);
+    });
+  });
+
   describe('own-session helpers (shared localStorage on web)', () => {
     it('storeOwnSession writes to localStorage and clears the invalidation sentinel', () => {
       const localStorage = { setItem: jest.fn(), removeItem: jest.fn() };
@@ -286,6 +307,20 @@ describe('sessionTracker', () => {
       );
       expect(localStorage.removeItem).toHaveBeenCalledWith(
         'everest.sessionInvalidated.user-123',
+      );
+    });
+
+    it('storeOwnSession clears a stale sibling sign-out sentinel', () => {
+      const localStorage = { setItem: jest.fn(), removeItem: jest.fn() };
+      Object.defineProperty(global, 'window', {
+        value: { localStorage },
+        writable: true,
+      });
+
+      storeOwnSession('user-123', 'session-abc');
+
+      expect(localStorage.removeItem).toHaveBeenCalledWith(
+        'everest.signedOut.user-123',
       );
     });
 
