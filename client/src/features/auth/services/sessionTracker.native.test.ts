@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   clearOwnSession,
   getOwnSession,
+  hasInvalidationSignal,
   hasSignedOutSignal,
   POLL_INTERVAL_MS,
   storeOwnSession,
@@ -59,6 +60,10 @@ describe('sessionTracker (native)', () => {
 
   it('hasSignedOutSignal is false off web (no shared storage)', () => {
     expect(hasSignedOutSignal('user-123')).toBe(false);
+  });
+
+  it('hasInvalidationSignal is false off web (no shared storage)', () => {
+    expect(hasInvalidationSignal('user-123')).toBe(false);
   });
 
   it('polling signs out when the active session belongs to another login', async () => {
