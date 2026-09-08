@@ -28,6 +28,10 @@ export function AppButton({
   const busy = disabled || loading;
   const isSoftDestructive = variant === 'destructiveSoft';
   const isOutlineDestructive = variant === 'destructiveOutline';
+  const loadingColor =
+    isSoftDestructive || isOutlineDestructive
+      ? theme.colors.warning
+      : theme.colors.textOnAccent;
 
   const handlePress = () => {
     if (!busy) {
@@ -49,7 +53,7 @@ export function AppButton({
       accessibilityState={{ disabled: busy }}
       testID={testID}
     >
-      {loading ? <ActivityIndicator color={theme.colors.textOnAccent} /> : null}
+      {loading ? <ActivityIndicator color={loadingColor} /> : null}
       <Text
         style={[
           styles.label,

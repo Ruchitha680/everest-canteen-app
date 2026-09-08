@@ -253,7 +253,7 @@ function LegalSupportCard() {
  * states per FR-015/FR-011 and skips missing rows per FR-010.
  */
 export function ProfileScreen({ role }: ProfileScreenProps) {
-  const { signOut } = useSignOut();
+  const { signOut, isPending } = useSignOut();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(
@@ -371,6 +371,8 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           <View style={styles.actions}>
             <AppButton
               label={strings.profile.signOut}
+              loading={isPending}
+              loadingLabel={strings.profile.signingOut}
               onPress={() => {
                 void signOut();
               }}
