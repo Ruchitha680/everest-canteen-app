@@ -19,6 +19,9 @@ interface TooltipProps {
   testID?: string;
 }
 
+const HOVER_OPEN_DELAY_MS = 150;
+const HOVER_CLOSE_GRACE_MS = 120;
+
 /**
  * Tooltip shown on hover (web) or press (mobile) of the wrapped node. When
  * visible it registers with the root TooltipHost, which paints the bubble in a
@@ -36,7 +39,23 @@ export function Tooltip({
   const triggerRef = useRef<React.ElementRef<typeof Pressable>>(null);
   const [pressed, setPressed] = useState(false);
   const [hovered, setHovered] = useState(false);
-  const show = visible || pressed || hovered;
+  const [armed, setArmed] = useState(false);
+  const show = visible || pressed || armed;
+
+  useEffect(() => {
+    if (pressed || visible) {
+      return undefined;
+    }
+    if (hovered) {
+      const t = setTimeout(() => setArmed(true), HOVER_OPEN_DELAY_MS);
+      return () => clearTimeout(t);
+    }
+    if (armed) {
+      const t = setTimeout(() => setArmed(false), HOVER_CLOSE_GRACE_MS);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [hovered, armed, pressed, visible]);
 
   const hookId = useId();
   const hostId = `${testID}:${hookId}`;
