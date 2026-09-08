@@ -9,6 +9,7 @@ import { useCartWarning } from './CartWarningContext';
 const mockUseCart = jest.fn();
 const mockUseMenuData = jest.fn();
 const mockRemove = jest.fn();
+const mockSeedMinQuantities = jest.fn();
 
 jest.mock('../context/CartContext', () => ({
   useCart: () => mockUseCart(),
@@ -65,6 +66,7 @@ function setup(cartQuantities: Record<string, number>, menuItems: MenuItem[]) {
     reset: jest.fn(),
     errorKey: null,
     dismissError: jest.fn(),
+    seedMinQuantities: mockSeedMinQuantities,
   });
   mockUseMenuData.mockReturnValue({
     items: menuItems,
@@ -77,6 +79,7 @@ function setup(cartQuantities: Record<string, number>, menuItems: MenuItem[]) {
     deleteItem: jest.fn(),
   });
   mockRemove.mockReset();
+  mockSeedMinQuantities.mockReset();
   capturedEntries = [];
 }
 
@@ -224,5 +227,63 @@ describe('CartMenuSync', () => {
       { id: 'item-1', name: 'Vada Pav' },
       { id: 'item-2', name: 'Samosa' },
     ]);
+  });
+
+  it('seeds available items at their minimum quantity when not in cart', async () => {
+    const items = [
+      makeMenuItem({ id: 'item-1', minQuantity: 1 }),
+      makeMenuItem({ id: 'item-2', minQuantity: 3 }),
+      makeMenuItem({ id: 'item-3', minQuantity: 2 }),
+    ];
+    setup({ 'item-3': 2 }, items);
+
+    await act(async () => {
+      renderer.create(
+        <Wrapper>
+          <CartMenuSync />
+        </Wrapper>,
+      );
+    });
+
+    expect(mockSeedMinQuantities).toHaveBeenCalledWith({
+      'item-1': 1,
+      'item-2': 3,
+    });
+  });
+
+  it('does not seed items already in the cart or without a minimum', async () => {
+    const items = [
+      makeMenuItem({ id: 'item-1', minQuantity: 1 }),
+      makeMenuItem({ id: 'item-2', minQuantity: 3 }),
+    ];
+    setup({ 'item-1': 1, 'item-2': 4 }, items);
+
+    await act(async () => {
+      renderer.create(
+        <Wrapper>
+          <CartMenuSync />
+        </Wrapper>,
+      );
+    });
+
+    expect(mockSeedMinQuantities).not.toHaveBeenCalled();
+  });
+
+  it('does not seed unavailable items', async () => {
+    const items = [
+      makeMenuItem({ id: 'item-1', minQuantity: 1, isAvailable: false }),
+    ];
+
+    setup({}, items);
+
+    await act(async () => {
+      renderer.create(
+        <Wrapper>
+          <CartMenuSync />
+        </Wrapper>,
+      );
+    });
+
+    expect(mockSeedMinQuantities).not.toHaveBeenCalled();
   });
 });
