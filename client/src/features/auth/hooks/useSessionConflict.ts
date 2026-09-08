@@ -17,6 +17,33 @@ import type {
   SessionInvalidationResult,
 } from '../types';
 
+const FCM_TOKEN_TIMEOUT_MS = 5_000;
+const TAKEOVER_TIMEOUT_MS = 15_000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  fallback: T,
+): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
+}
+
+/**
+ * Best-effort FCM token read for conflict handling. On the web this performs a
+ * service-worker registration plus a push-service getToken() call that can
+ * stall for many seconds; the conflict/takeover flow must never wait on it.
+ */
+function getFcmTokenBounded(): Promise<string | null> {
+  return withTimeout(
+    getDeviceFCMToken().catch(() => null),
+    FCM_TOKEN_TIMEOUT_MS,
+    null,
+  );
+}
+
 interface UseSessionConflictReturn {
   isChecking: boolean;
   isInvalidating: boolean;
@@ -49,7 +76,7 @@ export function useSessionConflict(): UseSessionConflictReturn {
 
       try {
         // Best-effort: a token failure must never prevent conflict detection.
-        const fcmToken = await getDeviceFCMToken().catch(() => null);
+        const fcmToken = await getFcmTokenBounded();
         const result = await checkSession({
           sessionId,
           fcmToken: fcmToken ?? undefined,
@@ -96,13 +123,19 @@ export function useSessionConflict(): UseSessionConflictReturn {
         };
 
         // Best-effort: a token failure must never prevent a takeover attempt.
-        const fcmToken = await getDeviceFCMToken().catch(() => null);
-        let result = await checkSession({
-          sessionId,
-          takeover: true,
-          deviceInfo,
-          fcmToken: fcmToken ?? undefined,
-        });
+        const fcmToken = await getFcmTokenBounded();
+        const attempt = (): Promise<SessionCheckResult> =>
+          withTimeout(
+            checkSession({
+              sessionId,
+              takeover: true,
+              deviceInfo,
+              fcmToken: fcmToken ?? undefined,
+            }),
+            TAKEOVER_TIMEOUT_MS,
+            { ok: false, error: 'networkError' },
+          );
+        let result = await attempt();
 
         // A stale or expired Firebase ID token is the most common cause of a
         // failed takeover. Force-refresh the token once and retry before giving
@@ -118,12 +151,7 @@ export function useSessionConflict(): UseSessionConflictReturn {
               // server will reject it again but the error is now accurate.
             }
           }
-          result = await checkSession({
-            sessionId,
-            takeover: true,
-            deviceInfo,
-            fcmToken: fcmToken ?? undefined,
-          });
+          result = await attempt();
         }
 
         if (result.ok && result.status === 'registered') {
