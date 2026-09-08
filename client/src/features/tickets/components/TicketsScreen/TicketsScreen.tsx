@@ -135,6 +135,9 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     () =>
       navigation.addListener('focus', () => {
         scrollRef.current?.scrollTo({ y: 0, animated: false });
+        // Returning to the screen (tabs keep it mounted) should always surface
+        // the default Open tab rather than a previously-selected one.
+        setSelectedStatusId(OPEN_TAB_ID);
       }),
     [navigation],
   );

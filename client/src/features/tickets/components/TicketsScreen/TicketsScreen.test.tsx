@@ -36,7 +36,7 @@ jest.mock('expo-status-bar', () => ({
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
-  useNavigation: () => ({ addListener: jest.fn(() => jest.fn()) }),
+  useNavigation: jest.fn(),
   useLocalSearchParams: jest.fn(),
   router: {
     push: jest.fn(),
@@ -116,6 +116,8 @@ jest.mock('../../../toast/context/ToastContext', () => ({
 const mockPush = router.push as jest.Mock;
 const mockUseLocalSearchParams = jest.requireMock('expo-router')
   .useLocalSearchParams as jest.Mock;
+const mockUseNavigation = jest.requireMock('expo-router')
+  .useNavigation as jest.Mock;
 const mockRemoteSyncEnabled = jest.mocked(remoteSyncEnabled);
 const mockFetchTickets = jest.mocked(fetchTickets);
 const mockFetchTicketDetails = jest.mocked(fetchTicketDetails);
@@ -216,6 +218,9 @@ describe('TicketsScreen', () => {
     mockPush.mockClear();
     mockUseLocalSearchParams.mockReturnValue({});
     mockFetchTicketDetails.mockClear();
+    mockUseNavigation.mockReturnValue({
+      addListener: jest.fn(() => jest.fn()),
+    });
 
     mockRemoteSyncEnabled.mockReturnValue(true);
 
@@ -251,6 +256,35 @@ describe('TicketsScreen', () => {
     const open = findOne(tree, 'status-tab-open');
 
     expect(open.props.accessibilityState.selected).toBe(true);
+  });
+
+  it('resets to the Open tab when the screen regains focus after navigating away', async () => {
+    const listeners: Record<string, () => void> = {};
+    mockUseNavigation.mockReturnValue({
+      addListener: jest.fn((event: string, handler: () => void) => {
+        listeners[event] = handler;
+        return jest.fn();
+      }),
+    });
+
+    const tree = await renderScreen('user');
+
+    await act(async () => {
+      findOne(tree, 'status-tab-resolved').props.onPress();
+    });
+
+    const resolved = findOne(tree, 'status-tab-resolved');
+    expect(resolved.props.accessibilityState.selected).toBe(true);
+
+    await act(async () => {
+      listeners.focus?.();
+    });
+
+    const open = findOne(tree, 'status-tab-open');
+    expect(open.props.accessibilityState.selected).toBe(true);
+
+    const resolvedAfter = findOne(tree, 'status-tab-resolved');
+    expect(resolvedAfter.props.accessibilityState.selected).toBe(false);
   });
 
   it('lists only electrician open tickets on the Open tab (default), then filters per category', async () => {
