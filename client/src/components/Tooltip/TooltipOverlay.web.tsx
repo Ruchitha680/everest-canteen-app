@@ -67,6 +67,10 @@ function WebBubble({
         )
       : null;
 
+  // Keep the bubble invisible until positioned so it never flashes at the
+  // fallback coordinates before the trigger and size are measured.
+  const placed = Boolean(placement);
+
   return createPortal(
     <TooltipBubble
       styles={entry.styles}
@@ -74,7 +78,7 @@ function WebBubble({
       onLayout={onBubbleLayout}
       placement={placement ?? { left: -10000, top: -10000, arrowShift: 0 }}
       testID={`tooltip-${entry.id}-bubble`}
-      extraStyle={{ position: 'fixed' }}
+      extraStyle={{ position: 'fixed', opacity: placed ? 1 : 0 }}
       interactive
       onMouseEnter={() => onBubbleHover(entry.id, true)}
       onMouseLeave={() => onBubbleHover(entry.id, false)}
