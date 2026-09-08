@@ -573,6 +573,143 @@ describe('CartContext minQuantity', () => {
   });
 });
 
+describe('CartContext minimum seeding', () => {
+  it('seeds absent items up to their minimum quantity', async () => {
+    mockLoadCart.mockResolvedValue({});
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.seedMinQuantities({ 'item-1': 1, 'item-2': 3 });
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(1);
+    expect(latest.quantityOf('item-2')).toBe(3);
+    expect(latest.hasItems).toBe(true);
+  });
+
+  it('leaves items already at or above the minimum untouched', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 5, 'item-2': 2 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.seedMinQuantities({ 'item-1': 3, 'item-2': 3 });
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(5);
+    expect(latest.quantityOf('item-2')).toBe(2);
+  });
+
+  it('starts a normal +1 increment after seeding at min 1', async () => {
+    mockLoadCart.mockResolvedValue({});
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.seedMinQuantities({ 'item-1': 1 });
+    });
+
+    await act(async () => {
+      latest.increment('item-1', 1);
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(2);
+  });
+
+  it('does not re-seed items removed by the user', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 2, 'item-2': 3 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.remove('item-1');
+      latest.decrement('item-2', 3);
+    });
+
+    await act(async () => {
+      latest.seedMinQuantities({ 'item-1': 1, 'item-2': 3 });
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(0);
+    expect(latest.quantityOf('item-2')).toBe(0);
+    expect(latest.hasItems).toBe(false);
+  });
+
+  it('re-seeds minimum quantities after a reset', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 1 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.remove('item-1');
+    });
+    await act(async () => {
+      latest.reset();
+    });
+    await act(async () => {
+      latest.seedMinQuantities({ 'item-1': 1 });
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(1);
+  });
+});
+
 describe('CartContext hydration', () => {
   it('restores quantities from storage on mount', async () => {
     mockLoadCart.mockResolvedValue({ 'item-1': 3, 'item-2': 1 });
