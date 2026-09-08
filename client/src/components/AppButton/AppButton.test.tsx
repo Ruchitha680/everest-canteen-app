@@ -1,5 +1,6 @@
 import { act } from 'react';
 import type { ComponentProps } from 'react';
+import { ActivityIndicator, Text } from 'react-native';
 import { StyleSheet, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { ThemeProvider } from '../../theme/ThemeProvider';
@@ -92,6 +93,17 @@ describe('AppButton', () => {
     expect(text.props.style).toEqual(
       expect.arrayContaining([expect.objectContaining({ color: '#DE615D' })]),
     );
+  });
+
+  it('uses the orange warning loader color for destructive variants while loading', async () => {
+    const { root } = await renderButton({
+      variant: 'destructiveOutline',
+      loading: true,
+      loadingLabel: sendingLabel,
+    });
+
+    const indicator = root.findByType(ActivityIndicator);
+    expect(indicator.props.color).toBe('#E3A73B');
   });
 
   it('renders the destructive outline variant with a border and no fill', async () => {

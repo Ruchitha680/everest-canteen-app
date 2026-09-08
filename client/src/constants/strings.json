@@ -377,6 +377,7 @@
     "errorTitle": "We couldn't load your profile",
     "errorRetry": "Retry",
     "signOut": "Sign Out",
+    "signingOut": "Signing Out…",
     "deleteAccount": "Delete Account",
     "deleteConfirmTitle": "Delete Account?",
     "deleteConfirmBody": "This will permanently delete your account and all associated data. This action cannot be undone.",

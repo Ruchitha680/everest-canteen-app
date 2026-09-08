@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { TextInput } from 'react-native';
+import { ActivityIndicator, TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -461,6 +461,46 @@ describe('sign out wiring (spec 010)', () => {
     mockReplace.mockReset();
     mockClearSession.mockReset();
     mockAuthSignOut.mockReset().mockResolvedValue(undefined);
+    mockUnregisterPushTokens.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('shows a signing-out spinner and disables the button while pending', async () => {
+    let finishUnregister!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finishUnregister = resolve;
+    });
+    mockUnregisterPushTokens.mockReturnValueOnce(pending);
+    const tree = await renderScreen();
+
+    await act(async () => {
+      actionInstance(tree, strings.profile.signOut).props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(mockClearSession).not.toHaveBeenCalled();
+
+    const signOutButton = tree.root
+      .findAllByProps({ accessibilityRole: 'button' })
+      .find(
+        (node) =>
+          !node.props.testID &&
+          typeof node.props.onPress === 'function' &&
+          node.findAllByProps({ children: strings.profile.signingOut }).length >
+            0,
+      );
+    if (!signOutButton) {
+      throw new Error('Signing-out button not found');
+    }
+    expect(signOutButton.props.disabled).toBe(true);
+    expect(
+      signOutButton.findAllByType(ActivityIndicator).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    await act(async () => {
+      finishUnregister();
+      await Promise.resolve();
+    });
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
   });
 
   it('clears the session eagerly on Sign Out press; guard redirects to sign-in', async () => {
