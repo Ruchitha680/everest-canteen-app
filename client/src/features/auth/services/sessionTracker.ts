@@ -257,6 +257,29 @@ export function hasSignedOutSignal(uid: string): boolean {
   }
 }
 
+/**
+ * Whether a sibling tab of this browser has written the cross-tab invalidation
+ * sentinel (see `markSessionInvalidated`, which stores under
+ * `everest.sessionInvalidated.{uid}`). A takeover by another device ends the
+ * shared browser session in the SAME way a deliberate sign-out does: the
+ * takeover tab writes its sentinel and then signs out of Firebase, and the
+ * sibling's auth-null can land before its own `storage` event is processed.
+ * Reading this synchronously at the auth-null moment keeps takeovers mapped to
+ * the 'invalidated' device overlay instead of a bogus 'expired' notice. Cleared
+ * on the next successful login (see `storeOwnSession`).
+ */
+export function hasInvalidationSignal(uid: string): boolean {
+  const storage = safeGetLocalStorage();
+  if (!storage) {
+    return false;
+  }
+  try {
+    return storage.getItem(storageKey(uid)) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function subscribeToPageUnloadLogout(): () => void {
   if (Platform.OS !== 'web' || typeof window === 'undefined') {
     return () => {};
