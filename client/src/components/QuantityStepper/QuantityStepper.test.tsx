@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { Platform } from 'react-native';
 import renderer from 'react-test-renderer';
 import { TooltipHostProvider } from '../Tooltip/context/TooltipHost';
 import { ThemeProvider } from '../../theme/ThemeProvider';
@@ -381,5 +382,64 @@ describe('QuantityStepper', () => {
         testID: 'quantity-stepper-increment-tooltip-bubble',
       }),
     ).toThrow();
+  });
+
+  it('does not blink: hover opens after a settle delay and survives a brief leave gap', async () => {
+    jest.useFakeTimers();
+    const os = jest.replaceProperty(Platform, 'OS', 'web');
+    let tree!: renderer.ReactTestRenderer;
+    try {
+      await act(async () => {
+        tree = renderer.create(
+          <TooltipHostProvider>
+            <ThemeProvider>
+              <QuantityStepper
+                quantity={1}
+                min={1}
+                minTooltip="Minimum order is 1 units"
+                onIncrement={() => {}}
+                onDecrement={() => {}}
+              />
+            </ThemeProvider>
+          </TooltipHostProvider>,
+        );
+      });
+
+      const trigger = () =>
+        tree.root.findByProps({
+          testID: 'quantity-stepper-decrement-tooltip-trigger',
+        });
+      const bubbleVisible = () => {
+        try {
+          tree.root.findByProps({ children: 'Minimum order is 1 units' });
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      await act(async () => {
+        trigger().props.onMouseEnter();
+      });
+      expect(bubbleVisible()).toBe(false);
+
+      await act(async () => {
+        jest.advanceTimersByTime(150);
+      });
+      expect(bubbleVisible()).toBe(true);
+
+      await act(async () => {
+        trigger().props.onMouseLeave();
+      });
+      expect(bubbleVisible()).toBe(true);
+
+      await act(async () => {
+        jest.advanceTimersByTime(120);
+      });
+      expect(bubbleVisible()).toBe(false);
+    } finally {
+      os.restore();
+      jest.useRealTimers();
+    }
   });
 });
