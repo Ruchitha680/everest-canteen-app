@@ -55,9 +55,22 @@ interface LoginScreenProps {
   onSignIn?: (role: Role) => void;
   /** True right after an involuntary session revocation (spec 010, Q2). */
   sessionExpired?: boolean;
+  /**
+   * Signals the parent whenever sign-in.tsx must suppress its automatic
+   * redirect to /menu, which would otherwise unmount this component before
+   * the user can act on a session-conflict prompt (or before the conflict
+   * check has settled). Arm it while a sign-in attempt is in flight and leave
+   * it armed while the conflict popup is up; release it once the attempt
+   * resolves cleanly or the user resolves the conflict.
+   */
+  onConflictChange?: (blocked: boolean) => void;
 }
 
-export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
+export function LoginScreen({
+  onSignIn,
+  sessionExpired,
+  onConflictChange,
+}: LoginScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -184,6 +197,17 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
     }
     submittingRef.current = true;
     setIsSubmitting(true);
+
+    // Block sign-in.tsx from redirecting to /menu while this sign-in attempt
+    // is in flight. The moment Firebase authenticates, its auth-state listener
+    // drives SessionContext to resolve the role on its own (isAuthenticated
+    // flips true) — BEFORE the server-side conflict check below has returned.
+    // Without an early block, sign-in.tsx would redirect and unmount this
+    // component before the conflict popup (if any) could render. The block is
+    // released per-branch below: kept for a detected conflict, released for a
+    // clean sign-in (to allow navigation) or a failed attempt.
+    onConflictChange?.(true);
+
     signIn(email, password)
       .then((result) => {
         if (result.ok) {
@@ -191,26 +215,27 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
           roleRef.current = result.role;
 
           if ('sessionConflict' in result && result.sessionConflict) {
-            // The conflict prompt is an "already logged in elsewhere" overlay.
-            // The membership role is already known from this successful
-            // sign-in, so publish it into SessionContext straight away rather
-            // than waiting on the async role fetch. This keeps the session
-            // authenticated the moment "Continue here" is pressed — otherwise
-            // the menu guard would bounce back to sign-in until that fetch
-            // settles. Works for chef and user alike.
-            onSignIn?.(result.role);
+            // Do NOT publish the role into SessionContext yet. Doing so
+            // makes isAuthenticated true and sign-in.tsx would redirect to
+            // /menu, unmounting this component before the conflict popup can
+            // render. The role is stored in the ref and published later when
+            // the user resolves the conflict (see handleContinueHere). The
+            // redirect block stays armed so the popup shows.
             setConflictInfo(result.conflictInfo);
+            onConflictChange?.(true);
             return;
           }
 
-          // Publish the role into the session immediately on every successful
-          // sign-in. This was historically skipped for persisted sessions so
-          // the SessionContext reactor could resolve the role — but that
-          // reactor only re-fires when Firebase emits an auth-state change.
-          // Right after registering an account the user is already signed in,
-          // so no event arrives and isAuthenticated would stay false, leaving
-          // the first tap on "Sign In" unable to navigate. Publishing the known
-          // role here makes role resolution (and thus navigation) deterministic.
+          // No conflict: release the redirect block and publish the role into
+          // the session immediately on every successful sign-in. This was
+          // historically skipped for persisted sessions so the SessionContext
+          // reactor could resolve the role — but that reactor only re-fires
+          // when Firebase emits an auth-state change. Right after registering
+          // an account the user is already signed in, so no event arrives and
+          // isAuthenticated would stay false, leaving the first tap on "Sign
+          // In" unable to navigate. Publishing the known role here makes role
+          // resolution (and thus navigation) deterministic.
+          onConflictChange?.(false);
           onSignIn?.(result.role);
           // Navigate to the menu only once the session reports authenticated
           // (role resolved) so AuthGuard never bounces back to sign-in while
@@ -219,6 +244,7 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
           setPendingNavigate(true);
           return;
         }
+        onConflictChange?.(false);
         if (result.error === 'accountNotFound') {
           showToast(strings.auth.errors.accountNotFound);
           return;
@@ -231,6 +257,7 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
         // Unexpected local failure: surface a message so the member is never
         // silently left on an apparently-inert sign-in screen. Never expose
         // credentials — only the generic error string.
+        onConflictChange?.(false);
         setFieldErrors({
           [ERROR_FIELD.unexpectedError]: strings.auth.errors.unexpectedError,
         });
@@ -248,6 +275,14 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
       const result = await continueHere();
       if (result.ok) {
         resetConflict();
+        onConflictChange?.(false);
+        // Publish the role now that the takeover succeeded. This makes
+        // isAuthenticated true so the pendingNavigate effect can navigate
+        // to /menu once the session context settles.
+        const role = roleRef.current ?? session.role;
+        if (role) {
+          onSignIn?.(role);
+        }
         // The takeover atomically made this device the active session. Landing
         // on the menu is driven by the reactive session state (see the effect
         // above) so it never bounces back to sign-in while the role resolves.
@@ -273,8 +308,13 @@ export function LoginScreen({ onSignIn, sessionExpired }: LoginScreenProps) {
       // clean so the member can still go back to their other session.
       await goBack();
       resetConflict();
+      // Clear the session (and thus isAuthenticated) BEFORE releasing the
+      // redirect block so sign-in.tsx never transiently redirects to /menu;
+      // the auth-state reactor may already have resolved the role for this
+      // in-flight sign-in attempt.
       session.clearSession();
       await signOutLocally();
+      onConflictChange?.(false);
     } finally {
       setIsSubmitting(false);
     }

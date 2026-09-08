@@ -18,6 +18,11 @@ export default function SignInRoute() {
   } = useSession();
   const [showExpiredNotice, setShowExpiredNotice] = useState(false);
   const [showInvalidatedOverlay, setShowInvalidatedOverlay] = useState(false);
+  // While TRUE, suppress redirects to /menu (and keep LoginScreen mounted even
+  // if the session briefly reports loading). Armed by LoginScreen the moment a
+  // sign-in attempt starts and kept armed while a session-conflict popup is up,
+  // so the auto-redirect never unmounts the popup before the user can act.
+  const [conflictActive, setConflictActive] = useState(false);
 
   // A single session end fires several auth events (the emergency sign-out
   // plus follow-up nulls). Only the FIRST reason should surface — once the
@@ -41,16 +46,25 @@ export default function SignInRoute() {
     dismissSessionEndedNotice();
   }, [sessionEndedReason, dismissSessionEndedNotice]);
 
-  if (isLoading) {
+  // While a sign-in attempt is armed (conflictActive), keep LoginScreen mounted
+  // even if the session briefly reports isLoading — Firebase's auth-state
+  // reactor flips isLoading true while its role fetch settles, and switching to
+  // the SceneLoader here would unmount LoginScreen (and its conflict popup's
+  // state) mid-attempt. Only show the loader before the first determination.
+  if (isLoading && !conflictActive) {
     return <SceneLoader />;
   }
-  if (isAuthenticated && role) {
+  if (isAuthenticated && role && !conflictActive) {
     return <Redirect href={`/menu?role=${role}`} />;
   }
 
   return (
     <>
-      <LoginScreen onSignIn={setRole} sessionExpired={showExpiredNotice} />
+      <LoginScreen
+        onSignIn={setRole}
+        sessionExpired={showExpiredNotice}
+        onConflictChange={setConflictActive}
+      />
       {showInvalidatedOverlay ? (
         <SessionInvalidatedNotice
           onDismiss={() => setShowInvalidatedOverlay(false)}
