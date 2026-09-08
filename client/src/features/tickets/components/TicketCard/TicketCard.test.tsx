@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Text } from 'react-native';
+import { Text, useWindowDimensions } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import strings from '../../../../constants/strings.json';
@@ -11,6 +11,13 @@ import { TicketCard } from './TicketCard';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() },
 }));
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: jest.fn(() => ({ width: 1280, height: 800 })),
+}));
+
+const mockDimensions = useWindowDimensions as jest.Mock;
 
 function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
   return {
@@ -286,5 +293,21 @@ describe('TicketCard', () => {
   it('does not show "Raised by you" badge when sessionUid is not provided', async () => {
     const tree = await renderCard(makeTicket(), 'user');
     expect(exists(tree, 'raised-by-you-t-1')).toBe(false);
+  });
+
+  it('keeps the created time on the same line as the location on wide screens', async () => {
+    mockDimensions.mockReturnValue({ width: 1280, height: 800 });
+    const tree = await renderCard(makeTicket());
+    const timeRow = findOne(tree, 'ticket-meta-time-t-1');
+    expect(JSON.stringify(timeRow.props.style)).not.toContain(
+      'flexBasis":"100%',
+    );
+  });
+
+  it('moves the created time to its own line on phone widths', async () => {
+    mockDimensions.mockReturnValue({ width: 390, height: 844 });
+    const tree = await renderCard(makeTicket());
+    const timeRow = findOne(tree, 'ticket-meta-time-t-1');
+    expect(JSON.stringify(timeRow.props.style)).toContain('flexBasis":"100%');
   });
 });

@@ -436,7 +436,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
             accessibilityLabel={strings.cart.viewCart}
             style={styles.cartButton}
             onPress={() => {
-              router.navigate(`/orders?role=${role}`);
+              router.navigate(`/orders?role=${role}&tab=ongoing`);
             }}
           >
             <Feather

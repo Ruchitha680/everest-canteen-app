@@ -19,11 +19,8 @@ interface TooltipProps {
   testID?: string;
 }
 
-/**
- * Tooltip shown on hover (web) or press (mobile) of the wrapped node. When
- * visible it registers with the root TooltipHost, which paints the bubble in a
- * root-level overlay that escapes any ancestor's `overflow: hidden`.
- */
+const MIN_VISIBLE_MS = 1000;
+
 export function Tooltip({
   content,
   children,
@@ -36,10 +33,25 @@ export function Tooltip({
   const triggerRef = useRef<React.ElementRef<typeof Pressable>>(null);
   const [pressed, setPressed] = useState(false);
   const [hovered, setHovered] = useState(false);
-  const show = visible || pressed || hovered;
 
   const hookId = useId();
   const hostId = `${testID}:${hookId}`;
+
+  const engaged = visible || pressed || hovered || host.isBubbleHovered(hostId);
+  const [held, setHeld] = useState(false);
+  const show = engaged || held;
+
+  useEffect(() => {
+    if (engaged) {
+      setHeld(true);
+      return undefined;
+    }
+    if (held) {
+      const t = setTimeout(() => setHeld(false), MIN_VISIBLE_MS);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [engaged, held]);
 
   const webHoverProps =
     Platform.OS === 'web'
@@ -57,9 +69,6 @@ export function Tooltip({
     return () => host.unregister(hostId);
   }, [show, content, styles, host, hostId]);
 
-  // Attach the press/hover handlers to the wrapped node too: on native the
-  // responder goes to the innermost Pressable, so an inner stepper button
-  // would otherwise swallow the tooltip's own press detection.
   const childHandlers = {
     onPressIn: () => setPressed(true),
     onPressOut: () => setPressed(false),

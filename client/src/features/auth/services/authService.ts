@@ -110,6 +110,26 @@ async function checkSessionConflict(role: Role): Promise<SignInResult> {
   }
 
   if (result.status === 'conflict') {
+    const auth = getFirebaseAuth();
+    const uid = auth.currentUser?.uid;
+
+    // A second sign-in while another tab of THIS SAME browser holds the live
+    // session is not a takeover. The browser-wide localStorage record mirrors
+    // the shared Firebase login, so when the conflicted session matches it the
+    // member is just re-entering the session this browser already owns — enter
+    // silently instead of showing the "Continue here" prompt or replacing (and
+    // kicking) the sibling tab. Single-session semantics stay intact for
+    // genuinely different devices, whose own record can never match.
+    const ownSessionId = uid ? await getOwnSession(uid) : null;
+    if (ownSessionId && result.existingSession?.sessionId === ownSessionId) {
+      return {
+        ok: true,
+        role,
+        sessionPersisted: true,
+        sessionId: ownSessionId,
+      };
+    }
+
     return {
       ok: true,
       role,

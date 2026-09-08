@@ -43,6 +43,8 @@ function NativeBubble({ entry }: { entry: TooltipEntry }) {
         )
       : null;
 
+  const placed = Boolean(placement);
+
   return (
     <TooltipBubble
       styles={entry.styles}
@@ -55,6 +57,7 @@ function NativeBubble({ entry }: { entry: TooltipEntry }) {
       }
       placement={placement ?? { left: -10000, top: -10000, arrowShift: 0 }}
       testID={`tooltip-${entry.id}-bubble`}
+      extraStyle={{ opacity: placed ? 1 : 0 }}
     />
   );
 }

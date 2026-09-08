@@ -4,10 +4,9 @@ import type { MenuItem } from '../../menu/types';
 import { useMenuData } from '../../menu/context/MenuDataContext';
 import { useCart } from './CartContext';
 import { useCartWarning } from './CartWarningContext';
-import { clampQuantity } from '../../menu/services/menuService';
 
 export function CartMenuSync() {
-  const { quantities, remove } = useCart();
+  const { quantities, remove, seedMinQuantities } = useCart();
   const { items } = useMenuData();
   const { recordRemoval } = useCartWarning();
   const prevItemsRef = useRef<MenuItem[]>(items);
@@ -15,6 +14,24 @@ export function CartMenuSync() {
   useEffect(() => {
     const prevItems = prevItemsRef.current;
     prevItemsRef.current = items;
+
+    // An item with a chef-set minimum quantity starts in the cart at that
+    // minimum so the stepper never shows a starting count below the floor.
+    // Items the user has already removed are skipped by seedMinQuantities.
+    const seedMins: Record<string, number> = {};
+    for (const item of items) {
+      if (
+        item.isAvailable &&
+        item.minQuantity !== null &&
+        item.minQuantity > 0 &&
+        (quantities[item.id] ?? 0) === 0
+      ) {
+        seedMins[item.id] = item.minQuantity;
+      }
+    }
+    if (Object.keys(seedMins).length > 0) {
+      seedMinQuantities(seedMins);
+    }
 
     const prevMap = new Map(prevItems.map((m) => [m.id, m]));
 
@@ -35,19 +52,8 @@ export function CartMenuSync() {
         recordRemoval(itemId, current.name);
         continue;
       }
-
-      if (current.minQuantity !== null && qty < current.minQuantity) {
-        const clamped = clampQuantity(current.minQuantity);
-        if (clamped > qty) {
-          const diff = clamped - qty;
-          for (let i = 0; i < diff; i++) {
-            // increment is not available here, so we dispatch via the existing cart
-            // This edge case (increasing qty) is handled by useCartValidation on the OrdersScreen
-          }
-        }
-      }
     }
-  }, [items, quantities, remove, recordRemoval]);
+  }, [items, quantities, remove, recordRemoval, seedMinQuantities]);
 
   return null;
 }

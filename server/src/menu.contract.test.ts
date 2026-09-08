@@ -68,7 +68,18 @@ describe('/api/v1/menu contract', () => {
   describe('POST /api/v1/menu/items', () => {
     it.each([
       [{ ...VALID_ITEM, name: '   ' }, 'name is required'],
-      [{ ...VALID_ITEM, price: -5 }, 'price must be a non-negative number'],
+      [
+        { ...VALID_ITEM, price: -5 },
+        'price must be greater than 0 and at most 500',
+      ],
+      [
+        { ...VALID_ITEM, price: 0 },
+        'price must be greater than 0 and at most 500',
+      ],
+      [
+        { ...VALID_ITEM, price: 501 },
+        'price must be greater than 0 and at most 500',
+      ],
       [
         { ...VALID_ITEM, minQuantity: 0 },
         'minQuantity must be null or a positive integer',
@@ -192,6 +203,23 @@ describe('/api/v1/menu contract', () => {
 
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION');
+    });
+
+    it('rejects an out-of-range price patch with 400', async () => {
+      const createdItem = await request(app)
+        .post('/api/v1/menu/items')
+        .send(VALID_ITEM);
+      const id = createdItem.body.item.id as string;
+
+      const res = await request(app)
+        .patch(`/api/v1/menu/items/${id}`)
+        .send({ price: 501 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
+      expect(res.body.error.message).toContain(
+        'greater than 0 and at most 500',
+      );
     });
 
     it('returns 404 for an unknown id', async () => {

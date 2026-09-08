@@ -62,6 +62,14 @@ describe('PrimaryButton', () => {
     }
   });
 
+  it('applies an optional titleStyle override', async () => {
+    const root = await renderButton({ titleStyle: { fontSize: 18 } });
+
+    const title = root.findByType(Text);
+    const style = StyleSheet.flatten(title.props.style);
+    expect(style.fontSize).toBe(18);
+  });
+
   it('invokes onPress when tapped', async () => {
     const onPress = jest.fn();
     const root = await renderButton({ onPress });

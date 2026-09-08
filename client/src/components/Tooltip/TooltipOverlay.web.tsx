@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useTooltipHost } from './context/TooltipHost';
 import type { TooltipEntry } from './context/TooltipHost';
 import { computePlacement, type Placement, type Rect } from './positioning';
 import { TooltipBubble } from './TooltipBubble';
 
-/**
- * Positions one bubble on web via a portal into <body> with `position: fixed`,
- * so it escapes every ancestor's `overflow: hidden`.
- */
-function WebBubble({ entry }: { entry: TooltipEntry }) {
+function WebBubble({
+  entry,
+  onBubbleHover,
+}: {
+  entry: TooltipEntry;
+  onBubbleHover: (id: string, hovered: boolean) => void;
+}) {
   const [trigger, setTrigger] = useState<Rect | null>(null);
   const [bubbleSize, setBubbleSize] = useState<{
     width: number;
@@ -60,6 +63,8 @@ function WebBubble({ entry }: { entry: TooltipEntry }) {
         )
       : null;
 
+  const placed = Boolean(placement);
+
   return createPortal(
     <TooltipBubble
       styles={entry.styles}
@@ -67,20 +72,28 @@ function WebBubble({ entry }: { entry: TooltipEntry }) {
       onLayout={onBubbleLayout}
       placement={placement ?? { left: -10000, top: -10000, arrowShift: 0 }}
       testID={`tooltip-${entry.id}-bubble`}
-      extraStyle={{ position: 'fixed' }}
+      extraStyle={{ position: 'fixed', opacity: placed ? 1 : 0 }}
+      interactive
+      onMouseEnter={() => onBubbleHover(entry.id, true)}
+      onMouseLeave={() => onBubbleHover(entry.id, false)}
     />,
     document.body,
   );
 }
 
 export function TooltipOverlay({ entries }: { entries: TooltipEntry[] }) {
+  const { setBubbleHovered } = useTooltipHost();
   if (entries.length === 0) {
     return null;
   }
   return (
     <>
       {entries.map((entry) => (
-        <WebBubble key={entry.id} entry={entry} />
+        <WebBubble
+          key={entry.id}
+          entry={entry}
+          onBubbleHover={setBubbleHovered}
+        />
       ))}
     </>
   );

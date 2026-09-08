@@ -76,6 +76,7 @@ export function AuthField({
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
+          placeholderTextColor={theme.colors.placeholder}
           keyboardType={keyboardType}
           autoComplete={autoComplete}
           autoCapitalize="none"

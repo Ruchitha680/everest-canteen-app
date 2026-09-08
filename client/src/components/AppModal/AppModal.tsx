@@ -37,9 +37,9 @@ export function AppModal({
   closeOnOutsidePress = true,
 }: AppModalProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
-  const insets = useSafeAreaInsets();
   const { height: windowHeight, width } = useWindowDimensions();
+  const styles = createStyles(theme, width);
+  const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   useEffect(() => {
     if (Platform.OS === 'web') {
