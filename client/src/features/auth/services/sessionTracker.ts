@@ -56,6 +56,18 @@ function safeGetSessionStorage(): Storage | null {
   }
 }
 
+/**
+ * Records this browser's own active sessionId so its poll can detect being
+ * replaced by another login. The "own" sessionId is shared by every tab of the
+ * same browser through localStorage, mirroring the shared Firebase login: the
+ * browser is one device with one session. Per-tab sessionStorage would make a
+ * freshly opened tab see no session at all. Clears any stale cross-tab
+ * invalidation or deliberate-sign-out sentinel for a fresh, valid session.
+ *
+ * Native (Android) apps have no tabs, so their own sessionId is kept in
+ * AsyncStorage instead — without it, a replaced phone could never tell that the
+ * server now considers a different login active.
+ */
 export function storeOwnSession(uid: string, sessionId: string): void {
   const storage = safeGetLocalStorage();
   if (storage) {
@@ -68,6 +80,11 @@ export function storeOwnSession(uid: string, sessionId: string): void {
       storage.removeItem(storageKey(uid));
     } catch {
       // ignore
+    }
+    try {
+      storage.removeItem(sessionSignedOutKey(uid));
+    } catch {
+      // localStorage unavailable — ignore.
     }
     return;
   }
@@ -217,6 +234,27 @@ export function subscribeToSessionSignedOut(
 
   window.addEventListener('storage', listener);
   return () => window.removeEventListener('storage', listener);
+}
+
+/**
+ * Whether a sibling tab of the same browser has written the deliberate
+ * sign-out sentinel for `uid`. The shared session's `onAuthStateChanged(null)`
+ * can land in a sibling BEFORE its `storage` event is dispatched, which would
+ * otherwise look like an unexplained server-side expiry. Reading the sentinel
+ * synchronously at the auth-null moment maps such sign-outs to a silent
+ * 'signedOut' regardless of event ordering. The sentinel is cleared on the next
+ * successful login (see `storeOwnSession`).
+ */
+export function hasSignedOutSignal(uid: string): boolean {
+  const storage = safeGetLocalStorage();
+  if (!storage) {
+    return false;
+  }
+  try {
+    return storage.getItem(sessionSignedOutKey(uid)) !== null;
+  } catch {
+    return false;
+  }
 }
 
 export function subscribeToPageUnloadLogout(): () => void {
