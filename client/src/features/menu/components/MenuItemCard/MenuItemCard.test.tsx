@@ -118,21 +118,21 @@ describe('MenuItemCard', () => {
     ).toBe(true);
   });
 
-  it('keeps the decrement button usable at the minimum so users can deselect', async () => {
+  it('disables the decrement button at the item minimum', async () => {
     const minItem: MenuItem = { ...availableItem, minQuantity: 1 };
     const tree = await renderCard(
       <MenuItemCard item={minItem} role="user" quantity={1} />,
     );
 
+    const count = tree.root.findByProps({ testID: 'quantity-stepper-count' });
     const dec = tree.root.findByProps({
       testID: 'quantity-stepper-decrement',
     });
-    const count = tree.root.findByProps({ testID: 'quantity-stepper-count' });
 
     expect(count.props.children).toBe(1);
     expect(dec.props.disabled).toBe(false);
-    expect(dec.props.accessibilityState.disabled).toBe(false);
-    expect(dec.props.onPress).toBeDefined();
+    expect(dec.props.accessibilityState.disabled).toBe(true);
+    expect(dec.props.onPress).toBeUndefined();
   });
 
   it('disables the increment button at the item max without showing the max tooltip', async () => {
