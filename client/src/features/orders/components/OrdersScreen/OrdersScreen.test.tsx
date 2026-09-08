@@ -58,6 +58,7 @@ import {
 } from '../../../payments/services/paymentsApi';
 import { openCheckout } from '../../../payments/services/razorpayCheckout';
 import { listOrders } from '../../services/ordersApi';
+import { ApiError } from '../../../../services/api/apiClient';
 
 const mockSessionUserRef: {
   current: { uid: string; getIdToken: () => Promise<string> } | null;
@@ -897,6 +898,88 @@ describe('OrdersScreen', () => {
     // Cart was cleared: the empty state is shown and Aloo Paratha is gone.
     expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
     expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+  });
+
+  it('retries a transient confirm rejection after payment and still places the order', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'success',
+      confirmation: CONFIRMATION,
+    });
+    // A transient network rejection followed by a successful confirm must
+    // surface the real success popup instead of the "received / confirming"
+    // fallback or a false failure.
+    mockConfirmAndCreateOrder
+      .mockRejectedValueOnce(
+        new ApiError(0, 'NETWORK', 'Network request failed'),
+      )
+      .mockResolvedValueOnce({ order: { orderId: 'ORD-9999' } });
+    mockListOrders.mockResolvedValue({
+      orders: [
+        {
+          orderId: 'ORD-9999',
+          uid: 'user-1',
+          status: 'Confirmed',
+          createdAt: new Date().toISOString(),
+          items: [],
+          amountPaise: 4000,
+          currency: 'INR',
+        },
+      ],
+    });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockConfirmAndCreateOrder).toHaveBeenCalledTimes(2);
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccessTitle }),
+    ).toBeDefined();
+  });
+
+  it('stops retrying after reaching the transient-attempt cap', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'success',
+      confirmation: CONFIRMATION,
+    });
+    mockConfirmAndCreateOrder.mockRejectedValue(
+      new ApiError(0, 'NETWORK', 'Network request failed'),
+    );
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockConfirmAndCreateOrder).toHaveBeenCalledTimes(3);
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentReceivedWaitTitle,
+      }),
+    ).toBeDefined();
   });
 });
 
