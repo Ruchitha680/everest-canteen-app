@@ -64,10 +64,13 @@ jest.mock('../../../auth/services/authService', () => ({
 
 const mockClearOwnSession = jest.fn();
 const mockMarkSessionInvalidated = jest.fn();
+const mockMarkSessionSignedOut = jest.fn();
 jest.mock('../../../auth/services/sessionTracker', () => ({
   clearOwnSession: (...args: unknown[]) => mockClearOwnSession(...args),
   markSessionInvalidated: (...args: unknown[]) =>
     mockMarkSessionInvalidated(...args),
+  markSessionSignedOut: (...args: unknown[]) =>
+    mockMarkSessionSignedOut(...args),
 }));
 
 const mockUnregisterPushTokens = jest.fn(() => Promise.resolve());
