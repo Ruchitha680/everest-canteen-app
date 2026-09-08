@@ -17,6 +17,7 @@ import { fetchUserRole } from '../services/roleService';
 import { generateSessionId } from '../services/authService';
 import {
   subscribeToSessionInvalidation,
+  subscribeToSessionSignedOut,
   subscribeToPageUnloadLogout,
   startSessionStatusPolling,
   startHeartbeatPolling,
@@ -284,9 +285,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       })();
     };
 
+    // A sibling tab of this browser deliberately signed the shared session out.
+    // The eager reset mirrors clearSession() so the AuthGuard redirects this tab
+    // to /sign-in silently; the pending-end override keeps the shared
+    // onAuthStateChanged(null) (fired by the sibling's firebaseSignOut) mapped
+    // to 'signedOut' instead of a bogus 'expired' notice.
+    const handleSignedOutElsewhere = () => {
+      if (!mountedRef.current) {
+        return;
+      }
+      pendingEndReasonRef.current = 'signedOut';
+      signingOutRef.current = true;
+      wasAuthenticatedRef.current = false;
+      userRef.current = null;
+      clearOwnSession(user.uid);
+      setState({ ...IDLE_STATE, reason: 'signedOut' });
+    };
+
     const unsubInvalidation = subscribeToSessionInvalidation(
       user.uid,
       endSession,
+    );
+
+    const unsubSignedOut = subscribeToSessionSignedOut(
+      user.uid,
+      handleSignedOutElsewhere,
     );
 
     const unsubPolling = startSessionStatusPolling(user.uid, endSession);
@@ -299,6 +322,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     return () => {
       unsubInvalidation();
+      unsubSignedOut();
       unsubPolling();
       unsubHeartbeat();
       unsubPageUnload();
