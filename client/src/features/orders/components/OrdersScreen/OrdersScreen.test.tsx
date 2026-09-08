@@ -17,10 +17,16 @@ import { act } from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
+let mockViewCartTab: string | undefined;
+
 jest.mock('expo-router', () => ({
   Redirect: () => null,
   useRouter: () => ({ push: mockRouterPush }),
   useIsFocused: () => true,
+  useLocalSearchParams: () => ({ tab: mockViewCartTab }),
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    mockFocusCallback.current = effect as () => void;
+  },
 }));
 
 jest.mock('../../../cart/services/cartApi', () => ({
@@ -166,9 +172,17 @@ beforeEach(() => {
     uid: 'user-1',
     getIdToken: async () => 'tok-1',
   };
+  mockViewCartTab = undefined;
+  mockFocusCallback.current = null;
 });
 
 const mockRouterPush = jest.fn();
+
+// Simulates expo-router's useFocusEffect: it never runs the effect on its own
+// (the real one fires on focus), it just captures the latest callback so tests
+// can replay a "refocus" by invoking it. `mockViewCartTab` backs the `tab`
+// search param (set by the View Cart button).
+const mockFocusCallback: { current: (() => void) | null } = { current: null };
 
 function SessionRoleSetter() {
   const session = useSession();
@@ -416,6 +430,60 @@ describe('OrdersScreen', () => {
       tree.root.findByProps({ testID: 'status-tab-ongoing' }).props.onPress();
     });
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+  });
+
+  it('forces the Ongoing tab when the View Cart tab param is present on focus', async () => {
+    mockViewCartTab = 'ongoing';
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props
+        .accessibilityState.selected,
+    ).toBe(true);
+
+    // Navigation via View Cart refocuses the screen with the same `tab=ongoing`
+    // param; the retained Delivered selection must be discarded.
+    act(() => {
+      mockFocusCallback.current?.();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-ongoing' }).props
+        .accessibilityState.selected,
+    ).toBe(true);
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props
+        .accessibilityState.selected,
+    ).toBe(false);
+  });
+
+  it('retains the active tab on refocus without the View Cart tab param', async () => {
+    mockViewCartTab = undefined;
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    act(() => {
+      mockFocusCallback.current?.();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props
+        .accessibilityState.selected,
+    ).toBe(true);
   });
 
   it('sums quantities across products for the total item count', async () => {

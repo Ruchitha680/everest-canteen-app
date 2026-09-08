@@ -322,7 +322,7 @@ describe('MenuScreen', () => {
       findOne(tree, 'view-cart-button').props.onPress();
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith('/orders?role=user');
+    expect(mockNavigate).toHaveBeenCalledWith('/orders?role=user&tab=ongoing');
   });
 
   it('adds a new item through the form modal under the chosen category', async () => {

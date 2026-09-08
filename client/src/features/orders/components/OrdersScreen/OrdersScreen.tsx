@@ -7,7 +7,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Redirect, useIsFocused } from 'expo-router';
+import {
+  Redirect,
+  useFocusEffect,
+  useIsFocused,
+  useLocalSearchParams,
+} from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -84,6 +89,21 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [ordersLoaded, setOrdersLoaded] = useState(false);
   const [paymentPopup, setPaymentPopup] = useState<PaymentPopup | null>(null);
   const closePaymentPopup = useCallback(() => setPaymentPopup(null), []);
+
+  // Navigating via the View Cart button always lands on the Ongoing tab so the
+  // previously active status tab (e.g. Delivered) is not retained. useFocusEffect
+  // (not a plain tab-param effect) is required: the query string keeps the
+  // `tab=ongoing` param across repeat View Cart taps, so a param-only effect
+  // would not re-run when the same URL is navigated to again.
+  const { tab: viewCartTab } = useLocalSearchParams<{ tab?: string }>();
+
+  useFocusEffect(
+    useCallback(() => {
+      if (viewCartTab === 'ongoing') {
+        setStatusTab('ongoing');
+      }
+    }, [viewCartTab]),
+  );
 
   // Android Razorpay WebView checkout state.
   const [webviewCheckout, setWebviewCheckout] = useState<{
