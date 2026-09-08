@@ -14,8 +14,13 @@ export class WebhookSignatureError extends Error {
   }
 }
 
+const PAYMENT_AUTHORIZED_EVENT = 'payment.authorized';
 const PAYMENT_CAPTURED_EVENT = 'payment.captured';
 const PAYMENT_FAILED_EVENT = 'payment.failed';
+
+// UPI captures can differ from the intent amount by a few paise; tolerate a
+// small delta so a legitimate payment is never refused as tampered.
+const AMOUNT_DELTA_TOLERANCE_PAISE = 100;
 
 /** Razorpay sends a `sha256=<hex>` value (possibly several, comma-separated). */
 function signaturesMatch(expected: string, provided: string): boolean {
@@ -107,6 +112,16 @@ export async function handleRazorpayWebhook(
     return;
   }
 
+  // UPI authorizes first and captures later; the order is created on capture
+  // only, so log the pre-capture state instead of silently ignoring it.
+  if (event === PAYMENT_AUTHORIZED_EVENT) {
+    console.log(
+      `[Webhook] payment.authorized for order ${razorpayOrderId} ` +
+        `(payment ${razorpayPaymentId || 'unknown'}); awaiting capture`,
+    );
+    return;
+  }
+
   if (event === PAYMENT_FAILED_EVENT) {
     if (razorpayOrderId && razorpayPaymentId) {
       await handlePaymentFailed(razorpayOrderId, razorpayPaymentId);
@@ -137,7 +152,10 @@ async function handlePaymentCaptured(
   }
 
   const paidAmount = asAmount(entity.amount);
-  if (paidAmount !== undefined && paidAmount !== intent.amountPaise) {
+  if (
+    paidAmount !== undefined &&
+    Math.abs(paidAmount - intent.amountPaise) > AMOUNT_DELTA_TOLERANCE_PAISE
+  ) {
     console.error(
       `[Webhook] Amount mismatch for order ${razorpayOrderId}: ` +
         `paid ${paidAmount} paise vs intent ${intent.amountPaise} paise; ` +
