@@ -19,6 +19,12 @@ interface TooltipProps {
   testID?: string;
 }
 
+// How long the tooltip stays on screen after the trigger stops being engaged
+// (finger lifted / pointer leaves). This absorbs quick taps and mid-measure
+// re-renders so the bubble never blinks on/off — on mobile it mirrors the web
+// "open while engaged" feel by keeping the message readable for a moment.
+const MIN_VISIBLE_MS = 1000;
+
 /**
  * Tooltip shown on hover (web) or press (mobile) of the wrapped node. When
  * visible it registers with the root TooltipHost, which paints the bubble in a
@@ -40,9 +46,25 @@ export function Tooltip({
   const hookId = useId();
   const hostId = `${testID}:${hookId}`;
 
-  // Stay open while the pointer is over the bubble too (web), so moving from
-  // the trigger onto the bubble to read it never closes (and flickers) it.
-  const show = visible || pressed || hovered || host.isBubbleHovered(hostId);
+  // Stay open while the pointer is over the trigger or the bubble (web), and
+  // for a short grace after the finger/pointer lifts (mobile) so it never
+  // blinks on and off. `engaged` is the live trigger state; `held` latches it
+  // open for a minimum display time after the trigger disengages.
+  const engaged = visible || pressed || hovered || host.isBubbleHovered(hostId);
+  const [held, setHeld] = useState(false);
+  const show = engaged || held;
+
+  useEffect(() => {
+    if (engaged) {
+      setHeld(true);
+      return undefined;
+    }
+    if (held) {
+      const t = setTimeout(() => setHeld(false), MIN_VISIBLE_MS);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [engaged, held]);
 
   const webHoverProps =
     Platform.OS === 'web'
