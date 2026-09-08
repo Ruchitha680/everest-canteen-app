@@ -610,7 +610,7 @@ describe('sessionTracker', () => {
 
       // Once the grace elapses, a still-absent server session is a real
       // sign-out signal again.
-      await jest.advanceTimersByTimeAsync(30_000);
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       expect(handler).toHaveBeenCalledTimes(1);
       stop();
     });
