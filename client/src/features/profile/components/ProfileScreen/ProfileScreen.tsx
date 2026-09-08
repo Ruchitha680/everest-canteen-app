@@ -166,7 +166,7 @@ function NotificationsCard({
           style={styles.notificationIcon}
         />
         <View style={styles.notificationLabelGroup}>
-          <AppText variant="subtitle" style={styles.rowLabel}>
+          <AppText variant="subtitle" style={styles.notificationLabel}>
             {strings.profile.rows.notifications}
           </AppText>
         </View>
