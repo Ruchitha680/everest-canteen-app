@@ -23,7 +23,6 @@ export interface TooltipEntry {
 interface TooltipHostContextValue {
   register: (entry: TooltipEntry) => void;
   unregister: (id: string) => void;
-  /** Whether the pointer is currently over a tooltip's bubble (web only). */
   isBubbleHovered: (id: string) => boolean;
   setBubbleHovered: (id: string, hovered: boolean) => void;
 }

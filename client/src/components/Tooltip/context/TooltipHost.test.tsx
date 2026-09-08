@@ -28,7 +28,6 @@ describe('TooltipHost bubble hover', () => {
     act(() => getHost().setBubbleHovered('a', true));
     expect(getHost().isBubbleHovered('a')).toBe(true);
 
-    // Other ids stay unaffected.
     expect(getHost().isBubbleHovered('b')).toBe(false);
 
     act(() => getHost().setBubbleHovered('a', false));

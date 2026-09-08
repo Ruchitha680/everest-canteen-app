@@ -6,10 +6,6 @@ import type { TooltipEntry } from './context/TooltipHost';
 import { computePlacement, type Placement, type Rect } from './positioning';
 import { TooltipBubble } from './TooltipBubble';
 
-/**
- * Positions one bubble on web via a portal into <body> with `position: fixed`,
- * so it escapes every ancestor's `overflow: hidden`.
- */
 function WebBubble({
   entry,
   onBubbleHover,
@@ -67,8 +63,6 @@ function WebBubble({
         )
       : null;
 
-  // Keep the bubble invisible until positioned so it never flashes at the
-  // fallback coordinates before the trigger and size are measured.
   const placed = Boolean(placement);
 
   return createPortal(

@@ -26,8 +26,6 @@ export function TooltipBubble({
   testID?: string;
   onLayout?: (event: LayoutChangeEvent) => void;
   extraStyle?: Record<string, unknown>;
-  /** When true the bubble receives pointer events (web hover); on native it
-   *  must stay touch-transparent so a held press keeps working. */
   interactive?: boolean;
 } & WebBubbleHandlers) {
   return (

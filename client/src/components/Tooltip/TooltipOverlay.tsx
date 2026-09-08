@@ -43,8 +43,6 @@ function NativeBubble({ entry }: { entry: TooltipEntry }) {
         )
       : null;
 
-  // Keep the bubble invisible until both its own size and the trigger are
-  // measured, so it never flashes offscreen at the fallback position.
   const placed = Boolean(placement);
 
   return (

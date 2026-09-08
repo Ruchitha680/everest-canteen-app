@@ -418,20 +418,16 @@ describe('QuantityStepper', () => {
 
       expect(bubbleVisible()).toBe(false);
 
-      // Tap: press then release.
       await act(async () => {
         trigger().props.onPressIn();
       });
       expect(bubbleVisible()).toBe(true);
 
-      // Releasing the finger must NOT blink the tooltip away immediately; it
-      // stays readable for a short grace so it never flashes on/off.
       await act(async () => {
         trigger().props.onPressOut();
       });
       expect(bubbleVisible()).toBe(true);
 
-      // Once the grace window elapses without re-engagement it hides again.
       await act(async () => {
         jest.advanceTimersByTime(1000);
       });
