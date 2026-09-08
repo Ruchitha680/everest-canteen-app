@@ -30,3 +30,26 @@ input:focus-within {
   outline: none;
   box-shadow: none;
 }
+
+/* --- Mobile input-zoom prevention ----------------------------------------
+   iOS Safari and Android Chrome auto-zoom into any focused input/textarea
+   whose text is under 16px. Every native text control here renders at 16px
+   already; the !important floor guards all current and future inputs so no
+   field can ever slip below the readable threshold and trigger a zoom. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px !important;
+}
+
+/* No double-tap-to-zoom anywhere (pan and pinch zoom still work), so tapping
+   or focusing a field never scales the page. This is what actually stops the
+   unexpected zoom on iOS Safari, which ignores the viewport lockdown above. */
+* {
+  touch-action: manipulation;
+}
