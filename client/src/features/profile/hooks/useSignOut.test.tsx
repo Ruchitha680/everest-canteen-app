@@ -6,8 +6,14 @@ const mockClearSession = jest.fn();
 
 const mockServiceSignOut = jest.fn();
 
+const mockMarkSessionSignedOut = jest.fn();
+
 jest.mock('../../auth/services/authService', () => ({
   signOut: (...args: unknown[]) => mockServiceSignOut(...args),
+}));
+
+jest.mock('../../auth/services/sessionTracker', () => ({
+  markSessionSignedOut: () => mockMarkSessionSignedOut(),
 }));
 
 jest.mock('../../auth/context/SessionContext', () => ({
@@ -46,6 +52,7 @@ describe('useSignOut (spec 010)', () => {
   beforeEach(() => {
     mockClearSession.mockReset();
     mockServiceSignOut.mockReset();
+    mockMarkSessionSignedOut.mockReset();
   });
 
   it('clears session eagerly, then signs out; no direct navigation (guard redirects)', async () => {
@@ -66,6 +73,9 @@ describe('useSignOut (spec 010)', () => {
     // Eager local clear precedes the network revoke…
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockServiceSignOut).toHaveBeenCalledTimes(1);
+    // Sibling tabs are told about the deliberate sign-out before the shared
+    // Firebase session is revoked.
+    expect(mockMarkSessionSignedOut).toHaveBeenCalledTimes(1);
     // clearSession already flips isAuthenticated to false, which lets
     // AuthGuard redirect to /sign-in. The hook must not navigate itself,
     // otherwise the Sign-In page renders twice (the blink).
