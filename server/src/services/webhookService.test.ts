@@ -210,6 +210,40 @@ describe('webhookService.handleRazorpayWebhook', () => {
     expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
   });
 
+  it('logs payment.authorized without touching models or creating an order', async () => {
+    const body = JSON.stringify({
+      event: 'payment.authorized',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_29QQoUBi66xm2f',
+            order_id: 'order_RB58MiP5SPFYyM',
+          },
+        },
+      },
+    });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+    expect(mockMarkFailed).not.toHaveBeenCalled();
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+  });
+
+  it('tolerates a small captured-amount delta and still creates the order', async () => {
+    const body = capturedBody({ amount: 4099 });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockCreateOrderForPaidIntent.mockResolvedValue({
+      order: CREATED_ORDER,
+      created: true,
+    });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockCreateOrderForPaidIntent).toHaveBeenCalled();
+    expect(mockMarkFailed).not.toHaveBeenCalled();
+  });
+
   it('ignores unsupported events without touching models', async () => {
     const body = JSON.stringify({ event: 'subscription.activated' });
 
