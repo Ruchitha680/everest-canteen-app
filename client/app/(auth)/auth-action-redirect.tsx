@@ -1,3 +1,4 @@
+import { SignedInRedirect } from '../../src/features/auth/components/SignedInRedirect/SignedInRedirect';
 import { CompleteProfileScreen } from '../../src/features/auth/screens/CompleteProfileScreen/CompleteProfileScreen';
 
 // Routes the HTTPS App Links deep link (Firebase hosting auth-action-redirect)
@@ -7,5 +8,9 @@ import { CompleteProfileScreen } from '../../src/features/auth/screens/CompleteP
 // useLocalSearchParams. The everestcanteen:// custom-scheme variant continues
 // to land on /complete-profile.
 export default function AuthActionRedirect() {
-  return <CompleteProfileScreen />;
+  return (
+    <SignedInRedirect>
+      <CompleteProfileScreen />
+    </SignedInRedirect>
+  );
 }
