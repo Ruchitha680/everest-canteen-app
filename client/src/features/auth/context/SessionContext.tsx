@@ -23,6 +23,7 @@ import {
   startHeartbeatPolling,
   clearOwnSession,
   getOwnSession,
+  hasInvalidationSignal,
   hasSignedOutSignal,
   markSessionInvalidated,
   storeOwnSession,
@@ -150,17 +151,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // session before THIS tab's `storage` event is handled. The sentinel is
         // written by the sibling before it signs out, so reading it again at the
         // auth-null moment keeps the end reason 'signedOut' (silent) regardless
-        // of event ordering instead of mis-labelling it 'expired'.
+        // of event ordering instead of mis-labelling it 'expired'. A takeover is
+        // identical from the auth-null's point of view: the takeover tab writes
+        // the invalidation sentinel first, so that signal must map to the
+        // 'invalidated' device overlay the same way.
         const reason: SessionEndReason = !wasResolvedBefore
           ? null
           : (reasonOverride ??
             (lastUid !== null && hasSignedOutSignal(lastUid)
               ? 'signedOut'
-              : signingOutRef.current
-                ? 'signedOut'
-                : wasAuthenticatedRef.current
-                  ? 'expired'
-                  : null));
+              : lastUid !== null && hasInvalidationSignal(lastUid)
+                ? 'invalidated'
+                : signingOutRef.current
+                  ? 'signedOut'
+                  : wasAuthenticatedRef.current
+                    ? 'expired'
+                    : null));
         signingOutRef.current = false;
         wasAuthenticatedRef.current = false;
         userRef.current = null;
