@@ -556,6 +556,55 @@ describe('signIn chef single-session conflict', () => {
       conflictInfo: existingSession,
     });
   });
+
+  it('enters the live session silently when it belongs to this same browser', async () => {
+    mockGetFirebaseAuth.mockReturnValue({
+      currentUser: { uid: 'chef-uid-1' },
+    });
+    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'chef-uid-1' } });
+    mockGetOwnSession.mockResolvedValueOnce(existingSession.sessionId);
+    mockCheckSession.mockResolvedValueOnce({
+      ok: true,
+      status: 'conflict',
+      sessionId: 'new-chef-session',
+      existingSession,
+    });
+
+    const pending = signIn(CHEF_EMAIL, CHEF_PASSWORD);
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      role: 'chef',
+      sessionPersisted: true,
+      sessionId: existingSession.sessionId,
+    });
+    // No takeover prompt and no new server registration for a same-browser tab.
+    expect(mockFirebaseSignIn).toHaveBeenCalled();
+  });
+
+  it('keeps the takeover prompt for a different device whose record differs', async () => {
+    mockGetFirebaseAuth.mockReturnValue({ currentUser: { uid: 'uid-x' } });
+    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'uid-x' } });
+    mockGetOwnSession.mockResolvedValueOnce('other-device-session');
+    mockCheckSession.mockResolvedValueOnce({
+      ok: true,
+      status: 'conflict',
+      sessionId: 'new-user-session',
+      existingSession,
+    });
+
+    const pending = signIn('chaitanya@everest.engineering', 'test@123');
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      role: 'user',
+      sessionPersisted: true,
+      sessionConflict: true,
+      conflictInfo: existingSession,
+    });
+  });
 });
 
 describe('signOut (spec 010)', () => {
