@@ -79,6 +79,9 @@ export function validatePrice(raw: string): string | null {
   if (value <= 0) {
     return strings.menu.priceTooLow;
   }
+  if (value > 500) {
+    return strings.menu.priceTooHigh;
+  }
   // "1.234" style inputs sneak past the pattern's length cap when pasted.
   const decimals = trimmed.split('.')[1];
   if (decimals !== undefined && decimals.length > 2) {

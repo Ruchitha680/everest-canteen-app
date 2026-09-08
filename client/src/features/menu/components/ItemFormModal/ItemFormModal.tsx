@@ -130,6 +130,7 @@ export function ItemFormModal({
     name.trim().length > 0 &&
     Number.isFinite(numericPrice) &&
     numericPrice > 0 &&
+    numericPrice <= 500 &&
     categoryId.length > 0;
 
   function chooseCategory(id: string): void {

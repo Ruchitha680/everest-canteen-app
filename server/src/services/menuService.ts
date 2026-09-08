@@ -92,8 +92,9 @@ export function validateCreateRequest(
   assert(
     typeof request.price === 'number' &&
       Number.isFinite(request.price) &&
-      request.price >= 0,
-    'price must be a non-negative number',
+      request.price > 0 &&
+      request.price <= 500,
+    'price must be greater than 0 and at most 500',
   );
   assert(
     request.imageUrl === undefined ||
@@ -142,8 +143,9 @@ export function validateUpdateRequest(
     assert(
       typeof request.price === 'number' &&
         Number.isFinite(request.price) &&
-        request.price >= 0,
-      'price must be a non-negative number',
+        request.price > 0 &&
+        request.price <= 500,
+      'price must be greater than 0 and at most 500',
     );
     patch.price = request.price;
   }
