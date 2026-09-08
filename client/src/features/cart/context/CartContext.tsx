@@ -309,7 +309,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const currentQty = quantitiesRef.current[itemId] ?? 0;
         if (
           typeof minQuantity === 'number' &&
-          minQuantity > 0 &&
+          minQuantity > 1 &&
           currentQty === minQuantity
         ) {
           remove(itemId);

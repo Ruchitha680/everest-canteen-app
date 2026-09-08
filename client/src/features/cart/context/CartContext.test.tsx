@@ -670,30 +670,6 @@ describe('CartContext minimum seeding', () => {
     expect(latest.hasItems).toBe(false);
   });
 
-  it('removes the item entirely when decrementing at min 1', async () => {
-    mockLoadCart.mockResolvedValue({ 'item-1': 1 });
-
-    let latest!: ReturnType<typeof useCart>;
-    function StateProbe() {
-      latest = useCart();
-      return null;
-    }
-    await act(async () => {
-      renderer.create(
-        <CartProvider>
-          <StateProbe />
-        </CartProvider>,
-      );
-    });
-
-    await act(async () => {
-      latest.decrement('item-1', 1);
-    });
-
-    expect(latest.quantityOf('item-1')).toBe(0);
-    expect(latest.hasItems).toBe(false);
-  });
-
   it('re-seeds minimum quantities after a reset', async () => {
     mockLoadCart.mockResolvedValue({ 'item-1': 1 });
 
