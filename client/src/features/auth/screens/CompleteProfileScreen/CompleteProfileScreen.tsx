@@ -315,6 +315,7 @@ export function CompleteProfileScreen({
               onPress={handleSubmit}
               loading={form.isSubmitting}
               disabled={!canCreateAccount}
+              titleStyle={{ fontSize: 18 }}
             />
 
             {registrationSuccess ? (

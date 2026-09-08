@@ -555,6 +555,18 @@ describe('CompleteProfileScreen', () => {
         .mockReturnValue({ width, height: 800, fontScale: 1 });
     }
 
+    it('sizes the title and subtitle to match the sign-in page', async () => {
+      const compact = createStyles(getTheme('light'), 390);
+      const wide = createStyles(getTheme('light'), 1280);
+
+      expect(StyleSheet.flatten(compact.title).fontSize).toBe(26);
+      expect(StyleSheet.flatten(wide.title).fontSize).toBe(34);
+      expect(StyleSheet.flatten(compact.title).lineHeight).toBe(31);
+      expect(StyleSheet.flatten(wide.title).lineHeight).toBe(41);
+      expect(StyleSheet.flatten(compact.subtitle).fontSize).toBe(19);
+      expect(StyleSheet.flatten(compact.subtitle).lineHeight).toBe(24);
+    });
+
     function findCardPanels(
       root: renderer.ReactTestInstance,
       theme: ReturnType<typeof getTheme>,
@@ -612,22 +624,20 @@ describe('CompleteProfileScreen', () => {
         );
         expect(containerStyle.backgroundColor).toBe(theme.colors.surface);
 
-        const header = root.findAllByType(View).find((node) => {
-          const style = StyleSheet.flatten(node.props.style);
-          return (
-            style !== null &&
-            typeof style === 'object' &&
-            style.backgroundColor === theme.colors.background
-          );
-        });
-        expect(header).toBeTruthy();
-
         const titleNode = root.findByProps({
           children: registration.title,
         });
         const titleStyle = StyleSheet.flatten(titleNode.props.style);
-        expect(titleStyle.color).toBe(theme.colors.textPrimary);
+        expect(titleStyle.color).toBe(theme.colors.introTitle);
         expect(titleStyle.fontFamily).toBe(theme.typography.family.display);
+        expect(titleStyle.textAlign).toBe('left');
+
+        const subtitleNode = root.findByProps({
+          children: registration.subtitle,
+        });
+        const subtitleStyle = StyleSheet.flatten(subtitleNode.props.style);
+        expect(subtitleStyle.color).toBe(theme.colors.introMuted);
+        expect(subtitleStyle.textAlign).toBe('left');
 
         const submitTitle = root.findByProps({
           children: registration.createAccount,

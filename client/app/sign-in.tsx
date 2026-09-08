@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Redirect } from 'expo-router';
 
@@ -19,14 +19,26 @@ export default function SignInRoute() {
   const [showExpiredNotice, setShowExpiredNotice] = useState(false);
   const [showInvalidatedOverlay, setShowInvalidatedOverlay] = useState(false);
 
+  // A single session end fires several auth events (the emergency sign-out
+  // plus follow-up nulls). Only the FIRST reason should surface — once the
+  // member dismissed it, a later event mis-labelled 'expired' must not raise
+  // the yellow banner out of nowhere.
+  const surfacedRef = useRef(false);
+
+  // Spec 010 (clarification Q2): only involuntary revocations surface the
+  // notice; the context reason is consumed once so later sign-outs stay
+  // silent. A cross-device invalidation shows the dedicated overlay instead.
   useEffect(() => {
+    if (!sessionEndedReason || surfacedRef.current) {
+      return;
+    }
+    surfacedRef.current = true;
     if (sessionEndedReason === 'expired') {
       setShowExpiredNotice(true);
-      dismissSessionEndedNotice();
     } else if (sessionEndedReason === 'invalidated') {
       setShowInvalidatedOverlay(true);
-      dismissSessionEndedNotice();
     }
+    dismissSessionEndedNotice();
   }, [sessionEndedReason, dismissSessionEndedNotice]);
 
   if (isLoading) {

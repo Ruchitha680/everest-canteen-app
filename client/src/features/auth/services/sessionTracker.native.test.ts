@@ -3,6 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   clearOwnSession,
   getOwnSession,
+  hasInvalidationSignal,
+  hasSignedOutSignal,
+  POLL_INTERVAL_MS,
   storeOwnSession,
   startSessionStatusPolling,
 } from './sessionTracker';
@@ -55,6 +58,14 @@ describe('sessionTracker (native)', () => {
     await expect(getOwnSession('user-123')).resolves.toBeNull();
   });
 
+  it('hasSignedOutSignal is false off web (no shared storage)', () => {
+    expect(hasSignedOutSignal('user-123')).toBe(false);
+  });
+
+  it('hasInvalidationSignal is false off web (no shared storage)', () => {
+    expect(hasInvalidationSignal('user-123')).toBe(false);
+  });
+
   it('polling signs out when the active session belongs to another login', async () => {
     storeOwnSession('user-123', 'phone-session');
     mockGetSessionStatus.mockResolvedValue({
@@ -66,7 +77,7 @@ describe('sessionTracker (native)', () => {
     const handler = jest.fn();
     const stop = startSessionStatusPolling('user-123', handler);
 
-    await jest.advanceTimersByTimeAsync(30_000);
+    await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
 
     expect(handler).toHaveBeenCalledTimes(1);
     stop();
@@ -83,7 +94,7 @@ describe('sessionTracker (native)', () => {
     const handler = jest.fn();
     const stop = startSessionStatusPolling('user-123', handler);
 
-    await jest.advanceTimersByTimeAsync(30_000);
+    await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
 
     expect(handler).not.toHaveBeenCalled();
     stop();

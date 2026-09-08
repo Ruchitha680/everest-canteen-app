@@ -17,11 +17,14 @@ import { fetchUserRole } from '../services/roleService';
 import { generateSessionId } from '../services/authService';
 import {
   subscribeToSessionInvalidation,
+  subscribeToSessionSignedOut,
   subscribeToPageUnloadLogout,
   startSessionStatusPolling,
   startHeartbeatPolling,
   clearOwnSession,
   getOwnSession,
+  hasInvalidationSignal,
+  hasSignedOutSignal,
   markSessionInvalidated,
   storeOwnSession,
 } from '../services/sessionTracker';
@@ -141,16 +144,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const handleAuthEvent = useCallback(
     (user: SessionUser | null, wasResolvedBefore: boolean) => {
       if (!user) {
+        const lastUid = userRef.current?.uid ?? null;
         const reasonOverride = pendingEndReasonRef.current;
         pendingEndReasonRef.current = null;
+        // A sibling tab's deliberate sign-out can end the shared Firebase
+        // session before THIS tab's `storage` event is handled. The sentinel is
+        // written by the sibling before it signs out, so reading it again at the
+        // auth-null moment keeps the end reason 'signedOut' (silent) regardless
+        // of event ordering instead of mis-labelling it 'expired'. A takeover is
+        // identical from the auth-null's point of view: the takeover tab writes
+        // the invalidation sentinel first, so that signal must map to the
+        // 'invalidated' device overlay the same way.
         const reason: SessionEndReason = !wasResolvedBefore
           ? null
           : (reasonOverride ??
-            (signingOutRef.current
+            (lastUid !== null && hasSignedOutSignal(lastUid)
               ? 'signedOut'
-              : wasAuthenticatedRef.current
-                ? 'expired'
-                : null));
+              : lastUid !== null && hasInvalidationSignal(lastUid)
+                ? 'invalidated'
+                : signingOutRef.current
+                  ? 'signedOut'
+                  : wasAuthenticatedRef.current
+                    ? 'expired'
+                    : null));
         signingOutRef.current = false;
         wasAuthenticatedRef.current = false;
         userRef.current = null;
@@ -284,9 +300,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       })();
     };
 
+    // A sibling tab of this browser deliberately signed the shared session out.
+    // The eager reset mirrors clearSession() so the AuthGuard redirects this tab
+    // to /sign-in silently; the pending-end override keeps the shared
+    // onAuthStateChanged(null) (fired by the sibling's firebaseSignOut) mapped
+    // to 'signedOut' instead of a bogus 'expired' notice.
+    const handleSignedOutElsewhere = () => {
+      if (!mountedRef.current) {
+        return;
+      }
+      pendingEndReasonRef.current = 'signedOut';
+      signingOutRef.current = true;
+      wasAuthenticatedRef.current = false;
+      userRef.current = null;
+      clearOwnSession(user.uid);
+      setState({ ...IDLE_STATE, reason: 'signedOut' });
+    };
+
     const unsubInvalidation = subscribeToSessionInvalidation(
       user.uid,
       endSession,
+    );
+
+    const unsubSignedOut = subscribeToSessionSignedOut(
+      user.uid,
+      handleSignedOutElsewhere,
     );
 
     const unsubPolling = startSessionStatusPolling(user.uid, endSession);
@@ -299,6 +337,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     return () => {
       unsubInvalidation();
+      unsubSignedOut();
       unsubPolling();
       unsubHeartbeat();
       unsubPageUnload();

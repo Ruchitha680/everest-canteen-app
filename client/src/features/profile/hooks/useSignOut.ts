@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { useSession } from '../../auth/context/SessionContext';
 import { signOut as revokeSession } from '../../auth/services/authService';
+import { markSessionSignedOut } from '../../auth/services/sessionTracker';
 import { unregisterPushTokens } from '../../notifications/services/fcmTokenService';
 
 /**
@@ -32,6 +33,10 @@ export function useSignOut(): {
     setIsPending(true);
     await unregisterPushTokens(getIdToken).catch(() => undefined);
     clearSession();
+    // Tell any sibling tab of this same browser that the shared session ended
+    // deliberately, so it maps the shared Firebase sign-out to a silent
+    // 'signedOut' rather than the 'session expired' notice.
+    markSessionSignedOut();
     await revokeSession().catch(() => undefined);
     inFlightRef.current = false;
     setIsPending(false);
