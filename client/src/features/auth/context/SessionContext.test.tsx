@@ -39,6 +39,7 @@ jest.mock('../services/sessionTracker', () => ({
     mockStoreOwnSession(uid, sessionId),
   markSessionInvalidated: () => mockMarkSessionInvalidated(),
   hasSignedOutSignal: (uid: string) => mockHasSignedOutSignal(uid),
+  hasInvalidationSignal: (uid: string) => mockHasInvalidationSignal(uid),
 }));
 
 jest.mock('../services/sessionService', () => ({
@@ -65,6 +66,7 @@ const mockCheckSession = jest.fn();
 const mockMarkSessionInvalidated = jest.fn();
 const mockGetDeviceFCMToken = jest.fn();
 const mockHasSignedOutSignal = jest.fn();
+const mockHasInvalidationSignal = jest.fn();
 
 import { SessionProvider, useSession } from './SessionContext';
 
@@ -154,8 +156,10 @@ describe('SessionContext', () => {
     mockGetDeviceFCMToken.mockReset();
     mockMarkSessionInvalidated.mockReset();
     mockHasSignedOutSignal.mockReset();
-    // A genuine remote expiry (no sibling sign-out sentinel) stays 'expired'.
+    mockHasInvalidationSignal.mockReset();
+    // A genuine remote expiry (no sibling sentinel) stays 'expired'.
     mockHasSignedOutSignal.mockReturnValue(false);
+    mockHasInvalidationSignal.mockReturnValue(false);
     mockFirebaseSignOut.mockResolvedValue(undefined);
     mockGetDeviceFCMToken.mockResolvedValue(null);
     // Default re-verification state: the server's active session is NOT this
@@ -585,6 +589,29 @@ describe('SessionContext', () => {
 
     expect(await settle(tree)).toBe(
       'loading:false|auth:false|role:null|user:null|reason:signedOut',
+    );
+  });
+
+  it('an auth-null before a takeover storage event maps to the invalidated overlay', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: true, role: 'user' });
+    mockHasInvalidationSignal.mockReturnValue(true);
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+    await settle(tree);
+
+    // The sibling's takeover tab wrote its invalidation sentinel and then
+    // signed the shared Firebase session out; this tab's storage event is still
+    // queued when the auth-null lands.
+    await act(async () => {
+      listener.emit(null);
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:false|role:null|user:null|reason:invalidated',
     );
   });
 
