@@ -49,6 +49,11 @@ import {
   createCheckoutSession,
   resolvePaymentStatus,
 } from '../../../payments/services/paymentsApi';
+import {
+  clearPendingPayment,
+  readPendingPayment,
+  storePendingPayment,
+} from '../../../payments/services/pendingPaymentStorage';
 import { setCart } from '../../../cart/services/cartApi';
 import {
   openCheckout,
@@ -90,6 +95,16 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [ordersLoaded, setOrdersLoaded] = useState(false);
   const [paymentPopup, setPaymentPopup] = useState<PaymentPopup | null>(null);
   const closePaymentPopup = useCallback(() => setPaymentPopup(null), []);
+
+  /**
+   * A checkout that finished without a client-side success signal (the classic
+   * iOS Safari / mobile-web UPI redirect) whose payment reconciliation has not
+   * yet produced an order. While set, the poll effect below keeps asking the
+   * server to resolve it so the order is always created once money lands.
+   */
+  const [pendingConfirmOrderId, setPendingConfirmOrderId] = useState<
+    string | null
+  >(null);
 
   // Navigating via the View Cart button always lands on the Ongoing tab so the
   // previously active status tab (e.g. Delivered) is not retained. useFocusEffect
@@ -133,6 +148,149 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       }
     };
   }, []);
+
+  /**
+   * A checkout that ended without a client-side success signal may still have
+   * charged the customer even though the order was never created (the iOS
+   * Safari / mobile-web UPI redirect that drops Razorpay's in-page handler).
+   * The razorpayOrderId is remembered before checkout opens; on mount and every
+   * time the tab returns to the foreground this reconciles it with the server,
+   * which creates the order when Razorpay confirms the charge.
+   */
+  useEffect(() => {
+    let cancelled = false;
+
+    const reconcile = async () => {
+      const razorpayOrderId = await readPendingPayment();
+      if (!razorpayOrderId || cancelled) {
+        return;
+      }
+
+      let token: string | null = null;
+      try {
+        token = await session.getIdToken();
+      } catch {
+        token = null;
+      }
+      if (!token || cancelled) {
+        return;
+      }
+
+      try {
+        const response = await resolvePaymentStatus(razorpayOrderId, token);
+        if (!cancelled && response.paid) {
+          await clearPendingPayment();
+          setPendingConfirmOrderId(null);
+          cart.reset();
+          setOrdersRefresh((count) => count + 1);
+          setPaymentPopup({
+            variant: 'success',
+            title: strings.payments.paymentSuccessTitle,
+            message: strings.payments.paymentSuccess,
+          });
+        }
+      } catch {
+        // Transient failure — keep the marker; the poll loop below retries.
+      }
+    };
+
+    void reconcile();
+
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const onVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          void reconcile();
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      return () => {
+        cancelled = true;
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session, cart, readPendingPayment]);
+
+  /**
+   * While a checkout hangs in the unconfirmed/confirming state, keep asking the
+   * server to reconcile it with Razorpay. Each `paid` response is the server
+   * creating the order (idempotent), so the "confirming" pop-up flips to a true
+   * success the moment money is verified — without waiting on the webhook.
+   */
+  useEffect(() => {
+    if (!pendingConfirmOrderId) {
+      return;
+    }
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+    const MAX_ATTEMPTS = 36; // ~3 minutes at a 5s cadence
+    const INTERVAL_MS = 5000;
+
+    const poll = async () => {
+      if (cancelled) {
+        return;
+      }
+
+      let token: string | null = null;
+      try {
+        token = await session.getIdToken();
+      } catch {
+        token = null;
+      }
+      if (!token) {
+        if (attempts < MAX_ATTEMPTS) {
+          timer = setTimeout(poll, INTERVAL_MS);
+        }
+        return;
+      }
+
+      try {
+        const response = await resolvePaymentStatus(
+          pendingConfirmOrderId,
+          token,
+        );
+        if (!cancelled && response.paid) {
+          setPendingConfirmOrderId(null);
+          void clearPendingPayment();
+          cart.reset();
+          setOrdersRefresh((count) => count + 1);
+          setPaymentPopup({
+            variant: 'success',
+            title: strings.payments.paymentSuccessTitle,
+            message: strings.payments.paymentSuccess,
+          });
+          return;
+        }
+      } catch {
+        console.warn(
+          '[checkout] Pending payment reconciliation failed:',
+          pendingConfirmOrderId,
+        );
+      }
+
+      if (cancelled) {
+        return;
+      }
+      attempts += 1;
+      if (attempts < MAX_ATTEMPTS) {
+        timer = setTimeout(poll, INTERVAL_MS);
+      }
+    };
+
+    timer = setTimeout(poll, 2500);
+
+    return () => {
+      cancelled = true;
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
+    };
+  }, [pendingConfirmOrderId, session, cart]);
 
   /**
    * Detect items that became unavailable or were deleted while the user
@@ -451,6 +609,12 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         return;
       }
 
+      // Remember the in-flight payment so a dropped UPI redirect (iOS Safari /
+      // mobile-web) can be reconciled on reload / tab-visible instead of the
+      // order silently never being created. Cleared on every definitive outcome.
+      setPendingConfirmOrderId(null);
+      await storePendingPayment(checkoutSession.razorpayOrderId);
+
       let result: CheckoutResult;
 
       // Android native checkout first (dev build); fall back to the injected
@@ -478,6 +642,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         const resolved = await resolveCheckoutSession(checkoutSession, token);
 
         if (resolved === 'paid') {
+          await clearPendingPayment();
           cart.reset();
           setOrdersRefresh((count) => count + 1);
           setPaymentPopup({
@@ -488,18 +653,34 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           return;
         }
 
-        setPaymentPopup({
-          variant: 'error',
-          title: strings.payments.paymentCancelledTitle,
-          message: strings.payments.paymentCancelled,
-        });
-        // The UPI sheet can dismiss mid-redirect even when the payment later
-        // succeeds; the webhook places it then, so refresh to surface it.
+        if (resolved === 'not_paid') {
+          await clearPendingPayment();
+          setOrdersRefresh((count) => count + 1);
+          setPaymentPopup({
+            variant: 'error',
+            title: strings.payments.paymentCancelledTitle,
+            message: strings.payments.paymentCancelled,
+          });
+          return;
+        }
+
+        // The server is unreachable, so whether money moved is unknown. Never
+        // claim a cancel: keep the in-flight marker and surface the same
+        // optimistic "received / confirming" state used for a genuine UPI
+        // redirect — the poll loop below flips it to a firm success the moment
+        // Razorpay confirms the charge.
+        setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
         setOrdersRefresh((count) => count + 1);
+        setPaymentPopup({
+          variant: 'success',
+          title: strings.payments.paymentReceivedWaitTitle,
+          message: strings.payments.paymentReceivedWait,
+        });
         return;
       }
 
       if (result.kind === 'failed') {
+        await clearPendingPayment();
         setPaymentPopup({
           variant: 'error',
           title: strings.payments.paymentFailedTitle,
@@ -517,6 +698,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         const resolved = await resolveCheckoutSession(checkoutSession, token);
 
         if (resolved === 'paid') {
+          await clearPendingPayment();
           cart.reset();
           setOrdersRefresh((count) => count + 1);
           setPaymentPopup({
@@ -528,6 +710,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         }
 
         if (resolved === 'not_paid') {
+          await clearPendingPayment();
           setOrdersRefresh((count) => count + 1);
           setPaymentPopup({
             variant: 'error',
@@ -537,12 +720,16 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           return;
         }
 
+        // The server could not be reached to verify the payment. Keep the
+        // in-flight marker so the poll loop below (and the reload / tab-visible
+        // recovery) keeps reconciling until the order is created.
+        setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
+        setOrdersRefresh((count) => count + 1);
         setPaymentPopup({
           variant: 'success',
           title: strings.payments.paymentReceivedWaitTitle,
           message: result.message || strings.payments.paymentReceivedWait,
         });
-        setOrdersRefresh((count) => count + 1);
         return;
       }
 
@@ -580,8 +767,10 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         // The payment was already collected: treat this as "confirming…" rather
         // than a failure. The Razorpay webhook is the authority that will place
         // the order, so a temporary confirm hiccup must not scare the user into
-        // re-ordering (double charge). Trigger a refresh so the order surfaces.
+        // re-ordering (double charge). Keep the in-flight marker so the poll
+        // loop keeps reconciling until the order actually exists.
         setProcessingOrder(false);
+        setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
         setOrdersRefresh((count) => count + 1);
         setPaymentPopup({
           variant: 'success',
@@ -592,6 +781,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         return;
       }
 
+      await clearPendingPayment();
       cart.reset();
       setOrdersRefresh((count) => count + 1);
       setProcessingOrder(false);
