@@ -102,7 +102,10 @@ export function getNotificationsEnabledSync(): boolean {
   }
   // Before AsyncStorage hydrates, default to the browser permission state
   // so granted notifications are never silently dropped on startup.
-  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+  if (
+    typeof Notification !== 'undefined' &&
+    Notification.permission === 'granted'
+  ) {
     return true;
   }
   return false;
