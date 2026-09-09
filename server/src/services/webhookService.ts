@@ -22,13 +22,18 @@ const PAYMENT_FAILED_EVENT = 'payment.failed';
 // small delta so a legitimate payment is never refused as tampered.
 const AMOUNT_DELTA_TOLERANCE_PAISE = 100;
 
-/** Razorpay sends a `sha256=<hex>` value (possibly several, comma-separated). */
+/**
+ * Accepts a Razorpay signature payload (possibly several comma-separated) in
+ * either the documented `sha256=<hex>` form or bare `<hex>` (some server-side
+ * layers hand the value to the function without the algorithm prefix).
+ */
 function signaturesMatch(expected: string, provided: string): boolean {
   const candidates = provided
     .split(',')
     .map((part) => part.trim())
-    .filter((part) => part.startsWith('sha256='))
-    .map((part) => part.slice('sha256='.length));
+    .map((part) =>
+      part.startsWith('sha256=') ? part.slice('sha256='.length) : part,
+    );
   return candidates.some((candidate) => {
     const expectedBytes = Buffer.from(expected, 'utf8');
     const providedBytes = Buffer.from(candidate, 'utf8');
