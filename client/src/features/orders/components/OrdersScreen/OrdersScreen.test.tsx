@@ -789,7 +789,7 @@ describe('OrdersScreen', () => {
     expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it('keeps the cart intact without a notice when the sheet is dismissed', async () => {
+  it('keeps the cart intact and shows "confirming" when the sheet is dismissed without a result', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -799,7 +799,7 @@ describe('OrdersScreen', () => {
     });
 
     mockCreateCheckoutSession.mockResolvedValue(SESSION);
-    mockOpenCheckout.mockResolvedValue({ kind: 'cancelled' });
+    mockOpenCheckout.mockResolvedValue({ kind: 'unconfirmed' });
 
     await act(async () => {
       tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
@@ -808,10 +808,12 @@ describe('OrdersScreen', () => {
       await flushMicrotasks();
     });
 
-    expect(() =>
-      tree.root.findByProps({ testID: 'orders-payment-message' }),
-    ).toThrow();
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentReceivedWaitTitle,
+      }),
+    ).toBeDefined();
 
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
 
@@ -900,7 +902,7 @@ describe('OrdersScreen', () => {
     expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
   });
 
-  it('retries a transient confirm rejection after payment and still places the order', async () => {
+  it('makes a single best-effort confirm and treats a transient network failure as "received/confirming"', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -914,55 +916,9 @@ describe('OrdersScreen', () => {
       kind: 'success',
       confirmation: CONFIRMATION,
     });
-    // A transient network rejection followed by a successful confirm must
-    // surface the real success popup instead of the "received / confirming"
-    // fallback or a false failure.
-    mockConfirmAndCreateOrder
-      .mockRejectedValueOnce(
-        new ApiError(0, 'NETWORK', 'Network request failed'),
-      )
-      .mockResolvedValueOnce({ order: { orderId: 'ORD-9999' } });
-    mockListOrders.mockResolvedValue({
-      orders: [
-        {
-          orderId: 'ORD-9999',
-          uid: 'user-1',
-          status: 'Confirmed',
-          createdAt: new Date().toISOString(),
-          items: [],
-          amountPaise: 4000,
-          currency: 'INR',
-        },
-      ],
-    });
-
-    await act(async () => {
-      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
-    });
-    await act(async () => {
-      await flushMicrotasks();
-    });
-
-    expect(mockConfirmAndCreateOrder).toHaveBeenCalledTimes(2);
-    expect(
-      tree.root.findByProps({ children: strings.payments.paymentSuccessTitle }),
-    ).toBeDefined();
-  });
-
-  it('stops retrying after reaching the transient-attempt cap', async () => {
-    const tree = await renderOrders();
-    act(() => {
-      tree.root.findByProps({ children: 'role' }).props.onPress();
-    });
-    await act(async () => {
-      await tree.root.findByProps({ children: 'add' }).props.onPress();
-    });
-
-    mockCreateCheckoutSession.mockResolvedValue(SESSION);
-    mockOpenCheckout.mockResolvedValue({
-      kind: 'success',
-      confirmation: CONFIRMATION,
-    });
+    // A transient network rejection must NOT trigger a retry loop: the order
+    // is placed by the webhook authority, so the client fires a single
+    // best-effort confirm and falls back to the "received / confirming" state.
     mockConfirmAndCreateOrder.mockRejectedValue(
       new ApiError(0, 'NETWORK', 'Network request failed'),
     );
@@ -974,12 +930,42 @@ describe('OrdersScreen', () => {
       await flushMicrotasks();
     });
 
-    expect(mockConfirmAndCreateOrder).toHaveBeenCalledTimes(3);
+    expect(mockConfirmAndCreateOrder).toHaveBeenCalledTimes(1);
     expect(
       tree.root.findByProps({
         children: strings.payments.paymentReceivedWaitTitle,
       }),
     ).toBeDefined();
+  });
+
+  it('treats an unconfirmed (dismissed) checkout as "received/confirming" and keeps the cart', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({ kind: 'unconfirmed' });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    // The UPI sheet dismissed without a success or failure; no false cancel is
+    // shown and no confirm is attempted — the webhook + live list resolve it.
+    expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentReceivedWaitTitle,
+      }),
+    ).toBeDefined();
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
   });
 });
 
