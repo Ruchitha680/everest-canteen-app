@@ -20,9 +20,11 @@ import { paymentsController } from '../controllers/paymentsController';
 import { razorpayWebhookController } from '../controllers/webhookController';
 import {
   kitchenListController,
+  kitchenStreamHandler,
   orderStatusUpdateController,
   ordersCreateController,
   ordersListController,
+  ordersStreamHandler,
 } from '../controllers/ordersController';
 import { requireAuth } from '../middleware/requireAuth';
 import { requireChef } from '../middleware/requireChef';
@@ -30,6 +32,7 @@ import {
   createMenuItemHandler,
   deleteMenuItemHandler,
   listMenuHandler,
+  menuItemsStreamHandler,
   seedMenuHandler,
   updateMenuItemHandler,
 } from '../controllers/menuController';
@@ -37,6 +40,7 @@ import {
   createCategoryHandler,
   deleteCategoryHandler,
   listCategoriesHandler,
+  menuCategoriesStreamHandler,
 } from '../controllers/menuCategoryController';
 import {
   getCanteenStatusHandler,
@@ -51,6 +55,7 @@ import {
   ticketsGetController,
   ticketsListController,
   ticketsResolveController,
+  ticketsStreamHandler,
   ticketsUpdateController,
 } from '../controllers/ticketsController';
 import {
@@ -109,12 +114,14 @@ export function createRouter(): Router {
   );
 
   router.get('/api/v1/menu/items', listMenuHandler);
+  router.get('/api/v1/menu/items/stream', menuItemsStreamHandler);
   router.post('/api/v1/menu/items', createMenuItemHandler);
   router.patch('/api/v1/menu/items/:id', updateMenuItemHandler);
   router.delete('/api/v1/menu/items/:id', deleteMenuItemHandler);
   router.post('/api/v1/menu/seed', seedMenuHandler);
 
   router.get('/api/v1/menu/categories', listCategoriesHandler);
+  router.get('/api/v1/menu/categories/stream', menuCategoriesStreamHandler);
   router.post('/api/v1/menu/categories', createCategoryHandler);
   router.delete('/api/v1/menu/categories/:id', deleteCategoryHandler);
 
@@ -122,8 +129,17 @@ export function createRouter(): Router {
   router.put('/api/v1/canteen/status', putCanteenStatusHandler);
   router.get('/api/v1/canteen/status/stream', canteenStatusStreamHandler);
 
+  router.get('/api/v1/orders/stream', requireAuth, ordersStreamHandler);
+  router.get(
+    '/api/v1/kitchen/orders/stream',
+    requireAuth,
+    requireChef,
+    kitchenStreamHandler,
+  );
+
   // Ticket routes
   router.get('/api/v1/tickets', requireAuth, ticketsListController);
+  router.get('/api/v1/tickets/stream', requireAuth, ticketsStreamHandler);
   router.post('/api/v1/tickets', requireAuth, ticketsCreateController);
   router.get('/api/v1/tickets/:ticketId', requireAuth, ticketsGetController);
   router.patch(

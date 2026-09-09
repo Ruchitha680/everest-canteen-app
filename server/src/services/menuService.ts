@@ -17,6 +17,7 @@ import type {
   SeedMenuResponse,
   UpdateMenuItemRequest,
 } from '../types/menu';
+import { emitMenuItemsChange } from './menuItemsEvents';
 
 export class MenuItemNotFoundError extends Error {
   constructor(id: string) {
@@ -295,6 +296,7 @@ export async function createMenuItem(
     warnInMemory('menuService');
     memoryItems.set(record.id, record);
   }
+  emitMenuItemsChange();
   return stripInternalFields(record);
 }
 
@@ -336,6 +338,7 @@ export async function updateMenuItem(
   if (!updated) {
     throw new MenuItemNotFoundError(id);
   }
+  emitMenuItemsChange();
   return stripInternalFields(updated);
 }
 
@@ -349,6 +352,7 @@ export async function deleteMenuItem(id: string): Promise<void> {
       }
       await docRef.delete();
     });
+    emitMenuItemsChange();
     return;
   }
   ensureDurableMutations();
@@ -356,6 +360,7 @@ export async function deleteMenuItem(id: string): Promise<void> {
   if (!memoryItems.delete(id)) {
     throw new MenuItemNotFoundError(id);
   }
+  emitMenuItemsChange();
 }
 
 /**
@@ -406,6 +411,9 @@ export async function seedMenuItems(
         added += 1;
       }
     });
+    if (added > 0) {
+      emitMenuItemsChange();
+    }
     return { added, skipped };
   }
 
@@ -440,5 +448,8 @@ export async function seedMenuItems(
     });
     added += 1;
   });
+  if (added > 0) {
+    emitMenuItemsChange();
+  }
   return { added, skipped };
 }

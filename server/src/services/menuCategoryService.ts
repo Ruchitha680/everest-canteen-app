@@ -18,6 +18,7 @@ import {
   resetInMemoryWarningsForTests,
   warnInMemoryOnce,
 } from './storeMode';
+import { emitMenuCategoriesChange } from './menuCategoriesEvents';
 
 /**
  * Thrown when a delete is rejected because the category still contains menu
@@ -149,6 +150,7 @@ export async function createCategory(
     warnInMemoryOnce('menuCategoryService');
     memoryCategories.set(record.id, record);
   }
+  emitMenuCategoriesChange();
   return stripInternalFields(record);
 }
 
@@ -171,6 +173,7 @@ export async function deleteCategory(id: string): Promise<void> {
       }
       await docRef.delete();
     });
+    emitMenuCategoriesChange();
     return;
   }
 
@@ -183,4 +186,5 @@ export async function deleteCategory(id: string): Promise<void> {
     throw new CategoryNotEmptyError(id);
   }
   memoryCategories.delete(id);
+  emitMenuCategoriesChange();
 }

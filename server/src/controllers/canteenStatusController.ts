@@ -12,6 +12,7 @@ import {
   hasChefAuthority,
 } from '../utils/httpGuards';
 import { ok } from '../utils/responses';
+import { writeSseStream } from '../utils/sse';
 
 export async function getCanteenStatusHandler(
   _req: Request,
@@ -43,33 +44,16 @@ export async function putCanteenStatusHandler(
   }
 }
 
-const SSE_KEEPALIVE_MS = 15_000;
-
 /**
  * Streams canteen status changes as Server-Sent Events. Clients hold an
  * open connection; the server pushes `status: open` or `status: paused`
  * whenever the chef toggles, and sends a `:keepalive` comment every 15 s
  * so proxies and firewalls never close the idle connection.
  */
-export function canteenStatusStreamHandler(_req: Request, res: Response): void {
-  res.writeHead(200, {
-    'Content-Type': 'text/event-stream',
-    'Cache-Control': 'no-cache',
-    Connection: 'keep-alive',
-  });
-  res.flushHeaders();
-
-  const write = (status: unknown): boolean =>
-    res.write(`data: ${JSON.stringify({ status })}\n\n`);
-
-  const unsubscribe = onCanteenStatusChange(write);
-
-  const keepalive = setInterval(() => {
-    res.write(':keepalive\n\n');
-  }, SSE_KEEPALIVE_MS);
-
-  _req.on('close', () => {
-    clearInterval(keepalive);
-    unsubscribe();
-  });
+export function canteenStatusStreamHandler(req: Request, res: Response): void {
+  writeSseStream(req, res, (send) =>
+    onCanteenStatusChange((status) => {
+      send({ status });
+    }),
+  );
 }
