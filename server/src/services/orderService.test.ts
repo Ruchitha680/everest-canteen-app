@@ -62,6 +62,7 @@ import {
   listOrders,
   listPendingOrders,
   markOrderDone,
+  resolvePaymentStatus,
 } from './orderService';
 
 import type { OrderDocument } from '../types/order';
@@ -358,6 +359,185 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
 
     expect(result.order.orderId).toBe('ORD-1234');
     expect(mockSendOrderPlacedNotification).not.toHaveBeenCalled();
+  });
+});
+
+describe('orderService.resolvePaymentStatus', () => {
+  beforeEach(() => {
+    mockGetPaymentIntent.mockReset();
+    mockClaimIntent.mockReset();
+    mockGetKeyId.mockReset();
+    mockGetKeySecret.mockReset();
+    mockGetCanteenFirestore.mockReset();
+    mockSendOrderPlacedNotification.mockReset();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: [] }),
+    }) as unknown as typeof fetch;
+  });
+
+  function setupResolve(intentStatus: 'pending' | 'fulfilled' | 'failed') {
+    mockGetKeySecret.mockReturnValue(SECRET);
+    mockGetKeyId.mockReturnValue('rzp_test_key1234');
+    mockGetPaymentIntent.mockResolvedValue({
+      ...INTENT,
+      status: intentStatus,
+    });
+    mockClaimIntent.mockImplementation(
+      async (_razorpayOrderId, _paymentId, buildOrder) => {
+        const order = buildOrder('ORD-1234');
+        return { kind: 'created', order, orderDocId: 'doc-1' };
+      },
+    );
+    mockSendOrderPlacedNotification.mockResolvedValue(undefined);
+    mockGetCanteenFirestore.mockReturnValue({
+      collection: () => ({
+        doc: () => ({
+          get: async () => ({
+            exists: true,
+            data: () => ({
+              uid: 'user-1',
+              username: 'Chef',
+            }),
+          }),
+        }),
+      }),
+    } as unknown as ReturnType<typeof getCanteenFirestore>);
+  }
+
+  function razorpayPaymentsFetch(payments: unknown[]): void {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: payments }),
+    }) as unknown as typeof fetch;
+  }
+
+  it('creates the order and resolves as paid when Razorpay reports a captured payment', async () => {
+    setupResolve('pending');
+    razorpayPaymentsFetch([{ id: 'pay_29QQoUBi66xm2f', status: 'captured' }]);
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({
+      paid: true,
+      orderId: 'order_RB58MiP5SPFYyM',
+    });
+
+    expect(mockClaimIntent).toHaveBeenCalledWith(
+      'order_RB58MiP5SPFYyM',
+      'pay_29QQoUBi66xm2f',
+      expect.any(Function),
+    );
+  });
+
+  it('captures an authorized payment first, then creates the order', async () => {
+    setupResolve('pending');
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          items: [{ id: 'pay_29QQoUBi66xm2f', status: 'authorized' }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ status: 'captured' }),
+      }) as unknown as typeof fetch;
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({
+      paid: true,
+      orderId: 'order_RB58MiP5SPFYyM',
+    });
+
+    expect(mockClaimIntent).toHaveBeenCalledWith(
+      'order_RB58MiP5SPFYyM',
+      'pay_29QQoUBi66xm2f',
+      expect.any(Function),
+    );
+  });
+
+  it('resolves as not paid when the capture of an authorized payment fails', async () => {
+    setupResolve('pending');
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          items: [{ id: 'pay_29QQoUBi66xm2f', status: 'authorized' }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        json: async () => ({}),
+      }) as unknown as typeof fetch;
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({ paid: false });
+
+    expect(mockClaimIntent).not.toHaveBeenCalled();
+  });
+
+  it('resolves as not paid when no captured or authorized payment exists', async () => {
+    setupResolve('pending');
+    razorpayPaymentsFetch([{ id: 'pay_79QOUBi66xm2f', status: 'failed' }]);
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({ paid: false });
+
+    expect(mockClaimIntent).not.toHaveBeenCalled();
+  });
+
+  it('resolves as paid without a Razorpay call when the intent is already fulfilled', async () => {
+    setupResolve('fulfilled');
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({
+      paid: true,
+      orderId: 'order_RB58MiP5SPFYyM',
+    });
+
+    expect(mockClaimIntent).not.toHaveBeenCalled();
+  });
+
+  it('resolves as not paid when the intent was marked failed', async () => {
+    setupResolve('failed');
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({ paid: false });
+
+    expect(mockClaimIntent).not.toHaveBeenCalled();
+  });
+
+  it('rejects resolution for an unknown intent or another user', async () => {
+    mockGetPaymentIntent.mockResolvedValue(null);
+
+    await expect(
+      resolvePaymentStatus('order_MISSING', 'user-1'),
+    ).rejects.toBeInstanceOf(OrderValidationError);
+
+    mockGetPaymentIntent.mockResolvedValue({ ...INTENT, uid: 'other-user' });
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).rejects.toBeInstanceOf(OrderValidationError);
+
+    expect(mockClaimIntent).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing razorpayOrderId', async () => {
+    await expect(resolvePaymentStatus('', 'user-1')).rejects.toBeInstanceOf(
+      OrderValidationError,
+    );
+
+    expect(mockGetPaymentIntent).not.toHaveBeenCalled();
   });
 });
 

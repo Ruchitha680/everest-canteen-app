@@ -57,6 +57,23 @@ function capturedBody(overrides: Record<string, unknown> = {}): string {
   });
 }
 
+function authorizedBody(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    event: 'payment.authorized',
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_29QQoUBi66xm2f',
+          order_id: 'order_RB58MiP5SPFYyM',
+          amount: 4000,
+          status: 'authorized',
+          ...overrides,
+        },
+      },
+    },
+  });
+}
+
 const INTENT = {
   uid: 'user-1',
   razorpayOrderId: 'order_RB58MiP5SPFYyM',
@@ -210,24 +227,69 @@ describe('webhookService.handleRazorpayWebhook', () => {
     expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
   });
 
-  it('logs payment.authorized without touching models or creating an order', async () => {
-    const body = JSON.stringify({
-      event: 'payment.authorized',
-      payload: {
-        payment: {
-          entity: {
-            id: 'pay_29QQoUBi66xm2f',
-            order_id: 'order_RB58MiP5SPFYyM',
-          },
-        },
-      },
+  it('creates the order immediately for an authorized UPI payment (funds debited at authorize)', async () => {
+    const body = authorizedBody({ method: 'upi' });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockCreateOrderForPaidIntent.mockResolvedValue({
+      order: CREATED_ORDER,
+      created: true,
     });
 
     await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
 
+    expect(mockGetPaymentIntent).toHaveBeenCalledWith('order_RB58MiP5SPFYyM');
+    expect(mockCreateOrderForPaidIntent).toHaveBeenCalledWith({
+      intent: INTENT,
+      razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+    });
+  });
+
+  it('does not create an order for a non-UPI payment.authorized (still awaiting capture)', async () => {
+    const body = authorizedBody({ method: 'card' });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
     expect(mockGetPaymentIntent).not.toHaveBeenCalled();
-    expect(mockMarkFailed).not.toHaveBeenCalled();
     expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+    expect(mockMarkFailed).not.toHaveBeenCalled();
+  });
+
+  it('refuses an authorized UPI payment whose amount mismatches the intent', async () => {
+    const body = authorizedBody({ method: 'upi', amount: 9999 });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+    expect(mockMarkFailed).toHaveBeenCalledWith(
+      'order_RB58MiP5SPFYyM',
+      'pay_29QQoUBi66xm2f',
+      'webhook amount mismatch',
+    );
+  });
+
+  it('ignores payment.authorized without an order id', async () => {
+    const body = authorizedBody({ method: 'upi', order_id: '' });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+  });
+
+  it('tolerates a small authorized-amount delta and still creates the order', async () => {
+    const body = authorizedBody({ method: 'upi', amount: 4099 });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockCreateOrderForPaidIntent.mockResolvedValue({
+      order: CREATED_ORDER,
+      created: true,
+    });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockCreateOrderForPaidIntent).toHaveBeenCalled();
+    expect(mockMarkFailed).not.toHaveBeenCalled();
   });
 
   it('tolerates a small captured-amount delta and still creates the order', async () => {

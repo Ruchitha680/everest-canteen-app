@@ -40,6 +40,7 @@ jest.mock('../../../../services/firebase/firebase', () => ({
 jest.mock('../../../payments/services/paymentsApi', () => ({
   createCheckoutSession: jest.fn(),
   confirmAndCreateOrder: jest.fn(),
+  resolvePaymentStatus: jest.fn(),
 }));
 jest.mock('../../../payments/services/razorpayCheckout', () => ({
   openCheckout: jest.fn(),

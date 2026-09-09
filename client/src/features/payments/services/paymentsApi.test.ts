@@ -5,7 +5,11 @@ jest.mock('../../../services/api/apiClient', () => ({
   apiPost: jest.fn(),
 }));
 
-import { confirmAndCreateOrder, createCheckoutSession } from './paymentsApi';
+import {
+  confirmAndCreateOrder,
+  createCheckoutSession,
+  resolvePaymentStatus,
+} from './paymentsApi';
 
 const mockApiPost = jest.mocked(apiPost);
 
@@ -52,5 +56,22 @@ describe('paymentsApi', () => {
       authToken: 'token-1',
     });
     expect(result).toStrictEqual(created);
+  });
+
+  it('resolves a checkout against the server with the order id, token and fcm token', async () => {
+    mockApiPost.mockResolvedValue({ paid: true, orderId: 'order_1' });
+
+    const result = await resolvePaymentStatus(
+      'order_1',
+      'token-1',
+      'fcm-web-1',
+    );
+
+    expect(mockApiPost).toHaveBeenCalledWith(
+      '/api/v1/payments/resolve',
+      { razorpayOrderId: 'order_1', fcmToken: 'fcm-web-1' },
+      { authToken: 'token-1' },
+    );
+    expect(result).toStrictEqual({ paid: true, orderId: 'order_1' });
   });
 });

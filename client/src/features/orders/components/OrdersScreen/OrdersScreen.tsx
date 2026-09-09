@@ -47,6 +47,7 @@ import {
 import {
   confirmAndCreateOrder,
   createCheckoutSession,
+  resolvePaymentStatus,
 } from '../../../payments/services/paymentsApi';
 import { setCart } from '../../../cart/services/cartApi';
 import {
@@ -389,6 +390,29 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         }
       : undefined;
 
+  /**
+   * Reconciles a checkout that closed without a client-side success signal
+   * (dropped UPI redirect on mobile web, dismissed native sheet). The server
+   * checks Razorpay directly and creates the order when the payment landed.
+   */
+  async function resolveCheckoutSession(
+    session: CheckoutSession,
+    token: string,
+  ): Promise<'paid' | 'not_paid' | 'error'> {
+    try {
+      const fcmToken = await getDeviceFCMToken();
+      const response = await resolvePaymentStatus(
+        session.razorpayOrderId,
+        token,
+        fcmToken ?? undefined,
+      );
+      return response.paid ? 'paid' : 'not_paid';
+    } catch (err) {
+      console.warn('[checkout] Payment resolution failed:', err);
+      return 'error';
+    }
+  }
+
   async function handlePlaceOrder(): Promise<void> {
     if (placing || totals.totalItems === 0) {
       return;
@@ -449,6 +473,21 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       }
 
       if (result.kind === 'cancelled') {
+        // A native sheet can dismiss mid-redirect even when the payment later
+        // lands; ask the server (which asks Razorpay) before claiming a cancel.
+        const resolved = await resolveCheckoutSession(checkoutSession, token);
+
+        if (resolved === 'paid') {
+          cart.reset();
+          setOrdersRefresh((count) => count + 1);
+          setPaymentPopup({
+            variant: 'success',
+            title: strings.payments.paymentSuccessTitle,
+            message: strings.payments.paymentSuccess,
+          });
+          return;
+        }
+
         setPaymentPopup({
           variant: 'error',
           title: strings.payments.paymentCancelledTitle,
@@ -472,10 +511,32 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
       // The checkout closed without a success or explicit failure — the classic
       // UPI redirect where the sheet dismisses but the capture may still land.
-      // The server webhook is the authority: show "confirming…" and let the
-      // live order list resolve whether an order truly exists, never a hard
-      // failure.
+      // The server resolves the truth from Razorpay: paid → real success,
+      // not paid → safe retry, unreachable → neutral confirming state.
       if (result.kind === 'unconfirmed') {
+        const resolved = await resolveCheckoutSession(checkoutSession, token);
+
+        if (resolved === 'paid') {
+          cart.reset();
+          setOrdersRefresh((count) => count + 1);
+          setPaymentPopup({
+            variant: 'success',
+            title: strings.payments.paymentSuccessTitle,
+            message: strings.payments.paymentSuccess,
+          });
+          return;
+        }
+
+        if (resolved === 'not_paid') {
+          setOrdersRefresh((count) => count + 1);
+          setPaymentPopup({
+            variant: 'error',
+            title: strings.payments.paymentNotCompletedTitle,
+            message: strings.payments.paymentNotCompleted,
+          });
+          return;
+        }
+
         setPaymentPopup({
           variant: 'success',
           title: strings.payments.paymentReceivedWaitTitle,

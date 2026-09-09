@@ -55,6 +55,7 @@ import { OrdersScreen } from './OrdersScreen';
 import {
   confirmAndCreateOrder,
   createCheckoutSession,
+  resolvePaymentStatus,
 } from '../../../payments/services/paymentsApi';
 import { openCheckout } from '../../../payments/services/razorpayCheckout';
 import { listOrders } from '../../services/ordersApi';
@@ -76,6 +77,7 @@ jest.mock('../../../../services/firebase/firebase', () => ({
 jest.mock('../../../payments/services/paymentsApi', () => ({
   createCheckoutSession: jest.fn(),
   confirmAndCreateOrder: jest.fn(),
+  resolvePaymentStatus: jest.fn(),
 }));
 jest.mock('../../../payments/services/razorpayCheckout', () => ({
   openCheckout: jest.fn(),
@@ -138,6 +140,7 @@ jest.mock('../../services/userOrdersStorage', () => ({
 
 const mockCreateCheckoutSession = jest.mocked(createCheckoutSession);
 const mockConfirmAndCreateOrder = jest.mocked(confirmAndCreateOrder);
+const mockResolvePaymentStatus = jest.mocked(resolvePaymentStatus);
 const mockOpenCheckout = jest.mocked(openCheckout);
 const mockListOrders = jest.mocked(listOrders);
 
@@ -164,6 +167,7 @@ function flushMicrotasks(): Promise<void> {
 beforeEach(() => {
   mockCreateCheckoutSession.mockReset();
   mockConfirmAndCreateOrder.mockReset();
+  mockResolvePaymentStatus.mockReset();
   mockOpenCheckout.mockReset();
   mockListOrders.mockReset();
   mockStoredUserOrders = null;
@@ -175,6 +179,9 @@ beforeEach(() => {
   };
   mockViewCartTab = undefined;
   mockFocusCallback.current = null;
+  // Default: unresolved checkout resolves to "not paid" (a genuine cancellation
+  // that never reached Razorpay), matching the pre-resolver cancel behavior.
+  mockResolvePaymentStatus.mockResolvedValue({ paid: false });
 });
 
 const mockRouterPush = jest.fn();
@@ -789,7 +796,7 @@ describe('OrdersScreen', () => {
     expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it('keeps the cart intact and shows "confirming" when the sheet is dismissed without a result', async () => {
+  it('shows "confirming" fallback and keeps the cart when resolution is unreachable after dismissal', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -800,6 +807,9 @@ describe('OrdersScreen', () => {
 
     mockCreateCheckoutSession.mockResolvedValue(SESSION);
     mockOpenCheckout.mockResolvedValue({ kind: 'unconfirmed' });
+    mockResolvePaymentStatus.mockRejectedValue(
+      new ApiError(0, 'NETWORK', 'Network request failed'),
+    );
 
     await act(async () => {
       tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
@@ -938,7 +948,7 @@ describe('OrdersScreen', () => {
     ).toBeDefined();
   });
 
-  it('treats an unconfirmed (dismissed) checkout as "received/confirming" and keeps the cart', async () => {
+  it('treats an unconfirmed (dismissed) checkout that Razorpay never paid as retryable and keeps the cart', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -949,6 +959,7 @@ describe('OrdersScreen', () => {
 
     mockCreateCheckoutSession.mockResolvedValue(SESSION);
     mockOpenCheckout.mockResolvedValue({ kind: 'unconfirmed' });
+    mockResolvePaymentStatus.mockResolvedValue({ paid: false });
 
     await act(async () => {
       tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
@@ -957,15 +968,56 @@ describe('OrdersScreen', () => {
       await flushMicrotasks();
     });
 
-    // The UPI sheet dismissed without a success or failure; no false cancel is
-    // shown and no confirm is attempted — the webhook + live list resolve it.
+    // The UPI sheet dismissed without a success or failure; the server asked
+    // Razorpay and confirmed no money moved, so the user can safely retry.
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+    expect(mockResolvePaymentStatus).toHaveBeenCalledWith(
+      SESSION.razorpayOrderId,
+      'tok-1',
+      undefined,
+    );
     expect(
       tree.root.findByProps({
-        children: strings.payments.paymentReceivedWaitTitle,
+        children: strings.payments.paymentNotCompletedTitle,
       }),
     ).toBeDefined();
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+  });
+
+  it('shows "Payment Successful" and clears the cart when Razorpay confirms a dismissed checkout', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({ kind: 'unconfirmed' });
+    mockResolvePaymentStatus.mockResolvedValue({ paid: true });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentSuccessTitle,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
+    ).toBeDefined();
+
+    // A real payment on an unresolved checkout must not leave the items in the
+    // cart, otherwise re-tapping Place Order would charge the user twice.
+    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
   });
 });
 
@@ -1132,7 +1184,7 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     expect(popup).toBeDefined();
   });
 
-  it('shows an error pop-up when the checkout is cancelled', async () => {
+  it('shows an error pop-up when the checkout is cancelled and Razorpay never paid', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -1143,6 +1195,7 @@ describe('OrdersScreen live status sync (009 US3)', () => {
 
     mockCreateCheckoutSession.mockResolvedValue(SESSION);
     mockOpenCheckout.mockResolvedValue({ kind: 'cancelled' });
+    mockResolvePaymentStatus.mockResolvedValue({ paid: false });
 
     await act(async () => {
       tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
@@ -1151,6 +1204,11 @@ describe('OrdersScreen live status sync (009 US3)', () => {
       await flushMicrotasks();
     });
 
+    expect(mockResolvePaymentStatus).toHaveBeenCalledWith(
+      SESSION.razorpayOrderId,
+      'tok-1',
+      undefined,
+    );
     expect(
       tree.root.findByProps({
         children: strings.payments.paymentCancelledTitle,
@@ -1160,5 +1218,35 @@ describe('OrdersScreen live status sync (009 US3)', () => {
       tree.root.findByProps({ children: strings.payments.paymentCancelled }),
     ).toBeDefined();
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+  });
+
+  it('shows "Payment Successful" when a dismissed native sheet actually paid', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({ kind: 'cancelled' });
+    mockResolvePaymentStatus.mockResolvedValue({ paid: true });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentSuccessTitle,
+      }),
+    ).toBeDefined();
+    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
   });
 });

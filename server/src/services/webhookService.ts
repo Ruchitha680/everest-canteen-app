@@ -44,6 +44,7 @@ interface RazorpayPaymentEntity {
   order_id?: unknown;
   amount?: unknown;
   status?: unknown;
+  method?: unknown;
 }
 
 interface RazorpayWebhookPayload {
@@ -73,6 +74,23 @@ function asAmount(value: unknown): number | undefined {
 }
 
 /**
+ * Verifies the Razorpay webhook signature against the configured webhook
+ * secret (RAZORPAY_WEBHOOK_SECRET from Secret Manager, falling back to the
+ * Razorpay key secret), returning the secret that matched.
+ */
+export function verifyRazorpayWebhookSignature(
+  rawBody: string,
+  signatureHeader: string,
+): string {
+  const secret = getRazorpayWebhookSecret();
+  const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
+  if (!signaturesMatch(expected, signatureHeader)) {
+    throw new WebhookSignatureError();
+  }
+  return secret;
+}
+
+/**
  * Handles Razorpay webhook events (payment.captured / payment.failed). The webhook
  * is the hard authority that a payment was really captured: it builds the order
  * from the checkout's payment intent snapshot (never a mutable cart), exactly
@@ -82,11 +100,7 @@ export async function handleRazorpayWebhook(
   rawBody: string,
   signatureHeader: string,
 ): Promise<void> {
-  const secret = getRazorpayWebhookSecret();
-  const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
-  if (!signaturesMatch(expected, signatureHeader)) {
-    throw new WebhookSignatureError();
-  }
+  verifyRazorpayWebhookSignature(rawBody, signatureHeader);
 
   let payload: RazorpayWebhookPayload;
   try {
@@ -108,16 +122,33 @@ export async function handleRazorpayWebhook(
       );
       return;
     }
-    await handlePaymentCaptured(razorpayOrderId, razorpayPaymentId, entity);
+    await handlePaidPayment(razorpayOrderId, razorpayPaymentId, entity);
     return;
   }
 
-  // UPI authorizes first and captures later; the order is created on capture
-  // only, so log the pre-capture state instead of silently ignoring it.
   if (event === PAYMENT_AUTHORIZED_EVENT) {
+    if (!razorpayOrderId || !razorpayPaymentId) {
+      console.warn(
+        `[Webhook] payment.authorized without order_id/payment id; ignoring`,
+      );
+      return;
+    }
+
+    // UPI debits the customer's account at authorization time, so an
+    // authorized UPI payment is money already received. Create the order
+    // immediately (idempotent against payment.captured and the client) rather
+    // than waiting for a capture event that some UPI payments never emit
+    // (Razorpay issue #430: payments stuck in "Authorized" with funds gone).
+    if (entity.method === 'upi') {
+      await handlePaidPayment(razorpayOrderId, razorpayPaymentId, entity);
+      return;
+    }
+
+    // Non-UPI methods authorize first and capture later; the order is created
+    // on capture only, so log the pre-capture state instead of acting on it.
     console.log(
       `[Webhook] payment.authorized for order ${razorpayOrderId} ` +
-        `(payment ${razorpayPaymentId || 'unknown'}); awaiting capture`,
+        `(payment ${razorpayPaymentId}); awaiting capture`,
     );
     return;
   }
@@ -132,7 +163,7 @@ export async function handleRazorpayWebhook(
   console.log(`[Webhook] Ignoring unsupported event=${event}`);
 }
 
-async function handlePaymentCaptured(
+async function handlePaidPayment(
   razorpayOrderId: string,
   razorpayPaymentId: string,
   entity: RazorpayPaymentEntity,
@@ -178,7 +209,7 @@ async function handlePaymentCaptured(
     razorpayPaymentId,
   });
   console.log(
-    `[Webhook] payment.captured ${razorpayOrderId}: ` +
+    `[Webhook] paid ${razorpayOrderId}: ` +
       `${created ? 'created' : 'already exists'} order ${order.orderId}`,
   );
 }
