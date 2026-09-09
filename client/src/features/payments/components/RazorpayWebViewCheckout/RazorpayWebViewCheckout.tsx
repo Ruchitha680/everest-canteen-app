@@ -72,7 +72,7 @@ function buildCheckoutHtml(
   options.modal = options.modal || {};
   options.modal.ondismiss = function() {
     dismissTimer = setTimeout(function() {
-      settle({ kind: 'cancelled' });
+      settle({ kind: 'unconfirmed' });
     }, ${ONDISMISS_GRACE_MS});
   };
   var rzp = new Razorpay(options);
@@ -116,6 +116,8 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
               razorpaySignature: data.razorpay_signature ?? '',
             },
           });
+        } else if (data.kind === 'unconfirmed') {
+          onResult({ kind: 'unconfirmed' });
         } else if (data.kind === 'cancelled') {
           onResult({ kind: 'cancelled' });
         } else {
@@ -135,7 +137,7 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
     return () => {
       if (!resolvedRef.current) {
         resolvedRef.current = true;
-        onResult({ kind: 'cancelled' });
+        onResult({ kind: 'unconfirmed' });
       }
     };
   }, [onResult]);
@@ -173,7 +175,7 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
       onRequestClose={() => {
         if (!resolvedRef.current) {
           resolvedRef.current = true;
-          onResult({ kind: 'cancelled' });
+          onResult({ kind: 'unconfirmed' });
         }
       }}
     >
