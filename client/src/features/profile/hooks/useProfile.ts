@@ -17,11 +17,6 @@ interface UseProfileResult {
 /**
  * Load-state machine for the Profile screen: idle → loading → ready | error.
  * `retry` re-runs the whole load after a failure (spec FR-011).
- *
- * When `identityEmail` is provided (e.g. from the session context), it is
- * used directly instead of resolving internally. This avoids a race where
- * the internal resolver runs before Firebase restores the session on a cold
- * load, gets no email, and never re-fetches.
  */
 export function useProfile(
   role: Role,
