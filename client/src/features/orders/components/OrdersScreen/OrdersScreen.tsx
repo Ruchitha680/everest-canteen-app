@@ -22,6 +22,7 @@ import { useProfile } from '../../../profile/hooks/useProfile';
 import { useCart } from '../../../cart/context/CartContext';
 import { useCartValidation } from '../../../cart/hooks/useCartValidation';
 import { useMenuData } from '../../../menu/context/MenuDataContext';
+import { usePaymentLock } from '../../context/PaymentLockContext';
 import { DEFAULT_MAX_QUANTITY } from '../../../menu/data/menuData';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
@@ -96,7 +97,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [paymentPopup, setPaymentPopup] = useState<PaymentPopup | null>(null);
   const closePaymentPopup = useCallback(() => setPaymentPopup(null), []);
 
-  /**
+/**
    * A checkout that finished without a client-side success signal (the classic
    * iOS Safari / mobile-web UPI redirect) whose payment reconciliation has not
    * yet produced an order. While set, the poll effect below keeps asking the
@@ -105,6 +106,18 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [pendingConfirmOrderId, setPendingConfirmOrderId] = useState<
     string | null
   >(null);
+
+  const { lock, unlock } = usePaymentLock();
+
+  useEffect(() => {
+    if (placing || processingOrder || paymentPopup !== null) {
+      lock();
+    } else {
+      unlock();
+    }
+  }, [placing, processingOrder, paymentPopup, lock, unlock]);
+
+  useEffect(() => () => unlock(), [unlock]);
 
   // Navigating via the View Cart button always lands on the Ongoing tab so the
   // previously active status tab (e.g. Delivered) is not retained. useFocusEffect
