@@ -49,17 +49,12 @@ import {
   createCheckoutSession,
 } from '../../../payments/services/paymentsApi';
 import { setCart } from '../../../cart/services/cartApi';
-import { ApiError } from '../../../../services/api/apiClient';
 import {
   openCheckout,
   isNativeRazorpayAvailable,
 } from '../../../payments/services/razorpayCheckout';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
-import type {
-  CheckoutConfirmation,
-  CheckoutResult,
-  CheckoutSession,
-} from '../../../payments/types';
+import type { CheckoutResult, CheckoutSession } from '../../../payments/types';
 import { useResponsive } from '../../../../utils/responsive';
 import { getDeviceFCMToken } from '../../../notifications/hooks/useFCMToken';
 import { createSegmentOverrides, createStyles } from './OrdersScreen.styles';
@@ -67,33 +62,6 @@ import { createSegmentOverrides, createStyles } from './OrdersScreen.styles';
 type StatusTab = 'ongoing' | 'delivered';
 
 const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
-
-const MAX_ORDER_CONFIRM_ATTEMPTS = 3;
-
-function isTransientApiError(err: unknown): boolean {
-  return err instanceof ApiError && (err.status === 0 || err.status >= 500);
-}
-
-async function confirmOrderWithRetry(
-  confirmation: CheckoutConfirmation,
-  authToken: string,
-): Promise<{ order: { orderId: string } }> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < MAX_ORDER_CONFIRM_ATTEMPTS; attempt += 1) {
-    try {
-      return await confirmAndCreateOrder(confirmation, authToken);
-    } catch (err) {
-      lastError = err;
-      if (
-        !isTransientApiError(err) ||
-        attempt === MAX_ORDER_CONFIRM_ATTEMPTS - 1
-      ) {
-        throw err;
-      }
-    }
-  }
-  throw lastError;
-}
 
 export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
@@ -502,6 +470,21 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         return;
       }
 
+      // The checkout closed without a success or explicit failure — the classic
+      // UPI redirect where the sheet dismisses but the capture may still land.
+      // The server webhook is the authority: show "confirming…" and let the
+      // live order list resolve whether an order truly exists, never a hard
+      // failure.
+      if (result.kind === 'unconfirmed') {
+        setPaymentPopup({
+          variant: 'success',
+          title: strings.payments.paymentReceivedWaitTitle,
+          message: result.message || strings.payments.paymentReceivedWait,
+        });
+        setOrdersRefresh((count) => count + 1);
+        return;
+      }
+
       try {
         // Payment succeeded — bring up the loader immediately so the cart /
         // place-order UI never re-renders while the order is being created.
@@ -523,7 +506,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         // notification reaches only the device placing this order.
         const fcmToken = await getDeviceFCMToken();
 
-        await confirmOrderWithRetry(
+        await confirmAndCreateOrder(
           {
             ...result.confirmation,
             customerName: ownContact?.name,
