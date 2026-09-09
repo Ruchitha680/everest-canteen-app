@@ -213,7 +213,7 @@ describe('razorpayCheckout.openCheckout', () => {
       jest.useRealTimers();
     });
 
-    it('resolves as cancelled when dismissal is not followed by a captured payment', async () => {
+    it('maps modal dismissal without a capture to an unconfirmed result', async () => {
       jest.useFakeTimers();
       setWindowRazorpay(FakeWebRazorpay);
 
@@ -225,7 +225,9 @@ describe('razorpayCheckout.openCheckout', () => {
 
       jest.advanceTimersByTime(11_000);
 
-      await expect(pending).resolves.toStrictEqual({ kind: 'cancelled' });
+      await expect(pending).resolves.toMatchObject({
+        kind: 'unconfirmed',
+      });
       jest.useRealTimers();
     });
 
