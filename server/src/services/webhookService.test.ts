@@ -145,6 +145,19 @@ describe('webhookService.handleRazorpayWebhook', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('accepts a bare-hex signature (no sha256= prefix)', async () => {
+    const body = capturedBody();
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockCreateOrderForPaidIntent.mockResolvedValue({
+      order: CREATED_ORDER,
+      created: true,
+    });
+
+    await expect(
+      handleRazorpayWebhook(body, sign(body)),
+    ).resolves.toBeUndefined();
+  });
+
   it('builds the order on payment.captured', async () => {
     const body = capturedBody();
     mockGetPaymentIntent.mockResolvedValue(INTENT);
