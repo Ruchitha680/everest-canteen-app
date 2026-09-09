@@ -1,20 +1,12 @@
-import { getApps, initializeApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
+import type { Auth } from 'firebase/auth';
 
-let authInstance: Auth | null = null;
+// Legacy entry point kept for compatibility. It MUST NOT create its own Auth
+// instance: a plain getAuth(app) call skips the AsyncStorage (native) or
+// browserLocalPersistence (web) setup done in `services/firebase/firebase.ts`,
+// which would leave the session in memory only and silently log the user out on
+// every reload/restart. All auth consumers share the single initialized Auth.
+import { getFirebaseAuth as getCanonicalFirebaseAuth } from './firebase/firebase';
 
 export function getFirebaseAuth(): Auth {
-  if (!authInstance) {
-    const existingApp = getApps()[0];
-    const app =
-      existingApp ??
-      initializeApp({
-        apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
-        authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
-        projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
-        appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
-      });
-    authInstance = getAuth(app);
-  }
-  return authInstance;
+  return getCanonicalFirebaseAuth();
 }
