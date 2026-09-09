@@ -22,6 +22,8 @@ import { useHasUnavailableInCart } from '../../src/features/cart/hooks/useHasUna
 
 import { useMenuData } from '../../src/features/menu/context/MenuDataContext';
 
+import { usePaymentLock } from '../../src/features/orders/context/PaymentLockContext';
+
 import { AppHeader } from '../../src/features/menu/components/AppHeader/AppHeader';
 
 import { BottomTabBar } from '../../src/features/menu/components/BottomTabBar/BottomTabBar';
@@ -91,7 +93,8 @@ const MemoizedAppHeader = memo(
     prev.ordersDot === next.ordersDot &&
     prev.ordersDotWarning === next.ordersDotWarning &&
     prev.status === next.status &&
-    prev.isSavingStatus === next.isSavingStatus,
+    prev.isSavingStatus === next.isSavingStatus &&
+    prev.disabled === next.disabled,
 );
 
 const MemoizedBottomTabBar = memo(
@@ -102,7 +105,8 @@ const MemoizedBottomTabBar = memo(
   ) =>
     prev.activeTab === next.activeTab &&
     prev.ordersDot === next.ordersDot &&
-    prev.ordersDotWarning === next.ordersDotWarning,
+    prev.ordersDotWarning === next.ordersDotWarning &&
+    prev.disabled === next.disabled,
 );
 
 /**
@@ -134,6 +138,8 @@ export default function TabsLayout() {
   const hasUnavailable = useHasUnavailableInCart();
 
   const { status, isSavingStatus, toggleStatus } = useMenuData();
+
+  const { isLocked } = usePaymentLock();
 
   const colorScheme = useActiveColorScheme();
 
@@ -194,6 +200,7 @@ export default function TabsLayout() {
         status={showStatusToggle ? status : undefined}
         isSavingStatus={showStatusToggle ? isSavingStatus : false}
         onToggleStatus={toggleStatus}
+        disabled={isLocked}
       />
 
       <View style={styles.content}>
@@ -206,6 +213,7 @@ export default function TabsLayout() {
           onSelect={handleSelectTab}
           ordersDot={ordersDot}
           ordersDotWarning={ordersDotWarning}
+          disabled={isLocked}
         />
       ) : null}
     </View>
