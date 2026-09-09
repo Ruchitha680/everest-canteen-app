@@ -250,13 +250,13 @@ describe('sessionService', () => {
       );
     });
 
-    it('treats a session without a heartbeat for 3 minutes as stale, not a conflict', async () => {
+    it('treats a session without a heartbeat for 7 minutes as stale, not a conflict', async () => {
       const { set } = setupTx({
         exists: true,
         data: () => ({
           sessionId: 'old-session',
-          createdAt: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
-          lastActiveAt: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
+          createdAt: new Date(Date.now() - 7 * 60 * 1000).toISOString(),
+          lastActiveAt: new Date(Date.now() - 7 * 60 * 1000).toISOString(),
           invalidatedAt: null,
         }),
       });

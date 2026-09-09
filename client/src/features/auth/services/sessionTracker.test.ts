@@ -1,6 +1,5 @@
 import {
   clearOwnSession,
-  consumeSameTabReloadMarker,
   getOwnSession,
   hasInvalidationSignal,
   hasSignedOutSignal,
@@ -10,7 +9,6 @@ import {
   storeOwnSession,
   subscribeToSessionInvalidation,
   subscribeToSessionSignedOut,
-  subscribeToPageUnloadLogout,
   startSessionStatusPolling,
   startHeartbeatPolling,
 } from './sessionTracker';
@@ -24,20 +22,20 @@ jest.mock('../../../services/firebase/firebase', () => ({
 }));
 
 jest.mock('./sessionService', () => ({
+  checkSession: jest.fn(),
   getSessionStatus: jest.fn(),
   sendHeartbeat: jest.fn(),
-  sendLogoutBeacon: jest.fn(),
 }));
 
 import {
+  checkSession,
   getSessionStatus,
   sendHeartbeat,
-  sendLogoutBeacon,
 } from './sessionService';
 
 const mockGetSessionStatus = jest.mocked(getSessionStatus);
+const mockCheckSession = jest.mocked(checkSession);
 const mockSendHeartbeat = jest.mocked(sendHeartbeat);
-const mockSendLogoutBeacon = jest.mocked(sendLogoutBeacon);
 const mockGetFirebaseAuth = jest.fn();
 
 describe('sessionTracker', () => {
@@ -399,38 +397,77 @@ describe('sessionTracker', () => {
       });
     });
 
-    it('calls handler when session is invalidated', () => {
+    it('calls handler when the session stays invalidated across consecutive polls', async () => {
       mockGetSessionStatus.mockResolvedValue({
         ok: true,
         status: 'invalidated',
       });
+      mockGetFirebaseAuth.mockReturnValue({ currentUser: null });
 
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      jest.advanceTimersByTime(POLL_INTERVAL_MS);
+      // A single invalidated read must never end a live session.
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      expect(handler).toHaveBeenCalledTimes(0);
 
-      return Promise.resolve().then(() => {
-        expect(handler).toHaveBeenCalledTimes(1);
-        stop();
-      });
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      expect(handler).toHaveBeenCalledTimes(1);
+      stop();
     });
 
-    it('calls handler when the status read is rejected as unauthorized (revoked token)', () => {
+    it('recovers from a single unauthorized read by force-refreshing the token and retrying', async () => {
+      mockGetFirebaseAuth.mockReturnValue({
+        currentUser: {
+          getIdToken: jest.fn().mockResolvedValue('fresh-token'),
+        },
+      });
+      mockGetSessionStatus
+        .mockResolvedValueOnce({
+          ok: false,
+          error: 'invalidCredentials',
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 'active',
+          sessionId: 'own-session',
+        });
+      Object.defineProperty(global, 'window', {
+        value: {
+          addEventListener: jest.fn(),
+          removeEventListener: jest.fn(),
+          localStorage: { getItem: () => 'own-session' },
+        },
+        writable: true,
+      });
+
+      const handler = jest.fn();
+      const stop = startSessionStatusPolling('user-123', handler);
+
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+
+      // The token refresh recovered the session — no sign-out.
+      expect(mockGetSessionStatus).toHaveBeenCalledTimes(2);
+      expect(handler).not.toHaveBeenCalled();
+      stop();
+    });
+
+    it('does not sign out on a single unauthorized read but does after consecutive failures', async () => {
       mockGetSessionStatus.mockResolvedValue({
         ok: false,
         error: 'invalidCredentials',
       });
+      mockGetFirebaseAuth.mockReturnValue({ currentUser: null });
 
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      jest.advanceTimersByTime(POLL_INTERVAL_MS);
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      expect(handler).toHaveBeenCalledTimes(0);
 
-      return Promise.resolve().then(() => {
-        expect(handler).toHaveBeenCalledTimes(1);
-        stop();
-      });
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      expect(handler).toHaveBeenCalledTimes(1);
+      stop();
     });
 
     it('does not call handler on transient errors', () => {
@@ -467,7 +504,7 @@ describe('sessionTracker', () => {
       });
     });
 
-    it('calls handler when the active session belongs to another login (different sessionId)', async () => {
+    it('does not sign out on a single mismatched read but does when the takeover persists', async () => {
       mockGetSessionStatus.mockResolvedValue({
         ok: true,
         status: 'active',
@@ -486,7 +523,9 @@ describe('sessionTracker', () => {
       const stop = startSessionStatusPolling('user-123', handler);
 
       await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      expect(handler).toHaveBeenCalledTimes(0);
 
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       expect(handler).toHaveBeenCalledTimes(1);
       stop();
     });
@@ -517,13 +556,23 @@ describe('sessionTracker', () => {
       });
     });
 
-    it('ends the session when the server reports no session but this tab holds one', async () => {
+    it('does not sign out on a missing server session; it silently re-registers', async () => {
       mockGetSessionStatus.mockResolvedValue({ ok: true, status: 'none' });
+      mockCheckSession.mockResolvedValue({
+        ok: true,
+        status: 'registered',
+        sessionId: 'fresh-session',
+      });
+      const localStorage = {
+        getItem: () => 'own-session',
+        setItem: jest.fn(),
+        removeItem: jest.fn(),
+      };
       Object.defineProperty(global, 'window', {
         value: {
           addEventListener: jest.fn(),
           removeEventListener: jest.fn(),
-          localStorage: { getItem: () => 'own-session' },
+          localStorage,
         },
         writable: true,
       });
@@ -533,7 +582,51 @@ describe('sessionTracker', () => {
 
       await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
 
-      expect(handler).toHaveBeenCalledTimes(1);
+      expect(handler).toHaveBeenCalledTimes(0);
+      expect(mockCheckSession).toHaveBeenCalled();
+      expect(localStorage.setItem).toHaveBeenCalledWith(
+        'everest.ownSession.user-123',
+        expect.any(String),
+      );
+
+      // The session is now healthy again — subsequent polls never sign out.
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      expect(handler).toHaveBeenCalledTimes(0);
+      stop();
+    });
+
+    it('never signs out on a missing session even when reclaims keep failing', async () => {
+      mockGetSessionStatus.mockResolvedValue({ ok: true, status: 'none' });
+      mockCheckSession.mockResolvedValue({
+        ok: false,
+        error: 'unexpectedError',
+      });
+      Object.defineProperty(global, 'window', {
+        value: {
+          addEventListener: jest.fn(),
+          removeEventListener: jest.fn(),
+          localStorage: {
+            getItem: () => 'own-session',
+            setItem: jest.fn(),
+            removeItem: jest.fn(),
+          },
+        },
+        writable: true,
+      });
+
+      const handler = jest.fn();
+      const stop = startSessionStatusPolling('user-123', handler);
+
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      expect(handler).toHaveBeenCalledTimes(0);
+
+      // A missing server document is NOT a sign-out signal, no matter how
+      // often the best-effort reclaim fails.
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      expect(handler).toHaveBeenCalledTimes(0);
+
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      expect(handler).toHaveBeenCalledTimes(0);
       stop();
     });
 
@@ -554,123 +647,19 @@ describe('sessionTracker', () => {
       await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
 
       expect(handler).not.toHaveBeenCalled();
+      expect(mockCheckSession).not.toHaveBeenCalled();
       stop();
     });
 
-    it('endures a transient none during the reclaim grace after a same-tab reload', async () => {
-      // The previous page's pagehide left the same-tab reload marker because
-      // its logout beacon deleted the shared server session; this freshly
-      // booted tab reclaims it. A status read that lands within the grace (e.g.
-      // the focus/visibility recheck) must not sign the member out.
-      const stored: Record<string, string> = {
-        'everest.sameTabReload.': String(Date.now()),
-      };
-      const sessionStorage = {
-        setItem: (key: string, value: string) => {
-          stored[key] = value;
-        },
-        getItem: (key: string) => stored[key] ?? null,
-        removeItem: (key: string) => {
-          delete stored[key];
-        },
-      };
-      const focusHandlerRef: { handler?: () => void } = {};
-      Object.defineProperty(global, 'window', {
-        value: {
-          addEventListener: (event: string, handler: () => void) => {
-            if (event === 'focus') {
-              focusHandlerRef.handler = handler;
-            }
-          },
-          removeEventListener: jest.fn(),
-          localStorage: { getItem: () => 'own-session' },
-          sessionStorage,
-        },
-        writable: true,
-      });
-      Object.defineProperty(global, 'document', {
-        value: {
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
-          visibilityState: 'visible',
-        },
-        writable: true,
-      });
+    it('reclaims a missing session on a fresh boot (no signout)', async () => {
+      // A brand-new boot whose server session doc is missing reports 'none'.
+      // That is not a logout signal; the poll silently re-registers instead.
       mockGetSessionStatus.mockResolvedValue({ ok: true, status: 'none' });
-
-      const handler = jest.fn();
-      const stop = startSessionStatusPolling('user-123', handler);
-
-      // The reclaim is still in flight: the first check sees 'none' but stays
-      // silent within the grace window.
-      focusHandlerRef.handler?.();
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(handler).not.toHaveBeenCalled();
-
-      // Once the grace elapses, a still-absent server session is a real
-      // sign-out signal again.
-      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
-      expect(handler).toHaveBeenCalledTimes(1);
-      stop();
-    });
-
-    it('still signs out immediately when status is invalidated during the reclaim grace', async () => {
-      // The grace only masks the transient 'none' produced by the reload's own
-      // beacon; a genuine invalidation must never be deferred.
-      const stored: Record<string, string> = {
-        'everest.sameTabReload.': String(Date.now()),
-      };
-      const focusHandlerRef: { handler?: () => void } = {};
-      Object.defineProperty(global, 'window', {
-        value: {
-          addEventListener: (event: string, handler: () => void) => {
-            if (event === 'focus') {
-              focusHandlerRef.handler = handler;
-            }
-          },
-          removeEventListener: jest.fn(),
-          localStorage: { getItem: () => 'own-session' },
-          sessionStorage: {
-            setItem: (key: string, value: string) => {
-              stored[key] = value;
-            },
-            getItem: (key: string) => stored[key] ?? null,
-            removeItem: (key: string) => {
-              delete stored[key];
-            },
-          },
-        },
-        writable: true,
-      });
-      Object.defineProperty(global, 'document', {
-        value: {
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
-          visibilityState: 'visible',
-        },
-        writable: true,
-      });
-      mockGetSessionStatus.mockResolvedValue({
+      mockCheckSession.mockResolvedValue({
         ok: true,
-        status: 'invalidated',
+        status: 'registered',
+        sessionId: 'fresh-session',
       });
-
-      const handler = jest.fn();
-      const stop = startSessionStatusPolling('user-123', handler);
-
-      focusHandlerRef.handler?.();
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(handler).toHaveBeenCalledTimes(1);
-      stop();
-    });
-
-    it('signs out on an immediate none when no same-tab reload marker is present', async () => {
-      // A brand-new boot with no reload marker means the 'none' is a real
-      // missing session — no grace is granted.
-      mockGetSessionStatus.mockResolvedValue({ ok: true, status: 'none' });
       const focusHandlerRef: { handler?: () => void } = {};
       Object.defineProperty(global, 'window', {
         value: {
@@ -680,7 +669,11 @@ describe('sessionTracker', () => {
             }
           },
           removeEventListener: jest.fn(),
-          localStorage: { getItem: () => 'own-session' },
+          localStorage: {
+            getItem: () => 'own-session',
+            setItem: jest.fn(),
+            removeItem: jest.fn(),
+          },
           sessionStorage: {
             setItem: jest.fn(),
             getItem: () => null,
@@ -705,7 +698,8 @@ describe('sessionTracker', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(handler).toHaveBeenCalledTimes(1);
+      expect(handler).not.toHaveBeenCalled();
+      expect(mockCheckSession).toHaveBeenCalled();
       stop();
     });
 
@@ -779,10 +773,16 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
+      // The focus recheck happens immediately, but a single read is not enough
+      // to conclude the session.
       focusHandlerRef.handler?.();
       await Promise.resolve();
       await Promise.resolve();
 
+      expect(mockGetSessionStatus).toHaveBeenCalledTimes(1);
+      expect(handler).toHaveBeenCalledTimes(0);
+
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       expect(handler).toHaveBeenCalledTimes(1);
       stop();
     });
@@ -865,266 +865,6 @@ describe('sessionTracker', () => {
       await jest.advanceTimersByTimeAsync(60_000);
 
       expect(mockSendHeartbeat).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('consumeSameTabReloadMarker', () => {
-    it('reports and clears a marker left by the previous page', () => {
-      const stored: Record<string, string> = {
-        'everest.sameTabReload.': String(Date.now()),
-      };
-      const storage = {
-        getItem: (key: string) => stored[key] ?? null,
-        removeItem: (key: string) => {
-          delete stored[key];
-        },
-      };
-      Object.defineProperty(global, 'window', {
-        value: { sessionStorage: storage },
-        writable: true,
-      });
-
-      expect(consumeSameTabReloadMarker()).toBe(true);
-      expect(stored['everest.sameTabReload.']).toBeUndefined();
-      expect(consumeSameTabReloadMarker()).toBe(false);
-    });
-
-    it('returns false when no marker was left', () => {
-      Object.defineProperty(global, 'window', {
-        value: {
-          sessionStorage: {
-            getItem: () => null,
-            removeItem: jest.fn(),
-          },
-        },
-        writable: true,
-      });
-
-      expect(consumeSameTabReloadMarker()).toBe(false);
-    });
-
-    it('returns false when sessionStorage is unavailable', () => {
-      Object.defineProperty(global, 'window', {
-        value: {},
-        writable: true,
-      });
-
-      expect(consumeSameTabReloadMarker()).toBe(false);
-    });
-  });
-
-  describe('subscribeToPageUnloadLogout', () => {
-    function installPageHideEnv(
-      holder: {
-        handler?: (e: PageTransitionEvent) => void;
-        sessionStorage?: {
-          setItem: jest.Mock;
-          getItem: jest.Mock;
-          removeItem: jest.Mock;
-        };
-      },
-      overrides?: {
-        ownSession?: string | null;
-        signedIn?: boolean;
-        siblingTab?: boolean;
-      },
-    ) {
-      const stored: Record<string, string> = {};
-      if (overrides?.siblingTab) {
-        stored['everest.sessionTab.sibling'] = 'user-123';
-      }
-      const addEventListener = jest.fn(
-        (event: string, handler: (e: PageTransitionEvent) => void) => {
-          if (event === 'pagehide') {
-            holder.handler = handler;
-          }
-        },
-      );
-      const sessionStorage = {
-        // jsdom starts with a real Storage; mirror shared state so the marker
-        // written at pagehide is observable.
-        setItem: jest.fn((key: string, value: string) => {
-          stored[key] = value;
-        }),
-        getItem: jest.fn((key: string) => stored[key] ?? null),
-        removeItem: jest.fn((key: string) => {
-          delete stored[key];
-        }),
-      };
-      holder.sessionStorage = sessionStorage;
-      const localStorage = {
-        getItem: (key: string) =>
-          overrides?.ownSession === undefined
-            ? undefined
-            : ownSessionRead(overrides.ownSession, key),
-        setItem: (key: string, value: string) => {
-          stored[key] = value;
-        },
-        removeItem: (key: string) => {
-          delete stored[key];
-        },
-        get length() {
-          return Object.keys(stored).length;
-        },
-        key: (index: number) => Object.keys(stored)[index] ?? null,
-      };
-      Object.defineProperty(global, 'window', {
-        value: {
-          addEventListener,
-          removeEventListener: jest.fn(),
-          localStorage,
-          sessionStorage,
-        },
-        writable: true,
-      });
-      const currentUser =
-        overrides?.signedIn === false ? null : { uid: 'user-123' };
-      mockGetFirebaseAuth.mockReturnValue({ currentUser });
-    }
-
-    function ownSessionRead(
-      value: string | null | undefined,
-      key: string,
-    ): string | null | undefined {
-      if (key === 'everest.ownSession.user-123') {
-        return value ?? null;
-      }
-      return undefined;
-    }
-
-    it('sends the logout beacon when the last signed-in tab closes', () => {
-      const holder: { handler?: (e: PageTransitionEvent) => void } = {};
-      installPageHideEnv(holder, { ownSession: 'session-abc' });
-
-      const unsub = subscribeToPageUnloadLogout();
-
-      holder.handler?.({ persisted: false } as PageTransitionEvent);
-
-      expect(mockSendLogoutBeacon).toHaveBeenCalledWith('session-abc');
-      unsub();
-    });
-
-    it('leaves a same-tab reload marker when the beacon fires', () => {
-      const holder: {
-        handler?: (e: PageTransitionEvent) => void;
-        sessionStorage?: {
-          setItem: jest.Mock;
-          getItem: jest.Mock;
-          removeItem: jest.Mock;
-        };
-      } = {};
-      installPageHideEnv(holder, { ownSession: 'session-abc' });
-
-      const unsub = subscribeToPageUnloadLogout();
-
-      holder.handler?.({ persisted: false } as PageTransitionEvent);
-
-      expect(holder.sessionStorage?.setItem).toHaveBeenCalledWith(
-        'everest.sameTabReload.',
-        expect.any(String),
-      );
-      unsub();
-    });
-
-    it('does not leave the marker when a sibling tab is still open', () => {
-      const holder: {
-        handler?: (e: PageTransitionEvent) => void;
-        sessionStorage?: {
-          setItem: jest.Mock;
-          getItem: jest.Mock;
-          removeItem: jest.Mock;
-        };
-      } = {};
-      installPageHideEnv(holder, {
-        ownSession: 'session-abc',
-        siblingTab: true,
-      });
-
-      const unsub = subscribeToPageUnloadLogout();
-
-      holder.handler?.({ persisted: false } as PageTransitionEvent);
-
-      expect(mockSendLogoutBeacon).not.toHaveBeenCalled();
-      expect(holder.sessionStorage?.setItem).not.toHaveBeenCalledWith(
-        'everest.sameTabReload.',
-        expect.any(String),
-      );
-      unsub();
-    });
-
-    it('does not fire the beacon while a sibling tab is still open', () => {
-      const holder: { handler?: (e: PageTransitionEvent) => void } = {};
-      installPageHideEnv(holder, {
-        ownSession: 'session-abc',
-        siblingTab: true,
-      });
-
-      const unsub = subscribeToPageUnloadLogout();
-
-      holder.handler?.({ persisted: false } as PageTransitionEvent);
-
-      expect(mockSendLogoutBeacon).not.toHaveBeenCalled();
-      unsub();
-    });
-
-    it('does not fire the beacon when the tab holds no own session', () => {
-      const holder: { handler?: (e: PageTransitionEvent) => void } = {};
-      installPageHideEnv(holder, { ownSession: null });
-
-      const unsub = subscribeToPageUnloadLogout();
-
-      holder.handler?.({ persisted: false } as PageTransitionEvent);
-
-      expect(mockSendLogoutBeacon).not.toHaveBeenCalled();
-      unsub();
-    });
-
-    it('does not fire the beacon without a signed-in user', () => {
-      const holder: { handler?: (e: PageTransitionEvent) => void } = {};
-      installPageHideEnv(holder, {
-        ownSession: 'session-abc',
-        signedIn: false,
-      });
-
-      const unsub = subscribeToPageUnloadLogout();
-
-      holder.handler?.({ persisted: false } as PageTransitionEvent);
-
-      expect(mockSendLogoutBeacon).not.toHaveBeenCalled();
-      unsub();
-    });
-
-    it('skips the beacon for a bfcache restore', () => {
-      const holder: { handler?: (e: PageTransitionEvent) => void } = {};
-      installPageHideEnv(holder, { ownSession: 'session-abc' });
-
-      const unsub = subscribeToPageUnloadLogout();
-
-      holder.handler?.({ persisted: true } as PageTransitionEvent);
-
-      expect(mockSendLogoutBeacon).not.toHaveBeenCalled();
-      unsub();
-    });
-
-    it('removes the listener when unsubscribed', () => {
-      const addEventListener = jest.fn();
-      const removeEventListener = jest.fn();
-      Object.defineProperty(global, 'window', {
-        value: { addEventListener, removeEventListener },
-        writable: true,
-      });
-
-      const unsub = subscribeToPageUnloadLogout();
-      unsub();
-
-      expect(addEventListener).toHaveBeenCalledWith(
-        'pagehide',
-        expect.any(Function),
-      );
-      expect(removeEventListener).toHaveBeenCalledWith(
-        'pagehide',
-        expect.any(Function),
-      );
     });
   });
 });

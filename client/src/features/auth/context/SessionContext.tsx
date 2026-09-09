@@ -18,9 +18,9 @@ import { generateSessionId } from '../services/authService';
 import {
   subscribeToSessionInvalidation,
   subscribeToSessionSignedOut,
-  subscribeToPageUnloadLogout,
   startSessionStatusPolling,
   startHeartbeatPolling,
+  startAppStateHeartbeat,
   clearOwnSession,
   getOwnSession,
   hasInvalidationSignal,
@@ -331,7 +331,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     const unsubHeartbeat = startHeartbeatPolling(user.uid);
 
-    const unsubPageUnload = subscribeToPageUnloadLogout();
+    const unsubAppStateHeartbeat = startAppStateHeartbeat(user.uid);
 
     void reclaimSessionOnRestore(user.uid);
 
@@ -340,7 +340,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       unsubSignedOut();
       unsubPolling();
       unsubHeartbeat();
-      unsubPageUnload();
+      unsubAppStateHeartbeat();
     };
   }, [state.user]);
 

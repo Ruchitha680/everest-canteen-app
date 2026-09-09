@@ -1,18 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import {
+  checkSession,
   getSessionStatus,
   sendHeartbeat,
-  sendLogoutBeacon,
 } from './sessionService';
 
 const STORAGE_KEY_PREFIX = 'everest.sessionInvalidated.';
 const SESSION_SIGNED_OUT_KEY_PREFIX = 'everest.signedOut.';
 const OWN_SESSION_KEY_PREFIX = 'everest.ownSession.';
-const TAB_REGISTRY_KEY_PREFIX = 'everest.sessionTab.';
-const SAME_TAB_RELOAD_KEY = 'everest.sameTabReload.';
 // How often each tab re-checks its session status with the server. Lowered to
 // 10s so other-device sign-outs resolve faster; replaced-session sign-out still
 // triggers instantly via the cross-tab `storage` listener, so the poll only
@@ -20,7 +18,10 @@ const SAME_TAB_RELOAD_KEY = 'everest.sameTabReload.';
 export const POLL_INTERVAL_MS = 10_000;
 const HEARTBEAT_INTERVAL_MS = 60_000;
 const TAB_RETURN_THROTTLE_MS = 2_000;
-const RECLAIM_GRACE_MS = 5_000;
+// How many consecutive determinations are required before a session may be
+// concluded on a genuine signal. A single transient read (momentary 401,
+// backgrounding race) must never end a live session on its own.
+export const CONSECUTIVE_FAILURES_BEFORE_LOGOUT = 2;
 
 function storageKey(uid: string): string {
   return `${STORAGE_KEY_PREFIX}${uid}`;
@@ -40,17 +41,6 @@ function safeGetLocalStorage(): Storage | null {
   }
   try {
     return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-function safeGetSessionStorage(): Storage | null {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') {
-    return null;
-  }
-  try {
-    return window.sessionStorage;
   } catch {
     return null;
   }
@@ -109,18 +99,6 @@ export async function getOwnSession(uid: string): Promise<string | null> {
   }
 }
 
-function getOwnSessionSync(uid: string): string | null {
-  const storage = safeGetLocalStorage();
-  if (!storage) {
-    return null;
-  }
-  try {
-    return storage.getItem(ownSessionKey(uid));
-  } catch {
-    return null;
-  }
-}
-
 export function clearOwnSession(uid: string): void {
   const storage = safeGetLocalStorage();
   if (storage) {
@@ -167,32 +145,6 @@ export function subscribeToSessionInvalidation(
 
   window.addEventListener('storage', listener);
   return () => window.removeEventListener('storage', listener);
-}
-
-export function markSameTabReload(): void {
-  const storage = safeGetSessionStorage();
-  if (!storage) {
-    return;
-  }
-  try {
-    storage.setItem(SAME_TAB_RELOAD_KEY, Date.now().toString());
-  } catch {
-    // ignore
-  }
-}
-
-export function consumeSameTabReloadMarker(): boolean {
-  const storage = safeGetSessionStorage();
-  if (!storage) {
-    return false;
-  }
-  try {
-    const marker = storage.getItem(SAME_TAB_RELOAD_KEY);
-    storage.removeItem(SAME_TAB_RELOAD_KEY);
-    return marker !== null;
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -280,94 +232,147 @@ export function hasInvalidationSignal(uid: string): boolean {
   }
 }
 
-export function subscribeToPageUnloadLogout(): () => void {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') {
-    return () => {};
+/**
+ * Posts the heartbeat to the server so the session document stays fresh. Only
+ * federated here so helpers above stay thin.
+ */
+async function postHeartbeat(uid: string): Promise<void> {
+  const sessionId = await getOwnSession(uid).catch(() => null);
+  if (!sessionId) {
+    return;
   }
-
-  const tabToken = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  const ownRegistryKey = `${TAB_REGISTRY_KEY_PREFIX}${tabToken}`;
-
-  const register = (): void => {
-    const uid = getFirebaseAuth().currentUser?.uid;
-    if (!uid) {
-      return;
-    }
-    try {
-      window.localStorage.setItem(ownRegistryKey, uid);
-    } catch {
-      // ignore
-    }
-  };
-
-  const unregister = (): void => {
-    try {
-      window.localStorage.removeItem(ownRegistryKey);
-    } catch {
-      // ignore
-    }
-  };
-
-  const hasSiblingTab = (): boolean => {
-    try {
-      const shared = window.localStorage;
-      for (let i = 0; i < shared.length; i++) {
-        const key = shared.key(i);
-        if (
-          key &&
-          key !== ownRegistryKey &&
-          key.startsWith(TAB_REGISTRY_KEY_PREFIX)
-        ) {
-          return true;
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return false;
-  };
-
-  register();
-
-  const onPageHide = (event: PageTransitionEvent): void => {
-    if (event.persisted) {
-      return;
-    }
-    const uid = getFirebaseAuth().currentUser?.uid;
-    if (!uid) {
-      return;
-    }
-    const ownSessionId = getOwnSessionSync(uid);
-    if (!ownSessionId) {
-      return;
-    }
-    unregister();
-    if (hasSiblingTab()) {
-      return;
-    }
-    markSameTabReload();
-    sendLogoutBeacon(ownSessionId);
-  };
-
-  window.addEventListener('pagehide', onPageHide);
-  return () => {
-    unregister();
-    window.removeEventListener('pagehide', onPageHide);
-  };
+  void sendHeartbeat(sessionId);
 }
 
+/**
+ * Strict session-status reconciliation.
+ *
+ * The status read is deliberately NOT a general sign-out oracle. A session ends
+ * on this device only for two genuinely conclusive reasons:
+ *
+ *  1. Takeover: the server reports an ACTIVE session owned by a different login
+ *     than this device registered (and only after the mismatch holds across
+ *     consecutive polls).
+ *  2. Dead credentials: the status read is rejected as unauthorized AND the ID
+ *     token cannot be force-refreshed (revoked refresh token, e.g. a password
+ *     reset) — again only after consecutive confirmations.
+ *
+ * Everything else — a missing/'none' server document, transient network errors,
+ * a momentary 401 that the token refresh clears — must NEVER end the session, on
+ * any platform. There is deliberately no pagehide/logout beacon here: closing a
+ * tab or backgrounding an app must not delete the session document (that is what
+ * made reloads and backgrounding log members out mid-session). Abandoned
+ * sessions are reclaimed server-side by the staleness window instead.
+ */
 export function startSessionStatusPolling(
   uid: string,
   handler: () => void,
 ): () => void {
   let stopped = false;
   let lastCheckedAt = 0;
+  let consecutiveFailures = 0;
 
-  const bootGraceUntil = consumeSameTabReloadMarker()
-    ? Date.now() + RECLAIM_GRACE_MS
-    : 0;
+  const conclude = (): void => {
+    if (stopped) {
+      return;
+    }
+    handler();
+  };
 
-  const checkNow = async (): Promise<void> => {
+  /**
+   * Best-effort re-registration when the server reports no session document
+   * at all. Never a sign-out trigger: even when registration fails, the member
+   * remains signed in to Firebase. It only keeps future takeover detection and
+   * push targeting working.
+   */
+  const reclaimSession = async (): Promise<void> => {
+    if (stopped) {
+      return;
+    }
+    const sessionId = `${Date.now()}-${Math.random().toString(36).slice(2, 15)}`;
+    const result = await checkSession({ sessionId }).catch(() => null);
+    if (result?.ok && result.status === 'registered') {
+      storeOwnSession(uid, sessionId);
+    }
+  };
+
+  const evaluate = async (attempt: number): Promise<void> => {
+    if (stopped) {
+      return;
+    }
+    const result = await getSessionStatus();
+    if (stopped) {
+      return;
+    }
+
+    const isInvalidCredentials =
+      !result.ok && result.error === 'invalidCredentials';
+    const isInvalidated = result.ok && result.status === 'invalidated';
+
+    // Credential remediation. A 401 read or an 'invalidated' status (which in
+    // practice only accompanies a password-reset revocation) is conclusive only
+    // once a forced token refresh fails. With a refreshed token, retry exactly
+    // once before judging the read.
+    if ((isInvalidCredentials || isInvalidated) && attempt < 1) {
+      let refreshed = false;
+      try {
+        const user = getFirebaseAuth().currentUser;
+        if (user) {
+          await user.getIdToken(true);
+          refreshed = true;
+        }
+      } catch {
+        refreshed = false;
+      }
+      if (refreshed) {
+        await evaluate(attempt + 1);
+        return;
+      }
+      // Token cannot be refreshed: the credential is genuinely dead.
+      consecutiveFailures += 1;
+      if (consecutiveFailures >= CONSECUTIVE_FAILURES_BEFORE_LOGOUT) {
+        conclude();
+      }
+      return;
+    }
+
+    if (!result.ok) {
+      // Network / unexpected errors, or a read that stayed rejected after the
+      // retry: transient by nature — never a single-read sign-out.
+      return;
+    }
+
+    if (result.status === 'active' && result.sessionId) {
+      const ownSessionId = await getOwnSession(uid);
+      if (ownSessionId && ownSessionId === result.sessionId) {
+        consecutiveFailures = 0;
+        return;
+      }
+      if (ownSessionId && ownSessionId !== result.sessionId) {
+        // Another login owns the session — a genuine takeover.
+        consecutiveFailures += 1;
+        if (consecutiveFailures >= CONSECUTIVE_FAILURES_BEFORE_LOGOUT) {
+          conclude();
+        }
+      }
+      return;
+    }
+
+    if (result.status === 'none') {
+      // A missing session document is NOT a sign-out condition: this device is
+      // still authenticated with Firebase. Re-register best-effort so future
+      // takeover detection / push targeting keep working; a failing reclaim is
+      // deliberately inconsequential.
+      const ownSessionId = await getOwnSession(uid);
+      if (ownSessionId) {
+        void reclaimSession();
+      }
+    }
+    // Anything else ('invalidated' after a successful refresh, unknown status)
+    // is not a sign-out signal.
+  };
+
+  const checkNow = (): void => {
     if (stopped) {
       return;
     }
@@ -376,37 +381,7 @@ export function startSessionStatusPolling(
       return;
     }
     lastCheckedAt = now;
-    try {
-      const result = await getSessionStatus();
-      if (stopped) {
-        return;
-      }
-      if (result.ok && result.status === 'invalidated') {
-        handler();
-        return;
-      }
-      if (!result.ok && result.error === 'invalidCredentials') {
-        handler();
-        return;
-      }
-      if (result.ok && result.status === 'active' && result.sessionId) {
-        const ownSessionId = await getOwnSession(uid);
-        if (ownSessionId && ownSessionId !== result.sessionId) {
-          handler();
-        }
-      }
-      if (result.ok && result.status === 'none') {
-        if (Date.now() < bootGraceUntil) {
-          return;
-        }
-        const ownSessionId = await getOwnSession(uid);
-        if (ownSessionId) {
-          handler();
-        }
-      }
-    } catch {
-      // ignore
-    }
+    void evaluate(0);
   };
 
   const timer = setInterval(checkNow, POLL_INTERVAL_MS);
@@ -416,11 +391,11 @@ export function startSessionStatusPolling(
       typeof document !== 'undefined' &&
       document.visibilityState === 'visible'
     ) {
-      void checkNow();
+      checkNow();
     }
   };
   const onFocus = (): void => {
-    void checkNow();
+    checkNow();
   };
 
   if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -449,17 +424,35 @@ export function startHeartbeatPolling(uid: string): () => void {
     if (stopped) {
       return;
     }
-    void (async () => {
-      const sessionId = await getOwnSession(uid).catch(() => null);
-      if (!sessionId) {
-        return;
-      }
-      void sendHeartbeat(sessionId);
-    })();
+    void postHeartbeat(uid);
   }, HEARTBEAT_INTERVAL_MS);
 
   return () => {
     stopped = true;
     clearInterval(timer);
   };
+}
+
+/**
+ * Native-only (Android) complement to `startHeartbeatPolling`. Mobile OSes
+ * suspend `setInterval` timers while the app is backgrounded, so the periodic
+ * heartbeat stops and — after the server's staleness window — the session can
+ * be treated as abandoned and evicted by any competing login. Sending a
+ * heartbeat the moment the app returns to foreground keeps the server's
+ * `lastActiveAt` fresh and prevents a live device from ever looking stale.
+ */
+export function startAppStateHeartbeat(uid: string): () => void {
+  if (Platform.OS === 'web' || typeof AppState === 'undefined') {
+    return () => {};
+  }
+
+  const onAppStateChange = (next: AppStateStatus): void => {
+    if (next !== 'active') {
+      return;
+    }
+    void postHeartbeat(uid);
+  };
+
+  const subscription = AppState.addEventListener('change', onAppStateChange);
+  return () => subscription.remove();
 }

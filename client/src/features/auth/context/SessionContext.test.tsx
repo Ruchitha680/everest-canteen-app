@@ -32,7 +32,7 @@ jest.mock('../services/sessionTracker', () => ({
     return jest.fn();
   },
   startHeartbeatPolling: () => jest.fn(),
-  subscribeToPageUnloadLogout: () => jest.fn(),
+  startAppStateHeartbeat: () => jest.fn(),
   clearOwnSession: (uid: string) => mockClearOwnSession(uid),
   getOwnSession: (uid: string) => mockGetOwnSession(uid),
   storeOwnSession: (uid: string, sessionId: string) =>
