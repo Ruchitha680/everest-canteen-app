@@ -12,7 +12,9 @@ const CHECKOUT_JS_URL =
 
 // UPI redirects to an external app and only fires the success handler on
 // return, so a genuine success needs a grace window that covers that
-// round-trip — never resolve a real charge as 'cancelled'.
+// round-trip. Dismissal alone is NOT a failure: after the grace window it
+// resolves as 'unconfirmed' so the caller waits on the server webhook
+// authority instead of falsely cancelling a real charge.
 const ONDISMISS_GRACE_MS = 10_000;
 
 type WebRazorpayInstance = {
@@ -211,7 +213,11 @@ async function openWebCheckout(
       modal: {
         ondismiss: () => {
           dismissTimer = setTimeout(
-            () => settle({ kind: 'cancelled' }),
+            () =>
+              settle({
+                kind: 'unconfirmed',
+                message: 'Payment status is being confirmed.',
+              }),
             ONDISMISS_GRACE_MS,
           );
         },
