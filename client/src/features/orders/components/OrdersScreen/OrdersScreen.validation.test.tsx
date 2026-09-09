@@ -94,6 +94,7 @@ import {
 } from '../../../auth/context/SessionContext';
 import { CartProvider, useCart } from '../../../cart/context/CartContext';
 import { MenuDataProvider } from '../../../menu/context/MenuDataContext';
+import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { OrdersScreen } from './OrdersScreen';
 
@@ -118,9 +119,11 @@ async function renderWithValidation(
         <SessionProvider>
           <MenuDataProvider>
             <CartProvider>
-              <SessionRoleSetter />
-              <TapToAdd itemId="breakfast-aloo-paratha" />
-              <OrdersScreen />
+              <PaymentLockProvider>
+                <SessionRoleSetter />
+                <TapToAdd itemId="breakfast-aloo-paratha" />
+                <OrdersScreen />
+              </PaymentLockProvider>
             </CartProvider>
           </MenuDataProvider>
         </SessionProvider>
