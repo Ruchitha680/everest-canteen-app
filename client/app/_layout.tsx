@@ -29,6 +29,7 @@ import { SessionProvider } from '../src/features/auth/context/SessionContext';
 import { CartProvider } from '../src/features/cart/context/CartContext';
 import { CartWarningProvider } from '../src/features/cart/context/CartWarningContext';
 import { CartMenuSync } from '../src/features/cart/context/CartMenuSync';
+import { PaymentLockProvider } from '../src/features/orders/context/PaymentLockContext';
 import { MenuDataProvider } from '../src/features/menu/context/MenuDataContext';
 import { TicketsDataProvider } from '../src/features/tickets/context/TicketsDataContext';
 import {
@@ -90,11 +91,13 @@ function RootLayoutInner(): React.ReactElement {
       <CartProvider>
         <MenuDataProvider>
           <CartWarningProvider>
-            <CartMenuSync />
-            <TicketsDataProvider>
-              <StatusBar style="light" />
-              <Stack screenOptions={{ headerShown: false }} />
-            </TicketsDataProvider>
+            <PaymentLockProvider>
+              <CartMenuSync />
+              <TicketsDataProvider>
+                <StatusBar style="light" />
+                <Stack screenOptions={{ headerShown: false }} />
+              </TicketsDataProvider>
+            </PaymentLockProvider>
           </CartWarningProvider>
         </MenuDataProvider>
       </CartProvider>
