@@ -212,7 +212,6 @@ export async function signIn(
       );
       return await checkSessionConflict('user');
     } catch (error) {
-      console.error('[signIn] Auth error:', error);
       const code = (error as { code?: string } | null)?.code;
       if (!code) {
         // Non-Firebase failure (e.g. local storage write or FCM token lookup
