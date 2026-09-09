@@ -17,6 +17,7 @@ interface BottomTabBarProps {
   onSelect: (tab: MenuTab) => void;
   ordersDot?: boolean;
   ordersDotWarning?: boolean;
+  disabled?: boolean;
 }
 
 /** Mobile-only bottom navigation shared by both roles (spec 006). */
@@ -25,6 +26,7 @@ export function BottomTabBar({
   onSelect,
   ordersDot = false,
   ordersDotWarning = false,
+  disabled = false,
 }: BottomTabBarProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -40,9 +42,16 @@ export function BottomTabBar({
             key={tab.id}
             testID={`tab-${tab.id}`}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            onPress={onSelect ? () => onSelect(tab.id) : undefined}
-            style={[styles.tab, active && styles.tabActive]}
+            accessibilityState={{
+              selected: active,
+              disabled,
+            }}
+            onPress={!disabled ? () => onSelect(tab.id) : undefined}
+            style={[
+              styles.tab,
+              active && styles.tabActive,
+              disabled && styles.tabDisabled,
+            ]}
           >
             <View style={styles.emojiWrap}>
               <Text style={styles.emoji}>{tab.emoji}</Text>
@@ -56,7 +65,13 @@ export function BottomTabBar({
                 />
               ) : null}
             </View>
-            <Text style={[styles.label, active && styles.labelActive]}>
+            <Text
+              style={[
+                styles.label,
+                active && styles.labelActive,
+                disabled && styles.labelDisabled,
+              ]}
+            >
               {tab.label}
             </Text>
           </Pressable>
