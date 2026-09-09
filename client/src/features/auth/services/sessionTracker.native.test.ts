@@ -66,7 +66,7 @@ describe('sessionTracker (native)', () => {
     expect(hasInvalidationSignal('user-123')).toBe(false);
   });
 
-  it('polling signs out when the active session belongs to another login', async () => {
+  it('polling signs out only after the mismatch persists across consecutive polls', async () => {
     storeOwnSession('user-123', 'phone-session');
     mockGetSessionStatus.mockResolvedValue({
       ok: true,
@@ -78,7 +78,9 @@ describe('sessionTracker (native)', () => {
     const stop = startSessionStatusPolling('user-123', handler);
 
     await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    expect(handler).not.toHaveBeenCalled();
 
+    await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     expect(handler).toHaveBeenCalledTimes(1);
     stop();
   });
