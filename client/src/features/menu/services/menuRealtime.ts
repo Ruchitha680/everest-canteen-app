@@ -8,6 +8,7 @@ import {
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '../../../services/firebase/firebase';
+import { subscribeToSseStream } from '../../../services/api/sseClient';
 import { remoteSyncEnabled } from './menuApi';
 import type { MenuCategory, MenuItem, ServiceStatus } from '../types';
 
@@ -25,6 +26,14 @@ const DEFAULT_MAX_QUANTITY = 20;
 
 export function realtimeMenuSupported(): boolean {
   return Platform.OS === 'web' && remoteSyncEnabled();
+}
+
+export function realtimeMenuItemsSSESupported(): boolean {
+  return Platform.OS !== 'web' && remoteSyncEnabled();
+}
+
+export function realtimeMenuCategoriesSSESupported(): boolean {
+  return Platform.OS !== 'web' && remoteSyncEnabled();
 }
 
 function toMenuItem(id: string, data: unknown): MenuItem | null {
@@ -148,4 +157,69 @@ export function subscribeRemoteCanteenStatus(
     },
     () => onError?.(),
   );
+}
+
+/**
+ * Android's live menu items channel via Server-Sent Events (mirror of the
+ * web Firestore snapshot). The server pushes the full `{ items }` list on
+ * connect and again on every chef change; each push replaces the client's
+ * cached list. Returns an unsubscribe function.
+ */
+export function subscribeRemoteMenuItemsSSE(
+  onItems: (items: MenuItem[]) => void,
+  onError?: () => void,
+): () => void {
+  return subscribeToSseStream({
+    path: '/api/v1/menu/items/stream',
+    onPayload: (payload) => {
+      const raw = (payload as { items?: unknown } | null)?.items;
+      if (!Array.isArray(raw)) {
+        return;
+      }
+      const items = raw
+        .map((entry) =>
+          toMenuItem(
+            (entry as { id?: unknown })?.id === undefined
+              ? ''
+              : String((entry as { id: unknown }).id),
+            entry,
+          ),
+        )
+        .filter((item): item is MenuItem => item !== null);
+      onItems(items);
+    },
+    onError,
+  });
+}
+
+/**
+ * Android's live menu categories channel via Server-Sent Events. The server
+ * pushes the full defaults + customs list on connect and on every chef
+ * change; the client's category storage merges/saves it as usual.
+ */
+export function subscribeRemoteMenuCategoriesSSE(
+  onCategories: (categories: MenuCategory[]) => void,
+  onError?: () => void,
+): () => void {
+  return subscribeToSseStream({
+    path: '/api/v1/menu/categories/stream',
+    onPayload: (payload) => {
+      const raw = (payload as { categories?: unknown } | null)?.categories;
+      if (!Array.isArray(raw)) {
+        return;
+      }
+      const categories = raw
+        .map((entry) =>
+          toMenuCategory(
+            (entry as { id?: unknown })?.id === undefined
+              ? ''
+              : String((entry as { id: unknown }).id),
+            entry,
+          ),
+        )
+        .filter((category): category is MenuCategory => category !== null);
+      onCategories(categories);
+    },
+    onError,
+  });
 }

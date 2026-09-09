@@ -31,6 +31,9 @@ jest.mock('./menuRealtime', () => ({
   realtimeMenuSupported: () => mockRealtimeSupported(),
   subscribeRemoteMenuCategories: (...args: unknown[]) =>
     mockSubscribeMenuCategories(...args),
+  realtimeMenuCategoriesSSESupported: () => false,
+  subscribeRemoteMenuCategoriesSSE: (...args: unknown[]) =>
+    mockSubscribeMenuCategories(...args),
 }));
 
 const DESSERTS: MenuCategory = {

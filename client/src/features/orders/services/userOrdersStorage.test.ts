@@ -24,6 +24,9 @@ const mockSubscribeOrders = jest.fn((..._args: unknown[]) => jest.fn());
 jest.mock('./orderRealtime', () => ({
   subscribeRemoteUserOrders: (...args: unknown[]) =>
     mockSubscribeOrders(...args),
+  realtimeUserOrdersSSESupported: () => false,
+  subscribeRemoteUserOrdersSSE: (...args: unknown[]) =>
+    mockSubscribeOrders(...args),
 }));
 
 const mockListOrders = jest.fn();

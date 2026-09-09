@@ -5,7 +5,11 @@ import type { OrderSummary } from '../../orders/types';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
 import { fetchPendingKitchenQueue } from './kitchenApi';
-import { subscribeRemotePendingOrders } from './kitchenRealtime';
+import {
+  realtimeKitchenSSESupported,
+  subscribeRemotePendingOrders,
+  subscribeRemotePendingOrdersSSE,
+} from './kitchenRealtime';
 
 export const KITCHEN_QUEUE_STORAGE_KEY = 'kitchen.queue.v1';
 
@@ -169,6 +173,29 @@ export function subscribeToKitchenQueue(
         );
       } catch {
         warnSnapshotFailedOnce();
+      }
+    } else if (realtimeKitchenSSESupported()) {
+      let fellBack = false;
+      const startFallbackPolling = () => {
+        if (!fellBack) {
+          fellBack = true;
+          stopPolling = startPolling();
+        }
+      };
+      try {
+        unsubscribers.push(
+          subscribeRemotePendingOrdersSSE(
+            (orders) => {
+              void saveKitchenQueue(orders).then(handler);
+            },
+            // SSE failed (network/server down): degrade to the 2-second poll
+            // so new/confirmed orders still reach the chef's queue.
+            startFallbackPolling,
+            getAuthToken,
+          ),
+        );
+      } catch {
+        startFallbackPolling();
       }
     } else {
       stopPolling = startPolling();

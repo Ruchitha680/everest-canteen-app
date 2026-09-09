@@ -8,11 +8,16 @@ import {
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '../../../services/firebase/firebase';
+import { subscribeToSseStream } from '../../../services/api/sseClient';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import type { OrderSummary } from '../types';
 
 export function realtimeOrdersSupported(): boolean {
   return Platform.OS === 'web' && remoteSyncEnabled();
+}
+
+export function realtimeUserOrdersSSESupported(): boolean {
+  return Platform.OS !== 'web' && remoteSyncEnabled();
 }
 
 function isOrderSummary(value: unknown): value is OrderSummary {
@@ -52,4 +57,32 @@ export function subscribeRemoteUserOrders(
     },
     () => onError?.(),
   );
+}
+
+/**
+ * Android's live user-orders channel via Server-Sent Events. The server
+ * pushes the full `{ orders }` list for the authenticated user on connect
+ * and again whenever that user's orders change. Requires the auth token:
+ * the endpoint is auth-gated and the server scopes to the caller's uid.
+ */
+export function subscribeRemoteUserOrdersSSE(
+  onOrders: (orders: OrderSummary[]) => void,
+  onError?: () => void,
+  getAuthToken?: () => Promise<string | null>,
+): () => void {
+  return subscribeToSseStream({
+    path: '/api/v1/orders/stream',
+    onPayload: (payload) => {
+      const raw = (payload as { orders?: unknown } | null)?.orders;
+      if (!Array.isArray(raw)) {
+        return;
+      }
+      const orders = raw
+        .filter(isOrderSummary)
+        .map((entry) => entry as OrderSummary);
+      onOrders(orders);
+    },
+    onError,
+    getAuthToken,
+  });
 }

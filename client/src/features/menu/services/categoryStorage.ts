@@ -13,8 +13,10 @@ import {
   pushNewCategory,
 } from './categoryApi';
 import {
+  realtimeMenuCategoriesSSESupported,
   realtimeMenuSupported,
   subscribeRemoteMenuCategories,
+  subscribeRemoteMenuCategoriesSSE,
 } from './menuRealtime';
 import { remoteSyncEnabled } from './menuApi';
 
@@ -266,6 +268,28 @@ export function subscribeToCategories(handler: () => void): () => void {
       } catch {
         // Firebase init can throw when the web config is incomplete.
         warnSnapshotFailedOnce();
+      }
+    } else if (realtimeMenuCategoriesSSESupported()) {
+      let fellBack = false;
+      const startFallbackPolling = () => {
+        if (!fellBack) {
+          fellBack = true;
+          stopPolling = startPolling();
+        }
+      };
+      try {
+        unsubscribers.push(
+          subscribeRemoteMenuCategoriesSSE(
+            (categories) => {
+              void saveCategories(categories).then(handler);
+            },
+            // SSE failed (network/server down): degrade to the 2-second poll
+            // so chef category changes are still picked up.
+            startFallbackPolling,
+          ),
+        );
+      } catch {
+        startFallbackPolling();
       }
     } else {
       stopPolling = startPolling();
