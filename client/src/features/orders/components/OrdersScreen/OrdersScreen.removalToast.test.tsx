@@ -120,6 +120,7 @@ import {
   useSession,
 } from '../../../auth/context/SessionContext';
 import { CartProvider, useCart } from '../../../cart/context/CartContext';
+import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { OrdersScreen } from './OrdersScreen';
 
@@ -145,10 +146,12 @@ async function renderOrdersScreen() {
       <ThemeProvider>
         <SessionProvider>
           <CartProvider>
-            <OrdersScreen />
-            <SessionRoleSetter />
-            <CartItemAdder />
-            <CartItemRemover />
+            <PaymentLockProvider>
+              <OrdersScreen />
+              <SessionRoleSetter />
+              <CartItemAdder />
+              <CartItemRemover />
+            </PaymentLockProvider>
           </CartProvider>
         </SessionProvider>
       </ThemeProvider>,
