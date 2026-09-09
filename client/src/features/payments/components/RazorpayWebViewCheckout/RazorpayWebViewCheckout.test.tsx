@@ -62,8 +62,9 @@ describe('RazorpayWebViewCheckout', () => {
     expect(html).toContain('var settled = false;');
     expect(html).toContain('if (settled) {');
     expect(html).toContain('function settle(payload)');
-    // ondismiss defers cancelling past a grace window so a genuine success wins.
+    // ondismiss defers past a grace window so a genuine success wins; the
+    // unresolved case is reported as 'unconfirmed', never a hard 'cancelled'.
     expect(html).toContain('setTimeout(function() {');
-    expect(html).toContain("kind: 'cancelled'");
+    expect(html).toContain("kind: 'unconfirmed'");
   });
 });
