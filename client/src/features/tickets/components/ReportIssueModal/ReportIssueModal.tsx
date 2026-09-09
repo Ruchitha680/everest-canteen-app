@@ -201,10 +201,7 @@ export function ReportIssueModal({
             }}
           />
           <View style={styles.fieldBlock}>
-            <Text style={styles.label}>
-              {strings.tickets.categoryLabel}
-              <Text style={styles.required}> *</Text>
-            </Text>
+            <Text style={styles.label}>{strings.tickets.categoryLabel}</Text>
             <AppSelect
               triggerTestID="report-category"
               accessibilityLabel={strings.tickets.categoryLabel}

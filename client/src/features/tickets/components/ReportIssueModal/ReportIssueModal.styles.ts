@@ -29,9 +29,6 @@ export const createStyles = (
       fontSize: typography.size.sm,
       color: colors.heading,
     },
-    required: {
-      color: colors.error,
-    },
     title: {
       fontFamily: fonts.bold,
       fontSize: typography.size.lg,
