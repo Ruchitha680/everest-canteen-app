@@ -51,6 +51,9 @@ export const createStyles = (
       backgroundColor: colors.accentSoft,
       borderColor: colors.accentSoft,
     },
+    navPillDisabled: {
+      opacity: 0.5,
+    },
     navLabel: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
@@ -71,6 +74,9 @@ export const createStyles = (
     navLabelActive: {
       fontFamily: fonts.bold,
       color: colors.accent,
+    },
+    navLabelDisabled: {
+      color: colors.muted,
     },
     avatar: {
       width: dimensions.avatarSize,
