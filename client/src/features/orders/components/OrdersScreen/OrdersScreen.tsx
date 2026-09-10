@@ -156,11 +156,16 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
    * The razorpayOrderId is remembered before checkout opens; on mount and every
    * time the tab returns to the foreground this reconciles it with the server,
    * which creates the order when Razorpay confirms the charge.
+   *
+   * On a fresh mount the recovered order shows the success pop-up (nothing was
+   * shown yet). But a tab that simply regains visibility — e.g. the user
+   * switched to Slack/WhatsApp on iOS and came back — reconciles silently: it
+   * must never re-pop a success modal the user already dismissed or cancelled.
    */
   useEffect(() => {
     let cancelled = false;
 
-    const reconcile = async () => {
+    const reconcile = async (showSuccessPopup: boolean) => {
       const razorpayOrderId = await readPendingPayment();
       if (!razorpayOrderId || cancelled) {
         return;
@@ -183,23 +188,25 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           setPendingConfirmOrderId(null);
           cart.reset();
           setOrdersRefresh((count) => count + 1);
-          setPaymentPopup({
-            variant: 'success',
-            title: strings.payments.paymentSuccessTitle,
-            message: strings.payments.paymentSuccess,
-          });
+          if (showSuccessPopup) {
+            setPaymentPopup({
+              variant: 'success',
+              title: strings.payments.paymentSuccessTitle,
+              message: strings.payments.paymentSuccess,
+            });
+          }
         }
       } catch {
         // Transient failure — keep the marker; the poll loop below retries.
       }
     };
 
-    void reconcile();
+    void reconcile(true);
 
-    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    if (typeof document !== 'undefined') {
       const onVisibilityChange = () => {
         if (document.visibilityState === 'visible') {
-          void reconcile();
+          void reconcile(false);
         }
       };
       document.addEventListener('visibilitychange', onVisibilityChange);
