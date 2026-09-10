@@ -159,12 +159,6 @@ export function subscribeRemoteCanteenStatus(
   );
 }
 
-/**
- * Android's live menu items channel via Server-Sent Events (mirror of the
- * web Firestore snapshot). The server pushes the full `{ items }` list on
- * connect and again on every chef change; each push replaces the client's
- * cached list. Returns an unsubscribe function.
- */
 export function subscribeRemoteMenuItemsSSE(
   onItems: (items: MenuItem[]) => void,
   onError?: () => void,
@@ -192,11 +186,6 @@ export function subscribeRemoteMenuItemsSSE(
   });
 }
 
-/**
- * Android's live menu categories channel via Server-Sent Events. The server
- * pushes the full defaults + customs list on connect and on every chef
- * change; the client's category storage merges/saves it as usual.
- */
 export function subscribeRemoteMenuCategoriesSSE(
   onCategories: (categories: MenuCategory[]) => void,
   onError?: () => void,

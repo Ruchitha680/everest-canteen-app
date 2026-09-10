@@ -173,13 +173,6 @@ export async function seedRemoteMenuIfFirstRun(
   }
 }
 
-/**
- * Notifies the handler when the stored menu changes underneath the app:
- * another web tab wrote it (browser `storage` events fire only in tabs other
- * than the writer), the Firestore subscription pushed an update (web), the
- * SSE channel pushed an update (Android), or the polling fallback found
- * fresher data. Returns an unsubscribe function.
- */
 export function subscribeToMenuItems(handler: () => void): () => void {
   const unsubscribers: Array<() => void> = [];
 
@@ -246,14 +239,9 @@ export function subscribeToMenuItems(handler: () => void): () => void {
       };
       try {
         unsubscribers.push(
-          subscribeRemoteMenuItemsSSE(
-            (items) => {
-              void saveMenuItems(items).then(handler);
-            },
-            // SSE failed (network/server down): degrade to the 2-second poll
-            // so changes are still picked up.
-            startFallbackPolling,
-          ),
+          subscribeRemoteMenuItemsSSE((items) => {
+            void saveMenuItems(items).then(handler);
+          }, startFallbackPolling),
         );
       } catch {
         startFallbackPolling();

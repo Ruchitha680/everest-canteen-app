@@ -180,11 +180,6 @@ export function ticketsCleanupController(
     .catch(next);
 }
 
-/**
- * Streams the team-wide ticket queue as Server-Sent Events. Requires auth;
- * chef identity determines resolution visibility like the list endpoint.
- * Pushes the current list on connect, then re-reads on every ticket change.
- */
 export function ticketsStreamHandler(req: Request, res: Response): void {
   const uid = requireUid(req, res);
   if (!uid) {

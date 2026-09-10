@@ -59,12 +59,6 @@ export function subscribeRemoteUserOrders(
   );
 }
 
-/**
- * Android's live user-orders channel via Server-Sent Events. The server
- * pushes the full `{ orders }` list for the authenticated user on connect
- * and again whenever that user's orders change. Requires the auth token:
- * the endpoint is auth-gated and the server scopes to the caller's uid.
- */
 export function subscribeRemoteUserOrdersSSE(
   onOrders: (orders: OrderSummary[]) => void,
   onError?: () => void,

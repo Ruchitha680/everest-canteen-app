@@ -125,11 +125,6 @@ export function orderStatusUpdateController(
     });
 }
 
-/**
- * Streams the authenticated user's own orders as Server-Sent Events. The
- * connecting user's uid comes from requireAuth; on connect it pushes their
- * current order list, then re-reads whenever a change affects that user.
- */
 export function ordersStreamHandler(req: Request, res: Response): void {
   const { uid } = req as AuthenticatedRequest;
   if (!uid) {
@@ -151,11 +146,6 @@ export function ordersStreamHandler(req: Request, res: Response): void {
   });
 }
 
-/**
- * Streams the chef's pending kitchen queue as Server-Sent Events. Pushes the
- * current pending queue on connect, then re-reads on every order change
- * (created or completed). Requires chef authority via the route middleware.
- */
 export function kitchenStreamHandler(req: Request, res: Response): void {
   writeSseStream(req, res, (send) => {
     void listPendingOrders()

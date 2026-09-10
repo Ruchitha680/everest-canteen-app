@@ -24,8 +24,6 @@ function sseBody(
           if (closedAtEnd) {
             return { done: true, value: undefined };
           }
-          // SSE connections stay open indefinitely; the caller decides when
-          // to abort via its unsubscribe.
           return new Promise(() => undefined);
         }
         const value = encoder.encode(chunks[index]!);

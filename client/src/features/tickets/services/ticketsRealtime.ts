@@ -106,8 +106,6 @@ export function subscribeToTicketUpdates(
     try {
       unsubscribeLive = subscribeRemoteTicketsSSE(
         onTickets,
-        // SSE failed (network/server down): degrade to the 5-second poll so
-        // new/resolved tickets are still picked up.
         startFallbackPolling,
       );
     } catch {
@@ -123,11 +121,6 @@ export function subscribeToTicketUpdates(
   };
 }
 
-/**
- * Android's live tickets channel via Server-Sent Events. The server pushes
- * the full `{ tickets }` list on connect and on every ticket change. The
- * endpoint is auth-gated, so the current Firebase token is attached.
- */
 export function subscribeRemoteTicketsSSE(
   onTickets: (tickets: Ticket[]) => void,
   onError?: () => void,

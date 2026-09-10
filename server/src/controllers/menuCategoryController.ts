@@ -26,10 +26,6 @@ export async function listCategoriesHandler(
   }
 }
 
-/**
- * Streams the full (defaults + custom) category list as Server-Sent Events.
- * Pushes the current list on connect and re-reads on every chef change.
- */
 export function menuCategoriesStreamHandler(req: Request, res: Response): void {
   writeSseStream(req, res, (send) => {
     void listCategories()

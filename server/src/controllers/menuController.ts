@@ -32,10 +32,6 @@ export async function listMenuHandler(
   }
 }
 
-/**
- * Streams the full menu items list as Server-Sent Events. On connect it
- * pushes the current list, then re-reads and pushes on every chef change.
- */
 export function menuItemsStreamHandler(req: Request, res: Response): void {
   writeSseStream(req, res, (send) => {
     void listMenuItems()

@@ -279,14 +279,9 @@ export function subscribeToCategories(handler: () => void): () => void {
       };
       try {
         unsubscribers.push(
-          subscribeRemoteMenuCategoriesSSE(
-            (categories) => {
-              void saveCategories(categories).then(handler);
-            },
-            // SSE failed (network/server down): degrade to the 2-second poll
-            // so chef category changes are still picked up.
-            startFallbackPolling,
-          ),
+          subscribeRemoteMenuCategoriesSSE((categories) => {
+            void saveCategories(categories).then(handler);
+          }, startFallbackPolling),
         );
       } catch {
         startFallbackPolling();

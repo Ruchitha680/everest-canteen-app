@@ -188,8 +188,6 @@ export function subscribeToKitchenQueue(
             (orders) => {
               void saveKitchenQueue(orders).then(handler);
             },
-            // SSE failed (network/server down): degrade to the 2-second poll
-            // so new/confirmed orders still reach the chef's queue.
             startFallbackPolling,
             getAuthToken,
           ),

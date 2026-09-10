@@ -5,11 +5,6 @@ import { createApp } from './app';
 import { __resetInMemoryStoreForTests } from './services/menuService';
 import { __resetInMemoryCategoriesForTests } from './services/menuCategoryService';
 
-/**
- * Contract tests for the public SSE streams (/api/v1/menu/items/stream and
- * /api/v1/menu/categories/stream). Runs against the real in-memory store so
- * the initial push and push-on-mutation paths are exercised end-to-end.
- */
 describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', () => {
   const ORIGINAL_ENV = { ...process.env };
   let app: Express;
@@ -55,7 +50,6 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
     destroy: () => void;
   }
 
-  /** Opens an SSE connection and collects every `data:` payload received. */
   function openSse(
     path: string,
     headers?: Record<string, string>,

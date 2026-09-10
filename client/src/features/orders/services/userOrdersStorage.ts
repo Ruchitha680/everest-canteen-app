@@ -169,8 +169,6 @@ export function subscribeToUserOrders(
             (orders) => {
               void saveUserOrders(orders).then(handler);
             },
-            // SSE failed (network/server down): degrade to the 2-second poll
-            // so status flips (Confirmed -> Done) are still picked up.
             startFallbackPolling,
             getAuthToken,
           ),

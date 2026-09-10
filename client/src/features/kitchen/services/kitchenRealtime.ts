@@ -62,12 +62,6 @@ export function subscribeRemotePendingOrders(
   );
 }
 
-/**
- * Android's live kitchen-queue channel via Server-Sent Events (mirror of the
- * web Firestore snapshot). The server pushes the full pending `{ orders }`
- * list on connect and again on every order change. Requires chef authority
- * and the auth token for the auth-gated endpoint.
- */
 export function subscribeRemotePendingOrdersSSE(
   onOrders: (orders: OrderSummary[]) => void,
   onError?: () => void,
