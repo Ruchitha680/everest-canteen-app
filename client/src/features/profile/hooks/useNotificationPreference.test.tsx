@@ -3,6 +3,7 @@ import { Pressable } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import {
+  getNotificationsEnabledSync,
   requestNotificationPermission,
   setNotificationPreference,
   subscribeNotificationsEnabled,
@@ -19,6 +20,7 @@ jest.mock('../services/notificationPreference', () => {
   const listeners = new Set();
   return {
     readNotificationPreference: jest.fn(async () => enabled),
+    getNotificationsEnabledSync: jest.fn(() => enabled),
     requestNotificationPermission: jest.fn(async () => false),
     setNotificationPreference: jest.fn(async (value: boolean) => {
       enabled = value;
@@ -68,6 +70,20 @@ describe('useNotificationPreference', () => {
     mockSubscribe.mockClear();
     mockPersist.mockReset().mockResolvedValue(undefined);
     mockGetIdToken.mockReset().mockResolvedValue('token-1');
+    (getNotificationsEnabledSync as jest.Mock).mockClear();
+  });
+
+  it('starts from the cached preference so the toggle does not flip on mount', async () => {
+    (getNotificationsEnabledSync as jest.Mock).mockReturnValue(true);
+    const states: boolean[] = [];
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(<HookProbe onValue={(v) => states.push(v)} />);
+    });
+
+    expect(tree.root.findByProps({ testID: 'set-on' })).toBeTruthy();
+    expect(states[0]).toBe(true);
   });
 
   it('requests permission and persists locally and server-side when toggled on', async () => {
