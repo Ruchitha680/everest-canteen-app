@@ -97,7 +97,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [paymentPopup, setPaymentPopup] = useState<PaymentPopup | null>(null);
   const closePaymentPopup = useCallback(() => setPaymentPopup(null), []);
 
-/**
+  /**
    * A checkout that finished without a client-side success signal (the classic
    * iOS Safari / mobile-web UPI redirect) whose payment reconciliation has not
    * yet produced an order. While set, the poll effect below keeps asking the
