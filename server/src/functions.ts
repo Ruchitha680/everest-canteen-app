@@ -12,6 +12,7 @@ import type { TicketDocument } from './types/ticket';
 const chefEmail = defineSecret('CHEF_EMAIL');
 const razorpayKeyId = defineSecret('RAZORPAY_KEY_ID');
 const razorpayKeySecret = defineSecret('RAZORPAY_KEY_SECRET');
+const razorpayWebhookSecret = defineSecret('RAZORPAY_WEBHOOK_SECRET');
 
 const API_FUNCTION_ID = 'api';
 
@@ -21,7 +22,12 @@ let cachedApp: Express | undefined;
 
 export const api = onRequest(
   {
-    secrets: [chefEmail, razorpayKeyId, razorpayKeySecret],
+    secrets: [
+      chefEmail,
+      razorpayKeyId,
+      razorpayKeySecret,
+      razorpayWebhookSecret,
+    ],
     labels: { id: API_FUNCTION_ID },
   },
   (req, res) => {

@@ -213,7 +213,7 @@ describe('razorpayCheckout.openCheckout', () => {
       jest.useRealTimers();
     });
 
-    it('resolves as cancelled when dismissal is not followed by a captured payment', async () => {
+    it('maps modal dismissal without a capture to an unconfirmed result', async () => {
       jest.useFakeTimers();
       setWindowRazorpay(FakeWebRazorpay);
 
@@ -223,9 +223,11 @@ describe('razorpayCheckout.openCheckout', () => {
       await Promise.resolve();
       capturedWebOptions?.modal?.ondismiss?.();
 
-      jest.advanceTimersByTime(600);
+      jest.advanceTimersByTime(11_000);
 
-      await expect(pending).resolves.toStrictEqual({ kind: 'cancelled' });
+      await expect(pending).resolves.toMatchObject({
+        kind: 'unconfirmed',
+      });
       jest.useRealTimers();
     });
 
@@ -239,8 +241,8 @@ describe('razorpayCheckout.openCheckout', () => {
       await Promise.resolve();
       capturedWebOptions?.modal?.ondismiss?.();
 
-      // handler fires just before the 500ms grace elapses.
-      jest.advanceTimersByTime(300);
+      // handler fires just before the 10s UPI grace elapses.
+      jest.advanceTimersByTime(9_000);
       capturedWebOptions?.handler?.({
         razorpay_order_id: 'order_RB58MiP5SPFYyM',
         razorpay_payment_id: 'pay_web_1',

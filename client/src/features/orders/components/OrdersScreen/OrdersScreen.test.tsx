@@ -18,6 +18,7 @@ import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
 let mockViewCartTab: string | undefined;
+const mockPendingRazorpayOrderId: string[] = [];
 
 jest.mock('expo-router', () => ({
   Redirect: () => null,
@@ -55,9 +56,11 @@ import { OrdersScreen } from './OrdersScreen';
 import {
   confirmAndCreateOrder,
   createCheckoutSession,
+  resolvePaymentStatus,
 } from '../../../payments/services/paymentsApi';
 import { openCheckout } from '../../../payments/services/razorpayCheckout';
 import { listOrders } from '../../services/ordersApi';
+import { ApiError } from '../../../../services/api/apiClient';
 
 const mockSessionUserRef: {
   current: { uid: string; getIdToken: () => Promise<string> } | null;
@@ -75,6 +78,20 @@ jest.mock('../../../../services/firebase/firebase', () => ({
 jest.mock('../../../payments/services/paymentsApi', () => ({
   createCheckoutSession: jest.fn(),
   confirmAndCreateOrder: jest.fn(),
+  resolvePaymentStatus: jest.fn(),
+}));
+jest.mock('../../../payments/services/pendingPaymentStorage', () => ({
+  storePendingPayment: jest.fn((id: string) => {
+    mockPendingRazorpayOrderId.push(id);
+    return Promise.resolve();
+  }),
+  clearPendingPayment: jest.fn(() => {
+    mockPendingRazorpayOrderId.length = 0;
+    return Promise.resolve();
+  }),
+  readPendingPayment: jest.fn(() =>
+    Promise.resolve(mockPendingRazorpayOrderId[0] ?? null),
+  ),
 }));
 jest.mock('../../../payments/services/razorpayCheckout', () => ({
   openCheckout: jest.fn(),
@@ -137,6 +154,7 @@ jest.mock('../../services/userOrdersStorage', () => ({
 
 const mockCreateCheckoutSession = jest.mocked(createCheckoutSession);
 const mockConfirmAndCreateOrder = jest.mocked(confirmAndCreateOrder);
+const mockResolvePaymentStatus = jest.mocked(resolvePaymentStatus);
 const mockOpenCheckout = jest.mocked(openCheckout);
 const mockListOrders = jest.mocked(listOrders);
 
@@ -163,6 +181,7 @@ function flushMicrotasks(): Promise<void> {
 beforeEach(() => {
   mockCreateCheckoutSession.mockReset();
   mockConfirmAndCreateOrder.mockReset();
+  mockResolvePaymentStatus.mockReset();
   mockOpenCheckout.mockReset();
   mockListOrders.mockReset();
   mockStoredUserOrders = null;
@@ -174,6 +193,10 @@ beforeEach(() => {
   };
   mockViewCartTab = undefined;
   mockFocusCallback.current = null;
+  mockPendingRazorpayOrderId.length = 0;
+  // Default: unresolved checkout resolves to "not paid" (a genuine cancellation
+  // that never reached Razorpay), matching the pre-resolver cancel behavior.
+  mockResolvePaymentStatus.mockResolvedValue({ paid: false });
 });
 
 const mockRouterPush = jest.fn();
@@ -788,7 +811,7 @@ describe('OrdersScreen', () => {
     expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it('keeps the cart intact without a notice when the sheet is dismissed', async () => {
+  it('shows the not-completed pop-up and keeps the cart when resolution is unreachable after dismissal', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -798,7 +821,10 @@ describe('OrdersScreen', () => {
     });
 
     mockCreateCheckoutSession.mockResolvedValue(SESSION);
-    mockOpenCheckout.mockResolvedValue({ kind: 'cancelled' });
+    mockOpenCheckout.mockResolvedValue({ kind: 'unconfirmed' });
+    mockResolvePaymentStatus.mockRejectedValue(
+      new ApiError(0, 'NETWORK', 'Network request failed'),
+    );
 
     await act(async () => {
       tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
@@ -807,10 +833,15 @@ describe('OrdersScreen', () => {
       await flushMicrotasks();
     });
 
-    expect(() =>
-      tree.root.findByProps({ testID: 'orders-payment-message' }),
-    ).toThrow();
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentNotCompletedTitle,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentNotCompleted }),
+    ).toBeDefined();
 
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
 
@@ -854,7 +885,7 @@ describe('OrdersScreen', () => {
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
   });
 
-  it('treats a rejected confirmation after payment as "received/confirming" and clears the cart', async () => {
+  it('treats a rejected confirmation after payment as a single success pop-up and clears the cart', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -879,12 +910,15 @@ describe('OrdersScreen', () => {
       await flushMicrotasks();
     });
 
-    // Because the payment was already collected, a confirm hiccup is shown as an
-    // optimistic "received / confirming" success, never a scary failure.
+    // Because the payment was already collected, a confirm hiccup is shown as a
+    // single success pop-up, never a scary failure and never a follow-up one.
     expect(
       tree.root.findByProps({
-        children: strings.payments.paymentReceivedWaitTitle,
+        children: strings.payments.paymentSuccessTitle,
       }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
     ).toBeDefined();
     expect(mockConfirmAndCreateOrder).toHaveBeenCalledTimes(1);
 
@@ -897,6 +931,266 @@ describe('OrdersScreen', () => {
     // Cart was cleared: the empty state is shown and Aloo Paratha is gone.
     expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
     expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+  });
+
+  it('makes a single best-effort confirm and treats a transient network failure as one success pop-up', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'success',
+      confirmation: CONFIRMATION,
+    });
+    // A transient network rejection must NOT trigger a retry loop: the order
+    // is placed by the webhook authority, so the client fires a single
+    // best-effort confirm and falls back to the one success pop-up.
+    mockConfirmAndCreateOrder.mockRejectedValue(
+      new ApiError(0, 'NETWORK', 'Network request failed'),
+    );
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockConfirmAndCreateOrder).toHaveBeenCalledTimes(1);
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentSuccessTitle,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
+    ).toBeDefined();
+  });
+
+  it('treats an unconfirmed (dismissed) checkout that Razorpay never paid as retryable and keeps the cart', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({ kind: 'unconfirmed' });
+    mockResolvePaymentStatus.mockResolvedValue({ paid: false });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    // The UPI sheet dismissed without a success or failure; the server asked
+    // Razorpay and confirmed no money moved, so the user can safely retry.
+    expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+    expect(mockResolvePaymentStatus).toHaveBeenCalledWith(
+      SESSION.razorpayOrderId,
+      'tok-1',
+      undefined,
+    );
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentNotCompletedTitle,
+      }),
+    ).toBeDefined();
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+  });
+
+  it('shows "Payment Successful" and clears the cart when Razorpay confirms a dismissed checkout', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({ kind: 'unconfirmed' });
+    mockResolvePaymentStatus.mockResolvedValue({ paid: true });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentSuccessTitle,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
+    ).toBeDefined();
+
+    // A real payment on an unresolved checkout must not leave the items in the
+    // cart, otherwise re-tapping Place Order would charge the user twice.
+    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+  });
+
+  it('keeps reconciling a dropped checkout while showing the failure pop-up until the order is created', async () => {
+    jest.useFakeTimers();
+    let tree: renderer.ReactTestRenderer | null = null;
+    try {
+      tree = await renderOrders();
+      act(() => {
+        tree!.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        await tree!.root.findByProps({ children: 'add' }).props.onPress();
+      });
+
+      mockCreateCheckoutSession.mockResolvedValue(SESSION);
+      mockOpenCheckout.mockResolvedValue({ kind: 'unconfirmed' });
+      // The server is unreachable on the initial reconciliation attempt…
+      mockResolvePaymentStatus.mockRejectedValueOnce(
+        new ApiError(0, 'NETWORK', 'Network request failed'),
+      );
+      // …but the follow-up poll reaches it and confirms the order was created.
+      mockResolvePaymentStatus.mockResolvedValue({ paid: true });
+
+      await act(async () => {
+        await tree!.root
+          .findByProps({ testID: 'place-order-button' })
+          .props.onPress();
+      });
+
+      // A close without a verified charge shows the not-completed failure
+      // pop-up immediately — never a false success.
+      expect(
+        tree!.root.findByProps({
+          children: strings.payments.paymentNotCompletedTitle,
+        }),
+      ).toBeDefined();
+      expect(
+        tree!.root.findByProps({
+          children: strings.payments.paymentNotCompleted,
+        }),
+      ).toBeDefined();
+
+      // Advance past the initial 2.5s poll delay.
+      await act(async () => {
+        jest.advanceTimersByTime(2500);
+      });
+
+      // The poll reconciled with Razorpay → the order exists. Reconciliation
+      // must never push a second pop-up: the SAME failure pop-up stays put.
+      expect(mockResolvePaymentStatus).toHaveBeenCalledTimes(2);
+      expect(
+        tree!.root.findByProps({
+          children: strings.payments.paymentNotCompletedTitle,
+        }),
+      ).toBeDefined();
+      // A real payment must clear the cart so re-tapping Place Order cannot
+      // double-charge the customer.
+      expect(() =>
+        tree!.root.findByProps({ children: 'Aloo Paratha' }),
+      ).toThrow();
+    } finally {
+      if (tree) {
+        act(() => {
+          tree!.unmount();
+        });
+      }
+      jest.useRealTimers();
+    }
+  });
+
+  it('reconciles a remembered payment on mount and creates the order', async () => {
+    // Simulate the marker left behind by a dropped UPI redirect that reloaded
+    // the page before the confirm step could run.
+    mockPendingRazorpayOrderId.push(SESSION.razorpayOrderId);
+    mockResolvePaymentStatus.mockResolvedValue({ paid: true });
+
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <SessionProvider>
+            <MenuDataProvider>
+              <CartProvider>
+                <SessionRoleSetter />
+                <TapToAdd itemId="breakfast-aloo-paratha" />
+                <OrdersScreen isCompact={false} />
+              </CartProvider>
+            </MenuDataProvider>
+          </SessionProvider>
+        </ThemeProvider>,
+      );
+    });
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    // Recover it: the pending payment is resolved from the remembered marker,
+    // producing the same success state as a live checkout.
+    expect(mockResolvePaymentStatus).toHaveBeenCalledWith(
+      SESSION.razorpayOrderId,
+      'tok-1',
+    );
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentSuccessTitle,
+      }),
+    ).toBeDefined();
+    expect(mockPendingRazorpayOrderId).toHaveLength(0);
+  });
+
+  it('reconciles a remembered payment silently on tab return (no success pop-up)', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    // Reopening the app on top of Slack/WhatsApp: the payment resolved as paid
+    // but the user already dismissed/cancelled the checkout. Recover the order
+    // and clear the cart WITHOUT re-showing the success pop-up.
+    mockPendingRazorpayOrderId.push(SESSION.razorpayOrderId);
+    mockResolvePaymentStatus.mockResolvedValue({ paid: true });
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockResolvePaymentStatus).toHaveBeenCalledWith(
+      SESSION.razorpayOrderId,
+      'tok-1',
+    );
+    // Order recovered + cart cleared silently…
+    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+    expect(mockPendingRazorpayOrderId).toHaveLength(0);
+    // …and NO success pop-up is shown.
+    expect(() =>
+      tree.root.findByProps({
+        children: strings.payments.paymentSuccessTitle,
+      }),
+    ).toThrow();
   });
 });
 
@@ -1063,7 +1357,7 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     expect(popup).toBeDefined();
   });
 
-  it('shows an error pop-up when the checkout is cancelled', async () => {
+  it('shows an error pop-up when the checkout is cancelled and Razorpay never paid', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -1074,6 +1368,7 @@ describe('OrdersScreen live status sync (009 US3)', () => {
 
     mockCreateCheckoutSession.mockResolvedValue(SESSION);
     mockOpenCheckout.mockResolvedValue({ kind: 'cancelled' });
+    mockResolvePaymentStatus.mockResolvedValue({ paid: false });
 
     await act(async () => {
       tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
@@ -1082,6 +1377,11 @@ describe('OrdersScreen live status sync (009 US3)', () => {
       await flushMicrotasks();
     });
 
+    expect(mockResolvePaymentStatus).toHaveBeenCalledWith(
+      SESSION.razorpayOrderId,
+      'tok-1',
+      undefined,
+    );
     expect(
       tree.root.findByProps({
         children: strings.payments.paymentCancelledTitle,
@@ -1091,5 +1391,70 @@ describe('OrdersScreen live status sync (009 US3)', () => {
       tree.root.findByProps({ children: strings.payments.paymentCancelled }),
     ).toBeDefined();
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+  });
+
+  it('shows the payment-failed pop-up when a cancelled checkout cannot be verified', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({ kind: 'cancelled' });
+    mockResolvePaymentStatus.mockRejectedValue(
+      new ApiError(0, 'NETWORK', 'Network request failed'),
+    );
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentCancelledTitle,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentCancelled }),
+    ).toBeDefined();
+    // The cart stays intact so the customer can retry.
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
+  });
+
+  it('shows "Payment Successful" when a dismissed native sheet actually paid', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({ kind: 'cancelled' });
+    mockResolvePaymentStatus.mockResolvedValue({ paid: true });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.paymentSuccessTitle,
+      }),
+    ).toBeDefined();
+    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
   });
 });

@@ -19,7 +19,6 @@ const WHITELIST = [
   'MENU_WRITE_TOKEN',
   'MENU_WRITE_ALLOW_OPEN',
   'FIRESTORE_DATABASE_ID',
-  'RAZORPAY_WEBHOOK_SECRET',
 ];
 
 const outPath = resolve(

@@ -11,12 +11,12 @@ interface Props {
   onResult: (result: CheckoutResult) => void;
 }
 
-// Razorpay can fire handler (payment captured) a few hundred ms AFTER the
-// modal ondismiss. The injected side posts 'settled' (last writer wins) so a
-// genuine success never collapses into a spurious 'cancelled'.
+// Razorpay can fire the success handler after ondismiss; for UPI that can be
+// the full external-app round-trip. Keep the grace window at least that long
+// so a genuine success never collapses into a spurious 'cancelled'.
 const CHECKOUT_JS_URL =
   'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
-const ONDISMISS_GRACE_MS = 500;
+const ONDISMISS_GRACE_MS = 10_000;
 
 function buildCheckoutHtml(
   session: CheckoutSession,
@@ -72,7 +72,7 @@ function buildCheckoutHtml(
   options.modal = options.modal || {};
   options.modal.ondismiss = function() {
     dismissTimer = setTimeout(function() {
-      settle({ kind: 'cancelled' });
+      settle({ kind: 'unconfirmed' });
     }, ${ONDISMISS_GRACE_MS});
   };
   var rzp = new Razorpay(options);
@@ -116,6 +116,8 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
               razorpaySignature: data.razorpay_signature ?? '',
             },
           });
+        } else if (data.kind === 'unconfirmed') {
+          onResult({ kind: 'unconfirmed' });
         } else if (data.kind === 'cancelled') {
           onResult({ kind: 'cancelled' });
         } else {
@@ -135,7 +137,7 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
     return () => {
       if (!resolvedRef.current) {
         resolvedRef.current = true;
-        onResult({ kind: 'cancelled' });
+        onResult({ kind: 'unconfirmed' });
       }
     };
   }, [onResult]);
@@ -173,7 +175,7 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
       onRequestClose={() => {
         if (!resolvedRef.current) {
           resolvedRef.current = true;
-          onResult({ kind: 'cancelled' });
+          onResult({ kind: 'unconfirmed' });
         }
       }}
     >

@@ -36,6 +36,7 @@ export class OrderValidationError extends Error {
 }
 
 const RAZORPAY_PAYMENTS_URL = 'https://api.razorpay.com/v1/payments';
+const RAZORPAY_ORDERS_URL = 'https://api.razorpay.com/v1/orders';
 
 function signaturesMatch(expected: string, provided: string): boolean {
   const expectedBytes = Buffer.from(expected, 'utf8');
@@ -46,6 +47,134 @@ function signaturesMatch(expected: string, provided: string): boolean {
   }
 
   return timingSafeEqual(expectedBytes, providedBytes);
+}
+
+async function razorpayAuthHeader(): Promise<string | null> {
+  let keyId: string;
+  let keySecret: string;
+
+  try {
+    keyId = getRazorpayKeyId();
+    keySecret = getRazorpayKeySecret();
+  } catch {
+    return null;
+  }
+
+  return `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
+}
+
+interface RazorpayOrderPayment {
+  id?: unknown;
+  status?: unknown;
+}
+
+async function fetchRazorpayOrderPayments(
+  razorpayOrderId: string,
+): Promise<RazorpayOrderPayment[]> {
+  const auth = await razorpayAuthHeader();
+  if (!auth) {
+    return [];
+  }
+
+  try {
+    const response = await fetch(
+      `${RAZORPAY_ORDERS_URL}/${encodeURIComponent(razorpayOrderId)}/payments`,
+      {
+        headers: {
+          Authorization: auth,
+        },
+      },
+    );
+
+    if (!response.ok) {
+      console.warn(
+        `[orderService] Razorpay payments fetch HTTP ${response.status} ` +
+          `for order ${razorpayOrderId}`,
+      );
+      return [];
+    }
+
+    const payload = (await response.json()) as { items?: unknown };
+    return Array.isArray(payload.items)
+      ? (payload.items as RazorpayOrderPayment[])
+      : [];
+  } catch (err) {
+    console.warn(
+      `[orderService] Razorpay payments fetch unreachable for order ` +
+        `${razorpayOrderId}:`,
+      err,
+    );
+    return [];
+  }
+}
+
+/**
+ * Settles an authorized Razorpay payment (funds are debited from the customer
+ * at authorization for UPI and cards). Returns true only when the payment
+ * actually transitioned to `captured`.
+ */
+async function captureRazorpayPayment(
+  paymentId: string,
+  amountPaise: number,
+): Promise<boolean> {
+  const auth = await razorpayAuthHeader();
+  if (!auth) {
+    return false;
+  }
+
+  try {
+    const response = await fetch(
+      `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(paymentId)}/capture`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: auth,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency: 'INR',
+        }),
+      },
+    );
+
+    if (!response.ok) {
+      console.warn(
+        `[orderService] Razorpay capture HTTP ${response.status} ` +
+          `for payment ${paymentId}`,
+      );
+      return false;
+    }
+
+    const payload = (await response.json()) as { status?: unknown };
+    const captured = payload.status === 'captured';
+    console.log(
+      `[orderService] Razorpay capture ${paymentId}: ` +
+        `status=${payload.status}`,
+    );
+    return captured;
+  } catch (err) {
+    console.warn(
+      `[orderService] Razorpay capture unreachable for payment ` +
+        `${paymentId}:`,
+      err,
+    );
+    return false;
+  }
+}
+
+/**
+ * Picks the payment we can build an order from. A payment that is already
+ * captured wins; otherwise an authorized payment that can be captured is used.
+ */
+function selectCaptureablePayment(
+  payments: RazorpayOrderPayment[],
+): RazorpayOrderPayment | null {
+  const captured = payments.find((payment) => payment.status === 'captured');
+  if (captured) {
+    return captured;
+  }
+  return payments.find((payment) => payment.status === 'authorized') ?? null;
 }
 
 async function getUserProfileForOrder(
@@ -412,6 +541,88 @@ export async function confirmPaymentAndCreateOrder(
   });
 
   return { order };
+}
+
+export type ResolvePaymentResult =
+  { paid: true; orderId: string } | { paid: false };
+
+/**
+ * Resolves a checkout that closed without a client-side success signal (the
+ * classic iOS Safari / mobile-web UPI redirect where Razorpay's in-page
+ * handler is lost). The server asks Razorpay directly:
+ *
+ * - intent already fulfilled → paid (a concurrent webhook/client won)
+ * - payment captured → creates the order from the intent snapshot
+ * - payment authorized → settles it via capture, then creates the order
+ * - otherwise → not paid (no money moved; the user can safely retry)
+ *
+ * Order creation is idempotent and shared with the webhook + client confirm
+ * paths, so whichever authority wins first converges on one Confirmed order.
+ */
+export async function resolvePaymentStatus(
+  razorpayOrderId: string,
+  uid: string,
+  options?: { email?: string; fcmToken?: string },
+): Promise<ResolvePaymentResult> {
+  const orderId =
+    typeof razorpayOrderId === 'string' ? razorpayOrderId.trim() : '';
+
+  if (!orderId) {
+    throw new OrderValidationError('Missing razorpayOrderId');
+  }
+
+  const intent = await getPaymentIntent(orderId);
+
+  if (!intent || intent.uid !== uid) {
+    throw new OrderValidationError(
+      'Cannot resolve this payment: the checkout session could not be found',
+    );
+  }
+
+  if (intent.status !== 'pending') {
+    return intent.status === 'fulfilled'
+      ? { paid: true, orderId }
+      : { paid: false };
+  }
+
+  const payments = await fetchRazorpayOrderPayments(orderId);
+  const payment = selectCaptureablePayment(payments);
+
+  if (!payment) {
+    console.warn(
+      `[orderService] No captured or authorized Razorpay payment for ` +
+        `${orderId}; resolving as not paid`,
+    );
+    return { paid: false };
+  }
+
+  const paymentId = typeof payment.id === 'string' ? payment.id : '';
+  if (!paymentId) {
+    console.warn(
+      `[orderService] Razorpay payment without an id for order ${orderId}; ` +
+        'resolving as not paid',
+    );
+    return { paid: false };
+  }
+
+  if (payment.status === 'authorized') {
+    const captured = await captureRazorpayPayment(
+      paymentId,
+      intent.amountPaise,
+    );
+    if (!captured) {
+      return { paid: false };
+    }
+  }
+
+  await createOrderForPaidIntent({
+    intent,
+    razorpayPaymentId: paymentId,
+    email: options?.email,
+    fcmToken: options?.fcmToken,
+  });
+
+  return { paid: true, orderId };
 }
 
 export async function listOrders(uid: string): Promise<OrdersListResponse> {

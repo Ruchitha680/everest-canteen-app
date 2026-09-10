@@ -32,4 +32,5 @@ export type CheckoutConfirmation = {
 export type CheckoutResult =
   | { kind: 'success'; confirmation: CheckoutConfirmation }
   | { kind: 'cancelled' }
+  | { kind: 'unconfirmed'; message?: string }
   | { kind: 'failed'; message?: string };

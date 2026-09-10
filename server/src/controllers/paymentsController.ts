@@ -8,6 +8,10 @@ import {
   PaymentProviderError,
   createCheckoutSession,
 } from '../services/paymentsService';
+import {
+  OrderValidationError,
+  resolvePaymentStatus,
+} from '../services/orderService';
 import { failure, ok } from '../utils/responses';
 
 export function paymentsController(
@@ -44,6 +48,47 @@ export function paymentsController(
         return;
       }
       console.error('[Payment] Unexpected error:', err);
+      next(err);
+    });
+}
+
+/**
+ * Resolves a checkout that ended without a client-side success signal
+ * (`unconfirmed` / dropped UPI redirect). Asks Razorpay for the payment state
+ * so the app can show "Payment successful" and surface the Confirmed order
+ * without waiting on the webhook.
+ */
+export function paymentsResolveController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const { uid, email } = req as AuthenticatedRequest;
+  const { razorpayOrderId, fcmToken } = (req.body ?? {}) as {
+    razorpayOrderId?: unknown;
+    fcmToken?: unknown;
+  };
+
+  if (!uid) {
+    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    return;
+  }
+
+  resolvePaymentStatus(
+    typeof razorpayOrderId === 'string' ? razorpayOrderId : '',
+    uid,
+    {
+      email,
+      fcmToken: typeof fcmToken === 'string' ? fcmToken : undefined,
+    },
+  )
+    .then((result) => ok(res, result))
+    .catch((err: unknown) => {
+      if (err instanceof OrderValidationError) {
+        failure(res, 400, 'VALIDATION', err.message);
+        return;
+      }
+      console.error('[Payment] Resolve error:', err);
       next(err);
     });
 }

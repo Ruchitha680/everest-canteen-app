@@ -10,11 +10,12 @@ import type {
 const CHECKOUT_JS_URL =
   'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
 
-// Razorpay can fire handler(={payment captured}) a few hundred ms AFTER the
-// modal's ondismiss fires (e.g. a card payment settling as the user closes
-// the sheet). We give a genuine success a short grace window so a real charge
-// never resolves as 'cancelled' and leaves the user thinking nothing happened.
-const ONDISMISS_GRACE_MS = 500;
+// UPI redirects to an external app and only fires the success handler on
+// return, so a genuine success needs a grace window that covers that
+// round-trip. Dismissal alone is NOT a failure: after the grace window it
+// resolves as 'unconfirmed' so the caller waits on the server webhook
+// authority instead of falsely cancelling a real charge.
+const ONDISMISS_GRACE_MS = 10_000;
 
 type WebRazorpayInstance = {
   open: () => void;
@@ -212,7 +213,11 @@ async function openWebCheckout(
       modal: {
         ondismiss: () => {
           dismissTimer = setTimeout(
-            () => settle({ kind: 'cancelled' }),
+            () =>
+              settle({
+                kind: 'unconfirmed',
+                message: 'Payment status is being confirmed.',
+              }),
             ONDISMISS_GRACE_MS,
           );
         },
