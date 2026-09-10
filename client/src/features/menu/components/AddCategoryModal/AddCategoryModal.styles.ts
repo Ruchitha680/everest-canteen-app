@@ -6,13 +6,7 @@ const MIN_TILE = 48;
 const MAX_ICONS = 6;
 
 export const createStyles = (
-  {
-    colors,
-    radius,
-    spacing,
-    typography,
-    fonts,
-  }: Theme,
+  { colors, radius, spacing, typography, fonts }: Theme,
   viewportWidth: number,
 ) => {
   const isDialog =
