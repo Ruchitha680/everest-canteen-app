@@ -8,13 +8,14 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PasswordInputField } from '../../../../components/PasswordInputField/PasswordInputField';
 import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButton';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import strings from '../../../../constants/strings.json';
+import { Feather } from '@expo/vector-icons';
 import { getAuthenticatedEmail } from '../../../../services/firebase/firebase';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { CompleteAccount, VerifiedEmailSource } from '../../types';
@@ -29,6 +30,10 @@ import {
 } from '../../services/verifiedEmailSource';
 import { createStyles } from './CompleteProfileScreen.styles';
 import { NAME_MAX_LENGTH } from '../../utils/registrationValidation';
+
+// How long the green success toast stays on the Complete Profile screen before
+// the freshly registered member is routed to the menu.
+const SUCCESS_TOAST_NAVIGATION_DELAY_MS = 1200;
 
 interface CompleteProfileScreenProps {
   verifiedEmailSource?: VerifiedEmailSource;
@@ -50,6 +55,7 @@ export function CompleteProfileScreen({
 
   const router = useRouter();
   const { isAuthenticated, setRole } = useSession();
+  const navigateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { mode, oobCode } = useLocalSearchParams<{
     mode?: string;
@@ -64,20 +70,36 @@ export function CompleteProfileScreen({
     null,
   );
   const [handoffMissing, setHandoffMissing] = useState(false);
-  const [registrationSuccess, setRegistrationSuccess] = useState(false);
   const [pendingNavigate, setPendingNavigate] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (navigateTimerRef.current) {
+        clearTimeout(navigateTimerRef.current);
+        navigateTimerRef.current = null;
+      }
+
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     // A successful registration is already an active Firebase session (the
     // profile save finalized the account while signed in), so the role is not
     // discovered reactively like on a normal restore. Publish it via setRole
     // so isAuthenticated flips true and the Menu guard never bounces the
-    // freshly registered member back to Sign-In.
+    // freshly registered member back to Sign-In. Carry the role in the URL so
+    // the menu renders directly instead of bouncing through its role guard.
     if (!pendingNavigate || !isAuthenticated) {
       return;
     }
     setPendingNavigate(false);
-    router.replace('/menu');
+    router.replace('/menu?role=user');
   }, [pendingNavigate, isAuthenticated, router]);
 
   useEffect(() => {
@@ -119,13 +141,23 @@ export function CompleteProfileScreen({
     authenticatedEmail,
     ...(complete ? { complete } : {}),
     onComplete: () => {
-      setRegistrationSuccess(true);
-
       clearVerifiedEmail();
       clearPendingRegistrationEmail();
 
-      setRole('user');
-      setPendingNavigate(true);
+      // Show the green success toast on this screen first, then step to the
+      // menu so the confirmation is not swallowed by the navigation. The role
+      // is published at the same moment to keep the Menu guard from bouncing
+      // the freshly registered member back to Sign-In.
+      setToastMessage(strings.auth.registration.successToast);
+      toastTimerRef.current = setTimeout(() => {
+        toastTimerRef.current = null;
+        setToastMessage(null);
+      }, 4000);
+      navigateTimerRef.current = setTimeout(() => {
+        navigateTimerRef.current = null;
+        setRole('user');
+        setPendingNavigate(true);
+      }, SUCCESS_TOAST_NAVIGATION_DELAY_MS);
     },
   });
 
@@ -317,19 +349,23 @@ export function CompleteProfileScreen({
               disabled={!canCreateAccount}
               titleStyle={{ fontSize: 18 }}
             />
-
-            {registrationSuccess ? (
-              <View style={styles.successBanner} testID="registration-success">
-                <View style={styles.successIcon}>
-                  <Text style={styles.successIconText}>{'check'}</Text>
-                </View>
-
-                <Text style={styles.successText}>
-                  {strings.auth.registration.successMessage}
-                </Text>
-              </View>
-            ) : null}
           </View>
+
+          {toastMessage ? (
+            <View
+              testID="complete-profile-toast"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              style={styles.toast}
+            >
+              <Feather
+                name="check-circle"
+                size={18}
+                color={theme.colors.green}
+              />
+              <Text style={styles.toastText}>{toastMessage}</Text>
+            </View>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingContainer>
     </View>

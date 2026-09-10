@@ -234,17 +234,22 @@ describe('CompleteProfileScreen', () => {
       password: 'MySecure#Pass1',
     } satisfies ProfileCompletionPayload);
 
-    const banner = root.findByProps({ testID: 'registration-success' });
-    expect(banner).toBeTruthy();
+    expect(
+      root.findAllByProps({ testID: 'registration-success' }),
+    ).toHaveLength(0);
+    expect(mockReplace).not.toHaveBeenCalled();
     expect(
       root
         .findAllByType(Text)
         .map((node) => node.props.children)
-        .filter((value) => value === registration.successMessage),
+        .filter((value) => value === registration.successToast),
     ).toHaveLength(1);
+    const toast = root.findByProps({ testID: 'complete-profile-toast' });
+    expect(toast.props.accessibilityRole).toBe('alert');
   });
 
   it('shows the loading state and navigates to Menu after success', async () => {
+    jest.useFakeTimers();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -276,7 +281,17 @@ describe('CompleteProfileScreen', () => {
       await submission;
     });
 
-    expect(root.findByProps({ testID: 'registration-success' })).toBeTruthy();
+    expect(mockSession.setRole).not.toHaveBeenCalled();
+    expect(
+      root
+        .findAllByType(Text)
+        .map((node) => node.props.children)
+        .filter((value) => value === registration.successToast),
+    ).toHaveLength(1);
+
+    await act(async () => {
+      jest.advanceTimersByTime(1200);
+    });
 
     expect(mockSession.setRole).toHaveBeenCalledWith('user');
     expect(mockReplace).not.toHaveBeenCalled();
@@ -293,7 +308,41 @@ describe('CompleteProfileScreen', () => {
       );
     });
 
-    expect(mockReplace).toHaveBeenCalledWith('/menu');
+    expect(mockReplace).toHaveBeenCalledWith('/menu?role=user');
+    jest.useRealTimers();
+  });
+
+  it('hides the success toast automatically after 4 seconds', async () => {
+    jest.useFakeTimers();
+    const complete = createCompleteMock();
+    const root = await renderScreen({
+      source: createSource('aayush@example.com'),
+      complete,
+    });
+    await fillValidForm(root);
+
+    await act(async () => {
+      findSubmitButton(root).props.onPress();
+    });
+
+    expect(
+      root.findByProps({ testID: 'complete-profile-toast' }),
+    ).toBeDefined();
+
+    await act(async () => {
+      jest.advanceTimersByTime(3999);
+    });
+    expect(
+      root.findByProps({ testID: 'complete-profile-toast' }),
+    ).toBeDefined();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(
+      root.findAllByProps({ testID: 'complete-profile-toast' }),
+    ).toHaveLength(0);
+    jest.useRealTimers();
   });
 
   it('keeps Create Account enabled and shows inline field errors, never completing, when values are invalid', async () => {
@@ -491,6 +540,7 @@ describe('CompleteProfileScreen', () => {
     });
 
     it('clears the session handoff after successful completion and routes to Menu', async () => {
+      jest.useFakeTimers();
       setVerifiedEmail('aayush@example.com');
       const complete = createCompleteMock();
       const { root, rerender } = await renderSessionScreen({ complete });
@@ -501,6 +551,17 @@ describe('CompleteProfileScreen', () => {
       });
 
       expect(complete).toHaveBeenCalledTimes(1);
+      expect(mockSession.setRole).not.toHaveBeenCalled();
+      expect(
+        root
+          .findAllByType(Text)
+          .map((node) => node.props.children)
+          .filter((value) => value === registration.successToast),
+      ).toHaveLength(1);
+
+      await act(async () => {
+        jest.advanceTimersByTime(1200);
+      });
       expect(mockSession.setRole).toHaveBeenCalledWith('user');
 
       await act(async () => {
@@ -508,10 +569,11 @@ describe('CompleteProfileScreen', () => {
       });
       await rerender();
 
-      expect(mockReplace).toHaveBeenCalledWith('/menu');
+      expect(mockReplace).toHaveBeenCalledWith('/menu?role=user');
       await expect(
         sessionVerifiedEmailSource.getVerifiedEmail(),
       ).resolves.toBeNull();
+      jest.useRealTimers();
     });
 
     it('blocks completion and returns to Verify when the handoff is missing', async () => {
