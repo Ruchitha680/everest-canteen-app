@@ -219,6 +219,22 @@ describe('profileService', () => {
 
       expect(mockApiGet).not.toHaveBeenCalled();
     });
+
+    it('deduplicates concurrent fetches for the same email and role', async () => {
+      let resolveRequest!: (value: unknown) => void;
+      const pending = new Promise((resolve) => {
+        resolveRequest = resolve;
+      });
+      mockApiGet.mockReturnValue(pending);
+
+      const first = fetchProfileByEmail('divya@everest.engineering', 'user');
+      const second = fetchProfileByEmail('divya@everest.engineering', 'user');
+
+      expect(mockApiGet).toHaveBeenCalledTimes(1);
+      resolveRequest({ user: null });
+      const [a, b] = await Promise.all([first, second]);
+      expect(a).toEqual(b);
+    });
   });
 
   describe('saveProfileEdits', () => {

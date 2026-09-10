@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { Role } from '../../auth/types';
+import { peekCachedProfile, setCachedProfile } from '../services/profileCache';
 import { setCachedDisplayName } from '../services/profileDisplayCache';
 import {
   buildPlaceholderProfile,
@@ -16,31 +17,49 @@ interface UseProfileResult {
 
 /**
  * Load-state machine for the Profile screen: idle → loading → ready | error.
- * `retry` re-runs the whole load after a failure (spec FR-011).
+ * Revisits paint a cached profile immediately (background revalidation in a
+ * `refreshing` state) so the screen never flashes a loading spinner; `retry`
+ * re-runs the load after a failure (spec FR-011).
  */
 export function useProfile(
   role: Role,
   identityEmail?: string | null,
 ): UseProfileResult {
-  const [state, setState] = useState<ProfileLoadState>({ status: 'idle' });
+  const [state, setState] = useState<ProfileLoadState>(() => {
+    const email = identityEmail ?? resolveIdentityEmail(role);
+    const cached = email ? peekCachedProfile(email) : null;
+    return cached
+      ? { status: 'refreshing', profile: cached }
+      : { status: 'idle' };
+  });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
     async function load(): Promise<void> {
-      setState({ status: 'loading' });
+      const email = identityEmail ?? resolveIdentityEmail(role);
+      const cached = email ? peekCachedProfile(email) : null;
+      setState((prev) => {
+        if (cached) {
+          return { status: 'refreshing', profile: cached };
+        }
+        if (prev.status === 'ready') {
+          return { status: 'refreshing', profile: prev.profile };
+        }
+        return { status: 'loading' };
+      });
       try {
-        const email = identityEmail ?? resolveIdentityEmail(role);
         const profile = email
           ? await fetchProfileByEmail(email, role)
           : buildPlaceholderProfile(role);
         if (!cancelled) {
-          // Only cache a real profile name for the header. A placeholder
+          // Only cache a real profile for the header. A placeholder
           // ('User'/'Chef') must never be persisted, otherwise refreshing
           // would keep showing 'Hi, User' until the real identity resolves.
           if (email) {
             setCachedDisplayName(profile.displayName);
+            setCachedProfile(email, profile);
           }
           setState({ status: 'ready', profile });
         }

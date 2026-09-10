@@ -135,14 +135,45 @@ export async function saveProfileEdits(
   });
 }
 
+const inflightFetches = new Map<string, Promise<ProfileView>>();
+
 /**
  * Fetches the member account via the server API (Admin SDK — Firestore
  * rules deny direct client reads of `users`). A missing account is not an
  * error — the view degrades to whatever the identity provides (spec
  * FR-010). API failures propagate so callers can surface the error/retry
  * state (spec FR-011).
+ *
+ * Concurrent callers for the same email+role share a single in-flight
+ * request instead of each issuing their own identical GET.
  */
 export async function fetchProfileByEmail(
+  email: string,
+  role: Role,
+): Promise<ProfileView> {
+  const key = `${email.trim().toLowerCase()}::${role}`;
+  const inflight = inflightFetches.get(key);
+  if (inflight) {
+    return inflight;
+  }
+  const request = fetchProfileByEmailUncached(email, role);
+  inflightFetches.set(key, request);
+  request.then(
+    () => {
+      if (inflightFetches.get(key) === request) {
+        inflightFetches.delete(key);
+      }
+    },
+    () => {
+      if (inflightFetches.get(key) === request) {
+        inflightFetches.delete(key);
+      }
+    },
+  );
+  return request;
+}
+
+async function fetchProfileByEmailUncached(
   email: string,
   role: Role,
 ): Promise<ProfileView> {

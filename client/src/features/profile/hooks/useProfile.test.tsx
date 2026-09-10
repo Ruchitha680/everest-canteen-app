@@ -13,6 +13,13 @@ jest.mock('../services/profileService', () => ({
   fetchProfileByEmail: (...args: unknown[]) => mockLoadProfile(...args),
 }));
 
+const mockPeekCachedProfile = jest.fn();
+const mockSetCachedProfile = jest.fn();
+jest.mock('../services/profileCache', () => ({
+  peekCachedProfile: () => mockPeekCachedProfile(),
+  setCachedProfile: (...args: unknown[]) => mockSetCachedProfile(...args),
+}));
+
 import { useProfile } from './useProfile';
 
 import type { ProfileLoadState } from '../types';
@@ -50,6 +57,9 @@ describe('useProfile', () => {
     mockLoadProfile.mockReset();
     mockResolveIdentity.mockReset();
     mockResolveIdentity.mockReturnValue('fixed@everest.engineering');
+    mockPeekCachedProfile.mockReset();
+    mockPeekCachedProfile.mockReturnValue(null);
+    mockSetCachedProfile.mockReset();
   });
 
   it('moves idle → loading → ready with the fetched profile', async () => {
@@ -73,6 +83,47 @@ describe('useProfile', () => {
       throw new Error(`expected ready state, got ${ready?.status ?? 'none'}`);
     }
     expect(ready.profile.displayName).toBe('Divya');
+  });
+
+  it('shows the cached profile immediately on mount without a loading spinner', async () => {
+    mockPeekCachedProfile.mockReturnValue({
+      role: 'user',
+      initial: 'D',
+      displayName: 'Divya',
+      email: 'divya@everest.engineering',
+      phoneNumber: null,
+    });
+    mockLoadProfile.mockResolvedValue({
+      role: 'user',
+      initial: 'D',
+      displayName: 'Divya',
+      email: 'divya@everest.engineering',
+      phoneNumber: null,
+    });
+    const { states, Probe } = createProbe();
+
+    await act(async () => {
+      renderer.create(<Probe />);
+    });
+
+    expect(states.some((state) => state.status === 'loading')).toBe(false);
+    const first = states[0];
+    if (first?.status === 'refreshing') {
+      expect(first.profile.displayName).toBe('Divya');
+    } else {
+      throw new Error(
+        `expected refreshing state, got ${first?.status ?? 'none'}`,
+      );
+    }
+    const ready = states[states.length - 1];
+    if (!ready || ready.status !== 'ready') {
+      throw new Error(`expected ready state, got ${ready?.status ?? 'none'}`);
+    }
+    expect(ready.profile.displayName).toBe('Divya');
+    expect(mockSetCachedProfile).toHaveBeenCalledWith(
+      'fixed@everest.engineering',
+      expect.objectContaining({ displayName: 'Divya' }),
+    );
   });
 
   it('falls back to a placeholder profile when no identity is available', async () => {
@@ -132,5 +183,47 @@ describe('useProfile', () => {
     expect(mockLoadProfile).toHaveBeenCalledTimes(2);
     const ready = states.find((state) => state.status === 'ready');
     expect(ready).toBeTruthy();
+  });
+
+  it('keeps the previous profile visible (refreshing) when retrying from ready', async () => {
+    mockLoadProfile.mockResolvedValueOnce({
+      role: 'user',
+      initial: 'D',
+      displayName: 'Divya',
+      email: 'divya@everest.engineering',
+      phoneNumber: null,
+    });
+    mockLoadProfile.mockResolvedValueOnce({
+      role: 'user',
+      initial: 'P',
+      displayName: 'Priya',
+      email: 'priya@everest.engineering',
+      phoneNumber: null,
+    });
+    const { states, Probe } = createProbe();
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<Probe />);
+    });
+    expect(states[states.length - 1]).toMatchObject({
+      status: 'ready',
+      profile: { displayName: 'Divya' },
+    });
+
+    const retryTrigger = tree.root.findByProps({ children: 'retry' });
+    await act(async () => {
+      retryTrigger.props.onPress();
+    });
+
+    const refreshing = states.find((state) => state.status === 'refreshing');
+    expect(refreshing).toBeTruthy();
+    if (refreshing?.status === 'refreshing') {
+      expect(refreshing.profile.displayName).toBe('Divya');
+    }
+    const ready = states[states.length - 1];
+    if (!ready || ready.status !== 'ready') {
+      throw new Error(`expected ready state, got ${ready?.status ?? 'none'}`);
+    }
+    expect(ready.profile.displayName).toBe('Priya');
   });
 });
