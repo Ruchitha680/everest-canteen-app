@@ -91,6 +91,7 @@ interface AppHeaderProps {
   status?: ServiceStatus;
   isSavingStatus?: boolean;
   onToggleStatus?: () => void;
+  disabled?: boolean;
 }
 
 /**
@@ -108,6 +109,7 @@ export function AppHeader({
   status,
   isSavingStatus = false,
   onToggleStatus,
+  disabled = false,
 }: AppHeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -161,16 +163,27 @@ export function AppHeader({
                   key={tab.id}
                   testID={`nav-${tab.id}`}
                   accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  style={[styles.navPill, active && styles.navPillActive]}
+                  accessibilityState={{
+                    selected: active,
+                    disabled,
+                  }}
+                  style={[
+                    styles.navPill,
+                    active && styles.navPillActive,
+                    disabled && styles.navPillDisabled,
+                  ]}
                   onPress={
-                    onSelectTab && !active
+                    onSelectTab && !active && !disabled
                       ? () => onSelectTab(tab.id)
                       : undefined
                   }
                 >
                   <Text
-                    style={[styles.navLabel, active && styles.navLabelActive]}
+                    style={[
+                      styles.navLabel,
+                      active && styles.navLabelActive,
+                      disabled && styles.navLabelDisabled,
+                    ]}
                   >
                     {tab.label}
                   </Text>
@@ -200,7 +213,10 @@ export function AppHeader({
           testID="header-profile-avatar"
           accessibilityRole="button"
           accessibilityLabel={strings.profile.avatarAccessibilityLabel}
-          onPress={() => router.push(`/profile?role=${role}`)}
+          accessibilityState={{ disabled }}
+          onPress={
+            disabled ? undefined : () => router.push(`/profile?role=${role}`)
+          }
         >
           {avatarInitial ? (
             <Text style={styles.avatarInitial}>{avatarInitial}</Text>

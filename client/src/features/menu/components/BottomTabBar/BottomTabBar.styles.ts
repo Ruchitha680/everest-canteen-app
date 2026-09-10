@@ -27,6 +27,9 @@ export const createStyles = (
     tabActive: {
       backgroundColor: colors.accentSoft,
     },
+    tabDisabled: {
+      opacity: 0.5,
+    },
     emojiWrap: {
       alignItems: 'center',
       justifyContent: 'center',
@@ -54,5 +57,8 @@ export const createStyles = (
     labelActive: {
       fontFamily: fonts.bold,
       color: colors.accent,
+    },
+    labelDisabled: {
+      color: colors.muted,
     },
   });

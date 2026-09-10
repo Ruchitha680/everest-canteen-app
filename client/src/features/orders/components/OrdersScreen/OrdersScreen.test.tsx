@@ -51,6 +51,7 @@ import {
 } from '../../../auth/context/SessionContext';
 import { CartProvider, useCart } from '../../../cart/context/CartContext';
 import { MenuDataProvider } from '../../../menu/context/MenuDataContext';
+import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { OrdersScreen } from './OrdersScreen';
 import {
@@ -247,10 +248,12 @@ async function renderOrders(isCompact = false) {
         <SessionProvider>
           <MenuDataProvider>
             <CartProvider>
-              <SessionRoleSetter />
-              <TapToAdd itemId="breakfast-aloo-paratha" />
-              <TapToAdd itemId="snacks-samosa" label="add-samosa" />
-              <OrdersScreen isCompact={isCompact} />
+              <PaymentLockProvider>
+                <SessionRoleSetter />
+                <TapToAdd itemId="breakfast-aloo-paratha" />
+                <TapToAdd itemId="snacks-samosa" label="add-samosa" />
+                <OrdersScreen isCompact={isCompact} />
+              </PaymentLockProvider>
             </CartProvider>
           </MenuDataProvider>
         </SessionProvider>
@@ -1125,9 +1128,11 @@ describe('OrdersScreen', () => {
           <SessionProvider>
             <MenuDataProvider>
               <CartProvider>
-                <SessionRoleSetter />
-                <TapToAdd itemId="breakfast-aloo-paratha" />
-                <OrdersScreen isCompact={false} />
+                <PaymentLockProvider>
+                  <SessionRoleSetter />
+                  <TapToAdd itemId="breakfast-aloo-paratha" />
+                  <OrdersScreen isCompact={false} />
+                </PaymentLockProvider>
               </CartProvider>
             </MenuDataProvider>
           </SessionProvider>
