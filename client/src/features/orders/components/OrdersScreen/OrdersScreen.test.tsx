@@ -811,7 +811,7 @@ describe('OrdersScreen', () => {
     expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it('shows "confirming" fallback and keeps the cart when resolution is unreachable after dismissal', async () => {
+  it('shows the single success pop-up and keeps the cart when resolution is unreachable after dismissal', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -836,8 +836,11 @@ describe('OrdersScreen', () => {
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
     expect(
       tree.root.findByProps({
-        children: strings.payments.paymentReceivedWaitTitle,
+        children: strings.payments.paymentSuccessTitle,
       }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
     ).toBeDefined();
 
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
@@ -882,7 +885,7 @@ describe('OrdersScreen', () => {
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
   });
 
-  it('treats a rejected confirmation after payment as "received/confirming" and clears the cart', async () => {
+  it('treats a rejected confirmation after payment as a single success pop-up and clears the cart', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -907,12 +910,15 @@ describe('OrdersScreen', () => {
       await flushMicrotasks();
     });
 
-    // Because the payment was already collected, a confirm hiccup is shown as an
-    // optimistic "received / confirming" success, never a scary failure.
+    // Because the payment was already collected, a confirm hiccup is shown as a
+    // single success pop-up, never a scary failure and never a follow-up one.
     expect(
       tree.root.findByProps({
-        children: strings.payments.paymentReceivedWaitTitle,
+        children: strings.payments.paymentSuccessTitle,
       }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
     ).toBeDefined();
     expect(mockConfirmAndCreateOrder).toHaveBeenCalledTimes(1);
 
@@ -927,7 +933,7 @@ describe('OrdersScreen', () => {
     expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
   });
 
-  it('makes a single best-effort confirm and treats a transient network failure as "received/confirming"', async () => {
+  it('makes a single best-effort confirm and treats a transient network failure as one success pop-up', async () => {
     const tree = await renderOrders();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -943,7 +949,7 @@ describe('OrdersScreen', () => {
     });
     // A transient network rejection must NOT trigger a retry loop: the order
     // is placed by the webhook authority, so the client fires a single
-    // best-effort confirm and falls back to the "received / confirming" state.
+    // best-effort confirm and falls back to the one success pop-up.
     mockConfirmAndCreateOrder.mockRejectedValue(
       new ApiError(0, 'NETWORK', 'Network request failed'),
     );
@@ -958,8 +964,11 @@ describe('OrdersScreen', () => {
     expect(mockConfirmAndCreateOrder).toHaveBeenCalledTimes(1);
     expect(
       tree.root.findByProps({
-        children: strings.payments.paymentReceivedWaitTitle,
+        children: strings.payments.paymentSuccessTitle,
       }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
     ).toBeDefined();
   });
 
@@ -1035,7 +1044,7 @@ describe('OrdersScreen', () => {
     expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
   });
 
-  it('keeps reconciling a dropped iOS checkout and flips "confirming" to a hard success once paid', async () => {
+  it('keeps reconciling a dropped iOS checkout while keeping a single success pop-up once paid', async () => {
     jest.useFakeTimers();
     let tree: renderer.ReactTestRenderer | null = null;
     try {
@@ -1062,11 +1071,15 @@ describe('OrdersScreen', () => {
           .props.onPress();
       });
 
-      // First fallback is the optimistic "received / confirming" state.
+      // The single success pop-up is shown immediately on the unreachable
+      // fallback — there is no intermediate "confirming" pop-up.
       expect(
         tree!.root.findByProps({
-          children: strings.payments.paymentReceivedWaitTitle,
+          children: strings.payments.paymentSuccessTitle,
         }),
+      ).toBeDefined();
+      expect(
+        tree!.root.findByProps({ children: strings.payments.paymentSuccess }),
       ).toBeDefined();
 
       // Advance past the initial 2.5s poll delay.
@@ -1074,7 +1087,9 @@ describe('OrdersScreen', () => {
         jest.advanceTimersByTime(2500);
       });
 
-      // The poll reconciled with Razorpay → the order exists → hard success.
+      // The poll reconciled with Razorpay → the order exists. Reconciliation
+      // must never push a second pop-up: the SAME single success pop-up stays.
+      expect(mockResolvePaymentStatus).toHaveBeenCalledTimes(2);
       expect(
         tree!.root.findByProps({
           children: strings.payments.paymentSuccessTitle,
