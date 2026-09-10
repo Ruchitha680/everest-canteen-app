@@ -217,8 +217,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   /**
    * While a checkout hangs in the unconfirmed/confirming state, keep asking the
    * server to reconcile it with Razorpay. Each `paid` response is the server
-   * creating the order (idempotent), so the "confirming" pop-up flips to a true
-   * success the moment money is verified — without waiting on the webhook.
+   * creating the order (idempotent). The single success pop-up was already
+   * shown, so a confirmed reconciliation only clears the marker, resets the
+   * cart, and refreshes the list so the order surfaces — never a second pop-up.
    */
   useEffect(() => {
     if (!pendingConfirmOrderId) {
@@ -259,11 +260,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           void clearPendingPayment();
           cart.reset();
           setOrdersRefresh((count) => count + 1);
-          setPaymentPopup({
-            variant: 'success',
-            title: strings.payments.paymentSuccessTitle,
-            message: strings.payments.paymentSuccess,
-          });
           return;
         }
       } catch {
@@ -665,16 +661,15 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         }
 
         // The server is unreachable, so whether money moved is unknown. Never
-        // claim a cancel: keep the in-flight marker and surface the same
-        // optimistic "received / confirming" state used for a genuine UPI
-        // redirect — the poll loop below flips it to a firm success the moment
-        // Razorpay confirms the charge.
+        // claim a cancel: keep the in-flight marker and surface the single
+        // success pop-up so the poll loop below settles the order the moment
+        // Razorpay confirms the charge. One pop-up only — no second success.
         setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
         setOrdersRefresh((count) => count + 1);
         setPaymentPopup({
           variant: 'success',
-          title: strings.payments.paymentReceivedWaitTitle,
-          message: strings.payments.paymentReceivedWait,
+          title: strings.payments.paymentSuccessTitle,
+          message: strings.payments.paymentSuccess,
         });
         return;
       }
@@ -722,13 +717,14 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
         // The server could not be reached to verify the payment. Keep the
         // in-flight marker so the poll loop below (and the reload / tab-visible
-        // recovery) keeps reconciling until the order is created.
+        // recovery) keeps reconciling until the order is created. One success
+        // pop-up only — the reconciliation never shows a second one.
         setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
         setOrdersRefresh((count) => count + 1);
         setPaymentPopup({
           variant: 'success',
-          title: strings.payments.paymentReceivedWaitTitle,
-          message: result.message || strings.payments.paymentReceivedWait,
+          title: strings.payments.paymentSuccessTitle,
+          message: strings.payments.paymentSuccess,
         });
         return;
       }
@@ -764,18 +760,19 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           token,
         );
       } catch {
-        // The payment was already collected: treat this as "confirming…" rather
+        // The payment was already collected: treat this as confirming rather
         // than a failure. The Razorpay webhook is the authority that will place
         // the order, so a temporary confirm hiccup must not scare the user into
         // re-ordering (double charge). Keep the in-flight marker so the poll
-        // loop keeps reconciling until the order actually exists.
+        // loop keeps reconciling until the order actually exists — the single
+        // success pop-up stays and no second pop-up is shown.
         setProcessingOrder(false);
         setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
         setOrdersRefresh((count) => count + 1);
         setPaymentPopup({
           variant: 'success',
-          title: strings.payments.paymentReceivedWaitTitle,
-          message: strings.payments.paymentReceivedWait,
+          title: strings.payments.paymentSuccessTitle,
+          message: strings.payments.paymentSuccess,
         });
         cart.reset();
         return;
