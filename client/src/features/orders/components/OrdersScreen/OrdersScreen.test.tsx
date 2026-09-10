@@ -1154,6 +1154,44 @@ describe('OrdersScreen', () => {
     ).toBeDefined();
     expect(mockPendingRazorpayOrderId).toHaveLength(0);
   });
+
+  it('reconciles a remembered payment silently on tab return (no success pop-up)', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    // Reopening the app on top of Slack/WhatsApp: the payment resolved as paid
+    // but the user already dismissed/cancelled the checkout. Recover the order
+    // and clear the cart WITHOUT re-showing the success pop-up.
+    mockPendingRazorpayOrderId.push(SESSION.razorpayOrderId);
+    mockResolvePaymentStatus.mockResolvedValue({ paid: true });
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockResolvePaymentStatus).toHaveBeenCalledWith(
+      SESSION.razorpayOrderId,
+      'tok-1',
+    );
+    // Order recovered + cart cleared silently…
+    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
+    expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+    expect(mockPendingRazorpayOrderId).toHaveLength(0);
+    // …and NO success pop-up is shown.
+    expect(() =>
+      tree.root.findByProps({
+        children: strings.payments.paymentSuccessTitle,
+      }),
+    ).toThrow();
+  });
 });
 
 describe('OrdersScreen live status sync (009 US3)', () => {
