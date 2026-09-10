@@ -660,16 +660,16 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           return;
         }
 
-        // The server is unreachable, so whether money moved is unknown. Never
-        // claim a cancel: keep the in-flight marker and surface the single
-        // success pop-up so the poll loop below settles the order the moment
-        // Razorpay confirms the charge. One pop-up only — no second success.
+        // The server is unreachable, so whether money moved is unknown. Show the
+        // failure the user expects for a cancel, but keep the in-flight marker
+        // so the poll loop below still creates the order the moment Razorpay
+        // confirms the charge (if a redirect payment actually landed).
         setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
         setOrdersRefresh((count) => count + 1);
         setPaymentPopup({
-          variant: 'success',
-          title: strings.payments.paymentSuccessTitle,
-          message: strings.payments.paymentSuccess,
+          variant: 'error',
+          title: strings.payments.paymentCancelledTitle,
+          message: strings.payments.paymentCancelled,
         });
         return;
       }
@@ -688,7 +688,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       // The checkout closed without a success or explicit failure — the classic
       // UPI redirect where the sheet dismisses but the capture may still land.
       // The server resolves the truth from Razorpay: paid → real success,
-      // not paid → safe retry, unreachable → neutral confirming state.
+      // not paid → safe retry, unreachable → not-completed failure.
       if (result.kind === 'unconfirmed') {
         const resolved = await resolveCheckoutSession(checkoutSession, token);
 
@@ -715,16 +715,17 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           return;
         }
 
-        // The server could not be reached to verify the payment. Keep the
-        // in-flight marker so the poll loop below (and the reload / tab-visible
-        // recovery) keeps reconciling until the order is created. One success
-        // pop-up only — the reconciliation never shows a second one.
+        // The server could not be reached to verify the payment. The checkout
+        // closed without a charge, so surface the same "not completed" failure
+        // as a verified unpaid close, but keep the in-flight marker so the poll
+        // loop below (and the reload / tab-visible recovery) still creates the
+        // order if the payment actually landed. One pop-up only.
         setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
         setOrdersRefresh((count) => count + 1);
         setPaymentPopup({
-          variant: 'success',
-          title: strings.payments.paymentSuccessTitle,
-          message: strings.payments.paymentSuccess,
+          variant: 'error',
+          title: strings.payments.paymentNotCompletedTitle,
+          message: strings.payments.paymentNotCompleted,
         });
         return;
       }
