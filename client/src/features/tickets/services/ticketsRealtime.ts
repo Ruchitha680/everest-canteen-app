@@ -3,7 +3,8 @@ import { collection, onSnapshot, query } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '../../../services/firebase/firebase';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
-import { fetchTickets, toTicket } from './ticketApi';
+import { currentTokenOrNull, fetchTickets, toTicket } from './ticketApi';
+import { subscribeToSseStream } from '../../../services/api/sseClient';
 import type { Ticket } from '../types';
 
 export const TICKETS_POLL_INTERVAL_MS = 5000;
@@ -16,6 +17,10 @@ export const TICKETS_POLL_INTERVAL_MS = 5000;
  */
 export function realtimeTicketsSupported(): boolean {
   return Platform.OS === 'web' && remoteSyncEnabled();
+}
+
+export function realtimeTicketsSSESupported(): boolean {
+  return Platform.OS !== 'web' && remoteSyncEnabled();
 }
 
 function subscribeRemoteTickets(
@@ -82,20 +87,59 @@ export function subscribeToTicketUpdates(
     }
   };
 
-  let unsubscribeSnapshot: (() => void) | null = null;
+  let unsubscribeLive: (() => void) | null = null;
   if (realtimeTicketsSupported()) {
-    unsubscribeSnapshot = subscribeRemoteTickets(
+    unsubscribeLive = subscribeRemoteTickets(
       options,
       onTickets,
       // Web: a failed snapshot must not fall back to a timer poll.
       () => undefined,
     );
+  } else if (realtimeTicketsSSESupported()) {
+    let fellBack = false;
+    const startFallbackPolling = (): void => {
+      if (!fellBack) {
+        fellBack = true;
+        startPolling();
+      }
+    };
+    try {
+      unsubscribeLive = subscribeRemoteTicketsSSE(
+        onTickets,
+        startFallbackPolling,
+      );
+    } catch {
+      startFallbackPolling();
+    }
   } else {
     startPolling();
   }
 
   return () => {
     stopPolling();
-    unsubscribeSnapshot?.();
+    unsubscribeLive?.();
   };
+}
+
+export function subscribeRemoteTicketsSSE(
+  onTickets: (tickets: Ticket[]) => void,
+  onError?: () => void,
+): () => void {
+  return subscribeToSseStream({
+    path: '/api/v1/tickets/stream',
+    onPayload: (payload) => {
+      const raw = (payload as { tickets?: unknown } | null)?.tickets;
+      if (!Array.isArray(raw)) {
+        return;
+      }
+      const tickets = raw
+        .map((entry) =>
+          toTicket((entry ?? {}) as Parameters<typeof toTicket>[0]),
+        )
+        .filter((ticket): ticket is Ticket => ticket !== null);
+      onTickets(tickets);
+    },
+    onError,
+    getAuthToken: currentTokenOrNull,
+  });
 }

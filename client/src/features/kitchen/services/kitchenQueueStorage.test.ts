@@ -24,6 +24,9 @@ const mockSubscribeQueue = jest.fn((..._args: unknown[]) => jest.fn());
 jest.mock('./kitchenRealtime', () => ({
   subscribeRemotePendingOrders: (...args: unknown[]) =>
     mockSubscribeQueue(...args),
+  realtimeKitchenSSESupported: () => false,
+  subscribeRemotePendingOrdersSSE: (...args: unknown[]) =>
+    mockSubscribeQueue(...args),
 }));
 
 const mockGetItem = AsyncStorage.getItem as jest.Mock;

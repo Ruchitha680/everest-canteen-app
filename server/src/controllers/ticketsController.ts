@@ -17,6 +17,8 @@ import {
 import { getUserContact } from '../models/ticketModel';
 import { isChefIdentity } from '../middleware/requireChef';
 import { created, failure, ok } from '../utils/responses';
+import { writeSseStream } from '../utils/sse';
+import { onTicketsChange } from '../services/ticketsEvents';
 
 function requireUid(req: Request, res: Response): string | null {
   const { uid } = req as AuthenticatedRequest;
@@ -176,6 +178,24 @@ export function ticketsCleanupController(
   purgeResolvedTickets()
     .then((deleted) => ok(res, { deleted }))
     .catch(next);
+}
+
+export function ticketsStreamHandler(req: Request, res: Response): void {
+  const uid = requireUid(req, res);
+  if (!uid) {
+    return;
+  }
+  const chef = isChef(req);
+  writeSseStream(req, res, (send) => {
+    void listTicketsForViewer(uid, chef)
+      .then(({ tickets }) => send({ tickets }))
+      .catch(() => undefined);
+    return onTicketsChange(() => {
+      void listTicketsForViewer(uid, chef)
+        .then(({ tickets }) => send({ tickets }))
+        .catch(() => undefined);
+    });
+  });
 }
 
 export async function resolveNamesController(

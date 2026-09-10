@@ -26,6 +26,7 @@ import {
   sendOrderCompletedNotification,
   sendOrderPlacedNotification,
 } from './notificationService';
+import { emitOrdersChange } from './ordersEvents';
 
 export class OrderValidationError extends Error {
   constructor(message: string) {
@@ -262,6 +263,7 @@ export async function createOrderForPaidIntent(input: {
    * the existing order and does not send another notification.
    */
   if (claim.kind === 'created') {
+    emitOrdersChange({ uid: intent.uid });
     /*
      * IMPORTANT:
      * Await the notification before returning the HTTP response.
@@ -519,6 +521,7 @@ export async function markOrderDone(
    * or roll back the order.
    */
   try {
+    emitOrdersChange({ uid: found.data.uid });
     await sendOrderCompletedNotification(found.data);
   } catch (err) {
     console.error('[Order] Error triggering completion notification:', err);

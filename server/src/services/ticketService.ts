@@ -19,6 +19,7 @@ import {
   sendTicketRaisedNotification,
   sendTicketResolvedNotification,
 } from './notificationService';
+import { emitTicketsChange } from './ticketsEvents';
 import type {
   TicketCategoryId,
   TicketDocument,
@@ -145,6 +146,7 @@ export async function reportTicket(
     updatedAt: now,
   };
   await createTicket(document);
+  emitTicketsChange();
   if (raisedByRole === 'user') {
     try {
       const claimed = await claimTicketNotification(document.ticketId);
@@ -235,6 +237,7 @@ export async function editOwnTicket(
   const fields = parseTicketFields(rawBody);
   const description = readOptionalDescription(rawBody);
   await updateTicketFields(ticketId, { ...fields, description });
+  emitTicketsChange();
   const updated = {
     ...ticket,
     ...fields,
@@ -259,6 +262,7 @@ export async function deleteOwnTicket(
     throw new TicketStateConflictError('Resolved tickets cannot be deleted');
   }
   await deleteTicketById(ticketId);
+  emitTicketsChange();
   return { deleted: true };
 }
 
@@ -291,6 +295,7 @@ export async function resolveTicketAsChef(
 ): Promise<TicketResponse> {
   const outcome = await resolveOpenTicketAtomically(ticketId);
   if (outcome.kind === 'applied' && outcome.document) {
+    emitTicketsChange();
     const resolved = outcome.document;
     try {
       await sendTicketResolvedNotification(resolved);
@@ -316,6 +321,9 @@ export async function purgeResolvedTickets(): Promise<number> {
     if (await deleteResolvedTicketAtomically(ticketId)) {
       deleted += 1;
     }
+  }
+  if (deleted > 0) {
+    emitTicketsChange();
   }
   return deleted;
 }

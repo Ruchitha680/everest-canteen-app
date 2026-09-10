@@ -11,6 +11,8 @@ import {
   hasChefAuthority,
 } from '../utils/httpGuards';
 import { created, ok } from '../utils/responses';
+import { writeSseStream } from '../utils/sse';
+import { onMenuCategoriesChange } from '../services/menuCategoriesEvents';
 
 export async function listCategoriesHandler(
   _req: Request,
@@ -22,6 +24,19 @@ export async function listCategoriesHandler(
   } catch (error) {
     handleDomainError(error, res, next);
   }
+}
+
+export function menuCategoriesStreamHandler(req: Request, res: Response): void {
+  writeSseStream(req, res, (send) => {
+    void listCategories()
+      .then((categories) => send({ categories }))
+      .catch(() => undefined);
+    return onMenuCategoriesChange(() => {
+      void listCategories()
+        .then((categories) => send({ categories }))
+        .catch(() => undefined);
+    });
+  });
 }
 
 export async function createCategoryHandler(

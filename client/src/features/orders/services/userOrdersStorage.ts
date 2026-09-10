@@ -6,7 +6,11 @@ import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { listOrders } from './ordersApi';
-import { subscribeRemoteUserOrders } from './orderRealtime';
+import {
+  realtimeUserOrdersSSESupported,
+  subscribeRemoteUserOrders,
+  subscribeRemoteUserOrdersSSE,
+} from './orderRealtime';
 
 export const USER_ORDERS_STORAGE_KEY = 'orders.user.v1';
 
@@ -150,6 +154,27 @@ export function subscribeToUserOrders(
         );
       } catch {
         warnSnapshotFailedOnce();
+      }
+    } else if (realtimeUserOrdersSSESupported()) {
+      let fellBack = false;
+      const startFallbackPolling = () => {
+        if (!fellBack) {
+          fellBack = true;
+          stopPolling = startPolling();
+        }
+      };
+      try {
+        unsubscribers.push(
+          subscribeRemoteUserOrdersSSE(
+            (orders) => {
+              void saveUserOrders(orders).then(handler);
+            },
+            startFallbackPolling,
+            getAuthToken,
+          ),
+        );
+      } catch {
+        startFallbackPolling();
       }
     } else {
       stopPolling = startPolling();

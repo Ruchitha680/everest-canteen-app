@@ -8,6 +8,7 @@ import {
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '../../../services/firebase/firebase';
+import { subscribeToSseStream } from '../../../services/api/sseClient';
 import { remoteSyncEnabled } from './menuApi';
 import type { MenuCategory, MenuItem, ServiceStatus } from '../types';
 
@@ -25,6 +26,14 @@ const DEFAULT_MAX_QUANTITY = 20;
 
 export function realtimeMenuSupported(): boolean {
   return Platform.OS === 'web' && remoteSyncEnabled();
+}
+
+export function realtimeMenuItemsSSESupported(): boolean {
+  return Platform.OS !== 'web' && remoteSyncEnabled();
+}
+
+export function realtimeMenuCategoriesSSESupported(): boolean {
+  return Platform.OS !== 'web' && remoteSyncEnabled();
 }
 
 function toMenuItem(id: string, data: unknown): MenuItem | null {
@@ -148,4 +157,58 @@ export function subscribeRemoteCanteenStatus(
     },
     () => onError?.(),
   );
+}
+
+export function subscribeRemoteMenuItemsSSE(
+  onItems: (items: MenuItem[]) => void,
+  onError?: () => void,
+): () => void {
+  return subscribeToSseStream({
+    path: '/api/v1/menu/items/stream',
+    onPayload: (payload) => {
+      const raw = (payload as { items?: unknown } | null)?.items;
+      if (!Array.isArray(raw)) {
+        return;
+      }
+      const items = raw
+        .map((entry) =>
+          toMenuItem(
+            (entry as { id?: unknown })?.id === undefined
+              ? ''
+              : String((entry as { id: unknown }).id),
+            entry,
+          ),
+        )
+        .filter((item): item is MenuItem => item !== null);
+      onItems(items);
+    },
+    onError,
+  });
+}
+
+export function subscribeRemoteMenuCategoriesSSE(
+  onCategories: (categories: MenuCategory[]) => void,
+  onError?: () => void,
+): () => void {
+  return subscribeToSseStream({
+    path: '/api/v1/menu/categories/stream',
+    onPayload: (payload) => {
+      const raw = (payload as { categories?: unknown } | null)?.categories;
+      if (!Array.isArray(raw)) {
+        return;
+      }
+      const categories = raw
+        .map((entry) =>
+          toMenuCategory(
+            (entry as { id?: unknown })?.id === undefined
+              ? ''
+              : String((entry as { id: unknown }).id),
+            entry,
+          ),
+        )
+        .filter((category): category is MenuCategory => category !== null);
+      onCategories(categories);
+    },
+    onError,
+  });
 }

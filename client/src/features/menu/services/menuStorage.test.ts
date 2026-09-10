@@ -27,6 +27,9 @@ const mockRealtimeSupported = jest.fn(() => false);
 jest.mock('./menuRealtime', () => ({
   realtimeMenuSupported: () => mockRealtimeSupported(),
   subscribeRemoteMenu: (...args: unknown[]) => mockSubscribeRemoteMenu(...args),
+  realtimeMenuItemsSSESupported: () => false,
+  subscribeRemoteMenuItemsSSE: (...args: unknown[]) =>
+    mockSubscribeRemoteMenu(...args),
 }));
 
 const mockGetItem = AsyncStorage.getItem as jest.Mock;

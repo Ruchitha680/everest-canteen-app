@@ -10,7 +10,12 @@ import {
   remoteSyncEnabled,
   seedRemoteMenuItems,
 } from './menuApi';
-import { realtimeMenuSupported, subscribeRemoteMenu } from './menuRealtime';
+import {
+  realtimeMenuItemsSSESupported,
+  realtimeMenuSupported,
+  subscribeRemoteMenu,
+  subscribeRemoteMenuItemsSSE,
+} from './menuRealtime';
 
 const MENU_ITEMS_STORAGE_KEY = 'menu.items.v1';
 const SEED_PUSHED_STORAGE_KEY = 'menu.seedPushed.v1';
@@ -168,12 +173,6 @@ export async function seedRemoteMenuIfFirstRun(
   }
 }
 
-/**
- * Notifies the handler when the stored menu changes underneath the app:
- * another web tab wrote it (browser `storage` events fire only in tabs other
- * than the writer), the Firestore subscription pushed an update (web), or
- * the polling fallback found fresher data. Returns an unsubscribe function.
- */
 export function subscribeToMenuItems(handler: () => void): () => void {
   const unsubscribers: Array<() => void> = [];
 
@@ -229,6 +228,23 @@ export function subscribeToMenuItems(handler: () => void): () => void {
       } catch {
         // Firebase init can throw when the web config is incomplete.
         warnSnapshotFailedOnce();
+      }
+    } else if (realtimeMenuItemsSSESupported()) {
+      let fellBack = false;
+      const startFallbackPolling = () => {
+        if (!fellBack) {
+          fellBack = true;
+          stopPolling = startPolling();
+        }
+      };
+      try {
+        unsubscribers.push(
+          subscribeRemoteMenuItemsSSE((items) => {
+            void saveMenuItems(items).then(handler);
+          }, startFallbackPolling),
+        );
+      } catch {
+        startFallbackPolling();
       }
     } else {
       stopPolling = startPolling();
