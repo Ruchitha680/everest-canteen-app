@@ -1128,9 +1128,11 @@ describe('OrdersScreen', () => {
           <SessionProvider>
             <MenuDataProvider>
               <CartProvider>
-                <SessionRoleSetter />
-                <TapToAdd itemId="breakfast-aloo-paratha" />
-                <OrdersScreen isCompact={false} />
+                <PaymentLockProvider>
+                  <SessionRoleSetter />
+                  <TapToAdd itemId="breakfast-aloo-paratha" />
+                  <OrdersScreen isCompact={false} />
+                </PaymentLockProvider>
               </CartProvider>
             </MenuDataProvider>
           </SessionProvider>
