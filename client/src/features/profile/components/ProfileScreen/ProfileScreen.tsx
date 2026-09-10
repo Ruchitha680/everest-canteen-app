@@ -284,7 +284,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   };
 
   let content: ReactNode;
-  if (state.status === 'ready') {
+  if (state.status === 'ready' || state.status === 'refreshing') {
     content = (
       <>
         <IdentityBlock
@@ -367,7 +367,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
       </View>
       <View style={styles.content}>
         {content}
-        {state.status === 'ready' ? (
+        {state.status === 'ready' || state.status === 'refreshing' ? (
           <View style={styles.actions}>
             <AppButton
               label={strings.profile.signOut}
@@ -389,7 +389,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           </View>
         ) : null}
       </View>
-      {state.status === 'ready' && state.profile.uid ? (
+      {state.status === 'ready' || state.status === 'refreshing' ? (
         <EditProfileModal
           visible={editVisible}
           profile={state.profile}
@@ -452,7 +452,9 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
             await unregisterPushTokens(getIdToken).catch(() => undefined);
             await signOutLocally().catch(() => undefined);
             const deletedUid =
-              state.status === 'ready' ? state.profile.uid : null;
+              state.status === 'ready' || state.status === 'refreshing'
+                ? state.profile.uid
+                : null;
             // The local cart is keyed by the session uid (CartContext uses
             // `sessionUid` for `cart:{uid}` and Firestore sync), so prefer it
             // over the profile-record uid, which can be null or stale when the
