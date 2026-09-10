@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
@@ -55,14 +55,12 @@ describe('SignedInRedirect', () => {
     mockUseSession.mockReturnValue(session());
   });
 
-  it('shows a spinner while the session determination is loading', async () => {
+  it('keeps children mounted while the session determination is loading', async () => {
     mockUseSession.mockReturnValue(session({ isLoading: true }));
 
     const tree = await renderGuard();
 
-    expect(tree.root.findAllByType(ActivityIndicator).length).toBeGreaterThan(
-      0,
-    );
+    expect(tree.root.findByProps({ testID: 'guest' })).toBeDefined();
     expect(mockRedirectHrefs).toEqual([]);
   });
 
