@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { setNotificationsEnabled as persistNotificationsEnabled } from '../services/profileService';
 import {
+  getNotificationsEnabledSync,
   readNotificationPreference,
   requestNotificationPermission,
   setNotificationPreference,
@@ -24,7 +25,8 @@ export function useNotificationPreference(
   enabled: boolean;
   setEnabled: (value: boolean) => Promise<void>;
 } {
-  const [enabled, setEnabledState] = useState(false);
+  // Start from the in-memory preference so remounting never flips the toggle.
+  const [enabled, setEnabledState] = useState(getNotificationsEnabledSync);
 
   useEffect(() => {
     let active = true;
