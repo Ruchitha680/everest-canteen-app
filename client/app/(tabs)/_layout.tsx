@@ -85,6 +85,7 @@ const MemoizedAppHeader = memo(
     next: React.ComponentProps<typeof AppHeader>,
   ) =>
     prev.role === next.role &&
+    prev.userEmail === next.userEmail &&
     prev.isCompact === next.isCompact &&
     prev.activeTab === next.activeTab &&
     prev.ordersDot === next.ordersDot &&
@@ -184,6 +185,7 @@ export default function TabsLayout() {
 
       <MemoizedAppHeader
         role={role}
+        userEmail={session.user?.email}
         isCompact={isCompact}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}

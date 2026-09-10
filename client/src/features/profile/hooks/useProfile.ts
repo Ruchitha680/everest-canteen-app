@@ -18,7 +18,10 @@ interface UseProfileResult {
  * Load-state machine for the Profile screen: idle → loading → ready | error.
  * `retry` re-runs the whole load after a failure (spec FR-011).
  */
-export function useProfile(role: Role): UseProfileResult {
+export function useProfile(
+  role: Role,
+  identityEmail?: string | null,
+): UseProfileResult {
   const [state, setState] = useState<ProfileLoadState>({ status: 'idle' });
   const [attempt, setAttempt] = useState(0);
 
@@ -28,7 +31,7 @@ export function useProfile(role: Role): UseProfileResult {
     async function load(): Promise<void> {
       setState({ status: 'loading' });
       try {
-        const email = resolveIdentityEmail(role);
+        const email = identityEmail ?? resolveIdentityEmail(role);
         const profile = email
           ? await fetchProfileByEmail(email, role)
           : buildPlaceholderProfile(role);
@@ -56,7 +59,7 @@ export function useProfile(role: Role): UseProfileResult {
     return () => {
       cancelled = true;
     };
-  }, [role, attempt]);
+  }, [role, attempt, identityEmail]);
 
   const retry = useCallback(() => {
     setAttempt((current) => current + 1);

@@ -82,6 +82,7 @@ function HeaderAvatarSkeleton() {
 
 interface AppHeaderProps {
   role: Role;
+  userEmail?: string | null;
   isCompact?: boolean;
   activeTab?: MenuTab;
   onSelectTab?: (tab: MenuTab) => void;
@@ -98,6 +99,7 @@ interface AppHeaderProps {
  */
 export function AppHeader({
   role,
+  userEmail,
   isCompact,
   activeTab = 'menu',
   onSelectTab,
@@ -114,7 +116,7 @@ export function AppHeader({
     topInset: insets.top,
   });
   const router = useRouter();
-  const { state } = useProfile(role);
+  const { state } = useProfile(role, userEmail);
   const isChef = role === 'chef';
   // Header mirrors the Profile circle: first character of the signed-in
   // name. The display cache makes edits made on the Profile screen reflect
