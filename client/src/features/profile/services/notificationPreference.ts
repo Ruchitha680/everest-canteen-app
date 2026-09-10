@@ -6,7 +6,10 @@ const PREFERENCE_STORAGE_KEY = 'profile.notifications-enabled.v1';
 
 type Listener = (enabled: boolean) => void;
 
-let cachedPreference: boolean | null = null;
+let cachedPreference: boolean | null =
+  typeof Notification !== 'undefined' && Notification.permission === 'granted'
+    ? true
+    : null;
 const listeners = new Set<Listener>();
 
 export type DevicePermissionReader = () => Promise<number | null>;
@@ -94,7 +97,18 @@ export async function setNotificationPreference(
 
 /** Synchronous in-memory read used by delivery paths that must not await. */
 export function getNotificationsEnabledSync(): boolean {
-  return cachedPreference ?? false;
+  if (cachedPreference !== null) {
+    return cachedPreference;
+  }
+  // Before AsyncStorage hydrates, default to the browser permission state
+  // so granted notifications are never silently dropped on startup.
+  if (
+    typeof Notification !== 'undefined' &&
+    Notification.permission === 'granted'
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function subscribeNotificationsEnabled(listener: Listener): () => void {
