@@ -71,6 +71,17 @@ describe('TextInputField', () => {
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
+  it('reports focus through the onFocus callback when provided', async () => {
+    const onFocus = jest.fn();
+    const root = await renderField({ onFocus });
+
+    await act(async () => {
+      root.findByType(TextInput).props.onFocus();
+    });
+
+    expect(onFocus).toHaveBeenCalledTimes(1);
+  });
+
   it('passes a maxLength through to the native TextInput', async () => {
     const root = await renderField({ maxLength: 30 });
 
