@@ -1,4 +1,4 @@
-import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { cert, getApps, type App, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
 interface ServiceAccountJson {
@@ -24,24 +24,24 @@ function serviceAccountCredential():
   };
 }
 
-export function ensureFirebaseAdminApp(): void {
-  if (getApps().length > 0) {
-    return;
+export function ensureFirebaseAdminApp(): App {
+  const existing = getApps()[0];
+  if (existing) {
+    return existing;
   }
   const account = serviceAccountCredential();
   if (account) {
-    initializeApp({
+    return initializeApp({
       credential: account.credential,
       ...(account.projectId ? { projectId: account.projectId } : {}),
     });
-    return;
   }
   const projectId =
     process.env.FIREBASE_PROJECT_ID ??
     process.env.GOOGLE_CLOUD_PROJECT ??
     process.env.GCLOUD_PROJECT;
 
-  initializeApp(projectId ? { projectId } : {});
+  return initializeApp(projectId ? { projectId } : {});
 }
 
 /**
@@ -53,8 +53,13 @@ export function ensureFirebaseAdminApp(): void {
 export const FIRESTORE_DATABASE_ID =
   process.env.FIRESTORE_DATABASE_ID ?? 'canteen';
 
+let cachedFirestore: Firestore | undefined;
+
 /** Admin handle for the named `canteen` Firestore database. */
 export function getCanteenFirestore(): Firestore {
-  ensureFirebaseAdminApp();
-  return getFirestore(getApp(), FIRESTORE_DATABASE_ID);
+  cachedFirestore ??= getFirestore(
+    ensureFirebaseAdminApp(),
+    FIRESTORE_DATABASE_ID,
+  );
+  return cachedFirestore;
 }
