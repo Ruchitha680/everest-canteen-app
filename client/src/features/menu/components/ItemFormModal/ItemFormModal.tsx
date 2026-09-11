@@ -210,7 +210,6 @@ export function ItemFormModal({
             testID="form-item-name"
             errorTestID="form-error-name"
             value={name}
-            placeholder={strings.menu.itemNameLabel}
             error={errors.name}
             autoCapitalize="words"
             returnKeyType="next"
@@ -225,7 +224,6 @@ export function ItemFormModal({
             testID="form-item-description"
             errorTestID="form-error-description"
             value={description}
-            placeholder={strings.menu.itemDescriptionLabel}
             error={errors.description}
             multiline
             returnKeyType="next"
@@ -242,7 +240,6 @@ export function ItemFormModal({
                 testID="form-item-price"
                 errorTestID="form-error-price"
                 value={price}
-                placeholder={strings.menu.itemPriceLabel}
                 error={errors.price}
                 keyboardType="numeric"
                 returnKeyType="done"
@@ -309,7 +306,6 @@ export function ItemFormModal({
             triggerTestID="form-category"
             accessibilityLabel={strings.menu.itemCategoryLabel}
             boundsRef={sheetRef}
-            placeholder={strings.menu.itemCategoryLabel}
             value={categoryId}
             options={selectableCategories.map((category: MenuCategory) => ({
               id: category.id,
