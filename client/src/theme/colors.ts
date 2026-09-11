@@ -106,6 +106,7 @@ export const palette = {
 
   autofillBlueLight: '#E8F0FE', // Soft browser-style autofill tint (light).
   autofillBlueDark: '#2E3A52', // Muted navy autofill tint that fits dark cards.
+  inputBorderLight: '#000000',
 } as const;
 
 export const lightColors = {
@@ -188,6 +189,7 @@ export const lightColors = {
   legalOrangeIcon: palette.legalOrangeIcon,
   legalPurpleBg: palette.legalPurpleBg,
   legalPurpleIcon: palette.legalPurpleIcon,
+  inputBorder: palette.inputBorderLight,
 } as const;
 
 export const darkColors = {
@@ -271,6 +273,7 @@ export const darkColors = {
   legalOrangeIcon: palette.darkLegalOrangeIcon,
   legalPurpleBg: palette.darkLegalPurpleBg,
   legalPurpleIcon: palette.darkLegalPurpleIcon,
+  inputBorder: palette.white,
 } as const;
 
 export type ColorToken = keyof typeof lightColors;
