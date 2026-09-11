@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
 export const createStyles = (
-  { colors, radius, spacing, shadow }: Theme,
+  { colors, radius, spacing, shadow, dimensions }: Theme,
   /** Viewport width, used to inset the mobile dialog from the screen edges. */
   viewportWidth: number,
 ) =>
@@ -28,7 +28,7 @@ export const createStyles = (
       backgroundColor: colors.card,
     },
     sheet: {
-      maxWidth: 420,
+      maxWidth: dimensions.modalSheetMaxWidth,
       borderTopLeftRadius: radius.card,
       borderTopRightRadius: radius.card,
       paddingTop: spacing.xl,
@@ -37,7 +37,10 @@ export const createStyles = (
     dialog: {
       // Keep an even inset from the screen edges on narrow/web viewports so
       // the dialog reads as a centered card instead of stretching edge-to-edge.
-      maxWidth: Math.min(520, Math.max(0, viewportWidth - spacing.xl * 2)),
+      maxWidth: Math.min(
+        dimensions.modalDialogMaxWidth,
+        Math.max(0, viewportWidth - spacing.xl * 2),
+      ),
       borderRadius: 16,
       paddingTop: spacing.xl,
       paddingHorizontal: spacing.xl,
