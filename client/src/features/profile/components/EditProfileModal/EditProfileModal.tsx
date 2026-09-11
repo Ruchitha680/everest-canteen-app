@@ -194,7 +194,6 @@ export function EditProfileModal({
                   value={phoneNumber}
                   onChangeText={updatePhone}
                   keyboardType="phone-pad"
-                  placeholder="10-digit mobile number"
                   editable={!saving}
                   testID="edit-input-phone"
                   error={fieldErrors.phoneNumber}
