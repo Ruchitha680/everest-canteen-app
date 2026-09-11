@@ -55,9 +55,10 @@ async function displayAndroidNotification(
   if (!getNotificationsEnabledSync()) {
     return;
   }
-  const title = remoteMessage.notification?.title ?? 'New Notification';
-  const body = remoteMessage.notification?.body ?? '';
   const data = (remoteMessage.data ?? {}) as Record<string, string>;
+  const title =
+    remoteMessage.notification?.title ?? data.title ?? 'New Notification';
+  const body = remoteMessage.notification?.body ?? data.body ?? '';
   const isTicket = typeof data.ticketId === 'string';
 
   await notifee.displayNotification({
@@ -67,6 +68,9 @@ async function displayAndroidNotification(
     android: {
       channelId: isTicket ? TICKET_CHANNEL_ID : ORDERS_CHANNEL_ID,
       pressAction: { id: 'default' },
+      ...(typeof data.tag === 'string' && data.tag.length > 0
+        ? { notification: { tag: data.tag } }
+        : {}),
     },
   });
 }
@@ -232,8 +236,14 @@ function addWebNotificationListeners(
             unsubscribe = onMessage(messaging, (payload) => {
               onReceived(payload);
 
-              const title = payload.notification?.title ?? 'New Notification';
-              const body = payload.notification?.body ?? '';
+              const title =
+                payload.notification?.title ??
+                (payload.data?.title as string) ??
+                'New Notification';
+              const body =
+                payload.notification?.body ??
+                (payload.data?.body as string) ??
+                '';
 
               const permission =
                 typeof Notification !== 'undefined'

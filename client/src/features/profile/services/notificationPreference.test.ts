@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 
 import {
+  getNotificationsEnabledSync,
   readNotificationsEnabled,
   type DevicePermissionReader,
 } from './notificationPreference';
@@ -69,6 +70,29 @@ describe('notificationPreference', () => {
 
     it('defaults to enabled when every lookup is unavailable', async () => {
       await expect(readNotificationsEnabled()).resolves.toBe(true);
+    });
+  });
+
+  describe('getNotificationsEnabledSync', () => {
+    it('reports enabled on Android before any preference is stored', () => {
+      Platform.OS = 'android';
+
+      expect(getNotificationsEnabledSync()).toBe(true);
+    });
+
+    it('reports disabled on iOS before any preference is stored', () => {
+      Platform.OS = 'ios';
+
+      expect(getNotificationsEnabledSync()).toBe(false);
+    });
+
+    it('reads the web Notification permission when granted', () => {
+      Platform.OS = 'web';
+      (globalThis as { Notification?: unknown }).Notification = {
+        permission: 'granted',
+      };
+
+      expect(getNotificationsEnabledSync()).toBe(true);
     });
   });
 });

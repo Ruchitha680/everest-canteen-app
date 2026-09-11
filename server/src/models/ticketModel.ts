@@ -1,5 +1,8 @@
 import { getAuth } from 'firebase-admin/auth';
-import { getCanteenFirestore } from '../config/firebase';
+import {
+  ensureFirebaseAdminApp,
+  getCanteenFirestore,
+} from '../config/firebase';
 import type { TicketDocument, TicketStatus } from '../types/ticket';
 import { normalizeIndianPhone } from '../utils/phone';
 
@@ -162,7 +165,7 @@ export async function getUserContact(uid: string): Promise<UserContactInfo> {
 
   if (!name) {
     try {
-      const authUser = await getAuth().getUser(uid);
+      const authUser = await getAuth(ensureFirebaseAdminApp()).getUser(uid);
       if (
         typeof authUser.displayName === 'string' &&
         authUser.displayName.trim().length > 0

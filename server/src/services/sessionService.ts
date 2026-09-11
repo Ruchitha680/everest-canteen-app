@@ -281,17 +281,17 @@ export interface PasswordResetInvalidationResult {
 export async function invalidateOnPasswordReset(
   email: string,
 ): Promise<PasswordResetInvalidationResult> {
-  ensureFirebaseAdminApp();
+  const app = ensureFirebaseAdminApp();
 
   let uid: string;
   try {
-    uid = (await getAuth().getUserByEmail(email.trim().toLowerCase())).uid;
+    uid = (await getAuth(app).getUserByEmail(email.trim().toLowerCase())).uid;
   } catch {
     return { invalidated: false };
   }
 
   try {
-    await getAuth().revokeRefreshTokens(uid);
+    await getAuth(app).revokeRefreshTokens(uid);
   } catch {
     // Refresh-token revocation is best-effort: the session record below is
     // still invalidated, which is what the active device polls on.

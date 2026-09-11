@@ -100,8 +100,9 @@ export function getNotificationsEnabledSync(): boolean {
   if (cachedPreference !== null) {
     return cachedPreference;
   }
-  // Before AsyncStorage hydrates, default to the browser permission state
-  // so granted notifications are never silently dropped on startup.
+  if (Platform.OS === 'android') {
+    return true;
+  }
   if (
     typeof Notification !== 'undefined' &&
     Notification.permission === 'granted'
