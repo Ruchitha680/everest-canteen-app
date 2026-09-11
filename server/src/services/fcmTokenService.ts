@@ -86,7 +86,17 @@ export async function registerToken(
     { kind, token, registeredAt: new Date().toISOString() },
   ].slice(-MAX_TOKENS);
 
-  await userRef.update({ notificationTokens: updated });
+  const legacySource = Array.isArray(userData.fcmTokens)
+    ? userData.fcmTokens
+    : [];
+  const legacy = legacySource.filter(
+    (entry) => typeof entry === 'string' && entry.length > 0 && entry !== token,
+  );
+
+  await userRef.update({
+    notificationTokens: updated,
+    ...(legacy.length !== legacySource.length ? { fcmTokens: legacy } : {}),
+  });
 }
 
 export async function removeToken(uid: string, token: string): Promise<void> {
@@ -148,13 +158,8 @@ export function isFcmDeliverable(record: NotificationTokenRecord): boolean {
 /** Legacy name used by the order-notification flow. */
 export const getTokensByUid = getWebTokensByUid;
 
-/**
- * Every Chef profile's unified tokens (multi-chef aware). Chefs are
- * identified by `role == 'chef'`, falling back to the centrally-configured
- * CHEF_EMAIL when no chef-role doc exists yet.
- */
-export async function getChefNotificationTokens(): Promise<
-  NotificationTokenRecord[]
+export async function getChefUserRecords(): Promise<
+  Array<{ uid: string; records: NotificationTokenRecord[] }>
 > {
   try {
     const db = getCanteenFirestore();
@@ -171,19 +176,28 @@ export async function getChefNotificationTokens(): Promise<
       return [];
     }
 
-    const tokens = uniqueTokenRecords(
+    return (
       snapshot.docs
         // Skip chefs who opted out of notifications (preference toggled off).
         .filter(
           (doc) => (doc.data() as UserDocument).notificationsEnabled !== false,
         )
-        .flatMap((doc) => readTokenRecords(doc.data() as UserDocument)),
+        .map((doc) => ({
+          uid: doc.id,
+          records: readTokenRecords(doc.data() as UserDocument),
+        }))
     );
-    return tokens;
   } catch (err) {
     console.error('[Notification] Chef token lookup failed:', err);
     return [];
   }
+}
+
+export async function getChefNotificationTokens(): Promise<
+  NotificationTokenRecord[]
+> {
+  const chefs = await getChefUserRecords();
+  return uniqueTokenRecords(chefs.flatMap((chef) => chef.records));
 }
 
 /**

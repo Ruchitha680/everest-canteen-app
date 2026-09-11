@@ -2,10 +2,8 @@ import { getMessaging } from 'firebase-admin/messaging';
 
 import { ensureFirebaseAdminApp } from '../config/firebase';
 import {
-  getChefNotificationTokens,
+  getChefUserRecords,
   getTokenRecordsByUid,
-  getTokensByUid,
-  getWebTokensByUid,
   isFcmDeliverable,
   removeTokenFromAllUsers,
 } from './fcmTokenService';
@@ -13,6 +11,7 @@ import { getActiveSessionFcmToken } from './sessionService';
 import type { OrderDocument } from '../types/order';
 import type { TicketDocument } from '../types/ticket';
 import type { UserDocument } from '../types/user';
+import type { NotificationTokenRecord } from '../types/notification';
 import type {
   NotificationPayload,
   TicketResolvedNotificationData,
@@ -45,31 +44,29 @@ function uniqueTokens(tokens: string[]): string[] {
   return Array.from(new Set(tokens));
 }
 
-/**
- * Filters FCM/Expo token records to only the active session's token.
- *
- * This is intentionally FAIL-CLOSED: notifications must reach only the single
- * latest logged-in device. The active token is authoritatively stored on the
- * session at login/takeover, so when it is set we target exactly that one
- * token — even if it has rotated out of the accumulated pool. When no active
- * session token exists we notify nothing rather than broadcasting to every
- * device that ever registered (which is what caused duplicate notifications
- * across sessions).
- */
-async function filterToActiveSessionToken(
+async function resolveSingleTarget(
   uid: string,
-  tokens: string[],
-): Promise<string[]> {
+  records: NotificationTokenRecord[],
+): Promise<NotificationTokenRecord | null> {
   let activeToken: string | null;
   try {
     activeToken = await getActiveSessionFcmToken(uid);
   } catch {
     activeToken = null;
   }
-  if (!activeToken || tokens.length === 0) {
-    return [];
+  if (activeToken && activeToken.length > 0) {
+    return (
+      records.find((entry) => entry.token === activeToken) ?? {
+        kind: 'web' as const,
+        token: activeToken,
+        registeredAt: '',
+      }
+    );
   }
-  return [activeToken];
+  const newest = records
+    .filter(isFcmDeliverable)
+    .sort((a, b) => (b.registeredAt ?? '').localeCompare(a.registeredAt ?? ''));
+  return newest[0] ?? null;
 }
 
 /**
@@ -148,7 +145,7 @@ function buildTicketRaisedPayload(ticket: TicketDocument): NotificationPayload {
     body: `${ticket.title} · ${ticket.location}`,
     data: {
       ticketId: ticket.ticketId,
-      title: ticket.title,
+      ticketTitle: ticket.title,
       category: ticket.category,
       location: ticket.location,
       raisedByName: ticket.raisedByName,
@@ -163,7 +160,7 @@ function buildTicketResolvedPayload(
   const data: TicketResolvedNotificationData = {
     type: 'ticket-resolved',
     ticketId: ticket.ticketId,
-    title: ticket.title,
+    ticketTitle: ticket.title,
     location: ticket.location,
     category: ticket.category,
   };
@@ -174,11 +171,25 @@ function buildTicketResolvedPayload(
   };
 }
 
+interface FcmPushMessage {
+  token: string;
+  payload: NotificationPayload;
+  tag: string;
+}
+
+function buildFcmMessage(
+  token: string,
+  payload: NotificationPayload,
+  tag: string,
+): FcmPushMessage {
+  return { token, payload, tag };
+}
+
 async function sendWithRetry(
-  messages: Array<{ token: string; payload: NotificationPayload }>,
+  messages: FcmPushMessage[],
 ): Promise<{ successCount: number; failureCount: number }> {
-  ensureFirebaseAdminApp();
-  const messaging = getMessaging();
+  const app = ensureFirebaseAdminApp();
+  const messaging = getMessaging(app);
 
   // One push per destination token: stale/multiple registrations for the same
   // browser must never result in stacked duplicate notifications.
@@ -197,11 +208,12 @@ async function sendWithRetry(
     const responses = await messaging.sendEach(
       currentMessages.map((msg) => ({
         token: msg.token,
-        notification: {
+        data: {
+          ...msg.payload.data,
           title: msg.payload.title,
           body: msg.payload.body,
+          tag: msg.tag,
         },
-        data: msg.payload.data,
       })),
     );
 
@@ -342,41 +354,37 @@ export async function sendOrderPlacedNotification(
   deviceToken?: string,
 ): Promise<void> {
   try {
-    const rawUserTokens = await getWebTokensByUid(order.uid);
-    const userTokens = uniqueTokens(rawUserTokens);
-    // Prefer the exact device token that placed the order: the ordering
-    // customer must be notified only on the device they are actively using,
-    // never broadcast to every device/session that ever registered. When no
-    // device token was captured, fall back to the fail-closed active-session
-    // filter so only the latest logged-in device is notified (never the full
-    // accumulation of all registered tokens).
+    const userRecords = await getTokenRecordsByUid(order.uid);
     const userTarget = deviceToken
       ? uniqueTokens([deviceToken])
-      : await filterToActiveSessionToken(order.uid, userTokens);
+      : (async () => {
+          const target = await resolveSingleTarget(order.uid, userRecords);
+          return target ? [target.token] : [];
+        })();
 
-    const chefRecords = await getChefNotificationTokens();
-    const chefTokens = chefRecords
-      .filter(isFcmDeliverable)
-      .map((entry) => entry.token);
+    const fcmMessages: FcmPushMessage[] = [];
+    const tag = `order-${order.orderId}`;
 
-    const messages: Array<{ token: string; payload: NotificationPayload }> = [];
-
-    for (const token of userTarget) {
-      messages.push({
-        token,
-        payload: buildUserNotificationPayload(order),
-      });
+    for (const token of await userTarget) {
+      fcmMessages.push(
+        buildFcmMessage(token, buildUserNotificationPayload(order), tag),
+      );
     }
 
-    for (const token of chefTokens) {
-      messages.push({
-        token,
-        payload: buildChefNotificationPayload(order, resolveDisplayName(user)),
-      });
+    const chefUsers = await getChefUserRecords();
+    const chefPayload = buildChefNotificationPayload(
+      order,
+      resolveDisplayName(user),
+    );
+    for (const chef of chefUsers) {
+      const target = await resolveSingleTarget(chef.uid, chef.records);
+      if (target && isFcmDeliverable(target)) {
+        fcmMessages.push(buildFcmMessage(target.token, chefPayload, tag));
+      }
     }
 
-    if (messages.length > 0) {
-      await sendWithRetry(messages);
+    if (fcmMessages.length > 0) {
+      await sendWithRetry(fcmMessages);
     }
   } catch (err) {
     console.error('[Notification] Error sending notification:', err);
@@ -387,53 +395,51 @@ export async function sendOrderCompletedNotification(
   order: OrderDocument,
 ): Promise<void> {
   try {
-    const rawTokens = await getTokensByUid(order.uid);
-    const userTokens = await filterToActiveSessionToken(order.uid, rawTokens);
-
-    const messages: Array<{ token: string; payload: NotificationPayload }> = [];
-
-    for (const token of userTokens) {
-      messages.push({
-        token,
-        payload: buildOrderCompletedNotificationPayload(order),
-      });
+    const records = await getTokenRecordsByUid(order.uid);
+    const target = await resolveSingleTarget(order.uid, records);
+    if (!target || !isFcmDeliverable(target)) {
+      return;
     }
 
-    if (messages.length > 0) {
-      await sendWithRetry(messages);
-    }
+    await sendWithRetry([
+      buildFcmMessage(
+        target.token,
+        buildOrderCompletedNotificationPayload(order),
+        `order-${order.orderId}-done`,
+      ),
+    ]);
   } catch (err) {
     console.error('[Notification] Error sending completion notification:', err);
   }
 }
 
-/**
- * Chef ticket-notification (spec 012): fans out to EVERY Chef profile's
- * registered tokens — web FCM browser tokens and Android FCM device tokens
- * via Firebase Cloud Messaging, and legacy Expo-push tokens via Expo's send
- * endpoint - reusing the same token store and failure-isolated send style as
- * order notifications. Idempotency is the caller's concern
- * (claimTicketNotification before this runs).
- */
 export async function sendTicketRaisedNotification(
   ticket: TicketDocument,
 ): Promise<void> {
   try {
-    const chefTokens = await getChefNotificationTokens();
     const payload = buildTicketRaisedPayload(ticket);
+    const tag = `ticket-${ticket.ticketId}`;
 
-    const fcmMessages = chefTokens
-      .filter(isFcmDeliverable)
-      .map((entry) => ({ token: entry.token, payload }));
-    const expoMessages: ExpoPushMessage[] = chefTokens
-      .filter((entry) => entry.kind === 'expo')
-      .map((entry) => ({
-        to: entry.token,
-        title: payload.title,
-        body: payload.body,
-        data: payload.data as Record<string, string>,
-        channelId: TICKET_CHANNEL_ID,
-      }));
+    const fcmMessages: FcmPushMessage[] = [];
+    const expoMessages: ExpoPushMessage[] = [];
+
+    for (const chef of await getChefUserRecords()) {
+      const target = await resolveSingleTarget(chef.uid, chef.records);
+      if (!target) {
+        continue;
+      }
+      if (isFcmDeliverable(target)) {
+        fcmMessages.push(buildFcmMessage(target.token, payload, tag));
+      } else if (target.kind === 'expo') {
+        expoMessages.push({
+          to: target.token,
+          title: payload.title,
+          body: payload.body,
+          data: payload.data as Record<string, string>,
+          channelId: TICKET_CHANNEL_ID,
+        });
+      }
+    }
 
     if (fcmMessages.length > 0) {
       await sendWithRetry(fcmMessages);
@@ -451,33 +457,26 @@ export async function sendTicketResolvedNotification(
   ticket: TicketDocument,
 ): Promise<void> {
   try {
-    const reporterTokens = await getTokenRecordsByUid(ticket.uid);
+    const reporterRecords = await getTokenRecordsByUid(ticket.uid);
     const payload = buildTicketResolvedPayload(ticket);
-
-    const rawFcmTokens = reporterTokens
-      .filter(isFcmDeliverable)
-      .map((entry) => entry.token);
-    const fcmTokens = await filterToActiveSessionToken(
-      ticket.uid,
-      rawFcmTokens,
-    );
-    const fcmMessages = fcmTokens.map((token) => ({ token, payload }));
-    const expoMessages: ExpoPushMessage[] = reporterTokens
-      .filter((entry) => entry.kind === 'expo')
-      .map((entry) => ({
-        to: entry.token,
-        title: payload.title,
-        body: payload.body,
-        data: payload.data as Record<string, string>,
-        channelId: TICKET_CHANNEL_ID,
-      }));
-
-    if (fcmMessages.length > 0) {
-      await sendWithRetry(fcmMessages);
+    const target = await resolveSingleTarget(ticket.uid, reporterRecords);
+    if (!target) {
+      return;
     }
 
-    if (expoMessages.length > 0) {
-      await sendExpoPush(expoMessages);
+    const tag = `ticket-${ticket.ticketId}-resolved`;
+    if (isFcmDeliverable(target)) {
+      await sendWithRetry([buildFcmMessage(target.token, payload, tag)]);
+    } else if (target.kind === 'expo') {
+      await sendExpoPush([
+        {
+          to: target.token,
+          title: payload.title,
+          body: payload.body,
+          data: payload.data as Record<string, string>,
+          channelId: TICKET_CHANNEL_ID,
+        },
+      ]);
     }
   } catch (err) {
     console.error(
