@@ -87,6 +87,10 @@ export function ItemFormModal({
   const [categoryId, setCategoryId] = useState(
     resolveCategoryId(item?.categoryId),
   );
+  // Owns the category dropdown's open state so it can be dismissed the moment
+  // the chef focuses or types in any other field, keeping the option list from
+  // overlapping its neighbors.
+  const [categoryOpen, setCategoryOpen] = useState(false);
   const [errors, setErrors] = useState<ItemFormErrors>({});
   const submittingRef = useRef(false);
   // Bounds the category dropdown so its list stays inside this modal card.
@@ -121,6 +125,7 @@ export function ItemFormModal({
     setMinQuantity(item?.minQuantity ?? DEFAULT_MIN_QUANTITY);
     setMaxQuantity(item?.maxQuantity ?? DEFAULT_MAX_QUANTITY);
     setCategoryId(resolveCategoryId(item?.categoryId));
+    setCategoryOpen(false);
     setErrors({});
     submittingRef.current = false;
   }, [visible, item, isEdit]);
@@ -209,6 +214,7 @@ export function ItemFormModal({
             error={errors.name}
             autoCapitalize="words"
             returnKeyType="next"
+            onFocus={() => setCategoryOpen(false)}
             onChangeText={(text) => {
               setName(text);
               setErrors((current) => ({ ...current, name: undefined }));
@@ -223,6 +229,7 @@ export function ItemFormModal({
             error={errors.description}
             multiline
             returnKeyType="next"
+            onFocus={() => setCategoryOpen(false)}
             onChangeText={(text) => {
               setDescription(text);
               setErrors((current) => ({ ...current, description: undefined }));
@@ -241,6 +248,7 @@ export function ItemFormModal({
                 returnKeyType="done"
                 onSubmitEditing={submit}
                 selectTextOnFocus
+                onFocus={() => setCategoryOpen(false)}
                 onChangeText={(text) => {
                   setPrice(sanitizePriceInput(text));
                   setErrors((current) => ({ ...current, price: undefined }));
@@ -307,6 +315,8 @@ export function ItemFormModal({
               id: category.id,
               label: category.label,
             }))}
+            open={categoryOpen}
+            onOpenChange={setCategoryOpen}
             onSelect={chooseCategory}
           />
         </ScrollView>
