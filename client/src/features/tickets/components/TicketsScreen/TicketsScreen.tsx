@@ -354,10 +354,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
             list below stays free to scroll. */}
         <View style={styles.filterBarSticky}>
           <View style={styles.filterItem}>
-            <SearchInput
-              value={query}
-              onChangeText={setQuery}
-            />
+            <SearchInput value={query} onChangeText={setQuery} />
           </View>
 
           <View style={styles.filterItem}>
