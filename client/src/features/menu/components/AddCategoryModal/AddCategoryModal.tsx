@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
@@ -24,7 +30,8 @@ export function AddCategoryModal({
   onClose,
 }: AddCategoryModalProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const { width: viewportWidth } = useWindowDimensions();
+  const styles = createStyles(theme, viewportWidth);
   const [label, setLabel] = useState('');
   const [selectedIcon, setSelectedIcon] = useState(CATEGORY_ICONS[0] ?? '');
   const [submitted, setSubmitted] = useState(false);

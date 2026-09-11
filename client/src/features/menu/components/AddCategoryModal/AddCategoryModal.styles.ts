@@ -1,14 +1,35 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  fonts,
-}: Theme) =>
-  StyleSheet.create({
+export const createStyles = (
+  { colors, radius, spacing, typography, fonts, dimensions }: Theme,
+  viewportWidth: number,
+) => {
+  const isDialog =
+    Platform.OS === 'web' || viewportWidth > dimensions.mobileMaxWidth;
+  const panelWidth = isDialog
+    ? Math.min(
+        dimensions.modalDialogMaxWidth,
+        Math.max(0, viewportWidth - spacing.xl * 2),
+      )
+    : Math.min(viewportWidth, dimensions.modalSheetMaxWidth);
+  const contentWidth = Math.max(0, panelWidth - spacing.xl * 2);
+
+  const GAP = spacing.sm;
+  const MIN_TILE = spacing.xxl + spacing.lg;
+  const iconsPerRow = Math.min(
+    dimensions.categoryIconMaxPerRow,
+    Math.max(
+      dimensions.categoryIconMinPerRow,
+      Math.floor((contentWidth + GAP) / (MIN_TILE + GAP)),
+    ),
+  );
+  const tileDimension = Math.max(
+    0,
+    Math.floor((contentWidth - (iconsPerRow - 1) * GAP) / iconsPerRow),
+  );
+
+  return StyleSheet.create({
     sheet: {
       gap: spacing.md,
       paddingBottom: spacing.md,
@@ -37,8 +58,8 @@ export const createStyles = ({
       gap: spacing.sm,
     },
     iconTile: {
-      width: spacing.xxl + spacing.lg,
-      height: spacing.xxl + spacing.lg,
+      width: tileDimension,
+      height: tileDimension,
       borderRadius: radius.field,
       backgroundColor: colors.surface,
       borderWidth: 1,
@@ -63,12 +84,14 @@ export const createStyles = ({
       marginTop: spacing.sm,
     },
     button: {
+      flex: 1,
       borderRadius: radius.statusPill,
       paddingVertical: spacing.sm + 2,
       paddingHorizontal: spacing.lg,
       backgroundColor: colors.actionBg,
       borderWidth: 1,
       borderColor: colors.border,
+      alignItems: 'center',
     },
     primaryButton: {
       backgroundColor: colors.accent,
@@ -83,3 +106,4 @@ export const createStyles = ({
       color: colors.textOnAccent,
     },
   });
+};
