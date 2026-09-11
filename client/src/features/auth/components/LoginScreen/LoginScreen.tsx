@@ -366,7 +366,6 @@ export function LoginScreen({
             <AuthField
               testID="login-email-input"
               label={strings.auth.emailLabel}
-              placeholder={strings.auth.emailPlaceholder}
               value={email}
               onChangeText={updateEmail}
               keyboardType="email-address"
@@ -378,7 +377,6 @@ export function LoginScreen({
             <AuthField
               testID="login-password-input"
               label={strings.auth.passwordLabel}
-              placeholder={strings.auth.passwordPlaceholder}
               value={password}
               onChangeText={updatePassword}
               secure

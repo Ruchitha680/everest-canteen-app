@@ -92,7 +92,6 @@ export function ForgotPasswordScreen() {
             label={strings.auth.passwordReset.emailLabel}
             value={email}
             onChangeText={onEmailChange}
-            placeholder={strings.auth.passwordReset.emailPlaceholder}
             keyboardType="email-address"
             autoComplete="email"
             autoCapitalize="none"

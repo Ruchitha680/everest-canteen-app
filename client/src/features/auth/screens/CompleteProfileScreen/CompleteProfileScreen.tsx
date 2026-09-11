@@ -280,7 +280,6 @@ export function CompleteProfileScreen({
             value={form.values.fullName}
             onChangeText={form.setFullName}
             onBlur={form.blurFullName}
-            placeholder={strings.auth.registration.fullNamePlaceholder}
             autoComplete="name"
             maxLength={NAME_MAX_LENGTH}
             error={form.errors.fullName}
@@ -298,7 +297,6 @@ export function CompleteProfileScreen({
             label={strings.auth.registration.phoneLabel}
             value={form.values.phoneNumber}
             onChangeText={form.setPhoneNumber}
-            placeholder={strings.auth.registration.phonePlaceholder}
             keyboardType="phone-pad"
             autoCapitalize="none"
             autoComplete="tel"
@@ -314,7 +312,6 @@ export function CompleteProfileScreen({
             onChangeText={form.setPassword}
             onBlur={form.blurPassword}
             error={form.errors.password}
-            placeholder={strings.auth.registration.passwordPlaceholder}
             returnKeyType="next"
             selectTextOnFocus
           />
@@ -325,7 +322,6 @@ export function CompleteProfileScreen({
             onChangeText={form.setConfirmPassword}
             onBlur={form.blurConfirmPassword}
             error={form.errors.confirmPassword}
-            placeholder={strings.auth.registration.confirmPasswordPlaceholder}
             returnKeyType="done"
             onSubmitEditing={handleSubmit}
             selectTextOnFocus
