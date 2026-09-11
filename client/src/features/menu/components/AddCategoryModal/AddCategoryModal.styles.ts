@@ -1,25 +1,28 @@
 import { Platform, StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
-import { dimensions } from '../../../../theme/dimensions';
-
-const MIN_TILE = 48;
-const MAX_ICONS = 6;
 
 export const createStyles = (
-  { colors, radius, spacing, typography, fonts }: Theme,
+  { colors, radius, spacing, typography, fonts, dimensions }: Theme,
   viewportWidth: number,
 ) => {
   const isDialog =
     Platform.OS === 'web' || viewportWidth > dimensions.mobileMaxWidth;
   const panelWidth = isDialog
-    ? Math.min(520, Math.max(0, viewportWidth - spacing.xl * 2))
-    : Math.min(viewportWidth, 420);
+    ? Math.min(
+        dimensions.modalDialogMaxWidth,
+        Math.max(0, viewportWidth - spacing.xl * 2),
+      )
+    : Math.min(viewportWidth, dimensions.modalSheetMaxWidth);
   const contentWidth = Math.max(0, panelWidth - spacing.xl * 2);
 
   const GAP = spacing.sm;
+  const MIN_TILE = spacing.xxl + spacing.lg;
   const iconsPerRow = Math.min(
-    MAX_ICONS,
-    Math.max(4, Math.floor((contentWidth + GAP) / (MIN_TILE + GAP))),
+    dimensions.categoryIconMaxPerRow,
+    Math.max(
+      dimensions.categoryIconMinPerRow,
+      Math.floor((contentWidth + GAP) / (MIN_TILE + GAP)),
+    ),
   );
   const tileDimension = Math.max(
     0,
