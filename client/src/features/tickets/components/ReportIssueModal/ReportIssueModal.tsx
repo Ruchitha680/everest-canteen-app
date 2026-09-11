@@ -156,7 +156,6 @@ export function ReportIssueModal({
         >
           <TextInputField
             label={strings.tickets.titleLabel}
-            placeholder={strings.tickets.titlePlaceholder}
             testID="report-title"
             errorTestID="report-error-title"
             value={title}
@@ -171,7 +170,6 @@ export function ReportIssueModal({
           />
           <TextInputField
             label={strings.tickets.locationLabel}
-            placeholder={strings.tickets.locationPlaceholder}
             testID="report-location"
             errorTestID="report-error-location"
             value={location}
@@ -185,7 +183,6 @@ export function ReportIssueModal({
           />
           <TextInputField
             label={strings.tickets.descriptionLabel}
-            placeholder={strings.tickets.descriptionPlaceholder}
             testID="report-description"
             errorTestID="report-error-description"
             value={description}

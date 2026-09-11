@@ -357,7 +357,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
             <SearchInput
               value={query}
               onChangeText={setQuery}
-              placeholder={strings.tickets.searchPlaceholder}
             />
           </View>
 
