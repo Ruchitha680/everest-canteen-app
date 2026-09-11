@@ -38,7 +38,7 @@ export const createStyles = (
     filterBarSticky: {
       backgroundColor: colors.surface,
       gap: spacing.md,
-      paddingTop: spacing.m,
+      paddingTop: 0,
       paddingBottom: spacing.sm,
     },
     sectionHeading: {
