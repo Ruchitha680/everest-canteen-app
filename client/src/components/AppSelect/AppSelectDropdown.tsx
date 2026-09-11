@@ -29,6 +29,19 @@ export interface AppSelectDropdownProps {
   triggerTestID: string;
   onChoose: (id: string) => void;
   onClose: () => void;
+  /**
+   * Optional rect (also in wrap-local coordinates) that the invisible
+   * press-catcher should cover. When a host constrains the list to a card
+   * (boundsRef), this stretches the backdrop across that whole card so ANY
+   * touch outside the option list closes it instantly. When unset the
+   * backdrop shrinks to the trigger strip.
+   */
+  backdropRect?: {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null;
 }
 
 /**
@@ -47,6 +60,7 @@ export function AppSelectDropdown({
   triggerTestID,
   onChoose,
   onClose,
+  backdropRect,
 }: AppSelectDropdownProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -71,7 +85,19 @@ export function AppSelectDropdown({
   return (
     <View style={styles.dropdownLayer}>
       <Pressable
-        style={styles.dropdownBackdrop}
+        style={[
+          styles.dropdownBackdrop,
+          backdropRect
+            ? {
+                left: backdropRect.left,
+                top: backdropRect.top,
+                width: backdropRect.width,
+                height: backdropRect.height,
+                right: undefined,
+                bottom: undefined,
+              }
+            : null,
+        ]}
         onPress={onClose}
         testID={`${triggerTestID}-backdrop`}
       />
