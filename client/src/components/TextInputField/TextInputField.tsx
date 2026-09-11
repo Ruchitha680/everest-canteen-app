@@ -17,6 +17,7 @@ interface TextInputFieldProps {
     'default' | 'phone-pad' | 'email-address' | 'numeric' | 'number-pad';
   autoComplete?:
     'name' | 'email' | 'tel' | 'new-password' | 'current-password' | 'off';
+  onFocus?: () => void;
   onBlur?: () => void;
   trailing?: ReactNode;
   maxLength?: number;
@@ -40,6 +41,7 @@ export function TextInputField({
   readOnly = false,
   keyboardType = 'default',
   autoComplete,
+  onFocus,
   onBlur,
   trailing,
   maxLength,
@@ -76,6 +78,7 @@ export function TextInputField({
           multiline={multiline}
           textAlignVertical={multiline ? 'top' : undefined}
           {...(autoComplete ? { autoComplete } : {})}
+          {...(onFocus && editable ? { onFocus } : {})}
           {...(onBlur && editable ? { onBlur } : {})}
           accessibilityLabel={label}
           {...(maxLength !== undefined ? { maxLength } : {})}
