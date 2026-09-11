@@ -81,7 +81,7 @@ describe('EmailAddressField', () => {
       root.findByType(TextInput).props.style,
     );
     expect(inputStyle.backgroundColor).toBe(theme.colors.card);
-    expect(inputStyle.borderColor).toBe(theme.colors.cardBorder);
+    expect(inputStyle.borderColor).toBe(theme.colors.inputBorder);
     expect(inputStyle.borderRadius).toBe(theme.radius.field);
 
     const emptyRoot = await renderHarness('');

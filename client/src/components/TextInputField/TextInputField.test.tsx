@@ -158,7 +158,8 @@ describe('TextInputField', () => {
       root.findByType(TextInput).props.style,
     );
     expect(inputStyle.backgroundColor).toBe(theme.colors.card);
-    expect(inputStyle.borderColor).toBe(theme.colors.cardBorder);
+    expect(inputStyle.borderWidth).toBeGreaterThan(1);
+    expect(inputStyle.borderColor).toBe(theme.colors.inputBorder);
     expect(inputStyle.color).toBe(theme.colors.text);
     expect(inputStyle.borderRadius).toBe(theme.radius.field);
   });
