@@ -873,16 +873,14 @@ describe('CompleteProfileScreen', () => {
           (node) =>
             node.props.accessibilityLabel === registration.fullNameLabel,
         );
-      expect(fullNameInput!.props.placeholder).toBe(
-        registration.fullNamePlaceholder,
-      );
+      expect(fullNameInput!.props.placeholder).toBeUndefined();
 
       const phoneInput = root
         .findAllByType(TextInput)
         .find(
           (node) => node.props.accessibilityLabel === registration.phoneLabel,
         );
-      expect(phoneInput!.props.placeholder).toBe(registration.phonePlaceholder);
+      expect(phoneInput!.props.placeholder).toBeUndefined();
     });
 
     it('keeps every field on the default surface even when filled', async () => {
@@ -929,11 +927,7 @@ describe('CompleteProfileScreen', () => {
           );
       expect(passwordInputs()).toHaveLength(2);
       for (const input of passwordInputs()) {
-        const expectedPlaceholder =
-          input.props.accessibilityLabel === registration.passwordLabel
-            ? registration.passwordPlaceholder
-            : registration.confirmPasswordPlaceholder;
-        expect(input.props.placeholder).toBe(expectedPlaceholder);
+        expect(input.props.placeholder).toBeUndefined();
         expect(input.props.value).toBe('');
         expect(input.props.secureTextEntry).toBe(true);
       }
