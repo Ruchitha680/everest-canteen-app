@@ -35,6 +35,7 @@ import {
   requestDeviceNotificationPermission,
   useFCMToken,
 } from '../src/features/notifications/hooks/useFCMToken';
+import { readNotificationPreference } from '../src/features/profile/services/notificationPreference';
 import {
   configureNotificationHandler,
   addNotificationListeners,
@@ -51,6 +52,8 @@ function RootLayoutInner(): React.ReactElement {
     // every transition to 'active', so a cold-start request that lands before
     // the Activity is fully resumed still gets a chance to prompt.
     void requestDeviceNotificationPermission();
+
+    void readNotificationPreference();
 
     const appStateSubscription = AppState.addEventListener(
       'change',

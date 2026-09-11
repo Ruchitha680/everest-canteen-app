@@ -68,9 +68,9 @@ firebase.messaging().onBackgroundMessage(function (payload) {
     JSON.stringify(payload),
   );
   var notification = payload.notification || {};
-  var title = notification.title || 'Everest Canteen';
-  var body = notification.body || 'You have a new notification';
   var data = payload.data || {};
+  var title = notification.title || data.title || 'Everest Canteen';
+  var body = notification.body || data.body || 'You have a new notification';
   var options = {
     body: body,
     icon: '/app-icon-192.png',
