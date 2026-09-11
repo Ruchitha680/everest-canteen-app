@@ -16,7 +16,7 @@ export const createStyles = ({ colors, spacing, typography, radius }: Theme) =>
     input: {
       backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: colors.cardBorder,
+      borderColor: colors.inputBorder,
       borderRadius: radius.field,
       paddingHorizontal: spacing.lg,
       paddingVertical: 14,
