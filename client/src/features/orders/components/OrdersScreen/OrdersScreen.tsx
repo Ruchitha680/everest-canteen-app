@@ -19,6 +19,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { isRole } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import { useProfile } from '../../../profile/hooks/useProfile';
+import { useNotificationPreference } from '../../../profile/hooks/useNotificationPreference';
 import { useCart } from '../../../cart/context/CartContext';
 import { useCartValidation } from '../../../cart/hooks/useCartValidation';
 import { useMenuData } from '../../../menu/context/MenuDataContext';
@@ -33,6 +34,8 @@ import { InlineWarning } from '../../../../components/InlineWarning/InlineWarnin
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { OrderCard } from '../OrderCard/OrderCard';
+import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
+import { NotificationPermissionModal } from '../NotificationPermissionModal/NotificationPermissionModal';
 import type { OrderSummary, PaymentPopup } from '../../types';
 import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 import { listOrders } from '../../services/ordersApi';
@@ -69,6 +72,9 @@ import { createSegmentOverrides, createStyles } from './OrdersScreen.styles';
 type StatusTab = 'ongoing' | 'delivered';
 
 const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
+
+/** Minimum duration the Android Enable loader stays up before closing. */
+const MIN_NOTIFICATION_ENABLE_MS = 2000;
 
 export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
@@ -152,6 +158,90 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const isFocused = useIsFocused();
 
   const [ordersRefresh, setOrdersRefresh] = useState(0);
+
+  /**
+   * Notification-off banner (Orders Ongoing). While the cart holds items and
+   * notifications are disabled the banner reminds the user to enable them.
+   * Pressing 'Enable' runs the existing notification preference flow; pressing
+   * the close mark hides the banner until a new order gets placed and
+   * confirmed (i.e. an order that was not ongoing at dismiss time enters the
+   * Confirmed list), after which it surfaces again for the next cart.
+   */
+  const { enabled: notificationsEnabled, setEnabled: setNotificationEnabled } =
+    useNotificationPreference(session.getIdToken);
+  const [suppressedOrderIds, setSuppressedOrderIds] = useState<string[] | null>(
+    null,
+  );
+  const [notificationPopupVisible, setNotificationPopupVisible] =
+    useState(false);
+  const [enablingNotifications, setEnablingNotifications] = useState(false);
+
+  const ongoingOrderIds = useMemo(
+    () =>
+      orders
+        .filter((order) => order.status === 'Confirmed')
+        .map((o) => o.orderId),
+    [orders],
+  );
+
+  useEffect(() => {
+    if (suppressedOrderIds === null) {
+      return;
+    }
+
+    const newOrderConfirmed = ongoingOrderIds.some(
+      (id) => !suppressedOrderIds.includes(id),
+    );
+    if (newOrderConfirmed) {
+      setSuppressedOrderIds(null);
+    }
+  }, [ongoingOrderIds, suppressedOrderIds]);
+
+  const cartHasItems = useMemo(
+    () => Object.values(cart.quantities).some((qty) => (qty ?? 0) > 0),
+    [cart.quantities],
+  );
+
+  const showNotificationBanner =
+    statusTab === 'ongoing' &&
+    cartHasItems &&
+    !notificationsEnabled &&
+    suppressedOrderIds === null;
+
+  const handleDismissNotificationBanner = useCallback(() => {
+    setSuppressedOrderIds([...ongoingOrderIds]);
+  }, [ongoingOrderIds]);
+
+  const handleEnableNotifications = useCallback(() => {
+    // Web cannot enable notifications from app code - the browser only grants
+    // the permission through its own prompt, so guide the user there via the
+    // popup instead. Android enables directly through the shared preference
+    // flow already used by the Profile screen.
+    if (Platform.OS === 'web') {
+      setNotificationPopupVisible(true);
+      return;
+    }
+    if (enablingNotifications) {
+      return;
+    }
+    // Show the loader on the Enable button while the permission request and
+    // the preference persist run. The banner stays up for at least two
+    // seconds (the OS permission dialog sits above the app during that
+    // window) and is then closed like the dismiss button, whatever the
+    // outcome was.
+    setEnablingNotifications(true);
+    const minLoader = new Promise<void>((resolve) =>
+      setTimeout(() => resolve(), MIN_NOTIFICATION_ENABLE_MS),
+    );
+    void Promise.all([setNotificationEnabled(true), minLoader]).finally(() => {
+      setEnablingNotifications(false);
+      handleDismissNotificationBanner();
+    });
+  }, [
+    enablingNotifications,
+    handleDismissNotificationBanner,
+    setNotificationEnabled,
+  ]);
 
   // Cleanup toast timer on unmount.
   useEffect(() => {
@@ -851,6 +941,15 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
               />
             </View>
 
+            {showNotificationBanner ? (
+              <NotificationBanner
+                testID="orders-notification-banner"
+                onEnable={handleEnableNotifications}
+                onDismiss={handleDismissNotificationBanner}
+                enabling={enablingNotifications}
+              />
+            ) : null}
+
             <ScrollView
               key={statusTab}
               style={styles.list}
@@ -1210,6 +1309,13 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
             popup={paymentPopup}
             onClose={closePaymentPopup}
           />
+
+          {Platform.OS === 'web' ? (
+            <NotificationPermissionModal
+              visible={notificationPopupVisible}
+              onClose={() => setNotificationPopupVisible(false)}
+            />
+          ) : null}
         </>
       )}
     </View>
