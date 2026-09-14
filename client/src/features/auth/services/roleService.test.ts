@@ -4,6 +4,11 @@ jest.mock('../../../services/registrationApi', () => ({
   apiBaseUrl: () => 'https://api.test',
 }));
 
+const mockGetIdToken = jest.fn();
+jest.mock('../../../services/firebase/firebase', () => ({
+  getAuthenticatedIdToken: () => mockGetIdToken(),
+}));
+
 const mockFetch = jest.fn();
 (globalThis as { fetch: unknown }).fetch = mockFetch;
 
@@ -20,15 +25,18 @@ function jsonResponse(
 describe('fetchUserRole', () => {
   beforeEach(() => {
     mockFetch.mockReset();
+    mockGetIdToken.mockReset();
+    mockGetIdToken.mockResolvedValue('id-token-1');
   });
 
-  it('normalizes the email and requests the profile endpoint', async () => {
+  it('normalizes the email and requests the profile endpoint with auth', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ user: { role: 'user' } }));
 
     await fetchUserRole('  Member@Everest.Engineering ');
 
     expect(mockFetch).toHaveBeenCalledWith(
       'https://api.test/api/v1/users/profile?email=member%40everest.engineering',
+      { headers: { Authorization: 'Bearer id-token-1' } },
     );
   });
 
@@ -39,6 +47,16 @@ describe('fetchUserRole', () => {
       ok: true,
       role: 'user',
     });
+  });
+
+  it('fails safe when no Firebase session token can be minted', async () => {
+    mockGetIdToken.mockResolvedValue(null);
+
+    await expect(fetchUserRole('member@everest.engineering')).resolves.toEqual({
+      ok: false,
+    });
+
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it('fails safe when the response has no recognizable role', async () => {
