@@ -639,6 +639,7 @@ describe('CompleteProfileScreen', () => {
           style !== null &&
           typeof style === 'object' &&
           node.props.accessibilityRole !== 'button' &&
+          node.props.testID !== 'text-inputfield-shell' &&
           style.backgroundColor === theme.colors.card &&
           typeof style.borderRadius === 'number'
         );
@@ -725,13 +726,12 @@ describe('CompleteProfileScreen', () => {
           theme.typography.family.semibold,
         );
 
-        const inputStyleFor = (label: string) =>
-          StyleSheet.flatten(
-            root
-              .findAllByType(TextInput)
-              .find((node) => node.props.accessibilityLabel === label)!.props
-              .style,
-          );
+        const inputByLabel = (label: string) =>
+          root
+            .findAllByType(TextInput)
+            .find((node) => node.props.accessibilityLabel === label)!;
+        const shellStyleFor = (label: string) =>
+          StyleSheet.flatten(inputByLabel(label).parent!.props.style);
         for (const label of [
           registration.fullNameLabel,
           registration.emailLabel,
@@ -739,9 +739,9 @@ describe('CompleteProfileScreen', () => {
           registration.passwordLabel,
           registration.confirmPasswordLabel,
         ]) {
-          expect(inputStyleFor(label).backgroundColor).toBe(theme.colors.card);
+          expect(shellStyleFor(label).backgroundColor).toBe(theme.colors.card);
         }
-        expect(inputStyleFor(registration.fullNameLabel).color).toBe(
+        expect(StyleSheet.flatten(inputByLabel(registration.fullNameLabel).props.style).color).toBe(
           theme.colors.text,
         );
 
@@ -908,7 +908,9 @@ describe('CompleteProfileScreen', () => {
         registration.confirmPasswordLabel,
         registration.emailLabel,
       ]) {
-        const style = StyleSheet.flatten(inputByLabel(label).props.style);
+        const style = StyleSheet.flatten(
+          inputByLabel(label).parent!.props.style,
+        );
         expect(style.backgroundColor).toBe(theme.colors.card);
       }
     });

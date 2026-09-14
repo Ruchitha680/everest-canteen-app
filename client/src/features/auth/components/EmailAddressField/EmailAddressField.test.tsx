@@ -77,16 +77,16 @@ describe('EmailAddressField', () => {
     const theme = getTheme('light');
     const root = await renderHarness(verifiedEmail);
 
-    const inputStyle = StyleSheet.flatten(
-      root.findByType(TextInput).props.style,
+    const shellStyle = StyleSheet.flatten(
+      root.findByProps({ testID: 'text-inputfield-shell' }).props.style,
     );
-    expect(inputStyle.backgroundColor).toBe(theme.colors.card);
-    expect(inputStyle.borderColor).toBe(theme.colors.inputBorder);
-    expect(inputStyle.borderRadius).toBe(theme.radius.field);
+    expect(shellStyle.backgroundColor).toBe(theme.colors.card);
+    expect(shellStyle.borderColor).toBe(theme.colors.inputBorder);
+    expect(shellStyle.borderRadius).toBe(theme.radius.field);
 
     const emptyRoot = await renderHarness('');
     const emptyStyle = StyleSheet.flatten(
-      emptyRoot.findByType(TextInput).props.style,
+      emptyRoot.findByProps({ testID: 'text-inputfield-shell' }).props.style,
     );
     expect(emptyStyle.backgroundColor).toBe(theme.colors.card);
   });

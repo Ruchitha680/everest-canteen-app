@@ -154,14 +154,18 @@ describe('TextInputField', () => {
     const labelStyle = StyleSheet.flatten(label.props.style);
     expect(labelStyle.color).toBe(theme.colors.heading);
 
+    const shellStyle = StyleSheet.flatten(
+      root.findByProps({ testID: 'text-inputfield-shell' }).props.style,
+    );
+    expect(shellStyle.backgroundColor).toBe(theme.colors.card);
+    expect(shellStyle.borderWidth).toBe(1);
+    expect(shellStyle.borderColor).toBe(theme.colors.inputBorder);
+    expect(shellStyle.borderRadius).toBe(theme.radius.field);
+
     const inputStyle = StyleSheet.flatten(
       root.findByType(TextInput).props.style,
     );
-    expect(inputStyle.backgroundColor).toBe(theme.colors.card);
-    expect(inputStyle.borderWidth).toBe(1);
-    expect(inputStyle.borderColor).toBe(theme.colors.inputBorder);
     expect(inputStyle.color).toBe(theme.colors.text);
-    expect(inputStyle.borderRadius).toBe(theme.radius.field);
   });
 
   it('keeps the default surface regardless of the value', async () => {
@@ -169,13 +173,13 @@ describe('TextInputField', () => {
 
     const emptyRoot = await renderField();
     const emptyStyle = StyleSheet.flatten(
-      emptyRoot.findByType(TextInput).props.style,
+      emptyRoot.findByProps({ testID: 'text-inputfield-shell' }).props.style,
     );
     expect(emptyStyle.backgroundColor).toBe(theme.colors.card);
 
     const typedRoot = await renderField({ value: 'aayush@example.com' });
     const typedStyle = StyleSheet.flatten(
-      typedRoot.findByType(TextInput).props.style,
+      typedRoot.findByProps({ testID: 'text-inputfield-shell' }).props.style,
     );
     expect(typedStyle.backgroundColor).toBe(theme.colors.card);
   });
@@ -191,5 +195,42 @@ describe('TextInputField', () => {
     });
     const style = StyleSheet.flatten(errorText.props.style);
     expect(style.color).toBe(theme.colors.error);
+  });
+
+  it('highlights the input border with the error color when invalid', async () => {
+    const theme = getTheme('light');
+    const root = await renderField({
+      error: strings.auth.registration.fullNameRequired,
+    });
+
+    const shellStyle = StyleSheet.flatten(
+      root.findByProps({ testID: 'text-inputfield-shell' }).props.style,
+    );
+    expect(shellStyle.borderColor).toBe(theme.colors.error);
+  });
+
+  it('highlights the input border blue while focused and clears it on blur', async () => {
+    const theme = getTheme('light');
+    const root = await renderField();
+
+    const input = root.findByType(TextInput);
+    await act(async () => {
+      input.props.onFocus();
+    });
+
+    let shellStyle = StyleSheet.flatten(
+      root.findByProps({ testID: 'text-inputfield-shell' }).props.style,
+    );
+    expect(shellStyle.borderColor).toBe(theme.colors.inputFocus);
+
+    await act(async () => {
+      input.props.onBlur();
+    });
+
+    shellStyle = StyleSheet.flatten(
+      root.findByProps({ testID: 'text-inputfield-shell' }).props.style,
+    );
+    expect(shellStyle.borderColor).toBe(theme.colors.inputBorder);
+    expect(shellStyle.borderWidth).toBe(1);
   });
 });
