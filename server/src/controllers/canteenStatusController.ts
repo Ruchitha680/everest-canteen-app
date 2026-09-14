@@ -6,11 +6,7 @@ import {
 } from '../services/canteenStatusService';
 import { onCanteenStatusChange } from '../services/canteenStatusEvents';
 import type { UpdateCanteenStatusRequest } from '../types/menu';
-import {
-  denyUnauthorized,
-  handleDomainError,
-  hasChefAuthority,
-} from '../utils/httpGuards';
+import { handleDomainError } from '../utils/httpGuards';
 import { ok } from '../utils/responses';
 import { writeSseStream } from '../utils/sse';
 
@@ -32,10 +28,6 @@ export async function putCanteenStatusHandler(
   next: NextFunction,
 ): Promise<void> {
   try {
-    if (!hasChefAuthority(req)) {
-      denyUnauthorized(res);
-      return;
-    }
     const body = (req.body ?? {}) as Partial<UpdateCanteenStatusRequest>;
     validateCanteenStatus(body.status);
     ok(res, { status: await setCanteenStatus(body.status) });

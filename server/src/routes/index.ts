@@ -151,7 +151,12 @@ export function createRouter(): Router {
   router.delete('/api/v1/menu/categories/:id', deleteCategoryHandler);
 
   router.get('/api/v1/canteen/status', getCanteenStatusHandler);
-  router.put('/api/v1/canteen/status', putCanteenStatusHandler);
+  router.put(
+    '/api/v1/canteen/status',
+    requireAuth,
+    requireChef,
+    putCanteenStatusHandler,
+  );
   router.get('/api/v1/canteen/status/stream', canteenStatusStreamHandler);
 
   router.get('/api/v1/orders/stream', requireAuth, ordersStreamHandler);

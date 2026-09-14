@@ -5,19 +5,31 @@ import { createApp } from './app';
 import { __resetInMemoryStoreForTests } from './services/menuService';
 import { __resetCanteenStatusForTests } from './services/canteenStatusService';
 
+jest.mock('firebase-admin/auth', () => ({
+  getAuth: () => ({ verifyIdToken: mockVerifyIdToken }),
+}));
+jest.mock('./config/firebase', () => ({ ensureFirebaseAdminApp: jest.fn() }));
+
+const mockVerifyIdToken = jest.fn();
+
+const CHEF_EMAIL = 'chef@everest.engineering';
+const USER_EMAIL = 'member@everest.engineering';
+const CHEF_HEADER = { Authorization: 'Bearer chef-token' };
+const USER_HEADER = { Authorization: 'Bearer user-token' };
+
 /**
  * Contract tests for /api/v1/canteen/status. Runs in the in-memory store
- * mode (no Firebase env in tests); state is reset between scenarios.
+ * mode (no Firebase env in tests); state is reset between scenarios. The
+ * Open/Paused mutation is chef-only (verified Firebase ID token whose email
+ * matches CHEF_EMAIL); reads stay public.
  */
 describe('/api/v1/canteen/status contract', () => {
   const ORIGINAL_ENV = { ...process.env };
   let app: Express;
 
   beforeAll(() => {
-    delete process.env.MENU_WRITE_TOKEN;
-    // Demo-mode opt-out so unauthenticated mutation scenarios keep working.
-    process.env.MENU_WRITE_ALLOW_OPEN = 'on';
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
+    process.env.CHEF_EMAIL = CHEF_EMAIL;
     // Pin the in-memory store (already the documented mode for this suite) so
     // firebase/cloud env vars set by the CI runner can't redirect it to
     // Firestore and break these scenarios.
@@ -32,6 +44,10 @@ describe('/api/v1/canteen/status contract', () => {
   beforeEach(() => {
     __resetInMemoryStoreForTests();
     __resetCanteenStatusForTests();
+    mockVerifyIdToken.mockReset().mockResolvedValue({
+      uid: 'chef-1',
+      email: CHEF_EMAIL,
+    });
   });
 
   it('defaults to open', async () => {
@@ -44,6 +60,7 @@ describe('/api/v1/canteen/status contract', () => {
   it('persists a pause and resume across reads', async () => {
     const paused = await request(app)
       .put('/api/v1/canteen/status')
+      .set(CHEF_HEADER)
       .send({ status: 'paused' });
     expect(paused.status).toBe(200);
     expect(paused.body).toStrictEqual({ status: 'paused' });
@@ -52,7 +69,10 @@ describe('/api/v1/canteen/status contract', () => {
       (await request(app).get('/api/v1/canteen/status')).body,
     ).toStrictEqual({ status: 'paused' });
 
-    await request(app).put('/api/v1/canteen/status').send({ status: 'open' });
+    await request(app)
+      .put('/api/v1/canteen/status')
+      .set(CHEF_HEADER)
+      .send({ status: 'open' });
     expect(
       (await request(app).get('/api/v1/canteen/status')).body,
     ).toStrictEqual({ status: 'open' });
@@ -67,6 +87,7 @@ describe('/api/v1/canteen/status contract', () => {
     async (body, message) => {
       const res = await request(app)
         .put('/api/v1/canteen/status')
+        .set(CHEF_HEADER)
         .send(body as object);
 
       expect(res.status).toBe(400);
@@ -75,74 +96,44 @@ describe('/api/v1/canteen/status contract', () => {
     },
   );
 
-  describe('write-token gate', () => {
-    let tokenedApp: Express;
-
-    beforeAll(() => {
-      process.env.MENU_WRITE_TOKEN = 'secret-token';
-      tokenedApp = createApp();
-    });
-
-    afterAll(() => {
-      delete process.env.MENU_WRITE_TOKEN;
-    });
-
+  describe('chef-only gate', () => {
     it('rejects unauthenticated writes but keeps reads public', async () => {
-      const denied = await request(tokenedApp)
+      const denied = await request(app)
         .put('/api/v1/canteen/status')
         .send({ status: 'paused' });
       expect(denied.status).toBe(401);
       expect(denied.body.error.code).toBe('UNAUTHORIZED');
 
-      const allowed = await request(tokenedApp)
+      const read = await request(app).get('/api/v1/canteen/status');
+      expect(read.status).toBe(200);
+      expect(read.body).toStrictEqual({ status: 'open' });
+    });
+
+    it('rejects a regular signed-in member with 403 FORBIDDEN', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'member-1',
+        email: USER_EMAIL,
+      });
+
+      const denied = await request(app)
         .put('/api/v1/canteen/status')
-        .set('x-menu-write-token', 'secret-token')
+        .set(USER_HEADER)
+        .send({ status: 'paused' });
+      expect(denied.status).toBe(403);
+      expect(denied.body.error.code).toBe('FORBIDDEN');
+
+      expect(
+        (await request(app).get('/api/v1/canteen/status')).body,
+      ).toStrictEqual({ status: 'open' });
+    });
+
+    it('allows the chef to pause', async () => {
+      const allowed = await request(app)
+        .put('/api/v1/canteen/status')
+        .set(CHEF_HEADER)
         .send({ status: 'paused' });
       expect(allowed.status).toBe(200);
       expect(allowed.body).toStrictEqual({ status: 'paused' });
-    });
-  });
-
-  describe('fail-closed default (PR review)', () => {
-    let closedApp: Express;
-
-    beforeAll(() => {
-      delete process.env.MENU_WRITE_TOKEN;
-      delete process.env.MENU_WRITE_ALLOW_OPEN;
-      closedApp = createApp();
-    });
-
-    afterAll(() => {
-      // Restore the demo opt-out for any later scenarios in this suite.
-      process.env.MENU_WRITE_ALLOW_OPEN = 'on';
-    });
-
-    it('rejects mutations with 401 when no token is configured', async () => {
-      const denied = await request(closedApp)
-        .put('/api/v1/canteen/status')
-        .send({ status: 'paused' });
-
-      expect(denied.status).toBe(401);
-      expect(denied.body.error.code).toBe('UNAUTHORIZED');
-    });
-
-    it('still serves reads while closed', async () => {
-      const res = await request(closedApp).get('/api/v1/canteen/status');
-
-      expect(res.status).toBe(200);
-    });
-
-    it('opens up again with the MENU_WRITE_ALLOW_OPEN=on opt-out', async () => {
-      process.env.MENU_WRITE_ALLOW_OPEN = 'on';
-      const openApp = createApp();
-
-      const allowed = await request(openApp)
-        .put('/api/v1/canteen/status')
-        .send({ status: 'paused' });
-
-      expect(allowed.status).toBe(200);
-      expect(allowed.body).toStrictEqual({ status: 'paused' });
-      delete process.env.MENU_WRITE_ALLOW_OPEN;
     });
   });
 
@@ -211,7 +202,7 @@ describe('/api/v1/canteen/status contract', () => {
       });
       req.end();
 
-      // Wait for the SSE connection to establish, then PUT.
+      // Wait for the SSE connection to establish, then PUT as the chef.
       setTimeout(() => {
         const putReq = http.request(
           `http://127.0.0.1:${port}/api/v1/canteen/status`,
@@ -220,6 +211,7 @@ describe('/api/v1/canteen/status contract', () => {
             headers: {
               'Content-Type': 'application/json',
               'Content-Length': Buffer.byteLength('{"status":"paused"}'),
+              Authorization: 'Bearer chef-token',
             },
           },
           (res) => {
