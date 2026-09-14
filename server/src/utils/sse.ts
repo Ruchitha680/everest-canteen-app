@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sanitizePayload } from '../middleware/safeguardResponse';
 
 const SSE_KEEPALIVE_MS = 15_000;
 
@@ -14,8 +15,14 @@ export function writeSseStream(
   });
   res.flushHeaders();
 
-  const send = (payload: unknown): boolean =>
-    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  // SSE events bypass `res.json` (and therefore `safeguardResponse`), so the
+  // same sensitive-field scrub is applied here before each event is written.
+  // This keeps the streaming endpoints under the same data-leak guard as
+  // every JSON API.
+  const send = (payload: unknown): boolean => {
+    sanitizePayload(payload);
+    return res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
 
   const unsubscribe = subscribe(send);
 
