@@ -25,6 +25,52 @@ export function orderExpireAt(completedAt: Date): Timestamp {
   );
 }
 
+/**
+ * True while a Done order is inside its 72-hour window; unknown-age orders
+ * stay visible and are never purged early.
+ */
+export function orderWithinRetention(
+  order: Pick<OrderDocument, 'status' | 'completedAt'>,
+  now: Date = new Date(),
+): boolean {
+  if (order.status !== 'Done' || order.completedAt === undefined) {
+    return true;
+  }
+  const completedMs = Date.parse(order.completedAt);
+  if (Number.isNaN(completedMs)) {
+    return true;
+  }
+  return now.getTime() - completedMs < ORDER_TTL_HOURS * 60 * 60 * 1000;
+}
+
+export interface DoneOrderToPurge {
+  id: string;
+  uid: string;
+}
+
+export async function listDoneOrdersPastRetention(
+  now: Date = new Date(),
+): Promise<DoneOrderToPurge[]> {
+  const db = getCanteenFirestore();
+  const snapshot = await db
+    .collection('orders')
+    .where('status', '==', 'Done')
+    .get();
+  const entries: DoneOrderToPurge[] = [];
+  for (const entry of snapshot.docs) {
+    const data = entry.data() as OrderDocument;
+    if (!orderWithinRetention(data, now)) {
+      entries.push({ id: entry.id, uid: data.uid });
+    }
+  }
+  return entries;
+}
+
+export async function deleteOrderById(id: string): Promise<void> {
+  const db = getCanteenFirestore();
+  await db.collection('orders').doc(id).delete();
+}
+
 export async function orderIdExists(orderId: string): Promise<boolean> {
   const db = getCanteenFirestore();
   const snapshot = await db
