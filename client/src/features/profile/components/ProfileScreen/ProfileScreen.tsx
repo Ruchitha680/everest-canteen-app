@@ -1,6 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +15,7 @@ import strings from '../../../../constants/strings.json';
 import { AppButton } from '../../../../components/AppButton/AppButton';
 import { AppText } from '../../../../components/AppText/AppText';
 import { Card } from '../../../../components/Card/Card';
+import { NotificationPermissionModal } from '../../../../components/NotificationPermissionModal/NotificationPermissionModal';
 import { ToggleSwitch } from '../../../../components/ToggleSwitch/ToggleSwitch';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
@@ -17,6 +24,7 @@ import { useSession } from '../../../auth/context/SessionContext';
 import { ApiError } from '../../../../services/api/apiClient';
 import { useProfile } from '../../hooks/useProfile';
 import { useNotificationPreference } from '../../hooks/useNotificationPreference';
+import { readNotificationsEnabled } from '../../services/notificationPreference';
 import { useSignOut } from '../../hooks/useSignOut';
 import { deleteAccount } from '../../services/profileService';
 import { signOutLocally } from '../../../auth/services/authService';
@@ -272,7 +280,33 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBlocked, setDeleteBlocked] = useState(false);
+  const [disableNotificationPopupVisible, setDisableNotificationPopupVisible] =
+    useState(false);
+  const [enableNotificationPopupVisible, setEnableNotificationPopupVisible] =
+    useState(false);
   const deleteInFlightRef = useRef(false);
+
+  const handleToggleNotification = async (value: boolean) => {
+    if (Platform.OS === 'web') {
+      const browserAllows = await readNotificationsEnabled().catch(
+        () => false,
+      );
+      // On web the app cannot grant or revoke the browser permission, so
+      // mirror the toggle state in both directions: an OFF toggle while the
+      // browser still allows would silently flip back on, and an ON toggle
+      // while the browser blocks it would never deliver. Guide the user to
+      // the browser's site settings instead.
+      if (!value && browserAllows) {
+        setDisableNotificationPopupVisible(true);
+        return;
+      }
+      if (value && !browserAllows) {
+        setEnableNotificationPopupVisible(true);
+        return;
+      }
+    }
+    await setNotificationEnabled(value);
+  };
 
   const resetDeleteFlow = () => {
     deleteInFlightRef.current = false;
@@ -297,7 +331,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
         <NotificationsCard
           enabled={notificationsEnabled}
           onToggle={(value) => {
-            void setNotificationEnabled(value);
+            void handleToggleNotification(value);
           }}
         />
         <LegalSupportCard />
@@ -398,6 +432,22 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
             setEditVisible(false);
             retry();
           }}
+        />
+      ) : null}
+      {Platform.OS === 'web' ? (
+        <NotificationPermissionModal
+          visible={enableNotificationPopupVisible}
+          onClose={() => setEnableNotificationPopupVisible(false)}
+          title={strings.profile.notificationEnablePopupTitle}
+          body={strings.profile.notificationEnablePopupBody}
+        />
+      ) : null}
+      {Platform.OS === 'web' ? (
+        <NotificationPermissionModal
+          visible={disableNotificationPopupVisible}
+          onClose={() => setDisableNotificationPopupVisible(false)}
+          title={strings.profile.notificationDisablePopupTitle}
+          body={strings.profile.notificationDisablePopupBody}
         />
       ) : null}
       <ConfirmDialog
