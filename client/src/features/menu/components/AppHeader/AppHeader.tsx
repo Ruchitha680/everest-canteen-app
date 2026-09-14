@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
@@ -21,6 +21,8 @@ const NAV_TABS: { id: MenuTab; label: string }[] = [
   { id: 'orders', label: strings.menu.navOrders },
   { id: 'tickets', label: strings.menu.navTickets },
 ];
+
+const DUPLICATE_PRESS_WINDOW_MS = 800;
 
 /**
  * Pulsing opacity shared by both header skeleton shapes. Mirrors the timing in
@@ -118,8 +120,24 @@ export function AppHeader({
     topInset: insets.top,
   });
   const router = useRouter();
+  const pathname = usePathname();
   const { state } = useProfile(role, userEmail);
   const isChef = role === 'chef';
+
+  const lastAvatarPressRef = useRef(0);
+  useEffect(() => {
+    if (pathname !== '/profile') {
+      lastAvatarPressRef.current = 0;
+    }
+  }, [pathname]);
+  function handleProfileAvatarPress(): void {
+    const now = Date.now();
+    if (now - lastAvatarPressRef.current < DUPLICATE_PRESS_WINDOW_MS) {
+      return;
+    }
+    lastAvatarPressRef.current = now;
+    router.push(`/profile?role=${role}`);
+  }
   // Header mirrors the Profile circle: first character of the signed-in
   // name. The display cache makes edits made on the Profile screen reflect
   // here instantly; the hook's own fetch covers a cold app start.
@@ -214,9 +232,7 @@ export function AppHeader({
           accessibilityRole="button"
           accessibilityLabel={strings.profile.avatarAccessibilityLabel}
           accessibilityState={{ disabled }}
-          onPress={
-            disabled ? undefined : () => router.push(`/profile?role=${role}`)
-          }
+          onPress={disabled ? undefined : handleProfileAvatarPress}
         >
           {avatarInitial ? (
             <Text style={styles.avatarInitial}>{avatarInitial}</Text>
