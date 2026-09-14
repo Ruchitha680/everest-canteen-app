@@ -289,11 +289,6 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   const handleToggleNotification = async (value: boolean) => {
     if (Platform.OS === 'web') {
       const browserAllows = await readNotificationsEnabled().catch(() => false);
-      // On web the app cannot grant or revoke the browser permission, so
-      // mirror the toggle state in both directions: an OFF toggle while the
-      // browser still allows would silently flip back on, and an ON toggle
-      // while the browser blocks it would never deliver. Guide the user to
-      // the browser's site settings instead.
       if (!value && browserAllows) {
         setDisableNotificationPopupVisible(true);
         return;

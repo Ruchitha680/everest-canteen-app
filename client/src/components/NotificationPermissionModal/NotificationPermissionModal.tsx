@@ -14,22 +14,13 @@ import { createStyles } from './NotificationPermissionModal.styles';
 interface NotificationPermissionModalProps {
   visible: boolean;
   onClose: () => void;
-  /** Popup title; defaults to the Orders 'enable' copy. */
   title?: string;
-  /** Popup body; defaults to the Orders 'enable' copy. */
   body?: string;
 }
 
 const CLOSE_ICON_SIZE = 22;
 const CLOSE_ICON_COLOR = '#858BA5';
 
-/**
- * Web-only modal that explains a browser notification-permission situation the
- * app cannot resolve by itself (granting or revoking permission can only be
- * done through the browser's own settings). Purely presentational - visibility
- * is owned by the caller and the copy is passed in so both the Orders enable
- * and Profile disable messages reuse this popup.
- */
 export function NotificationPermissionModal({
   visible,
   onClose,

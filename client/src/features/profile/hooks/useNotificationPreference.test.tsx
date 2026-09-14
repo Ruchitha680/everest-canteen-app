@@ -196,8 +196,6 @@ describe('useNotificationPreference on web (browser permission sync)', () => {
       value: fakeWindow,
       configurable: true,
     });
-    // This describe is a sibling of the main one, so it configures the shared
-    // mocks itself rather than inheriting the other block's beforeEach.
     mockRequest.mockReset().mockResolvedValue(true);
     mockSet.mockReset().mockResolvedValue(undefined);
     mockPersist.mockReset().mockResolvedValue(undefined);
@@ -226,7 +224,6 @@ describe('useNotificationPreference on web (browser permission sync)', () => {
     return tree;
   }
 
-  /** Drains the whole async setEnabled chain (permission → persist). */
   async function flushMicrotasks(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }

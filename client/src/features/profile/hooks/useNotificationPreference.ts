@@ -20,9 +20,6 @@ import {
  * - The preference is also persisted server-side so the backend stops sending
  *   to the user when disabled — gating delivery in every app state, not just
  *   the foreground.
- * - On web the browser permission is re-checked whenever the tab regains
- *   visibility/focus, so changing the site setting externally is reflected in
- *   the toggle without a reload.
  */
 export function useNotificationPreference(
   getIdToken: () => Promise<string | null>,
@@ -70,11 +67,6 @@ export function useNotificationPreference(
     [getIdToken],
   );
 
-  // On web the browser is the source of truth for notification permission: it
-  // can only change through the browser's own site settings (never from the
-  // app), so re-check it whenever the tab regains visibility/focus and sync the
-  // preference to match. This keeps the toggle enabled once the user allows
-  // notifications in the browser settings - and turns it back off if blocked.
   useEffect(() => {
     if (Platform.OS !== 'web') {
       return;
