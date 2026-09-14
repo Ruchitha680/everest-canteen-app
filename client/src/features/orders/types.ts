@@ -15,6 +15,7 @@ export interface OrderSummary {
   userPhone?: string;
   status: OrderStatus;
   createdAt: string;
+  completedAt?: string;
   items: OrderLineItem[];
   amountPaise: number;
   currency: 'INR';

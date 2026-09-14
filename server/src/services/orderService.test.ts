@@ -8,6 +8,7 @@ import {
   listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
   listOrdersByUid,
+  orderWithinRetention,
   transitionOrderToDone,
 } from '../models/orderModel';
 import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
@@ -25,6 +26,7 @@ jest.mock('../models/orderModel', () => ({
   listConfirmedOrdersNewestFirst: jest.fn(),
   listDoneOrdersDescending: jest.fn(),
   listOrdersByUid: jest.fn(),
+  orderWithinRetention: jest.fn(() => true),
   transitionOrderToDone: jest.fn(),
 }));
 jest.mock('../config/env', () => ({
@@ -83,6 +85,7 @@ const mockSendOrderPlacedNotification = jest.mocked(
 const mockSendOrderCompletedNotification = jest.mocked(
   sendOrderCompletedNotification,
 );
+const mockWithinRetention = jest.mocked(orderWithinRetention);
 
 const SECRET = 'rzp_secret_test';
 function signatureFor(orderId: string, paymentId: string): string {
@@ -557,7 +560,6 @@ describe('orderService.listOrders', () => {
       createdAt: '2026-08-24T03:00:00.000Z',
     };
 
-    // Model returns unsorted; the service must sort descending.
     mockListOrdersByUid.mockResolvedValue([older, newer] as never);
 
     const result = await listOrders('user-1');
@@ -599,6 +601,8 @@ describe('orderService.listPendingOrders (kitchen queue)', () => {
 describe('orderService.listCompletedOrders (kitchen delivered history)', () => {
   beforeEach(() => {
     mockListDone.mockReset();
+    mockWithinRetention.mockReset();
+    mockWithinRetention.mockImplementation(() => true);
   });
 
   it('returns the completed orders from the model', async () => {
@@ -615,6 +619,32 @@ describe('orderService.listCompletedOrders (kitchen delivered history)', () => {
     expect(result).toStrictEqual({
       orders: [done],
     });
+  });
+
+  it('keeps only orders still inside the 72h retention window', async () => {
+    const fresh = {
+      orderId: 'ORD-3333',
+      status: 'Done',
+      completedAt: 'RECENT',
+    };
+    const stale = {
+      orderId: 'ORD-4444',
+      status: 'Done',
+      completedAt: 'OLD',
+    };
+
+    mockListDone.mockResolvedValue([fresh, stale] as never);
+    mockWithinRetention.mockImplementation(
+      (order) => order.completedAt === 'RECENT',
+    );
+
+    const result = await listCompletedOrders();
+
+    expect(result).toStrictEqual({
+      orders: [fresh],
+    });
+    expect(mockWithinRetention).toHaveBeenCalledWith(fresh);
+    expect(mockWithinRetention).toHaveBeenCalledWith(stale);
   });
 });
 

@@ -6,6 +6,7 @@ import type { Express } from 'express';
 import { createApp } from './app';
 import { claimTicketNotification } from './models/ticketModel';
 import { sendTicketRaisedNotification } from './services/notificationService';
+import { purgeExpiredDoneOrders } from './services/cleanupService';
 import { purgeResolvedTickets } from './services/ticketService';
 import type { TicketDocument } from './types/ticket';
 
@@ -16,8 +17,6 @@ const razorpayWebhookSecret = defineSecret('RAZORPAY_WEBHOOK_SECRET');
 
 const API_FUNCTION_ID = 'api';
 
-// The app is created lazily: `firebase deploy` imports this module locally
-// to analyse the codebase, where runtime environment variables are absent.
 let cachedApp: Express | undefined;
 
 export const api = onRequest(
@@ -36,11 +35,6 @@ export const api = onRequest(
   },
 );
 
-/**
- * Spec 010 — daily 10:00 PM IST sweep of resolved tickets. The service
- * re-checks each ticket's status inside its delete transaction, so only
- * documents still marked Resolved are ever removed; open reports survive.
- */
 export const cleanupResolvedTickets = onSchedule(
   {
     schedule: '0 22 * * *',
@@ -51,13 +45,16 @@ export const cleanupResolvedTickets = onSchedule(
   },
 );
 
-/**
- * Spec 012 — notifies the Chef whenever a User successfully raises a ticket.
- * Fires once per created `tickets/{ticketId}` document; Chef-raised tickets are
- * skipped. An atomic claim (notificationSent/notifiedAt) makes duplicate
- * at-least-once invocations no-ops, and the send is failure-isolated so a
- * notification error never affects the already-created ticket.
- */
+export const cleanupExpiredDoneOrders = onSchedule(
+  {
+    schedule: '0 22 * * *',
+    timeZone: 'Asia/Kolkata',
+  },
+  async () => {
+    await purgeExpiredDoneOrders();
+  },
+);
+
 export const onTicketCreated = onDocumentCreated(
   { document: 'tickets/{ticketId}', database: 'canteen', secrets: [chefEmail] },
   async (event) => {

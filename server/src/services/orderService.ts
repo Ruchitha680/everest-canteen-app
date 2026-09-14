@@ -11,6 +11,7 @@ import {
   listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
   listOrdersByUid,
+  orderWithinRetention,
   transitionOrderToDone,
 } from '../models/orderModel';
 import { normalizeIndianPhone } from '../utils/phone';
@@ -108,11 +109,6 @@ async function fetchRazorpayOrderPayments(
   }
 }
 
-/**
- * Settles an authorized Razorpay payment (funds are debited from the customer
- * at authorization for UPI and cards). Returns true only when the payment
- * actually transitioned to `captured`.
- */
 async function captureRazorpayPayment(
   paymentId: string,
   amountPaise: number,
@@ -163,10 +159,6 @@ async function captureRazorpayPayment(
   }
 }
 
-/**
- * Picks the payment we can build an order from. A payment that is already
- * captured wins; otherwise an authorized payment that can be captured is used.
- */
 function selectCaptureablePayment(
   payments: RazorpayOrderPayment[],
 ): RazorpayOrderPayment | null {
@@ -207,9 +199,6 @@ async function getUserProfileForOrder(
       ? fullName.trim()
       : undefined;
 
-  // If the profile document is missing/empty, we still want a resolvable link
-  // on the order so an authenticated member never shows as "Unknown member".
-  // Fall back to the verified token's email local-part.
   const fallbackName =
     name ??
     (typeof email === 'string' && email.includes('@')
@@ -226,11 +215,6 @@ async function getUserProfileForOrder(
 }
 
 async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
-  // Soft verification (defense-in-depth, never a blocker): the Razorpay
-  // webhook is the hard authority for "this payment was really captured".
-  // Any failure here (provider down, rate-limited, slow) must NOT reject
-  // a genuinely-paid order on the client-confirm path.
-
   let keyId: string;
   let keySecret: string;
 
@@ -281,18 +265,6 @@ async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
   }
 }
 
-/**
- * Builds a Confirmed order from a payment intent snapshot and atomically
- * claims the intent.
- *
- * This function is idempotent:
- * - Client confirmation can call it.
- * - Razorpay webhook can call it.
- * - Concurrent calls converge on exactly one order.
- *
- * Only the first successful claim creates the order and sends the
- * order-placed notification.
- */
 export async function createOrderForPaidIntent(input: {
   intent: PaymentIntent;
   razorpayPaymentId: string;
@@ -306,12 +278,6 @@ export async function createOrderForPaidIntent(input: {
 }> {
   const { intent, razorpayPaymentId, email } = input;
 
-  // IMPORTANT:
-  // Build the order from the payment intent snapshot rather than reading
-  // fresh menu prices during payment confirmation.
-  //
-  // This guarantees that the order amount matches the amount that was
-  // actually charged at checkout, even if a menu price changes afterward.
   const items: OrderLineItem[] = intent.items.map((entry) => ({
     itemId: entry.itemId,
     name: entry.name,
@@ -341,8 +307,6 @@ export async function createOrderForPaidIntent(input: {
 
     ...(userProfile.userPhone ? { userPhone: userProfile.userPhone } : {}),
 
-    // Fall back to the caller-provided snapshot when the server-side
-    // profile lookup found nothing.
     ...(userProfile.userName
       ? {}
       : customerName
@@ -364,45 +328,15 @@ export async function createOrderForPaidIntent(input: {
     razorpayPaymentId,
   });
 
-  /*
-   * Atomically claim the payment intent and create the order.
-   *
-   * This is the key idempotency protection:
-   *
-   * Client confirmation
-   *          |
-   *          v
-   * claimPaymentIntentAndCreateOrder()
-   *          ^
-   *          |
-   * Razorpay webhook
-   *
-   * Only one request will actually create the order.
-   */
   const claim = await claimPaymentIntentAndCreateOrder(
     intent.razorpayOrderId,
     razorpayPaymentId,
     buildOrder,
   );
 
-  /*
-   * Only the first claim triggers a notification.
-   *
-   * A duplicate client request or duplicate webhook delivery receives
-   * the existing order and does not send another notification.
-   */
   if (claim.kind === 'created') {
     emitOrdersChange({ uid: intent.uid });
-    /*
-     * IMPORTANT:
-     * Await the notification before returning the HTTP response.
-     *
-     * Firebase Cloud Functions can terminate execution after the response
-     * is sent, so fire-and-forget promises may not finish.
-     *
-     * Notification failures are swallowed so they never fail or roll back
-     * an otherwise successful order.
-     */
+
     try {
       const userDoc = await getCanteenFirestore()
         .collection('users')
@@ -434,22 +368,6 @@ export async function createOrderForPaidIntent(input: {
   };
 }
 
-/**
- * Confirms a Razorpay payment from the client.
- *
- * Flow:
- *
- * 1. Validate payment confirmation fields.
- * 2. Verify Razorpay payment signature.
- * 3. Load the server-side payment intent.
- * 4. Verify the payment intent belongs to the authenticated user.
- * 5. Soft-check the Razorpay payment status.
- * 6. Atomically create/claim the order using the payment intent snapshot.
- *
- * The same order creation function is also used by the webhook handler,
- * preventing duplicate orders and resolving races between client
- * confirmation and webhook delivery.
- */
 export async function confirmPaymentAndCreateOrder(
   uid: string,
   rawConfirmation: unknown,
@@ -474,14 +392,6 @@ export async function confirmPaymentAndCreateOrder(
     throw new OrderValidationError('Missing payment confirmation fields');
   }
 
-  /*
-   * Razorpay payment signature:
-   *
-   * HMAC_SHA256(
-   *   razorpay_order_id + "|" + razorpay_payment_id,
-   *   RAZORPAY_KEY_SECRET
-   * )
-   */
   const secret = getRazorpayKeySecret();
 
   const expectedSignature = createHmac('sha256', secret)
@@ -492,12 +402,6 @@ export async function confirmPaymentAndCreateOrder(
     throw new OrderValidationError('Invalid payment signature');
   }
 
-  /*
-   * Never build the order from client-provided cart/menu data here.
-   *
-   * The PaymentIntent contains the server-side snapshot that was used
-   * to create the Razorpay order.
-   */
   const intent = await getPaymentIntent(razorpayOrderId);
 
   if (!intent) {
@@ -506,31 +410,14 @@ export async function confirmPaymentAndCreateOrder(
     );
   }
 
-  /*
-   * Prevent one authenticated user from confirming another user's
-   * payment intent.
-   */
   if (intent.uid !== uid) {
     throw new OrderValidationError(
       'Cannot confirm this payment: checkout session belongs to another user',
     );
   }
 
-  /*
-   * Defense-in-depth check against Razorpay.
-   *
-   * This intentionally does not block the order if Razorpay's API is
-   * temporarily unavailable. The webhook remains the provider-side
-   * payment authority.
-   */
   await verifyPaymentSoft(razorpayPaymentId);
 
-  /*
-   * Centralized, idempotent order creation.
-   *
-   * The webhook handler should call the same function so that whichever
-   * arrives first wins and both paths converge on one Firestore order.
-   */
   const { order } = await createOrderForPaidIntent({
     intent,
     razorpayPaymentId,
@@ -546,19 +433,6 @@ export async function confirmPaymentAndCreateOrder(
 export type ResolvePaymentResult =
   { paid: true; orderId: string } | { paid: false };
 
-/**
- * Resolves a checkout that closed without a client-side success signal (the
- * classic iOS Safari / mobile-web UPI redirect where Razorpay's in-page
- * handler is lost). The server asks Razorpay directly:
- *
- * - intent already fulfilled → paid (a concurrent webhook/client won)
- * - payment captured → creates the order from the intent snapshot
- * - payment authorized → settles it via capture, then creates the order
- * - otherwise → not paid (no money moved; the user can safely retry)
- *
- * Order creation is idempotent and shared with the webhook + client confirm
- * paths, so whichever authority wins first converges on one Confirmed order.
- */
 export async function resolvePaymentStatus(
   razorpayOrderId: string,
   uid: string,
@@ -642,7 +516,7 @@ export async function listPendingOrders(): Promise<OrdersListResponse> {
 export async function listCompletedOrders(): Promise<OrdersListResponse> {
   const orders = await listDoneOrdersDescending();
 
-  return { orders };
+  return { orders: orders.filter((order) => orderWithinRetention(order)) };
 }
 
 export type OrderDoneResult =
@@ -657,20 +531,6 @@ export type OrderDoneResult =
       kind: 'conflict';
     };
 
-/**
- * Completes exactly one order.
- *
- * The body must be exactly:
- *
- * {
- *   status: 'Done'
- * }
- *
- * Outcomes:
- * - ok         -> order successfully transitioned to Done
- * - not-found  -> order does not exist
- * - conflict   -> order was already Done
- */
 export async function markOrderDone(
   orderId: string,
   rawBody: unknown,
@@ -708,10 +568,6 @@ export async function markOrderDone(
   const found = await findOrderByOrderId(orderId);
 
   if (!found) {
-    /*
-     * Vanished between the transaction and re-read.
-     * Treat as completed because the transition already succeeded.
-     */
     return {
       kind: 'ok',
       order: {
@@ -721,16 +577,6 @@ export async function markOrderDone(
     };
   }
 
-  /*
-   * Only the first successful transition triggers a completion
-   * notification.
-   *
-   * Repeat attempts resolve to already-done/conflict above and therefore
-   * do not send duplicate notifications.
-   *
-   * Notification failures are swallowed so they never fail the request
-   * or roll back the order.
-   */
   try {
     emitOrdersChange({ uid: found.data.uid });
     await sendOrderCompletedNotification(found.data);
