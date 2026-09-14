@@ -21,6 +21,7 @@ describe('requestResendVerification', () => {
   function mockFetchOnce(status: number, body: unknown): jest.Mock {
     const fetchMock = jest.fn().mockResolvedValue({
       ok: status >= 200 && status < 300,
+      status,
       json: async () => body,
     });
     global.fetch = fetchMock as unknown as typeof fetch;
@@ -51,6 +52,33 @@ describe('requestResendVerification', () => {
       expect(result).toEqual({ ok: false, retryable: true });
     },
   );
+
+  it('reports a distinct non-retryable outcome when the account is already registered', async () => {
+    const fetchMock = mockFetchOnce(403, {
+      error: { code: 'ALREADY_REGISTERED' },
+    });
+
+    const result = await requestResendVerification(
+      'alice@everest.engineering',
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      retryable: false,
+      kind: 'alreadyRegistered',
+    });
+    expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it('treats an unexpected 403 body as a generic retryable failure', async () => {
+    mockFetchOnce(403, { error: { code: 'WHATEVER' } });
+
+    const result = await requestResendVerification(
+      'alice@everest.engineering',
+    );
+
+    expect(result).toEqual({ ok: false, retryable: true });
+  });
 
   it('reports a retryable failure on a malformed success body', async () => {
     mockFetchOnce(200, { unexpected: true });
