@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import type { Theme } from '../../../../theme/theme';
+import type { Theme } from '../../theme/theme';
 
 const MODAL_WIDTH = 420;
 const MODAL_RADIUS = 28;

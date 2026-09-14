@@ -1,15 +1,24 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
 
-import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import strings from '../../constants/strings.json';
+import { ThemeProvider } from '../../theme/ThemeProvider';
 import { NotificationPermissionModal } from './NotificationPermissionModal';
 
-function renderPopup(visible: boolean, onClose = () => undefined) {
+function renderPopup(
+  visible: boolean,
+  onClose = () => undefined,
+  props: Partial<React.ComponentProps<typeof NotificationPermissionModal>> = {},
+) {
   let tree!: renderer.ReactTestRenderer;
   act(() => {
     tree = renderer.create(
       <ThemeProvider>
-        <NotificationPermissionModal visible={visible} onClose={onClose} />
+        <NotificationPermissionModal
+          visible={visible}
+          onClose={onClose}
+          {...props}
+        />
       </ThemeProvider>,
     );
   });
@@ -40,6 +49,28 @@ describe('NotificationPermissionModal', () => {
 
     expect(title).toBeTruthy();
     expect(body).toBeTruthy();
+  });
+
+  it('renders custom title and body copy when provided', () => {
+    const tree = renderPopup(true, () => undefined, {
+      title: 'Custom Title',
+      body: 'Custom body text.',
+    });
+
+    expect(tree.root.findByProps({ children: 'Custom Title' })).toBeTruthy();
+    expect(
+      tree.root.findByProps({ children: 'Custom body text.' }),
+    ).toBeTruthy();
+  });
+
+  it('defaults to the Orders enable copy', () => {
+    const tree = renderPopup(true);
+
+    expect(
+      tree.root.findByProps({
+        children: strings.orders.notificationPopupTitle,
+      }),
+    ).toBeTruthy();
   });
 
   it('closes via the X button', () => {

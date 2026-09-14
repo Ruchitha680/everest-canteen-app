@@ -7,28 +7,34 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import strings from '../../../../constants/strings.json';
-import { useTheme } from '../../../../theme/ThemeProvider';
+import strings from '../../constants/strings.json';
+import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './NotificationPermissionModal.styles';
 
 interface NotificationPermissionModalProps {
   visible: boolean;
   onClose: () => void;
+  /** Popup title; defaults to the Orders 'enable' copy. */
+  title?: string;
+  /** Popup body; defaults to the Orders 'enable' copy. */
+  body?: string;
 }
 
 const CLOSE_ICON_SIZE = 22;
 const CLOSE_ICON_COLOR = '#858BA5';
 
 /**
- * Web-only modal shown when the user taps 'Enable' on the Orders-Ongoing
- * notification banner. Browser notification permission can only be granted
- * through the browser's own prompt, so the modal simply instructs the user
- * where to allow it. Purely presentational - visibility is owned by the
- * OrdersScreen.
+ * Web-only modal that explains a browser notification-permission situation the
+ * app cannot resolve by itself (granting or revoking permission can only be
+ * done through the browser's own settings). Purely presentational - visibility
+ * is owned by the caller and the copy is passed in so both the Orders enable
+ * and Profile disable messages reuse this popup.
  */
 export function NotificationPermissionModal({
   visible,
   onClose,
+  title = strings.orders.notificationPopupTitle,
+  body = strings.orders.notificationPopupBody,
 }: NotificationPermissionModalProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
@@ -45,10 +51,10 @@ export function NotificationPermissionModal({
       <View style={styles.overlay} testID="notification-popup-overlay">
         <View style={styles.card} testID="notification-popup-card">
           <Text style={styles.heading} testID="notification-popup-title">
-            {strings.orders.notificationPopupTitle}
+            {title}
           </Text>
           <Text style={styles.body} testID="notification-popup-body">
-            {strings.orders.notificationPopupBody}
+            {body}
           </Text>
 
           <Pressable

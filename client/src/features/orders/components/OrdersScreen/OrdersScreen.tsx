@@ -35,7 +35,7 @@ import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { OrderCard } from '../OrderCard/OrderCard';
 import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
-import { NotificationPermissionModal } from '../NotificationPermissionModal/NotificationPermissionModal';
+import { NotificationPermissionModal } from '../../../../components/NotificationPermissionModal/NotificationPermissionModal';
 import type { OrderSummary, PaymentPopup } from '../../types';
 import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 import { listOrders } from '../../services/ordersApi';
