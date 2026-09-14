@@ -31,9 +31,7 @@ export async function requestResendVerification(
         if (body.error?.code === 'ALREADY_REGISTERED') {
           return { ok: false, retryable: false, kind: 'alreadyRegistered' };
         }
-      } catch {
-        // Fall through to the generic failure shape.
-      }
+      } catch {}
     }
 
     if (!response.ok) {
@@ -240,9 +238,7 @@ export async function saveUserProfile(input: {
         if (body.error?.code === 'EMAIL_ALREADY_REGISTERED') {
           return { ok: false, retryable: false, alreadyRegistered: true };
         }
-      } catch {
-        // Fall through to the generic failure shape.
-      }
+      } catch {}
     }
 
     return { ok: false, retryable: response.status >= 500 };
