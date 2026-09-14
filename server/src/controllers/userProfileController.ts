@@ -1,8 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
+import type { AuthenticatedRequest } from '../types/http';
 import {
   DuplicateProfileEmailError,
   getProfileByEmail,
-  InvalidSessionTokenError,
   OngoingOrdersError,
   ProfileNotFoundError,
   ProfileValidationError,
@@ -12,45 +12,47 @@ import {
 } from '../services/userProfileService';
 import { created, failure, ok } from '../utils/responses';
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
+/**
+ * Reads the caller's OWN profile. Identity comes exclusively from the
+ * verified ID token (`requireAuth`); the `?email=` query parameter is
+ * ignored so no caller can look up another member's account.
+ */
 export async function getUserProfileHandler(
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
-    const rawEmail = req.query.email;
-    const email = typeof rawEmail === 'string' ? rawEmail.trim() : '';
-
-    if (!email || !EMAIL_PATTERN.test(email)) {
-      failure(res, 400, 'VALIDATION', 'A valid email address is required.');
+    const { email } = req as AuthenticatedRequest;
+    if (!email) {
+      failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
       return;
     }
-
-    // No domain restriction here: the chef identity may use a personal
-    // address (e.g. ramesh@gmail.com), and this read only exposes fields
-    // that account already shows about itself.
     ok(res, { user: await getProfileByEmail(email) });
   } catch (error) {
     next(error);
   }
 }
 
+/**
+ * Applies profile edits to the CALLER's account only. The uid comes from the
+ * verified ID token (`requireAuth`); any uid in the request body is ignored
+ * so no caller can modify another member's profile.
+ */
 export async function patchUserProfileHandler(
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
+    const { uid } = req as AuthenticatedRequest;
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const uid = typeof body.uid === 'string' ? body.uid : '';
     const fullName = typeof body.fullName === 'string' ? body.fullName : '';
     const phoneNumber =
       typeof body.phoneNumber === 'string' ? body.phoneNumber : '';
 
-    if (!uid.trim()) {
-      failure(res, 400, 'VALIDATION', 'An account id is required.');
+    if (!uid) {
+      failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
       return;
     }
 
@@ -81,25 +83,34 @@ export async function patchUserProfileHandler(
   }
 }
 
+/**
+ * Creates the member profile tied to the caller's verified Firebase account
+ * (`requireAuth`), never to an arbitrary body uid.
+ */
 export async function saveUserProfileHandler(
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
+    const { uid, email } = req as AuthenticatedRequest;
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const idToken = typeof body.idToken === 'string' ? body.idToken : '';
     const fullName = typeof body.fullName === 'string' ? body.fullName : '';
     const phoneNumber =
       typeof body.phoneNumber === 'string' ? body.phoneNumber : '';
 
-    if (!idToken) {
-      failure(res, 401, 'VALIDATION', 'A session token is required.');
+    if (!uid || !email) {
+      failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
       return;
     }
 
     try {
-      const profile = await saveUserProfile({ idToken, fullName, phoneNumber });
+      const profile = await saveUserProfile({
+        uid,
+        email,
+        fullName,
+        phoneNumber,
+      });
       created(res, { user: profile });
     } catch (error) {
       if (error instanceof ProfileValidationError) {
@@ -115,10 +126,6 @@ export async function saveUserProfileHandler(
         );
         return;
       }
-      if (error instanceof InvalidSessionTokenError) {
-        failure(res, 401, 'VALIDATION', error.message);
-        return;
-      }
       throw error;
     }
   } catch (error) {
@@ -132,7 +139,7 @@ export async function deleteUserProfileHandler(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const uid = (req as { uid?: string }).uid;
+    const { uid } = req as AuthenticatedRequest;
     if (!uid) {
       failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
       return;
