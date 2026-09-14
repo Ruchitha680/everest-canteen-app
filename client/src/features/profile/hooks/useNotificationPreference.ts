@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { setNotificationsEnabled as persistNotificationsEnabled } from '../services/profileService';
 import {
   getNotificationsEnabledSync,
   readNotificationPreference,
+  readNotificationsEnabled,
   requestNotificationPermission,
   setNotificationPreference,
   subscribeNotificationsEnabled,
@@ -64,6 +66,47 @@ export function useNotificationPreference(
     },
     [getIdToken],
   );
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      return;
+    }
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      return;
+    }
+
+    let inFlight = false;
+    const syncWithBrowserPermission = async () => {
+      if (document.visibilityState === 'hidden' || inFlight) {
+        return;
+      }
+      inFlight = true;
+      try {
+        const permission = await readNotificationsEnabled();
+        if (permission !== getNotificationsEnabledSync()) {
+          await setEnabled(permission);
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void syncWithBrowserPermission();
+      }
+    };
+    const onFocus = () => {
+      void syncWithBrowserPermission();
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [setEnabled]);
 
   return { enabled, setEnabled };
 }

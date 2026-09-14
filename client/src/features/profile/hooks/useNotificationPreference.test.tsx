@@ -1,9 +1,10 @@
 import { act } from 'react';
-import { Pressable } from 'react-native';
+import { Platform, Pressable } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import {
   getNotificationsEnabledSync,
+  readNotificationsEnabled,
   requestNotificationPermission,
   setNotificationPreference,
   subscribeNotificationsEnabled,
@@ -21,6 +22,7 @@ jest.mock('../services/notificationPreference', () => {
   return {
     readNotificationPreference: jest.fn(async () => enabled),
     getNotificationsEnabledSync: jest.fn(() => enabled),
+    readNotificationsEnabled: jest.fn(async () => enabled),
     requestNotificationPermission: jest.fn(async () => false),
     setNotificationPreference: jest.fn(async (value: boolean) => {
       enabled = value;
@@ -43,6 +45,7 @@ const mockRequest = requestNotificationPermission as jest.Mock;
 const mockSet = setNotificationPreference as unknown as jest.Mock;
 const mockSubscribe = subscribeNotificationsEnabled as jest.Mock;
 const mockPersist = persistNotificationsEnabled as unknown as jest.Mock;
+const mockReadNotificationsEnabled = readNotificationsEnabled as jest.Mock;
 
 const mockGetIdToken: jest.Mock<Promise<string | null>, []> = jest.fn(
   async () => 'token-1',
@@ -141,5 +144,156 @@ describe('useNotificationPreference', () => {
 
     expect(mockSet).toHaveBeenCalledWith(true);
     expect(mockPersist).not.toHaveBeenCalled();
+  });
+});
+
+interface FakeEventTarget {
+  addEventListener: (type: string, listener: () => void) => void;
+  removeEventListener: (type: string, listener: () => void) => void;
+  emit: (type: string) => void;
+}
+
+function makeFakeEventTarget(): FakeEventTarget {
+  const listeners = new Map<string, Set<() => void>>();
+  return {
+    addEventListener: (type, listener) => {
+      if (!listeners.has(type)) {
+        listeners.set(type, new Set());
+      }
+      listeners.get(type)?.add(listener);
+    },
+    removeEventListener: (type, listener) => {
+      listeners.get(type)?.delete(listener);
+    },
+    emit: (type) => {
+      listeners.get(type)?.forEach((listener) => listener());
+    },
+  };
+}
+
+describe('useNotificationPreference on web (browser permission sync)', () => {
+  const originalOS = Platform.OS;
+  const originalDocument = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'document',
+  );
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  let fakeDocument: FakeEventTarget & { visibilityState: string };
+  let fakeWindow: FakeEventTarget;
+
+  beforeEach(() => {
+    fakeDocument = {
+      ...makeFakeEventTarget(),
+      visibilityState: 'visible',
+    };
+    fakeWindow = makeFakeEventTarget();
+    (Platform as { OS: string }).OS = 'web';
+    Object.defineProperty(globalThis, 'document', {
+      value: fakeDocument,
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, 'window', {
+      value: fakeWindow,
+      configurable: true,
+    });
+    mockRequest.mockReset().mockResolvedValue(true);
+    mockSet.mockReset().mockResolvedValue(undefined);
+    mockPersist.mockReset().mockResolvedValue(undefined);
+    mockGetIdToken.mockReset().mockResolvedValue('token-1');
+  });
+
+  afterEach(() => {
+    (Platform as { OS: string }).OS = originalOS;
+    if (originalDocument) {
+      Object.defineProperty(globalThis, 'document', originalDocument);
+    } else {
+      delete (globalThis as unknown as Record<string, unknown>).document;
+    }
+    if (originalWindow) {
+      Object.defineProperty(globalThis, 'window', originalWindow);
+    } else {
+      delete (globalThis as unknown as Record<string, unknown>).window;
+    }
+  });
+
+  async function renderWeb(): Promise<renderer.ReactTestRenderer> {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<HookProbe onValue={() => undefined} />);
+    });
+    return tree;
+  }
+
+  async function flushMicrotasks(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  it('enables the preference when the browser permission is granted on focus', async () => {
+    (getNotificationsEnabledSync as jest.Mock).mockReturnValue(false);
+    mockSet.mockClear().mockResolvedValue(undefined);
+    mockPersist.mockClear().mockResolvedValue(undefined);
+    mockReadNotificationsEnabled.mockResolvedValue(true);
+
+    await renderWeb();
+
+    await act(async () => {
+      fakeWindow.emit('focus');
+      await flushMicrotasks();
+    });
+
+    expect(mockSet).toHaveBeenCalledWith(true);
+    expect(mockPersist).toHaveBeenCalledWith(true, 'token-1');
+  });
+
+  it('disables the preference when the browser permission is revoked on visibility', async () => {
+    (getNotificationsEnabledSync as jest.Mock).mockReturnValue(true);
+    mockSet.mockClear().mockResolvedValue(undefined);
+    mockPersist.mockClear().mockResolvedValue(undefined);
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+
+    await renderWeb();
+
+    await act(async () => {
+      fakeDocument.visibilityState = 'visible';
+      fakeDocument.emit('visibilitychange');
+      await flushMicrotasks();
+    });
+
+    expect(mockSet).toHaveBeenCalledWith(false);
+    expect(mockPersist).toHaveBeenCalledWith(false, 'token-1');
+  });
+
+  it('does nothing when the browser permission matches the current preference', async () => {
+    (getNotificationsEnabledSync as jest.Mock).mockReturnValue(false);
+    mockSet.mockClear();
+    mockPersist.mockClear();
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+
+    await renderWeb();
+
+    await act(async () => {
+      fakeWindow.emit('focus');
+      await flushMicrotasks();
+    });
+
+    expect(mockSet).not.toHaveBeenCalled();
+    expect(mockPersist).not.toHaveBeenCalled();
+  });
+
+  it('ignores visibility changes while the tab is hidden', async () => {
+    (getNotificationsEnabledSync as jest.Mock).mockReturnValue(false);
+    mockSet.mockClear();
+    mockPersist.mockClear();
+    mockReadNotificationsEnabled.mockResolvedValue(true);
+
+    await renderWeb();
+
+    await act(async () => {
+      fakeDocument.visibilityState = 'hidden';
+      fakeDocument.emit('visibilitychange');
+      await flushMicrotasks();
+    });
+
+    expect(mockSet).not.toHaveBeenCalled();
   });
 });
