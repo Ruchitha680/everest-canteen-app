@@ -58,9 +58,7 @@ describe('requestResendVerification', () => {
       error: { code: 'ALREADY_REGISTERED' },
     });
 
-    const result = await requestResendVerification(
-      'alice@everest.engineering',
-    );
+    const result = await requestResendVerification('alice@everest.engineering');
 
     expect(result).toEqual({
       ok: false,
@@ -73,9 +71,7 @@ describe('requestResendVerification', () => {
   it('treats an unexpected 403 body as a generic retryable failure', async () => {
     mockFetchOnce(403, { error: { code: 'WHATEVER' } });
 
-    const result = await requestResendVerification(
-      'alice@everest.engineering',
-    );
+    const result = await requestResendVerification('alice@everest.engineering');
 
     expect(result).toEqual({ ok: false, retryable: true });
   });
