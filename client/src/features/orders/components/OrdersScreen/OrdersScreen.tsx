@@ -39,6 +39,7 @@ import { NotificationPermissionModal } from '../NotificationPermissionModal/Noti
 import type { OrderSummary, PaymentPopup } from '../../types';
 import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 import { listOrders } from '../../services/ordersApi';
+import { doneOrderWithinRetention } from '../../services/orderHistory';
 import {
   computeFeeBreakdown,
   daysSinceFreePlanStart,
@@ -520,9 +521,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     [orders],
   );
 
-  // Delivered = chef completed, newest first.
+  // Delivered = chef completed, newest first; Done orders older than 72h are hidden.
   const doneOrders = useMemo(() => {
-    const completed = orders.filter((order) => order.status === 'Done');
+    const completed = orders.filter(
+      (order) => order.status === 'Done' && doneOrderWithinRetention(order),
+    );
 
     return completed.sort((a, b) =>
       a.createdAt !== b.createdAt
