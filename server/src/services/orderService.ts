@@ -11,6 +11,7 @@ import {
   listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
   listOrdersByUid,
+  orderWithinRetention,
   transitionOrderToDone,
 } from '../models/orderModel';
 import { normalizeIndianPhone } from '../utils/phone';
@@ -642,7 +643,7 @@ export async function listPendingOrders(): Promise<OrdersListResponse> {
 export async function listCompletedOrders(): Promise<OrdersListResponse> {
   const orders = await listDoneOrdersDescending();
 
-  return { orders };
+  return { orders: orders.filter((order) => orderWithinRetention(order)) };
 }
 
 export type OrderDoneResult =
