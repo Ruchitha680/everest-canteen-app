@@ -45,6 +45,9 @@ jest.mock('firebase-functions/params', () => ({
 jest.mock('./services/ticketService', () => ({
   purgeResolvedTickets: jest.fn().mockResolvedValue(0),
 }));
+jest.mock('./services/cleanupService', () => ({
+  purgeExpiredDoneOrders: jest.fn().mockResolvedValue(0),
+}));
 jest.mock('./models/ticketModel', () => ({
   claimTicketNotification: jest.fn(),
 }));
@@ -53,15 +56,19 @@ jest.mock('./services/notificationService', () => ({
 }));
 
 import { claimTicketNotification } from './models/ticketModel';
-import { onTicketCreated } from './functions';
+import { onTicketCreated, cleanupExpiredDoneOrders } from './functions';
 import { sendTicketRaisedNotification } from './services/notificationService';
+import { purgeExpiredDoneOrders } from './services/cleanupService';
 import type { TicketDocument } from './types/ticket';
 
 // Access the captured config/handler from the mock factory
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const firestoreMock = require('firebase-functions/v2/firestore');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const schedulerMock = require('firebase-functions/v2/scheduler');
 const mockClaim = jest.mocked(claimTicketNotification);
 const mockSendTicketNotification = jest.mocked(sendTicketRaisedNotification);
+const mockPurgeExpiredDoneOrders = jest.mocked(purgeExpiredDoneOrders);
 
 const TICKET: TicketDocument = {
   ticketId: 'TKT-123456',
@@ -154,6 +161,37 @@ describe('functions exports', () => {
         expect.any(Error),
       );
       consoleSpy.mockRestore();
+    });
+  });
+
+  describe('cleanupExpiredDoneOrders (nightly order purge)', () => {
+    function triggerHandler(): () => Promise<void> {
+      const handlers = schedulerMock.getCapturedHandlers() as Array<
+        () => Promise<void>
+      >;
+      return handlers[handlers.length - 1]!;
+    }
+
+    it('is registered as a scheduler trigger', () => {
+      expect(cleanupExpiredDoneOrders).toBeDefined();
+    });
+
+    it('runs nightly at 10:00 PM IST', () => {
+      const configs = schedulerMock.getCapturedConfigs() as Array<{
+        schedule: string;
+        timeZone: string;
+      }>;
+      const last = configs[configs.length - 1]!;
+      expect(last.schedule).toBe('0 22 * * *');
+      expect(last.timeZone).toBe('Asia/Kolkata');
+    });
+
+    it('purges the expired Done orders when it runs', async () => {
+      mockPurgeExpiredDoneOrders.mockResolvedValue(3);
+
+      await triggerHandler()();
+
+      expect(mockPurgeExpiredDoneOrders).toHaveBeenCalledTimes(1);
     });
   });
 });
