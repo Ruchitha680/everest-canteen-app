@@ -371,8 +371,7 @@ describe('orderModel', () => {
       expect(typeof expireAt.seconds).toBe('number');
       const deltaMs = expireAt.seconds * 1000 - completedAt;
       const expectedMs = ORDER_TTL_HOURS * 60 * 60 * 1000;
-      // expireAt carries second precision while completedAt has millisecond
-      // precision, so allow up to ~1s of rounding slack.
+
       expect(deltaMs).toBeGreaterThanOrEqual(expectedMs - 1000);
       expect(deltaMs).toBeLessThanOrEqual(expectedMs + 1000);
       expect(harness.state()?.expireAt).toBeDefined();
@@ -398,7 +397,6 @@ describe('orderModel', () => {
     it('yields exactly one updated outcome for concurrent double-completion', async () => {
       const harness = setupTransaction(ORDER);
 
-      // Two racing calls share document state through the same harness.
       const [first, second] = [
         await transitionOrderToDone('ORD-1234'),
         await transitionOrderToDone('ORD-1234'),

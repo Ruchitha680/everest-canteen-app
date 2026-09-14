@@ -4,10 +4,6 @@ import {
 } from '../models/orderModel';
 import { emitOrdersChange } from './ordersEvents';
 
-/**
- * Purges Done orders past the 72-hour retention — the deterministic safety
- * net for Firestore TTL's background sweep.
- */
 export async function purgeExpiredDoneOrders(): Promise<number> {
   const candidates = await listDoneOrdersPastRetention();
   let deleted = 0;

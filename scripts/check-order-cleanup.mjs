@@ -1,19 +1,5 @@
 #!/usr/bin/env node
-/**
- * Read-only verification for spec 013: inspects the live `orders` collection
- * to confirm whether expired Done orders have actually been cleaned up.
- * Reports the TTL policy state on `orders/expireAt` and buckets Done orders
- * into still-stale (expireAt in the past), within-window, missing expireAt,
- * and missing completedAt, plus a small sample of any stale survivors.
- *
- * Requires the same firebase-admin credential the server uses
- * (`FIREBASE_SERVICE_ACCOUNT` env JSON, typically injected via
- * `infisical run --env=dev`). Read-only — never writes to Firestore.
- *
- * Usage:
- *   npm run ttl:check                # env already present
- *   npm run ttl:check:dev            # pulls creds from Infisical dev env
- */
+
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 

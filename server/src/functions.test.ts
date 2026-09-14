@@ -61,7 +61,6 @@ import { sendTicketRaisedNotification } from './services/notificationService';
 import { purgeExpiredDoneOrders } from './services/cleanupService';
 import type { TicketDocument } from './types/ticket';
 
-// Access the captured config/handler from the mock factory
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const firestoreMock = require('firebase-functions/v2/firestore');
 // eslint-disable-next-line @typescript-eslint/no-require-imports

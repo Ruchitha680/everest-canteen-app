@@ -560,7 +560,6 @@ describe('orderService.listOrders', () => {
       createdAt: '2026-08-24T03:00:00.000Z',
     };
 
-    // Model returns unsorted; the service must sort descending.
     mockListOrdersByUid.mockResolvedValue([older, newer] as never);
 
     const result = await listOrders('user-1');

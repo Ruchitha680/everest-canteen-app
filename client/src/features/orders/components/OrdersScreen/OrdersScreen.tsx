@@ -74,7 +74,6 @@ type StatusTab = 'ongoing' | 'delivered';
 
 const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
 
-/** Minimum duration the Android Enable loader stays up before closing. */
 const MIN_NOTIFICATION_ENABLE_MS = 2000;
 
 export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
@@ -104,12 +103,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const [paymentPopup, setPaymentPopup] = useState<PaymentPopup | null>(null);
   const closePaymentPopup = useCallback(() => setPaymentPopup(null), []);
 
-  /**
-   * A checkout that finished without a client-side success signal (the classic
-   * iOS Safari / mobile-web UPI redirect) whose payment reconciliation has not
-   * yet produced an order. While set, the poll effect below keeps asking the
-   * server to resolve it so the order is always created once money lands.
-   */
   const [pendingConfirmOrderId, setPendingConfirmOrderId] = useState<
     string | null
   >(null);
@@ -126,11 +119,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   useEffect(() => () => unlock(), [unlock]);
 
-  // Navigating via the View Cart button always lands on the Ongoing tab so the
-  // previously active status tab (e.g. Delivered) is not retained. useFocusEffect
-  // (not a plain tab-param effect) is required: the query string keeps the
-  // `tab=ongoing` param across repeat View Cart taps, so a param-only effect
-  // would not re-run when the same URL is navigated to again.
   const { tab: viewCartTab } = useLocalSearchParams<{ tab?: string }>();
 
   useFocusEffect(
@@ -141,7 +129,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     }, [viewCartTab]),
   );
 
-  // Android Razorpay WebView checkout state.
   const [webviewCheckout, setWebviewCheckout] = useState<{
     session: CheckoutSession;
     resolve: (result: CheckoutResult) => void;
@@ -160,14 +147,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   const [ordersRefresh, setOrdersRefresh] = useState(0);
 
-  /**
-   * Notification-off banner (Orders Ongoing). While the cart holds items and
-   * notifications are disabled the banner reminds the user to enable them.
-   * Pressing 'Enable' runs the existing notification preference flow; pressing
-   * the close mark hides the banner until a new order gets placed and
-   * confirmed (i.e. an order that was not ongoing at dismiss time enters the
-   * Confirmed list), after which it surfaces again for the next cart.
-   */
   const { enabled: notificationsEnabled, setEnabled: setNotificationEnabled } =
     useNotificationPreference(session.getIdToken);
   const [suppressedOrderIds, setSuppressedOrderIds] = useState<string[] | null>(
@@ -214,10 +193,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   }, [ongoingOrderIds]);
 
   const handleEnableNotifications = useCallback(() => {
-    // Web cannot enable notifications from app code - the browser only grants
-    // the permission through its own prompt, so guide the user there via the
-    // popup instead. Android enables directly through the shared preference
-    // flow already used by the Profile screen.
     if (Platform.OS === 'web') {
       setNotificationPopupVisible(true);
       return;
@@ -225,11 +200,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     if (enablingNotifications) {
       return;
     }
-    // Show the loader on the Enable button while the permission request and
-    // the preference persist run. The banner stays up for at least two
-    // seconds (the OS permission dialog sits above the app during that
-    // window) and is then closed like the dismiss button, whatever the
-    // outcome was.
+
     setEnablingNotifications(true);
     const minLoader = new Promise<void>((resolve) =>
       setTimeout(() => resolve(), MIN_NOTIFICATION_ENABLE_MS),
@@ -244,7 +215,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     setNotificationEnabled,
   ]);
 
-  // Cleanup toast timer on unmount.
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) {
@@ -253,19 +223,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     };
   }, []);
 
-  /**
-   * A checkout that ended without a client-side success signal may still have
-   * charged the customer even though the order was never created (the iOS
-   * Safari / mobile-web UPI redirect that drops Razorpay's in-page handler).
-   * The razorpayOrderId is remembered before checkout opens; on mount and every
-   * time the tab returns to the foreground this reconciles it with the server,
-   * which creates the order when Razorpay confirms the charge.
-   *
-   * On a fresh mount the recovered order shows the success pop-up (nothing was
-   * shown yet). But a tab that simply regains visibility — e.g. the user
-   * switched to Slack/WhatsApp on iOS and came back — reconciles silently: it
-   * must never re-pop a success modal the user already dismissed or cancelled.
-   */
   useEffect(() => {
     let cancelled = false;
 
@@ -300,9 +257,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
             });
           }
         }
-      } catch {
-        // Transient failure — keep the marker; the poll loop below retries.
-      }
+      } catch {}
     };
 
     void reconcile(true);
@@ -325,13 +280,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     };
   }, [session, cart, readPendingPayment]);
 
-  /**
-   * While a checkout hangs in the unconfirmed/confirming state, keep asking the
-   * server to reconcile it with Razorpay. Each `paid` response is the server
-   * creating the order (idempotent). The single success pop-up was already
-   * shown, so a confirmed reconciliation only clears the marker, resets the
-   * cart, and refreshes the list so the order surfaces — never a second pop-up.
-   */
   useEffect(() => {
     if (!pendingConfirmOrderId) {
       return;
@@ -340,7 +288,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let attempts = 0;
-    const MAX_ATTEMPTS = 36; // ~3 minutes at a 5s cadence
+    const MAX_ATTEMPTS = 36;
     const INTERVAL_MS = 5000;
 
     const poll = async () => {
@@ -399,11 +347,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     };
   }, [pendingConfirmOrderId, session, cart]);
 
-  /**
-   * Detect items that became unavailable or were deleted while the user
-   * is already on the Orders screen. Directly removes them from the cart
-   * and shows a toast notification.
-   */
   useEffect(() => {
     if (isFocused && statusTab === 'ongoing') {
       const prevItems = prevItemsRef.current;
@@ -479,11 +422,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     }
   }, [items, cart, isFocused, statusTab]);
 
-  /**
-   * Live status sync (spec 009 US3): a shared-channel subscription keeps
-   * the order history fresh. The authenticated fetch below also acts as
-   * reconnect refresh + payment-success refresh.
-   */
   useEffect(() => {
     let mounted = true;
 
@@ -515,13 +453,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     };
   }, [session.user?.uid]);
 
-  // Ongoing = still being prepared.
   const ongoingOrders = useMemo(
     () => orders.filter((order) => order.status === 'Confirmed'),
     [orders],
   );
 
-  // Delivered = chef completed, newest first; Done orders older than 72h are hidden.
   const doneOrders = useMemo(() => {
     const completed = orders.filter(
       (order) => order.status === 'Done' && doneOrderWithinRetention(order),
@@ -621,8 +557,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         }
       })
       .catch(() => {
-        // Fetch failed; drop the loader so the screen isn't stuck.
-        // The order will still surface via the next refresh or realtime listener.
         if (!cancelled) {
           setProcessingOrder(false);
           setOrdersLoaded(true);
@@ -634,9 +568,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     };
   }, [statusTab, session.user?.uid, ordersRefresh]);
 
-  /**
-   * Handles the result returned by the Android Razorpay WebView.
-   */
   const handleWebViewResult = useCallback((result: CheckoutResult) => {
     webviewResolveRef.current?.(result);
     webviewResolveRef.current = null;
@@ -657,11 +588,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         }
       : undefined;
 
-  /**
-   * Reconciles a checkout that closed without a client-side success signal
-   * (dropped UPI redirect on mobile web, dismissed native sheet). The server
-   * checks Razorpay directly and creates the order when the payment landed.
-   */
   async function resolveCheckoutSession(
     session: CheckoutSession,
     token: string,
@@ -718,17 +644,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         return;
       }
 
-      // Remember the in-flight payment so a dropped UPI redirect (iOS Safari /
-      // mobile-web) can be reconciled on reload / tab-visible instead of the
-      // order silently never being created. Cleared on every definitive outcome.
       setPendingConfirmOrderId(null);
       await storePendingPayment(checkoutSession.razorpayOrderId);
 
       let result: CheckoutResult;
 
-      // Android native checkout first (dev build); fall back to the injected
-      // WebView only when the native module is unavailable (Expo Go), so real
-      // installs always use the more reliable native sheet.
       if (Platform.OS === 'android' && !isNativeRazorpayAvailable()) {
         result = await new Promise<CheckoutResult>((resolve) => {
           webviewResolveRef.current = resolve;
@@ -746,8 +666,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       }
 
       if (result.kind === 'cancelled') {
-        // A native sheet can dismiss mid-redirect even when the payment later
-        // lands; ask the server (which asks Razorpay) before claiming a cancel.
         const resolved = await resolveCheckoutSession(checkoutSession, token);
 
         if (resolved === 'paid') {
@@ -773,10 +691,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           return;
         }
 
-        // The server is unreachable, so whether money moved is unknown. Show the
-        // failure the user expects for a cancel, but keep the in-flight marker
-        // so the poll loop below still creates the order the moment Razorpay
-        // confirms the charge (if a redirect payment actually landed).
         setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
         setOrdersRefresh((count) => count + 1);
         setPaymentPopup({
@@ -798,10 +712,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         return;
       }
 
-      // The checkout closed without a success or explicit failure — the classic
-      // UPI redirect where the sheet dismisses but the capture may still land.
-      // The server resolves the truth from Razorpay: paid → real success,
-      // not paid → safe retry, unreachable → not-completed failure.
       if (result.kind === 'unconfirmed') {
         const resolved = await resolveCheckoutSession(checkoutSession, token);
 
@@ -828,11 +738,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           return;
         }
 
-        // The server could not be reached to verify the payment. The checkout
-        // closed without a charge, so surface the same "not completed" failure
-        // as a verified unpaid close, but keep the in-flight marker so the poll
-        // loop below (and the reload / tab-visible recovery) still creates the
-        // order if the payment actually landed. One pop-up only.
         setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
         setOrdersRefresh((count) => count + 1);
         setPaymentPopup({
@@ -844,13 +749,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       }
 
       try {
-        // Payment succeeded — bring up the loader immediately so the cart /
-        // place-order UI never re-renders while the order is being created.
         setProcessingOrder(true);
 
-        // Best-effort server cart sync (the order is now built from the payment
-        // intent snapshot, not the cart), so a cart write hickup must never
-        // fail a genuine order.
         try {
           await setCart(cart.quantities);
         } catch (err) {
@@ -860,8 +760,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           );
         }
 
-        // Capture the current active FCM token so the confirmation
-        // notification reaches only the device placing this order.
         const fcmToken = await getDeviceFCMToken();
 
         await confirmAndCreateOrder(
@@ -874,12 +772,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           token,
         );
       } catch {
-        // The payment was already collected: treat this as confirming rather
-        // than a failure. The Razorpay webhook is the authority that will place
-        // the order, so a temporary confirm hiccup must not scare the user into
-        // re-ordering (double charge). Keep the in-flight marker so the poll
-        // loop keeps reconciling until the order actually exists — the single
-        // success pop-up stays and no second pop-up is shown.
         setProcessingOrder(false);
         setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
         setOrdersRefresh((count) => count + 1);

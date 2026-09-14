@@ -4,7 +4,6 @@ import { randomInt } from 'node:crypto';
 
 import type { OrderDocument } from '../types/order';
 
-/** Completed orders self-delete via Firestore TTL 72 hours after 'Done'. */
 export const ORDER_TTL_HOURS = 72;
 
 const MAX_ORDER_ID_ATTEMPTS = 5;
@@ -25,10 +24,6 @@ export function orderExpireAt(completedAt: Date): Timestamp {
   );
 }
 
-/**
- * True while a Done order is inside its 72-hour window; unknown-age orders
- * stay visible and are never purged early.
- */
 export function orderWithinRetention(
   order: Pick<OrderDocument, 'status' | 'completedAt'>,
   now: Date = new Date(),
@@ -165,11 +160,6 @@ export async function listDoneOrdersDescending(): Promise<OrderDocument[]> {
 
 export type OrderDoneOutcome = 'updated' | 'missing' | 'already-done';
 
-/**
- * Completes exactly one order transactionally (spec 009 US2): the status is
- * re-read inside the transaction so concurrent double-completions converge
- * on a single 'updated' outcome.
- */
 export async function transitionOrderToDone(
   orderId: string,
 ): Promise<OrderDoneOutcome> {
