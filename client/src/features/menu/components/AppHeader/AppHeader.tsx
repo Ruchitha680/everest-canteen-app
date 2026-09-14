@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
@@ -21,6 +21,13 @@ const NAV_TABS: { id: MenuTab; label: string }[] = [
   { id: 'orders', label: strings.menu.navOrders },
   { id: 'tickets', label: strings.menu.navTickets },
 ];
+
+// Mirrors AppSelect: rapid taps on the avatar must push /profile once. The
+// window is deliberately wide because on a slow device the first push can take
+// several hundred ms to cover the header, so a second tap during that gap must
+// not stack another profile screen. The latch is re-armed on return (see
+// handleProfileAvatarPress), so a fast return + tap is never swallowed.
+const DUPLICATE_PRESS_WINDOW_MS = 800;
 
 /**
  * Pulsing opacity shared by both header skeleton shapes. Mirrors the timing in
@@ -118,8 +125,28 @@ export function AppHeader({
     topInset: insets.top,
   });
   const router = useRouter();
+  const pathname = usePathname();
   const { state } = useProfile(role, userEmail);
   const isChef = role === 'chef';
+
+  // Latch a duplicate press within the window so a rapid multi-tap cannot push
+  // the /profile route twice (the header stays tappable during the slow push
+  // transition). Leaving a profile visit back onto the tabs re-arms the latch
+  // so a deliberate return-and-tap is never swallowed by a stale timestamp.
+  const lastAvatarPressRef = useRef(0);
+  useEffect(() => {
+    if (pathname !== '/profile') {
+      lastAvatarPressRef.current = 0;
+    }
+  }, [pathname]);
+  function handleProfileAvatarPress(): void {
+    const now = Date.now();
+    if (now - lastAvatarPressRef.current < DUPLICATE_PRESS_WINDOW_MS) {
+      return;
+    }
+    lastAvatarPressRef.current = now;
+    router.push(`/profile?role=${role}`);
+  }
   // Header mirrors the Profile circle: first character of the signed-in
   // name. The display cache makes edits made on the Profile screen reflect
   // here instantly; the hook's own fetch covers a cold app start.
@@ -214,9 +241,7 @@ export function AppHeader({
           accessibilityRole="button"
           accessibilityLabel={strings.profile.avatarAccessibilityLabel}
           accessibilityState={{ disabled }}
-          onPress={
-            disabled ? undefined : () => router.push(`/profile?role=${role}`)
-          }
+          onPress={disabled ? undefined : handleProfileAvatarPress}
         >
           {avatarInitial ? (
             <Text style={styles.avatarInitial}>{avatarInitial}</Text>
