@@ -23,6 +23,19 @@ export async function requestResendVerification(
       body: JSON.stringify({ email }),
     });
 
+    if (response.status === 403) {
+      try {
+        const body = (await response.json()) as {
+          error?: { code?: unknown };
+        };
+        if (body.error?.code === 'ALREADY_REGISTERED') {
+          return { ok: false, retryable: false, kind: 'alreadyRegistered' };
+        }
+      } catch {
+        // Fall through to the generic failure shape.
+      }
+    }
+
     if (!response.ok) {
       return { ok: false, retryable: true };
     }
