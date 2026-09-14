@@ -102,3 +102,21 @@ export function getAuthenticatedEmail(): string | null {
   }
   return email.trim().toLowerCase();
 }
+
+/**
+ * Resolves a fresh Firebase ID token for the signed-in user, or null when no
+ * session exists / the token cannot be minted. Used to authorize server API
+ * calls from client services (kept out of `authService` so any feature can
+ * attach auth without pulling in session state).
+ */
+export async function getAuthenticatedIdToken(): Promise<string | null> {
+  const currentUser = getFirebaseAuth().currentUser;
+  if (!currentUser) {
+    return null;
+  }
+  try {
+    return await currentUser.getIdToken();
+  } catch {
+    return null;
+  }
+}
