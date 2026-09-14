@@ -22,11 +22,6 @@ const NAV_TABS: { id: MenuTab; label: string }[] = [
   { id: 'tickets', label: strings.menu.navTickets },
 ];
 
-// Mirrors AppSelect: rapid taps on the avatar must push /profile once. The
-// window is deliberately wide because on a slow device the first push can take
-// several hundred ms to cover the header, so a second tap during that gap must
-// not stack another profile screen. The latch is re-armed on return (see
-// handleProfileAvatarPress), so a fast return + tap is never swallowed.
 const DUPLICATE_PRESS_WINDOW_MS = 800;
 
 /**
@@ -129,10 +124,6 @@ export function AppHeader({
   const { state } = useProfile(role, userEmail);
   const isChef = role === 'chef';
 
-  // Latch a duplicate press within the window so a rapid multi-tap cannot push
-  // the /profile route twice (the header stays tappable during the slow push
-  // transition). Leaving a profile visit back onto the tabs re-arms the latch
-  // so a deliberate return-and-tap is never swallowed by a stale timestamp.
   const lastAvatarPressRef = useRef(0);
   useEffect(() => {
     if (pathname !== '/profile') {

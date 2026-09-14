@@ -136,8 +136,6 @@ describe('AppHeader avatar navigation', () => {
     });
     expect(mockPush).toHaveBeenCalledTimes(1);
 
-    // Leave a profile visit back onto the tabs within the window; the next
-    // tap is deliberate and must push again, not be swallowed by the latch.
     mockPathname.mockReturnValue('/profile');
     await update();
     mockPathname.mockReturnValue('/menu');
