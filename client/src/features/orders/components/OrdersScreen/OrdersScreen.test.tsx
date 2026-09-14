@@ -1292,6 +1292,39 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     expect(doneIds).toStrictEqual(['ORD-3333', 'ORD-2222']);
   });
 
+  it('hides Done orders whose completedAt is past the 72h retention window', async () => {
+    const now = Date.now();
+    const FOUR_DAYS_MS = 4 * 24 * 60 * 60 * 1000;
+
+    const staleDone: OrderSummary = {
+      ...CONFIRMED_ORDER,
+      orderId: 'ORD-4444',
+      status: 'Done',
+      createdAt: new Date(now - FOUR_DAYS_MS).toISOString(),
+      completedAt: new Date(now - FOUR_DAYS_MS).toISOString(),
+    };
+    const freshDone: OrderSummary = {
+      ...CONFIRMED_ORDER,
+      orderId: 'ORD-5555',
+      status: 'Done',
+      createdAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+    };
+
+    const tree = await renderWithHistory([staleDone, freshDone]);
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'order-card-ORD-5555' }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-card-ORD-4444' }),
+    ).toThrow();
+  });
+
   it('shows only Confirmed orders on the Ongoing tab', async () => {
     const tree = await renderWithHistory([CONFIRMED_ORDER, DONE_EARLIER]);
 
