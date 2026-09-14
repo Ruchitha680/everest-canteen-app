@@ -218,9 +218,11 @@ export async function saveUserProfile(input: {
   try {
     const response = await fetch(`${baseUrl}/api/v1/users/profile`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${input.idToken}`,
+      },
       body: JSON.stringify({
-        idToken: input.idToken,
         fullName: input.fullName,
         phoneNumber: input.phoneNumber,
       }),
