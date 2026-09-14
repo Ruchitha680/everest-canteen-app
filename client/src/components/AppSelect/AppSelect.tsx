@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
@@ -29,6 +29,16 @@ interface AppSelectProps {
    */
   boundsRef?: React.RefObject<View | null>;
   onSelect: (id: string) => void;
+  /**
+   * Optional controlled open flag. When provided, the host owns whether the
+   * list shows: every internal open/close request is relayed through
+   * `onOpenChange` and the rendered state follows this prop. Use it (e.g.
+   * from a form) to dismiss the list the moment another field is focused.
+   * Omit to keep the fully self-contained toggle behavior.
+   */
+  open?: boolean;
+  /** Reports open/close intent; required when `open` is controlled. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** The open list always keeps at least this many points visible. */
@@ -92,10 +102,13 @@ export function AppSelect({
   accessibilityLabel,
   boundsRef,
   onSelect,
+  open,
+  onOpenChange,
 }: AppSelectProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = open ?? internalOpen;
   const [anchor, setAnchor] = useState<{
     x: number;
     y: number;
@@ -106,6 +119,15 @@ export function AppSelect({
     dropUp: false,
     maxListHeight: MAX_LIST_HEIGHT,
   });
+  // When the list is constrained to a host card (boundsRef), this holds the
+  // card's rect (in wrap-local coordinates) so the invisible press-catcher can
+  // stretch across it — ANY touch outside the option list dismisses it.
+  const [backdropRect, setBackdropRect] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const triggerRef = useRef<View>(null);
   // Anchors the floating list relative to the wrap (nearest positioned
   // ancestor) so it renders inline inside the hosting read, not in a
@@ -124,26 +146,57 @@ export function AppSelect({
   const selectedLabel =
     options.find((option) => option.id === value)?.label ?? placeholder;
 
+  // A controlled close from the host (e.g. focusing another form field) is a
+  // deliberate intent, never a trapped press — rearm the guards so an
+  // immediate reopen is never blocked. Uncontrolled mode never sets `open`,
+  // so this stays inert there.
+  useEffect(() => {
+    if (open === false) {
+      ignoreClosesUntilRef.current = 0;
+      lastToggleAtRef.current = 0;
+    }
+  }, [open]);
+
+  /** Routes every open/close request to the host when controlled, otherwise
+   *  flips the internal flag. */
+  function requestOpenChange(next: boolean): void {
+    if (open !== undefined) {
+      onOpenChange?.(next);
+    } else {
+      setInternalOpen(next);
+    }
+  }
+
   function openList(): void {
     lastToggleAtRef.current = Date.now();
     ignoreClosesUntilRef.current = Date.now() + DUPLICATE_PRESS_WINDOW_MS;
-    setOpen(true);
+    requestOpenChange(true);
     setAnchor(null);
+    setBackdropRect(null);
     setPlacement({ dropUp: false, maxListHeight: MAX_LIST_HEIGHT });
     triggerRef.current?.measureInWindow((tx, ty, width, height) => {
-      const bounds = boundsRef?.current;
-      if (bounds) {
-        // Contained mode: stay visually inside the hosting card.
-        bounds.measureInWindow((_bx, by, _bw, bh) => {
-          setPlacement(resolvePlacement(ty, height, by, bh, theme.spacing.xs));
-        });
-      }
-      // Position the list in the local frame of the wrap View so it renders
-      // inline, anchored under the trigger rather than floating in a
-      // separate overlay layer.
       wrapRef.current?.measureInWindow((wx, wy, _ww, _wh) => {
+        // Position the list in the local frame of the wrap View so it renders
+        // inline, anchored under the trigger rather than floating in a
+        // separate overlay layer.
         setAnchor({ x: tx - wx, y: ty - wy, width, height });
+        const bounds = boundsRef?.current;
+        if (!bounds) {
+          return;
+        }
+        // Contained mode: stay visually inside the hosting card and stretch
+        // the press-catcher across the card so any outside touch dismisses it.
+        bounds.measureInWindow((bx, by, bw, bh) => {
+          setPlacement(resolvePlacement(ty, height, by, bh, theme.spacing.xs));
+          setBackdropRect({
+            left: bx - wx,
+            top: by - wy,
+            width: bw,
+            height: bh,
+          });
+        });
       });
+      const bounds = boundsRef?.current;
       if (bounds) {
         return;
       }
@@ -167,7 +220,7 @@ export function AppSelect({
     }
     ignoreClosesUntilRef.current = 0;
     lastToggleAtRef.current = 0;
-    setOpen(false);
+    requestOpenChange(false);
   }
 
   /** Deliberate user intent — never latched, never blocked. */
@@ -175,19 +228,19 @@ export function AppSelect({
     ignoreClosesUntilRef.current = 0;
     lastToggleAtRef.current = 0;
     onSelect(id);
-    setOpen(false);
+    requestOpenChange(false);
   }
 
   function handleToggle(): void {
     if (Date.now() - lastToggleAtRef.current < DUPLICATE_PRESS_WINDOW_MS) {
       return;
     }
-    if (open) {
+    if (isOpen) {
       // Trigger-initiated: rearm the toggle guard so the closing press's
       // own duplicate dispatches cannot reopen.
       lastToggleAtRef.current = Date.now();
       ignoreClosesUntilRef.current = 0;
-      setOpen(false);
+      requestOpenChange(false);
     } else {
       openList();
     }
@@ -200,7 +253,7 @@ export function AppSelect({
         testID={triggerTestID}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: isOpen }}
         style={styles.trigger}
         onPress={handleToggle}
       >
@@ -213,18 +266,19 @@ export function AppSelect({
           {selectedLabel}
         </Text>
         <Feather
-          name={open ? 'chevron-up' : 'chevron-down'}
+          name={isOpen ? 'chevron-up' : 'chevron-down'}
           size={theme.typography.size.md}
           color={theme.colors.textSecondary}
         />
       </Pressable>
-      {open ? (
+      {isOpen ? (
         <AppSelectDropdown
           anchor={anchor}
           placement={placement}
           options={options}
           value={value}
           triggerTestID={triggerTestID}
+          backdropRect={backdropRect}
           onChoose={choose}
           onClose={close}
         />

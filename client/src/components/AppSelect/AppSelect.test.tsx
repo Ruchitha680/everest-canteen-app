@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Modal, Text } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import { fonts } from '../../theme/fonts';
@@ -123,6 +123,71 @@ describe('AppSelect', () => {
       await new Promise((resolve) => setTimeout(resolve, 320));
     });
     await pressSelectTrigger(tree, 'select');
+    expect(() => findOne(tree, 'select-option-lunch')).toThrow();
+  });
+
+  it('stretches the press-catcher across the host card to dismiss on any outside touch', async () => {
+    const boundsRef: React.RefObject<View | null> = { current: null };
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <View ref={boundsRef} testID="sheet" style={{ height: 600 }}>
+            <AppSelect
+              value="lunch"
+              options={OPTIONS}
+              placeholder="Category"
+              triggerTestID="select"
+              accessibilityLabel="Category"
+              boundsRef={boundsRef}
+              onSelect={jest.fn()}
+            />
+          </View>
+        </ThemeProvider>,
+      );
+    });
+
+    // The jest preset gives every View the SAME measureInWindow mock, so a
+    // single rect shapes all measured calls. Report the host card and press
+    // the trigger — the whole card (400x600 at wrap origin) must become the
+    // press-catcher and dismiss the list on any touch.
+    await act(async () => {
+      const trigger = tree.root.findAll(
+        (n) => n.props.testID === 'select',
+      )[0] as renderer.ReactTestInstance;
+      const host = trigger.findAll(
+        (n) =>
+          n.instance !== null &&
+          typeof (n.instance as { measureInWindow?: unknown })
+            .measureInWindow === 'function',
+      )[0];
+      (
+        host?.instance as { measureInWindow: jest.Mock }
+      ).measureInWindow.mockImplementation?.(
+        (callback: (x: number, y: number, w: number, h: number) => void) => {
+          callback(0, 0, 400, 600);
+        },
+      );
+      trigger.props.onPress();
+    });
+
+    const backdropStyle = StyleSheet.flatten(
+      findOne(tree, 'select-backdrop').props.style,
+    );
+    expect(backdropStyle).toMatchObject({
+      left: 0,
+      top: 0,
+      width: 400,
+      height: 600,
+    });
+
+    // A touch anywhere on the card closes the list instantly.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 320));
+    });
+    await act(async () => {
+      findOne(tree, 'select-backdrop').props.onPress();
+    });
     expect(() => findOne(tree, 'select-option-lunch')).toThrow();
   });
 

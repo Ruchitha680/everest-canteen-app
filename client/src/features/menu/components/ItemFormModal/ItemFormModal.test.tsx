@@ -150,6 +150,28 @@ describe('ItemFormModal', () => {
     expect(findOne(tree, 'form-category-option-lunch')).toBeDefined();
   });
 
+  it('closes the category dropdown when another form field is focused', async () => {
+    const { tree } = await renderModal();
+
+    for (const field of [
+      'form-item-name',
+      'form-item-description',
+      'form-item-price',
+    ]) {
+      await pressSelectTrigger(tree, 'form-category');
+      expect(findOne(tree, 'form-category-option-breakfast')).toBeDefined();
+
+      await act(async () => {
+        findOne(tree, field).props.onFocus();
+      });
+
+      expect(() => findOne(tree, 'form-category-option-breakfast')).toThrow();
+      expect(
+        findOne(tree, 'form-category').props.accessibilityState,
+      ).toMatchObject({ expanded: false });
+    }
+  });
+
   it('clamps Min Qty to the 1–20 stepper range', async () => {
     const drafts: ItemDraft[] = [];
     const { tree } = await renderModal({
