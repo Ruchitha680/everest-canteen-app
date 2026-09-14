@@ -6,6 +6,7 @@ import type { Express } from 'express';
 import { createApp } from './app';
 import { claimTicketNotification } from './models/ticketModel';
 import { sendTicketRaisedNotification } from './services/notificationService';
+import { purgeExpiredDoneOrders } from './services/cleanupService';
 import { purgeResolvedTickets } from './services/ticketService';
 import type { TicketDocument } from './types/ticket';
 
@@ -48,6 +49,22 @@ export const cleanupResolvedTickets = onSchedule(
   },
   async () => {
     await purgeResolvedTickets();
+  },
+);
+
+/**
+ * Spec 013 — nightly 10:00 PM IST purge of Done orders whose 72-hour
+ * retention has elapsed. Acts as a deterministic safety net alongside
+ * Firestore's native TTL: the record is hidden at exactly 72h by the server
+ * and removed from the database on this scheduled run at the latest.
+ */
+export const cleanupExpiredDoneOrders = onSchedule(
+  {
+    schedule: '0 22 * * *',
+    timeZone: 'Asia/Kolkata',
+  },
+  async () => {
+    await purgeExpiredDoneOrders();
   },
 );
 
