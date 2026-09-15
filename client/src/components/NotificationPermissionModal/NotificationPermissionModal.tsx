@@ -7,28 +7,25 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import strings from '../../../../constants/strings.json';
-import { useTheme } from '../../../../theme/ThemeProvider';
+import strings from '../../constants/strings.json';
+import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './NotificationPermissionModal.styles';
 
 interface NotificationPermissionModalProps {
   visible: boolean;
   onClose: () => void;
+  title?: string;
+  body?: string;
 }
 
 const CLOSE_ICON_SIZE = 22;
 const CLOSE_ICON_COLOR = '#858BA5';
 
-/**
- * Web-only modal shown when the user taps 'Enable' on the Orders-Ongoing
- * notification banner. Browser notification permission can only be granted
- * through the browser's own prompt, so the modal simply instructs the user
- * where to allow it. Purely presentational - visibility is owned by the
- * OrdersScreen.
- */
 export function NotificationPermissionModal({
   visible,
   onClose,
+  title = strings.orders.notificationPopupTitle,
+  body = strings.orders.notificationPopupBody,
 }: NotificationPermissionModalProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
@@ -45,10 +42,10 @@ export function NotificationPermissionModal({
       <View style={styles.overlay} testID="notification-popup-overlay">
         <View style={styles.card} testID="notification-popup-card">
           <Text style={styles.heading} testID="notification-popup-title">
-            {strings.orders.notificationPopupTitle}
+            {title}
           </Text>
           <Text style={styles.body} testID="notification-popup-body">
-            {strings.orders.notificationPopupBody}
+            {body}
           </Text>
 
           <Pressable

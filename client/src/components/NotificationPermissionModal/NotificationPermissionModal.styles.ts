@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import type { Theme } from '../../../../theme/theme';
+import type { Theme } from '../../theme/theme';
 
 const MODAL_WIDTH = 420;
 const MODAL_RADIUS = 28;
@@ -8,7 +8,6 @@ const MOBILE_SIDE_MARGIN = 40;
 
 export const createStyles = (
   { colors, fonts, spacing, shadow, dimensions }: Theme,
-  /** Viewport width, used to switch between desktop and mobile-web layout. */
   viewportWidth: number,
 ) => {
   const isWide = viewportWidth >= dimensions.desktopBreakpoint;

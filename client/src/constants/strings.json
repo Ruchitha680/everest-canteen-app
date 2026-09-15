@@ -405,7 +405,11 @@
     "editSave": "Save",
     "editCancel": "Cancel",
     "editSaveError": "We couldn't save your changes. Please try again.",
-    "editNoChanges": "No changes to save."
+    "editNoChanges": "No changes to save.",
+    "notificationDisablePopupTitle": "Disable Notifications",
+    "notificationDisablePopupBody": "To disable notifications, open this site's settings in your browser and block notifications.",
+    "notificationEnablePopupTitle": "Enable Notifications",
+    "notificationEnablePopupBody": "To enable notifications, open this site's settings in your browser and allow notifications."
   },
 
   "legal": {

@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { ActivityIndicator, TextInput } from 'react-native';
+import { ActivityIndicator, Platform, TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -103,6 +103,11 @@ jest.mock('../../hooks/useNotificationPreference', () => ({
   }),
 }));
 
+const mockReadNotificationsEnabled = jest.fn().mockResolvedValue(false);
+jest.mock('../../services/notificationPreference', () => ({
+  readNotificationsEnabled: () => mockReadNotificationsEnabled(),
+}));
+
 import strings from '../../../../constants/strings.json';
 import { ApiError } from '../../../../services/api/apiClient';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
@@ -182,6 +187,7 @@ beforeEach(() => {
   mockUseProfile.mockReset();
   mockBack.mockReset();
   mockSetNotificationEnabled.mockReset().mockResolvedValue(undefined);
+  mockReadNotificationsEnabled.mockReset().mockResolvedValue(false);
 });
 
 describe('ProfileScreen', () => {
@@ -277,6 +283,168 @@ describe('ProfileScreen', () => {
       });
 
       expect(mockSetNotificationEnabled).toHaveBeenCalledWith(true);
+    });
+
+    describe('notification disable popup (web)', () => {
+      const originalOS = Platform.OS;
+
+      beforeEach(() => {
+        (Platform as { OS: string }).OS = 'web';
+      });
+
+      afterAll(() => {
+        (Platform as { OS: string }).OS = originalOS;
+      });
+
+      function popupCount(tree: renderer.ReactTestRenderer): number {
+        return tree.root
+          .findAllByProps({ testID: 'notification-popup-card' })
+          .filter((node) => typeof node.type === 'string').length;
+      }
+
+      it('shows the popup and keeps the toggle on when OFF is tapped while the browser still allows', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(true);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(false);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+
+        expect(mockSetNotificationEnabled).not.toHaveBeenCalled();
+        expect(popupCount(tree)).toBe(1);
+        expect(
+          tree.root.findByProps({
+            children: strings.profile.notificationDisablePopupTitle,
+          }),
+        ).toBeTruthy();
+      });
+
+      it('turns OFF normally when the browser does not allow notifications', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(false);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(false);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+
+        expect(mockSetNotificationEnabled).toHaveBeenCalledWith(false);
+        expect(popupCount(tree)).toBe(0);
+      });
+
+      it('closes the popup via the X button', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(true);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(false);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        expect(popupCount(tree)).toBe(1);
+
+        const close = tree.root.findByProps({
+          testID: 'notification-popup-close',
+        });
+        await act(async () => {
+          close.props.onPress();
+        });
+
+        expect(popupCount(tree)).toBe(0);
+      });
+    });
+
+    describe('notification enable popup (web)', () => {
+      const originalOS = Platform.OS;
+
+      beforeEach(() => {
+        (Platform as { OS: string }).OS = 'web';
+      });
+
+      afterAll(() => {
+        (Platform as { OS: string }).OS = originalOS;
+      });
+
+      function popupCount(tree: renderer.ReactTestRenderer): number {
+        return tree.root
+          .findAllByProps({ testID: 'notification-popup-card' })
+          .filter((node) => typeof node.type === 'string').length;
+      }
+
+      it('shows the popup and keeps the toggle off when ON is tapped while the browser blocks notifications', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(false);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(true);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+
+        expect(mockSetNotificationEnabled).not.toHaveBeenCalled();
+        expect(popupCount(tree)).toBe(1);
+        expect(
+          tree.root.findByProps({
+            children: strings.profile.notificationEnablePopupTitle,
+          }),
+        ).toBeTruthy();
+      });
+
+      it('turns ON normally when the browser already allows notifications', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(true);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(true);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+
+        expect(mockSetNotificationEnabled).toHaveBeenCalledWith(true);
+        expect(popupCount(tree)).toBe(0);
+      });
+
+      it('closes the enable popup via the X button', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(false);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(true);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        expect(popupCount(tree)).toBe(1);
+
+        const close = tree.root.findByProps({
+          testID: 'notification-popup-close',
+        });
+        await act(async () => {
+          close.props.onPress();
+        });
+
+        expect(popupCount(tree)).toBe(0);
+      });
     });
 
     it('renders a single edit entry point beside the display name, not in the card', async () => {
