@@ -14,7 +14,7 @@ export function requireAuth(
   const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : '';
 
   if (!token) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -30,6 +30,6 @@ export function requireAuth(
       next();
     })
     .catch(() => {
-      failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+      failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     });
 }
