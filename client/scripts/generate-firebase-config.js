@@ -1,11 +1,3 @@
-#!/usr/bin/env node
-/* eslint-disable @typescript-eslint/no-require-imports */
-/**
- * Generates client/public/firebase-messaging-sw-v3.js with embedded Firebase config.
- * Run before `expo start` so the service worker is ready.
- *
- * Usage: node scripts/generate-firebase-config.js
- */
 const fs = require('fs');
 const path = require('path');
 
@@ -19,6 +11,7 @@ const required = [
 ];
 
 const missing = required.filter((k) => !process.env[k]);
+
 if (missing.length > 0) {
   console.error(
     '[generate-firebase-config] Missing env vars:',
@@ -56,32 +49,134 @@ try {
   console.error('[FCM SW] Init error:', err);
 }
 
-// onBackgroundMessage is the single display path: when it is registered the
-// compat SDK hands the raw push to us instead of auto-showing its own
-// notification, so a ticket push renders exactly one OS notification.
-firebase.messaging().onBackgroundMessage(function (payload) {
+// All pushes from the backend are FCM data messages, so the banner is rendered
+// from the raw push event - the one delivery point every browser fires in
+// both foreground and background.
+//
+// The raw push listener below is the single notification-rendering path.
+// A no-op onBackgroundMessage handler is registered so the Firebase compat
+// SDK does not create an additional automatic background notification.
+
+// Relays a copy of every push to open app tabs so the page console reflects
+// what the service worker saw (SW console logs are otherwise invisible from
+// the page).
+function relayToClients(type, payload) {
+  return self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then(function (clients) {
+      for (var i = 0; i < clients.length; i++) {
+        clients[i].postMessage({ type: type, payload: payload });
+      }
+    });
+}
+
+// Stable per-notification tag: the backend tags messages (order-*, ticket-*),
+// so a repeated event replaces its own banner instead of stacking, while
+// order and ticket banners never collide.
+function resolveTag(data) {
+  if (typeof data.tag === 'string' && data.tag.length > 0) {
+    return data.tag;
+  }
+
+  if (data.ticketId) {
+    return 'ticket-' + data.ticketId;
+  }
+
+  if (data.orderId) {
+    return 'order-' + data.orderId;
+  }
+
+  return 'everest-canteen-push';
+}
+
+// The raw push listener is the single universal display path on web.
+// The browser dispatches it to the service worker in both foreground and
+// background states, so building and showing the OS notification here keeps
+// notification behavior consistent and avoids duplicate banners.
+self.addEventListener('push', function (event) {
+  var payload = null;
+  var raw = '';
+
+  if (event.data) {
+    try {
+      payload = event.data.json();
+      raw = JSON.stringify(payload);
+    } catch {
+      raw = '[unreadable]';
+    }
+  }
+
+  console.log('[PUSH-DEBUG] SW raw push event received:', raw);
+
+  event.waitUntil(relayToClients('PUSH_SEEN', raw));
+
+  if (!payload) {
+    return;
+  }
+
   var notification = payload.notification || {};
   var data = payload.data || {};
   var title = notification.title || data.title || 'Everest Canteen';
-  var body = notification.body || data.body || 'You have a new notification';
+  var body =
+    notification.body || data.body || 'You have a new notification';
+
   var options = {
     body: body,
     icon: '/app-icon-192.png',
     badge: '/app-icon-192.png',
-    tag: 'everest-ticket-' + (data.ticketId || 'push'),
+    tag: resolveTag(data),
     data: data,
   };
-  return self.registration.showNotification(title, options);
+
+  console.log('[PUSH-DEBUG] SW showing notification:', title, body);
+
+  event.waitUntil(
+    self.registration.showNotification(title, options),
+  );
+});
+
+// Keep the Firebase background-message handler registered as a no-op.
+// The raw push listener above is the only notification display path,
+// preventing duplicate notifications in the background.
+firebase.messaging().onBackgroundMessage(function () {
+  console.log(
+    '[PUSH-DEBUG] SW background message suppressed (raw push handles)',
+  );
 });
 
 self.addEventListener('notificationclick', function (event) {
   var notification = event.notification;
-  notification.close();
-  var ticketId = notification.data && notification.data.ticketId
 
-  var targetUrl = ticketId
-    ? self.location.origin + '/tickets?ticketId=' + encodeURIComponent(ticketId)
-    : self.location.origin + '/tickets';
+  notification.close();
+
+  var data = notification.data || {};
+  var ticketId = data.ticketId;
+
+  var targetUrl = self.location.origin;
+  var messageType = null;
+  var messageData = {};
+
+  if (ticketId) {
+    targetUrl =
+      self.location.origin +
+      '/tickets?ticketId=' +
+      encodeURIComponent(ticketId);
+
+    messageType = 'OPEN_TICKET';
+    messageData = { ticketId: ticketId };
+
+    if (data.type) {
+      messageData.ticketType = data.type;
+    }
+  } else if (
+    data.orderId ||
+    (typeof data.tag === 'string' && data.tag.indexOf('order-') === 0) ||
+    typeof data.items !== 'undefined'
+  ) {
+    targetUrl = self.location.origin + '/orders';
+    messageType = 'OPEN_ORDERS';
+    messageData = {};
+  }
 
   event.waitUntil(
     self.clients
@@ -89,15 +184,25 @@ self.addEventListener('notificationclick', function (event) {
       .then(function (windowClients) {
         for (var i = 0; i < windowClients.length; i++) {
           var client = windowClients[i];
-          if (client.url.indexOf(self.location.origin) === 0 && 'focus' in client) {
-            // The app tab already exists: focus it and hand the ticket over
+
+          if (
+            client.url.indexOf(self.location.origin) === 0 &&
+            'focus' in client
+          ) {
+            // The app tab already exists: focus it and hand the route over
             // through a window message so no reload is needed.
-            if (ticketId) {
-              client.postMessage({ type: 'OPEN_TICKET', ticketId: ticketId });
+            if (messageType) {
+              var msg = { type: messageType };
+
+              Object.assign(msg, messageData);
+
+              client.postMessage(msg);
             }
+
             return client.focus();
           }
         }
+
         if (self.clients.openWindow) {
           return self.clients.openWindow(targetUrl);
         }
@@ -127,10 +232,11 @@ const outPath = path.join(outDir, 'firebase-messaging-sw-v3.js');
 
 async function main() {
   let outCode = swCode;
+
   try {
-    // Keep the checked-in artifact in sync with `prettier --check`.
     const prettier = require('prettier');
     const config = await prettier.resolveConfig(outPath);
+
     outCode = await prettier.format(swCode, {
       ...config,
       filepath: outPath,
