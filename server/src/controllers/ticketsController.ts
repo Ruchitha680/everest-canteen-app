@@ -23,7 +23,7 @@ import { onTicketsChange } from '../services/ticketsEvents';
 function requireUid(req: Request, res: Response): string | null {
   const { uid } = req as AuthenticatedRequest;
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return null;
   }
   return uid;
