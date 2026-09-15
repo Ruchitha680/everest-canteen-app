@@ -25,7 +25,7 @@ export async function getUserProfileHandler(
   try {
     const { email } = req as AuthenticatedRequest;
     if (!email) {
-      failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+      failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
       return;
     }
     ok(res, { user: await getProfileByEmail(email) });
@@ -52,7 +52,7 @@ export async function patchUserProfileHandler(
       typeof body.phoneNumber === 'string' ? body.phoneNumber : '';
 
     if (!uid) {
-      failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+      failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
       return;
     }
 
@@ -100,7 +100,7 @@ export async function saveUserProfileHandler(
       typeof body.phoneNumber === 'string' ? body.phoneNumber : '';
 
     if (!uid || !email) {
-      failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+      failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
       return;
     }
 
@@ -141,7 +141,7 @@ export async function deleteUserProfileHandler(
   try {
     const { uid } = req as AuthenticatedRequest;
     if (!uid) {
-      failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+      failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
       return;
     }
 
