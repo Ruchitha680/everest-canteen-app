@@ -19,7 +19,7 @@ export function cartGetController(
   const { uid } = req as AuthenticatedRequest;
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -37,7 +37,7 @@ export function cartController(
   const { itemId } = (req.body ?? {}) as { itemId?: unknown };
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -69,7 +69,7 @@ export function cartReplaceController(
   const { items } = (req.body ?? {}) as { items?: unknown };
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
