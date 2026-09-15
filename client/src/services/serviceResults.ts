@@ -5,11 +5,6 @@ export type SendVerificationResult =
   | { kind: 'rateLimited' }
   | { kind: 'unknownError' };
 
-export type ResendVerificationResult =
-  | { ok: true; tempPassword: string }
-  | { ok: false; retryable: true }
-  | { ok: false; retryable: false; kind: 'alreadyRegistered' };
-
 export type RegistrationSessionApiResult =
   | { ok: true; token: string }
   | {

@@ -2,7 +2,6 @@ import { Platform } from 'react-native';
 import {
   createUserWithEmailAndPassword,
   sendSignInLinkToEmail,
-  signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
 import { getFirebaseAuth } from './firebase';
@@ -114,26 +113,6 @@ export async function createAccountAndSendVerification(
       default:
         return { kind: 'unknownError' };
     }
-  } finally {
-    await signOut(authInstance).catch(() => undefined);
-  }
-}
-
-export async function resendVerificationEmail(
-  email: string,
-  tempPassword: string,
-): Promise<SendVerificationResult> {
-  const authInstance = getFirebaseAuth();
-  try {
-    await signInWithEmailAndPassword(authInstance, email, tempPassword);
-    await sendSignInLinkToEmail(authInstance, email, actionCodeSettings());
-    return { kind: 'sent' };
-  } catch (error) {
-    const code = (error as { code?: string })?.code;
-    if (code === 'auth/too-many-requests') {
-      return { kind: 'rateLimited' };
-    }
-    return { kind: 'unknownError' };
   } finally {
     await signOut(authInstance).catch(() => undefined);
   }
