@@ -190,7 +190,22 @@ export async function getDeviceFCMToken(): Promise<string | null> {
   }
 }
 
-async function requestWebPermission(): Promise<boolean> {
+/**
+ * Requests the browser Notification permission (web only). Returns true when
+ * the user has granted permission, false when denied or the prompt is
+ * dismissed. On mobile browsers the prompt is only honored from a user gesture
+ * (a tap), so while the default hook path requests it on mount, this is also
+ * exported so the app can re-request it from a gesture and then register the
+ * FCM token (see enableWebNotifications).
+ */
+export async function requestWebNotificationPermission(): Promise<boolean> {
+  if (
+    typeof window === 'undefined' ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator)
+  ) {
+    return false;
+  }
   if (typeof Notification === 'undefined') {
     return false;
   }
@@ -200,16 +215,25 @@ async function requestWebPermission(): Promise<boolean> {
   if (Notification.permission === 'denied') {
     return false;
   }
-  const result = await Notification.requestPermission();
-  return result === 'granted';
+  try {
+    const result = await Notification.requestPermission();
+    return result === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+async function requestWebPermission(): Promise<boolean> {
+  return requestWebNotificationPermission();
 }
 
 /**
- * Handles the full web registration flow: registers the SW, obtains the FCM
- * token, stores it, and keeps it fresh by re-registering rotated tokens
- * (`onTokenRefresh` + `controllerchange`). Returns a cleanup handler.
+ * Registers the SW, obtains the FCM token, and stores it — the core web
+ * registration that both the on-mount hook and the user-gesture "enable" path
+ * reuse. Assumes permission has already been granted. Returns a cleanup handler
+ * that removes the rotation listener.
  */
-async function registerWebToken(
+async function registerWebTokenCore(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
   isCancelled: () => boolean,
 ): Promise<() => void> {
@@ -219,11 +243,6 @@ async function registerWebToken(
     typeof navigator === 'undefined' ||
     !('serviceWorker' in navigator)
   ) {
-    return () => {};
-  }
-
-  const granted = await requestWebPermission();
-  if (!granted) {
     return () => {};
   }
 
@@ -242,10 +261,11 @@ async function registerWebToken(
     return () => {};
   }
 
+  let active = true;
   const acquire = async (): Promise<void> => {
     try {
       const token = await readWebFCMToken(app, vapidKey, swRegistration);
-      if (token && !isCancelled()) {
+      if (token && !isCancelled() && active) {
         await onToken(token, 'web');
       }
     } catch {
@@ -261,7 +281,7 @@ async function registerWebToken(
   // pushes to the stored (now-stale) token silently never arrive. Listen for
   // the new controller taking over and re-fetch the (rotated) token.
   const onControllerChange = () => {
-    if (!isCancelled()) {
+    if (!isCancelled() && active) {
       void acquire();
     }
   };
@@ -271,11 +291,30 @@ async function registerWebToken(
   );
 
   return () => {
+    active = false;
     navigator.serviceWorker.removeEventListener(
       'controllerchange',
       onControllerChange,
     );
   };
+}
+
+/**
+ * The on-mount web registration path: requests permission (only when the
+ * browser has not decided yet) and, when granted, registers the token. On some
+ * mobile browsers the prompt is only honored from a user gesture, so a mount
+ * request may be dismissed silently; the hook's permissionchange listener then
+ * re-runs registration via registerWebTokenCore once the user enables it.
+ */
+async function registerWebToken(
+  onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
+  isCancelled: () => boolean,
+): Promise<() => void> {
+  const granted = await requestWebPermission();
+  if (!granted) {
+    return () => {};
+  }
+  return registerWebTokenCore(onToken, isCancelled);
 }
 
 /**
@@ -348,6 +387,23 @@ async function registerAndroidToken(
   };
 }
 
+/**
+ * Registers a push token with the backend and links it to the active session.
+ * Shared by the hook's onmount flow and the user-gesture enable path so a
+ * granted permission always results in an actually-registered token.
+ */
+async function registerTokenWithBackend(
+  token: string,
+  kind: NotificationTokenKind,
+  idToken: string,
+): Promise<void> {
+  await registerFCMToken(token, kind, idToken);
+  rememberPushToken(token, kind);
+  // Link the FCM token to the active session so the server can filter
+  // notifications to only this device. Best-effort: failure is non-fatal.
+  await updateSessionFcmToken(token).catch(() => undefined);
+}
+
 export function useFCMToken(): void {
   const { getIdToken, isAuthenticated } = useSession();
   const tokenRef = useRef<string | null>(null);
@@ -374,12 +430,8 @@ export function useFCMToken(): void {
         return;
       }
       idTokenRef.current = idToken;
-      await registerFCMToken(token, kind, idToken);
+      await registerTokenWithBackend(token, kind, idToken);
       tokenRef.current = token;
-      rememberPushToken(token, kind);
-      // Link the FCM token to the active session so the server can filter
-      // notifications to only this device. Best-effort: failure is non-fatal.
-      await updateSessionFcmToken(token).catch(() => undefined);
     }
 
     let cleanup: (() => void) | null = null;
@@ -396,9 +448,96 @@ export function useFCMToken(): void {
       })
       .catch(() => undefined);
 
+    // On mobile browsers the permission prompt is only honored from a user
+    // gesture, so the on-mount request may be dismissed without ever granting.
+    // When the user later enables notifications (the Profile toggle requests
+    // permission from a tap), the permission transitions to 'granted'; re-run
+    // web registration then so their token reaches the backend. On browsers
+    // without a notifications permission query (Safari) this is a no-op: the
+    // Profile toggle's enable path registers directly instead.
+    let permissionCleanup: (() => void) | null = null;
+    const onPermissionChange = () => {
+      if (
+        cancelled ||
+        typeof Notification === 'undefined' ||
+        Notification.permission !== 'granted'
+      ) {
+        return;
+      }
+      const reRegister = registerWebTokenCore(
+        (token, kind) => onToken(token, kind),
+        () => cancelled,
+      );
+      reRegister
+        .then((dispose) => {
+          if (cancelled) {
+            dispose();
+            return;
+          }
+          cleanup?.();
+          cleanup = dispose;
+        })
+        .catch(() => undefined);
+    };
+
+    if (
+      Platform.OS === 'web' &&
+      typeof navigator !== 'undefined' &&
+      navigator.permissions &&
+      typeof navigator.permissions.query === 'function'
+    ) {
+      navigator.permissions
+        .query({ name: 'notifications' })
+        .then((status) => {
+          if (cancelled) {
+            return;
+          }
+          status.addEventListener('change', onPermissionChange);
+          permissionCleanup = () =>
+            status.removeEventListener('change', onPermissionChange);
+        })
+        .catch(() => undefined);
+    }
+
     return () => {
       cancelled = true;
+      permissionCleanup?.();
       cleanup?.();
     };
   }, [getIdToken, isAuthenticated]);
+}
+
+/**
+ * User-gesture entrypoint (web Profile "Enable notifications" toggle): requests
+ * browser permission from the tap (the only context mobile browsers honor) and,
+ * when granted, registers the FCM token against the signed-in user — reusing
+ * the same core registration flow as the on-mount hook. Returns the resulting
+ * grant state so the UI can reflect it. On non-web platforms this is a no-op
+ * (Android permission + registration are handled by the native flow).
+ */
+export async function enableWebNotifications(
+  getIdToken: () => Promise<string | null>,
+): Promise<boolean> {
+  if (
+    Platform.OS !== 'web' ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator)
+  ) {
+    return false;
+  }
+  const granted = await requestWebNotificationPermission();
+  if (!granted) {
+    return false;
+  }
+  const idToken = await getIdToken().catch(() => null);
+  if (!idToken) {
+    return false;
+  }
+  // One-shot registration: the long-lived controllerchange rotation listener
+  // is owned by useFCMToken(), so a rotation after this call is still handled.
+  await registerWebTokenCore(
+    (token, kind) => registerTokenWithBackend(token, kind, idToken),
+    () => false,
+  ).catch(() => undefined);
+  return true;
 }

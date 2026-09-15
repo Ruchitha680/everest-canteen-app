@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import { enableWebNotifications } from '../../notifications/hooks/useFCMToken';
 import { setNotificationsEnabled as persistNotificationsEnabled } from '../services/profileService';
 import {
   getNotificationsEnabledSync,
@@ -52,6 +53,12 @@ export function useNotificationPreference(
         const granted = await requestNotificationPermission();
         if (!granted) {
           return;
+        }
+        // On mobile browsers the prompt is only honored from this user gesture
+        // (a tap). Register the browser's FCM token now so a granted permission
+        // actually delivers pushes instead of waiting for a hook re-register.
+        if (Platform.OS === 'web') {
+          await enableWebNotifications(getIdToken).catch(() => undefined);
         }
       }
       // Local first so the UI updates instantly, then mirror to the server.
