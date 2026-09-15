@@ -135,6 +135,13 @@ export function useNotificationPreference(
       if (value) {
         const granted = await requestNotificationPermission();
         if (!granted) {
+          // vivo (and other OEMs) fix the verdict after the first denial, so
+          // the OS dialog can't appear again — the ONLY path to granted is the
+          // device settings page. Same deep-link as the OFF path; AppState
+          // resume re-reads the OS switch and mirrors a re-grant back to ON.
+          if (Platform.OS === 'android') {
+            Linking.openSettings().catch(() => {});
+          }
           return false;
         }
       }
