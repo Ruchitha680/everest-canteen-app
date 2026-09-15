@@ -20,7 +20,19 @@ export default function RootLayout({ children }: PropsWithChildren) {
           href="/apple-touch-icon-180x180.png"
         />
         <link rel="manifest" href="/manifest.json" />
+        <link rel="apple-touch-icon" href="/app-icon-192.png" />
         <meta name="theme-color" content="#065F46" />
+        {/* iOS 16.4+ web push only works for web apps added to the Home
+            Screen (standalone). These tags make the app installable and tell
+            iOS to run it as a standalone PWA so the browser Notification
+            permission and push delivery are actually allowed. */}
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta
+          name="apple-mobile-web-app-status-bar-style"
+          content="black-translucent"
+        />
+        <meta name="apple-mobile-web-app-title" content="E. Canteen" />
         <script
           dangerouslySetInnerHTML={{
             __html:

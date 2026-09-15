@@ -40,16 +40,16 @@ import {
   addNotificationListeners,
 } from '../src/features/notifications/services/notificationHandler';
 
-/**
- * Wires the push stack once: registers the OS notification handlers so every
- * foreground message surfaces as a system popup (web browser notification or
- * Android Notifee), and routes taps to the matching ticket screen.
- */
 function NotificationBootstrap(): React.ReactElement {
   useEffect(() => {
     void configureNotificationHandler();
 
     const cleanup = addNotificationListeners((data) => {
+      if (data?.type === 'open-orders') {
+        router.push('/orders');
+        return;
+      }
+
       const ticketId =
         typeof data?.ticketId === 'string' ? data.ticketId : undefined;
 
