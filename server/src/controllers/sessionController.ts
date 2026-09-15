@@ -28,7 +28,7 @@ export async function checkSessionHandler(
   };
 
   if (!uid || !email) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -69,7 +69,7 @@ export async function invalidateSessionHandler(
   const { sessionId } = (req.body ?? {}) as { sessionId?: unknown };
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -99,7 +99,7 @@ export async function logoutSessionHandler(
   const { sessionId } = (req.body ?? {}) as { sessionId?: unknown };
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -126,7 +126,7 @@ export async function sessionStatusHandler(
   const { uid } = req as AuthenticatedRequest;
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -147,7 +147,7 @@ export async function heartbeatHandler(
   const { sessionId } = (req.body ?? {}) as { sessionId?: unknown };
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -175,7 +175,7 @@ export async function updateSessionFcmTokenHandler(
   const { fcmToken } = (req.body ?? {}) as { fcmToken?: unknown };
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
