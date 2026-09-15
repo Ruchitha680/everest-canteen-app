@@ -171,10 +171,13 @@ export function ticketsResolveController(
 }
 
 export function ticketsCleanupController(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): void {
+  if (!requireUid(req, res)) {
+    return;
+  }
   purgeResolvedTickets()
     .then((deleted) => ok(res, { deleted }))
     .catch(next);
