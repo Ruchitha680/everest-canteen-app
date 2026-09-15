@@ -1,12 +1,7 @@
 import './global.css';
 
 import { useEffect, useState } from 'react';
-import {
-  AppState,
-  Platform,
-  useColorScheme,
-  type ColorSchemeName,
-} from 'react-native';
+import { Platform, useColorScheme, type ColorSchemeName } from 'react-native';
 
 import {
   Poppins_400Regular,
@@ -32,11 +27,7 @@ import { CartMenuSync } from '../src/features/cart/context/CartMenuSync';
 import { PaymentLockProvider } from '../src/features/orders/context/PaymentLockContext';
 import { MenuDataProvider } from '../src/features/menu/context/MenuDataContext';
 import { TicketsDataProvider } from '../src/features/tickets/context/TicketsDataContext';
-import {
-  requestDeviceNotificationPermission,
-  useFCMToken,
-} from '../src/features/notifications/hooks/useFCMToken';
-import { readNotificationPreference } from '../src/features/profile/services/notificationPreference';
+import { useFCMToken } from '../src/features/notifications/hooks/useFCMToken';
 import {
   configureNotificationHandler,
   addNotificationListeners,
@@ -46,25 +37,10 @@ function RootLayoutInner(): React.ReactElement {
   useFCMToken();
 
   useEffect(() => {
-    // First-open prompt: ask for Android POST_NOTIFICATIONS before the user
-    // signs in. The OS shows the dialog only while the verdict is still
-    // NOT_DETERMINED, so later opens are no-ops. Token registration stays
-    // gated behind authentication in useFCMToken(). The request also fires on
-    // every transition to 'active', so a cold-start request that lands before
-    // the Activity is fully resumed still gets a chance to prompt.
-    void requestDeviceNotificationPermission();
-
-    void readNotificationPreference();
-
-    const appStateSubscription = AppState.addEventListener(
-      'change',
-      (state) => {
-        if (state === 'active') {
-          void requestDeviceNotificationPermission();
-        }
-      },
-    );
-
+    // Notification permission is requested only when the user turns the
+    // Profile toggle ON (see useNotificationPreference), so the app never
+    // prompts on its own at startup or on every resume. Notification display
+    // and token registration keep working regardless of permission.
     void configureNotificationHandler();
 
     const cleanup = addNotificationListeners(
@@ -84,7 +60,6 @@ function RootLayoutInner(): React.ReactElement {
     );
 
     return () => {
-      appStateSubscription.remove();
       cleanup();
     };
   }, []);
