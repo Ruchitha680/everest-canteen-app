@@ -25,7 +25,7 @@ export function ordersCreateController(
   const { uid, email } = req as AuthenticatedRequest;
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -56,7 +56,7 @@ export function ordersListController(
   const { uid } = req as AuthenticatedRequest;
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -73,7 +73,7 @@ export function kitchenListController(
   const { uid } = req as AuthenticatedRequest;
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -94,7 +94,7 @@ export function orderStatusUpdateController(
   const { uid } = req as AuthenticatedRequest;
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -128,7 +128,7 @@ export function orderStatusUpdateController(
 export function ordersStreamHandler(req: Request, res: Response): void {
   const { uid } = req as AuthenticatedRequest;
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
   writeSseStream(req, res, (send) => {
