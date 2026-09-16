@@ -1,0 +1,34 @@
+version: 2.1
+
+orbs:
+  node: circleci/node@7
+
+jobs:
+  client-checks:
+    docker:
+      - image: cimg/node:22.0
+    steps:
+      - checkout
+      - node/install-packages
+      - run: npm run typecheck
+      - run: npm run lint:client
+      - run: npm run format:check:client
+      - run: npm run test:client
+
+  server-checks:
+    docker:
+      - image: cimg/node:22.0
+    steps:
+      - checkout
+      - node/install-packages
+      - run: npm run lint:server
+      - run: npm run typecheck:server
+      - run: npm run format:check:server
+      - run: npm run test:server
+
+workflows:
+  version: 2
+  ci:
+    jobs:
+      - client-checks
+      - server-checks
