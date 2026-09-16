@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Pressable } from 'react-native';
-import { useTheme } from '../../theme/ThemeProvider';
+import { useActiveColorScheme, useTheme } from '../../theme/ThemeProvider';
 import { createStyles, TOGGLE_SWITCH_KNOB_SLIDE } from './ToggleSwitch.styles';
 
 interface ToggleSwitchProps {
@@ -17,7 +17,11 @@ export function ToggleSwitch({
   testID,
 }: ToggleSwitchProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const activeScheme = useActiveColorScheme();
+  const styles = useMemo(
+    () => createStyles(theme, activeScheme === 'dark'),
+    [theme, activeScheme],
+  );
   const knobProgress = useRef(new Animated.Value(value ? 1 : 0)).current;
 
   useEffect(() => {

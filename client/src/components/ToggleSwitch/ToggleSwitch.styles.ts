@@ -3,7 +3,8 @@ import type { Theme } from '../../theme/theme';
 
 export const TOGGLE_SWITCH_KNOB_SLIDE = 22;
 
-export const createStyles = ({ colors }: Theme) => {
+export const createStyles = (theme: Theme, isDark: boolean) => {
+  const { colors, palette } = theme;
   const trackWidth = 52;
   const trackHeight = 30;
   const knobSize = 26;
@@ -21,7 +22,7 @@ export const createStyles = ({ colors }: Theme) => {
       backgroundColor: colors.accent,
     },
     trackOff: {
-      backgroundColor: colors.border,
+      backgroundColor: colors.disabled,
     },
     knob: {
       width: knobSize,
@@ -37,7 +38,7 @@ export const createStyles = ({ colors }: Theme) => {
       backgroundColor: colors.card,
     },
     knobOff: {
-      backgroundColor: colors.card,
+      backgroundColor: isDark ? palette.darkMuted : colors.card,
     },
   });
 };

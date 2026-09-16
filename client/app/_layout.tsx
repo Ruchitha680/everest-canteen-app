@@ -1,12 +1,7 @@
 import './global.css';
 
 import { useEffect, useState } from 'react';
-import {
-  AppState,
-  Platform,
-  useColorScheme,
-  type ColorSchemeName,
-} from 'react-native';
+import { Platform, useColorScheme, type ColorSchemeName } from 'react-native';
 
 import {
   Poppins_400Regular,
@@ -32,11 +27,7 @@ import { CartMenuSync } from '../src/features/cart/context/CartMenuSync';
 import { PaymentLockProvider } from '../src/features/orders/context/PaymentLockContext';
 import { MenuDataProvider } from '../src/features/menu/context/MenuDataContext';
 import { TicketsDataProvider } from '../src/features/tickets/context/TicketsDataContext';
-import {
-  requestDeviceNotificationPermission,
-  useFCMToken,
-} from '../src/features/notifications/hooks/useFCMToken';
-import { readNotificationPreference } from '../src/features/profile/services/notificationPreference';
+import { useFCMToken } from '../src/features/notifications/hooks/useFCMToken';
 import {
   configureNotificationHandler,
   addNotificationListeners,
@@ -46,25 +37,6 @@ function RootLayoutInner(): React.ReactElement {
   useFCMToken();
 
   useEffect(() => {
-    // First-open prompt: ask for Android POST_NOTIFICATIONS before the user
-    // signs in. The OS shows the dialog only while the verdict is still
-    // NOT_DETERMINED, so later opens are no-ops. Token registration stays
-    // gated behind authentication in useFCMToken(). The request also fires on
-    // every transition to 'active', so a cold-start request that lands before
-    // the Activity is fully resumed still gets a chance to prompt.
-    void requestDeviceNotificationPermission();
-
-    void readNotificationPreference();
-
-    const appStateSubscription = AppState.addEventListener(
-      'change',
-      (state) => {
-        if (state === 'active') {
-          void requestDeviceNotificationPermission();
-        }
-      },
-    );
-
     void configureNotificationHandler();
 
     const cleanup = addNotificationListeners(
@@ -84,7 +56,6 @@ function RootLayoutInner(): React.ReactElement {
     );
 
     return () => {
-      appStateSubscription.remove();
       cleanup();
     };
   }, []);
@@ -116,9 +87,7 @@ function resolveBootstrapScheme(
       return window.matchMedia('(prefers-color-scheme: dark)').matches
         ? 'dark'
         : 'light';
-    } catch {
-      // matchMedia is unavailable during static export prerender.
-    }
+    } catch {}
   }
   return systemScheme ?? 'light';
 }
@@ -148,9 +117,6 @@ export default function RootLayout() {
   }, []);
 
   if (!fontsLoaded) {
-    // Before the first client render the root renders nothing so it matches
-    // the static export; afterwards a theme-aware loader keeps reloads from
-    // ever showing a blank white screen while the Poppins fonts load.
     if (!didMount) {
       return null;
     }
