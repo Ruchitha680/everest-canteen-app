@@ -639,6 +639,7 @@ describe('CompleteProfileScreen', () => {
           style !== null &&
           typeof style === 'object' &&
           node.props.accessibilityRole !== 'button' &&
+          node.props.testID !== 'text-inputfield-shell' &&
           style.backgroundColor === theme.colors.card &&
           typeof style.borderRadius === 'number'
         );
@@ -725,13 +726,12 @@ describe('CompleteProfileScreen', () => {
           theme.typography.family.semibold,
         );
 
-        const inputStyleFor = (label: string) =>
-          StyleSheet.flatten(
-            root
-              .findAllByType(TextInput)
-              .find((node) => node.props.accessibilityLabel === label)!.props
-              .style,
-          );
+        const inputByLabel = (label: string) =>
+          root
+            .findAllByType(TextInput)
+            .find((node) => node.props.accessibilityLabel === label)!;
+        const shellStyleFor = (label: string) =>
+          StyleSheet.flatten(inputByLabel(label).parent!.props.style);
         for (const label of [
           registration.fullNameLabel,
           registration.emailLabel,
@@ -739,11 +739,13 @@ describe('CompleteProfileScreen', () => {
           registration.passwordLabel,
           registration.confirmPasswordLabel,
         ]) {
-          expect(inputStyleFor(label).backgroundColor).toBe(theme.colors.card);
+          expect(shellStyleFor(label).backgroundColor).toBe(theme.colors.card);
         }
-        expect(inputStyleFor(registration.fullNameLabel).color).toBe(
-          theme.colors.text,
-        );
+        expect(
+          StyleSheet.flatten(
+            inputByLabel(registration.fullNameLabel).props.style,
+          ).color,
+        ).toBe(theme.colors.text);
 
         const fullNameInput = root
           .findAllByType(TextInput)
@@ -873,16 +875,14 @@ describe('CompleteProfileScreen', () => {
           (node) =>
             node.props.accessibilityLabel === registration.fullNameLabel,
         );
-      expect(fullNameInput!.props.placeholder).toBe(
-        registration.fullNamePlaceholder,
-      );
+      expect(fullNameInput!.props.placeholder).toBeUndefined();
 
       const phoneInput = root
         .findAllByType(TextInput)
         .find(
           (node) => node.props.accessibilityLabel === registration.phoneLabel,
         );
-      expect(phoneInput!.props.placeholder).toBe(registration.phonePlaceholder);
+      expect(phoneInput!.props.placeholder).toBeUndefined();
     });
 
     it('keeps every field on the default surface even when filled', async () => {
@@ -910,7 +910,9 @@ describe('CompleteProfileScreen', () => {
         registration.confirmPasswordLabel,
         registration.emailLabel,
       ]) {
-        const style = StyleSheet.flatten(inputByLabel(label).props.style);
+        const style = StyleSheet.flatten(
+          inputByLabel(label).parent!.props.style,
+        );
         expect(style.backgroundColor).toBe(theme.colors.card);
       }
     });
@@ -929,11 +931,7 @@ describe('CompleteProfileScreen', () => {
           );
       expect(passwordInputs()).toHaveLength(2);
       for (const input of passwordInputs()) {
-        const expectedPlaceholder =
-          input.props.accessibilityLabel === registration.passwordLabel
-            ? registration.passwordPlaceholder
-            : registration.confirmPasswordPlaceholder;
-        expect(input.props.placeholder).toBe(expectedPlaceholder);
+        expect(input.props.placeholder).toBeUndefined();
         expect(input.props.value).toBe('');
         expect(input.props.secureTextEntry).toBe(true);
       }

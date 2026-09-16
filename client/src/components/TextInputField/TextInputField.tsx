@@ -1,5 +1,6 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Text, TextInput, View } from 'react-native';
+
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './TextInputField.styles';
 
@@ -53,12 +54,33 @@ export function TextInputField({
   selectTextOnFocus,
 }: TextInputFieldProps) {
   const theme = useTheme();
+
   const styles = useMemo(() => createStyles(theme), [theme]);
+
+  const [isFocused, setIsFocused] = useState(false);
+
+  const handleFocus = () => {
+    setIsFocused(true);
+    onFocus?.();
+  };
+
+  const handleBlur = () => {
+    setIsFocused(false);
+    onBlur?.();
+  };
 
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
-      <View>
+
+      <View
+        testID="text-inputfield-shell"
+        style={[
+          styles.inputShell,
+          error ? styles.inputShellError : null,
+          isFocused && !error ? styles.inputShellFocused : null,
+        ]}
+      >
         <TextInput
           testID={testID}
           style={[
@@ -78,16 +100,18 @@ export function TextInputField({
           multiline={multiline}
           textAlignVertical={multiline ? 'top' : undefined}
           {...(autoComplete ? { autoComplete } : {})}
-          {...(onFocus && editable ? { onFocus } : {})}
-          {...(onBlur && editable ? { onBlur } : {})}
+          onFocus={handleFocus}
+          {...(editable ? { onBlur: handleBlur } : {})}
           accessibilityLabel={label}
           {...(maxLength !== undefined ? { maxLength } : {})}
           returnKeyType={returnKeyType}
           onSubmitEditing={onSubmitEditing}
           selectTextOnFocus={selectTextOnFocus}
         />
+
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       </View>
+
       {error ? (
         <Text style={styles.error} testID={errorTestID}>
           {error}

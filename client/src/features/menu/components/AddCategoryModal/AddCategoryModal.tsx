@@ -98,7 +98,6 @@ export function AddCategoryModal({
             testID="add-category-name"
             errorTestID="add-category-error"
             value={label}
-            placeholder={strings.menu.categoryNamePlaceholder}
             error={
               !submitted
                 ? undefined
