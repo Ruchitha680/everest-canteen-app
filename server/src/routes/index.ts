@@ -78,16 +78,8 @@ import {
 export function createRouter(): Router {
   const router = Router();
 
-  // `POST /api/v1/auth/resend-verification` is the ONLY route defined BEFORE
-  // the data-leak guard: it intentionally returns `tempPassword`, the one
-  // response that must not be scrubbed. Every other endpoint — including the
-  // pre-auth boot/registration calls below — is registered after
-  // `router.use(safeguardResponse)` so all payloads are scrubbed
-  // (`registration-session`'s bare `token` and the `{ status }` responses are
-  // not in the sensitive-field list, so they pass through unchanged).
-  router.post('/api/v1/auth/resend-verification', resendVerificationHandler);
-  // Data-leak guard for every other API: strips internal/sensitive fields
-  // from every `res.json` payload before it leaves the server.
+  // Data-leak guard for every API registered below: strips internal/sensitive
+  // fields from every `res.json` payload before it leaves the server.
   router.use(safeguardResponse);
   router.get('/api/status', statusHandler);
   router.get('/api/v1/auth/registration-status', registrationStatusHandler);
@@ -139,15 +131,44 @@ export function createRouter(): Router {
 
   router.get('/api/v1/menu/items', listMenuHandler);
   router.get('/api/v1/menu/items/stream', menuItemsStreamHandler);
-  router.post('/api/v1/menu/items', createMenuItemHandler);
-  router.patch('/api/v1/menu/items/:id', updateMenuItemHandler);
-  router.delete('/api/v1/menu/items/:id', deleteMenuItemHandler);
-  router.post('/api/v1/menu/seed', seedMenuHandler);
+  // Menu writes are chef-scoped just like kitchen/orders and canteen status:
+  // a verified Firebase ID token whose email matches CHEF_EMAIL (requireAuth +
+  // requireChef). The controllers additionally require the x-menu-write-token
+  // header guard as a second authorization layer.
+  router.post(
+    '/api/v1/menu/items',
+    requireAuth,
+    requireChef,
+    createMenuItemHandler,
+  );
+  router.patch(
+    '/api/v1/menu/items/:id',
+    requireAuth,
+    requireChef,
+    updateMenuItemHandler,
+  );
+  router.delete(
+    '/api/v1/menu/items/:id',
+    requireAuth,
+    requireChef,
+    deleteMenuItemHandler,
+  );
+  router.post('/api/v1/menu/seed', requireAuth, requireChef, seedMenuHandler);
 
   router.get('/api/v1/menu/categories', listCategoriesHandler);
   router.get('/api/v1/menu/categories/stream', menuCategoriesStreamHandler);
-  router.post('/api/v1/menu/categories', createCategoryHandler);
-  router.delete('/api/v1/menu/categories/:id', deleteCategoryHandler);
+  router.post(
+    '/api/v1/menu/categories',
+    requireAuth,
+    requireChef,
+    createCategoryHandler,
+  );
+  router.delete(
+    '/api/v1/menu/categories/:id',
+    requireAuth,
+    requireChef,
+    deleteCategoryHandler,
+  );
 
   router.get('/api/v1/canteen/status', getCanteenStatusHandler);
   router.put(
