@@ -4,11 +4,6 @@
     "tagline": "Your canteen simplified"
   },
 
-  "home": {
-    "greeting": "Welcome E.Canteen",
-    "subtitle": "Your canteen simplified"
-  },
-
   "auth": {
     "appName": "E. Canteen",
     "welcomeTitle": "Welcome back",
@@ -53,8 +48,7 @@
       "checkFailed": "Failed to check session. Please try again.",
       "invalidatedTitle": "You were signed out",
       "invalidatedNotice": "You logged in from another device.",
-      "invalidatedDismiss": "OK",
-      "checking": "Checking session…"
+      "invalidatedDismiss": "OK"
     },
 
     "registration": {
@@ -101,8 +95,7 @@
       "title": "Email verified",
       "returnToPreviousTab": "Your email has been successfully verified. Please return to the previous tab to continue registration.",
       "processing": "Verifying your email…",
-      "backToVerify": "Back to verify",
-      "verificationFailed": "We couldn't verify your email. Please try registering again."
+      "backToVerify": "Back to verify"
     },
 
     "passwordReset": {
@@ -124,25 +117,13 @@
   },
 
   "menu": {
-    "welcomeTemplate": "Welcome {role}",
-    "headingTemplate": "{role} Menu",
-    "roleLabel": "Role:",
-
-    "cards": {
-      "user": ["Menu Item", "Orders", "Profile"],
-      "chef": ["Manage Menu", "Orders", "Profile"]
-    },
-
-    "chefGreetingTitle": "Hi, Chef",
     "chefGreetingSubtitle": "Let's make it a great service today!",
-    "userGreetingTitle": "Hi, User",
     "userGreetingSubtitle": "What are you craving?",
     "navMenu": "Menu",
     "navOrders": "Orders",
     "navTickets": "Tickets",
     "statusOpen": "Open",
     "statusPaused": "Paused",
-    "statusSaving": "Saving…",
     "servicePausedMessage": "Sorry, we're unavailable right now.\nWe'll be back soon!",
     "editItem": "Edit",
     "hideItem": "Unavailable",
@@ -166,13 +147,11 @@
     "pickIconLabel": "Pick an icon",
     "categoryNameRequired": "Category name is required",
     "categoryNameInvalid": "Category name must start with a letter",
-    "categoryNameTooLong": "Category name must be 30 characters or fewer",
     "categoryNameDuplicate": "A category with this name already exists",
     "deleteCategoryTitle": "Delete category?",
     "deleteCategoryBody": "This will permanently remove the category from the menu. This cannot be undone.",
     "categoryHasItemsTitle": "Can't delete category",
     "categoryHasItemsBody": "This category still has menu items. Move or delete them first.",
-    "deleteCategoryBlockedNotice": "This category can't be deleted.",
     "searchPlaceholder": "Search items",
     "searchNoResults": "No items match your search",
     "clearSearch": "Clear search",
@@ -204,15 +183,11 @@
     "maxQtyNotWhole": "Max Qty must be a whole number",
     "maxQtyAtLeastOne": "Max Qty must be at least 1",
     "maxQtyTooLow": "Max Qty must be at least the Min Qty",
-    "minQuantitySuffix": "Min.",
     "minQuantityTooltip": "Minimum order is {minQty} units",
-    "maxQuantityTooltip": "Maximum order is {maxQty} units",
-    "ordersStub": "Orders are on the way.",
-    "ticketsStub": "Tickets are on the way."
+    "maxQuantityTooltip": "Maximum order is {maxQty} units"
   },
 
   "tickets": {
-    "sectionHeadingTemplate": "{category} Tickets",
     "reportTitle": "Report an Issue",
     "editTitle": "Edit Ticket",
     "titleLabel": "Title",
@@ -230,16 +205,13 @@
     "markResolved": "Mark as Resolved",
     "editAction": "Edit ticket",
     "viewDetails": "View Details",
-    "emptyMessage": "No tickets in this category yet",
     "emptyEmoji": "📋",
-    "allTabLabel": "All",
     "openTabLabel": "Open",
     "resolvedTabLabel": "Resolved",
     "emptyOpenMessage": "No open tickets yet",
     "emptyResolvedMessage": "No resolved tickets yet",
     "searchPlaceholder": "Search tickets",
     "searchNoResults": "No tickets match your search",
-    "clearSearch": "Clear search",
     "titleRequired": "Title is required",
     "titleInvalid": "Title can only contain letters",
     "titleTooLong": "Title characters restricted to {max} characters",
@@ -272,19 +244,12 @@
   },
 
   "cart": {
-    "viewCart": "View Cart",
-    "errors": {
-      "network": "Couldn't reach the kitchen. Check your connection and try again.",
-      "unavailable": "Sorry, this item just sold out.",
-      "notFound": "This item is no longer on the menu.",
-      "auth": "Your session ended. Please sign in again."
-    }
+    "viewCart": "View Cart"
   },
 
   "orders": {
     "title": "Cart",
     "ongoing": "On going",
-    "active": "Active",
     "delivered": "Delivered",
     "empty": "Your Cart is empty",
     "deliveredEmpty": "No delivered orders yet.",
@@ -295,7 +260,6 @@
     "feeProcessingRateLabel": "Payment processing fee (2% + 18% GST)",
     "feeSettlementLabel": "Settlement fee",
     "feeSettlementRateLabel": "Settlement fee (0.20% + 18% GST)",
-    "orderTotal": "Total",
     "removeItem": "Remove from cart",
     "itemsCountOne": "{count} item",
     "itemsCountOther": "{count} items",
@@ -330,11 +294,9 @@
   },
 
   "payments": {
-    "processing": "Placing order…",
     "redirectingToPayment": "Redirecting to payment…",
     "signInRequired": "Please sign in with your Everest email before placing an order.",
     "paymentSuccess": "Your order is confirmed.",
-    "orderNotConfirmed": "Payment unsuccessful. Order is not confirmed. Please order again.",
     "paymentNotCompletedTitle": "Payment Not Completed",
     "paymentNotCompleted": "No payment was received. Your order was not placed. Please try again.",
     "paymentCancelled": "Please try again.",
@@ -344,16 +306,7 @@
     "paymentFailedTitle": "Payment Failed",
     "paymentCancelledTitle": "Payment Failed",
     "checkoutFailedTitle": "Payment Couldn't Complete",
-    "orderNotConfirmedTitle": "Order Not Confirmed",
     "signInRequiredTitle": "Sign in Required"
-  },
-
-  "notifications": {
-    "orderPlaced": "Order is placed",
-    "orderPlacedBody": "{username} | Phone: {phone} ordered: {itemNames} ({cost})",
-    "orderConfirmed": "Order is Confirmed",
-    "orderConfirmedBody": "{itemNames} ({cost})",
-    "permissionDenied": "Notifications are disabled. Enable them in your device settings."
   },
 
   "profile": {
@@ -361,8 +314,7 @@
     "backAccessibilityLabel": "Go back",
 
     "roleBadge": {
-      "chef": "🧑‍🍳 Chef",
-      "user": "👤 User"
+      "chef": "🧑‍🍳 Chef"
     },
 
     "editValidation": {
@@ -398,7 +350,6 @@
     "deleteOngoingOrders": "You have ongoing orders that haven't been delivered yet. Please wait for them to complete, then you can delete your account.",
     "deleteError": "Something went wrong while deleting your account. Please try again.",
     "deleteErrorTitle": "Something went wrong",
-    "deleteSuccess": "Your account has been deleted successfully.",
     "greetingTemplate": "Hi, {name}",
     "avatarAccessibilityLabel": "Open profile",
     "editSheetTitle": "Edit Profile",
@@ -413,24 +364,15 @@
   },
 
   "legal": {
-    "sectionTitle": "Legal & Support",
     "privacyPolicy": "Privacy Policy",
     "termsOfService": "Terms of Service",
     "refundCancellation": "Refund & Cancellation Policy",
     "contactSupport": "Contact & Support",
-    "placeholderContent": "Content coming soon.",
     "backAccessibilityLabel": "Go back"
   },
 
   "realtimeSync": {
-    "itemRemovedFromCart": "{itemName} is no longer available and has been removed from your cart",
-    "itemPriceUpdated": "{itemName} price has been updated to ₹{price}",
-    "unavailableLabel": "Unavailable",
     "unavailableBadge": "UNAVAILABLE",
-    "minQuantityWarning": "{itemName} requires minimum {minQty} units",
-    "placeOrderDisabled": "Place Order",
-    "orderValidationError": "Could not place order: {message}",
-    "itemsRemovedFromCart": "{itemNames} no longer available and removed from cart",
-    "singleItemRemovedFromCart": "{itemName} is no longer available and has been removed from your cart"
+    "minQuantityWarning": "{itemName} requires minimum {minQty} units"
   }
 }
