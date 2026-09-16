@@ -131,7 +131,11 @@ async function renderStateProbe() {
         latest.decrement('item-1');
       });
     },
-    unmount: () => tree.unmount(),
+    unmount: async () => {
+      await act(async () => {
+        tree.unmount();
+      });
+    },
   };
 }
 
@@ -813,7 +817,7 @@ describe('CartContext persistence', () => {
     await flushDebounce();
 
     expect(mockSaveCart).toHaveBeenCalledWith(null, {});
-    session.unmount();
+    await session.unmount();
 
     mockSaveCart.mockClear();
     mockLoadCart.mockResolvedValue({});
