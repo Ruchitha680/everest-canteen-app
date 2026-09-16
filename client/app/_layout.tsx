@@ -37,10 +37,6 @@ function RootLayoutInner(): React.ReactElement {
   useFCMToken();
 
   useEffect(() => {
-    // Notification permission is requested only when the user turns the
-    // Profile toggle ON (see useNotificationPreference), so the app never
-    // prompts on its own at startup or on every resume. Notification display
-    // and token registration keep working regardless of permission.
     void configureNotificationHandler();
 
     const cleanup = addNotificationListeners(
@@ -91,9 +87,7 @@ function resolveBootstrapScheme(
       return window.matchMedia('(prefers-color-scheme: dark)').matches
         ? 'dark'
         : 'light';
-    } catch {
-      // matchMedia is unavailable during static export prerender.
-    }
+    } catch {}
   }
   return systemScheme ?? 'light';
 }
@@ -123,9 +117,6 @@ export default function RootLayout() {
   }, []);
 
   if (!fontsLoaded) {
-    // Before the first client render the root renders nothing so it matches
-    // the static export; afterwards a theme-aware loader keeps reloads from
-    // ever showing a blank white screen while the Poppins fonts load.
     if (!didMount) {
       return null;
     }

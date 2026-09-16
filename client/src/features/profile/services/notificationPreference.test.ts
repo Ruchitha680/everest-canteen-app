@@ -78,8 +78,7 @@ describe('notificationPreference', () => {
 
     it('uses the fresh-read probe to catch a changed but not-yet-cached verdict', async () => {
       Platform.OS = 'web';
-      // The page-cached snapshot says 'granted' (stale), but the browser has
-      // since blocked this origin; requestPermission returns the live answer.
+
       (globalThis as { Notification?: unknown }).Notification = {
         permission: 'granted',
         requestPermission: jest.fn(async () => 'denied'),
@@ -242,8 +241,6 @@ describe('notificationPreference', () => {
       const listener = jest.fn();
       const unsubscribe = subscribeNotificationsEnabled(listener);
 
-      // The user blocks notifications for this origin in the site-settings
-      // menu while the app tab is open; the Permissions API fires `change`.
       (status as { state: string }).state = 'denied';
       changeListeners.forEach((handler) => handler());
 
