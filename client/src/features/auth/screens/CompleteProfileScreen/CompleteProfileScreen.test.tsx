@@ -741,9 +741,11 @@ describe('CompleteProfileScreen', () => {
         ]) {
           expect(shellStyleFor(label).backgroundColor).toBe(theme.colors.card);
         }
-        expect(StyleSheet.flatten(inputByLabel(registration.fullNameLabel).props.style).color).toBe(
-          theme.colors.text,
-        );
+        expect(
+          StyleSheet.flatten(
+            inputByLabel(registration.fullNameLabel).props.style,
+          ).color,
+        ).toBe(theme.colors.text);
 
         const fullNameInput = root
           .findAllByType(TextInput)
