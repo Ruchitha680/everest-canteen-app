@@ -13,7 +13,7 @@ export function remoteSyncEnabled(): boolean {
   return process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC === 'on';
 }
 
-export function writeHeaders(): Record<string, string> {
+export async function writeHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
@@ -21,6 +21,17 @@ export function writeHeaders(): Record<string, string> {
   const token = process.env.EXPO_PUBLIC_MENU_WRITE_TOKEN?.trim();
   if (token) {
     headers['x-menu-write-token'] = token;
+  }
+  // Chef-scoped writes also require a verified Firebase ID token whose email
+  // matches the configured chef email (requireAuth + requireChef).
+  try {
+    const idToken = await getAuthenticatedIdToken();
+    if (idToken) {
+      headers.Authorization = `Bearer ${idToken}`;
+    }
+  } catch {
+    // Auth unavailability is non-fatal: the write goes out unauthenticated and
+    // the server (if reachable) rejects it with 401/403.
   }
   return headers;
 }
@@ -78,38 +89,38 @@ async function mutate(url: string, init: RequestInit): Promise<boolean> {
   }
 }
 
-export function pushNewMenuItem(item: MenuItem): Promise<boolean> {
+export async function pushNewMenuItem(item: MenuItem): Promise<boolean> {
   if (!remoteSyncEnabled()) {
-    return Promise.resolve(false);
+    return false;
   }
   return mutate(`${apiBaseUrl()}/api/v1/menu/items`, {
     method: 'POST',
-    headers: writeHeaders(),
+    headers: await writeHeaders(),
     body: JSON.stringify(item),
   });
 }
 
-export function pushMenuItemPatch(
+export async function pushMenuItemPatch(
   id: string,
   patch: Partial<Omit<MenuItem, 'id'>>,
 ): Promise<boolean> {
   if (!remoteSyncEnabled()) {
-    return Promise.resolve(false);
+    return false;
   }
   return mutate(`${apiBaseUrl()}/api/v1/menu/items/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    headers: writeHeaders(),
+    headers: await writeHeaders(),
     body: JSON.stringify(patch),
   });
 }
 
-export function pushMenuItemDelete(id: string): Promise<boolean> {
+export async function pushMenuItemDelete(id: string): Promise<boolean> {
   if (!remoteSyncEnabled()) {
-    return Promise.resolve(false);
+    return false;
   }
   return mutate(`${apiBaseUrl()}/api/v1/menu/items/${encodeURIComponent(id)}`, {
     method: 'DELETE',
-    headers: writeHeaders(),
+    headers: await writeHeaders(),
   });
 }
 
@@ -122,7 +133,7 @@ export async function seedRemoteMenuItems(
   try {
     const response = await fetch(`${apiBaseUrl()}/api/v1/menu/seed`, {
       method: 'POST',
-      headers: writeHeaders(),
+      headers: await writeHeaders(),
       body: JSON.stringify({ items }),
     });
     if (!response.ok) {
@@ -172,17 +183,7 @@ export async function pushRemoteCanteenStatus(
   if (!remoteSyncEnabled()) {
     return false;
   }
-  const headers = writeHeaders();
-  try {
-    const idToken = await getAuthenticatedIdToken();
-    if (idToken) {
-      headers.Authorization = `Bearer ${idToken}`;
-    }
-  } catch {
-    // Auth unavailability is non-fatal, matching the failure-tolerant
-    // remote-sync path: the PUT goes out unauthenticated and the server
-    // (if reachable) rejects it with 401/403.
-  }
+  const headers = await writeHeaders();
   return mutate(`${apiBaseUrl()}/api/v1/canteen/status`, {
     method: 'PUT',
     headers,
