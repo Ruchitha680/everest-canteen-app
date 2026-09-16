@@ -45,30 +45,31 @@ export function pushNewCategory(category: MenuCategory): Promise<boolean> {
   if (!remoteSyncEnabled()) {
     return Promise.resolve(false);
   }
-  return fetch(`${apiBaseUrl()}/api/v1/menu/categories`, {
-    method: 'POST',
-    headers: writeHeaders(),
-    body: JSON.stringify({
-      id: category.id,
-      label: category.label,
-      emoji: category.emoji,
-    }),
-  })
-    .then((response) => response.ok)
-    .catch(() => false);
+  return writeHeaders().then((headers) =>
+    fetch(`${apiBaseUrl()}/api/v1/menu/categories`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        id: category.id,
+        label: category.label,
+        emoji: category.emoji,
+      }),
+    })
+      .then((response) => response.ok)
+      .catch(() => false),
+  );
 }
 
 export function pushCategoryDelete(id: string): Promise<boolean> {
   if (!remoteSyncEnabled()) {
     return Promise.resolve(false);
   }
-  return fetch(
-    `${apiBaseUrl()}/api/v1/menu/categories/${encodeURIComponent(id)}`,
-    {
+  return writeHeaders().then((headers) =>
+    fetch(`${apiBaseUrl()}/api/v1/menu/categories/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: writeHeaders(),
-    },
-  )
-    .then((response) => response.ok)
-    .catch(() => false);
+      headers,
+    })
+      .then((response) => response.ok)
+      .catch(() => false),
+  );
 }
