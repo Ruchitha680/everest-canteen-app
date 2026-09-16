@@ -217,7 +217,8 @@ export async function requestNotificationPermission(): Promise<boolean> {
     // that can actually show the OS dialog.
     if (hasNativeFirebaseMessaging()) {
       try {
-        const { getMessaging } = await import('@react-native-firebase/messaging');
+        const { getMessaging } =
+          await import('@react-native-firebase/messaging');
         const status = await getMessaging().hasPermission();
         if (status === 1) {
           return true;
