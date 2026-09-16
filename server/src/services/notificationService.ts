@@ -218,6 +218,11 @@ async function sendWithRetry(
         },
         webpush: {
           headers: { Priority: 'high', Urgency: 'high' },
+          notification: {
+            title: msg.payload.title,
+            body: msg.payload.body,
+            icon: '/app-icon-192.png',
+          },
         },
       })),
     );

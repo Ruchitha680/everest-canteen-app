@@ -152,6 +152,15 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       // Android's native Switch has a fixed footprint; scale shrinks it.
       transform: [{ scale: 0.8 }],
     },
+    notificationHintWrap: {
+      alignSelf: 'stretch',
+      paddingBottom: spacing.md,
+    },
+    notificationHintText: {
+      fontSize: typography.size.sm,
+      color: colors.muted,
+      lineHeight: 18,
+    },
     legalSectionTitle: {
       fontFamily: fonts.semibold,
       fontSize: typography.size.sm,

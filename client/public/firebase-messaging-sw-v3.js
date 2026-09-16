@@ -1,24 +1,3 @@
-importScripts(
-  'https://www.gstatic.com/firebasejs/12.18.0/firebase-app-compat.js',
-);
-importScripts(
-  'https://www.gstatic.com/firebasejs/12.18.0/firebase-messaging-compat.js',
-);
-
-try {
-  firebase.initializeApp({
-    apiKey: 'AIzaSyDHWoUrGKcizoJFpxKu2zK6JVfrCrqwiM8',
-    authDomain: 'everest-canteen-71e5a.firebaseapp.com',
-    projectId: 'everest-canteen-71e5a',
-    storageBucket: 'everest-canteen-71e5a.firebasestorage.app',
-    messagingSenderId: '9723864425',
-    appId: '1:9723864425:web:9e8de7e6cee520d9e389f8',
-  });
-  firebase.messaging();
-} catch (err) {
-  console.error('[FCM SW] Init error:', err);
-}
-
 function relayToClients(type, payload) {
   return self.clients
     .matchAll({ type: 'window', includeUncontrolled: true })
@@ -86,12 +65,6 @@ self.addEventListener('push', function (event) {
   console.log('[PUSH-DEBUG] SW showing notification:', title, body);
 
   event.waitUntil(self.registration.showNotification(title, options));
-});
-
-firebase.messaging().onBackgroundMessage(function () {
-  console.log(
-    '[PUSH-DEBUG] SW background message suppressed (raw push handles)',
-  );
 });
 
 self.addEventListener('notificationclick', function (event) {

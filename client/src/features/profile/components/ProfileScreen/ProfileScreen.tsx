@@ -160,6 +160,17 @@ function NotificationsCard({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const showIOSInstallHint =
+    Platform.OS === 'web' &&
+    typeof navigator !== 'undefined' &&
+    /iPhone|iPad|iPod/.test(navigator.userAgent || '') &&
+    !(
+      (navigator as { standalone?: boolean }).standalone === true ||
+      (typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(display-mode: standalone)').matches)
+    );
+
   return (
     <Card
       testID="profile-card-notifications"
@@ -189,6 +200,16 @@ function NotificationsCard({
           />
         </View>
       </View>
+      {showIOSInstallHint ? (
+        <View
+          style={styles.notificationHintWrap}
+          testID="profile-notifications-ios-hint"
+        >
+          <AppText variant="description" style={styles.notificationHintText}>
+            {strings.profile.notificationIOSHint}
+          </AppText>
+        </View>
+      ) : null}
     </Card>
   );
 }
