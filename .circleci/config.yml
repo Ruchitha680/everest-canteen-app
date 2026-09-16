@@ -10,10 +10,24 @@ jobs:
     steps:
       - checkout
       - node/install-packages
-      - run: npm run typecheck
-      - run: npm run lint:client
-      - run: npm run format:check:client
-      - run: npm run test:client
+      - run:
+          name: Skip unless push to dev/main or a PR build
+          command: |
+            if [[ "$CIRCLE_BRANCH" != "main" && "$CIRCLE_BRANCH" != "dev" && -z "$CIRCLE_PULL_REQUEST" ]]; then
+              circleci-agent step halt
+            fi
+      - run:
+          name: Type check
+          command: npm run typecheck
+      - run:
+          name: Lint
+          command: npm run lint:client
+      - run:
+          name: Format check
+          command: npm run format:check:client
+      - run:
+          name: Unit tests
+          command: npm run test:client
 
   server-checks:
     docker:
@@ -21,13 +35,26 @@ jobs:
     steps:
       - checkout
       - node/install-packages
-      - run: npm run lint:server
-      - run: npm run typecheck:server
-      - run: npm run format:check:server
-      - run: npm run test:server
+      - run:
+          name: Skip unless push to dev/main or a PR build
+          command: |
+            if [[ "$CIRCLE_BRANCH" != "main" && "$CIRCLE_BRANCH" != "dev" && -z "$CIRCLE_PULL_REQUEST" ]]; then
+              circleci-agent step halt
+            fi
+      - run:
+          name: Lint
+          command: npm run lint:server
+      - run:
+          name: Type check
+          command: npm run typecheck:server
+      - run:
+          name: Format check
+          command: npm run format:check:server
+      - run:
+          name: Unit tests
+          command: npm run test:server
 
 workflows:
-  version: 2
   ci:
     jobs:
       - client-checks
