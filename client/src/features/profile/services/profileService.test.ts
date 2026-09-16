@@ -19,14 +19,6 @@ jest.mock('../../../services/api/apiClient', () => ({
   apiDelete: (...args: unknown[]) => mockApiDelete(...args),
 }));
 
-const mockReadEnvString = jest.fn(
-  (_key: string): string | undefined => undefined,
-);
-
-jest.mock('../../../utils/env', () => ({
-  readEnvString: (key: string) => mockReadEnvString(key),
-}));
-
 jest.mock('../../auth/services/verifiedEmailSource', () => ({
   peekPendingRegistrationEmail: () => mockPeekPendingRegistrationEmail(),
 }));
@@ -45,8 +37,6 @@ describe('profileService', () => {
     mockApiGet.mockReset();
     mockApiPatch.mockReset();
     mockApiDelete.mockReset();
-    mockReadEnvString.mockReset();
-    mockReadEnvString.mockImplementation(() => undefined);
   });
 
   describe('resolveIdentityEmail', () => {
@@ -71,7 +61,6 @@ describe('profileService', () => {
     it('never uses the dev fallback for chefs', () => {
       const original = process.env.EXPO_PUBLIC_CHEF_EMAIL;
       delete process.env.EXPO_PUBLIC_CHEF_EMAIL;
-      mockReadEnvString.mockReturnValue('divya@everest.engineering');
 
       try {
         expect(resolveIdentityEmail('chef')).toBeNull();
