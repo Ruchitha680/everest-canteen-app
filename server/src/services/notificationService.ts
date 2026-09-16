@@ -213,6 +213,16 @@ async function sendWithRetry(
           body: msg.payload.body,
           tag: msg.tag,
         },
+        android: {
+          priority: 'high',
+        },
+        webpush: {
+          headers: { Priority: 'high', Urgency: 'high' },
+          notification: {
+            title: msg.payload.title,
+            body: msg.payload.body,
+          },
+        },
       })),
     );
 

@@ -70,7 +70,6 @@ self.addEventListener('push', function (event) {
   var data = payload.data || {};
 
   var title = notification.title || data.title || 'Everest Canteen';
-
   var body = notification.body || data.body || 'You have a new notification';
 
   var options = {
@@ -79,6 +78,9 @@ self.addEventListener('push', function (event) {
     badge: '/app-icon-192.png',
     tag: resolveTag(data),
     data: data,
+    vibrate: [200, 100, 200],
+    silent: false,
+    renotify: true,
   };
 
   console.log('[PUSH-DEBUG] SW showing notification:', title, body);
@@ -140,7 +142,6 @@ self.addEventListener('notificationclick', function (event) {
             client.url.indexOf(self.location.origin) === 0 &&
             'focus' in client
           ) {
-          
             if (messageType) {
               var msg = { type: messageType };
 

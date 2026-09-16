@@ -126,6 +126,9 @@ self.addEventListener('push', function (event) {
     badge: '/app-icon-192.png',
     tag: resolveTag(data),
     data: data,
+    vibrate: [200, 100, 200],
+    silent: false,
+    renotify: true,
   };
 
   console.log('[PUSH-DEBUG] SW showing notification:', title, body);
