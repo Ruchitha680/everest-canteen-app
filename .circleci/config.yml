@@ -28,7 +28,7 @@ jobs:
           command: npm run format:check:client
       - run:
           name: Unit tests
-          command: npm run test:client
+          command: npm run test:client -- --maxWorkers=2
 
   server-checks:
     resource_class: large
@@ -54,7 +54,7 @@ jobs:
           command: npm run format:check:server
       - run:
           name: Unit tests
-          command: npm run test:server
+          command: npm run test:server -- --maxWorkers=2
 
 workflows:
   ci:
