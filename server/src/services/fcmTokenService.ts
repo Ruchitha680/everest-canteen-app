@@ -138,14 +138,6 @@ export async function getTokenRecordsByUid(
   return readTokenRecords(userData);
 }
 
-/** FCM-web tokens only, for Firebase Cloud Messaging delivery (orders). */
-export async function getWebTokensByUid(uid: string): Promise<string[]> {
-  const records = await getTokenRecordsByUid(uid);
-  return records
-    .filter((entry) => entry.kind === 'web')
-    .map((entry) => entry.token);
-}
-
 /**
  * True when a token record is deliverable through Firebase Cloud Messaging
  * (web FCM browser tokens and Android FCM device tokens both go through
@@ -154,9 +146,6 @@ export async function getWebTokensByUid(uid: string): Promise<string[]> {
 export function isFcmDeliverable(record: NotificationTokenRecord): boolean {
   return record.kind === 'web' || record.kind === 'fcm';
 }
-
-/** Legacy name used by the order-notification flow. */
-export const getTokensByUid = getWebTokensByUid;
 
 export async function getChefUserRecords(): Promise<
   Array<{ uid: string; records: NotificationTokenRecord[] }>

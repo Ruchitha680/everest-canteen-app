@@ -100,11 +100,6 @@ export async function findOrderByOrderId(
   return { id: entry.id, data: entry.data() as OrderDocument };
 }
 
-export async function createOrder(doc: OrderDocument): Promise<void> {
-  const db = getCanteenFirestore();
-  await db.collection('orders').add(doc);
-}
-
 export async function listOrdersByUid(uid: string): Promise<OrderDocument[]> {
   const db = getCanteenFirestore();
   const snapshot = await db.collection('orders').where('uid', '==', uid).get();

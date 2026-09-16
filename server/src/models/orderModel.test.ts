@@ -1,5 +1,4 @@
 import {
-  createOrder,
   deleteOrderById,
   listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
@@ -76,16 +75,6 @@ describe('orderModel', () => {
 
     setupQuery([]);
     expect(await orderIdExists('ORD-9999')).toBe(false);
-  });
-
-  it('createOrder adds an auto-id document to the orders collection', async () => {
-    const add = jest.fn().mockResolvedValue({ id: 'auto-id-1' });
-    mockCollection.mockReturnValue({ add } as never);
-
-    await createOrder(ORDER);
-
-    expect(mockCollection).toHaveBeenCalledWith('orders');
-    expect(add).toHaveBeenCalledWith(ORDER);
   });
 
   it('listOrdersByUid reads every order owned by the uid', async () => {

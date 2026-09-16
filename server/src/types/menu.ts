@@ -57,10 +57,6 @@ export interface SeedMenuResponse {
 export const CANTEEN_STATUSES = ['open', 'paused'] as const;
 export type CanteenStatus = (typeof CANTEEN_STATUSES)[number];
 
-export interface CanteenStatusResponse {
-  status: CanteenStatus;
-}
-
 export interface UpdateCanteenStatusRequest {
   status: CanteenStatus;
 }
@@ -103,8 +99,3 @@ export const DEFAULT_MENU_CATEGORIES: ApiMenuCategory[] = [
   { id: 'drinks', label: 'Drinks', emoji: '🥤', isDefault: true },
   { id: 'specials', label: 'Other', emoji: '🍱', isDefault: true },
 ];
-
-export interface CreateMenuCategoryRequestBody {
-  label: string;
-  emoji?: string;
-}

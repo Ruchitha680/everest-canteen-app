@@ -5,7 +5,6 @@ import {
   deleteTicketById,
   getUserContact,
   getUserDisplayName,
-  listTicketsByUid,
   resolveOpenTicketAtomically,
   ticketIdExists,
   type AtomicTicketOutcome,
@@ -92,13 +91,6 @@ describe('ticketModel', () => {
 
     setupQuery([]);
     expect(await ticketIdExists('TKT-999999')).toBe(false);
-  });
-
-  it('listTicketsByUid reads every ticket owned by the uid', async () => {
-    const query = setupQuery([TICKET]);
-
-    expect(await listTicketsByUid('user-1')).toStrictEqual([TICKET]);
-    expect(query.where).toHaveBeenCalledWith('uid', '==', 'user-1');
   });
 
   it('getUserDisplayName trims the stored full name and falls back', async () => {

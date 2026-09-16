@@ -12,7 +12,3 @@ export function onMenuCategoriesChange(listener: () => void): () => void {
     menuCategoriesEmitter.off('change', listener);
   };
 }
-
-export function listenerCount(): number {
-  return menuCategoriesEmitter.listenerCount('change');
-}

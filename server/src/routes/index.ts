@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { statusHandler } from '../controllers/statusController';
 import { registrationStatusHandler } from '../controllers/registrationStatusController';
 import { registrationSessionHandler } from '../controllers/registrationSessionController';
-import { resendVerificationHandler } from '../controllers/resendVerificationController';
 import { passwordResetInvalidateHandler } from '../controllers/passwordResetController';
 import {
   getUserProfileHandler,

@@ -9,10 +9,6 @@ export interface StatusResponse {
 
 export type RegistrationStatus = 'unknown' | 'pending' | 'registered';
 
-export interface RegistrationStatusResponse {
-  status: RegistrationStatus;
-}
-
 export type ApiErrorCode =
   | 'NOT_FOUND'
   | 'INTERNAL'

@@ -3,10 +3,6 @@ export interface CheckoutItemRequest {
   quantity: number;
 }
 
-export interface CheckoutSessionRequest {
-  items: CheckoutItemRequest[];
-}
-
 export interface CheckoutSessionResponse {
   razorpayOrderId: string;
   keyId: string;
