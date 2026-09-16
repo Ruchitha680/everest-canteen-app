@@ -1,6 +1,5 @@
 export type SendVerificationResult =
   | { kind: 'sent' }
-  | { kind: 'emailAlreadyInUse' }
   | { kind: 'networkError' }
   | { kind: 'rateLimited' }
   | { kind: 'unknownError' };

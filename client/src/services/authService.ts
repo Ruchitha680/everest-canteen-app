@@ -1,24 +1,7 @@
 import { Platform } from 'react-native';
-import {
-  createUserWithEmailAndPassword,
-  sendSignInLinkToEmail,
-  signOut,
-} from 'firebase/auth';
+import { sendSignInLinkToEmail, signOut } from 'firebase/auth';
 import { getFirebaseAuth } from './firebase';
 import type { SendVerificationResult } from './serviceResults';
-
-function generateUnusablePassword(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  let binary = '';
-  bytes.forEach((byte) => {
-    binary += String.fromCharCode(byte);
-  });
-  return btoa(binary)
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-}
 
 // The marker survives Firebase's hosted round-trip (empirically verified),
 // giving the app an unambiguous "user returned from the email link" signal.
@@ -83,37 +66,5 @@ export async function sendRegistrationLink(
       default:
         return { kind: 'unknownError' };
     }
-  }
-}
-
-export async function createAccountAndSendVerification(
-  email: string,
-): Promise<SendVerificationResult> {
-  const authInstance = getFirebaseAuth();
-  try {
-    if (authInstance.currentUser) {
-      await signOut(authInstance);
-    }
-    await createUserWithEmailAndPassword(
-      authInstance,
-      email,
-      generateUnusablePassword(),
-    );
-    await sendSignInLinkToEmail(authInstance, email, actionCodeSettings());
-    return { kind: 'sent' };
-  } catch (error) {
-    const code = (error as { code?: string })?.code;
-    switch (code) {
-      case 'auth/email-already-in-use':
-        return { kind: 'emailAlreadyInUse' };
-      case 'auth/network-request-failed':
-        return { kind: 'networkError' };
-      case 'auth/too-many-requests':
-        return { kind: 'rateLimited' };
-      default:
-        return { kind: 'unknownError' };
-    }
-  } finally {
-    await signOut(authInstance).catch(() => undefined);
   }
 }
