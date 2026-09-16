@@ -12,7 +12,3 @@ export function onTicketsChange(listener: () => void): () => void {
     ticketsEmitter.off('change', listener);
   };
 }
-
-export function listenerCount(): number {
-  return ticketsEmitter.listenerCount('change');
-}

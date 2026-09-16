@@ -18,7 +18,3 @@ export function onOrdersChange(
     ordersEmitter.off('change', listener);
   };
 }
-
-export function listenerCount(): number {
-  return ordersEmitter.listenerCount('change');
-}

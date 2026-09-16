@@ -18,7 +18,6 @@ jest.mock('../models/ticketModel', () => ({
   createTicket: jest.fn(),
   claimTicketNotification: jest.fn(),
   getTicketById: jest.fn(),
-  listTicketsByUid: jest.fn(),
   listAllTickets: jest.fn(),
   updateTicketFields: jest.fn(),
   resolveOpenTicketAtomically: jest.fn(),
@@ -42,7 +41,6 @@ import {
   getUserDisplayName,
   listAllTickets,
   listTicketIdsByStatus,
-  listTicketsByUid,
   resolveOpenTicketAtomically,
   ticketIdExists,
   updateTicketFields,
@@ -58,7 +56,6 @@ const mockClaim = jest.mocked(claimTicketNotification);
 const mockSendTicketNotification = jest.mocked(sendTicketRaisedNotification);
 const mockSendTicketResolved = jest.mocked(sendTicketResolvedNotification);
 const mockGetById = jest.mocked(getTicketById);
-const mockListByUid = jest.mocked(listTicketsByUid);
 const mockListAll = jest.mocked(listAllTickets);
 const mockUpdateFields = jest.mocked(updateTicketFields);
 const mockResolveAtomic = jest.mocked(resolveOpenTicketAtomically);
@@ -210,7 +207,6 @@ describe('ticketService', () => {
         'TKT-1',
       ]);
       expect(mockListAll).toHaveBeenCalled();
-      expect(mockListByUid).not.toHaveBeenCalled();
     });
 
     it('is unchanged for chef authority', async () => {
@@ -220,7 +216,6 @@ describe('ticketService', () => {
 
       expect(result.tickets).toHaveLength(1);
       expect(mockListAll).toHaveBeenCalled();
-      expect(mockListByUid).not.toHaveBeenCalled();
     });
   });
 

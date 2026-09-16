@@ -21,7 +21,3 @@ export function onCanteenStatusChange(
     canteenStatusEmitter.off('status', listener);
   };
 }
-
-export function listenerCount(): number {
-  return canteenStatusEmitter.listenerCount('status');
-}

@@ -19,13 +19,6 @@ export class SessionNotFoundError extends Error {
   }
 }
 
-export class SessionInvalidatedError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'SessionInvalidatedError';
-  }
-}
-
 /**
  * A session is considered truly "active" (and thus a genuine single-session
  * conflict) only if this device has reported a heartbeat within this window.
@@ -38,27 +31,6 @@ export class SessionInvalidatedError extends Error {
  * "Continue Here" popup on the next login.
  */
 export const SESSION_STALE_MS = 5 * 60 * 1000;
-
-export class SessionConflictError extends Error {
-  existingSession: {
-    sessionId: string;
-    createdAt: string;
-    lastActiveAt: string;
-  };
-
-  constructor(
-    message: string,
-    existingSession: {
-      sessionId: string;
-      createdAt: string;
-      lastActiveAt: string;
-    },
-  ) {
-    super(message);
-    this.name = 'SessionConflictError';
-    this.existingSession = existingSession;
-  }
-}
 
 interface CheckSessionParams {
   uid: string;
