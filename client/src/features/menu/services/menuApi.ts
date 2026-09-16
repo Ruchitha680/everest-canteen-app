@@ -1,4 +1,5 @@
 import type { MenuItem, ServiceStatus } from '../types';
+import { getAuthenticatedIdToken } from '../../../services/firebase/firebase';
 import { apiBaseUrl } from '../../../services/registrationApi';
 
 /**
@@ -165,15 +166,26 @@ export async function fetchRemoteCanteenStatus(): Promise<ServiceStatus | null> 
   }
 }
 
-export function pushRemoteCanteenStatus(
+export async function pushRemoteCanteenStatus(
   status: ServiceStatus,
 ): Promise<boolean> {
   if (!remoteSyncEnabled()) {
-    return Promise.resolve(false);
+    return false;
+  }
+  const headers = writeHeaders();
+  try {
+    const idToken = await getAuthenticatedIdToken();
+    if (idToken) {
+      headers.Authorization = `Bearer ${idToken}`;
+    }
+  } catch {
+    // Auth unavailability is non-fatal, matching the failure-tolerant
+    // remote-sync path: the PUT goes out unauthenticated and the server
+    // (if reachable) rejects it with 401/403.
   }
   return mutate(`${apiBaseUrl()}/api/v1/canteen/status`, {
     method: 'PUT',
-    headers: writeHeaders(),
+    headers,
     body: JSON.stringify({ status }),
   });
 }

@@ -1,6 +1,9 @@
 import { apiDelete, apiGet, apiPatch } from '../../../services/api/apiClient';
 import { stripPhonePrefix } from '../../../utils/validation';
-import { getAuthenticatedEmail } from '../../../services/firebase/firebase';
+import {
+  getAuthenticatedEmail,
+  getAuthenticatedIdToken,
+} from '../../../services/firebase/firebase';
 import { peekPendingRegistrationEmail } from '../../auth/services/verifiedEmailSource';
 import type { Role } from '../../auth/types';
 import type { ProfileView } from '../types';
@@ -128,11 +131,15 @@ export interface SaveProfileEditsInput {
 export async function saveProfileEdits(
   input: SaveProfileEditsInput,
 ): Promise<void> {
-  await apiPatch(`${profileApiBaseUrl()}/api/v1/users/profile`, {
-    uid: input.uid.trim(),
-    fullName: input.fullName.trim(),
-    phoneNumber: stripPhonePrefix(input.phoneNumber),
-  });
+  const idToken = await getAuthenticatedIdToken();
+  await apiPatch(
+    `${profileApiBaseUrl()}/api/v1/users/profile`,
+    {
+      fullName: input.fullName.trim(),
+      phoneNumber: stripPhonePrefix(input.phoneNumber),
+    },
+    { authToken: idToken ?? undefined },
+  );
 }
 
 const inflightFetches = new Map<string, Promise<ProfileView>>();
@@ -182,10 +189,12 @@ async function fetchProfileByEmailUncached(
     throw new Error('Profile email is required');
   }
 
+  const idToken = await getAuthenticatedIdToken();
   const body = await apiGet<UserProfileApiResponse>(
     `${profileApiBaseUrl()}/api/v1/users/profile?email=${encodeURIComponent(
       normalizedEmail,
     )}`,
+    { authToken: idToken ?? undefined },
   );
   return toProfileView(role, normalizedEmail, body.user);
 }

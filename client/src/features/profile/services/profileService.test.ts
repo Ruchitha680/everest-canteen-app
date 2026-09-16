@@ -8,6 +8,7 @@ import {
 } from './profileService';
 
 const mockGetAuthenticatedEmail = jest.fn((): string | null => null);
+const mockGetAuthenticatedIdToken = jest.fn();
 const mockPeekPendingRegistrationEmail = jest.fn((): string | null => null);
 const mockApiGet = jest.fn();
 const mockApiPatch = jest.fn();
@@ -33,6 +34,7 @@ jest.mock('../../auth/services/verifiedEmailSource', () => ({
 
 jest.mock('../../../services/firebase/firebase', () => ({
   getAuthenticatedEmail: () => mockGetAuthenticatedEmail(),
+  getAuthenticatedIdToken: () => mockGetAuthenticatedIdToken(),
   getFirebaseFirestore: jest.fn(),
 }));
 
@@ -40,6 +42,8 @@ describe('profileService', () => {
   beforeEach(() => {
     mockGetAuthenticatedEmail.mockReset();
     mockGetAuthenticatedEmail.mockReturnValue(null);
+    mockGetAuthenticatedIdToken.mockReset();
+    mockGetAuthenticatedIdToken.mockResolvedValue('token-1');
     mockPeekPendingRegistrationEmail.mockReset();
     mockPeekPendingRegistrationEmail.mockReturnValue(null);
     mockApiGet.mockReset();
@@ -142,6 +146,7 @@ describe('profileService', () => {
 
       expect(mockApiGet).toHaveBeenCalledWith(
         '/api/v1/users/profile?email=divya%40everest.engineering',
+        { authToken: 'token-1' },
       );
       expect(view).toEqual({
         role: 'user',
@@ -167,6 +172,7 @@ describe('profileService', () => {
 
       expect(mockApiGet).toHaveBeenCalledWith(
         '/api/v1/users/profile?email=divya%40everest.engineering',
+        { authToken: 'token-1' },
       );
     });
 
@@ -230,6 +236,8 @@ describe('profileService', () => {
       const first = fetchProfileByEmail('divya@everest.engineering', 'user');
       const second = fetchProfileByEmail('divya@everest.engineering', 'user');
 
+      await Promise.resolve();
+      await Promise.resolve();
       expect(mockApiGet).toHaveBeenCalledTimes(1);
       resolveRequest({ user: null });
       const [a, b] = await Promise.all([first, second]);
@@ -238,7 +246,7 @@ describe('profileService', () => {
   });
 
   describe('saveProfileEdits', () => {
-    it('patches the profile endpoint with trimmed field values', async () => {
+    it('patches the profile endpoint with trimmed fields and the auth token', async () => {
       mockApiGet.mockResolvedValue({ user: null });
       mockApiGet.mockClear();
       mockApiGet.mockImplementation(async () => ({}));
@@ -249,14 +257,17 @@ describe('profileService', () => {
         phoneNumber: ' +911234567890 ',
       });
 
-      expect(mockApiPatch).toHaveBeenCalledWith('/api/v1/users/profile', {
-        uid: 'uid-9',
-        fullName: 'Divya Swarupa',
-        phoneNumber: '1234567890',
-      });
+      expect(mockApiPatch).toHaveBeenCalledWith(
+        '/api/v1/users/profile',
+        {
+          fullName: 'Divya Swarupa',
+          phoneNumber: '1234567890',
+        },
+        { authToken: 'token-1' },
+      );
     });
 
-    it('does not send email in the PATCH payload', async () => {
+    it('does not send email or a spoofable uid in the PATCH payload', async () => {
       mockApiPatch.mockResolvedValue(undefined);
 
       await saveProfileEdits({
@@ -270,6 +281,7 @@ describe('profileService', () => {
         unknown
       >;
       expect(payload.email).toBeUndefined();
+      expect(payload.uid).toBeUndefined();
     });
   });
 

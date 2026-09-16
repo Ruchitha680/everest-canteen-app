@@ -12,7 +12,10 @@ import {
 } from '../utils/validators';
 
 export interface SaveUserProfileInput {
-  idToken: string;
+  /** Verified Firebase Auth uid (from `requireAuth`, never the request body). */
+  uid: string;
+  /** Verified email claim from the caller's ID token. */
+  email: string;
   fullName: string;
   phoneNumber: string;
 }
@@ -169,13 +172,6 @@ export async function ensureChefProfile(
   );
 }
 
-export class InvalidSessionTokenError extends Error {
-  constructor(message = 'Invalid or expired session token') {
-    super(message);
-    this.name = 'InvalidSessionTokenError';
-  }
-}
-
 export class ProfileValidationError extends Error {
   constructor(message: string) {
     super(message);
@@ -194,13 +190,27 @@ export class DuplicateProfileEmailError extends Error {
 
 const PHONE_PATTERN = /^\d{7,15}$/;
 
+/**
+ * Creates the member profile document using an identity already verified by
+ * the `requireAuth` middleware (`uid`/`email` come from the ID token, never
+ * from the request body). The email is preserved from the verified claim and
+ * no longer accepted from the client.
+ */
 export async function saveUserProfile(
   input: SaveUserProfileInput,
 ): Promise<SavedUserProfile> {
   ensureFirebaseAdminApp();
 
+  const { uid } = input;
+  const normalizedEmail = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim();
   const rawPhoneNumber = input.phoneNumber.trim();
+  if (!uid) {
+    throw new ProfileValidationError('Account id is required');
+  }
+  if (!normalizedEmail) {
+    throw new ProfileValidationError('A verified email is required');
+  }
   if (!fullName) {
     throw new ProfileValidationError('Full name is required');
   }
@@ -213,26 +223,10 @@ export async function saveUserProfile(
     throw new ProfileValidationError('Phone number must contain 7-15 digits');
   }
 
-  let decodedToken: { uid: string; email?: string };
-  try {
-    decodedToken = await auth().verifyIdToken(input.idToken.trim());
-  } catch {
-    throw new InvalidSessionTokenError();
-  }
-
-  const { uid } = decodedToken;
-  const email =
-    typeof decodedToken.email === 'string'
-      ? decodedToken.email.trim().toLowerCase()
-      : '';
-  if (!email) {
-    throw new InvalidSessionTokenError('Session token carries no email claim');
-  }
-
   // Uniqueness guard: another account already claims this email, so refuse
   // to create a second profile record for it. Re-saves for the SAME uid
   // (retry after a partial completion) keep working.
-  const existingByEmail = await getProfileByEmail(email);
+  const existingByEmail = await getProfileByEmail(normalizedEmail);
   if (existingByEmail && existingByEmail.uid !== uid) {
     throw new DuplicateProfileEmailError();
   }
@@ -250,7 +244,7 @@ export async function saveUserProfile(
   await docRef.set({
     uid,
     fullName,
-    email,
+    email: normalizedEmail,
     phoneNumber: storedPhone,
     ...(existing.exists
       ? { createdAt: existing.get('createdAt') }
@@ -261,7 +255,7 @@ export async function saveUserProfile(
     status: 'active',
   });
 
-  return { uid, email, fullName, phoneNumber: storedPhone };
+  return { uid, email: normalizedEmail, fullName, phoneNumber: storedPhone };
 }
 
 export class OngoingOrdersError extends Error {

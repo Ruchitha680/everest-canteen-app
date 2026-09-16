@@ -23,7 +23,7 @@ import { onTicketsChange } from '../services/ticketsEvents';
 function requireUid(req: Request, res: Response): string | null {
   const { uid } = req as AuthenticatedRequest;
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return null;
   }
   return uid;
@@ -171,10 +171,13 @@ export function ticketsResolveController(
 }
 
 export function ticketsCleanupController(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): void {
+  if (!requireUid(req, res)) {
+    return;
+  }
   purgeResolvedTickets()
     .then((deleted) => ok(res, { deleted }))
     .catch(next);

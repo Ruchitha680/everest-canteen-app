@@ -31,6 +31,7 @@ import {
 } from '../controllers/ordersController';
 import { requireAuth } from '../middleware/requireAuth';
 import { requireChef } from '../middleware/requireChef';
+import { safeguardResponse } from '../middleware/safeguardResponse';
 import {
   createMenuItemHandler,
   deleteMenuItemHandler,
@@ -78,18 +79,34 @@ import {
 export function createRouter(): Router {
   const router = Router();
 
+  // `POST /api/v1/auth/resend-verification` is the ONLY route defined BEFORE
+  // the data-leak guard: it intentionally returns `tempPassword`, the one
+  // response that must not be scrubbed. Every other endpoint — including the
+  // pre-auth boot/registration calls below — is registered after
+  // `router.use(safeguardResponse)` so all payloads are scrubbed
+  // (`registration-session`'s bare `token` and the `{ status }` responses are
+  // not in the sensitive-field list, so they pass through unchanged).
+  router.post('/api/v1/auth/resend-verification', resendVerificationHandler);
+  // Data-leak guard for every other API: strips internal/sensitive fields
+  // from every `res.json` payload before it leaves the server.
+  router.use(safeguardResponse);
   router.get('/api/status', statusHandler);
   router.get('/api/v1/auth/registration-status', registrationStatusHandler);
   router.post('/api/v1/auth/registration-session', registrationSessionHandler);
-  router.post('/api/v1/auth/resend-verification', resendVerificationHandler);
   router.post(
     '/api/v1/auth/password-reset-invalidate',
     passwordResetInvalidateHandler,
   );
-  router.get('/api/v1/users/profile', getUserProfileHandler);
-  router.post('/api/v1/users/profile', saveUserProfileHandler);
-  router.patch('/api/v1/users/profile', patchUserProfileHandler);
+  // Profile reads/writes are self-scoped: the handlers derive the identity
+  // from the verified ID token (requireAuth) and ignore any uid/email in the
+  // request, so no caller can read or modify another member's account.
+  router.get('/api/v1/users/profile', requireAuth, getUserProfileHandler);
+  router.post('/api/v1/users/profile', requireAuth, saveUserProfileHandler);
+  router.patch('/api/v1/users/profile', requireAuth, patchUserProfileHandler);
   router.delete('/api/v1/users/profile', requireAuth, deleteUserProfileHandler);
+  // Pre-auth registration gate: answers only `{ exists: boolean }` and is
+  // deliberately public so the sign-in/registration flow can run before the
+  // caller has a Firebase session.
   router.get('/api/v1/users/exists', userExistsHandler);
 
   router.post('/api/v1/cart/items', requireAuth, cartController);
@@ -134,7 +151,12 @@ export function createRouter(): Router {
   router.delete('/api/v1/menu/categories/:id', deleteCategoryHandler);
 
   router.get('/api/v1/canteen/status', getCanteenStatusHandler);
-  router.put('/api/v1/canteen/status', putCanteenStatusHandler);
+  router.put(
+    '/api/v1/canteen/status',
+    requireAuth,
+    requireChef,
+    putCanteenStatusHandler,
+  );
   router.get('/api/v1/canteen/status/stream', canteenStatusStreamHandler);
 
   router.get('/api/v1/orders/stream', requireAuth, ordersStreamHandler);
@@ -165,7 +187,12 @@ export function createRouter(): Router {
     requireAuth,
     ticketsResolveController,
   );
-  router.post('/api/v1/tickets/cleanup', ticketsCleanupController);
+  router.post(
+    '/api/v1/tickets/cleanup',
+    requireAuth,
+    requireChef,
+    ticketsCleanupController,
+  );
   router.post(
     '/api/v1/users/resolve-names',
     requireAuth,

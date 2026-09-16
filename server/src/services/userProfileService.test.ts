@@ -3,7 +3,6 @@ import {
   DuplicateProfileEmailError,
   ensureChefProfile,
   getProfileByEmail,
-  InvalidSessionTokenError,
   updateProfileFields,
   saveUserProfile,
   deleteUserProfile,
@@ -89,25 +88,24 @@ function ownedProfileDoc(uid: string) {
 }
 
 describe('saveUserProfile', () => {
+  const VERIFIED_IDENTITY = {
+    uid: 'uid-1',
+    email: 'E2E@everest.engineering',
+  };
+
   beforeEach(() => {
     jest.resetAllMocks();
-    mockAuth.mockReturnValue({
-      verifyIdToken: jest
-        .fn()
-        .mockResolvedValue({ uid: 'uid-1', email: 'E2E@everest.engineering' }),
-    } as never);
   });
 
-  it('verifies the token and writes the profile document into the canteen database', async () => {
+  it('writes the profile document using the verified identity', async () => {
     const { docChain } = firestoreHarness();
 
     const result = await saveUserProfile({
-      idToken: 'token-abc',
+      ...VERIFIED_IDENTITY,
       fullName: '  E2E Test User ',
       phoneNumber: '9876543210',
     });
 
-    expect(mockAuth).toHaveBeenCalled();
     expect(mockGetCanteenFirestore).toHaveBeenCalled();
     expect(result).toStrictEqual({
       uid: 'uid-1',
@@ -132,7 +130,7 @@ describe('saveUserProfile', () => {
     const { docChain } = firestoreHarness();
 
     const result = await saveUserProfile({
-      idToken: 'token-abc',
+      ...VERIFIED_IDENTITY,
       fullName: 'E2E Test User',
       phoneNumber: '+919876543210',
     });
@@ -150,43 +148,31 @@ describe('saveUserProfile', () => {
     'rejects invalid input (%j, %j)',
     async (fullName, phoneNumber, message) => {
       await expect(
-        saveUserProfile({ idToken: 't', fullName, phoneNumber }),
+        saveUserProfile({
+          ...VERIFIED_IDENTITY,
+          fullName,
+          phoneNumber,
+        }),
       ).rejects.toMatchObject({
         name: 'ProfileValidationError',
         message,
       });
-      expect(mockAuth).not.toHaveBeenCalled();
+      expect(mockGetCanteenFirestore).not.toHaveBeenCalled();
     },
   );
 
-  it('throws InvalidSessionTokenError when verification fails', async () => {
-    firestoreHarness();
-    mockAuth.mockReturnValue({
-      verifyIdToken: jest.fn().mockRejectedValue(new Error('expired')),
-    } as never);
-
+  it('rejects when the verified identity carries no email', async () => {
     await expect(
       saveUserProfile({
-        idToken: 'bad-token',
+        uid: 'uid-1',
+        email: '',
         fullName: 'A Name',
         phoneNumber: '9876543210',
       }),
-    ).rejects.toBeInstanceOf(InvalidSessionTokenError);
-  });
-
-  it('throws InvalidSessionTokenError when the token lacks an email claim', async () => {
-    firestoreHarness();
-    mockAuth.mockReturnValue({
-      verifyIdToken: jest.fn().mockResolvedValue({ uid: 'uid-2' }),
-    } as never);
-
-    await expect(
-      saveUserProfile({
-        idToken: 'token-no-email',
-        fullName: 'A Name',
-        phoneNumber: '9876543210',
-      }),
-    ).rejects.toBeInstanceOf(InvalidSessionTokenError);
+    ).rejects.toMatchObject({
+      name: 'ProfileValidationError',
+      message: 'A verified email is required',
+    });
   });
 
   it('keeps the original createdAt when the profile already exists', async () => {
@@ -195,7 +181,7 @@ describe('saveUserProfile', () => {
     });
 
     await saveUserProfile({
-      idToken: 'token-abc',
+      ...VERIFIED_IDENTITY,
       fullName: 'Updated Name',
       phoneNumber: '9876543210',
     });
@@ -211,7 +197,7 @@ describe('saveUserProfile', () => {
 
     await expect(
       saveUserProfile({
-        idToken: 'token-abc',
+        ...VERIFIED_IDENTITY,
         fullName: 'Duplicate Attempt',
         phoneNumber: '9876543210',
       }),
@@ -232,7 +218,7 @@ describe('saveUserProfile', () => {
 
     await expect(
       saveUserProfile({
-        idToken: 'token-abc',
+        ...VERIFIED_IDENTITY,
         fullName: 'Retry Save',
         phoneNumber: '9876543210',
       }),
