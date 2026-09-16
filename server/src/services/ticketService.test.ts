@@ -10,6 +10,7 @@ import {
   purgeResolvedTickets,
   reportTicket,
   resolveTicketAsChef,
+  resolveTicketMemberContacts,
 } from './ticketService';
 import type { TicketDocument } from '../types/ticket';
 
@@ -25,6 +26,7 @@ jest.mock('../models/ticketModel', () => ({
   deleteTicketById: jest.fn(),
   listTicketIdsByStatus: jest.fn(),
   getUserDisplayName: jest.fn(),
+  getUserContact: jest.fn(),
 }));
 
 jest.mock('./notificationService', () => ({
@@ -38,6 +40,7 @@ import {
   deleteResolvedTicketAtomically,
   deleteTicketById,
   getTicketById,
+  getUserContact,
   getUserDisplayName,
   listAllTickets,
   listTicketIdsByStatus,
@@ -63,6 +66,7 @@ const mockDeleteAtomic = jest.mocked(deleteResolvedTicketAtomically);
 const mockDeleteById = jest.mocked(deleteTicketById);
 const mockIdsByStatus = jest.mocked(listTicketIdsByStatus);
 const mockDisplayName = jest.mocked(getUserDisplayName);
+const mockGetContact = jest.mocked(getUserContact);
 
 function ticket(overrides: Partial<TicketDocument>): TicketDocument {
   return {
@@ -411,6 +415,100 @@ describe('ticketService', () => {
 
       await expect(purgeResolvedTickets()).resolves.toBe(0);
       expect(mockDeleteAtomic).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resolveTicketMemberContacts', () => {
+    beforeEach(() => {
+      mockGetContact.mockResolvedValue({});
+    });
+
+    it('returns names only for the caller and visible ticket reporters', async () => {
+      mockListAll.mockResolvedValue([ticket({ uid: 'raiser-1' })]);
+      mockGetContact.mockImplementation(async (uid) => {
+        if (uid === 'user-1') {
+          return { name: 'Caller Name', phone: '1111111111' };
+        }
+        if (uid === 'raiser-1') {
+          return { name: 'Raiser Name', phone: '2222222222' };
+        }
+        return { name: 'Stranger', phone: '3333333333' };
+      });
+
+      const result = await resolveTicketMemberContacts('user-1', false, [
+        'user-1',
+        'raiser-1',
+        'stranger-1',
+      ]);
+
+      expect(result).toStrictEqual({
+        names: { 'user-1': 'Caller Name', 'raiser-1': 'Raiser Name' },
+        phones: {},
+      });
+      expect(mockGetContact).not.toHaveBeenCalledWith('stranger-1');
+    });
+
+    it('never returns phones to a non-chef, even for the caller', async () => {
+      mockListAll.mockResolvedValue([]);
+      mockGetContact.mockResolvedValue({ name: 'Caller Name', phone: '999' });
+
+      const result = await resolveTicketMemberContacts('user-1', false, [
+        'user-1',
+      ]);
+
+      expect(result).toStrictEqual({
+        names: { 'user-1': 'Caller Name' },
+        phones: {},
+      });
+    });
+
+    it('gives the chef names and phones for any uid without a ticket lookup', async () => {
+      mockGetContact.mockImplementation(async (uid) => ({
+        name: `${uid} Name`,
+        phone: `${uid} Phone`,
+      }));
+
+      const result = await resolveTicketMemberContacts('chef-1', true, [
+        'mgmt-1',
+        'user-1',
+      ]);
+
+      expect(result).toStrictEqual({
+        names: { 'mgmt-1': 'mgmt-1 Name', 'user-1': 'user-1 Name' },
+        phones: { 'mgmt-1': 'mgmt-1 Phone', 'user-1': 'user-1 Phone' },
+      });
+      expect(mockListAll).not.toHaveBeenCalled();
+    });
+
+    it('dedupes repeated uids before resolving', async () => {
+      mockGetContact.mockResolvedValue({ name: 'Duped Name' });
+
+      const result = await resolveTicketMemberContacts('chef-1', true, [
+        'dup-1',
+        'dup-1',
+        'dup-1',
+      ]);
+
+      expect(result.names).toStrictEqual({ 'dup-1': 'Duped Name' });
+      expect(mockGetContact).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns empty maps for an empty batch without touching the models', async () => {
+      await expect(
+        resolveTicketMemberContacts('user-1', false, []),
+      ).resolves.toStrictEqual({ names: {}, phones: {} });
+      expect(mockListAll).not.toHaveBeenCalled();
+      expect(mockGetContact).not.toHaveBeenCalled();
+    });
+
+    it('rejects batches larger than 50 without resolving', async () => {
+      const oversized = Array.from({ length: 51 }, (_, i) => `uid-${i}`);
+
+      await expect(
+        resolveTicketMemberContacts('user-1', false, oversized),
+      ).rejects.toBeInstanceOf(TicketValidationError);
+      expect(mockGetContact).not.toHaveBeenCalled();
+      expect(mockListAll).not.toHaveBeenCalled();
     });
   });
 });
