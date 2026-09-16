@@ -212,6 +212,15 @@ export const createStyles = (
       fontSize: s(typography.size.lg),
       color: colors.orangeValue,
     },
+    feeDisclaimer: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.xs,
+      color: colors.muted,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.xs,
+      paddingBottom: spacing.xs,
+      textAlign: 'center',
+    },
 
     placeOrderArea: {
       backgroundColor: colors.card,

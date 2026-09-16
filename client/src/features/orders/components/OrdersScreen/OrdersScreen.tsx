@@ -1053,6 +1053,15 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                         </Text>
                       </View>
 
+                      {totals.totalItems > 0 && (
+                        <Text
+                          style={styles.feeDisclaimer}
+                          testID="orders-fee-disclaimer"
+                        >
+                          {strings.orders.feeDisclaimer}
+                        </Text>
+                      )}
+
                       <View style={styles.placeOrderArea}>
                         <Pressable
                           testID="place-order-button"
