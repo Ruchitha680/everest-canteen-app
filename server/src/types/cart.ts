@@ -21,8 +21,6 @@ export interface MenuItemDocument {
   categoryId: string;
 }
 
-export type AddCartItemRequest = { itemId?: unknown };
-
 export interface CartResponse {
   cart: {
     items: Array<{
