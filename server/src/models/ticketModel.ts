@@ -34,11 +34,6 @@ export async function getTicketById(
   return snapshot.data() as TicketDocument;
 }
 
-export async function listTicketsByUid(uid: string): Promise<TicketDocument[]> {
-  const snapshot = await tickets().where('uid', '==', uid).get();
-  return snapshot.docs.map((entry) => entry.data() as TicketDocument);
-}
-
 export async function listAllTickets(): Promise<TicketDocument[]> {
   const snapshot = await tickets().get();
   return snapshot.docs.map((entry) => entry.data() as TicketDocument);
