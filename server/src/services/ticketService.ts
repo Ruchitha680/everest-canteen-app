@@ -6,6 +6,7 @@ import {
   deleteResolvedTicketAtomically,
   deleteTicketById,
   getTicketById,
+  getUserContact,
   getUserDisplayName,
   listAllTickets,
   listTicketIdsByStatus,
@@ -326,4 +327,69 @@ export async function purgeResolvedTickets(): Promise<number> {
     emitTicketsChange();
   }
   return deleted;
+}
+
+const MAX_RESOLVE_BATCH = 50;
+
+export interface ResolveContactsResult {
+  names: Record<string, string>;
+  phones: Record<string, string>;
+}
+
+/**
+ * Privacy-scoped name/phone resolution (POST /api/v1/users/resolve-names).
+ *
+ * Members may only resolve their own contact details plus the reporters of
+ * tickets they can see, and they only ever receive names — phones are reserved
+ * for the chef, who may resolve any uid (orders and kitchen handoff rely on
+ * this). Unknown or unauthorized uids are silently omitted rather than
+ * rejected, so the caller can never probe which uids resolve to a profile.
+ */
+export async function resolveTicketMemberContacts(
+  uid: string,
+  isChef: boolean,
+  requestedUids: unknown[],
+): Promise<ResolveContactsResult> {
+  const clean = Array.from(
+    new Set(
+      requestedUids.filter(
+        (entry): entry is string =>
+          typeof entry === 'string' && entry.trim().length > 0,
+      ),
+    ),
+  );
+
+  if (clean.length > MAX_RESOLVE_BATCH) {
+    throw new TicketValidationError(
+      `Resolve at most ${MAX_RESOLVE_BATCH} uids per request`,
+    );
+  }
+
+  const names: Record<string, string> = {};
+  const phones: Record<string, string> = {};
+
+  if (clean.length === 0) {
+    return { names, phones };
+  }
+
+  const allowed = new Set<string>(
+    isChef ? clean : [uid, ...(await listAllTickets()).map((t) => t.uid)],
+  );
+
+  await Promise.all(
+    clean.map(async (candidate) => {
+      if (!allowed.has(candidate)) {
+        return;
+      }
+      const contact = await getUserContact(candidate);
+      if (contact.name) {
+        names[candidate] = contact.name;
+      }
+      if (isChef && contact.phone) {
+        phones[candidate] = contact.phone;
+      }
+    }),
+  );
+
+  return { names, phones };
 }
