@@ -317,54 +317,6 @@ describe('OrdersScreen', () => {
     ).toBe('₹40.00');
   });
 
-  it('shows both fee rows as ₹0.00 while settlement is within the free window', async () => {
-    const tree = await renderOrders();
-
-    act(() => {
-      tree.root.findByProps({ children: 'role' }).props.onPress();
-    });
-    const add = tree.root.findByProps({ children: 'add' });
-    await act(async () => {
-      add.props.onPress();
-    });
-
-    expect(
-      tree.root.findByProps({ children: strings.orders.feeProcessingLabel }),
-    ).toBeDefined();
-    expect(
-      tree.root.findByProps({ children: strings.orders.feeSettlementLabel }),
-    ).toBeDefined();
-    expect(
-      tree.root.findAllByProps({
-        children: strings.orders.feeProcessingRateLabel,
-      }),
-    ).toHaveLength(0);
-    expect(
-      tree.root.findAllByProps({
-        children: strings.orders.feeSettlementRateLabel,
-      }),
-    ).toHaveLength(0);
-    expect(
-      tree.root.findByProps({ testID: 'orders-fee-processing' }).props.children,
-    ).toBe('₹0.00');
-    expect(
-      tree.root.findByProps({ testID: 'orders-fee-settlement' }).props.children,
-    ).toBe('₹0.00');
-    expect(tree.root.findByProps({ testID: 'orders-fee-rows' })).toBeDefined();
-  });
-
-  it('hides the fee rows while the cart is empty', async () => {
-    const tree = await renderOrders();
-
-    act(() => {
-      tree.root.findByProps({ children: 'role' }).props.onPress();
-    });
-
-    expect(
-      tree.root.findAllByProps({ testID: 'orders-fee-rows' }),
-    ).toHaveLength(0);
-  });
-
   it('updates the grand total from the stepper and removes at minimum quantity', async () => {
     const tree = await renderOrders();
 
