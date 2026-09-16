@@ -5,6 +5,7 @@ orbs:
 
 jobs:
   client-checks:
+    resource_class: large
     docker:
       - image: cimg/node:22.0
     steps:
@@ -30,6 +31,7 @@ jobs:
           command: npm run test:client
 
   server-checks:
+    resource_class: large
     docker:
       - image: cimg/node:22.0
     steps:
