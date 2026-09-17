@@ -17,6 +17,7 @@ import { AppText } from '../../../../components/AppText/AppText';
 import { Card } from '../../../../components/Card/Card';
 import { NotificationPermissionModal } from '../../../../components/NotificationPermissionModal/NotificationPermissionModal';
 import { ToggleSwitch } from '../../../../components/ToggleSwitch/ToggleSwitch';
+import { iosNotificationHintKind } from '../../../../utils/browserDetection';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
 import type { Role } from '../../../auth/types';
@@ -160,16 +161,13 @@ function NotificationsCard({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const showIOSInstallHint =
-    Platform.OS === 'web' &&
-    typeof navigator !== 'undefined' &&
-    /iPhone|iPad|iPod/.test(navigator.userAgent || '') &&
-    !(
-      (navigator as { standalone?: boolean }).standalone === true ||
-      (typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(display-mode: standalone)').matches)
-    );
+  const hintKind = Platform.OS === 'web' ? iosNotificationHintKind() : null;
+  const iosHint =
+    hintKind === 'safari'
+      ? strings.profile.notificationIOSSafariHint
+      : hintKind === 'nonSafari'
+        ? strings.profile.notificationIOSNonSafariHint
+        : null;
 
   return (
     <Card
@@ -200,13 +198,13 @@ function NotificationsCard({
           />
         </View>
       </View>
-      {showIOSInstallHint ? (
+      {iosHint ? (
         <View
           style={styles.notificationHintWrap}
           testID="profile-notifications-ios-hint"
         >
           <AppText variant="description" style={styles.notificationHintText}>
-            {strings.profile.notificationIOSHint}
+            {iosHint}
           </AppText>
         </View>
       ) : null}

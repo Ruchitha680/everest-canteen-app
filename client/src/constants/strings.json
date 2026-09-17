@@ -388,7 +388,8 @@
     "notificationDisablePopupBody": "To disable notifications, open this site's settings in your browser and block notifications.",
     "notificationEnablePopupTitle": "Enable Notifications",
     "notificationEnablePopupBody": "To enable notifications, open this site's settings in your browser and allow notifications.",
-    "notificationIOSHint": "On iPhone, notifications only work from an installed app. Open this site in Safari, use the Share menu > Add to Home Screen, then turn notifications on here from the installed app (Chrome on iPhone can't receive them)."
+    "notificationIOSNonSafariHint": "To receive notifications, open this app in Safari and add it to your Home Screen",
+    "notificationIOSSafariHint": "Add this app to your Home Screen to enable notifications. Tap the Share button at the bottom, then choose Add to Home Screen."
   },
 
   "legal": {
