@@ -8,7 +8,7 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
   { colors, dimensions, radius, spacing, typography, fonts }: Theme,
-  _isCompact = false,
+  isCompact = false,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
   },
@@ -216,12 +216,12 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'center',
-      width: '90%',
+      width: isCompact ? '91%' : '96%',
       gap: spacing.m,
       paddingVertical: spacing.md,
       paddingHorizontal: spacing.lg,
       backgroundColor: colors.pillCream,
-      borderRadius: radius.field,
+      borderRadius: s(18),
       borderWidth: 1,
       borderColor: colors.focusE,
       marginTop: spacing.md,
