@@ -214,7 +214,7 @@ export const createStyles = (
     },
     feeDisclaimer: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       alignSelf: 'center',
       width: isCompact ? '91%' : '96%',
       gap: spacing.m,
