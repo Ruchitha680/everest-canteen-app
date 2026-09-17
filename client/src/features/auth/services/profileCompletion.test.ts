@@ -12,20 +12,28 @@ const validPayload = {
 };
 
 const mockSignInWithLink = jest.fn();
-const mockUpdatePassword = jest.fn();
 const mockSignOut = jest.fn();
 const mockGetIdToken = jest.fn();
 const mockSaveUserProfile = jest.fn();
 const mockConsumePendingAuthLink = jest.fn();
+const mockRequestPasswordSet = jest.fn();
+const mockEncryptPassword = jest.fn();
 
 jest.mock('firebase/auth', () => ({
   signInWithEmailLink: (...args: unknown[]) => mockSignInWithLink(...args),
-  updatePassword: (...args: unknown[]) => mockUpdatePassword(...args),
   signOut: (...args: unknown[]) => mockSignOut(...args),
 }));
 
 jest.mock('../../../services/registrationApi', () => ({
   saveUserProfile: (...args: unknown[]) => mockSaveUserProfile(...args),
+}));
+
+jest.mock('../../../services/authApi', () => ({
+  requestPasswordSet: (...args: unknown[]) => mockRequestPasswordSet(...args),
+}));
+
+jest.mock('../utils/passwordEncryption', () => ({
+  encryptPassword: (password: string) => mockEncryptPassword(password),
 }));
 
 jest.mock('../../../services/firebase/firebase', () => ({
@@ -71,7 +79,6 @@ describe('completeAccount', () => {
       mockAuthState.currentUser = makeUser('uid-new');
       return { user: mockAuthState.currentUser };
     });
-    mockUpdatePassword.mockReset().mockResolvedValue(undefined);
     mockSignOut.mockReset().mockResolvedValue(undefined);
     mockGetIdToken.mockReset().mockResolvedValue('id-token-1');
     mockSaveUserProfile.mockReset().mockResolvedValue({
@@ -80,10 +87,16 @@ describe('completeAccount', () => {
     });
     mockConsumePendingAuthLink.mockReset();
     mockConsumePendingAuthLink.mockReturnValue(null);
+    mockRequestPasswordSet.mockReset().mockResolvedValue({ ok: true });
+    mockEncryptPassword
+      .mockReset()
+      .mockImplementation((password: string) =>
+        password ? `enc:${password}` : null,
+      );
     mockAuthState.currentUser = null;
   });
 
-  it('provisions from the stashed link, sets the password, saves the profile, and keeps the session', async () => {
+  it('provisions from the stashed link, sets the password via the API, saves the profile, and keeps the session', async () => {
     const linkUrl = 'http://localhost:8082/screen/verify?mode=signIn&oobCode=x';
     mockConsumePendingAuthLink.mockReturnValue(linkUrl);
 
@@ -95,9 +108,10 @@ describe('completeAccount', () => {
       'alex@example.com',
       linkUrl,
     );
-    expect(mockUpdatePassword).toHaveBeenCalledWith(
-      expect.objectContaining({ uid: 'uid-new' }),
-      'MySecure#Pass1',
+    expect(mockEncryptPassword).toHaveBeenCalledWith('MySecure#Pass1');
+    expect(mockRequestPasswordSet).toHaveBeenCalledWith(
+      'id-token-1',
+      'enc:MySecure#Pass1',
     );
     expect(mockGetIdToken).toHaveBeenCalledTimes(1);
     expect(mockSaveUserProfile).toHaveBeenCalledWith({
@@ -114,9 +128,9 @@ describe('completeAccount', () => {
     await completeAccount(validPayload);
 
     expect(mockSignInWithLink).not.toHaveBeenCalled();
-    expect(mockUpdatePassword).toHaveBeenCalledWith(
-      mockAuthState.currentUser,
-      'MySecure#Pass1',
+    expect(mockRequestPasswordSet).toHaveBeenCalledWith(
+      'id-token-1',
+      'enc:MySecure#Pass1',
     );
     expect(mockSaveUserProfile).toHaveBeenCalledTimes(1);
     expect(mockSignOut).not.toHaveBeenCalled();
@@ -128,7 +142,7 @@ describe('completeAccount', () => {
     await completeAccount(validPayload);
     await completeAccount(validPayload);
 
-    expect(mockUpdatePassword).toHaveBeenCalledTimes(2);
+    expect(mockRequestPasswordSet).toHaveBeenCalledTimes(2);
     expect(mockSignOut).not.toHaveBeenCalled();
   });
 
@@ -145,16 +159,17 @@ describe('completeAccount', () => {
       'alex@example.com',
       linkUrl,
     );
-    expect(mockUpdatePassword).toHaveBeenCalledTimes(1);
+    expect(mockRequestPasswordSet).toHaveBeenCalledTimes(1);
     expect(mockSaveUserProfile).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses to touch Firebase when no session and no stashed link exist', async () => {
+  it('refuses to contact anything when no session and no stashed link exist', async () => {
     await expect(completeAccount(validPayload)).rejects.toThrow(
       registration.sessionExpired,
     );
     expect(mockSignInWithLink).not.toHaveBeenCalled();
-    expect(mockUpdatePassword).not.toHaveBeenCalled();
+    expect(mockEncryptPassword).not.toHaveBeenCalled();
+    expect(mockRequestPasswordSet).not.toHaveBeenCalled();
     expect(mockSaveUserProfile).not.toHaveBeenCalled();
     expect(mockSignOut).not.toHaveBeenCalled();
   });
@@ -178,14 +193,19 @@ describe('completeAccount', () => {
       expect((error as ProfileCompletionError).message).toBe(
         registration.sessionExpired,
       );
-      expect(mockUpdatePassword).not.toHaveBeenCalled();
+      expect(mockEncryptPassword).not.toHaveBeenCalled();
+      expect(mockRequestPasswordSet).not.toHaveBeenCalled();
       expect(mockSaveUserProfile).not.toHaveBeenCalled();
     },
   );
 
-  it('maps weak-password failures verbatim and stops before any write', async () => {
+  it('maps a weak-password rejection from the API verbatim and stops before any write', async () => {
     authenticatedUser();
-    mockUpdatePassword.mockRejectedValue(firebaseError('auth/weak-password'));
+    mockRequestPasswordSet.mockResolvedValue({
+      ok: false,
+      error: 'weakPassword',
+      retryable: false,
+    });
 
     const error = await completeAccount(validPayload).catch(
       (caught: unknown) => caught,
@@ -198,6 +218,50 @@ describe('completeAccount', () => {
     );
     expect(mockSaveUserProfile).not.toHaveBeenCalled();
     expect(mockSignOut).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['unauthorized', registration.sessionExpired],
+    ['invalidEncryptedPassword', registration.sessionExpired],
+    ['rateLimited', registration.genericError],
+    ['networkError', registration.genericError],
+    ['unexpectedResponse', registration.genericError],
+  ] as const)(
+    'maps a %s API rejection to the right message',
+    async (code, message) => {
+      authenticatedUser();
+      mockRequestPasswordSet.mockResolvedValue({
+        ok: false,
+        error: code,
+        retryable: false,
+      });
+
+      const error = await completeAccount(validPayload).catch(
+        (caught: unknown) => caught,
+      );
+
+      expect(error).toBeInstanceOf(ProfileCompletionError);
+      expect((error as ProfileCompletionError).kind).toBe('link');
+      expect((error as ProfileCompletionError).message).toBe(message);
+      expect(mockSaveUserProfile).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses to proceed when the password cannot be encrypted', async () => {
+    authenticatedUser();
+    mockEncryptPassword.mockReturnValue(null);
+
+    const error = await completeAccount(validPayload).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(ProfileCompletionError);
+    expect((error as ProfileCompletionError).kind).toBe('link');
+    expect((error as ProfileCompletionError).message).toBe(
+      registration.genericError,
+    );
+    expect(mockRequestPasswordSet).not.toHaveBeenCalled();
+    expect(mockSaveUserProfile).not.toHaveBeenCalled();
   });
 
   it('asks the user to retry saving when the profile write fails, keeping them signed in', async () => {
@@ -213,7 +277,7 @@ describe('completeAccount', () => {
     expect((error as ProfileCompletionError).message).toBe(
       registration.profileSaveFailed,
     );
-    expect(mockUpdatePassword).toHaveBeenCalledTimes(1);
+    expect(mockRequestPasswordSet).toHaveBeenCalledTimes(1);
     expect(mockSignOut).not.toHaveBeenCalled();
   });
 
@@ -234,7 +298,7 @@ describe('completeAccount', () => {
     expect((error as ProfileCompletionError).message).toBe(
       registration.emailAlreadyRegistered,
     );
-    expect(mockUpdatePassword).toHaveBeenCalledTimes(1);
+    expect(mockRequestPasswordSet).toHaveBeenCalledTimes(1);
     expect(mockSignOut).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,11 @@
-import { signInWithEmailLink, updatePassword } from 'firebase/auth';
+import { signInWithEmailLink } from 'firebase/auth';
 import strings from '../../../constants/strings.json';
+import { requestPasswordSet } from '../../../services/authApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { saveUserProfile } from '../../../services/registrationApi';
 import type { ProfileCompletionPayload } from '../types';
 import { ProfileCompletionError } from '../types';
+import { encryptPassword } from '../utils/passwordEncryption';
 import { consumePendingAuthLink } from './verifiedEmailSource';
 
 function messageForAuthErrorCode(code: string): string {
@@ -33,6 +35,26 @@ function firebaseErrorCode(error: unknown): string {
   return '';
 }
 
+function messageForSetPasswordError(
+  outcome:
+    | 'weakPassword'
+    | 'invalidEncryptedPassword'
+    | 'unauthorized'
+    | 'rateLimited'
+    | 'networkError'
+    | 'unexpectedResponse',
+): string {
+  switch (outcome) {
+    case 'weakPassword':
+      return strings.auth.registration.weakPassword;
+    case 'unauthorized':
+    case 'invalidEncryptedPassword':
+      return strings.auth.registration.sessionExpired;
+    default:
+      return strings.auth.registration.genericError;
+  }
+}
+
 export async function completeAccount(
   payload: ProfileCompletionPayload,
 ): Promise<void> {
@@ -60,19 +82,34 @@ export async function completeAccount(
     );
   }
 
-  // Attach the password to the email-link account.
+  let idToken: string;
   try {
-    await updatePassword(currentUser, payload.password);
-  } catch (error) {
+    idToken = await currentUser.getIdToken();
+  } catch {
     throw new ProfileCompletionError(
       'link',
-      messageForAuthErrorCode(firebaseErrorCode(error)),
+      strings.auth.registration.sessionExpired,
+    );
+  }
+
+  const encrypted = encryptPassword(payload.password);
+  if (!encrypted) {
+    throw new ProfileCompletionError(
+      'link',
+      strings.auth.registration.genericError,
+    );
+  }
+
+  const setPassword = await requestPasswordSet(idToken, encrypted);
+  if (!setPassword.ok) {
+    throw new ProfileCompletionError(
+      'link',
+      messageForSetPasswordError(setPassword.error),
     );
   }
 
   let rejectedAsDuplicate = false;
   try {
-    const idToken = await currentUser.getIdToken();
     const outcome = await saveUserProfile({
       idToken,
       fullName: payload.fullName.trim(),

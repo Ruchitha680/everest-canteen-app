@@ -10,7 +10,7 @@ const CHEF_EMAIL = 'everestadmin007@gmail.com';
 const CHEF_PASSWORD = '31@Aug26';
 const USER_DOMAIN = '@everest.engineering';
 
-const mockFirebaseSignIn = jest.fn();
+const mockSignInWithCustomToken = jest.fn();
 const mockFirebaseSignOut = jest.fn();
 const mockGetFirebaseAuth = jest.fn();
 const mockFetch = jest.fn();
@@ -18,10 +18,12 @@ const mockCheckSession = jest.fn();
 const mockLogoutSession = jest.fn();
 const mockStoreOwnSession = jest.fn();
 const mockGetOwnSession = jest.fn();
+const mockRequestPasswordLogin = jest.fn();
+const mockEncryptPassword = jest.fn();
 
 jest.mock('firebase/auth', () => ({
-  signInWithEmailAndPassword: (...args: unknown[]) =>
-    mockFirebaseSignIn(...args),
+  signInWithCustomToken: (...args: unknown[]) =>
+    mockSignInWithCustomToken(...args),
   signOut: (...args: unknown[]) => mockFirebaseSignOut(...args),
 }));
 jest.mock('../../../services/firebase/firebase', () => ({
@@ -36,10 +38,13 @@ jest.mock('../services/sessionTracker', () => ({
     mockStoreOwnSession(uid, sessionId),
   getOwnSession: (uid: string) => mockGetOwnSession(uid),
 }));
-
-function authError(code: string): Error {
-  return Object.assign(new Error(code), { code });
-}
+jest.mock('../../../services/authApi', () => ({
+  requestPasswordLogin: (...args: unknown[]) =>
+    mockRequestPasswordLogin(...args),
+}));
+jest.mock('../utils/passwordEncryption', () => ({
+  encryptPassword: (password: string) => mockEncryptPassword(password),
+}));
 
 function mockUserDirectory(exists: boolean | null): void {
   if (exists === null) {
@@ -64,8 +69,8 @@ beforeEach(() => {
   process.env.EXPO_PUBLIC_CHEF_EMAIL = CHEF_EMAIL;
   process.env.EXPO_PUBLIC_CHEF_PASSWORD = CHEF_PASSWORD;
   process.env.EXPO_PUBLIC_USER_DOMAIN = USER_DOMAIN;
-  mockFirebaseSignIn.mockReset();
-  mockFirebaseSignIn.mockRejectedValue(authError('auth/invalid-credential'));
+  mockSignInWithCustomToken.mockReset();
+  mockSignInWithCustomToken.mockResolvedValue({ user: { uid: 'test-uid' } });
   mockGetFirebaseAuth.mockReset();
   mockGetFirebaseAuth.mockReturnValue({});
   mockFetch.mockReset();
@@ -80,6 +85,15 @@ beforeEach(() => {
   mockStoreOwnSession.mockReset();
   mockGetOwnSession.mockReset();
   mockGetOwnSession.mockResolvedValue('own-session-1');
+  mockRequestPasswordLogin.mockReset();
+  mockRequestPasswordLogin.mockResolvedValue({
+    ok: true,
+    token: 'custom-token-1',
+  });
+  mockEncryptPassword.mockReset();
+  mockEncryptPassword.mockImplementation((password: string) =>
+    password ? `enc:${password}` : null,
+  );
   mockUserDirectory(true);
   global.fetch = mockFetch as unknown as typeof fetch;
 });
@@ -151,11 +165,7 @@ describe('signIn', () => {
     jest.useRealTimers();
   });
 
-  it('signs the configured chef in through real Firebase auth', async () => {
-    mockFirebaseSignIn.mockResolvedValueOnce({
-      user: { uid: 'chef-uid-1' },
-    });
-
+  it('signs the configured chef in through the ciphertext login flow', async () => {
     const pending = signIn(CHEF_EMAIL, CHEF_PASSWORD);
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
@@ -166,14 +176,24 @@ describe('signIn', () => {
       sessionPersisted: true,
       sessionId: 'test-session-id',
     });
-    expect(mockFirebaseSignIn).toHaveBeenCalledWith(
-      {},
+    expect(mockEncryptPassword).toHaveBeenCalledWith(CHEF_PASSWORD);
+    expect(mockRequestPasswordLogin).toHaveBeenCalledWith(
       CHEF_EMAIL.toLowerCase(),
-      CHEF_PASSWORD,
+      `enc:${CHEF_PASSWORD}`,
+    );
+    expect(mockSignInWithCustomToken).toHaveBeenCalledWith(
+      {},
+      'custom-token-1',
     );
   });
 
-  it('maps a rejected Firebase sign-in for the chef to invalidCredentials', async () => {
+  it('maps a rejected login (invalid credentials) for the chef', async () => {
+    mockRequestPasswordLogin.mockResolvedValueOnce({
+      ok: false,
+      error: 'invalidCredentials',
+      retryable: false,
+    });
+
     const pending = signIn(CHEF_EMAIL, CHEF_PASSWORD);
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
@@ -182,13 +202,10 @@ describe('signIn', () => {
       ok: false,
       error: 'invalidCredentials',
     });
+    expect(mockSignInWithCustomToken).not.toHaveBeenCalled();
   });
 
-  it('signs a registered user in with the correct email and password', async () => {
-    mockFirebaseSignIn.mockResolvedValueOnce({
-      user: { uid: 'uid-real-1' },
-    });
-
+  it('signs a registered user in via the custom token', async () => {
     const pending = signIn('Chaitanya@Everest.engineering', 'test@123');
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
@@ -200,17 +217,17 @@ describe('signIn', () => {
       sessionId: 'test-session-id',
     });
     expect(mockUserDirectoryCalledWith()).toBe('chaitanya@everest.engineering');
-    expect(mockFirebaseSignIn).toHaveBeenCalledWith(
-      {},
+    expect(mockRequestPasswordLogin).toHaveBeenCalledWith(
       'chaitanya@everest.engineering',
-      'test@123',
+      'enc:test@123',
+    );
+    expect(mockSignInWithCustomToken).toHaveBeenCalledWith(
+      {},
+      'custom-token-1',
     );
   });
 
   it('does not let a rejected session check reject the whole sign-in', async () => {
-    mockFirebaseSignIn.mockResolvedValueOnce({
-      user: { uid: 'uid-real-1' },
-    });
     mockCheckSession.mockRejectedValueOnce(new Error('session-check down'));
 
     const pending = signIn('chaitanya@everest.engineering', 'test@123');
@@ -224,9 +241,6 @@ describe('signIn', () => {
   });
 
   it('does not let a failing local session bookmark fail the sign-in', async () => {
-    mockFirebaseSignIn.mockResolvedValueOnce({
-      user: { uid: 'uid-real-1' },
-    });
     mockGetFirebaseAuth.mockReturnValue({
       currentUser: { uid: 'uid-real-1' },
     });
@@ -247,42 +261,57 @@ describe('signIn', () => {
     expect(mockStoreOwnSession).toHaveBeenCalled();
   });
 
-  it.each([['auth/invalid-credential'], ['auth/wrong-password']])(
-    'maps %s to invalidCredentials for a wrong password',
-    async (code) => {
-      mockFirebaseSignIn.mockRejectedValueOnce(authError(code));
+  it('never sends the plaintext password over the wire', async () => {
+    const pending = signIn('chaitanya@everest.engineering', 'hunter2');
 
-      const pending = signIn('chaitanya@everest.engineering', 'wrong-pass');
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
-      jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+    await pending;
+    expect(mockRequestPasswordLogin.mock.calls[0]?.[1]).toBe('enc:hunter2');
+    expect(mockRequestPasswordLogin.mock.calls[0]?.[1]).toContain('enc:');
+  });
 
-      await expect(pending).resolves.toEqual({
-        ok: false,
-        error: 'invalidCredentials',
-      });
-    },
-  );
+  it('refuses to sign in when no login public key is configured', async () => {
+    mockEncryptPassword.mockReturnValue(null);
 
-  it.each([
-    ['auth/too-many-requests', 'tooManyRequests'],
-    ['auth/user-disabled', 'userDisabled'],
-    ['auth/network-request-failed', 'networkError'],
-  ] as const)('maps %s from Firebase to %s', async (code, expectedError) => {
-    mockFirebaseSignIn.mockRejectedValueOnce(authError(code));
-
-    const pending = signIn('chaitanya@everest.engineering', 'some-pass');
+    const pending = signIn('chaitanya@everest.engineering', 'test@123');
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
     await expect(pending).resolves.toEqual({
       ok: false,
-      error: expectedError,
+      error: 'unexpectedError',
     });
+    expect(mockRequestPasswordLogin).not.toHaveBeenCalled();
+    expect(mockSignInWithCustomToken).not.toHaveBeenCalled();
   });
 
-  it('blocks Firebase sign-in when no users profile matches the email', async () => {
+  it.each([
+    ['invalidCredentials', 'invalidCredentials'],
+    ['userDisabled', 'userDisabled'],
+    ['rateLimited', 'tooManyRequests'],
+    ['networkError', 'networkError'],
+    ['unexpectedResponse', 'unexpectedError'],
+  ] as const)('maps a %s login outcome to %s', async (outcome, expected) => {
+    mockRequestPasswordLogin.mockResolvedValueOnce({
+      ok: false,
+      error: outcome,
+      retryable: false,
+    });
+
+    const pending = signIn('chaitanya@everest.engineering', 'wrong-pass');
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: false,
+      error: expected,
+    });
+    expect(mockSignInWithCustomToken).not.toHaveBeenCalled();
+  });
+
+  it('blocks the login flow when no users profile matches the email', async () => {
     mockUserDirectory(false);
-    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'uid-x' } });
 
     const pending = signIn('nobody@everest.engineering', 'some-pass');
 
@@ -293,12 +322,17 @@ describe('signIn', () => {
       error: 'accountNotFound',
     });
     expect(mockUserDirectoryCalledWith()).toBe('nobody@everest.engineering');
-    expect(mockFirebaseSignIn).not.toHaveBeenCalled();
+    expect(mockRequestPasswordLogin).not.toHaveBeenCalled();
+    expect(mockSignInWithCustomToken).not.toHaveBeenCalled();
   });
 
-  it('falls back to Firebase sign-in when the pre-check is inconclusive', async () => {
+  it('falls through to the login API when the pre-check is inconclusive', async () => {
     mockUserDirectory(null);
-    mockFirebaseSignIn.mockRejectedValueOnce(authError('auth/user-not-found'));
+    mockRequestPasswordLogin.mockResolvedValueOnce({
+      ok: false,
+      error: 'invalidCredentials',
+      retryable: false,
+    });
 
     const pending = signIn('chaitanya@everest.engineering', 'some-pass');
 
@@ -308,10 +342,10 @@ describe('signIn', () => {
       ok: false,
       error: 'invalidCredentials',
     });
-    expect(mockFirebaseSignIn).toHaveBeenCalled();
+    expect(mockRequestPasswordLogin).toHaveBeenCalled();
   });
 
-  it('asks a user for a password before contacting anything else when it is blank', async () => {
+  it('asks for a password before contacting anything else when it is blank', async () => {
     const pending = signIn('Chaitanya@EVEREST.engineering', '');
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
@@ -321,13 +355,16 @@ describe('signIn', () => {
       error: 'passwordRequired',
     });
     expect(mockFetch).not.toHaveBeenCalled();
-    expect(mockFirebaseSignIn).not.toHaveBeenCalled();
+    expect(mockEncryptPassword).not.toHaveBeenCalled();
+    expect(mockRequestPasswordLogin).not.toHaveBeenCalled();
   });
 
-  it('rejects a wrong chef password via Firebase Auth', async () => {
-    mockFirebaseSignIn.mockRejectedValueOnce(
-      authError('auth/invalid-credential'),
-    );
+  it('rejects a wrong chef password via the login API', async () => {
+    mockRequestPasswordLogin.mockResolvedValueOnce({
+      ok: false,
+      error: 'invalidCredentials',
+      retryable: false,
+    });
 
     const pending = signIn(CHEF_EMAIL, 'nope');
 
@@ -337,10 +374,9 @@ describe('signIn', () => {
       ok: false,
       error: 'invalidCredentials',
     });
-    expect(mockFirebaseSignIn).toHaveBeenCalledWith(
-      {},
+    expect(mockRequestPasswordLogin).toHaveBeenCalledWith(
       CHEF_EMAIL.toLowerCase(),
-      'nope',
+      'enc:nope',
     );
   });
 
@@ -359,6 +395,7 @@ describe('signIn', () => {
         error: 'organizationOnly',
       });
     }
+    expect(mockRequestPasswordLogin).not.toHaveBeenCalled();
   });
 
   it('asks the chef for a password when it is blank', async () => {
@@ -373,6 +410,12 @@ describe('signIn', () => {
   });
 
   it('distinguishes a wrong chef password from a rejected organization', async () => {
+    mockRequestPasswordLogin.mockResolvedValueOnce({
+      ok: false,
+      error: 'invalidCredentials',
+      retryable: false,
+    });
+
     const wrongPassword = signIn(CHEF_EMAIL, 'nope');
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
     await expect(wrongPassword).resolves.toEqual({
@@ -411,10 +454,6 @@ describe('signIn', () => {
   });
 
   it('trims inputs before every check including credential matching', async () => {
-    mockFirebaseSignIn.mockResolvedValueOnce({
-      user: { uid: 'chef-uid-1' },
-    });
-
     const pending = signIn(`  ${CHEF_EMAIL}  `, `  ${CHEF_PASSWORD}  `);
 
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
@@ -425,10 +464,10 @@ describe('signIn', () => {
       sessionPersisted: true,
       sessionId: 'test-session-id',
     });
-    expect(mockFirebaseSignIn).toHaveBeenCalledWith(
-      {},
+    expect(mockEncryptPassword).toHaveBeenCalledWith(CHEF_PASSWORD);
+    expect(mockRequestPasswordLogin).toHaveBeenCalledWith(
       CHEF_EMAIL.toLowerCase(),
-      CHEF_PASSWORD,
+      `enc:${CHEF_PASSWORD}`,
     );
   });
 
@@ -453,9 +492,7 @@ describe('signIn chef persistence (spec 010 R3)', () => {
     jest.useRealTimers();
   });
 
-  it('signs the chef into Firebase first when the account exists', async () => {
-    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'chef-uid-1' } });
-
+  it('signs the chef in via the login API when the account exists', async () => {
     const pending = signIn(CHEF_EMAIL, CHEF_PASSWORD);
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
@@ -465,17 +502,22 @@ describe('signIn chef persistence (spec 010 R3)', () => {
       sessionPersisted: true,
       sessionId: 'test-session-id',
     });
-    expect(mockFirebaseSignIn).toHaveBeenCalledWith(
+    expect(mockRequestPasswordLogin).toHaveBeenCalledWith(
+      CHEF_EMAIL.toLowerCase(),
+      `enc:${CHEF_PASSWORD}`,
+    );
+    expect(mockSignInWithCustomToken).toHaveBeenCalledWith(
       {},
-      CHEF_EMAIL,
-      CHEF_PASSWORD,
+      'custom-token-1',
     );
   });
 
   it('rejects unknown Firebase chef accounts instead of simulating', async () => {
-    mockFirebaseSignIn.mockRejectedValueOnce(
-      authError('auth/invalid-credential'),
-    );
+    mockRequestPasswordLogin.mockResolvedValueOnce({
+      ok: false,
+      error: 'invalidCredentials',
+      retryable: false,
+    });
 
     const pending = signIn(CHEF_EMAIL, CHEF_PASSWORD);
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
@@ -484,11 +526,10 @@ describe('signIn chef persistence (spec 010 R3)', () => {
       ok: false,
       error: 'invalidCredentials',
     });
+    expect(mockSignInWithCustomToken).not.toHaveBeenCalled();
   });
 
   it('reports persisted sessions for users', async () => {
-    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'uid-x' } });
-
     const pending = signIn('chaitanya@everest.engineering', 'test@123');
     jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
 
@@ -515,7 +556,6 @@ describe('signIn chef single-session conflict', () => {
   });
 
   it('flags an active chef session as a conflict so the prompt can show', async () => {
-    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'chef-uid-1' } });
     mockCheckSession.mockResolvedValueOnce({
       ok: true,
       status: 'conflict',
@@ -533,11 +573,10 @@ describe('signIn chef single-session conflict', () => {
       sessionConflict: true,
       conflictInfo: existingSession,
     });
-    expect(mockFirebaseSignIn).toHaveBeenCalled();
+    expect(mockSignInWithCustomToken).toHaveBeenCalled();
   });
 
   it('reports the same conflict the same way for users (shared flow)', async () => {
-    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'uid-x' } });
     mockCheckSession.mockResolvedValueOnce({
       ok: true,
       status: 'conflict',
@@ -561,7 +600,6 @@ describe('signIn chef single-session conflict', () => {
     mockGetFirebaseAuth.mockReturnValue({
       currentUser: { uid: 'chef-uid-1' },
     });
-    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'chef-uid-1' } });
     mockGetOwnSession.mockResolvedValueOnce(existingSession.sessionId);
     mockCheckSession.mockResolvedValueOnce({
       ok: true,
@@ -579,13 +617,11 @@ describe('signIn chef single-session conflict', () => {
       sessionPersisted: true,
       sessionId: existingSession.sessionId,
     });
-    // No takeover prompt and no new server registration for a same-browser tab.
-    expect(mockFirebaseSignIn).toHaveBeenCalled();
+    expect(mockSignInWithCustomToken).toHaveBeenCalled();
   });
 
   it('keeps the takeover prompt for a different device whose record differs', async () => {
     mockGetFirebaseAuth.mockReturnValue({ currentUser: { uid: 'uid-x' } });
-    mockFirebaseSignIn.mockResolvedValueOnce({ user: { uid: 'uid-x' } });
     mockGetOwnSession.mockResolvedValueOnce('other-device-session');
     mockCheckSession.mockResolvedValueOnce({
       ok: true,
@@ -637,9 +673,7 @@ describe('signOut (spec 010)', () => {
   });
 
   it('resolves even when the underlying revoke fails (best-effort)', async () => {
-    mockFirebaseSignOut.mockRejectedValueOnce(
-      authError('auth/no-current-user'),
-    );
+    mockFirebaseSignOut.mockRejectedValueOnce(new Error('no current user'));
 
     await expect(signOut()).resolves.toBeUndefined();
   });
