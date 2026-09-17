@@ -1059,7 +1059,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                           testID="orders-fee-disclaimer"
                         >
                           <MaterialIcons
-                            name="info"
+                            name="info-outline"
                             size={16}
                             color={theme.colors.orangeValue}
                             testID="orders-fee-disclaimer-icon"
