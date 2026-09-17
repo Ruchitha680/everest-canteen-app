@@ -74,6 +74,11 @@ import {
   heartbeatHandler,
   updateSessionFcmTokenHandler,
 } from '../controllers/sessionController';
+import {
+  isRateLimitExemptPath,
+  isStrictTierPath,
+  rateLimit,
+} from '../middleware/rateLimit';
 
 export function createRouter(): Router {
   const router = Router();
@@ -81,6 +86,22 @@ export function createRouter(): Router {
   // Data-leak guard for every API registered below: strips internal/sensitive
   // fields from every `res.json` payload before it leaves the server.
   router.use(safeguardResponse);
+
+  router.use(
+    rateLimit('standard', {
+      skip: (req) =>
+        isRateLimitExemptPath(req.path) || isStrictTierPath(req.path),
+    }),
+  );
+  for (const prefix of [
+    '/api/v1/auth/registration-status',
+    '/api/v1/auth/registration-session',
+    '/api/v1/auth/password-reset-invalidate',
+    '/api/v1/auth/login',
+    '/api/v1/users/exists',
+  ]) {
+    router.use(prefix, rateLimit('strict'));
+  }
   router.get('/api/status', statusHandler);
   router.get('/api/v1/auth/registration-status', registrationStatusHandler);
   router.post('/api/v1/auth/registration-session', registrationSessionHandler);
