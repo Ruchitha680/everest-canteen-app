@@ -28,7 +28,11 @@ export type ApiErrorCode =
   | 'INVALID_TOKEN'
   | 'SESSION_NOT_FOUND'
   | 'SESSION_INVALIDATED'
-  | 'RATE_LIMITED';
+  | 'RATE_LIMITED'
+  | 'INVALID_CREDENTIALS'
+  | 'INVALID_ENCRYPTED_PASSWORD'
+  | 'ACCOUNT_DISABLED'
+  | 'WEAK_PASSWORD';
 
 export interface ApiErrorResponse {
   error: {

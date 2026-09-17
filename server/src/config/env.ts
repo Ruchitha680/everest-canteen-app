@@ -106,6 +106,30 @@ export function getChefEmail(): string {
   return requireRazorpayVar(process.env.CHEF_EMAIL, 'CHEF_EMAIL').toLowerCase();
 }
 
+export function getFirebaseWebApiKey(): string {
+  const value =
+    process.env.FIREBASE_WEB_API_KEY?.trim() ||
+    process.env.EXPO_FIREBASE_API_KEY?.trim();
+  if (!value) {
+    throw new Error(
+      'Missing required environment variable FIREBASE_WEB_API_KEY ' +
+        '(falls back to EXPO_FIREBASE_API_KEY). Inject it via Infisical.',
+    );
+  }
+  return value;
+}
+
+export function getLoginPrivateKey(): string {
+  const value = process.env.LOGIN_PRIVATE_KEY;
+  if (!value) {
+    throw new Error(
+      'Missing required environment variable LOGIN_PRIVATE_KEY. ' +
+        'Inject the RSA private key via Infisical.',
+    );
+  }
+  return value;
+}
+
 export interface RateLimitConfig {
   enabled: boolean;
   strictPerMinute: number;
