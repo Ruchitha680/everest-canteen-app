@@ -1,7 +1,12 @@
 import './global.css';
 
 import { useEffect, useState } from 'react';
-import { Platform, useColorScheme, type ColorSchemeName } from 'react-native';
+import {
+  AppState,
+  Platform,
+  useColorScheme,
+  type ColorSchemeName,
+} from 'react-native';
 
 import {
   Poppins_400Regular,
@@ -58,6 +63,28 @@ function RootLayoutInner(): React.ReactElement {
     return () => {
       cleanup();
     };
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+
+    void (async () => {
+      const { requestDeviceNotificationPermission } =
+        await import('../src/features/notifications/hooks/useFCMToken');
+      void requestDeviceNotificationPermission();
+    })();
+
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void (async () => {
+          const { requestDeviceNotificationPermission } =
+            await import('../src/features/notifications/hooks/useFCMToken');
+          void requestDeviceNotificationPermission();
+        })();
+      }
+    });
+
+    return () => subscription.remove();
   }, []);
 
   return (
