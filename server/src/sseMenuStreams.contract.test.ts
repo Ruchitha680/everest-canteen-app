@@ -5,12 +5,23 @@ import { createApp } from './app';
 import { __resetInMemoryStoreForTests } from './services/menuService';
 import { __resetInMemoryCategoriesForTests } from './services/menuCategoryService';
 
+jest.mock('firebase-admin/auth', () => ({
+  getAuth: () => ({ verifyIdToken: mockVerifyIdToken }),
+}));
+jest.mock('./config/firebase', () => ({ ensureFirebaseAdminApp: jest.fn() }));
+
+const mockVerifyIdToken = jest.fn();
+
+const CHEF_EMAIL = 'chef@everest.engineering';
+const CHEF_HEADER = { Authorization: 'Bearer chef-token' };
+
 describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', () => {
   const ORIGINAL_ENV = { ...process.env };
   let app: Express;
   let server: http.Server;
 
   beforeAll(() => {
+    process.env.CHEF_EMAIL = CHEF_EMAIL;
     delete process.env.MENU_WRITE_TOKEN;
     process.env.MENU_WRITE_ALLOW_OPEN = 'on';
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
@@ -25,6 +36,10 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
   beforeEach(async () => {
     __resetInMemoryStoreForTests();
     __resetInMemoryCategoriesForTests();
+    mockVerifyIdToken.mockReset().mockResolvedValue({
+      uid: 'chef-1',
+      email: CHEF_EMAIL,
+    });
     if (server?.listening) {
       await new Promise((resolve) => server.close(resolve));
     }
@@ -122,7 +137,7 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
   });
 
   it('pushes the current menu items list on connect', async () => {
-    await request(app).post('/api/v1/menu/items').send({
+    await request(app).post('/api/v1/menu/items').set(CHEF_HEADER).send({
       categoryId: 'lunch',
       name: 'Paneer',
       description: '',
@@ -145,7 +160,7 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
   });
 
   it('pushes an updated menu list when an item is created after connect', async () => {
-    await request(app).post('/api/v1/menu/items').send({
+    await request(app).post('/api/v1/menu/items').set(CHEF_HEADER).send({
       categoryId: 'lunch',
       name: 'Paneer',
       description: '',
@@ -162,6 +177,7 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
 
       await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send({ categoryId: 'lunch', name: 'Dal', description: '', price: 60 });
 
       await waitFor(client.received, (raw, index) => {
@@ -198,6 +214,7 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
   it('pushes the defaults + customs categories on connect', async () => {
     await request(app)
       .post('/api/v1/menu/categories')
+      .set(CHEF_HEADER)
       .send({ label: 'Beverages' });
 
     const client = await openSse('/api/v1/menu/categories/stream');
@@ -230,6 +247,7 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
 
       await request(app)
         .post('/api/v1/menu/categories')
+        .set(CHEF_HEADER)
         .send({ label: 'Shakes' });
 
       await waitFor(client.received, (raw, index) => {

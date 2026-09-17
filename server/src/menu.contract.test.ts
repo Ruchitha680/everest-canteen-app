@@ -3,10 +3,22 @@ import request from 'supertest';
 import { createApp } from './app';
 import { __resetInMemoryStoreForTests } from './services/menuService';
 
+jest.mock('firebase-admin/auth', () => ({
+  getAuth: () => ({ verifyIdToken: mockVerifyIdToken }),
+}));
+jest.mock('./config/firebase', () => ({ ensureFirebaseAdminApp: jest.fn() }));
+
+const mockVerifyIdToken = jest.fn();
+
+const CHEF_EMAIL = 'chef@everest.engineering';
+const CHEF_HEADER = { Authorization: 'Bearer chef-token' };
+
 /**
  * Contract tests for the /api/v1/menu endpoints. The service runs in its
  * in-memory store mode (no Firebase env in tests) and is reset between
- * scenarios through the shared test hooks.
+ * scenarios through the shared test hooks. Mutations are chef-gated: they
+ * require a verified Firebase ID token whose email matches CHEF_EMAIL
+ * (requireAuth + requireChef) plus the x-menu-write-token header guard.
  */
 
 const VALID_ITEM = {
@@ -21,8 +33,9 @@ describe('/api/v1/menu contract', () => {
   let app: Express;
 
   beforeAll(() => {
+    process.env.CHEF_EMAIL = CHEF_EMAIL;
     delete process.env.MENU_WRITE_TOKEN;
-    // Demo-mode opt-out so unauthenticated mutation scenarios keep working.
+    // Demo-mode opt-out so the header gate stays open during mutation scenarios.
     process.env.MENU_WRITE_ALLOW_OPEN = 'on';
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
     // Explicit opt-in: the mutation scenarios below intentionally exercise
@@ -37,6 +50,10 @@ describe('/api/v1/menu contract', () => {
 
   beforeEach(() => {
     __resetInMemoryStoreForTests();
+    mockVerifyIdToken.mockReset().mockResolvedValue({
+      uid: 'chef-1',
+      email: CHEF_EMAIL,
+    });
   });
 
   describe('GET /api/v1/menu/items', () => {
@@ -48,7 +65,10 @@ describe('/api/v1/menu contract', () => {
     });
 
     it('lists created items', async () => {
-      await request(app).post('/api/v1/menu/items').send(VALID_ITEM);
+      await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send(VALID_ITEM);
 
       const res = await request(app).get('/api/v1/menu/items');
 
@@ -95,7 +115,10 @@ describe('/api/v1/menu contract', () => {
     ])(
       'rejects invalid payload %j with 400 VALIDATION',
       async (body, message) => {
-        const res = await request(app).post('/api/v1/menu/items').send(body);
+        const res = await request(app)
+          .post('/api/v1/menu/items')
+          .set(CHEF_HEADER)
+          .send(body);
 
         expect(res.status).toBe(400);
         expect(res.body.error.code).toBe('VALIDATION');
@@ -106,6 +129,7 @@ describe('/api/v1/menu contract', () => {
     it('returns 201 with the created item', async () => {
       const res = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send({
           ...VALID_ITEM,
           minQuantity: 2,
@@ -127,6 +151,7 @@ describe('/api/v1/menu contract', () => {
     it('defaults a created item maxQuantity to the 20-unit ceiling when omitted', async () => {
       const res = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
 
       expect(res.status).toBe(201);
@@ -141,12 +166,14 @@ describe('/api/v1/menu contract', () => {
 
       const created = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send({ ...VALID_ITEM, id: clientId });
       expect(created.status).toBe(201);
       expect(created.body.item.id).toBe(clientId);
 
       const edited = await request(app)
         .patch(`/api/v1/menu/items/${clientId}`)
+        .set(CHEF_HEADER)
         .send({ name: 'Veg Biryani Deluxe', price: 80 });
 
       expect(edited.status).toBe(200);
@@ -162,11 +189,13 @@ describe('/api/v1/menu contract', () => {
     it('updates fields and returns the merged item', async () => {
       const createdItem = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
       const id = createdItem.body.item.id as string;
 
       const res = await request(app)
         .patch(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER)
         .send({ isAvailable: false, price: 75 });
 
       expect(res.status).toBe(200);
@@ -180,11 +209,13 @@ describe('/api/v1/menu contract', () => {
     it('updates maxQuantity and returns the merged item', async () => {
       const createdItem = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send({ ...VALID_ITEM, maxQuantity: 20 });
       const id = createdItem.body.item.id as string;
 
       const res = await request(app)
         .patch(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER)
         .send({ maxQuantity: 30 });
 
       expect(res.status).toBe(200);
@@ -194,11 +225,13 @@ describe('/api/v1/menu contract', () => {
     it('rejects an invalid maxQuantity patch with 400', async () => {
       const createdItem = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
       const id = createdItem.body.item.id as string;
 
       const res = await request(app)
         .patch(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER)
         .send({ maxQuantity: 0 });
 
       expect(res.status).toBe(400);
@@ -208,11 +241,13 @@ describe('/api/v1/menu contract', () => {
     it('rejects an out-of-range price patch with 400', async () => {
       const createdItem = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
       const id = createdItem.body.item.id as string;
 
       const res = await request(app)
         .patch(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER)
         .send({ price: 501 });
 
       expect(res.status).toBe(400);
@@ -225,6 +260,7 @@ describe('/api/v1/menu contract', () => {
     it('returns 404 for an unknown id', async () => {
       const res = await request(app)
         .patch('/api/v1/menu/items/does-not-exist')
+        .set(CHEF_HEADER)
         .send({ price: 10 });
 
       expect(res.status).toBe(404);
@@ -236,14 +272,19 @@ describe('/api/v1/menu contract', () => {
     it('deletes an existing item and then reports 404 on re-delete', async () => {
       const createdItem = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
       const id = createdItem.body.item.id as string;
 
-      const first = await request(app).delete(`/api/v1/menu/items/${id}`);
+      const first = await request(app)
+        .delete(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER);
       expect(first.status).toBe(200);
       expect(first.body).toStrictEqual({ deleted: true });
 
-      const second = await request(app).delete(`/api/v1/menu/items/${id}`);
+      const second = await request(app)
+        .delete(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER);
       expect(second.status).toBe(404);
     });
 
@@ -251,13 +292,14 @@ describe('/api/v1/menu contract', () => {
       const clientId = 'custom-delete-me';
       const created = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send({ ...VALID_ITEM, id: clientId });
       expect(created.status).toBe(201);
       expect(created.body.item.id).toBe(clientId);
 
-      const removed = await request(app).delete(
-        `/api/v1/menu/items/${clientId}`,
-      );
+      const removed = await request(app)
+        .delete(`/api/v1/menu/items/${clientId}`)
+        .set(CHEF_HEADER);
       expect(removed.status).toBe(200);
       expect(removed.body).toStrictEqual({ deleted: true });
 
@@ -293,6 +335,7 @@ describe('/api/v1/menu contract', () => {
 
       const first = await request(app)
         .post('/api/v1/menu/seed')
+        .set(CHEF_HEADER)
         .send({ items: seedItems });
       expect(first.status).toBe(200);
       expect(first.body).toStrictEqual({ added: 2, skipped: 0 });
@@ -300,9 +343,11 @@ describe('/api/v1/menu contract', () => {
       // Chef edits one seeded item; a re-seed must not clobber it.
       await request(app)
         .patch('/api/v1/menu/items/lunch-veg-biryani')
+        .set(CHEF_HEADER)
         .send({ price: 99 });
       const second = await request(app)
         .post('/api/v1/menu/seed')
+        .set(CHEF_HEADER)
         .send({ items: seedItems });
       expect(second.body).toStrictEqual({ added: 0, skipped: 2 });
 
@@ -318,11 +363,28 @@ describe('/api/v1/menu contract', () => {
     it('rejects malformed seeds with 400', async () => {
       const res = await request(app)
         .post('/api/v1/menu/seed')
+        .set(CHEF_HEADER)
         .send({ items: [{ id: '', categoryId: 'x' }] });
 
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION');
     });
+  });
+
+  it('rejects a chef-authenticated mutation with the wrong role blob (403)', async () => {
+    mockVerifyIdToken.mockResolvedValue({
+      uid: 'member-1',
+      email: 'member@everest.engineering',
+    });
+    const app = createApp();
+
+    const res = await request(app)
+      .post('/api/v1/menu/items')
+      .set('Authorization', 'Bearer user-token')
+      .send(VALID_ITEM);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
   });
 
   describe('write-token gate', () => {
@@ -337,9 +399,10 @@ describe('/api/v1/menu contract', () => {
       delete process.env.MENU_WRITE_TOKEN;
     });
 
-    it('rejects mutations without the header (401)', async () => {
+    it('rejects mutations without the header even when chef-authenticated (401)', async () => {
       const res = await request(tokenedApp)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
 
       expect(res.status).toBe(401);
@@ -357,6 +420,7 @@ describe('/api/v1/menu contract', () => {
 
       const allowed = await request(tokenedApp)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .set('x-menu-write-token', 'secret-token')
         .send(VALID_ITEM);
       expect(allowed.status).toBe(201);
@@ -380,18 +444,19 @@ describe('/api/v1/menu contract', () => {
     it('rejects every mutation with 401 when no token is configured', async () => {
       const created = await request(closedApp)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
       expect(created.status).toBe(401);
       expect(created.body.error.code).toBe('UNAUTHORIZED');
 
-      const patched = await request(closedApp).patch(
-        '/api/v1/menu/items/whatever',
-      );
+      const patched = await request(closedApp)
+        .patch('/api/v1/menu/items/whatever')
+        .set(CHEF_HEADER);
       expect(patched.status).toBe(401);
 
-      const deleted = await request(closedApp).delete(
-        '/api/v1/menu/items/whatever',
-      );
+      const deleted = await request(closedApp)
+        .delete('/api/v1/menu/items/whatever')
+        .set(CHEF_HEADER);
       expect(deleted.status).toBe(401);
     });
 
@@ -407,6 +472,7 @@ describe('/api/v1/menu contract', () => {
 
       const allowed = await request(openApp)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
 
       expect(allowed.status).toBe(201);
@@ -442,22 +508,25 @@ describe('/api/v1/menu contract', () => {
     it('rejects menu writes with 503 MENU_STORE_UNAVAILABLE', async () => {
       const created = await request(implicitApp)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
       expect(created.status).toBe(503);
       expect(created.body.error.code).toBe('MENU_STORE_UNAVAILABLE');
 
       const patched = await request(implicitApp)
         .patch('/api/v1/menu/items/custom-x')
+        .set(CHEF_HEADER)
         .send({ price: 10 });
       expect(patched.status).toBe(503);
 
-      const deleted = await request(implicitApp).delete(
-        '/api/v1/menu/items/custom-x',
-      );
+      const deleted = await request(implicitApp)
+        .delete('/api/v1/menu/items/custom-x')
+        .set(CHEF_HEADER);
       expect(deleted.status).toBe(503);
 
       const seeded = await request(implicitApp)
         .post('/api/v1/menu/seed')
+        .set(CHEF_HEADER)
         .send({
           items: [
             {

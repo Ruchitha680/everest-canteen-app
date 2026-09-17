@@ -14,8 +14,10 @@ import {
   listTicketsForViewer,
   reportTicket,
   resolveTicketAsChef,
+  resolveTicketMemberContacts,
 } from '../services/ticketService';
 import {
+  resolveNamesController,
   ticketsCreateController,
   ticketsDeleteController,
   ticketsGetController,
@@ -31,6 +33,7 @@ jest.mock('../services/ticketService', () => ({
   editOwnTicket: jest.fn(),
   deleteOwnTicket: jest.fn(),
   resolveTicketAsChef: jest.fn(),
+  resolveTicketMemberContacts: jest.fn(),
   TicketValidationError: class TicketValidationError extends Error {},
   TicketNotFoundError: class TicketNotFoundError extends Error {},
   TicketAccessDeniedError: class TicketAccessDeniedError extends Error {},
@@ -43,6 +46,7 @@ const mockGet = jest.mocked(getTicketDetails);
 const mockEdit = jest.mocked(editOwnTicket);
 const mockDelete = jest.mocked(deleteOwnTicket);
 const mockResolve = jest.mocked(resolveTicketAsChef);
+const mockResolveContacts = jest.mocked(resolveTicketMemberContacts);
 
 const TICKET: TicketDocument = {
   ticketId: 'TKT-123456',
@@ -75,6 +79,7 @@ function buildApp(options: { chef?: boolean } = {}): Express {
   app.patch('/api/v1/tickets/:ticketId', ticketsUpdateController);
   app.delete('/api/v1/tickets/:ticketId', ticketsDeleteController);
   app.post('/api/v1/tickets/:ticketId/resolve', ticketsResolveController);
+  app.post('/api/v1/users/resolve-names', resolveNamesController);
   app.use(errorHandler);
   return app;
 }
@@ -93,6 +98,7 @@ describe('ticketsController', () => {
     mockEdit.mockReset();
     mockDelete.mockReset();
     mockResolve.mockReset();
+    mockResolveContacts.mockReset();
   });
 
   describe('create', () => {
@@ -261,6 +267,71 @@ describe('ticketsController', () => {
         '/api/v1/tickets/TKT-123456/resolve',
       );
       expect(conflict.status).toBe(409);
+    });
+  });
+
+  describe('resolve-names', () => {
+    it('resolves names for the calling member without chef authority', async () => {
+      mockResolveContacts.mockResolvedValue({
+        names: { 'user-2': 'Priya' },
+        phones: {},
+      });
+
+      const res = await request(app)
+        .post('/api/v1/users/resolve-names')
+        .send({ uids: ['user-2'] });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({
+        names: { 'user-2': 'Priya' },
+        phones: {},
+      });
+      expect(mockResolveContacts).toHaveBeenCalledWith('user-1', false, [
+        'user-2',
+      ]);
+    });
+
+    it('passes chef authority through to the service', async () => {
+      const chefApp = buildApp({ chef: true });
+      mockResolveContacts.mockResolvedValue({ names: {}, phones: {} });
+
+      await request(chefApp)
+        .post('/api/v1/users/resolve-names')
+        .send({ uids: ['mgmt-1'] });
+
+      expect(mockResolveContacts).toHaveBeenCalledWith('user-1', true, [
+        'mgmt-1',
+      ]);
+    });
+
+    it('returns 401 without an authenticated uid', async () => {
+      const anonApp = express();
+      anonApp.use(express.json());
+      anonApp.post('/api/v1/users/resolve-names', (req, res, next) => {
+        resolveNamesController(req, res, next);
+      });
+      anonApp.use(errorHandler);
+
+      const res = await request(anonApp).post('/api/v1/users/resolve-names');
+
+      expect(res.status).toBe(401);
+      expect(mockResolveContacts).not.toHaveBeenCalled();
+    });
+
+    it('maps oversized batches to 400 VALIDATION', async () => {
+      mockResolveContacts.mockRejectedValue(
+        new (
+          jest.requireMock('../services/ticketService')
+            .TicketValidationError as typeof Error
+        )('Resolve at most 50 uids per request'),
+      );
+
+      const res = await request(app)
+        .post('/api/v1/users/resolve-names')
+        .send({ uids: Array.from({ length: 51 }, (_, i) => `uid-${i}`) });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
     });
   });
 });
