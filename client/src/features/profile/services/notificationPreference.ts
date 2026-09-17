@@ -145,7 +145,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
         if (status === 1) {
           return true;
         }
-        if (status !== -1) {
+        if (status !== -1 && status !== 0) {
           return false;
         }
       } catch {}
