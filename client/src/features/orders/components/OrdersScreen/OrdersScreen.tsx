@@ -1054,12 +1054,20 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       </View>
 
                       {totals.totalItems > 0 && (
-                        <Text
+                        <View
                           style={styles.feeDisclaimer}
                           testID="orders-fee-disclaimer"
                         >
-                          {strings.orders.feeDisclaimer}
-                        </Text>
+                          <MaterialIcons
+                            name="info"
+                            size={16}
+                            color={theme.colors.orangeValue}
+                            testID="orders-fee-disclaimer-icon"
+                          />
+                          <Text style={styles.feeDisclaimerText}>
+                            {strings.orders.feeDisclaimer}
+                          </Text>
+                        </View>
                       )}
 
                       <View style={styles.placeOrderArea}>
