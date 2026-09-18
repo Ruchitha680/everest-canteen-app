@@ -18,6 +18,7 @@ import { radius } from '../../../../theme/radius';
 import { signIn } from '../../services/authService';
 import type { Role, SessionConflictInfo, SignInResult } from '../../types';
 import { ACCOUNT_NOT_FOUND_TOAST_MS, LoginScreen } from './LoginScreen';
+import { FORM_MAX_WIDTH } from './LoginScreen.styles';
 
 jest.mock('expo-router', () => ({
   router: {
@@ -949,7 +950,7 @@ describe('LoginScreen theming & responsiveness', () => {
     }
 
     const form = wide.root.findByProps({ testID: 'login-form' });
-    expect(StyleSheet.flatten(form.props.style).maxWidth).toBe(580);
+    expect(StyleSheet.flatten(form.props.style).maxWidth).toBe(FORM_MAX_WIDTH);
   });
 
   it('keeps the button label white in light mode too', async () => {
