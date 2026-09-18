@@ -4,7 +4,7 @@ import { fonts } from '../../../../theme/fonts';
 import strings from '../../../../constants/strings.json';
 
 export const MOBILE_MAX_WIDTH = 900;
-export const FORM_MAX_WIDTH = 580;
+export const FORM_MAX_WIDTH = 460;
 
 const {
   paddingTop,
@@ -60,25 +60,25 @@ export const createStyles = (
     header: {
       backgroundColor: colors.brandHeader,
       alignItems: 'center',
-      paddingTop: HEADER_PADDING_TOP + topInset,
-      paddingBottom: HEADER_BOTTOM_PADDING,
-      gap: HEADER_GAP,
+      paddingTop: s(HEADER_PADDING_TOP) + topInset,
+      paddingBottom: s(HEADER_BOTTOM_PADDING),
+      gap: s(HEADER_GAP),
     },
     brandBadge: {
-      width: HEADER_BADGE_SIZE,
-      height: HEADER_BADGE_SIZE,
-      borderRadius: HEADER_BADGE_RADIUS,
+      width: s(HEADER_BADGE_SIZE),
+      height: s(HEADER_BADGE_SIZE),
+      borderRadius: s(HEADER_BADGE_RADIUS),
       backgroundColor: colors.badgeTint,
       alignItems: 'center',
       justifyContent: 'center',
     },
     brandIcon: {
-      width: HEADER_ICON_WIDTH,
-      height: HEADER_ICON_HEIGHT,
+      width: s(HEADER_ICON_WIDTH),
+      height: s(HEADER_ICON_HEIGHT),
     },
     appName: {
       fontFamily: fonts.semibold,
-      fontSize: HEADER_WORDMARK_SIZE,
+      fontSize: s(HEADER_WORDMARK_SIZE),
       color: palette.white,
     },
     scroll: {
@@ -93,6 +93,7 @@ export const createStyles = (
     form: {
       width: '100%',
       maxWidth: FORM_MAX_WIDTH,
+      marginTop: spacing.md,
     },
     welcomeTitle: {
       fontFamily: INTRO_TITLE_FONT,
