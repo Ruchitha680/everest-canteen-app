@@ -1,5 +1,9 @@
 import { Router } from 'express';
 import { statusHandler } from '../controllers/statusController';
+import {
+  loginHandler,
+  setPasswordHandler,
+} from '../controllers/authController';
 import { registrationStatusHandler } from '../controllers/registrationStatusController';
 import { registrationSessionHandler } from '../controllers/registrationSessionController';
 import { passwordResetInvalidateHandler } from '../controllers/passwordResetController';
@@ -81,6 +85,7 @@ export function createRouter(): Router {
   // Data-leak guard for every API registered below: strips internal/sensitive
   // fields from every `res.json` payload before it leaves the server.
   router.use(safeguardResponse);
+
   router.get('/api/status', statusHandler);
   router.get('/api/v1/auth/registration-status', registrationStatusHandler);
   router.post('/api/v1/auth/registration-session', registrationSessionHandler);
@@ -88,6 +93,8 @@ export function createRouter(): Router {
     '/api/v1/auth/password-reset-invalidate',
     passwordResetInvalidateHandler,
   );
+  router.post('/api/v1/auth/login', loginHandler);
+  router.post('/api/v1/auth/password', requireAuth, setPasswordHandler);
   // Profile reads/writes are self-scoped: the handlers derive the identity
   // from the verified ID token (requireAuth) and ignore any uid/email in the
   // request, so no caller can read or modify another member's account.
