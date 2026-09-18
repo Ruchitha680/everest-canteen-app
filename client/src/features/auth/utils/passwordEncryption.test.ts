@@ -1,6 +1,9 @@
 import { constants, generateKeyPairSync, privateDecrypt } from 'node:crypto';
 
-import { encryptPassword } from './passwordEncryption';
+import {
+  encryptPassword,
+  LOGIN_PASSWORD_MAX_CHARS,
+} from './passwordEncryption';
 
 const ENCRYPTED_PASSWORD_PREFIX = 'enc:';
 
@@ -54,5 +57,15 @@ describe('encryptPassword', () => {
   it('returns null when the public key is not configured', () => {
     delete process.env.EXPO_PUBLIC_LOGIN_PUBLIC_KEY;
     expect(encryptPassword('Suhail@49512')).toBeNull();
+  });
+
+  it('refuses to encrypt a message longer than the RSA-2048 PKCS#1 ceiling', () => {
+    const tooLong = 'a'.repeat(LOGIN_PASSWORD_MAX_CHARS + 1);
+    expect(encryptPassword(tooLong)).toBeNull();
+  });
+
+  it('still encrypts a message exactly at the RSA-2048 message ceiling', () => {
+    const boundary = 'a'.repeat(LOGIN_PASSWORD_MAX_CHARS);
+    expect(encryptPassword(boundary)).toMatch(/^enc:/);
   });
 });

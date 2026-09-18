@@ -2,6 +2,8 @@ import JSEncrypt from 'jsencrypt';
 
 const ENCRYPTED_PASSWORD_PREFIX = 'enc:';
 
+export const LOGIN_PASSWORD_MAX_CHARS = 245;
+
 function getLoginPublicKey(): string {
   return (process.env.EXPO_PUBLIC_LOGIN_PUBLIC_KEY ?? '').trim();
 }
@@ -9,6 +11,9 @@ function getLoginPublicKey(): string {
 export function encryptPassword(password: string): string | null {
   const publicKey = getLoginPublicKey();
   if (!publicKey) {
+    return null;
+  }
+  if (password.length > LOGIN_PASSWORD_MAX_CHARS) {
     return null;
   }
 
