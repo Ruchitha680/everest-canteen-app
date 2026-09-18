@@ -42,9 +42,13 @@ jest.mock('../../../services/authApi', () => ({
   requestPasswordLogin: (...args: unknown[]) =>
     mockRequestPasswordLogin(...args),
 }));
-jest.mock('../utils/passwordEncryption', () => ({
-  encryptPassword: (password: string) => mockEncryptPassword(password),
-}));
+jest.mock('../utils/passwordEncryption', () => {
+  const actual = jest.requireActual('../utils/passwordEncryption');
+  return {
+    ...actual,
+    encryptPassword: (password: string) => mockEncryptPassword(password),
+  };
+});
 
 function mockUserDirectory(exists: boolean | null): void {
   if (exists === null) {
@@ -284,6 +288,71 @@ describe('signIn', () => {
     });
     expect(mockRequestPasswordLogin).not.toHaveBeenCalled();
     expect(mockSignInWithCustomToken).not.toHaveBeenCalled();
+  });
+
+  it('fails fast with the invalid-password error when a pasted ciphertext is entered', async () => {
+    const pasted =
+      'enc:' +
+      'vZ1yR6GzbxAWajlGMRIV0awpdkUILT1mbIeGoMfDSalVJw+fWGAJxrLuApAK1lWDvBkwsN8ntYI3hSJa90yX0YI6ihT/OabXhPfIao5LjhVDpcOTnXlh4EMq/G3jy7YYV+AmZBhNzt89blR8u9kATOgtfOnF7DpOlYtotqdAU7G/4Xi+8/CmA2GlBD80PrCRs+9euSF9o4fCaGj6YPFaERfzUE1NWE+wWgsWj2E+9fpu839brP81JpJopfOZ5bAyMtyVUjkJb17mZHNAJBMNb/cO3DmA1QsELvzX6dzB1anmJQZ13NzAZT3adfpIIDs+VXEusvmrPAgX+dLvEh6H0g==';
+
+    const pending = signIn('chaitanya@everest.engineering', pasted);
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: false,
+      error: 'invalidCredentials',
+    });
+    expect(mockEncryptPassword).not.toHaveBeenCalled();
+    expect(mockRequestPasswordLogin).not.toHaveBeenCalled();
+    expect(mockSignInWithCustomToken).not.toHaveBeenCalled();
+  });
+
+  it('fails fast with the invalid-password error when a bare prefix-less ciphertext blob is pasted', async () => {
+    const bareBlob =
+      'vZ1yR6GzbxAWajlGMRIV0awpdkUILT1mbIeGoMfDSalVJw+fWGAJxrLuApAK1lWDvBkwsN8ntYI3hSJa90yX0YI6ihT/OabXhPfIao5LjhVDpcOTnXlh4EMq/G3jy7YYV+AmZBhNzt89blR8u9kATOgtfOnF7DpOlYtotqdAU7G/4Xi+8/CmA2GlBD80PrCRs+9euSF9o4fCaGj6YPFaERfzUE1NWE+wWgsWj2E+9fpu839brP81JpJopfOZ5bAyMtyVUjkJb17mZHNAJBMNb/cO3DmA1QsELvzX6dzB1anmJQZ13NzAZT3adfpIIDs+VXEusvmrPAgX+dLvEh6H0g==';
+
+    const pending = signIn('chaitanya@everest.engineering', bareBlob);
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: false,
+      error: 'invalidCredentials',
+    });
+    expect(mockEncryptPassword).not.toHaveBeenCalled();
+    expect(mockRequestPasswordLogin).not.toHaveBeenCalled();
+    expect(mockSignInWithCustomToken).not.toHaveBeenCalled();
+  });
+
+  it('still treats a real password that merely starts with enc: as a password', async () => {
+    const pending = signIn('chaitanya@everest.engineering', 'enc:pizza');
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      role: 'user',
+      sessionPersisted: true,
+      sessionId: 'test-session-id',
+    });
+    expect(mockEncryptPassword).toHaveBeenCalledWith('enc:pizza');
+  });
+
+  it('still encrypts a password exactly at the RSA-2048 message ceiling', async () => {
+    const ceilingPassword = 'a'.repeat(245);
+
+    const pending = signIn('chaitanya@everest.engineering', ceilingPassword);
+
+    jest.advanceTimersByTime(SIGN_IN_LATENCY_MS);
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      role: 'user',
+      sessionPersisted: true,
+      sessionId: 'test-session-id',
+    });
+    expect(mockEncryptPassword).toHaveBeenCalledWith(ceilingPassword);
   });
 
   it.each([

@@ -9,7 +9,10 @@ import { apiBaseUrl } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import type { Role, SignInResult, ValidationError } from '../types';
-import { encryptPassword } from '../utils/passwordEncryption';
+import {
+  encryptPassword,
+  LOGIN_PASSWORD_MAX_CHARS,
+} from '../utils/passwordEncryption';
 import { checkSession, logoutSession } from './sessionService';
 import { getOwnSession, storeOwnSession } from './sessionTracker';
 
@@ -83,6 +86,18 @@ function mapPasswordLoginError(error: string): ValidationError {
 
 export function generateSessionId(): string {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
+}
+
+function isPastedCiphertext(password: string): boolean {
+  const prefix = 'enc:';
+  const trimmed = password.trim();
+  if (trimmed.startsWith(prefix)) {
+    const payload = trimmed.slice(prefix.length);
+    if (payload.length >= 100 && /^[A-Za-z0-9+/=]+$/.test(payload)) {
+      return true;
+    }
+  }
+  return trimmed.length > LOGIN_PASSWORD_MAX_CHARS;
 }
 
 async function checkSessionConflict(role: Role): Promise<SignInResult> {
@@ -177,8 +192,13 @@ export async function signIn(
     return { ok: false, error: 'organizationOnly' };
   }
 
-  if (password.trim().length === 0) {
+  const trimmedPassword = password.trim();
+  if (trimmedPassword.length === 0) {
     return { ok: false, error: 'passwordRequired' };
+  }
+
+  if (isPastedCiphertext(trimmedPassword)) {
+    return { ok: false, error: 'invalidCredentials' };
   }
 
   if (!isChef) {
@@ -190,7 +210,7 @@ export async function signIn(
     }
   }
 
-  const encrypted = encryptPassword(password.trim());
+  const encrypted = encryptPassword(trimmedPassword);
   if (!encrypted) {
     console.error(
       '[signIn] EXPO_PUBLIC_LOGIN_PUBLIC_KEY missing or encryption failed; refusing plaintext sign-in.',
