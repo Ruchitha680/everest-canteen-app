@@ -27,12 +27,7 @@ export type ApiErrorCode =
   | 'ONGOING_ORDERS'
   | 'INVALID_TOKEN'
   | 'SESSION_NOT_FOUND'
-  | 'SESSION_INVALIDATED'
-  | 'RATE_LIMITED'
-  | 'INVALID_CREDENTIALS'
-  | 'INVALID_ENCRYPTED_PASSWORD'
-  | 'ACCOUNT_DISABLED'
-  | 'WEAK_PASSWORD';
+  | 'SESSION_INVALIDATED';
 
 export interface ApiErrorResponse {
   error: {

@@ -4,7 +4,6 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import type { Express } from 'express';
 import { createApp } from './app';
-import { FIREBASE_WEB_API_KEY_VAR, LOGIN_PRIVATE_KEY_VAR } from './config/env';
 import { claimTicketNotification } from './models/ticketModel';
 import { sendTicketRaisedNotification } from './services/notificationService';
 import { purgeExpiredDoneOrders } from './services/cleanupService';
@@ -15,17 +14,6 @@ const chefEmail = defineSecret('CHEF_EMAIL');
 const razorpayKeyId = defineSecret('RAZORPAY_KEY_ID');
 const razorpayKeySecret = defineSecret('RAZORPAY_KEY_SECRET');
 const razorpayWebhookSecret = defineSecret('RAZORPAY_WEBHOOK_SECRET');
-const loginPrivateKey = defineSecret(LOGIN_PRIVATE_KEY_VAR);
-const firebaseWebApiKey = defineSecret(FIREBASE_WEB_API_KEY_VAR);
-
-export const API_SECRET_NAMES = [
-  'CHEF_EMAIL',
-  'RAZORPAY_KEY_ID',
-  'RAZORPAY_KEY_SECRET',
-  'RAZORPAY_WEBHOOK_SECRET',
-  LOGIN_PRIVATE_KEY_VAR,
-  FIREBASE_WEB_API_KEY_VAR,
-] as const;
 
 const API_FUNCTION_ID = 'api';
 
@@ -38,8 +26,6 @@ export const api = onRequest(
       razorpayKeyId,
       razorpayKeySecret,
       razorpayWebhookSecret,
-      loginPrivateKey,
-      firebaseWebApiKey,
     ],
     labels: { id: API_FUNCTION_ID },
   },
