@@ -23,13 +23,8 @@ describe('/api/v1/menu/categories contract', () => {
   beforeAll(() => {
     process.env.CHEF_EMAIL = CHEF_EMAIL;
     delete process.env.MENU_WRITE_TOKEN;
-    // Demo-mode opt-out so the header gate stays open during mutation scenarios.
     process.env.MENU_WRITE_ALLOW_OPEN = 'on';
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
-    // These contract scenarios run against the in-memory store by design (the
-    // suite clears it in beforeEach). Pin it so firebase/cloud env vars set by
-    // the CI runner don't silently redirect them to Firestore (and return 200
-    // on deletes that should be rejected as category-not-empty).
     process.env.MENU_STORE = 'inmemory';
     app = createApp();
   });

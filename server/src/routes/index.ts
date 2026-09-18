@@ -79,12 +79,15 @@ export function createRouter(): Router {
   const router = Router();
 
   router.use(safeguardResponse);
+
   const noIdentityCache: RequestHandler = (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   };
+
   router.use('/api/v1/auth/registration-status', noIdentityCache);
   router.use('/api/v1/auth/registration-session', noIdentityCache);
+
   router.get('/api/status', statusHandler);
   router.get('/api/v1/auth/registration-status', registrationStatusHandler);
   router.post('/api/v1/auth/registration-session', registrationSessionHandler);
@@ -92,10 +95,12 @@ export function createRouter(): Router {
     '/api/v1/auth/password-reset-invalidate',
     passwordResetInvalidateHandler,
   );
+
   router.get('/api/v1/users/profile', requireAuth, getUserProfileHandler);
   router.post('/api/v1/users/profile', requireAuth, saveUserProfileHandler);
   router.patch('/api/v1/users/profile', requireAuth, patchUserProfileHandler);
   router.delete('/api/v1/users/profile', requireAuth, deleteUserProfileHandler);
+
   router.get('/api/v1/users/exists', userExistsHandler);
 
   router.post('/api/v1/cart/items', requireAuth, cartController);
@@ -129,6 +134,7 @@ export function createRouter(): Router {
 
   router.get('/api/v1/menu/items', listMenuHandler);
   router.get('/api/v1/menu/items/stream', menuItemsStreamHandler);
+
   router.post(
     '/api/v1/menu/items',
     requireAuth,
