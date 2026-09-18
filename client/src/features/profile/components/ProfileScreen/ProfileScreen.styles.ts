@@ -11,12 +11,8 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       flex: 1,
       backgroundColor: colors.surface,
     },
-    container: {
+    scrollContent: {
       flexGrow: 1,
-      alignSelf: 'center',
-      width: '100%',
-      maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.l,
     },
     headerBar: {
       backgroundColor: colors.card,
@@ -24,6 +20,12 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       borderBottomColor: colors.border,
       paddingTop: spacing.m + topInset,
       paddingBottom: spacing.m,
+    },
+    headerInnerWrap: {
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
+      paddingHorizontal: spacing.l,
     },
     headerInner: {
       flexDirection: 'row',
@@ -52,6 +54,10 @@ export function createStyles(theme: Theme, topInset: number = 0) {
     },
     content: {
       flexGrow: 1,
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
+      paddingHorizontal: spacing.l,
       alignItems: 'center',
       paddingTop: spacing.lg,
       paddingBottom: spacing.xxl,
