@@ -18,6 +18,7 @@ const mockSaveUserProfile = jest.fn();
 const mockConsumePendingAuthLink = jest.fn();
 const mockRequestPasswordSet = jest.fn();
 const mockEncryptPassword = jest.fn();
+const mockEstablishRegistrationSession = jest.fn();
 
 jest.mock('firebase/auth', () => ({
   signInWithEmailLink: (...args: unknown[]) => mockSignInWithLink(...args),
@@ -43,6 +44,11 @@ jest.mock('../../../services/firebase/firebase', () => ({
 
 jest.mock('./verifiedEmailSource', () => ({
   consumePendingAuthLink: () => mockConsumePendingAuthLink(),
+}));
+
+jest.mock('./verificationSession', () => ({
+  establishRegistrationSession: (...args: unknown[]) =>
+    mockEstablishRegistrationSession(...args),
 }));
 
 interface MockUserShape {
@@ -93,12 +99,18 @@ describe('completeAccount', () => {
       .mockImplementation((password: string) =>
         password ? `enc:${password}` : null,
       );
+    mockEstablishRegistrationSession
+      .mockReset()
+      .mockResolvedValue({ ok: true });
     mockAuthState.currentUser = null;
   });
 
   it('provisions from the stashed link, sets the password via the API, saves the profile, and keeps the session', async () => {
     const linkUrl = 'http://localhost:8082/screen/verify?mode=signIn&oobCode=x';
     mockConsumePendingAuthLink.mockReturnValue(linkUrl);
+    mockGetIdToken
+      .mockResolvedValueOnce('id-token-1')
+      .mockResolvedValueOnce('id-token-2');
 
     await completeAccount(validPayload);
 
@@ -113,9 +125,12 @@ describe('completeAccount', () => {
       'id-token-1',
       'enc:MySecure#Pass1',
     );
-    expect(mockGetIdToken).toHaveBeenCalledTimes(1);
+    expect(mockEstablishRegistrationSession).toHaveBeenCalledWith(
+      'alex@example.com',
+    );
+    expect(mockGetIdToken).toHaveBeenCalledTimes(2);
     expect(mockSaveUserProfile).toHaveBeenCalledWith({
-      idToken: 'id-token-1',
+      idToken: 'id-token-2',
       fullName: 'Alex Johnson',
       phoneNumber: '+919841000000',
     });
@@ -246,6 +261,48 @@ describe('completeAccount', () => {
       expect(mockSaveUserProfile).not.toHaveBeenCalled();
     },
   );
+
+  it('maps a failed session re-establishment to the session message and never saves', async () => {
+    authenticatedUser();
+    mockEstablishRegistrationSession.mockResolvedValue({
+      ok: false,
+      kind: 'transient',
+    });
+
+    const error = await completeAccount(validPayload).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(ProfileCompletionError);
+    expect((error as ProfileCompletionError).kind).toBe('link');
+    expect((error as ProfileCompletionError).message).toBe(
+      registration.sessionExpired,
+    );
+    expect(mockRequestPasswordSet).toHaveBeenCalledTimes(1);
+    expect(mockSaveUserProfile).not.toHaveBeenCalled();
+    expect(mockSignOut).not.toHaveBeenCalled();
+  });
+
+  it('maps a missing session after re-auth to the session message and never saves', async () => {
+    authenticatedUser();
+    mockEstablishRegistrationSession.mockImplementation(async () => {
+      mockAuthState.currentUser = null;
+      return { ok: true };
+    });
+
+    const error = await completeAccount(validPayload).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(ProfileCompletionError);
+    expect((error as ProfileCompletionError).kind).toBe('link');
+    expect((error as ProfileCompletionError).message).toBe(
+      registration.sessionExpired,
+    );
+    expect(mockRequestPasswordSet).toHaveBeenCalledTimes(1);
+    expect(mockSaveUserProfile).not.toHaveBeenCalled();
+    expect(mockSignOut).not.toHaveBeenCalled();
+  });
 
   it('refuses to proceed when the password cannot be encrypted', async () => {
     authenticatedUser();

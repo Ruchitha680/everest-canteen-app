@@ -7,6 +7,7 @@ import type { ProfileCompletionPayload } from '../types';
 import { ProfileCompletionError } from '../types';
 import { encryptPassword } from '../utils/passwordEncryption';
 import { consumePendingAuthLink } from './verifiedEmailSource';
+import { establishRegistrationSession } from './verificationSession';
 
 function messageForAuthErrorCode(code: string): string {
   if (code === 'auth/weak-password') {
@@ -108,10 +109,36 @@ export async function completeAccount(
     );
   }
 
+  // Setting the password revokes every token issued before it, so the ID
+  // token minted above can no longer pass requireAuth (which checks for
+  // revocation). Re-establish the session with a fresh custom token so the
+  // profile save uses a token issued AFTER the password change.
+  const reestablished = await establishRegistrationSession(email);
+  if (!reestablished.ok) {
+    throw new ProfileCompletionError(
+      'link',
+      strings.auth.registration.sessionExpired,
+    );
+  }
+
+  let freshToken: string;
+  try {
+    const currentUserAfterReauth = getFirebaseAuth().currentUser;
+    if (!currentUserAfterReauth) {
+      throw new Error('missing-current-user');
+    }
+    freshToken = await currentUserAfterReauth.getIdToken();
+  } catch {
+    throw new ProfileCompletionError(
+      'link',
+      strings.auth.registration.sessionExpired,
+    );
+  }
+
   let rejectedAsDuplicate = false;
   try {
     const outcome = await saveUserProfile({
-      idToken,
+      idToken: freshToken,
       fullName: payload.fullName.trim(),
       phoneNumber: `+91${payload.phoneNumber.trim()}`,
     });
