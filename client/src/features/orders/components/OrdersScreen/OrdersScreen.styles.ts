@@ -222,7 +222,7 @@ export const createStyles = (
       paddingHorizontal: spacing.lg,
       backgroundColor: colors.pillCream,
       borderRadius: s(18),
-      borderWidth: 1,
+      borderWidth: isCompact ? 1.5 : 2,
       borderColor: colors.focusE,
       marginTop: spacing.md,
       marginBottom: spacing.sm,
