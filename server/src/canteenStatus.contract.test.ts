@@ -187,8 +187,7 @@ describe('/api/v1/canteen/status contract', () => {
           });
         },
       );
-      req.on('error', () => {
-      });
+      req.on('error', () => {});
       req.end();
 
       setTimeout(() => {

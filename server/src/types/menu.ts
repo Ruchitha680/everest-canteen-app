@@ -1,4 +1,3 @@
-
 export interface ApiMenuItem {
   id: string;
   categoryId: string;

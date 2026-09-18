@@ -13,7 +13,6 @@ const mockVerifyIdToken = jest.fn();
 const CHEF_EMAIL = 'chef@everest.engineering';
 const CHEF_HEADER = { Authorization: 'Bearer chef-token' };
 
-
 const VALID_ITEM = {
   categoryId: 'lunch',
   name: 'Veg Biryani',
