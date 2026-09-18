@@ -150,7 +150,7 @@ describe('LoginScreen', () => {
 
     expect(style.color).toBe(theme.palette.white);
     expect(style.fontFamily).toBe(theme.fonts.semibold);
-    expect(style.fontSize).toBe(30);
+    expect(style.fontSize).toBe(strings.styles.authHeader.wordmarkSize);
   }, 15000);
 
   it('renders the brand logo badge like the verify screen header', async () => {
@@ -159,16 +159,24 @@ describe('LoginScreen', () => {
     const header = tree.root.findByProps({ testID: 'login-header' });
     const headerStyle = StyleSheet.flatten(header.props.style);
     expect(headerStyle.backgroundColor).toBe('#ECA508');
-    expect(headerStyle.paddingTop).toBe(theme.spacing.l * 2 + theme.spacing.m);
-    expect(headerStyle.paddingBottom).toBe(50);
+    expect(headerStyle.paddingTop).toBe(strings.styles.authHeader.paddingTop);
+    expect(headerStyle.paddingBottom).toBe(
+      strings.styles.authHeader.paddingBottom,
+    );
 
     const image = tree.root.findByType(Image);
     const imageStyle = StyleSheet.flatten(image.props.style);
-    expect(imageStyle.width).toBe(48);
-    expect(imageStyle.height).toBe(45);
-    expect(StyleSheet.flatten(image.parent!.props.style).width).toBe(64);
-    expect(StyleSheet.flatten(image.parent!.props.style).height).toBe(64);
-    expect(StyleSheet.flatten(image.parent!.props.style).borderRadius).toBe(12);
+    expect(imageStyle.width).toBe(strings.styles.authHeader.iconWidth);
+    expect(imageStyle.height).toBe(strings.styles.authHeader.iconHeight);
+    expect(StyleSheet.flatten(image.parent!.props.style).width).toBe(
+      strings.styles.authHeader.badgeSize,
+    );
+    expect(StyleSheet.flatten(image.parent!.props.style).height).toBe(
+      strings.styles.authHeader.badgeSize,
+    );
+    expect(StyleSheet.flatten(image.parent!.props.style).borderRadius).toBe(
+      strings.styles.authHeader.badgeRadius,
+    );
   });
 
   it('renders the centralized welcome copy', async () => {
@@ -909,14 +917,16 @@ describe('LoginScreen theming & responsiveness', () => {
     );
   });
 
-  it('keeps the wordmark at a fixed 30px on narrow viewports', async () => {
+  it('keeps the wordmark at the shared auth header size on narrow viewports', async () => {
     mockDimensions.mockReturnValue({ width: 480, height: 844 });
     const tree = await renderLoginScreen();
 
     const appName = tree.root.findByProps({
       children: strings.auth.appName,
     });
-    expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(30);
+    expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(
+      strings.styles.authHeader.wordmarkSize,
+    );
   });
 
   it('styles the header with the verify-screen yellow and paddings instead of a fixed height', async () => {
@@ -929,10 +939,10 @@ describe('LoginScreen theming & responsiveness', () => {
       const headerStyle = StyleSheet.flatten(header.props.style);
       expect(headerStyle.backgroundColor).toBe('#ECA508');
       expect(headerStyle.height).toBeUndefined();
-      expect(headerStyle.paddingTop).toBe(
-        theme.spacing.l * 2 + theme.spacing.m,
+      expect(headerStyle.paddingTop).toBe(strings.styles.authHeader.paddingTop);
+      expect(headerStyle.paddingBottom).toBe(
+        strings.styles.authHeader.paddingBottom,
       );
-      expect(headerStyle.paddingBottom).toBe(50);
       expect(
         StyleSheet.flatten(tree.root.findAllByType(View)[0]!.props.style).flex,
       ).toBe(1);
@@ -980,14 +990,13 @@ describe('LoginScreen intro typography', () => {
     expect(style.textAlign).toBe('left');
   });
 
-  it('sits the heading ~48px below the header, left aligned with the fields', async () => {
+  it('sits the heading just below the header, left aligned with the fields', async () => {
     currentTree = await renderLoginScreen('light');
 
     const scroll = treeRoot().findByType(ScrollView);
     const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
 
-    expect(contentStyle.paddingTop).toBeGreaterThanOrEqual(45);
-    expect(contentStyle.paddingTop).toBeLessThanOrEqual(50);
+    expect(contentStyle.paddingTop).toBe(16);
     expect(contentStyle.alignItems).toBe('center');
   });
 
