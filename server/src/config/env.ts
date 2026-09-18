@@ -105,30 +105,3 @@ export function getRazorpayWebhookSecret(): string {
 export function getChefEmail(): string {
   return requireRazorpayVar(process.env.CHEF_EMAIL, 'CHEF_EMAIL').toLowerCase();
 }
-
-export const FIREBASE_WEB_API_KEY_VAR = 'FIREBASE_WEB_API_KEY';
-export const LOGIN_PRIVATE_KEY_VAR = 'LOGIN_PRIVATE_KEY';
-
-export function getFirebaseWebApiKey(): string {
-  const value =
-    process.env[FIREBASE_WEB_API_KEY_VAR]?.trim() ||
-    process.env.EXPO_FIREBASE_API_KEY?.trim();
-  if (!value) {
-    throw new Error(
-      `Missing required environment variable ${FIREBASE_WEB_API_KEY_VAR} ` +
-        '(falls back to EXPO_FIREBASE_API_KEY). Inject it via Infisical.',
-    );
-  }
-  return value;
-}
-
-export function getLoginPrivateKey(): string {
-  const value = process.env[LOGIN_PRIVATE_KEY_VAR];
-  if (!value) {
-    throw new Error(
-      `Missing required environment variable ${LOGIN_PRIVATE_KEY_VAR}. ` +
-        'Inject the RSA private key via Infisical.',
-    );
-  }
-  return value;
-}

@@ -1,13 +1,6 @@
-jest.mock('firebase-functions/v2/https', () => {
-  const apiOptions: unknown[] = [];
-  return {
-    onRequest: jest.fn((options: unknown, handler: unknown) => {
-      apiOptions.push(options);
-      return { options, handler };
-    }),
-    getCapturedApiOptions: () => apiOptions,
-  };
-});
+jest.mock('firebase-functions/v2/https', () => ({
+  onRequest: jest.fn(() => 'api-stub'),
+}));
 jest.mock('firebase-functions/v2/scheduler', () => {
   const configs: unknown[] = [];
   const handlers: unknown[] = [];
@@ -47,7 +40,7 @@ jest.mock('firebase-functions/v2/firestore', () => {
   };
 });
 jest.mock('firebase-functions/params', () => ({
-  defineSecret: jest.fn((name: string) => ({ key: name })),
+  defineSecret: jest.fn(() => 'secret-stub'),
 }));
 jest.mock('./services/ticketService', () => ({
   purgeResolvedTickets: jest.fn().mockResolvedValue(0),
@@ -63,14 +56,9 @@ jest.mock('./services/notificationService', () => ({
 }));
 
 import { claimTicketNotification } from './models/ticketModel';
-import {
-  API_SECRET_NAMES,
-  cleanupExpiredDoneOrders,
-  onTicketCreated,
-} from './functions';
+import { onTicketCreated, cleanupExpiredDoneOrders } from './functions';
 import { sendTicketRaisedNotification } from './services/notificationService';
 import { purgeExpiredDoneOrders } from './services/cleanupService';
-import { FIREBASE_WEB_API_KEY_VAR, LOGIN_PRIVATE_KEY_VAR } from './config/env';
 import type { TicketDocument } from './types/ticket';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -94,32 +82,6 @@ const TICKET: TicketDocument = {
   createdAt: '2026-08-28T03:00:00.000Z',
   updatedAt: '2026-08-28T03:00:00.000Z',
 };
-
-describe('api function secrets', () => {
-  function apiOptions(): { secrets?: Array<{ key: string }> } {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const httpsMock = require('firebase-functions/v2/https');
-    const options = httpsMock.getCapturedApiOptions() as Array<{
-      secrets?: Array<{ key: string }>;
-    }>;
-    return options[options.length - 1]!;
-  }
-
-  it('injects every secret the encrypted-login flow needs', () => {
-    const injected =
-      apiOptions()
-        .secrets?.map((secret) => secret.key)
-        .sort() ?? [];
-    expect(injected).toEqual([...API_SECRET_NAMES].sort());
-  });
-
-  it('keeps the login env vars wired to the api handler', () => {
-    const defineSecretMock = jest.requireMock('firebase-functions/params')
-      .defineSecret as jest.Mock;
-    expect(defineSecretMock).toHaveBeenCalledWith(LOGIN_PRIVATE_KEY_VAR);
-    expect(defineSecretMock).toHaveBeenCalledWith(FIREBASE_WEB_API_KEY_VAR);
-  });
-});
 
 describe('functions exports', () => {
   beforeEach(() => {

@@ -1,18 +1,13 @@
 import {
-  signInWithCustomToken,
+  signInWithEmailAndPassword,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
 import { Platform } from 'react-native';
 
-import { requestPasswordLogin } from '../../../services/authApi';
 import { apiBaseUrl } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import type { Role, SignInResult, ValidationError } from '../types';
-import {
-  encryptPassword,
-  LOGIN_PASSWORD_MAX_CHARS,
-} from '../utils/passwordEncryption';
 import { checkSession, logoutSession } from './sessionService';
 import { getOwnSession, storeOwnSession } from './sessionTracker';
 
@@ -69,15 +64,20 @@ async function userDocumentExists(
   }
 }
 
-function mapPasswordLoginError(error: string): ValidationError {
-  switch (error) {
-    case 'invalidCredentials':
+function mapFirebaseAuthError(error: unknown): ValidationError {
+  const code = (error as { code?: string } | null)?.code;
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
       return 'invalidCredentials';
-    case 'userDisabled':
-      return 'userDisabled';
-    case 'rateLimited':
+    case 'auth/too-many-requests':
       return 'tooManyRequests';
-    case 'networkError':
+    case 'auth/user-disabled':
+      return 'userDisabled';
+    case 'auth/network-request-failed':
+    case 'auth/network-request-queued':
+    case 'auth/timeout':
       return 'networkError';
     default:
       return 'unexpectedError';
@@ -86,18 +86,6 @@ function mapPasswordLoginError(error: string): ValidationError {
 
 export function generateSessionId(): string {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
-}
-
-function isPastedCiphertext(password: string): boolean {
-  const prefix = 'enc:';
-  const trimmed = password.trim();
-  if (trimmed.startsWith(prefix)) {
-    const payload = trimmed.slice(prefix.length);
-    if (payload.length >= 100 && /^[A-Za-z0-9+/=]+$/.test(payload)) {
-      return true;
-    }
-  }
-  return trimmed.length > LOGIN_PASSWORD_MAX_CHARS;
 }
 
 async function checkSessionConflict(role: Role): Promise<SignInResult> {
@@ -187,55 +175,56 @@ export async function signIn(
 
   await delay(SIGN_IN_LATENCY_MS);
 
-  const isChef = normalizedEmail === chefEmail();
-  if (!isChef && !isUserEmail(trimmedEmail)) {
-    return { ok: false, error: 'organizationOnly' };
+  if (normalizedEmail === chefEmail()) {
+    if (password.trim().length === 0) {
+      return { ok: false, error: 'passwordRequired' };
+    }
+    // Chef credentials are validated by Firebase Auth directly (no client-side
+    // password check), so password resets via Firebase work immediately.
+    try {
+      await signInWithEmailAndPassword(
+        getFirebaseAuth(),
+        normalizedEmail,
+        password.trim(),
+      );
+      return await checkSessionConflict('chef');
+    } catch {
+      console.error('[signIn] Chef sign-in failed');
+      return { ok: false, error: 'invalidCredentials' };
+    }
   }
 
-  const trimmedPassword = password.trim();
-  if (trimmedPassword.length === 0) {
-    return { ok: false, error: 'passwordRequired' };
-  }
-
-  if (isPastedCiphertext(trimmedPassword)) {
-    return { ok: false, error: 'invalidCredentials' };
-  }
-
-  if (!isChef) {
+  if (isUserEmail(trimmedEmail)) {
+    if (password.trim().length === 0) {
+      return { ok: false, error: 'passwordRequired' };
+    }
     // Firestore pre-check: without a registered profile there is nothing
-    // to sign in to, so skip the login entirely and prompt for registration.
+    // to sign in to, so skip Firebase entirely and prompt for registration.
     const accountExists = await userDocumentExists(normalizedEmail);
     if (accountExists === false) {
       return { ok: false, error: 'accountNotFound' };
     }
+    try {
+      await signInWithEmailAndPassword(
+        getFirebaseAuth(),
+        normalizedEmail,
+        password.trim(),
+      );
+      return await checkSessionConflict('user');
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      if (!code) {
+        // Non-Firebase failure (e.g. local storage write or FCM token lookup
+        // after a successful sign-in). Surfacing a network-style message is
+        // more accurate than the generic catch-all when storage is blocked.
+        console.error('[signIn] Non-Firebase error after sign-in:', error);
+        return { ok: false, error: 'networkError' };
+      }
+      return { ok: false, error: mapFirebaseAuthError(error) };
+    }
   }
 
-  const encrypted = encryptPassword(trimmedPassword);
-  if (!encrypted) {
-    console.error(
-      '[signIn] EXPO_PUBLIC_LOGIN_PUBLIC_KEY missing or encryption failed; refusing plaintext sign-in.',
-    );
-    return { ok: false, error: 'unexpectedError' };
-  }
-
-  const outcome = await requestPasswordLogin(normalizedEmail, encrypted);
-  if (!outcome.ok) {
-    return { ok: false, error: mapPasswordLoginError(outcome.error) };
-  }
-
-  try {
-    await signInWithCustomToken(getFirebaseAuth(), outcome.token);
-  } catch (error) {
-    console.error('[signIn] custom-token exchange failed:', error);
-    return { ok: false, error: 'networkError' };
-  }
-
-  try {
-    return await checkSessionConflict(isChef ? 'chef' : 'user');
-  } catch (error) {
-    console.error('[signIn][checkSessionConflict] threw:', error);
-    return { ok: false, error: 'networkError' };
-  }
+  return { ok: false, error: 'organizationOnly' };
 }
 
 /**
