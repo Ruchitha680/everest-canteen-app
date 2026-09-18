@@ -118,14 +118,14 @@
 
   "styles": {
     "authHeader": {
-      "paddingTop": 20,
-      "paddingBottom": 16,
-      "gap": 12,
-      "badgeSize": 80,
-      "badgeRadius": 16,
-      "iconWidth": 60,
-      "iconHeight": 56,
-      "wordmarkSize": 36
+      "paddingTop": 24,
+      "paddingBottom": 28,
+      "gap": 14,
+      "badgeSize": 96,
+      "badgeRadius": 18,
+      "iconWidth": 68,
+      "iconHeight": 62,
+      "wordmarkSize": 42
     }
   },
 
