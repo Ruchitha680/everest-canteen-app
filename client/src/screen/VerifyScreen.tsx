@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../constants/strings.json';
 import { AppTextInput } from '../components/AppTextInput/AppTextInput';
 import { AppButton } from '../components/AppButton/AppButton';
@@ -28,15 +29,16 @@ import logoSource from '../../assets/images/e-canteen-logo.png';
 
 export function VerifyScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isCompact = width <= dimensions.mobileMaxWidth;
 
   const styles = useMemo(
     () =>
-      createStyles(theme, isCompact, (base: number) =>
+      createStyles(theme, isCompact, insets.top, (base: number) =>
         scaleByWidth(width, base),
       ),
-    [theme, isCompact, width],
+    [theme, isCompact, insets.top, width],
   );
 
   const registration = useRegistration();
@@ -183,7 +185,7 @@ export function VerifyScreen() {
               />
             </View>
 
-            <Text style={styles.brandName}>E. Canteen</Text>
+            <Text style={styles.brandName}>{strings.auth.appName}</Text>
           </View>
 
           <KeyboardAvoidingContainer
