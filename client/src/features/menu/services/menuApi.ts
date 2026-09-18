@@ -14,15 +14,13 @@ export async function writeHeaders(): Promise<Record<string, string>> {
   if (token) {
     headers['x-menu-write-token'] = token;
   }
-  
+
   try {
     const idToken = await getAuthenticatedIdToken();
     if (idToken) {
       headers.Authorization = `Bearer ${idToken}`;
     }
-  } catch {
-    
-  }
+  } catch {}
   return headers;
 }
 
