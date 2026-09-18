@@ -36,32 +36,31 @@ export const createStyles = (
     header: {
       backgroundColor: theme.colors.accent,
       alignItems: 'center',
-      paddingTop: HEADER_PADDING_TOP + topInset,
-      paddingBottom: HEADER_BOTTOM_PADDING,
-      gap: HEADER_GAP,
+      paddingTop: s(HEADER_PADDING_TOP) + topInset,
+      paddingBottom: s(HEADER_BOTTOM_PADDING),
+      gap: s(HEADER_GAP),
     },
     brandBadge: {
-      width: HEADER_BADGE_SIZE,
-      height: HEADER_BADGE_SIZE,
-      borderRadius: HEADER_BADGE_RADIUS,
+      width: s(HEADER_BADGE_SIZE),
+      height: s(HEADER_BADGE_SIZE),
+      borderRadius: s(HEADER_BADGE_RADIUS),
       backgroundColor: theme.colors.focusE,
       alignItems: 'center',
       justifyContent: 'center',
     },
     brandIcon: {
-      width: HEADER_ICON_WIDTH,
-      height: HEADER_ICON_HEIGHT,
+      width: s(HEADER_ICON_WIDTH),
+      height: s(HEADER_ICON_HEIGHT),
     },
     brandName: {
       fontFamily: typography.family.semibold,
-      fontSize: HEADER_WORDMARK_SIZE,
+      fontSize: s(HEADER_WORDMARK_SIZE),
       color: theme.colors.textOnAccent,
     },
     content: {
       flex: 1,
     },
     contentScroll: {
-      flexGrow: 1,
       alignItems: 'center',
       paddingHorizontal: spacing.l,
       paddingTop: spacing.md,
@@ -70,7 +69,6 @@ export const createStyles = (
     form: {
       width: '100%',
       maxWidth: FORM_MAX_WIDTH,
-      marginTop: spacing.md,
     },
     backLink: {
       fontFamily: typography.family.semibold,
