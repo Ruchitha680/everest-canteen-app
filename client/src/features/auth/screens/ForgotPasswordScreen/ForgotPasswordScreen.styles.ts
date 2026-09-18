@@ -14,15 +14,16 @@ export const createStyles = (
     },
     content: {
       flexGrow: 1,
-      justifyContent: 'center',
       paddingHorizontal: spacing.lg,
-      paddingTop: spacing.xxl + topInset,
-      paddingBottom: spacing.xxl + bottomInset,
+      paddingTop: spacing.l + topInset,
+      paddingBottom: spacing.l + bottomInset,
     },
     form: {
       width: '100%',
       maxWidth: 420,
       alignSelf: 'center',
+      marginTop: 'auto',
+      marginBottom: 'auto',
     },
     title: {
       fontFamily: fonts.semibold,
@@ -58,6 +59,8 @@ export const createStyles = (
     sentCard: {
       alignItems: 'center',
       gap: spacing.s,
+      marginVertical: 'auto',
+      width: '100%',
     },
     sentTitle: {
       fontFamily: fonts.semibold,
