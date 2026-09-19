@@ -57,12 +57,13 @@ export function CompleteProfileScreen({
   const { isAuthenticated, setRole } = useSession();
   const navigateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const { mode, oobCode } = useLocalSearchParams<{
+  const { mode, oobCode, email } = useLocalSearchParams<{
     mode?: string;
     oobCode?: string;
+    email?: string;
   }>();
 
-  const deepLink = useDeepLinkVerification({ mode, oobCode });
+  const deepLink = useDeepLinkVerification({ mode, oobCode, email });
   const hasDeepLinkParams = !!(mode && oobCode);
 
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
