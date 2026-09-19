@@ -10,6 +10,29 @@ export function createApp(): Express {
 
   app.use(cors({ origin: env.corsOrigins }));
 
+  // TEMPORARY: request logging for the cross-browser registration debug.
+  // Skipped in tests to keep jest output clean.
+  if (process.env.NODE_ENV !== 'test') {
+    app.use((req, res, next) => {
+      const q = req.originalUrl;
+      const isIdentity =
+        q.includes('registration') || q.includes('users/exists');
+      if (isIdentity) {
+        const json = res.json.bind(res);
+        res.json = function jsonWithLog(body) {
+          console.log(`[dbg-body] ${req.method} ${q} -> ${res.statusCode}`, JSON.stringify(body));
+          return json(body);
+        };
+      }
+      res.on('finish', () => {
+        if (q.startsWith('/api/') && !q.includes('/stream') && !isIdentity) {
+          console.log(`[dbg] ${req.method} ${q} -> ${res.statusCode}`);
+        }
+      });
+      next();
+    });
+  }
+
   // Razorpay webhooks must be verified over the exact bytes Razorpay signed.
   // Upstream layers may parse application/json into req.body before we run, so
   // capture the raw stream opportunistically and let the controller fall back
