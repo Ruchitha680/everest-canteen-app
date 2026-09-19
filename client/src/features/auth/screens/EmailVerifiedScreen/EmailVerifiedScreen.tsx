@@ -17,12 +17,13 @@ export function EmailVerifiedScreen() {
     () => createStyles(theme, insets.top, insets.bottom),
     [theme, insets.top, insets.bottom],
   );
-  const { mode, oobCode } = useLocalSearchParams<{
+  const { mode, oobCode, email } = useLocalSearchParams<{
     mode?: string;
     oobCode?: string;
+    email?: string;
   }>();
 
-  const deepLink = useDeepLinkVerification({ mode, oobCode });
+  const deepLink = useDeepLinkVerification({ mode, oobCode, email });
   const broadcastRef = useRef(false);
 
   useEffect(() => {
