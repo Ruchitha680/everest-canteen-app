@@ -32,7 +32,7 @@ describe('sendRegistrationLink', () => {
 
     const [, , settings] = mockSendSignInLinkToEmail.mock.calls[0]!;
     expect((settings as { url: string }).url).toBe(
-      `${window.location.origin}/complete-profile?src=verify-return`,
+      `${window.location.origin}/complete-profile?src=verify-return&email=alice%40everest.engineering`,
     );
   });
 
@@ -46,7 +46,7 @@ describe('sendRegistrationLink', () => {
 
     const [, , settings] = mockSendSignInLinkToEmail.mock.calls[0]!;
     expect((settings as { url: string }).url).toBe(
-      'everestcanteen://complete-profile?src=verify-return',
+      'everestcanteen://complete-profile?src=verify-return&email=alice%40everest.engineering',
     );
   });
 });
