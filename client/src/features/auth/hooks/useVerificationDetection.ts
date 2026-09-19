@@ -244,6 +244,7 @@ export function useVerificationDetection({
     inFlightRef.current = true;
     try {
       const status = await checkRegistrationStatus(email);
+      console.log('[reg-debug] A poll', email, '->', status);
       if (settledRef.current) {
         return;
       }
@@ -255,7 +256,20 @@ export function useVerificationDetection({
         return;
       }
       if (!hasObservedUnverified()) {
-        seenVerifiedRef.current = true;
+        if (optionsRef.current.active) {
+          // This tab sent the link and is actively waiting on it, so finding
+          // the account already verified on first sight means the link was
+          // consumed elsewhere (different browser/device). Advance instead of
+          // waiting for a witnessed transition, mirroring the same-browser
+          // outcome reachable through the broadcast handoff.
+          try {
+            await resolveRegistrationSessionOutcome(email);
+          } catch {
+            // Transient failure — keep waiting for the next poll.
+          }
+        } else {
+          seenVerifiedRef.current = true;
+        }
         return;
       }
       try {
