@@ -43,7 +43,6 @@ export function useRegistration() {
       const availability = await checkEmailAvailability(
         email.trim().toLowerCase(),
       );
-      console.log('[reg-debug] A availability', availability);
       if (availability.status === 'alreadyRegistered') {
         setValidationErrorKey('errorEmailAlreadyRegistered');
         setSubmitState('idle');
@@ -53,7 +52,6 @@ export function useRegistration() {
       const sendResult = await sendRegistrationLink(email.trim());
 
       if (sendResult.kind === 'sent') {
-        console.log('[reg-debug] A link sent for', email.trim());
         rememberPendingRegistrationEmail(email.trim());
         setSubmitState('sent');
         return;

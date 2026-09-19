@@ -51,11 +51,6 @@ export function useDeepLinkVerification({
       settledRef.current = true;
       setIsProcessing(false);
       setError('Session expired. Please try registering again.');
-      console.log('[reg-debug] B no email available', {
-        mode,
-        email,
-        hasOob: Boolean(oobCode),
-      });
       return;
     }
 
@@ -65,20 +60,12 @@ export function useDeepLinkVerification({
 
     async function processLink(): Promise<void> {
       try {
-        console.log('[reg-debug] B processLink start', {
-          mode,
-          oobCode: code.slice(0, 8),
-          email: email ?? null,
-          pendingEmail,
-        });
         const availability = await checkEmailAvailability(
           claimedEmail.toLowerCase(),
         );
         if (cancelled) {
           return;
         }
-
-        console.log('[reg-debug] B availability', availability);
 
         if (availability.status === 'alreadyRegistered') {
           settledRef.current = true;
@@ -100,7 +87,6 @@ export function useDeepLinkVerification({
         const sameBrowserSender =
           peekPendingRegistrationEmail()?.toLowerCase() ===
           claimedEmail.toLowerCase();
-        console.log('[reg-debug] B link', link, 'sameSender', sameBrowserSender);
         if (sameBrowserSender) {
           // The link was opened in the same browser that sent it: hand the raw
           // link over to shared storage so the original tab can authenticate
@@ -114,12 +100,7 @@ export function useDeepLinkVerification({
           // mirroring the same-browser outcome.
           try {
             await signInWithEmailLink(getFirebaseAuth(), claimedEmail, link);
-            console.log('[reg-debug] B signInWithEmailLink OK');
-          } catch (err) {
-            console.log(
-              '[reg-debug] B signInWithEmailLink FAILED',
-              (err as Error)?.message ?? String(err),
-            );
+          } catch {
             if (!cancelled) {
               settledRef.current = true;
               setIsProcessing(false);
@@ -133,11 +114,7 @@ export function useDeepLinkVerification({
         settledRef.current = true;
         setIsProcessing(false);
         setVerifiedEmailState(claimedEmail);
-      } catch (error) {
-        console.log(
-          '[reg-debug] B outer error',
-          (error as Error)?.message ?? String(error),
-        );
+      } catch {
         if (!cancelled) {
           settledRef.current = true;
           setIsProcessing(false);

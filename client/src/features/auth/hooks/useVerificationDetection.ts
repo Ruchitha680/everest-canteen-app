@@ -244,7 +244,6 @@ export function useVerificationDetection({
     inFlightRef.current = true;
     try {
       const status = await checkRegistrationStatus(email);
-      console.log('[reg-debug] A poll', email, '->', status);
       if (settledRef.current) {
         return;
       }
