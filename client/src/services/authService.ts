@@ -5,15 +5,19 @@ import type { SendVerificationResult } from './serviceResults';
 
 // The marker survives Firebase's hosted round-trip (empirically verified),
 // giving the app an unambiguous "user returned from the email link" signal.
-function actionCodeSettings() {
+// The claimed email rides along in the continue URL so the link can be opened
+// on any browser/device — a fresh tab has no localStorage record of who
+// registered, and Firebase hides the email for EMAIL_SIGNIN codes on purpose.
+function actionCodeSettings(email: string) {
   const base = (
     isWebPlatform()
       ? webContinueUrl()
       : (process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ??
         nativeContinueUrl())
   ).trim();
+  const separator = base.includes('?') ? '&' : '?';
   return {
-    url: `${base}${base.includes('?') ? '&' : '?'}src=verify-return`,
+    url: `${base}${separator}src=verify-return&email=${encodeURIComponent(email)}`,
     handleCodeInApp: true,
   };
 }
@@ -54,7 +58,7 @@ export async function sendRegistrationLink(
     if (authInstance.currentUser) {
       await signOut(authInstance);
     }
-    await sendSignInLinkToEmail(authInstance, email, actionCodeSettings());
+    await sendSignInLinkToEmail(authInstance, email, actionCodeSettings(email));
     return { kind: 'sent' };
   } catch (error) {
     const code = (error as { code?: string })?.code;
