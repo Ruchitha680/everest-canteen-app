@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { statusHandler } from '../controllers/statusController';
 import { registrationStatusHandler } from '../controllers/registrationStatusController';
 import { registrationSessionHandler } from '../controllers/registrationSessionController';
@@ -81,6 +81,15 @@ export function createRouter(): Router {
   // Data-leak guard for every API registered below: strips internal/sensitive
   // fields from every `res.json` payload before it leaves the server.
   router.use(safeguardResponse);
+  // Identity/registration endpoints must never be cached: a stale
+  // registration-status answer is what previously froze the sender tab on
+  // /screen/verify after the link was consumed in another browser.
+  const noIdentityCache: RequestHandler = (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  };
+  router.use('/api/v1/auth/registration-status', noIdentityCache);
+  router.use('/api/v1/auth/registration-session', noIdentityCache);
   router.get('/api/status', statusHandler);
   router.get('/api/v1/auth/registration-status', registrationStatusHandler);
   router.post('/api/v1/auth/registration-session', registrationSessionHandler);
