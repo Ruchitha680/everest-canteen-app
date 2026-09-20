@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { RefreshCw, WifiOff } from 'lucide-react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -11,11 +11,20 @@ import { useResponsive } from '../../../../utils/responsive';
 import { createStyles } from './OfflineScreen.styles';
 import { useRetrySession } from '../../hooks/useRetrySession';
 
+/**
+ * Minimum time the checking loader stays visible after a Try Again tap so a
+ * connectivity check that resolves almost instantly still gives clear
+ * feedback instead of a sub-frame loader flash.
+ */
+const MIN_RETRY_FEEDBACK_MS = 250;
+
 export function OfflineScreen() {
   const theme = useTheme();
   const responsive = useResponsive();
   const { isChecking, retry } = useRetrySession();
   const colorScheme = useActiveColorScheme();
+  const [showFeedback, setShowFeedback] = useState(false);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const styles = useMemo(
     () =>
       createStyles(theme, {
@@ -24,6 +33,34 @@ export function OfflineScreen() {
       }),
     [theme, responsive.scale, responsive.isCompact],
   );
+
+  useEffect(
+    () => () => {
+      if (feedbackTimer.current) {
+        clearTimeout(feedbackTimer.current);
+      }
+    },
+    [],
+  );
+
+  const handleRetry = useCallback(() => {
+    if (feedbackTimer.current) {
+      return;
+    }
+    const startedAt = Date.now();
+    setShowFeedback(true);
+    feedbackTimer.current = setTimeout(() => {
+      setShowFeedback(false);
+      feedbackTimer.current = null;
+    }, MIN_RETRY_FEEDBACK_MS);
+    void retry().finally(() => {
+      if (Date.now() - startedAt >= MIN_RETRY_FEEDBACK_MS) {
+        setShowFeedback(false);
+      }
+    });
+  }, [retry]);
+
+  const checking = isChecking || showFeedback;
 
   return (
     <View style={styles.container} testID="offline-screen">
@@ -46,14 +83,14 @@ export function OfflineScreen() {
             testID="offline-try-again"
             style={[
               styles.retryButton,
-              isChecking ? styles.retryButtonDisabled : null,
+              checking ? styles.retryButtonDisabled : null,
             ]}
-            onPress={() => void retry()}
-            disabled={isChecking}
+            onPress={handleRetry}
+            disabled={checking}
             accessibilityRole="button"
-            accessibilityState={{ disabled: isChecking }}
+            accessibilityState={{ disabled: checking }}
           >
-            {isChecking ? (
+            {checking ? (
               <ActivityIndicator color={theme.colors.textOnAccent} />
             ) : (
               <RefreshCw
@@ -63,7 +100,7 @@ export function OfflineScreen() {
               />
             )}
             <Text style={styles.retryLabel}>
-              {isChecking ? strings.offline.checking : strings.offline.tryAgain}
+              {checking ? strings.offline.checking : strings.offline.tryAgain}
             </Text>
           </Pressable>
         </View>

@@ -93,6 +93,12 @@ describe('OfflineScreen (014-offline-screen)', () => {
     return tree;
   }
 
+  async function flushFeedbackLoader() {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+  }
+
   it('renders the WifiOff icon in light mode', async () => {
     const tree = await renderScreen('light');
 
@@ -169,6 +175,7 @@ describe('OfflineScreen (014-offline-screen)', () => {
     });
 
     expect(mockRetry).toHaveBeenCalledTimes(1);
+    await flushFeedbackLoader();
   });
 
   it('US4: Try Again after recovery finishes a degraded session restore', async () => {
@@ -186,6 +193,7 @@ describe('OfflineScreen (014-offline-screen)', () => {
 
     expect(mockRetry).toHaveBeenCalledTimes(1);
     expect(mockSession.retryRestore).toHaveBeenCalledTimes(1);
+    await flushFeedbackLoader();
   });
 
   it('US4: Try Again does not touch a session that already has a role', async () => {
@@ -201,6 +209,29 @@ describe('OfflineScreen (014-offline-screen)', () => {
 
     expect(mockRetry).toHaveBeenCalledTimes(1);
     expect(mockSession.retryRestore).not.toHaveBeenCalled();
+    await flushFeedbackLoader();
+  });
+
+  it('keeps the loader visible briefly even when the check resolves instantly', async () => {
+    const tree = await renderScreen();
+
+    const button = tree.root
+      .findAllByProps({ accessibilityRole: 'button' })
+      .filter((node) => typeof node.props.onPress === 'function')[0]!;
+
+    await act(async () => {
+      button.props.onPress();
+    });
+
+    expect(textContents(tree)).toContain(strings.offline.checking);
+    expect(tree.root.findAllByType(ActivityIndicator).length).toBeGreaterThan(
+      0,
+    );
+
+    await flushFeedbackLoader();
+
+    expect(textContents(tree)).toContain(strings.offline.tryAgain);
+    expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
   });
 
   it('US3: light mode uses the light surface token, dark mode the dark surface token', async () => {
