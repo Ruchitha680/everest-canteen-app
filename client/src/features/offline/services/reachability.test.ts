@@ -32,40 +32,39 @@ afterEach(() => {
 });
 
 describe('checkReachability (014-offline-screen)', () => {
-  it('resolves true when NetInfo refresh reports online even if the ping fails', async () => {
-    setFetch(async () => {
-      throw new TypeError('Network request failed');
+  it('resolves true when NetInfo is positive and the backend probe succeeds', async () => {
+    await expect(checkReachability()).resolves.toBe(true);
+  });
+
+  it('resolves true when the backend probe succeeds despite unknown reachability', async () => {
+    (NetInfo.refresh as jest.Mock).mockResolvedValue({
+      type: 'wifi',
+      isConnected: true,
+      isInternetReachable: null,
     });
 
     await expect(checkReachability()).resolves.toBe(true);
   });
 
-  it('resolves true when the ping resolves even if NetInfo reports offline', async () => {
-    (NetInfo.refresh as jest.Mock).mockResolvedValue({
-      type: 'none',
-      isConnected: false,
-      isInternetReachable: false,
-    });
-
-    await expect(checkReachability()).resolves.toBe(true);
-  });
-
-  it('resolves true when the ping resolves with an HTTP error status', async () => {
-    (NetInfo.refresh as jest.Mock).mockResolvedValue({
-      type: 'none',
-      isConnected: false,
-      isInternetReachable: false,
-    });
+  it('resolves true when the backend probe resolves with an HTTP error status', async () => {
     setFetch(async () => ({ ok: false, status: 500 }) as unknown as Response);
 
     await expect(checkReachability()).resolves.toBe(true);
   });
 
-  it('resolves false when NetInfo is offline and the ping fails', async () => {
+  it('regression: resolves false when NetInfo looks positive but the backend probe fails', async () => {
+    setFetch(async () => {
+      throw new TypeError('Network request failed');
+    });
+
+    await expect(checkReachability()).resolves.toBe(false);
+  });
+
+  it('resolves false when reachability is unknown, not just offline', async () => {
     (NetInfo.refresh as jest.Mock).mockResolvedValue({
-      type: 'none',
-      isConnected: false,
-      isInternetReachable: false,
+      type: 'wifi',
+      isConnected: true,
+      isInternetReachable: null,
     });
     setFetch(async () => {
       throw new TypeError('Network request failed');
@@ -74,12 +73,38 @@ describe('checkReachability (014-offline-screen)', () => {
     await expect(checkReachability()).resolves.toBe(false);
   });
 
-  it('resolves false when the ping times out and NetInfo is offline', async () => {
-    jest.useFakeTimers();
+  it('fails fast without pinging when NetInfo is disconnected', async () => {
     (NetInfo.refresh as jest.Mock).mockResolvedValue({
       type: 'none',
       isConnected: false,
       isInternetReachable: false,
+    });
+    const fetchSpy = jest.fn(async () => ({ ok: true }) as unknown as Response);
+    setFetch(fetchSpy);
+
+    await expect(checkReachability()).resolves.toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('fails fast without pinging when connected but internet is unreachable', async () => {
+    (NetInfo.refresh as jest.Mock).mockResolvedValue({
+      type: 'wifi',
+      isConnected: true,
+      isInternetReachable: false,
+    });
+    const fetchSpy = jest.fn(async () => ({ ok: true }) as unknown as Response);
+    setFetch(fetchSpy);
+
+    await expect(checkReachability()).resolves.toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('resolves false when the backend probe times out', async () => {
+    jest.useFakeTimers();
+    (NetInfo.refresh as jest.Mock).mockResolvedValue({
+      type: 'wifi',
+      isConnected: true,
+      isInternetReachable: null,
     });
     setFetch((_input, init) => {
       return new Promise<Response>((_resolve, reject) => {
@@ -90,7 +115,7 @@ describe('checkReachability (014-offline-screen)', () => {
     });
 
     const promise = checkReachability();
-    jest.advanceTimersByTime(5000);
+    await jest.advanceTimersByTimeAsync(5000);
 
     await expect(promise).resolves.toBe(false);
   });
