@@ -23,6 +23,26 @@ const TAB_RETURN_THROTTLE_MS = 2_000;
 // backgrounding race) must never end a live session on its own.
 export const CONSECUTIVE_FAILURES_BEFORE_LOGOUT = 2;
 
+/**
+ * Whether a forced ID-token refresh failed because Firebase itself was
+ * unreachable rather than because the credential was revoked. A 401 read during
+ * such a window is ambiguous (the server could not validate a stale token
+ * because no refresh was possible), so it must never count toward ending a
+ * session while the network is down.
+ */
+function isNetworkAuthFailure(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const code = (error as { code?: unknown }).code;
+  return (
+    typeof code === 'string' &&
+    (code === 'auth/network-request-failed' ||
+      code === 'auth/internal-error' ||
+      code === 'auth/timeout')
+  );
+}
+
 function storageKey(uid: string): string {
   return `${STORAGE_KEY_PREFIX}${uid}`;
 }
@@ -315,20 +335,27 @@ export function startSessionStatusPolling(
     // once before judging the read.
     if ((isInvalidCredentials || isInvalidated) && attempt < 1) {
       let refreshed = false;
+      let networkFailure = false;
       try {
         const user = getFirebaseAuth().currentUser;
         if (user) {
           await user.getIdToken(true);
           refreshed = true;
         }
-      } catch {
-        refreshed = false;
+      } catch (error) {
+        networkFailure = isNetworkAuthFailure(error);
       }
       if (refreshed) {
         await evaluate(attempt + 1);
         return;
       }
-      // Token cannot be refreshed: the credential is genuinely dead.
+      if (networkFailure) {
+        // The forced refresh could not reach Firebase (e.g. offline). The 401
+        // read is ambiguous, so it can never end the session during an outage.
+        consecutiveFailures = 0;
+        return;
+      }
+      // Token is genuinely un-refreshable: the credential is dead.
       consecutiveFailures += 1;
       if (consecutiveFailures >= CONSECUTIVE_FAILURES_BEFORE_LOGOUT) {
         conclude();
