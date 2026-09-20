@@ -218,6 +218,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           if (prev.role && !result.ok) {
             return { ...prev, isLoading: false };
           }
+          // A transport failure during a fresh restore means the member is still
+          // signed in to Firebase but the outage hid the role. Keep the session
+          // "restoring" instead of degrading to an unauthenticated redirect —
+          // the offline gate's Try Again finishes the restore once the network
+          // is back, so the member is never bounced to Sign-In by an outage. An
+          // HTTP-level 'none' still degrades to the FR-014 restore path.
+          if (!result.ok && result.reason === 'network' && !prev.role) {
+            return { user, role: null, isLoading: true, reason: null };
+          }
           return {
             user,
             role: result.ok ? result.role : null,

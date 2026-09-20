@@ -1,8 +1,21 @@
 import { apiBaseUrl } from '../../../services/registrationApi';
-import { getAuthenticatedIdToken } from '../../../services/firebase/firebase';
+import {
+  getFirebaseAuth,
+  getAuthenticatedIdToken,
+} from '../../../services/firebase/firebase';
 import { isRole, type Role } from '../types';
 
-export type UserRoleResult = { ok: true; role: Role } | { ok: false };
+export type UserRoleResult =
+  { ok: true; role: Role } | { ok: false; reason: RoleFailureReason };
+
+/**
+ * Distinguishes a transport problem from a definitive "no role": network
+ * failures (fetch threw, or no signed-in identity could mint a token) keep a
+ * valid Firebase session in the "restoring" state so a momentary outage is
+ * never read as a sign-out; `none` is a genuine absence and degrades to the
+ * Sign-In restore path (FR-014).
+ */
+export type RoleFailureReason = 'network' | 'none';
 
 /**
  * Reads the stored registration role for a member through the server profile
@@ -15,26 +28,31 @@ export type UserRoleResult = { ok: true; role: Role } | { ok: false };
 export async function fetchUserRole(email: string): Promise<UserRoleResult> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) {
-    return { ok: false };
+    return { ok: false, reason: 'none' };
   }
   try {
     const idToken = await getAuthenticatedIdToken();
     if (!idToken) {
-      return { ok: false };
+      // No signed-in identity (safe degrade) or the token could not be minted
+      // while offline despite a live currentUser (transport).
+      const currentUser = getFirebaseAuth().currentUser;
+      return currentUser
+        ? { ok: false, reason: 'network' }
+        : { ok: false, reason: 'none' };
     }
     const response = await fetch(
       `${apiBaseUrl()}/api/v1/users/profile?email=${encodeURIComponent(normalized)}`,
       { headers: { Authorization: `Bearer ${idToken}` } },
     );
     if (!response.ok) {
-      return { ok: false };
+      return { ok: false, reason: 'none' };
     }
     const body = (await response.json()) as {
       user?: { role?: unknown };
     };
     const role = body.user?.role;
-    return isRole(role) ? { ok: true, role } : { ok: false };
+    return isRole(role) ? { ok: true, role } : { ok: false, reason: 'none' };
   } catch {
-    return { ok: false };
+    return { ok: false, reason: 'network' };
   }
 }

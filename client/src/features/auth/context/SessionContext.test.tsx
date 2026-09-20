@@ -330,6 +330,29 @@ describe('SessionContext', () => {
     );
   });
 
+  it('a transport failure on a fresh restore keeps the session restoring instead of signing out', async () => {
+    const tree = await renderProvider();
+    const listener = captureListener();
+    mockFetchUserRole.mockResolvedValue({ ok: false, reason: 'network' });
+
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:true|auth:false|role:null|user:uid-9|reason:null',
+    );
+
+    mockFetchUserRole.mockResolvedValueOnce({ ok: true, role: 'user' });
+    await act(async () => {
+      listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
+    });
+
+    expect(await settle(tree)).toBe(
+      'loading:false|auth:true|role:user|user:uid-9|reason:null',
+    );
+  });
+
   it('retryRestore re-attempts the role fetch after a failure', async () => {
     let captured!: ReturnType<typeof useSession>;
     const tree = await renderProvider((s) => {
