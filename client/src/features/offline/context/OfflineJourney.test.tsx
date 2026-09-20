@@ -14,6 +14,17 @@ jest.mock('../services/reachability', () => ({
   checkReachability: () => mockCheckReachability(),
 }));
 
+const mockSession = {
+  isLoading: false,
+  user: { uid: 'uid-1', email: 'member@everest.engineering' },
+  role: 'user' as string | null,
+  retryRestore: jest.fn(),
+};
+
+jest.mock('../../../features/auth/context/SessionContext', () => ({
+  useSession: () => mockSession,
+}));
+
 function netInfoState(
   isConnected: boolean,
   isInternetReachable: boolean,
@@ -41,6 +52,10 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
   beforeEach(() => {
     jest.useFakeTimers();
     mockCheckReachability.mockReset();
+    mockSession.role = 'user';
+    mockSession.isLoading = false;
+    mockSession.user = { uid: 'uid-1', email: 'member@everest.engineering' };
+    mockSession.retryRestore.mockClear();
     (NetInfo.fetch as jest.Mock).mockResolvedValue(
       netInfoState(true, true) as unknown as NetInfoState,
     );
@@ -73,7 +88,7 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
     });
   };
 
-  it('shows the overlay on a real NetInfo offline reading and hides it on auto-recovery (no retry)', async () => {
+  it('shows the overlay on a real offline reading and keeps it up when the network returns until Try Again', async () => {
     const tree = await renderApp();
 
     expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
@@ -88,10 +103,28 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
       netInfoListener()(netInfoState(true, true));
     });
 
+    expect(mockCheckReachability).not.toHaveBeenCalled();
+    expect(tree.root.findByProps({ testID: 'offline-screen' })).toBeTruthy();
+
+    mockCheckReachability.mockResolvedValue(true);
+    await act(async () => {
+      findButton(tree).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    tree.update(
+      <ThemeProvider colorScheme="light">
+        <OfflineProvider>
+          <OfflineGate>
+            <Text>CONTENT</Text>
+          </OfflineGate>
+        </OfflineProvider>
+      </ThemeProvider>,
+    );
+
     expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
       0,
     );
-    expect(mockCheckReachability).not.toHaveBeenCalled();
   });
 
   it('restores access on Try Again when the reachability check succeeds', async () => {
@@ -136,5 +169,35 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
 
     expect(mockCheckReachability).toHaveBeenCalledTimes(1);
     expect(tree.root.findByProps({ testID: 'offline-screen' })).toBeTruthy();
+  });
+
+  it('US4: finishing a restore interrupted by the outage returns the member (no sign-out)', async () => {
+    mockCheckReachability.mockResolvedValue(true);
+    mockSession.role = null;
+    mockSession.isLoading = false;
+    const tree = await renderApp();
+    await enterOffline();
+    mockSession.role = null;
+
+    await act(async () => {
+      findButton(tree).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockCheckReachability).toHaveBeenCalledTimes(1);
+    expect(mockSession.retryRestore).toHaveBeenCalledTimes(1);
+    tree.update(
+      <ThemeProvider colorScheme="light">
+        <OfflineProvider>
+          <OfflineGate>
+            <Text>CONTENT</Text>
+          </OfflineGate>
+        </OfflineProvider>
+      </ThemeProvider>,
+    );
+    expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
+      0,
+    );
   });
 });

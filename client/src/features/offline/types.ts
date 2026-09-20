@@ -5,6 +5,13 @@ export interface ConnectivitySnapshot {
 
 export interface OfflineState {
   isOffline: boolean;
+  /** Latched once offline; cleared only by a successful Try Again retry. */
+  isBlocked: boolean;
   isChecking: boolean;
-  retry: () => Promise<void>;
+  /**
+   * Re-checks real reachability and reapplies it to the connection state.
+   * Resolves the new online status so callers know whether the app should
+   * re-enter.
+   */
+  retry: () => Promise<boolean>;
 }

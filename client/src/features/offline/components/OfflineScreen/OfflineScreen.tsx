@@ -8,13 +8,13 @@ import {
   useTheme,
 } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
-import { useOffline } from '../../context/OfflineContext';
 import { createStyles } from './OfflineScreen.styles';
+import { useRetrySession } from '../../hooks/useRetrySession';
 
 export function OfflineScreen() {
   const theme = useTheme();
   const responsive = useResponsive();
-  const { isChecking, retry } = useOffline();
+  const { isChecking, retry } = useRetrySession();
   const colorScheme = useActiveColorScheme();
   const styles = useMemo(
     () =>

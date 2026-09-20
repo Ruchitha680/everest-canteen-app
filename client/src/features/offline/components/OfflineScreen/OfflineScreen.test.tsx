@@ -28,6 +28,17 @@ jest.mock('../../../../utils/responsive', () => ({
   useResponsive: jest.fn(),
 }));
 
+const mockSession = {
+  isLoading: false,
+  user: { uid: 'uid-1', email: 'member@everest.engineering' },
+  role: 'user' as string | null,
+  retryRestore: jest.fn(),
+};
+
+jest.mock('../../../../features/auth/context/SessionContext', () => ({
+  useSession: () => mockSession,
+}));
+
 const mockUseResponsive = jest.mocked(useResponsive);
 
 const DEFAULT_RESPONSIVE: Responsive = {
@@ -61,7 +72,12 @@ describe('OfflineScreen (014-offline-screen)', () => {
   beforeEach(() => {
     mockOffline.isOffline = true;
     mockOffline.isChecking = false;
-    mockRetry.mockClear();
+    mockRetry.mockReset();
+    mockRetry.mockResolvedValue(true);
+    mockSession.role = 'user';
+    mockSession.isLoading = false;
+    mockSession.user = { uid: 'uid-1', email: 'member@everest.engineering' };
+    mockSession.retryRestore.mockClear();
     mockUseResponsive.mockReturnValue(DEFAULT_RESPONSIVE);
   });
 
@@ -153,6 +169,38 @@ describe('OfflineScreen (014-offline-screen)', () => {
     });
 
     expect(mockRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('US4: Try Again after recovery finishes a degraded session restore', async () => {
+    mockSession.role = null;
+    mockSession.isLoading = true;
+    const tree = await renderScreen();
+
+    const button = tree.root
+      .findAllByProps({ accessibilityRole: 'button' })
+      .filter((node) => typeof node.props.onPress === 'function')[0]!;
+
+    await act(async () => {
+      button.props.onPress();
+    });
+
+    expect(mockRetry).toHaveBeenCalledTimes(1);
+    expect(mockSession.retryRestore).toHaveBeenCalledTimes(1);
+  });
+
+  it('US4: Try Again does not touch a session that already has a role', async () => {
+    const tree = await renderScreen();
+
+    const button = tree.root
+      .findAllByProps({ accessibilityRole: 'button' })
+      .filter((node) => typeof node.props.onPress === 'function')[0]!;
+
+    await act(async () => {
+      button.props.onPress();
+    });
+
+    expect(mockRetry).toHaveBeenCalledTimes(1);
+    expect(mockSession.retryRestore).not.toHaveBeenCalled();
   });
 
   it('US3: light mode uses the light surface token, dark mode the dark surface token', async () => {

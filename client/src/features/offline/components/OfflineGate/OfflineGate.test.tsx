@@ -23,6 +23,17 @@ jest.mock('../../services/reachability', () => ({
   checkReachability: () => mockCheckReachability(),
 }));
 
+const mockSession = {
+  isLoading: false,
+  user: { uid: 'uid-1', email: 'member@everest.engineering' },
+  role: 'user' as string | null,
+  retryRestore: jest.fn(),
+};
+
+jest.mock('../../../../features/auth/context/SessionContext', () => ({
+  useSession: () => mockSession,
+}));
+
 function findButton(tree: ReactTestRenderer) {
   const candidates = tree.root
     .findAllByProps({ accessibilityRole: 'button' })
@@ -66,6 +77,10 @@ describe('OfflineGate (014-offline-screen)', () => {
     mockConnectivity.forceOnline.mockClear();
     mockCheckReachability.mockReset();
     mockCheckReachability.mockResolvedValue(true);
+    mockSession.role = 'user';
+    mockSession.isLoading = false;
+    mockSession.user = { uid: 'uid-1', email: 'member@everest.engineering' };
+    mockSession.retryRestore.mockClear();
     Object.defineProperty(Platform, 'OS', {
       value: 'android',
       configurable: true,
@@ -149,7 +164,7 @@ describe('OfflineGate (014-offline-screen)', () => {
     ).toHaveLength(0);
   });
 
-  it('US2: auto-recovery (online signal with no retry) hides the overlay', async () => {
+  it('does NOT auto-recover when the online signal returns without a retry; the overlay stays', async () => {
     mockConnectivity.isOffline = true;
     const harness = await renderGate();
 
@@ -160,9 +175,61 @@ describe('OfflineGate (014-offline-screen)', () => {
     mockConnectivity.isOffline = false;
     await harness.update();
 
+    expect(mockCheckReachability).not.toHaveBeenCalled();
+    expect(
+      harness.tree.root.findByProps({ testID: 'offline-screen' }),
+    ).toBeTruthy();
+  });
+
+  it('US2: a successful Try Again after recovery dismisses the overlay', async () => {
+    mockConnectivity.isOffline = true;
+    mockConnectivity.forceOnline.mockImplementation(() => {
+      mockConnectivity.isOffline = false;
+    });
+    const harness = await renderGate();
+
+    mockConnectivity.isOffline = false;
+    await harness.update();
+    expect(
+      harness.tree.root.findByProps({ testID: 'offline-screen' }),
+    ).toBeTruthy();
+
+    await act(async () => {
+      findButton(harness.tree).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await harness.update();
+
+    expect(mockCheckReachability).toHaveBeenCalledTimes(1);
     expect(
       harness.tree.root.findAllByProps({ testID: 'offline-screen' }),
     ).toHaveLength(0);
-    expect(mockCheckReachability).not.toHaveBeenCalled();
+  });
+
+  it('US4: Try Again after recovery finishes a degraded session restore so the member returns to their screen', async () => {
+    mockConnectivity.isOffline = true;
+    mockConnectivity.forceOnline.mockImplementation(() => {
+      mockConnectivity.isOffline = false;
+    });
+    mockSession.role = null;
+    mockSession.isLoading = false;
+    const harness = await renderGate();
+
+    mockConnectivity.isOffline = false;
+    await harness.update();
+
+    await act(async () => {
+      findButton(harness.tree).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await harness.update();
+
+    expect(mockCheckReachability).toHaveBeenCalledTimes(1);
+    expect(mockSession.retryRestore).toHaveBeenCalledTimes(1);
+    expect(
+      harness.tree.root.findAllByProps({ testID: 'offline-screen' }),
+    ).toHaveLength(0);
   });
 });

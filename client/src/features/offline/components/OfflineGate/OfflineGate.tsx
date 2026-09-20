@@ -18,11 +18,11 @@ export function OfflineGate({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { isOffline } = useOffline();
+  const { isBlocked } = useOffline();
   const styles = useMemo(() => createStyles(), []);
 
   useEffect(() => {
-    if (!isOffline || Platform.OS !== 'android') {
+    if (!isBlocked || Platform.OS !== 'android') {
       return undefined;
     }
     const subscription = BackHandler.addEventListener(
@@ -32,12 +32,12 @@ export function OfflineGate({
     return () => {
       subscription.remove();
     };
-  }, [isOffline]);
+  }, [isBlocked]);
 
   return (
     <View style={[styles.container, style]}>
       {children}
-      {isOffline ? (
+      {isBlocked ? (
         <View style={styles.overlay}>
           <OfflineScreen />
         </View>
