@@ -1,4 +1,5 @@
 import { ApiError, apiGet, apiPost } from './apiClient';
+import { onNetworkRequestFailed } from './networkEvents';
 
 const ORIGINAL_FETCH = global.fetch;
 const ORIGINAL_ENV = process.env.EXPO_PUBLIC_API_BASE_URL;
@@ -101,6 +102,43 @@ describe('apiClient auth support (008-razorpay-place-order)', () => {
       code: 'NETWORK',
       status: 0,
     });
+  });
+
+  it('emits networkRequestFailed on connection-level failure', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onNetworkRequestFailed(listener);
+    mockFetchOnce(async () => {
+      throw new Error('offline');
+    });
+
+    await expect(apiGet('/api/v1/orders')).rejects.toBeInstanceOf(ApiError);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it('does not emit networkRequestFailed on successful responses', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onNetworkRequestFailed(listener);
+    mockFetchOnce(async () => jsonResponse(200, { ok: 1 }));
+
+    await apiGet('/api/v1/orders');
+
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('does not emit networkRequestFailed on HTTP error responses', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onNetworkRequestFailed(listener);
+    mockFetchOnce(async () =>
+      jsonResponse(500, { error: { code: 'INTERNAL', message: 'boom' } }),
+    );
+
+    await expect(apiGet('/api/v1/orders')).rejects.toBeInstanceOf(ApiError);
+
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
   });
 });
 
