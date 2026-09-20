@@ -303,6 +303,13 @@
     "signInRequired": "Please sign in as the chef to view the kitchen queue."
   },
 
+  "offline": {
+    "title": "You're offline",
+    "message": "No internet connection found. Check your Wi-Fi or mobile data and try again.",
+    "tryAgain": "Try Again",
+    "checking": "Checking…"
+  },
+
   "payments": {
     "redirectingToPayment": "Redirecting to payment…",
     "signInRequired": "Please sign in with your Everest email before placing an order.",
