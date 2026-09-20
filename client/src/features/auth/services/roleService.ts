@@ -45,7 +45,12 @@ export async function fetchUserRole(email: string): Promise<UserRoleResult> {
       { headers: { Authorization: `Bearer ${idToken}` } },
     );
     if (!response.ok) {
-      return { ok: false, reason: 'none' };
+      // A rejected read is a transient auth or server problem (stale token,
+      // momentarily unverifiable claim, 5xx) — never a definitive "this member
+      // has no role". The server only answers "no profile" with a 200 carrying
+      // user:null, so a non-2xx during an outage must keep the session
+      // restoring instead of being read as a sign-out.
+      return { ok: false, reason: 'network' };
     }
     const body = (await response.json()) as {
       user?: { role?: unknown };

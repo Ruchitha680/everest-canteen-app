@@ -81,12 +81,12 @@ describe('fetchUserRole', () => {
     });
   });
 
-  it('fails safe on non-2xx responses', async () => {
+  it('treats a rejected server response as transient (reason network)', async () => {
     mockFetch.mockResolvedValue(jsonResponse({}, false));
 
     await expect(fetchUserRole('member@everest.engineering')).resolves.toEqual({
       ok: false,
-      reason: 'none',
+      reason: 'network',
     });
   });
 
