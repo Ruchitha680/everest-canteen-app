@@ -229,8 +229,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         clearOwnSession(user.uid);
         await unregisterPushTokens(getIdToken).catch(() => undefined);
         markSessionInvalidated();
-        void firebaseSignOut(getFirebaseAuth()).catch(() => {
-        });
+        void firebaseSignOut(getFirebaseAuth()).catch(() => {});
       })();
     };
 
