@@ -486,16 +486,12 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      // A 401 read during an outage is ambiguous: the refresh cannot reach
-      // Firebase, so it must never end the session no matter how long it lasts.
       await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       expect(handler).not.toHaveBeenCalled();
       stop();
 
-      // Restore the baseline so sibling tests aren't affected by the leaked
-      // mockReturnValue (clearAllMocks does not clear implementations).
       mockGetFirebaseAuth.mockReturnValue({ currentUser: null });
     });
 

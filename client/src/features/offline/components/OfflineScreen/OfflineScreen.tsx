@@ -11,11 +11,6 @@ import { useResponsive } from '../../../../utils/responsive';
 import { createStyles } from './OfflineScreen.styles';
 import { useRetrySession } from '../../hooks/useRetrySession';
 
-/**
- * Minimum time the checking loader stays visible after a Try Again tap so a
- * connectivity check that resolves almost instantly still gives clear
- * feedback instead of a sub-frame loader flash.
- */
 const MIN_RETRY_FEEDBACK_MS = 250;
 
 export function OfflineScreen() {
