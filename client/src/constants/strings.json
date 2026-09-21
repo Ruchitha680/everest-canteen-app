@@ -116,6 +116,19 @@
     }
   },
 
+  "styles": {
+    "authHeader": {
+      "paddingTop": 24,
+      "paddingBottom": 28,
+      "gap": 14,
+      "badgeSize": 96,
+      "badgeRadius": 18,
+      "iconWidth": 68,
+      "iconHeight": 62,
+      "wordmarkSize": 42
+    }
+  },
+
   "menu": {
     "chefGreetingSubtitle": "Let's make it a great service today!",
     "userGreetingSubtitle": "What are you craving?",

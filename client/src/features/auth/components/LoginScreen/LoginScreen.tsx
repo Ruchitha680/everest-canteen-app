@@ -386,6 +386,20 @@ export function LoginScreen({
               onSubmitEditing={handleSubmit}
               selectTextOnFocus
             />
+            <View style={styles.registerRow}>
+              <Text style={styles.registerPrompt}>
+                {strings.auth.forgotPrompt}
+              </Text>
+              <Pressable
+                testID="login-forgot"
+                accessibilityRole="link"
+                onPress={() => router.push('/forgot-password')}
+              >
+                <Text style={styles.registerAction}>
+                  {strings.auth.forgotAction}
+                </Text>
+              </Pressable>
+            </View>
             <Pressable
               testID="login-submit"
               style={({ pressed }) => [
@@ -403,20 +417,6 @@ export function LoginScreen({
                 {isSubmitting ? strings.auth.signingIn : strings.auth.signIn}
               </Text>
             </Pressable>
-            <View style={styles.registerRow}>
-              <Text style={styles.registerPrompt}>
-                {strings.auth.forgotPrompt}
-              </Text>
-              <Pressable
-                testID="login-forgot"
-                accessibilityRole="link"
-                onPress={() => router.push('/forgot-password')}
-              >
-                <Text style={styles.registerAction}>
-                  {strings.auth.forgotAction}
-                </Text>
-              </Pressable>
-            </View>
             <View style={styles.registerRow}>
               <Text style={styles.registerPrompt}>
                 {strings.auth.registerPrompt}

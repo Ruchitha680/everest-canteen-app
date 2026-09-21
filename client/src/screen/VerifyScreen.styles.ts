@@ -11,11 +11,20 @@ import {
   INTRO_SUBTITLE_SIZE,
   INTRO_SUBTITLE_LINE_HEIGHT,
   FORM_MAX_WIDTH,
+  HEADER_PADDING_TOP,
+  HEADER_BOTTOM_PADDING,
+  HEADER_GAP,
+  HEADER_BADGE_SIZE,
+  HEADER_BADGE_RADIUS,
+  HEADER_ICON_WIDTH,
+  HEADER_ICON_HEIGHT,
+  HEADER_WORDMARK_SIZE,
 } from '../features/auth/components/LoginScreen/LoginScreen.styles';
 
 export const createStyles = (
   theme: Theme,
   isCompact: boolean,
+  topInset: number = 0,
   scales?: (base: number) => number,
 ) => {
   const s = scales ?? ((base: number) => Math.round(base));
@@ -27,41 +36,39 @@ export const createStyles = (
     header: {
       backgroundColor: theme.colors.accent,
       alignItems: 'center',
-      paddingTop: spacing.l * 2 + spacing.m,
-      paddingBottom: 50,
-      gap: spacing.m,
+      paddingTop: s(HEADER_PADDING_TOP) + topInset,
+      paddingBottom: s(HEADER_BOTTOM_PADDING),
+      gap: s(HEADER_GAP),
     },
     brandBadge: {
-      width: 64,
-      height: 64,
-      borderRadius: radius.m,
+      width: s(HEADER_BADGE_SIZE),
+      height: s(HEADER_BADGE_SIZE),
+      borderRadius: s(HEADER_BADGE_RADIUS),
       backgroundColor: theme.colors.focusE,
       alignItems: 'center',
       justifyContent: 'center',
     },
     brandIcon: {
-      width: 48,
-      height: 45,
+      width: s(HEADER_ICON_WIDTH),
+      height: s(HEADER_ICON_HEIGHT),
     },
     brandName: {
       fontFamily: typography.family.semibold,
-      fontSize: 30,
+      fontSize: s(HEADER_WORDMARK_SIZE),
       color: theme.colors.textOnAccent,
     },
     content: {
       flex: 1,
     },
     contentScroll: {
-      flexGrow: 1,
       alignItems: 'center',
       paddingHorizontal: spacing.l,
-      paddingTop: 20,
+      paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
     },
     form: {
       width: '100%',
       maxWidth: FORM_MAX_WIDTH,
-      marginTop: spacing.l + spacing.s,
     },
     backLink: {
       fontFamily: typography.family.semibold,

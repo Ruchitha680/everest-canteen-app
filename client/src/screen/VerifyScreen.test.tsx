@@ -137,7 +137,7 @@ describe('VerifyScreen', () => {
     const brand = root.findByProps({ children: 'E. Canteen' });
     const brandStyle = StyleSheet.flatten(brand.props.style);
     expect(brandStyle.fontFamily).toBe(theme.typography.family.semibold);
-    expect(brandStyle.fontSize).toBe(30);
+    expect(brandStyle.fontSize).toBe(strings.styles.authHeader.wordmarkSize);
 
     const title = root.findByProps({ children: 'Create account' });
     const titleStyle = StyleSheet.flatten(title.props.style);
