@@ -190,7 +190,7 @@ describe('OfflineGate (014-offline-screen)', () => {
     ).toHaveLength(0);
   });
 
-  it('does NOT auto-recover when the online signal returns without a retry; the overlay stays', async () => {
+  it('US2: auto-recovers when the online signal returns without a retry; the overlay hides', async () => {
     mockConnectivity.isOffline = true;
     const harness = await renderGate();
 
@@ -203,37 +203,11 @@ describe('OfflineGate (014-offline-screen)', () => {
 
     expect(mockCheckReachability).not.toHaveBeenCalled();
     expect(
-      harness.tree.root.findByProps({ testID: 'offline-screen' }),
-    ).toBeTruthy();
-  });
-
-  it('US2: a successful Try Again after recovery dismisses the overlay', async () => {
-    mockConnectivity.isOffline = true;
-    mockConnectivity.forceOnline.mockImplementation(() => {
-      mockConnectivity.isOffline = false;
-    });
-    const harness = await renderGate();
-
-    mockConnectivity.isOffline = false;
-    await harness.update();
-    expect(
-      harness.tree.root.findByProps({ testID: 'offline-screen' }),
-    ).toBeTruthy();
-
-    await act(async () => {
-      findButton(harness.tree).props.onPress();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    await harness.update();
-
-    expect(mockCheckReachability).toHaveBeenCalledTimes(1);
-    expect(
       harness.tree.root.findAllByProps({ testID: 'offline-screen' }),
     ).toHaveLength(0);
   });
 
-  it('US4: Try Again after recovery finishes a degraded session restore so the member returns to their screen', async () => {
+  it('US4: Try Again finishes a degraded session restore so the member returns to their screen', async () => {
     mockConnectivity.isOffline = true;
     mockConnectivity.forceOnline.mockImplementation(() => {
       mockConnectivity.isOffline = false;
@@ -241,9 +215,6 @@ describe('OfflineGate (014-offline-screen)', () => {
     mockSession.role = null;
     mockSession.isLoading = false;
     const harness = await renderGate();
-
-    mockConnectivity.isOffline = false;
-    await harness.update();
 
     await act(async () => {
       findButton(harness.tree).props.onPress();

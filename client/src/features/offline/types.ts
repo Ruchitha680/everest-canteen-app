@@ -6,7 +6,6 @@ export interface ConnectivitySnapshot {
 export interface OfflineState {
   isOffline: boolean;
   isPending: boolean;
-  isBlocked: boolean;
   isChecking: boolean;
   retry: () => Promise<boolean>;
 }

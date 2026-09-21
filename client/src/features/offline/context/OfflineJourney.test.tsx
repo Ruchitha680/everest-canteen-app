@@ -88,7 +88,7 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
     });
   };
 
-  it('shows the overlay on a real offline reading and keeps it up when the network returns until Try Again', async () => {
+  it('shows the overlay on a real offline reading and hides it on auto-recovery (no retry)', async () => {
     const tree = await renderApp();
 
     expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
@@ -104,24 +104,6 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
     });
 
     expect(mockCheckReachability).not.toHaveBeenCalled();
-    expect(tree.root.findByProps({ testID: 'offline-screen' })).toBeTruthy();
-
-    mockCheckReachability.mockResolvedValue(true);
-    await act(async () => {
-      findButton(tree).props.onPress();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    tree.update(
-      <ThemeProvider colorScheme="light">
-        <OfflineProvider>
-          <OfflineGate>
-            <Text>CONTENT</Text>
-          </OfflineGate>
-        </OfflineProvider>
-      </ThemeProvider>,
-    );
-
     expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
       0,
     );

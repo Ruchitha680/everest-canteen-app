@@ -64,13 +64,12 @@ describe('OfflineContext (014-offline-screen)', () => {
     mockCheckReachability.mockResolvedValue(true);
   });
 
-  it('defaults to online, unblocked and not checking when connectivity is online', async () => {
+  it('defaults to online and not checking when connectivity is online', async () => {
     const harness = createHarness();
     await harness.render();
 
     expect(harness.state.isOffline).toBe(false);
     expect(harness.state.isPending).toBe(false);
-    expect(harness.state.isBlocked).toBe(false);
     expect(harness.state.isChecking).toBe(false);
   });
 
@@ -82,16 +81,15 @@ describe('OfflineContext (014-offline-screen)', () => {
     expect(harness.state.isPending).toBe(true);
   });
 
-  it('reflects an offline connectivity signal and blocks the app behind the gate', async () => {
+  it('reflects an offline connectivity signal', async () => {
     mockConnectivity.isOffline = true;
     const harness = createHarness();
     await harness.render();
 
     expect(harness.state.isOffline).toBe(true);
-    expect(harness.state.isBlocked).toBe(true);
   });
 
-  it('retry success forces the app online, unblocks and resets isChecking', async () => {
+  it('retry success forces the app online and resets isChecking', async () => {
     mockConnectivity.isOffline = true;
     const harness = createHarness();
     await harness.render();
@@ -105,10 +103,9 @@ describe('OfflineContext (014-offline-screen)', () => {
     expect(mockConnectivity.forceOnline).toHaveBeenCalledTimes(1);
     expect(online).toBe(true);
     expect(harness.state.isChecking).toBe(false);
-    expect(harness.state.isBlocked).toBe(false);
   });
 
-  it('retry failure keeps the app offline and blocked and does not force online', async () => {
+  it('retry failure keeps the app offline and does not force online', async () => {
     mockConnectivity.isOffline = true;
     mockCheckReachability.mockResolvedValue(false);
     const harness = createHarness();
@@ -122,20 +119,19 @@ describe('OfflineContext (014-offline-screen)', () => {
     expect(mockConnectivity.forceOnline).not.toHaveBeenCalled();
     expect(online).toBe(false);
     expect(harness.state.isChecking).toBe(false);
-    expect(harness.state.isBlocked).toBe(true);
+    expect(harness.state.isOffline).toBe(true);
   });
 
-  it('keeps the app blocked when the network returns without an explicit retry', async () => {
+  it('auto-recovers when the network returns without an explicit retry', async () => {
     mockConnectivity.isOffline = true;
     const harness = createHarness();
     await harness.render();
-    expect(harness.state.isBlocked).toBe(true);
+    expect(harness.state.isOffline).toBe(true);
 
     mockConnectivity.isOffline = false;
     await harness.update();
 
     expect(harness.state.isOffline).toBe(false);
-    expect(harness.state.isBlocked).toBe(true);
   });
 
   it('toggles isChecking while the reachability check is in flight', async () => {

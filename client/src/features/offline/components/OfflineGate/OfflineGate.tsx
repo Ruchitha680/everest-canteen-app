@@ -18,10 +18,10 @@ export function OfflineGate({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { isBlocked, isPending, isOffline } = useOffline();
+  const { isPending, isOffline } = useOffline();
   const styles = useMemo(() => createStyles(), []);
 
-  const gateOffline = isBlocked || (isOffline && !isPending);
+  const gateOffline = isOffline && !isPending;
 
   useEffect(() => {
     if (!gateOffline || Platform.OS !== 'android') {
