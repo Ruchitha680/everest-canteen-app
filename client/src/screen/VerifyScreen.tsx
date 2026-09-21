@@ -8,16 +8,15 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../constants/strings.json';
 import { AppTextInput } from '../components/AppTextInput/AppTextInput';
 import { AppButton } from '../components/AppButton/AppButton';
-import { InlineWarning } from '../components/InlineWarning/InlineWarning';
 import { KeyboardAvoidingContainer } from '../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { useTheme } from '../theme/ThemeProvider';
 import { useRegistration } from '../hooks/useRegistration';
+import { useToast } from '../features/toast/context/ToastContext';
 import { useVerificationDetection } from '../features/auth/hooks/useVerificationDetection';
 import { subscribeToVerifyReturn } from '../features/auth/services/emailLinkHandoff';
 import { peekPendingRegistrationEmail } from '../features/auth/services/verifiedEmailSource';
@@ -42,6 +41,7 @@ export function VerifyScreen() {
   );
 
   const registration = useRegistration();
+  const toast = useToast();
 
   const landingParameters = useLocalSearchParams<{
     mode?: string;
@@ -172,6 +172,29 @@ export function VerifyScreen() {
     registration.validationErrorKey === 'errorEmailAlreadyRegistered' ||
     detection.state === 'alreadyRegistered';
 
+  const prevLinkSentRef = useRef(false);
+  const prevAlreadyRegisteredRef = useRef(false);
+
+  useEffect(() => {
+    if (linkSent && !prevLinkSentRef.current) {
+      toast.show(strings.auth.registration.sentLinkToast, {
+        header: strings.auth.registration.sentLinkHeader,
+        type: 'success',
+      });
+    }
+    prevLinkSentRef.current = linkSent;
+  }, [linkSent, toast]);
+
+  useEffect(() => {
+    if (blockedAsAlreadyRegistered && !prevAlreadyRegisteredRef.current) {
+      toast.show(strings.auth.registration.emailAlreadyRegisteredToast, {
+        header: strings.auth.registration.emailAlreadyRegisteredHeader,
+        type: 'error',
+      });
+    }
+    prevAlreadyRegisteredRef.current = blockedAsAlreadyRegistered;
+  }, [blockedAsAlreadyRegistered, toast]);
+
   return (
     <View style={styles.screen}>
       {showForm ? (
@@ -255,26 +278,6 @@ export function VerifyScreen() {
                 </View>
 
                 <View style={styles.hints}>
-                  {linkSent ? (
-                    <View style={styles.linkSentWrap} testID="verify-link-sent">
-                      <View style={styles.linkSentBanner}>
-                        <View style={styles.linkSentIcon}>
-                          <Feather name="check" size={14} color="#fff" />
-                        </View>
-
-                        <Text style={styles.linkSentText}>
-                          Verification link sent. Please check in the spam to
-                          complete your profile.
-                        </Text>
-                      </View>
-
-                      <Text style={styles.hint}>
-                        If you haven&apos;t got the link, please recheck the
-                        email.
-                      </Text>
-                    </View>
-                  ) : null}
-
                   {detection.state === 'transientError' ? (
                     <View>
                       <Text style={styles.hint}>
@@ -301,21 +304,12 @@ export function VerifyScreen() {
 
                   {blockedAsAlreadyRegistered ? (
                     <View testID="verify-already-registered">
-                      <InlineWarning
-                        message={
-                          strings.auth.registration.emailAlreadyRegistered
-                        }
-                        testID="verify-already-registered-warning"
+                      <AppButton
+                        label={strings.auth.signIn}
+                        onPress={() => router.replace('/sign-in')}
+                        testID="verify-go-signin"
+                        labelStyle={{ fontSize: SUBMIT_LABEL_SIZE }}
                       />
-
-                      <View style={styles.alreadyRegisteredActions}>
-                        <AppButton
-                          label={strings.auth.signIn}
-                          onPress={() => router.replace('/sign-in')}
-                          testID="verify-go-signin"
-                          labelStyle={{ fontSize: SUBMIT_LABEL_SIZE }}
-                        />
-                      </View>
                     </View>
                   ) : null}
                 </View>
