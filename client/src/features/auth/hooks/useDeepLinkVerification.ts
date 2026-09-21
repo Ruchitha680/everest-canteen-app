@@ -42,9 +42,6 @@ export function useDeepLinkVerification({
       return;
     }
 
-    // Prefer the sending tab's remembered email; fall back to the email
-    // carried in the link's continue URL so the link also works when opened
-    // in a different browser/device (no localStorage record exists there).
     const pendingEmail =
       peekPendingRegistrationEmail() ?? email?.trim() ?? null;
     if (!pendingEmail) {
@@ -88,16 +85,8 @@ export function useDeepLinkVerification({
           peekPendingRegistrationEmail()?.toLowerCase() ===
           claimedEmail.toLowerCase();
         if (sameBrowserSender) {
-          // The link was opened in the same browser that sent it: hand the raw
-          // link over to shared storage so the original tab can authenticate
-          // when the profile is submitted (deferred, existing behavior).
           rememberPendingAuthLink(link);
         } else {
-          // Different browser/device: consume the sign-in link NOW so the
-          // Firebase account is created with the email verified server-side.
-          // The original sending tab detects that transition through
-          // registration-status and resumes via a custom-token session,
-          // mirroring the same-browser outcome.
           try {
             await signInWithEmailLink(getFirebaseAuth(), claimedEmail, link);
           } catch {

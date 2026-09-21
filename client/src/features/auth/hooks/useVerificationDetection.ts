@@ -76,9 +76,6 @@ export function useVerificationDetection({
     optionsRef.current.onVerified();
   }, []);
 
-  // Duplicate registration guard: a completed account already owns this
-  // email, so the flow stops right here with the clear duplicate message —
-  // no handoff to Create Account and never a navigation to Sign In.
   const settleAlreadyRegistered = useCallback((): void => {
     if (settledRef.current) {
       return;
@@ -139,8 +136,6 @@ export function useVerificationDetection({
           setState('transientError');
           return;
         }
-        // The code may already have been applied by the hosted email
-        // handler. Fall back to resolving through the status endpoint.
         const remembered = peekPendingRegistrationEmail()?.trim() ?? '';
         if (remembered) {
           await resolveStatusFlow(remembered);
@@ -168,11 +163,6 @@ export function useVerificationDetection({
     [resolveRegistrationSessionOutcome, resolveStatusFlow, settleUnrecoverable],
   );
 
-  // The emailed SIGN-IN link landing directly on the app proves inbox
-  // ownership without provisioning anything: the raw link is stashed for the
-  // deferred Create Account step, and the claimed email carries over to the
-  // registration screen. A completed account reusing this landing is a
-  // duplicate registration attempt — blocked before any handoff happens.
   const pendingOobCodeRef = useRef<string | undefined>(undefined);
 
   const runSignInLanding = useCallback(async (): Promise<void> => {
@@ -226,12 +216,6 @@ export function useVerificationDetection({
     [runLanding, runSignInLanding],
   );
 
-  // Background polling while the user waits after Send Verification Link.
-  // Auto-navigation requires a WITNESSED transition: the first poll must see
-  // the account unverified and a later one verified — proof the emailed link
-  // was just clicked in some tab/window. Accounts already verified on first
-  // sight are left untouched: the form stays usable and Send Verification
-  // Link remains freely repeatable.
   const seenVerifiedRef = useRef(false);
   const awaitVerifiedTransition = useCallback(async (): Promise<void> => {
     if (settledRef.current || inFlightRef.current || seenVerifiedRef.current) {
@@ -256,15 +240,9 @@ export function useVerificationDetection({
       }
       if (!hasObservedUnverified()) {
         if (optionsRef.current.active) {
-          // This tab sent the link and is actively waiting on it, so finding
-          // the account already verified on first sight means the link was
-          // consumed elsewhere (different browser/device). Advance instead of
-          // waiting for a witnessed transition, mirroring the same-browser
-          // outcome reachable through the broadcast handoff.
           try {
             await resolveRegistrationSessionOutcome(email);
           } catch {
-            // Transient failure — keep waiting for the next poll.
           }
         } else {
           seenVerifiedRef.current = true;
@@ -274,7 +252,6 @@ export function useVerificationDetection({
       try {
         await resolveRegistrationSessionOutcome(email);
       } catch {
-        // Transient failure — keep waiting for the next poll.
       }
     } finally {
       inFlightRef.current = false;
