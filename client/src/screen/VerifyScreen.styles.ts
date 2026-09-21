@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../theme/theme';
-import { radius, spacing } from '../theme/spacing';
+import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import {
   INTRO_TITLE_FONT,
