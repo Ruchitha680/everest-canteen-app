@@ -24,6 +24,44 @@ export function hasNativeFirebaseMessaging(): boolean {
   return NativeModules.NativeRNFBTurboApp != null;
 }
 
+let firestoreNoiseGuardInstalled = false;
+
+function silenceFirestoreConnectivityNoise(): void {
+  if (firestoreNoiseGuardInstalled || typeof console === 'undefined') {
+    return;
+  }
+  firestoreNoiseGuardInstalled = true;
+
+  const matchesReachabilityNoise = (args: unknown[]): boolean =>
+    args.some(
+      (arg) =>
+        typeof arg === 'string' &&
+        arg.includes('Could not reach Cloud Firestore backend'),
+    );
+
+  const collect = (
+    method: 'warn' | 'error',
+  ): ((...args: unknown[]) => void) => {
+    const original = console[method].bind(console) as (
+      ...args: unknown[]
+    ) => void;
+    return (...args: unknown[]) => {
+      if (matchesReachabilityNoise(args)) {
+        return;
+      }
+      original(...args);
+    };
+  };
+
+  const guarded = console as unknown as {
+    warn: (...args: unknown[]) => void;
+    error: (...args: unknown[]) => void;
+  };
+  guarded.warn = collect('warn');
+  guarded.error = collect('error');
+}
+silenceFirestoreConnectivityNoise();
+
 function ensureApp() {
   if (cachedApp) {
     return cachedApp;
