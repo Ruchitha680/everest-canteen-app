@@ -85,6 +85,42 @@ describe('useConnectivity (014-offline-screen)', () => {
     await harness.render();
 
     expect(harness.state.isOffline).toBe(false);
+    expect(harness.state.isPending).toBe(false);
+  });
+
+  it('stays undetermined until the first NetInfo reading arrives', async () => {
+    let resolveFetch!: (s: NetInfoState) => void;
+    (NetInfo.fetch as jest.Mock).mockImplementation(
+      () =>
+        new Promise<NetInfoState>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const harness = createHarness();
+    await harness.render();
+
+    expect(harness.state.isPending).toBe(true);
+
+    await act(async () => {
+      resolveFetch(ONLINE);
+      await Promise.resolve();
+    });
+
+    expect(harness.state.isPending).toBe(false);
+    expect(harness.state.isOffline).toBe(false);
+  });
+
+  it('first offline reading decides immediately without the settle window', async () => {
+    (NetInfo.fetch as jest.Mock).mockResolvedValue(
+      DISCONNECTED as unknown as NetInfoState,
+    );
+    const harness = createHarness();
+    await harness.render();
+
+    // No advanceSettle(): the very first reading (e.g. a fresh page load while
+    // the network is down) must block right away, not after the debounce.
+    expect(harness.state.isOffline).toBe(true);
+    expect(harness.state.isPending).toBe(false);
   });
 
   it('goes offline after the settle window when the connection drops', async () => {

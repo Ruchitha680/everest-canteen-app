@@ -9,6 +9,7 @@ import { OfflineGate } from './OfflineGate';
 
 const mockConnectivity = {
   isOffline: false,
+  isPending: false,
   forceOnline: jest.fn(),
   snapshot: { isConnected: true, isInternetReachable: true },
 };
@@ -74,6 +75,7 @@ describe('OfflineGate (014-offline-screen)', () => {
 
   beforeEach(() => {
     mockConnectivity.isOffline = false;
+    mockConnectivity.isPending = false;
     mockConnectivity.forceOnline.mockClear();
     mockCheckReachability.mockReset();
     mockCheckReachability.mockResolvedValue(true);
@@ -105,6 +107,30 @@ describe('OfflineGate (014-offline-screen)', () => {
     expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
       0,
     );
+  });
+
+  it('mounts nothing until the first connectivity reading decides', async () => {
+    mockConnectivity.isPending = true;
+    mockConnectivity.isOffline = false;
+    const harness = await renderGate();
+
+    expect(
+      harness.tree.root
+        .findAllByType(Text)
+        .some((node) => String(node.props.children).includes('CONTENT')),
+    ).toBe(false);
+    expect(
+      harness.tree.root.findAllByProps({ testID: 'offline-screen' }),
+    ).toHaveLength(0);
+
+    mockConnectivity.isPending = false;
+    await harness.update();
+
+    expect(
+      harness.tree.root
+        .findAllByType(Text)
+        .some((node) => String(node.props.children).includes('CONTENT')),
+    ).toBe(true);
   });
 
   it('overlays the OfflineScreen while offline, keeping children rendered', async () => {

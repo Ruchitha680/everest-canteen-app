@@ -4,6 +4,7 @@ import { OfflineProvider, useOffline } from './OfflineContext';
 
 const mockConnectivity = {
   isOffline: false,
+  isPending: false,
   forceOnline: jest.fn(),
   snapshot: { isConnected: true, isInternetReachable: true },
 };
@@ -57,6 +58,7 @@ function createHarness() {
 describe('OfflineContext (014-offline-screen)', () => {
   beforeEach(() => {
     mockConnectivity.isOffline = false;
+    mockConnectivity.isPending = false;
     mockConnectivity.forceOnline.mockClear();
     mockCheckReachability.mockReset();
     mockCheckReachability.mockResolvedValue(true);
@@ -67,8 +69,17 @@ describe('OfflineContext (014-offline-screen)', () => {
     await harness.render();
 
     expect(harness.state.isOffline).toBe(false);
+    expect(harness.state.isPending).toBe(false);
     expect(harness.state.isBlocked).toBe(false);
     expect(harness.state.isChecking).toBe(false);
+  });
+
+  it('exposes the undetermined phase until the first reading decides', async () => {
+    mockConnectivity.isPending = true;
+    const harness = createHarness();
+    await harness.render();
+
+    expect(harness.state.isPending).toBe(true);
   });
 
   it('reflects an offline connectivity signal and blocks the app behind the gate', async () => {

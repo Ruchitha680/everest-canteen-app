@@ -13,7 +13,7 @@ import type { OfflineState } from '../types';
 const OfflineContext = createContext<OfflineState | undefined>(undefined);
 
 export function OfflineProvider({ children }: { children: ReactNode }) {
-  const { isOffline, forceOnline } = useConnectivity();
+  const { isOffline, isPending, forceOnline } = useConnectivity();
   const [isChecking, setIsChecking] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
 
@@ -46,7 +46,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
   return (
     <OfflineContext.Provider
-      value={{ isOffline, isBlocked, isChecking, retry }}
+      value={{ isOffline, isPending, isBlocked, isChecking, retry }}
     >
       {children}
     </OfflineContext.Provider>
