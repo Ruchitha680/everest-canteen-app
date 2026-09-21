@@ -87,8 +87,10 @@ jest.mock('../../../cart/context/CartWarningContext', () => ({
   }),
 }));
 
+const mockToastShow = jest.fn();
+const mockToastDismiss = jest.fn();
 jest.mock('../../../toast/context/ToastContext', () => ({
-  useToast: () => ({ show: jest.fn(), dismiss: jest.fn() }),
+  useToast: () => ({ show: mockToastShow, dismiss: mockToastDismiss }),
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -169,19 +171,6 @@ async function renderOrdersScreen() {
   return tree;
 }
 
-function findBanner(tree: renderer.ReactTestRenderer): string | null {
-  try {
-    const banner = tree.root.findByProps({ testID: 'removal-banner' });
-    const textNode = banner.findAll(
-      (n) =>
-        n.props.testID === undefined && typeof n.props.children === 'string',
-    );
-    return textNode.length > 0 ? textNode[0]!.props.children : null;
-  } catch {
-    return null;
-  }
-}
-
 function switchTab(
   tree: renderer.ReactTestRenderer,
   key: 'ongoing' | 'delivered',
@@ -206,6 +195,8 @@ function isItemInCart(
 describe('OrdersScreen reactive item removal', () => {
   beforeEach(() => {
     mockMenuItems = [{ ...MAGGIE_ITEM }];
+    mockToastShow.mockClear();
+    mockToastDismiss.mockClear();
     mockUseCartValidation.mockReturnValue({
       hasUnavailableItems: false,
       hasQuantityViolations: false,
@@ -245,14 +236,9 @@ describe('OrdersScreen reactive item removal', () => {
 
     expect(isItemInCart(tree, 'item-1')).toBe(false);
 
-    const toast = tree.root.findByProps({ testID: 'removal-banner' });
-    expect(toast).toBeDefined();
-    const toastTexts = toast.findAllByType(Text);
-    const toastText = toastTexts.find(
-      (t) => typeof t.props.children === 'string',
-    );
-    expect(toastText!.props.children).toBe(
+    expect(mockToastShow).toHaveBeenCalledWith(
       strings.orders.itemHidden.replace('{name}', 'Maggie'),
+      { header: strings.orders.removedHeader, type: 'error' },
     );
   });
 
@@ -273,14 +259,9 @@ describe('OrdersScreen reactive item removal', () => {
 
     expect(isItemInCart(tree, 'item-1')).toBe(false);
 
-    const toast = tree.root.findByProps({ testID: 'removal-banner' });
-    expect(toast).toBeDefined();
-    const toastTexts = toast.findAllByType(Text);
-    const toastText = toastTexts.find(
-      (t) => typeof t.props.children === 'string',
-    );
-    expect(toastText!.props.children).toBe(
+    expect(mockToastShow).toHaveBeenCalledWith(
       strings.orders.itemDeleted.replace('{name}', 'Maggie'),
+      { header: strings.orders.removedHeader, type: 'error' },
     );
   });
 
@@ -291,7 +272,7 @@ describe('OrdersScreen reactive item removal', () => {
       tree.root.findByProps({ children: 'add' }).props.onPress();
     });
 
-    expect(findBanner(tree)).toBeNull();
+    expect(mockToastShow).not.toHaveBeenCalled();
   });
 
   it('does not show the unavailable toast on the delivered tab', async () => {
@@ -320,10 +301,10 @@ describe('OrdersScreen reactive item removal', () => {
       tree.root.findByProps({ children: 'add' }).props.onPress();
     });
 
-    expect(findBanner(tree)).toBeNull();
+    expect(mockToastShow).not.toHaveBeenCalled();
   });
 
-  it('switching to the delivered tab hides an already-shown unavailable toast', async () => {
+  it('dismisses an already-shown unavailable toast when switching to the delivered tab', async () => {
     const tree = await renderOrdersScreen();
 
     await act(async () => {
@@ -347,12 +328,13 @@ describe('OrdersScreen reactive item removal', () => {
       tree.root.findByProps({ children: 'add' }).props.onPress();
     });
 
-    expect(findBanner(tree)).toBe(
+    expect(mockToastShow).toHaveBeenCalledWith(
       strings.orders.itemHidden.replace('{name}', 'Maggie'),
+      { header: strings.orders.removedHeader, type: 'error' },
     );
 
     switchTab(tree, 'delivered');
 
-    expect(findBanner(tree)).toBeNull();
+    expect(mockToastDismiss).toHaveBeenCalled();
   });
 });

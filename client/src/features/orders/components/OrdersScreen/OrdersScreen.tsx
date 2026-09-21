@@ -33,6 +33,7 @@ import { SegmentedToggle } from '../../../../components/SegmentedToggle/Segmente
 import { InlineWarning } from '../../../../components/InlineWarning/InlineWarning';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useToast } from '../../../toast/context/ToastContext';
 import { OrderCard } from '../OrderCard/OrderCard';
 import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
 import { NotificationPermissionModal } from '../../../../components/NotificationPermissionModal/NotificationPermissionModal';
@@ -80,6 +81,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
   const theme = useTheme();
   const responsive = useResponsive();
+  const toast = useToast();
   const styles = createStyles(theme, isCompact, {
     scale: responsive.scale,
   });
@@ -137,9 +139,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const webviewResolveRef = useRef<((result: CheckoutResult) => void) | null>(
     null,
   );
-
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevItemsRef = useRef<
     Map<string, { name: string; isAvailable: boolean }>
   >(new Map());
@@ -214,14 +213,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     handleDismissNotificationBanner,
     setNotificationEnabled,
   ]);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -393,16 +384,10 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
               : strings.orders.itemsHidden.replace('{names}', namesStr);
         }
 
-        if (toastTimerRef.current) {
-          clearTimeout(toastTimerRef.current);
-        }
-
-        setToastMessage(msg);
-
-        toastTimerRef.current = setTimeout(() => {
-          toastTimerRef.current = null;
-          setToastMessage(null);
-        }, 4000);
+        toast.show(msg, {
+          header: strings.orders.removedHeader,
+          type: 'error',
+        });
       }
 
       const next = new Map<string, { name: string; isAvailable: boolean }>();
@@ -421,6 +406,12 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       prevItemsRef.current = next;
     }
   }, [items, cart, isFocused, statusTab]);
+
+  useEffect(() => {
+    if (statusTab !== 'ongoing') {
+      toast.dismiss();
+    }
+  }, [statusTab, toast]);
 
   useEffect(() => {
     let mounted = true;
@@ -855,24 +846,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                   : 'orders-history-list'
               }
             >
-              {statusTab === 'ongoing' && toastMessage ? (
-                <View
-                  style={styles.removalBanner}
-                  testID="removal-banner"
-                  accessibilityRole="alert"
-                >
-                  <View style={styles.removalBannerIcon}>
-                    <MaterialIcons
-                      name="error"
-                      size={14}
-                      color={theme.colors.textPrimary}
-                    />
-                  </View>
-
-                  <Text style={styles.removalBannerText}>{toastMessage}</Text>
-                </View>
-              ) : null}
-
               {statusTab === 'delivered' ? (
                 <>
                   <Text
