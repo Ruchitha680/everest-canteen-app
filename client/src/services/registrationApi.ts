@@ -21,6 +21,7 @@ export async function requestRegistrationSession(
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
         body: JSON.stringify({ email }),
       },
     );
@@ -66,6 +67,7 @@ export async function checkRegistrationStatus(
   try {
     const response = await fetch(
       `${baseUrl}/api/v1/auth/registration-status?email=${encodeURIComponent(email)}`,
+      { cache: 'no-store' },
     );
 
     if (!response.ok) {
@@ -98,6 +100,7 @@ export async function fetchResetEligibility(
   try {
     const response = await fetch(
       `${baseUrl}/api/v1/auth/registration-status?email=${encodeURIComponent(email)}`,
+      { cache: 'no-store' },
     );
 
     if (!response.ok) {
@@ -158,6 +161,7 @@ async function fetchProfileExists(email: string): Promise<boolean | null> {
   try {
     const response = await fetch(
       `${baseUrl}/api/v1/users/exists?email=${encodeURIComponent(email)}`,
+      { cache: 'no-store' },
     );
     if (!response.ok) {
       return null;

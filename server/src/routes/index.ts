@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { statusHandler } from '../controllers/statusController';
 import { registrationStatusHandler } from '../controllers/registrationStatusController';
 import { registrationSessionHandler } from '../controllers/registrationSessionController';
@@ -78,9 +78,13 @@ import {
 export function createRouter(): Router {
   const router = Router();
 
-  // Data-leak guard for every API registered below: strips internal/sensitive
-  // fields from every `res.json` payload before it leaves the server.
   router.use(safeguardResponse);
+  const noIdentityCache: RequestHandler = (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  };
+  router.use('/api/v1/auth/registration-status', noIdentityCache);
+  router.use('/api/v1/auth/registration-session', noIdentityCache);
   router.get('/api/status', statusHandler);
   router.get('/api/v1/auth/registration-status', registrationStatusHandler);
   router.post('/api/v1/auth/registration-session', registrationSessionHandler);
@@ -88,16 +92,10 @@ export function createRouter(): Router {
     '/api/v1/auth/password-reset-invalidate',
     passwordResetInvalidateHandler,
   );
-  // Profile reads/writes are self-scoped: the handlers derive the identity
-  // from the verified ID token (requireAuth) and ignore any uid/email in the
-  // request, so no caller can read or modify another member's account.
   router.get('/api/v1/users/profile', requireAuth, getUserProfileHandler);
   router.post('/api/v1/users/profile', requireAuth, saveUserProfileHandler);
   router.patch('/api/v1/users/profile', requireAuth, patchUserProfileHandler);
   router.delete('/api/v1/users/profile', requireAuth, deleteUserProfileHandler);
-  // Pre-auth registration gate: answers only `{ exists: boolean }` and is
-  // deliberately public so the sign-in/registration flow can run before the
-  // caller has a Firebase session.
   router.get('/api/v1/users/exists', userExistsHandler);
 
   router.post('/api/v1/cart/items', requireAuth, cartController);
@@ -131,10 +129,6 @@ export function createRouter(): Router {
 
   router.get('/api/v1/menu/items', listMenuHandler);
   router.get('/api/v1/menu/items/stream', menuItemsStreamHandler);
-  // Menu writes are chef-scoped just like kitchen/orders and canteen status:
-  // a verified Firebase ID token whose email matches CHEF_EMAIL (requireAuth +
-  // requireChef). The controllers additionally require the x-menu-write-token
-  // header guard as a second authorization layer.
   router.post(
     '/api/v1/menu/items',
     requireAuth,
@@ -187,7 +181,6 @@ export function createRouter(): Router {
     kitchenStreamHandler,
   );
 
-  // Ticket routes
   router.get('/api/v1/tickets', requireAuth, ticketsListController);
   router.get('/api/v1/tickets/stream', requireAuth, ticketsStreamHandler);
   router.post('/api/v1/tickets', requireAuth, ticketsCreateController);
@@ -235,11 +228,6 @@ export function createRouter(): Router {
     setNotificationsEnabledHandler,
   );
 
-  // Deprecated alias: the old FCM-only route. Kept so clients that still call
-  // `/api/v1/users/fcm-token` keep registering; the unified handler stores
-  // these as `kind: 'web'` records in the same per-user token list. Both names
-  // land in the same controller and share the same token store as the order
-  // notification flow.
   router.post('/api/v1/users/fcm-token', requireAuth, registerFCMTokenHandler);
   router.delete('/api/v1/users/fcm-token', requireAuth, removeFCMTokenHandler);
 

@@ -46,6 +46,7 @@ describe('requestRegistrationSession', () => {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
         body: JSON.stringify({ email: 'alice@everest.engineering' }),
       },
     );
@@ -140,6 +141,7 @@ describe('checkRegistrationStatus', () => {
     ).resolves.toBe('verified');
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.test/api/v1/auth/registration-status?email=bob%40everest.engineering',
+      { cache: 'no-store' },
     );
   });
 
@@ -200,6 +202,7 @@ describe('fetchResetEligibility', () => {
     ).resolves.toBe('registered');
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.test/api/v1/auth/registration-status?email=alice%40everest.engineering',
+      { cache: 'no-store' },
     );
   });
 
@@ -282,6 +285,7 @@ describe('checkEmailAvailability', () => {
     expect(fn).toHaveBeenCalledTimes(1);
     expect(fn).toHaveBeenCalledWith(
       'https://api.test/api/v1/users/exists?email=taken%40everest.engineering',
+      { cache: 'no-store' },
     );
   });
 
@@ -297,6 +301,7 @@ describe('checkEmailAvailability', () => {
     expect(fn).toHaveBeenCalledTimes(2);
     expect(fn).toHaveBeenLastCalledWith(
       expect.stringContaining('/api/v1/auth/registration-status?email='),
+      { cache: 'no-store' },
     );
   });
 
