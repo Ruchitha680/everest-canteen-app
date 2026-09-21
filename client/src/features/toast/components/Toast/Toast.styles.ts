@@ -1,62 +1,70 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
+import type { ToastType } from '../../types';
 
-export function createStyles(theme: Theme) {
+export function getToastPalette(
+  theme: Theme,
+): Record<ToastType, { background: string }> {
+  return {
+    success: {
+      background: theme.colors.success,
+    },
+    error: {
+      background: theme.colors.error,
+    },
+    info: {
+      background: theme.colors.toastInfo,
+    },
+    warning: {
+      background: theme.colors.warning,
+    },
+  };
+}
+
+export function createStyles(theme: Theme, topInset: number) {
+  const isWeb = Platform.OS === 'web';
+
   return StyleSheet.create({
     container: {
-      position: 'absolute',
-      top: theme.spacing.lg,
-      left: theme.spacing.md,
-      right: theme.spacing.md,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.sm,
+      position: (isWeb ? 'fixed' : 'absolute') as 'absolute',
+      top: topInset + theme.spacing.md,
+      left: isWeb ? undefined : theme.spacing.sm,
+      right: isWeb ? theme.spacing.lg : theme.spacing.sm,
+      width: isWeb ? 360 : undefined,
+      maxWidth: isWeb ? '100%' : undefined,
+      // Fixed height so every toast renders as the same box regardless of
+      // content length (header line + 2 message lines + padding). Single-line
+      // content is vertically centered by `alignItems`.
+      height: 88,
+      zIndex: 9999,
+      elevation: 6,
+      borderRadius: theme.radius.control,
       paddingVertical: theme.spacing.md,
       paddingHorizontal: theme.spacing.lg,
-      borderRadius: theme.radius.field,
-      backgroundColor: theme.colors.lightDelete,
-      borderLeftWidth: 3,
-      borderLeftColor: theme.colors.delete,
-      borderWidth: 1,
-      borderColor: theme.colors.deleteBorder,
-      shadowColor: theme.shadow.shadowColor,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
-      elevation: 4,
-      zIndex: 9999,
-      opacity: 0,
-      transform: [{ translateY: -10 }],
-    },
-    containerVisible: {
-      opacity: 1,
-      transform: [{ translateY: 0 }],
-    },
-    iconCircle: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: theme.colors.delete,
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
+      shadowColor: theme.shadow.shadowColor,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.15,
+      shadowRadius: 10,
+    },
+    textWrap: {
+      flex: 1,
+      gap: theme.spacing.xs,
+    },
+    header: {
+      fontFamily: theme.fonts.bold,
+      fontSize: theme.typography.size.md,
+      lineHeight: 21,
+      letterSpacing: 0.6,
+      textTransform: 'uppercase',
     },
     message: {
-      flex: 1,
-      fontFamily: theme.typography.family.medium,
+      fontFamily: theme.fonts.regular,
       fontSize: theme.typography.size.sm,
-      color: theme.colors.delete,
-      lineHeight: theme.typography.size.sm + 5,
-    },
-    dismissButton: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: theme.colors.deleteBorder,
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
+      lineHeight: 19,
+      flexShrink: 1,
     },
   });
 }

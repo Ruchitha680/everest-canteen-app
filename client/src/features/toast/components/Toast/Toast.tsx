@@ -1,56 +1,97 @@
-import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { useEffect, useRef } from 'react';
+import { Animated, Easing, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { createStyles } from './Toast.styles';
+import type { ToastProps } from '../../types';
+import {
+  DEFAULT_TOAST_DURATION_MS,
+  TOAST_ENTER_DURATION_MS,
+  TOAST_EXIT_DURATION_MS,
+} from '../../constants';
+import { createStyles, getToastPalette } from './Toast.styles';
 
-interface ToastProps {
-  message: string;
-  onDismiss: () => void;
-  testID?: string;
-}
+const ENTER_SLIDE_OFFSET = -28;
 
-export function Toast({ message, onDismiss, testID }: ToastProps) {
+export function Toast({
+  header,
+  message,
+  type = 'info',
+  duration,
+  testID,
+  onDismiss,
+}: ToastProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
-  const [visible, setVisible] = useState(false);
+  const insets = useSafeAreaInsets();
+  const styles = createStyles(theme, insets.top);
+  const palette = getToastPalette(theme)[type];
+  const progress = useRef(new Animated.Value(0)).current;
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
 
   useEffect(() => {
-    const timer = setTimeout(() => setVisible(true), 50);
-    return () => clearTimeout(timer);
-  }, []);
+    Animated.timing(progress, {
+      toValue: 1,
+      duration: TOAST_ENTER_DURATION_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+
+    let exitTimer: ReturnType<typeof setTimeout> | null = null;
+    const holdTimer = setTimeout(() => {
+      Animated.timing(progress, {
+        toValue: 0,
+        duration: TOAST_EXIT_DURATION_MS,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+      exitTimer = setTimeout(() => {
+        onDismissRef.current?.();
+      }, TOAST_EXIT_DURATION_MS);
+    }, duration ?? DEFAULT_TOAST_DURATION_MS);
+
+    return () => {
+      clearTimeout(holdTimer);
+      if (exitTimer) {
+        clearTimeout(exitTimer);
+      }
+      progress.stopAnimation();
+    };
+  }, [duration, progress, message, header]);
+
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [ENTER_SLIDE_OFFSET, 0],
+  });
 
   return (
-    <View
-      style={[styles.container, visible && styles.containerVisible]}
+    <Animated.View
+      style={[
+        styles.container,
+        {
+          backgroundColor: palette.background,
+          opacity: progress,
+          transform: [{ translateY }],
+        },
+      ]}
       testID={testID}
       accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
     >
-      <View style={styles.iconCircle}>
-        <MaterialIcons
-          name="error"
-          size={14}
-          color={theme.colors.textPrimary}
-        />
+      <View style={styles.textWrap}>
+        <Text
+          style={[styles.header, { color: theme.colors.textPrimary }]}
+          numberOfLines={1}
+        >
+          {header}
+        </Text>
+        <Text
+          style={[styles.message, { color: theme.colors.textPrimary }]}
+          numberOfLines={2}
+        >
+          {message}
+        </Text>
       </View>
-      <Text style={styles.message} numberOfLines={3}>
-        {message}
-      </Text>
-      <Pressable
-        onPress={onDismiss}
-        style={styles.dismissButton}
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss notification"
-        hitSlop={8}
-        testID={testID ? `${testID}-dismiss` : undefined}
-      >
-        <MaterialIcons
-          name="close"
-          size={14}
-          color={theme.colors.textPrimary}
-        />
-      </Pressable>
-    </View>
+    </Animated.View>
   );
 }
