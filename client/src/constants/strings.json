@@ -32,6 +32,7 @@
       "invalidCredentials": "Invalid password.",
       "organizationOnly": "Incorrect email. Only organizational email addresses are accepted.",
       "accountNotFound": "No account found. Please register to continue.",
+      "accountNotFoundHeader": "Login failed",
       "tooManyRequests": "Too many attempts. Please try again later.",
       "userDisabled": "This account has been disabled. Contact support.",
       "networkError": "Check your connection and try again.",
@@ -70,6 +71,7 @@
       "hidePassword": "Hide password",
       "createAccount": "Create Account",
       "successToast": "Registration successful!",
+      "successToastHeader": "Welcome",
       "fullNameRequired": "Full Name is required",
       "fullNameTooLong": "Full Name must be 13 characters or fewer",
       "emailRequired": "Email address is required",
@@ -88,7 +90,11 @@
       "verificationCheckFailed": "We couldn't confirm your verification just now. Please recheck your status.",
       "verifiedEmailUnavailable": "We couldn't confirm your verified email. Please verify your email again.",
       "recheckStatus": "Recheck status",
-      "sendLink": "Send Verification Link"
+      "sendLink": "Send Verification Link",
+      "sentLinkHeader": "Link sent",
+      "sentLinkToast": "Please check your inbox and spam folder to complete your profile.",
+      "emailAlreadyRegisteredHeader": "Already registered",
+      "emailAlreadyRegisteredToast": "You already have an account — try signing in instead."
     },
 
     "emailVerified": {
@@ -249,11 +255,14 @@
     "reportFailed": "We couldn't submit your ticket. Please try again.",
     "updateFailed": "We couldn't save your changes. Please try again.",
     "reportSuccess": "Ticket submitted successfully",
+    "reportSuccessHeader": "Submitted",
     "updateSuccess": "Ticket updated successfully",
+    "updateSuccessHeader": "Updated",
     "deleteAction": "Delete ticket",
     "deleteConfirmTitle": "Delete this ticket?",
     "deleteConfirmBody": "This will permanently remove your ticket. This cannot be undone.",
-    "deleteSuccess": "Ticket deleted successfully"
+    "deleteSuccess": "Ticket deleted successfully",
+    "deleteSuccessHeader": "Deleted"
   },
 
   "cart": {
@@ -284,6 +293,7 @@
     "itemsHidden": "{names} are no longer available and were removed from your cart.",
     "itemDeleted": "{name} was removed from the menu and your cart.",
     "itemsDeleted": "{names} were removed from the menu and your cart.",
+    "removedHeader": "Removed",
     "processingOrder": "Processing your order…",
     "noPhoneOnFile": "No phone on file",
     "unknownCustomer": "Unknown member",
