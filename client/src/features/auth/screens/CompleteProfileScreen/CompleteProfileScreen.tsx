@@ -15,11 +15,11 @@ import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButto
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import strings from '../../../../constants/strings.json';
-import { Feather } from '@expo/vector-icons';
 import { getAuthenticatedEmail } from '../../../../services/firebase/firebase';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { CompleteAccount, VerifiedEmailSource } from '../../types';
 import { EmailAddressField } from '../../components/EmailAddressField/EmailAddressField';
+import { Toast } from '../../../toast/components/Toast/Toast';
 import { useSession } from '../../context/SessionContext';
 import { useDeepLinkVerification } from '../../hooks/useDeepLinkVerification';
 import { useRegistrationForm } from '../../hooks/useRegistrationForm';
@@ -73,18 +73,12 @@ export function CompleteProfileScreen({
   const [handoffMissing, setHandoffMissing] = useState(false);
   const [pendingNavigate, setPendingNavigate] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (navigateTimerRef.current) {
         clearTimeout(navigateTimerRef.current);
         navigateTimerRef.current = null;
-      }
-
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = null;
       }
     };
   }, []);
@@ -150,10 +144,6 @@ export function CompleteProfileScreen({
       // is published at the same moment to keep the Menu guard from bouncing
       // the freshly registered member back to Sign-In.
       setToastMessage(strings.auth.registration.successToast);
-      toastTimerRef.current = setTimeout(() => {
-        toastTimerRef.current = null;
-        setToastMessage(null);
-      }, 4000);
       navigateTimerRef.current = setTimeout(() => {
         navigateTimerRef.current = null;
         setRole('user');
@@ -347,24 +337,18 @@ export function CompleteProfileScreen({
               titleStyle={{ fontSize: 18 }}
             />
           </View>
-
-          {toastMessage ? (
-            <View
-              testID="complete-profile-toast"
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-              style={styles.toast}
-            >
-              <Feather
-                name="check-circle"
-                size={18}
-                color={theme.colors.green}
-              />
-              <Text style={styles.toastText}>{toastMessage}</Text>
-            </View>
-          ) : null}
         </ScrollView>
       </KeyboardAvoidingContainer>
+
+      {toastMessage ? (
+        <Toast
+          header={strings.auth.registration.successToastHeader}
+          message={toastMessage}
+          type="success"
+          testID="complete-profile-toast"
+          onDismiss={() => setToastMessage(null)}
+        />
+      ) : null}
     </View>
   );
 }

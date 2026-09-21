@@ -22,6 +22,10 @@ import {
 } from '../../services/verifiedEmailSource';
 import { createStyles } from './CompleteProfileScreen.styles';
 import { CompleteProfileScreen } from './CompleteProfileScreen';
+import {
+  DEFAULT_TOAST_DURATION_MS,
+  TOAST_EXIT_DURATION_MS,
+} from '../../../toast/constants';
 
 const mockGetAuthenticatedEmail = jest.fn(
   (): string | null => 'aayush@example.com',
@@ -245,7 +249,7 @@ describe('CompleteProfileScreen', () => {
         .filter((value) => value === registration.successToast),
     ).toHaveLength(1);
     const toast = root.findByProps({ testID: 'complete-profile-toast' });
-    expect(toast.props.accessibilityRole).toBe('alert');
+    expect(toast.findByProps({ accessibilityRole: 'alert' })).toBeTruthy();
   });
 
   it('shows the loading state and navigates to Menu after success', async () => {
@@ -312,7 +316,7 @@ describe('CompleteProfileScreen', () => {
     jest.useRealTimers();
   });
 
-  it('hides the success toast automatically after 4 seconds', async () => {
+  it('hides the success toast automatically after ~3 seconds', async () => {
     jest.useFakeTimers();
     const complete = createCompleteMock();
     const root = await renderScreen({
@@ -330,14 +334,14 @@ describe('CompleteProfileScreen', () => {
     ).toBeDefined();
 
     await act(async () => {
-      jest.advanceTimersByTime(3999);
+      jest.advanceTimersByTime(DEFAULT_TOAST_DURATION_MS - 1);
     });
     expect(
       root.findByProps({ testID: 'complete-profile-toast' }),
     ).toBeDefined();
 
     await act(async () => {
-      jest.advanceTimersByTime(1);
+      jest.advanceTimersByTime(1 + TOAST_EXIT_DURATION_MS + 1);
     });
     expect(
       root.findAllByProps({ testID: 'complete-profile-toast' }),

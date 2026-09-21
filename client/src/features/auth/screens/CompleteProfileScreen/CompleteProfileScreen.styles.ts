@@ -102,23 +102,5 @@ export const createStyles = (
     actions: {
       marginTop: spacing.sm,
     },
-    toast: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.sm,
-      marginTop: spacing.md,
-      paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.md,
-      borderRadius: radius.field,
-      backgroundColor: colors.lightGreen,
-    },
-    toastText: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.md,
-      color: colors.green,
-      textAlign: 'center',
-      flexShrink: 1,
-    },
   });
 };
