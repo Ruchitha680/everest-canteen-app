@@ -242,8 +242,7 @@ export function useVerificationDetection({
         if (optionsRef.current.active) {
           try {
             await resolveRegistrationSessionOutcome(email);
-          } catch {
-          }
+          } catch {}
         } else {
           seenVerifiedRef.current = true;
         }
@@ -251,8 +250,7 @@ export function useVerificationDetection({
       }
       try {
         await resolveRegistrationSessionOutcome(email);
-      } catch {
-      }
+      } catch {}
     } finally {
       inFlightRef.current = false;
     }
