@@ -13,6 +13,11 @@ export default function RootLayout({ children }: PropsWithChildren) {
           content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, viewport-fit=cover, shrink-to-fit=no"
         />
         <link rel="icon" type="image/png" href="/favicon.png" />
+        <link
+          rel="apple-touch-icon"
+          sizes="180x180"
+          href="/apple-touch-icon-180x180.png"
+        />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#065F46" />
         <script
