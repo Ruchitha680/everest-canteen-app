@@ -300,7 +300,6 @@ function addWebNotificationListeners(
                     : '') ??
                   'push',
               };
-
             });
           })
           .catch(() => undefined);
