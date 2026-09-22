@@ -13,14 +13,6 @@ const mockVerifyIdToken = jest.fn();
 const CHEF_EMAIL = 'chef@everest.engineering';
 const CHEF_HEADER = { Authorization: 'Bearer chef-token' };
 
-/**
- * Contract tests for the /api/v1/menu endpoints. The service runs in its
- * in-memory store mode (no Firebase env in tests) and is reset between
- * scenarios through the shared test hooks. Mutations are chef-gated: they
- * require a verified Firebase ID token whose email matches CHEF_EMAIL
- * (requireAuth + requireChef) plus the x-menu-write-token header guard.
- */
-
 const VALID_ITEM = {
   categoryId: 'lunch',
   name: 'Veg Biryani',
@@ -35,11 +27,8 @@ describe('/api/v1/menu contract', () => {
   beforeAll(() => {
     process.env.CHEF_EMAIL = CHEF_EMAIL;
     delete process.env.MENU_WRITE_TOKEN;
-    // Demo-mode opt-out so the header gate stays open during mutation scenarios.
     process.env.MENU_WRITE_ALLOW_OPEN = 'on';
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
-    // Explicit opt-in: the mutation scenarios below intentionally exercise
-    // the dev-only in-memory store.
     process.env.MENU_STORE = 'inmemory';
     app = createApp();
   });

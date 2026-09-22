@@ -1,13 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-/**
- * Static regression guard for the shipped Firestore rules (spec 007 +
- * PR #18 review): the web client live-follows BOTH `menuItems` and
- * `config/serviceStatus` via onSnapshot (menuRealtime.ts), so a rules
- * deploy must never remove either read channel. Emulator-based rules
- * tests can replace this once they land.
- */
 const RULES = readFileSync(
   path.join(__dirname, '..', '..', 'firestore.rules'),
   'utf8',

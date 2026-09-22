@@ -8,7 +8,7 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
   { colors, dimensions, radius, spacing, typography, fonts }: Theme,
-  _isCompact = false,
+  isCompact = false,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
   },
@@ -202,30 +202,6 @@ export const createStyles = (
       minHeight: 56,
       gap: spacing.sm,
     },
-    feeRows: {
-      backgroundColor: colors.totalCream,
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.sm,
-      paddingBottom: spacing.sm,
-    },
-    feeRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.sm,
-      marginBottom: 2,
-    },
-    feeLabel: {
-      flex: 1,
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.xs,
-      color: colors.textSecondary,
-    },
-    feeValue: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.xs,
-      color: colors.muted,
-    },
     totalLabel: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
@@ -235,6 +211,28 @@ export const createStyles = (
       fontFamily: fonts.bold,
       fontSize: s(typography.size.lg),
       color: colors.orangeValue,
+    },
+    feeDisclaimer: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      alignSelf: 'center',
+      width: isCompact ? '91%' : '96%',
+      gap: spacing.m,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.lg,
+      backgroundColor: colors.pillCream,
+      borderRadius: s(18),
+      borderWidth: isCompact ? 1.5 : 2,
+      borderColor: colors.focusE,
+      marginTop: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    feeDisclaimerText: {
+      ...typography.wrap,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.xs,
+      lineHeight: typography.size.xs + 4,
+      color: colors.warningText,
     },
 
     placeOrderArea: {

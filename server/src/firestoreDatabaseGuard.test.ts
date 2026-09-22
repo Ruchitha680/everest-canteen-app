@@ -1,13 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-/**
- * Guards the project-wide rule that every Firestore read/write goes to the
- * named `canteen` database (getCanteenFirestore / explicit database id) —
- * never `(default)`. A bare `getFirestore()` call silently targets
- * `(default)` and splits the data in two.
- */
-
 const REPO_ROOT = process.cwd();
 const ROOTS = [
   join(REPO_ROOT, 'server/src'),

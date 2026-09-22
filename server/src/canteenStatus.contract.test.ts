@@ -17,12 +17,6 @@ const USER_EMAIL = 'member@everest.engineering';
 const CHEF_HEADER = { Authorization: 'Bearer chef-token' };
 const USER_HEADER = { Authorization: 'Bearer user-token' };
 
-/**
- * Contract tests for /api/v1/canteen/status. Runs in the in-memory store
- * mode (no Firebase env in tests); state is reset between scenarios. The
- * Open/Paused mutation is chef-only (verified Firebase ID token whose email
- * matches CHEF_EMAIL); reads stay public.
- */
 describe('/api/v1/canteen/status contract', () => {
   const ORIGINAL_ENV = { ...process.env };
   let app: Express;
@@ -30,9 +24,7 @@ describe('/api/v1/canteen/status contract', () => {
   beforeAll(() => {
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
     process.env.CHEF_EMAIL = CHEF_EMAIL;
-    // Pin the in-memory store (already the documented mode for this suite) so
-    // firebase/cloud env vars set by the CI runner can't redirect it to
-    // Firestore and break these scenarios.
+
     process.env.MENU_STORE = 'inmemory';
     app = createApp();
   });
@@ -195,14 +187,9 @@ describe('/api/v1/canteen/status contract', () => {
           });
         },
       );
-      req.on('error', () => {
-        // Destroyed connections surface as 'aborted' on the response in
-        // newer Node (not ECONNRESET on the request); assertions happen in
-        // the PUT completion path below.
-      });
+      req.on('error', () => {});
       req.end();
 
-      // Wait for the SSE connection to establish, then PUT as the chef.
       setTimeout(() => {
         const putReq = http.request(
           `http://127.0.0.1:${port}/api/v1/canteen/status`,
@@ -216,7 +203,6 @@ describe('/api/v1/canteen/status contract', () => {
           },
           (res) => {
             res.resume();
-            // Give the SSE write time to arrive, then assert and close.
             setTimeout(() => {
               req.destroy();
               expect(received.length).toBeGreaterThanOrEqual(1);

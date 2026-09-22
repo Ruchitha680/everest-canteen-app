@@ -10,10 +10,6 @@ export function createApp(): Express {
 
   app.use(cors({ origin: env.corsOrigins }));
 
-  // Razorpay webhooks must be verified over the exact bytes Razorpay signed.
-  // Upstream layers may parse application/json into req.body before we run, so
-  // capture the raw stream opportunistically and let the controller fall back
-  // to re-serialising the parsed object (Razorpay sends minified JSON).
   app.use('/api/v1/webhooks/razorpay', (req, _res, next) => {
     const reqWithRaw = req as {
       rawBodyBytes?: string;

@@ -220,10 +220,6 @@ export async function getTicketDetails(
   return { ticket: await ensureRaisedByName(ticket) };
 }
 
-/**
- * Owner-only edit of an Open ticket's Title/Location/Category. Description and
- * status are intentionally immutable after creation.
- */
 export async function editOwnTicket(
   ticketId: string,
   uid: string,
@@ -248,12 +244,6 @@ export async function editOwnTicket(
   return { ticket: await ensureRaisedByName(updated) };
 }
 
-/**
- * Owner-only permanent deletion of a ticket. Enforcing ownership here (via
- * requireVisibleTicket) means a user can never remove a ticket raised by
- * someone else, even if they somehow reach the endpoint.
- * Only unresolved (Open) tickets can be deleted by the owner.
- */
 export async function deleteOwnTicket(
   ticketId: string,
   uid: string,
@@ -290,7 +280,6 @@ function outcomeToTicket(
   }
 }
 
-/** Chef-only Open → Resolved transition guarded by a transaction. */
 export async function resolveTicketAsChef(
   ticketId: string,
 ): Promise<TicketResponse> {
@@ -310,11 +299,6 @@ export async function resolveTicketAsChef(
   return outcomeToTicket(ticketId, outcome);
 }
 
-/**
- * Daily cleanup: removes exactly the tickets whose transaction-read status is
- * still Resolved; per-ticket atomicity means one failure never deletes a
- * ticket that flipped back to Open mid-run.
- */
 export async function purgeResolvedTickets(): Promise<number> {
   const candidates = await listTicketIdsByStatus('Resolved');
   let deleted = 0;
@@ -336,15 +320,6 @@ export interface ResolveContactsResult {
   phones: Record<string, string>;
 }
 
-/**
- * Privacy-scoped name/phone resolution (POST /api/v1/users/resolve-names).
- *
- * Members may only resolve their own contact details plus the reporters of
- * tickets they can see, and they only ever receive names — phones are reserved
- * for the chef, who may resolve any uid (orders and kitchen handoff rely on
- * this). Unknown or unauthorized uids are silently omitted rather than
- * rejected, so the caller can never probe which uids resolve to a profile.
- */
 export async function resolveTicketMemberContacts(
   uid: string,
   isChef: boolean,

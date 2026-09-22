@@ -2,13 +2,6 @@ import type { MenuItem, ServiceStatus } from '../types';
 import { getAuthenticatedIdToken } from '../../../services/firebase/firebase';
 import { apiBaseUrl } from '../../../services/registrationApi';
 
-/**
- * Remote menu sync over the Express API (spec 007). All failures are
- * non-fatal: the app keeps serving its cached/local list, matching SC-004.
- *
- * Remote traffic is explicitly gated behind EXPO_PUBLIC_MENU_REMOTE_SYNC=on
- * so plain dev runs and unit tests never hit the network by accident.
- */
 export function remoteSyncEnabled(): boolean {
   return process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC === 'on';
 }
@@ -17,22 +10,17 @@ export async function writeHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  // TEMPORARY pre-auth stub until spec 003 tokens land.
   const token = process.env.EXPO_PUBLIC_MENU_WRITE_TOKEN?.trim();
   if (token) {
     headers['x-menu-write-token'] = token;
   }
-  // Chef-scoped writes also require a verified Firebase ID token whose email
-  // matches the configured chef email (requireAuth + requireChef).
+
   try {
     const idToken = await getAuthenticatedIdToken();
     if (idToken) {
       headers.Authorization = `Bearer ${idToken}`;
     }
-  } catch {
-    // Auth unavailability is non-fatal: the write goes out unauthenticated and
-    // the server (if reachable) rejects it with 401/403.
-  }
+  } catch {}
   return headers;
 }
 
