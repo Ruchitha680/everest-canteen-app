@@ -1,4 +1,5 @@
 import { apiBaseUrl } from '../registrationApi';
+import { emitNetworkRequestFailed } from './networkEvents';
 
 export type ApiErrorCode =
   | 'VALIDATION'
@@ -87,6 +88,7 @@ async function request<T>(
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
+    emitNetworkRequestFailed();
     throw new ApiError(0, 'NETWORK', 'Network request failed');
   }
 

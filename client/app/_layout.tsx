@@ -32,6 +32,8 @@ import { CartMenuSync } from '../src/features/cart/context/CartMenuSync';
 import { PaymentLockProvider } from '../src/features/orders/context/PaymentLockContext';
 import { MenuDataProvider } from '../src/features/menu/context/MenuDataContext';
 import { TicketsDataProvider } from '../src/features/tickets/context/TicketsDataContext';
+import { OfflineProvider } from '../src/features/offline/context/OfflineContext';
+import { OfflineGate } from '../src/features/offline/components/OfflineGate/OfflineGate';
 import { useFCMToken } from '../src/features/notifications/hooks/useFCMToken';
 import {
   configureNotificationHandler,
@@ -50,13 +52,17 @@ function NotificationBootstrap(): React.ReactElement {
     const cleanup = addNotificationListeners((data) => {
       const ticketId =
         typeof data?.ticketId === 'string' ? data.ticketId : undefined;
+
       if (!ticketId) {
         return;
       }
+
       const params: Record<string, string> = { ticketId };
+
       if (data?.type === 'ticket-resolved') {
         params.tab = 'resolved';
       }
+
       router.push({ pathname: '/tickets', params });
     });
 
@@ -72,11 +78,14 @@ function RootLayoutInner(): React.ReactElement {
   useFCMToken();
 
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android') {
+      return;
+    }
 
     void (async () => {
       const { requestDeviceNotificationPermission } =
         await import('../src/features/notifications/hooks/useFCMToken');
+
       void requestDeviceNotificationPermission();
     })();
 
@@ -85,6 +94,7 @@ function RootLayoutInner(): React.ReactElement {
         void (async () => {
           const { requestDeviceNotificationPermission } =
             await import('../src/features/notifications/hooks/useFCMToken');
+
           void requestDeviceNotificationPermission();
         })();
       }
@@ -94,22 +104,26 @@ function RootLayoutInner(): React.ReactElement {
   }, []);
 
   return (
-    <ToastProvider>
-      <CartProvider>
-        <MenuDataProvider>
-          <CartWarningProvider>
-            <PaymentLockProvider>
-              <CartMenuSync />
-              <TicketsDataProvider>
-                <NotificationBootstrap />
-                <StatusBar style="light" />
-                <Stack screenOptions={{ headerShown: false }} />
-              </TicketsDataProvider>
-            </PaymentLockProvider>
-          </CartWarningProvider>
-        </MenuDataProvider>
-      </CartProvider>
-    </ToastProvider>
+    <OfflineProvider>
+      <ToastProvider>
+        <CartProvider>
+          <MenuDataProvider>
+            <CartWarningProvider>
+              <PaymentLockProvider>
+                <CartMenuSync />
+                <TicketsDataProvider>
+                  <NotificationBootstrap />
+                  <OfflineGate>
+                    <StatusBar style="light" />
+                    <Stack screenOptions={{ headerShown: false }} />
+                  </OfflineGate>
+                </TicketsDataProvider>
+              </PaymentLockProvider>
+            </CartWarningProvider>
+          </MenuDataProvider>
+        </CartProvider>
+      </ToastProvider>
+    </OfflineProvider>
   );
 }
 
@@ -123,6 +137,7 @@ function resolveBootstrapScheme(
         : 'light';
     } catch {}
   }
+
   return systemScheme ?? 'light';
 }
 
@@ -137,9 +152,11 @@ export default function RootLayout() {
   });
 
   const colorScheme = useColorScheme();
+
   const [bootstrapScheme, setBootstrapScheme] = useState<ColorSchemeName>(() =>
     resolveBootstrapScheme(colorScheme),
   );
+
   const [didMount, setDidMount] = useState(false);
 
   useEffect(() => {
@@ -154,6 +171,7 @@ export default function RootLayout() {
     if (!didMount) {
       return null;
     }
+
     return (
       <ThemeProvider colorScheme={bootstrapScheme}>
         <LoadingScreen />

@@ -470,6 +470,31 @@ describe('sessionTracker', () => {
       stop();
     });
 
+    it('never signs out when the forced refresh fails offline across many polls', async () => {
+      mockGetSessionStatus.mockResolvedValue({
+        ok: false,
+        error: 'invalidCredentials',
+      });
+      mockGetFirebaseAuth.mockReturnValue({
+        currentUser: {
+          getIdToken: jest
+            .fn()
+            .mockRejectedValue({ code: 'auth/network-request-failed' }),
+        },
+      });
+
+      const handler = jest.fn();
+      const stop = startSessionStatusPolling('user-123', handler);
+
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      expect(handler).not.toHaveBeenCalled();
+      stop();
+
+      mockGetFirebaseAuth.mockReturnValue({ currentUser: null });
+    });
+
     it('does not call handler on transient errors', () => {
       mockGetSessionStatus.mockResolvedValue({
         ok: false,
