@@ -12,7 +12,7 @@ interface TicketsScreenStyleParams {
 const FLOAT_BOTTOM_OFFSET = 20;
 
 export const createStyles = (
-  { colors, spacing, typography, fonts, dimensions, radius, shadow }: Theme,
+  { colors, spacing, typography, fonts, dimensions, shadow }: Theme,
   { compact }: TicketsScreenStyleParams,
 ) =>
   StyleSheet.create({
@@ -70,22 +70,5 @@ export const createStyles = (
       fontSize: typography.size.lg,
       lineHeight: 20,
       color: colors.textOnAccent,
-    },
-    toast: {
-      position: 'absolute',
-      bottom: 100,
-      alignSelf: 'center',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.lg,
-      borderRadius: radius.field,
-      backgroundColor: colors.lightGreen,
-    },
-    toastText: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.sm,
-      color: colors.green,
     },
   });

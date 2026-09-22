@@ -7,11 +7,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useToast } from '../../../toast/context/ToastContext';
 import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import {
@@ -47,6 +47,8 @@ interface TicketsScreenProps {
 
 export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
+
+  const toast = useToast();
 
   const styles = createStyles(theme, { compact: isCompact });
 
@@ -105,10 +107,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const resolveInFlightRef = useRef(false);
 
   const [resolving, setResolving] = useState(false);
@@ -154,25 +152,8 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     [navigation],
   );
 
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
-
-  function showToast(message: string): void {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
-
-    setToastMessage(message);
-
-    toastTimerRef.current = setTimeout(() => {
-      toastTimerRef.current = null;
-      setToastMessage(null);
-    }, 3000);
+  function showToast(message: string, header: string): void {
+    toast.show(message, { header, type: 'success' });
   }
 
   const statusTickets = useMemo(
@@ -284,6 +265,9 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
       showToast(
         isEdit ? strings.tickets.updateSuccess : strings.tickets.reportSuccess,
+        isEdit
+          ? strings.tickets.updateSuccessHeader
+          : strings.tickets.reportSuccessHeader,
       );
     }
 
@@ -333,7 +317,10 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
     if (succeeded) {
       setActionError(null);
-      showToast(strings.tickets.deleteSuccess);
+      showToast(
+        strings.tickets.deleteSuccess,
+        strings.tickets.deleteSuccessHeader,
+      );
     } else {
       setActionError(strings.tickets.actionFailed);
     }
@@ -502,17 +489,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         variant="delete"
         loading={deleting}
       />
-
-      {toastMessage ? (
-        <View
-          style={styles.toast}
-          testID="tickets-toast"
-          accessibilityRole="alert"
-        >
-          <Feather name="check-circle" size={18} color={theme.colors.green} />
-          <Text style={styles.toastText}>{toastMessage}</Text>
-        </View>
-      ) : null}
     </View>
   );
 }

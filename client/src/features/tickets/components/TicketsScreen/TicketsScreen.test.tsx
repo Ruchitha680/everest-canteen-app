@@ -106,11 +106,13 @@ jest.mock('../../../cart/context/CartWarningContext', () => ({
 
 jest.mock('../../../toast/context/ToastContext', () => ({
   useToast: () => ({
-    show: jest.fn(),
+    show: mockShowToast,
     dismiss: jest.fn(),
   }),
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
+
+const mockShowToast = jest.fn();
 
 const mockPush = router.push as jest.Mock;
 const mockUseLocalSearchParams = jest.requireMock('expo-router')
@@ -214,6 +216,7 @@ function texts(tree: renderer.ReactTestRenderer): unknown[] {
 
 describe('TicketsScreen', () => {
   beforeEach(() => {
+    mockShowToast.mockClear();
     mockPush.mockClear();
     mockUseLocalSearchParams.mockReturnValue({});
     mockFetchTicketDetails.mockClear();
@@ -884,7 +887,13 @@ describe('TicketsScreen', () => {
 
       expect(exists(tree, 'confirm-dialog')).toBe(false);
 
-      expect(exists(tree, 'tickets-toast')).toBe(true);
+      expect(mockShowToast).toHaveBeenCalledWith(
+        strings.tickets.deleteSuccess,
+        {
+          header: strings.tickets.deleteSuccessHeader,
+          type: 'success',
+        },
+      );
     });
 
     it('keeps the ticket and surfaces an error when delete fails', async () => {

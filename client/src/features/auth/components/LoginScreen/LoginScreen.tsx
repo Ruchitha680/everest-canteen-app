@@ -12,13 +12,13 @@ import {
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { dimensions } from '../../../../theme/dimensions';
 import { scale as scaleByWidth } from '../../../../utils/responsive';
 import type { Role, ValidationError } from '../../types';
+import { Toast } from '../../../toast/components/Toast/Toast';
 import {
   signIn,
   signOutLocally,
@@ -33,8 +33,6 @@ import logoSource from '../../../../../assets/images/e-canteen-logo.png';
 import { createStyles } from './LoginScreen.styles';
 
 type FieldName = 'email' | 'password';
-
-export const ACCOUNT_NOT_FOUND_TOAST_MS = 4000;
 
 const ERROR_FIELD: Record<
   Exclude<ValidationError, 'accountNotFound'>,
@@ -96,7 +94,6 @@ export function LoginScreen({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const roleRef = useRef<Role | null>(null);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pendingNavigate, setPendingNavigate] = useState(false);
   const session = useSession();
 
@@ -109,14 +106,6 @@ export function LoginScreen({
     goBack,
     reset: resetConflict,
   } = useSessionConflict();
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
 
   // After a successful "Continue here" takeover we want to land on the menu.
   // The menu's guard only renders once the session reports authenticated, so we
@@ -137,21 +126,10 @@ export function LoginScreen({
   }, [pendingNavigate, session.isAuthenticated, session.role]);
 
   function showToast(message: string): void {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
     setToastMessage(message);
-    toastTimerRef.current = setTimeout(() => {
-      toastTimerRef.current = null;
-      setToastMessage(null);
-    }, ACCOUNT_NOT_FOUND_TOAST_MS);
   }
 
   function dismissToast(): void {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = null;
-    }
     setToastMessage(null);
   }
 
@@ -431,21 +409,6 @@ export function LoginScreen({
                 </Text>
               </Pressable>
             </View>
-            {toastMessage ? (
-              <View
-                testID="login-toast"
-                accessibilityRole="alert"
-                accessibilityLiveRegion="polite"
-                style={styles.toast}
-              >
-                <Feather
-                  name="alert-circle"
-                  size={18}
-                  color={theme.colors.delete}
-                />
-                <Text style={styles.toastText}>{toastMessage}</Text>
-              </View>
-            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingContainer>
@@ -457,6 +420,16 @@ export function LoginScreen({
           onGoBack={handleGoBack}
           isInvalidating={isInvalidating}
           error={conflictError}
+        />
+      ) : null}
+
+      {toastMessage ? (
+        <Toast
+          header={strings.auth.errors.accountNotFoundHeader}
+          message={toastMessage}
+          type="error"
+          testID="login-toast"
+          onDismiss={() => setToastMessage(null)}
         />
       ) : null}
     </View>

@@ -27,5 +27,8 @@ infisical run -- sh -c '
   export EXPO_PUBLIC_MENU_WRITE_TOKEN="${EXPO_PUBLIC_MENU_WRITE_TOKEN:-$MENU_WRITE_TOKEN}"
   export EXPO_PUBLIC_VERIFICATION_CONTINUE_URL="${EXPO_PUBLIC_VERIFICATION_CONTINUE_URL:-$EXPO_VERIFICATION_CONTINUE_URL}"
   export EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL="${EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL:-https://everest-canteen-71e5a.web.app/screen/reset-password}"
-  ./gradlew assembleRelease
+  ./gradlew assembleRelease \
+    -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
+    -Pandroid.enableMinifyInReleaseBuilds=true \
+    -Pandroid.enableShrinkResourcesInReleaseBuilds=true
 '

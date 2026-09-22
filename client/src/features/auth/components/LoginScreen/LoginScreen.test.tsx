@@ -17,8 +17,12 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
 import { signIn } from '../../services/authService';
 import type { Role, SessionConflictInfo, SignInResult } from '../../types';
-import { ACCOUNT_NOT_FOUND_TOAST_MS, LoginScreen } from './LoginScreen';
+import { LoginScreen } from './LoginScreen';
 import { FORM_MAX_WIDTH } from './LoginScreen.styles';
+import {
+  DEFAULT_TOAST_DURATION_MS,
+  TOAST_EXIT_DURATION_MS,
+} from '../../../toast/constants';
 
 jest.mock('expo-router', () => ({
   router: {
@@ -726,7 +730,7 @@ describe('LoginScreen account-not-found toast', () => {
     const message = strings.auth.errors.accountNotFound;
 
     const toast = tree.root.findByProps({ testID: 'login-toast' });
-    expect(toast.props.accessibilityRole).toBe('alert');
+    expect(toast.findByProps({ accessibilityRole: 'alert' })).toBeTruthy();
 
     const toastTexts = toast
       .findAllByType(Text)
@@ -749,16 +753,16 @@ describe('LoginScreen account-not-found toast', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('hides the toast automatically after 4 seconds', async () => {
+  it('hides the toast automatically after ~3 seconds', async () => {
     const tree = await submitUnknownEmail();
 
     await act(async () => {
-      jest.advanceTimersByTime(ACCOUNT_NOT_FOUND_TOAST_MS - 1);
+      jest.advanceTimersByTime(DEFAULT_TOAST_DURATION_MS - 1);
     });
     expect(tree.root.findByProps({ testID: 'login-toast' })).toBeDefined();
 
     await act(async () => {
-      jest.advanceTimersByTime(1);
+      jest.advanceTimersByTime(1 + TOAST_EXIT_DURATION_MS + 1);
     });
     expect(tree.root.findAllByProps({ testID: 'login-toast' })).toHaveLength(0);
   });

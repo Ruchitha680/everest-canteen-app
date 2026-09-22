@@ -81,6 +81,7 @@ export const palette = {
   inputBorderLight: '#000000',
   inputFocusLight: '#2E6FF2',
   inputFocusDark: '#6AA5FF',
+  toastInfoNeutral: '#3F3F46',
 } as const;
 
 export const lightColors = {
@@ -165,6 +166,7 @@ export const lightColors = {
   legalPurpleIcon: palette.legalPurpleIcon,
   inputBorder: palette.inputBorderLight,
   inputFocus: palette.inputFocusLight,
+  toastInfo: palette.toastInfoNeutral,
 } as const;
 
 export const darkColors = {
@@ -250,6 +252,7 @@ export const darkColors = {
   legalPurpleIcon: palette.darkLegalPurpleIcon,
   inputBorder: palette.white,
   inputFocus: palette.inputFocusDark,
+  toastInfo: palette.toastInfoNeutral,
 } as const;
 
 export type ColorToken = keyof typeof lightColors;

@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../theme/theme';
-import { radius, spacing } from '../theme/spacing';
+import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import {
   INTRO_TITLE_FONT,
@@ -103,43 +103,6 @@ export const createStyles = (
     hints: {
       marginTop: spacing.m,
     },
-    linkSentWrap: {
-      marginTop: spacing.s,
-    },
-    linkSentBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.md,
-      backgroundColor: theme.colors.lightGreen,
-      borderColor: theme.colors.greenBorder,
-      borderWidth: 1,
-      borderRadius: radius.m,
-      paddingVertical: spacing.md,
-      paddingHorizontal: spacing.lg,
-      shadowColor: '#000',
-      shadowOpacity: 0.08,
-      shadowRadius: 12,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 3,
-    },
-    linkSentIcon: {
-      width: 24,
-      height: 24,
-      minWidth: 24,
-      borderRadius: 12,
-      backgroundColor: theme.colors.success,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    linkSentText: {
-      flexShrink: 1,
-      fontFamily: typography.family.regular,
-      fontSize: 12,
-      lineHeight: 18,
-      color: theme.colors.green,
-      textAlign: 'center',
-    },
     hint: {
       fontFamily: typography.family.regular,
       fontSize: 11,
@@ -153,9 +116,6 @@ export const createStyles = (
       fontSize: typography.size.md,
       color: theme.colors.error,
       textAlign: 'center',
-      marginTop: spacing.m,
-    },
-    alreadyRegisteredActions: {
       marginTop: spacing.m,
     },
     completingWrap: {
