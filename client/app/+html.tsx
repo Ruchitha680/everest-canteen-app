@@ -13,6 +13,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
           content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, viewport-fit=cover, shrink-to-fit=no"
         />
         <link rel="icon" type="image/png" href="/favicon.png" />
+        <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
         <link
           rel="apple-touch-icon"
           sizes="180x180"
