@@ -51,7 +51,7 @@ describe('notificationHandler web listeners', () => {
 
   it('routes an OPEN_TICKET tap from the service worker to the tap handler', () => {
     const onTapped = jest.fn();
-    const dispose = addNotificationListeners(() => {}, onTapped);
+    const dispose = addNotificationListeners(onTapped);
 
     dispatchSwMessage({ type: 'OPEN_TICKET', ticketId: 'TKT-42' });
 
@@ -61,7 +61,7 @@ describe('notificationHandler web listeners', () => {
 
   it('carries the ticket type for resolved-ticket taps', () => {
     const onTapped = jest.fn();
-    const dispose = addNotificationListeners(() => {}, onTapped);
+    const dispose = addNotificationListeners(onTapped);
 
     dispatchSwMessage({
       type: 'OPEN_TICKET',
@@ -78,7 +78,7 @@ describe('notificationHandler web listeners', () => {
 
   it('routes an OPEN_ORDERS tap from the service worker', () => {
     const onTapped = jest.fn();
-    const dispose = addNotificationListeners(() => {}, onTapped);
+    const dispose = addNotificationListeners(onTapped);
 
     dispatchSwMessage({ type: 'OPEN_ORDERS' });
 
@@ -87,10 +87,7 @@ describe('notificationHandler web listeners', () => {
   });
 
   it('records the service worker PUSH_SEEN relay as a seen-push diagnostic', () => {
-    const dispose = addNotificationListeners(
-      () => {},
-      () => {},
-    );
+    const dispose = addNotificationListeners(() => {});
 
     dispatchSwMessage({
       type: 'PUSH_SEEN',
@@ -104,21 +101,16 @@ describe('notificationHandler web listeners', () => {
 
   it('ignores unknown service worker messages', () => {
     const onTapped = jest.fn();
-    const onReceived = jest.fn();
-    const dispose = addNotificationListeners(onReceived, onTapped);
+    const dispose = addNotificationListeners(onTapped);
 
     dispatchSwMessage({ type: 'SOMETHING_ELSE' });
 
     expect(onTapped).not.toHaveBeenCalled();
-    expect(onReceived).not.toHaveBeenCalled();
     dispose();
   });
 
   it('removes the service worker message listener on dispose', () => {
-    const dispose = addNotificationListeners(
-      () => {},
-      () => {},
-    );
+    const dispose = addNotificationListeners(() => {});
     expect(registeredSwMessageHandler).not.toBeNull();
 
     dispose();
@@ -129,7 +121,7 @@ describe('notificationHandler web listeners', () => {
     Reflect.deleteProperty(navigator, 'serviceWorker');
 
     const onTapped = jest.fn();
-    const dispose = addNotificationListeners(() => {}, onTapped);
+    const dispose = addNotificationListeners(onTapped);
 
     expect(registeredSwMessageHandler).toBeNull();
     expect(dispose).toEqual(expect.any(Function));
