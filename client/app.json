@@ -12,7 +12,8 @@
       "backgroundColor": "#E3A73B"
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "output": "static"
     },
     "android": {
       "package": "com.everestcanteen.app",

@@ -38,32 +38,38 @@ import {
   addNotificationListeners,
 } from '../src/features/notifications/services/notificationHandler';
 
-function RootLayoutInner(): React.ReactElement {
-  useFCMToken();
-
+/**
+ * Wires the push stack once: registers the OS notification handlers so every
+ * foreground message surfaces as a system popup (web browser notification or
+ * Android Notifee), and routes taps to the matching ticket screen.
+ */
+function NotificationBootstrap(): React.ReactElement {
   useEffect(() => {
     void configureNotificationHandler();
 
-    const cleanup = addNotificationListeners(
-      () => undefined,
-      (data) => {
-        const ticketId =
-          typeof data?.ticketId === 'string' ? data.ticketId : undefined;
-        if (!ticketId) {
-          return;
-        }
-        const params: Record<string, string> = { ticketId };
-        if (data?.type === 'ticket-resolved') {
-          params.tab = 'resolved';
-        }
-        router.push({ pathname: '/tickets', params });
-      },
-    );
+    const cleanup = addNotificationListeners((data) => {
+      const ticketId =
+        typeof data?.ticketId === 'string' ? data.ticketId : undefined;
+      if (!ticketId) {
+        return;
+      }
+      const params: Record<string, string> = { ticketId };
+      if (data?.type === 'ticket-resolved') {
+        params.tab = 'resolved';
+      }
+      router.push({ pathname: '/tickets', params });
+    });
 
     return () => {
       cleanup();
     };
   }, []);
+
+  return <></>;
+}
+
+function RootLayoutInner(): React.ReactElement {
+  useFCMToken();
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -95,6 +101,7 @@ function RootLayoutInner(): React.ReactElement {
             <PaymentLockProvider>
               <CartMenuSync />
               <TicketsDataProvider>
+                <NotificationBootstrap />
                 <StatusBar style="light" />
                 <Stack screenOptions={{ headerShown: false }} />
               </TicketsDataProvider>

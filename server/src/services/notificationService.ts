@@ -94,10 +94,9 @@ function resolveDisplayName(user: UserDocument): string {
 function buildUserNotificationPayload(
   order: OrderDocument,
 ): NotificationPayload {
-  const itemNames = getItemNames(order);
   return {
-    title: 'Order is Confirmed',
-    body: `Your order is confirmed · ${itemNames} (${getTotalRupees(order)})`,
+    title: 'Order placed 🎉',
+    body: 'Sit back and relax while we prepare your order.',
     data: {
       items: JSON.stringify(order.items),
       total: String(order.amountPaise),
@@ -129,8 +128,8 @@ function buildOrderCompletedNotificationPayload(
   order: OrderDocument,
 ): NotificationPayload {
   return {
-    title: 'Order Ready',
-    body: 'Your order is ready. Please come and collect your order.',
+    title: 'Your order is ready! 🍽️',
+    body: 'Please pickup and enjoy! 😋',
     data: {
       orderId: order.orderId,
       items: JSON.stringify(order.items),
@@ -142,7 +141,7 @@ function buildOrderCompletedNotificationPayload(
 function buildTicketRaisedPayload(ticket: TicketDocument): NotificationPayload {
   return {
     title: 'New ticket raised',
-    body: `${ticket.title} · ${ticket.location}`,
+    body: `New ticket: ${ticket.title} · ${ticket.location}`,
     data: {
       ticketId: ticket.ticketId,
       ticketTitle: ticket.title,
@@ -165,8 +164,8 @@ function buildTicketResolvedPayload(
     category: ticket.category,
   };
   return {
-    title: 'Ticket Resolved',
-    body: `Your ticket ${ticket.title} has been resolved.`,
+    title: 'Ticket resolved 🎉',
+    body: `Hurray! Your ticket ${ticket.title} has been resolved.`,
     data: { ...data },
   };
 }

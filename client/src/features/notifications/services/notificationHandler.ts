@@ -1,8 +1,21 @@
-import { NativeModules, Platform } from 'react-native';
+import { Image, NativeModules, Platform } from 'react-native';
 import { getNotificationsEnabledSync } from '../../profile/services/notificationPreference';
+import appLogoSrc from '../../../../assets/images/e-canteen-logo.png';
 
 const TICKET_CHANNEL_ID = 'tickets';
 const ORDERS_CHANNEL_ID = 'orders';
+
+/** Brand gold accent tinting the Android notification status-bar icon. */
+const NOTIFICATION_ACCENT_COLOR = '#E3A73B';
+
+/** Resolves the app logo so Android OS notifications can render it as the large icon. */
+function getAppLogoUri(): string | undefined {
+  try {
+    return Image.resolveAssetSource(appLogoSrc)?.uri;
+  } catch {
+    return undefined;
+  }
+}
 
 function isAndroid(): boolean {
   return Platform.OS === 'android';
@@ -60,6 +73,7 @@ async function displayAndroidNotification(
     remoteMessage.notification?.title ?? data.title ?? 'New Notification';
   const body = remoteMessage.notification?.body ?? data.body ?? '';
   const isTicket = typeof data.ticketId === 'string';
+  const appLogoUri = getAppLogoUri();
 
   await notifee.displayNotification({
     title,
@@ -68,6 +82,8 @@ async function displayAndroidNotification(
     android: {
       channelId: isTicket ? TICKET_CHANNEL_ID : ORDERS_CHANNEL_ID,
       pressAction: { id: 'default' },
+      color: NOTIFICATION_ACCENT_COLOR,
+      ...(appLogoUri ? { largeIcon: appLogoUri } : {}),
       ...(typeof data.tag === 'string' && data.tag.length > 0
         ? { notification: { tag: data.tag } }
         : {}),
@@ -121,22 +137,20 @@ export function configureNotificationHandler(): void {
 }
 
 export function addNotificationListeners(
-  onReceived: (notification: unknown) => void,
   onTapped: (data: Record<string, unknown>) => void,
 ): () => void {
   if (Platform.OS === 'web') {
-    return addWebNotificationListeners(onReceived, onTapped);
+    return addWebNotificationListeners(onTapped);
   }
   if (isAndroid()) {
     return hasNotifeeNativeModule()
-      ? addAndroidNotificationListeners(onReceived, onTapped)
+      ? addAndroidNotificationListeners(onTapped)
       : () => {};
   }
   return () => {};
 }
 
 function addAndroidNotificationListeners(
-  onReceived: (notification: unknown) => void,
   onTapped: (data: Record<string, unknown>) => void,
 ): () => void {
   let dispose: (() => void) | null = null;
@@ -168,15 +182,15 @@ function addAndroidNotificationListeners(
         onTapped(initial.notification.data);
       }
 
-      // Foreground delivery: FCM messages do not display on their own while the
-      // app holds the screen, so render them with Notifee and surface them.
+      // Foreground delivery: FCM messages do not display on their own while
+      // the app holds the screen, so every message is re-rendered through
+      // Notifee as an OS popup.
       const messagingModule = await loadFireMessaging();
       if (!messagingModule) {
         return;
       }
       applied.add(
         messagingModule.getMessaging().onMessage((remoteMessage) => {
-          onReceived(remoteMessage);
           void displayAndroidNotification(notifee, remoteMessage);
         }),
       );
@@ -202,7 +216,6 @@ function addAndroidNotificationListeners(
 }
 
 function addWebNotificationListeners(
-  onReceived: (notification: unknown) => void,
   _onTapped: (data: Record<string, unknown>) => void,
 ): () => void {
   // The Firebase web messaging SDK throws `messaging/unsupported-browser`
@@ -234,7 +247,7 @@ function addWebNotificationListeners(
             }
             const messaging = getMessaging(app);
             unsubscribe = onMessage(messaging, (payload) => {
-              onReceived(payload);
+              const enabled = getNotificationsEnabledSync();
 
               const title =
                 payload.notification?.title ??
@@ -251,8 +264,6 @@ function addWebNotificationListeners(
                   : 'unsupported';
 
               // Respect the user's in-app notification toggle.
-              const enabled = getNotificationsEnabledSync();
-
               if (permission === 'granted' && enabled) {
                 const ticketId = payload.data?.ticketId;
                 const notification = new Notification(title, {

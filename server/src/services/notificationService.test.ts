@@ -128,10 +128,8 @@ describe('notificationService.sendOrderCompletedNotification', () => {
 
     for (const message of messages) {
       expect(message.token).toMatch(/^token-/);
-      expect(message.data.title).toBe('Order Ready');
-      expect(message.data.body).toBe(
-        'Your order is ready. Please come and collect your order.',
-      );
+      expect(message.data.title).toBe('Your order is ready! 🍽️');
+      expect(message.data.body).toBe('Please pickup and enjoy! 😋');
       expect(message.data.orderId).toBe('ORD-1234');
       expect(message.data.items).toContain('Idli');
       expect(message.data.total).toBe('6000');
@@ -245,7 +243,7 @@ describe('notificationService.sendOrderPlacedNotification', () => {
     );
   });
 
-  it('notifies the user with "Your order is confirmed." wording over FCM', async () => {
+  it('notifies the user with the "Order placed 🎉" wording over FCM', async () => {
     const order = makeOrder();
     const user = makeUser({ fullName: 'User Name' });
 
@@ -254,9 +252,9 @@ describe('notificationService.sendOrderPlacedNotification', () => {
     const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
     expect(messages.some((m) => m.token === 'user-token-a')).toBe(true);
     const userMessage = messages.find((m) => m.token === 'user-token-a')!;
-    expect(userMessage.data.title).toBe('Order is Confirmed');
-    expect(userMessage.data.body).toMatch(
-      /^Your order is confirmed · Idli \(₹60\.00\)$/,
+    expect(userMessage.data.title).toBe('Order placed 🎉');
+    expect(userMessage.data.body).toBe(
+      'Sit back and relax while we prepare your order.',
     );
   });
 
@@ -386,7 +384,9 @@ describe('sendTicketRaisedNotification', () => {
     ]);
     expect(messages[0]?.data.title).toBe('New ticket raised');
     // Body carries the ticket title · location (the push UI contract).
-    expect(messages[0]?.data.body).toBe('AC leaking · Block B / Room 204');
+    expect(messages[0]?.data.body).toBe(
+      'New ticket: AC leaking · Block B / Room 204',
+    );
     expect(messages[0]?.data).toMatchObject({
       ticketId: 'TKT-123456',
       ticketTitle: 'AC leaking',
@@ -427,7 +427,7 @@ describe('sendTicketRaisedNotification', () => {
       {
         to: 'ExponentPushToken[chef-phone]',
         title: 'New ticket raised',
-        body: 'AC leaking · Block B / Room 204',
+        body: 'New ticket: AC leaking · Block B / Room 204',
         data: expect.objectContaining({ ticketId: 'TKT-123456' }),
         channelId: 'tickets',
       },
@@ -526,9 +526,9 @@ describe('sendTicketResolvedNotification', () => {
       'user-token-2',
     ]);
     for (const message of messages) {
-      expect(message.data.title).toBe('Ticket Resolved');
+      expect(message.data.title).toBe('Ticket resolved 🎉');
       expect(message.data.body).toBe(
-        'Your ticket AC leaking has been resolved.',
+        'Hurray! Your ticket AC leaking has been resolved.',
       );
       expect(message.data.type).toBe('ticket-resolved');
       expect(message.data.ticketId).toBe('TKT-123456');
@@ -588,8 +588,8 @@ describe('sendTicketResolvedNotification', () => {
     expect(posted).toEqual([
       {
         to: 'ExponentPushToken[user-phone]',
-        title: 'Ticket Resolved',
-        body: 'Your ticket AC leaking has been resolved.',
+        title: 'Ticket resolved 🎉',
+        body: 'Hurray! Your ticket AC leaking has been resolved.',
         data: expect.objectContaining({
           type: 'ticket-resolved',
           ticketTitle: 'AC leaking',

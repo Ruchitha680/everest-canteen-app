@@ -2,6 +2,8 @@ import type { UserDocument } from '../types/user';
 import {
   getChefNotificationTokens,
   getTokenRecordsByUid,
+  registerToken,
+  removeToken,
   setNotificationsEnabled,
   uniqueTokenRecords,
 } from './fcmTokenService';
@@ -181,5 +183,73 @@ describe('uniqueTokenRecords', () => {
       { kind: 'web', token: 'b', registeredAt: '3' },
     ]);
     expect(result.map((token) => token.token)).toEqual(['a', 'b']);
+  });
+});
+
+describe('registerToken and removeToken atomicity', () => {
+  type Tx = {
+    get: jest.Mock;
+    update: jest.Mock;
+  };
+
+  function makeTransactionalStore(
+    docData: Partial<UserDocument> | undefined,
+    exists = true,
+  ): { tx: Tx; runTransaction: jest.Mock } {
+    const reference = {
+      exists,
+      data: () => docData,
+      // The real implementation calls tx.get(ref) inside the transaction — the
+      // same reference object it built via collection().doc(uid).
+      ref: jest.fn(),
+    };
+    const tx: Tx = {
+      get: jest.fn().mockResolvedValue(reference),
+      update: jest.fn(),
+    };
+    const runTransaction = jest.fn(async (fn: (t: Tx) => Promise<void>) => {
+      await fn(tx);
+    });
+    const doc = jest.fn(() => ({ get: tx.get, update: tx.update }));
+    const collection = jest.fn(() => ({ doc }));
+    mockGetStore.mockReturnValue({ collection, runTransaction } as never);
+    return { tx, runTransaction };
+  }
+
+  it('runs registerToken inside a transaction (read-modify-write must not clobber a concurrent remove)', async () => {
+    const { tx, runTransaction } = makeTransactionalStore({
+      notificationTokens: [{ kind: 'web', token: 'old', registeredAt: '1' }],
+    });
+
+    await registerToken('existing-user', 'fresh', 'web');
+
+    expect(runTransaction).toHaveBeenCalledTimes(1);
+    expect(tx.get).toHaveBeenCalledTimes(1);
+    const payload = tx.update.mock.calls[0][1] as {
+      notificationTokens: Array<{ token: string }>;
+    };
+    expect(payload.notificationTokens.map((entry) => entry.token)).toEqual([
+      'old',
+      'fresh',
+    ]);
+  });
+
+  it('runs removeToken inside a transaction so a just-registered token survives', async () => {
+    const { tx, runTransaction } = makeTransactionalStore({
+      notificationTokens: [
+        { kind: 'web', token: 'old', registeredAt: '1' },
+        { kind: 'web', token: 'fresh', registeredAt: '2' },
+      ],
+    });
+
+    await removeToken('existing-user', 'old');
+
+    expect(runTransaction).toHaveBeenCalledTimes(1);
+    const payload = tx.update.mock.calls[0][1] as {
+      notificationTokens: Array<{ token: string }>;
+    };
+    expect(payload.notificationTokens.map((entry) => entry.token)).toEqual([
+      'fresh',
+    ]);
   });
 });
