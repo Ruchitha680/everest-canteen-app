@@ -2,18 +2,17 @@ import { Platform, StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  fonts,
-  spacing,
-  radius,
-  typography,
-  palette,
-}: Theme) =>
+export const createStyles = (
+  { colors, fonts, spacing, radius, typography, palette }: Theme,
+  sheetMaxHeight?: number,
+) =>
   StyleSheet.create({
     sheet: {
       gap: spacing.md,
       paddingBottom: spacing.sm,
+      maxHeight: sheetMaxHeight,
+      overflow: 'hidden',
+      flexShrink: 0.5,
     },
     heading: {
       fontFamily: fonts.bold,
@@ -24,6 +23,7 @@ export const createStyles = ({
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
+      flexShrink: 0,
     },
     message: {
       fontFamily: fonts.regular,
@@ -37,6 +37,15 @@ export const createStyles = ({
     },
     content: {
       gap: spacing.md,
+      flexGrow: 1,
+      flexShrink: 1,
+    },
+    scroll: {
+      flexGrow: 1,
+      flexShrink: 1,
+    },
+    footer: {
+      flexShrink: 0,
     },
     rows: {
       flexDirection: 'column',
