@@ -158,12 +158,13 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     [navigation],
   );
 
-  // Tell the context when the report (Add) form is open so a ticket created
-  // through it stays hidden until the form closes — it must never peek out
-  // behind the still-open sheet (spec 010). Closing the form without a
-  // successful submission keeps the list untouched.
+  // Tell the context when the report (Add/Edit) form is open and, in edit
+  // mode, which ticket it works on, so the card stays at its previous version
+  // until the form closes — it must never update behind the still-open sheet
+  // (spec 010). Closing the form without a successful submission keeps the
+  // list untouched.
   useEffect(() => {
-    setReportFormOpen(isFormModalVisible && editingTicket === null);
+    setReportFormOpen(isFormModalVisible, editingTicket);
   }, [isFormModalVisible, editingTicket, setReportFormOpen]);
 
   function showToast(message: string, header: string): void {
