@@ -161,6 +161,8 @@ export function ReportIssueModal({
             value={title}
             error={errors.title}
             maxLength={MAX_TITLE_LENGTH}
+            charCount
+            charLimitMessage={strings.tickets.charLimitReached}
             returnKeyType="next"
             selectTextOnFocus
             onChangeText={(text) => {
@@ -175,6 +177,8 @@ export function ReportIssueModal({
             value={location}
             error={errors.location}
             maxLength={MAX_LOCATION_LENGTH}
+            charCount
+            charLimitMessage={strings.tickets.charLimitReached}
             returnKeyType="next"
             onChangeText={(text) => {
               setLocation(text);
