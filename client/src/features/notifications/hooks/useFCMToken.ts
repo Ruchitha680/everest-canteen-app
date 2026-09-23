@@ -426,7 +426,7 @@ export async function enableWebNotifications(
   if (!idToken) {
     return false;
   }
- 
+
   await registerWebTokenCore(
     (token, kind) => registerTokenWithBackend(token, kind, idToken),
     () => false,
