@@ -77,6 +77,7 @@ const DRAFT: TicketDraft = {
 let snapshot: {
   tickets: Ticket[];
   reportTicket: (draft: TicketDraft) => Promise<boolean>;
+  setReportFormOpen: (open: boolean) => void;
   updateTicket: (
     ticketId: string,
     draft: Pick<TicketDraft, 'title' | 'location' | 'category'>,
@@ -186,6 +187,98 @@ describe('TicketsDataContext', () => {
 
     expect(succeeded).toBe(false);
     expect(ctx().tickets).toEqual([existing]);
+  });
+
+  it('keeps a created ticket hidden while the report form is open and reveals it on close', async () => {
+    const created = makeTicket({ id: 'TKT-400004', title: 'Broken switch' });
+    mockCreateTicket.mockResolvedValue(created);
+
+    await renderTree(<Reader />);
+
+    await act(async () => {
+      ctx().setReportFormOpen(true);
+    });
+    let succeeded = false;
+    await act(async () => {
+      succeeded = await ctx().reportTicket(DRAFT);
+    });
+
+    expect(succeeded).toBe(true);
+    expect(ctx().tickets.map((entry) => entry.id)).not.toContain(created.id);
+
+    await act(async () => {
+      ctx().setReportFormOpen(false);
+    });
+
+    expect(ctx().tickets.map((entry) => entry.id)).toEqual([created.id]);
+  });
+
+  it('filters the just-created ticket from realtime snapshots until the form closes', async () => {
+    const created = makeTicket({ id: 'TKT-400004', title: 'Broken switch' });
+    mockCreateTicket.mockResolvedValue(created);
+
+    await renderTree(<Reader />);
+
+    await act(async () => {
+      ctx().setReportFormOpen(true);
+    });
+    await act(async () => {
+      await ctx().reportTicket(DRAFT);
+    });
+
+    const colleague = makeTicket({ id: 'TKT-400005', title: 'Loose wiring' });
+    await act(async () => {
+      pushTickets?.([created, colleague]);
+    });
+
+    expect(
+      ctx()
+        .tickets.map((entry) => entry.id)
+        .sort(),
+    ).toEqual([colleague.id]);
+
+    await act(async () => {
+      ctx().setReportFormOpen(false);
+    });
+
+    expect(
+      ctx()
+        .tickets.map((entry) => entry.id)
+        .sort(),
+    ).toEqual([created.id, colleague.id].sort());
+  });
+
+  it('merges immediately when the form closed before the request resolved', async () => {
+    const created = makeTicket({ id: 'TKT-400004', title: 'Broken switch' });
+    let resolveCreate!: (ticket: Ticket) => void;
+    mockCreateTicket.mockImplementation(
+      () =>
+        new Promise<Ticket>((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+
+    await renderTree(<Reader />);
+
+    await act(async () => {
+      ctx().setReportFormOpen(true);
+    });
+
+    let reportPromise!: Promise<boolean>;
+    await act(async () => {
+      reportPromise = ctx().reportTicket(DRAFT);
+    });
+
+    await act(async () => {
+      ctx().setReportFormOpen(false);
+    });
+
+    await act(async () => {
+      resolveCreate(created);
+      await reportPromise;
+    });
+
+    expect(ctx().tickets.map((entry) => entry.id)).toEqual([created.id]);
   });
 
   it('updateTicket merges the edited ticket from the response', async () => {
