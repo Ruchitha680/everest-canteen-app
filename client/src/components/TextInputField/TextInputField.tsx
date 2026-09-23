@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Tooltip } from '../Tooltip/Tooltip';
 import { createStyles } from './TextInputField.styles';
-
-const LIMIT_FLASH_MS = 2500;
 
 interface TextInputFieldProps {
   label: string;
@@ -65,15 +63,6 @@ export function TextInputField({
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [isFocused, setIsFocused] = useState(false);
-  const [limitFlash, setLimitFlash] = useState(false);
-
-  useEffect(() => {
-    if (!limitFlash) {
-      return undefined;
-    }
-    const timer = setTimeout(() => setLimitFlash(false), LIMIT_FLASH_MS);
-    return () => clearTimeout(timer);
-  }, [limitFlash]);
 
   const handleFocus = () => {
     setIsFocused(true);
@@ -83,17 +72,6 @@ export function TextInputField({
   const handleBlur = () => {
     setIsFocused(false);
     onBlur?.();
-  };
-
-  const handleChangeText = (text: string) => {
-    onChangeText(text);
-    if (
-      charLimitMessage !== undefined &&
-      maxLength !== undefined &&
-      text.length >= maxLength
-    ) {
-      setLimitFlash(true);
-    }
   };
 
   const inputShell = (
@@ -113,7 +91,7 @@ export function TextInputField({
           multiline ? styles.multilineInput : null,
         ]}
         value={value}
-        onChangeText={handleChangeText}
+        onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={theme.colors.muted}
         editable={editable}
@@ -152,7 +130,7 @@ export function TextInputField({
           testID="char-limit-tooltip"
           wrapperStyle={styles.tooltipWrapper}
           textStyle={{ color: theme.colors.accent }}
-          visible={limitReached && limitFlash}
+          visible={limitReached && isFocused}
         >
           {inputShell}
         </Tooltip>
