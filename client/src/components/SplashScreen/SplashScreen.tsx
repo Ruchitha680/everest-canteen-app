@@ -21,7 +21,7 @@ import { createStyles } from './SplashScreen.styles';
  * takes longer, the splash stays until it resolves (never less than the
  * minimum, never cut off mid-restore).
  */
-export const SPLASH_MIN_VISIBLE_MS = 1500;
+export const SPLASH_MIN_VISIBLE_MS = 2000;
 
 export function SplashScreen() {
   const theme: Theme = useTheme();
