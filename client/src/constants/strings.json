@@ -232,6 +232,7 @@
     "searchPlaceholder": "Search tickets",
     "searchNoResults": "No tickets match your search",
     "titleRequired": "Title is required",
+    "charLimitReached": "Character limit reached",
     "titleInvalid": "Title can only contain letters",
     "titleTooLong": "Title characters restricted to {max} characters",
     "locationRequired": "Location is required",
