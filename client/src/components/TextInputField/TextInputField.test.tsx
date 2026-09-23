@@ -168,39 +168,31 @@ describe('TextInputField', () => {
     );
   });
 
-  it('flashes the tooltip while typing the character that reaches the limit', async () => {
+  it('keeps the tooltip visible while focused at the limit until blur', async () => {
     const props: TextInputFieldProps = {
       label: strings.auth.registration.fullNameLabel,
-      value: 'A'.repeat(49),
+      value: 'A'.repeat(50),
       onChangeText: () => undefined,
       maxLength: 50,
       charCount: true,
       charLimitMessage: 'Character limit reached',
     };
 
-    let tree!: renderer.ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(
-        <ThemeProvider>
-          <TextInputField {...props} />
-        </ThemeProvider>,
-      );
-    });
+    const root = await renderField(props);
 
-    expect(tree.root.findByType(Tooltip).props.visible).toBe(false);
+    const tooltip = root.findByType(Tooltip);
+    expect(tooltip.props.visible).toBe(false);
+
+    const input = root.findByType(TextInput);
+    await act(async () => {
+      input.props.onFocus();
+    });
+    expect(root.findByType(Tooltip).props.visible).toBe(true);
 
     await act(async () => {
-      tree.root.findByType(TextInput).props.onChangeText('A'.repeat(50));
+      input.props.onBlur();
     });
-    await act(async () => {
-      tree.update(
-        <ThemeProvider>
-          <TextInputField {...props} value={'A'.repeat(50)} />
-        </ThemeProvider>,
-      );
-    });
-
-    expect(tree.root.findByType(Tooltip).props.visible).toBe(true);
+    expect(root.findByType(Tooltip).props.visible).toBe(false);
   });
 
   it('omits the tooltip entirely when no charLimitMessage is provided', async () => {
