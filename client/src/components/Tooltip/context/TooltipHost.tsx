@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
+import type { StyleProp, TextStyle } from 'react-native';
 
 import type { TooltipStyles } from '../Tooltip.styles';
 import { TooltipOverlay } from '../TooltipOverlay';
@@ -16,6 +17,7 @@ export interface TooltipEntry {
   id: string;
   content: string;
   styles: TooltipStyles;
+  textStyle?: StyleProp<TextStyle> | undefined;
   /** Ref to the trigger element, measured by the overlay to place the bubble. */
   triggerRef: React.RefObject<unknown> | React.MutableRefObject<unknown>;
 }
