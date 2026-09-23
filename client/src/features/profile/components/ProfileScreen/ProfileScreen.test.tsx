@@ -447,6 +447,146 @@ describe('ProfileScreen', () => {
       });
     });
 
+    describe('iOS notification hints (web)', () => {
+      const originalOS = Platform.OS;
+      const originalUserAgent = navigator.userAgent;
+      const originalMatchMedia = window.matchMedia;
+
+      beforeEach(() => {
+        (Platform as { OS: string }).OS = 'web';
+      });
+
+      afterAll(() => {
+        (Platform as { OS: string }).OS = originalOS;
+        Object.defineProperty(navigator, 'userAgent', {
+          value: originalUserAgent,
+          configurable: true,
+        });
+        window.matchMedia = originalMatchMedia;
+      });
+
+      function setUserAgent(userAgent: string): void {
+        Object.defineProperty(navigator, 'userAgent', {
+          value: userAgent,
+          configurable: true,
+        });
+      }
+
+      function hintCount(tree: renderer.ReactTestRenderer): number {
+        return tree.root
+          .findAllByProps({ testID: 'profile-notifications-ios-hint' })
+          .filter((node) => typeof node.type === 'string').length;
+      }
+
+      it('shows the switch-to-Safari hint on iOS Chrome', async () => {
+        setUserAgent(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.0.0 Mobile/15E148 Safari/604.1',
+        );
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(1);
+        expect(
+          tree.root.findByProps({
+            children: strings.profile.notificationIOSNonSafariHint,
+          }),
+        ).toBeTruthy();
+      });
+
+      it('shows the switch-to-Safari hint on iOS Firefox', async () => {
+        setUserAgent(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/124.0 Mobile/15E148 Safari/604.1',
+        );
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(1);
+        expect(
+          tree.root.findByProps({
+            children: strings.profile.notificationIOSNonSafariHint,
+          }),
+        ).toBeTruthy();
+      });
+
+      it('shows the switch-to-Safari hint on iOS Edge', async () => {
+        setUserAgent(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/124.0 Mobile/15E148 Safari/604.1',
+        );
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(1);
+        expect(
+          tree.root.findByProps({
+            children: strings.profile.notificationIOSNonSafariHint,
+          }),
+        ).toBeTruthy();
+      });
+
+      it('shows the switch-to-Safari hint on a Safari-like non-Safari iOS browser (DuckDuckGo)', async () => {
+        setUserAgent(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 DuckDuckGo/7 Safari/604.1',
+        );
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(1);
+        expect(
+          tree.root.findByProps({
+            children: strings.profile.notificationIOSNonSafariHint,
+          }),
+        ).toBeTruthy();
+      });
+
+      it('shows the Home Screen hint on iOS Safari when not installed', async () => {
+        setUserAgent(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+        );
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(1);
+        expect(
+          tree.root.findByProps({
+            children: strings.profile.notificationIOSSafariHint,
+          }),
+        ).toBeTruthy();
+      });
+
+      it('shows no hint on iOS Safari when running as an installed Home Screen app', async () => {
+        setUserAgent(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+        );
+        window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+          matches: query === '(display-mode: standalone)',
+          media: query,
+          onchange: null,
+          addListener: jest.fn(),
+          removeListener: jest.fn(),
+          addEventListener: jest.fn(),
+          removeEventListener: jest.fn(),
+          dispatchEvent: jest.fn(),
+        }));
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(0);
+      });
+
+      it('shows no hint on non-iOS web browsers', async () => {
+        setUserAgent(
+          'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+        );
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(0);
+      });
+
+      it('shows no hint when not running on the web', async () => {
+        (Platform as { OS: string }).OS = 'android';
+        setUserAgent(
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+        );
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(0);
+      });
+    });
+
     it('renders a single edit entry point beside the display name, not in the card', async () => {
       const tree = await renderScreen();
 

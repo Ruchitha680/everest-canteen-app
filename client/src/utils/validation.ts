@@ -35,10 +35,6 @@ export function validateEverestEmail(rawEmail: string): EmailValidationResult {
   return { valid: true };
 }
 
-/**
- * Accepts @everest.engineering emails OR the configured chef email.
- * Used by the forgot-password flow so the chef can reset their password.
- */
 export function validateChefOrEverestEmail(
   rawEmail: string,
 ): EmailValidationResult {
@@ -64,10 +60,6 @@ export function validateChefOrEverestEmail(
   return validateEverestEmail(email);
 }
 
-/**
- * Shared Indian mobile validation: expects a bare 10-digit number starting
- * with 6–9. Both registration and profile-edit screens reuse this.
- */
 export function validateIndianMobile(rawNumber: string): string | null {
   const value = rawNumber.trim();
   if (value.length === 0) {
@@ -79,9 +71,6 @@ export function validateIndianMobile(rawNumber: string): string | null {
   return null;
 }
 
-/**
- * Shared person-name validation: letters and single spaces only.
- */
 export function validatePersonName(rawName: string): string | null {
   const name = rawName.trim();
   if (name.length === 0) {
@@ -99,10 +88,6 @@ export function validatePersonName(rawName: string): string | null {
   return null;
 }
 
-/**
- * Strips country-code prefix (+91, +1, etc.) returning bare digits.
- * Used by profile-edit to normalize phone before sending to the server.
- */
 export function stripPhonePrefix(phone: string): string {
   const trimmed = phone.trim();
   if (trimmed.startsWith('+91')) {
