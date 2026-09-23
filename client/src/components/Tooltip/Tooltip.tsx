@@ -24,9 +24,7 @@ interface TooltipProps {
   children: React.ReactNode;
   visible?: boolean;
   testID?: string;
-  /** Extra styles merged onto the trigger wrapper (e.g. to keep it full-width). */
   wrapperStyle?: StyleProp<ViewStyle>;
-  /** Optional text style override for the bubble message. */
   textStyle?: StyleProp<TextStyle>;
 }
 
