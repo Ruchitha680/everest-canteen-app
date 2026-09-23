@@ -128,6 +128,8 @@ const mockResolveTicket = jest.mocked(resolveTicketRequest);
 const mockDeleteTicket = jest.mocked(deleteTicketRequest);
 const mockSubscribe = jest.mocked(subscribeToTicketUpdates);
 
+let pushTickets: (tickets: Ticket[]) => void;
+
 function makeSession(uid: string | null, role: 'chef' | 'user'): void {
   const authContext = jest.requireMock('../../../auth/context/SessionContext');
   const useSession = authContext.useSession as jest.Mock;
@@ -235,7 +237,8 @@ describe('TicketsScreen', () => {
     mockResolveTicket.mockResolvedValue(null);
     mockDeleteTicket.mockResolvedValue(null);
 
-    mockSubscribe.mockImplementation(() => {
+    mockSubscribe.mockImplementation((_scope, onTickets) => {
+      pushTickets = onTickets;
       return () => {};
     });
   });
@@ -398,6 +401,56 @@ describe('TicketsScreen', () => {
     await act(async () => {
       findOne(tree, 'category-pill-plumber').props.onPress();
     });
+
+    const cardTexts = texts(tree).map(String).join('|');
+
+    expect(cardTexts).toContain('Leaky tap');
+  });
+
+  it('keeps a created ticket hidden while the report form is open, revealing it only after submit closes the form', async () => {
+    const created = makeTicket({
+      id: 'TKT-900009',
+      title: 'Leaky tap',
+      location: 'Kitchen sink',
+      category: 'electrician',
+      description: '',
+    });
+
+    mockCreateTicket.mockResolvedValue(created);
+
+    const tree = await renderScreen('user');
+
+    await act(async () => {
+      findOne(tree, 'fab-report-ticket').props.onPress();
+    });
+
+    await act(async () => {
+      findOne(tree, 'report-title').props.onChangeText('Leaky tap');
+    });
+
+    await act(async () => {
+      findOne(tree, 'report-location').props.onChangeText('Kitchen sink');
+    });
+
+    await act(async () => {
+      findOne(tree, 'report-description').props.onChangeText('Under the sink');
+    });
+
+    // A realtime snapshot (Firestore can beat the POST response on web)
+    // already contains the new ticket — it must not surface behind the
+    // still-open form.
+    await act(async () => {
+      pushTickets([...USER_LIST, created]);
+    });
+
+    expect(exists(tree, 'report-modal')).toBe(true);
+    expect(texts(tree).map(String).join('|')).not.toContain('Leaky tap');
+
+    await act(async () => {
+      findOne(tree, 'report-submit').props.onPress();
+    });
+
+    expect(exists(tree, 'report-modal')).toBe(false);
 
     const cardTexts = texts(tree).map(String).join('|');
 
