@@ -9,11 +9,11 @@ export interface ProfileView {
   /** Resolved identity email; null when no signed-in identity is available. */
   email: string | null;
   phoneNumber: string | null;
-  notificationsEnabled: boolean;
 }
 
 export type ProfileLoadState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'ready'; profile: ProfileView }
+  | { status: 'refreshing'; profile: ProfileView }
   | { status: 'error'; message?: string };

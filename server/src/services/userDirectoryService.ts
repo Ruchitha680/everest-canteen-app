@@ -1,4 +1,3 @@
-import { getApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { ensureFirebaseAdminApp } from '../config/firebase';
 
@@ -11,9 +10,10 @@ const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID ?? 'canteen';
  * lowercased address for the equality match to hit.
  */
 export async function userDocumentExists(email: string): Promise<boolean> {
-  ensureFirebaseAdminApp();
-
-  const snapshot = await getFirestore(getApp(), FIRESTORE_DATABASE_ID)
+  const snapshot = await getFirestore(
+    ensureFirebaseAdminApp(),
+    FIRESTORE_DATABASE_ID,
+  )
     .collection('users')
     .where('email', '==', email)
     .limit(1)

@@ -13,19 +13,34 @@ export const createStyles = ({ colors, spacing, typography, radius }: Theme) =>
       color: colors.heading,
       marginBottom: spacing.sm,
     },
-    input: {
+    inputShell: {
       backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: colors.cardBorder,
+      borderColor: colors.inputBorder,
       borderRadius: radius.field,
+      overflow: 'hidden',
+    },
+    inputShellError: {
+      borderColor: colors.error,
+    },
+    inputShellFocused: {
+      borderColor: colors.inputFocus,
+    },
+    input: {
       paddingHorizontal: spacing.lg,
       paddingVertical: 14,
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.text,
+      outlineWidth: 0,
+      outlineColor: 'transparent',
     },
     inputWithTrailing: {
       paddingRight: spacing.xxl + spacing.lg,
+    },
+    multilineInput: {
+      minHeight: typography.size.lg * 4,
+      textAlignVertical: 'top',
     },
     trailing: {
       position: 'absolute',

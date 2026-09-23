@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Trash2 } from 'lucide-react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppButton } from '../../../../components/AppButton/AppButton';
@@ -10,6 +11,7 @@ import { TICKET_CATEGORIES, type Ticket } from '../../types';
 import { fetchTicketDetails } from '../../services/ticketApi';
 import { formatOrderTimestamp } from '../../../orders/components/OrderCard/formatOrderTimestamp';
 import { createStyles } from './TicketDetailsModal.styles';
+import { LoadingOverlay } from './LoadingOverlay';
 
 interface TicketDetailsModalProps {
   visible: boolean;
@@ -19,6 +21,7 @@ interface TicketDetailsModalProps {
   /** Viewer's uid for "Raised by you" distinction. */
   sessionUid?: string;
   onClose: () => void;
+  onDelete?: (ticketId: string) => void;
 }
 
 type DetailsState =
@@ -47,10 +50,22 @@ export function TicketDetailsModal({
   isChef,
   sessionUid,
   onClose,
+  onDelete,
 }: TicketDetailsModalProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
   const [state, setState] = useState<DetailsState>({ kind: 'loading' });
+  const prevVisibleRef = useRef(false);
+
+  // Reset to loading synchronously the moment the modal becomes visible so a
+  // stale ready/error card can't flash on reopen before the full-screen loader
+  // renders.
+  if (visible && !prevVisibleRef.current) {
+    prevVisibleRef.current = true;
+    setState({ kind: 'loading' });
+  } else if (!visible) {
+    prevVisibleRef.current = false;
+  }
 
   useEffect(() => {
     if (!visible || !ticketId) {
@@ -83,102 +98,147 @@ export function TicketDetailsModal({
   }, [visible, ticketId, isChef]);
 
   return (
-    <AppModal visible={visible} onClose={onClose} maxWidth={520}>
-      <View style={styles.sheet} testID="ticket-details-modal">
-        <Text style={styles.heading}>{strings.tickets.detailsTitle}</Text>
-        {state.kind === 'loading' ? (
-          <Text style={styles.message} testID="ticket-details-loading">
-            {strings.tickets.detailsLoading}
-          </Text>
-        ) : null}
-        {state.kind === 'error' ? (
-          <Text style={styles.errorText} testID="ticket-details-error">
-            {state.message}
-          </Text>
-        ) : null}
-        {state.kind === 'ready' ? (
-          <View style={styles.content} testID="ticket-details-content">
-            <Text style={styles.title}>{state.ticket.title}</Text>
-            <View style={styles.rows}>
-              <DetailRow
-                label={strings.tickets.locationLabel}
-                value={state.ticket.location}
-              />
-              <DetailRow
-                label={strings.tickets.categoryLabel}
-                value={
-                  TICKET_CATEGORIES.find(
-                    (entry) => entry.id === state.ticket.category,
-                  )?.label ?? state.ticket.category
-                }
-              />
-              {state.ticket.description.length > 0 ? (
-                <DetailRow
-                  label={strings.tickets.descriptionLabel}
-                  value={state.ticket.description}
-                />
-              ) : null}
-              <DetailRow
-                label={strings.tickets.createdLabel}
-                value={
-                  state.ticket.createdAt
-                    ? formatOrderTimestamp(state.ticket.createdAt)
-                    : state.ticket.time
-                }
-              />
-              <DetailRow
-                label={strings.tickets.raisedByLabel}
-                value={
-                  sessionUid &&
-                  state.ticket.raisedByUid === sessionUid &&
-                  state.ticket.raisedByUid.length > 0
-                    ? `${state.ticket.raisedByName} (${strings.tickets.raisedByYou ?? 'you'})`
-                    : state.ticket.raisedByName
-                }
-                testID={`ticket-raised-by-${state.ticket.id}`}
-              />
-            </View>
-            <View
-              style={[
-                styles.statusBadge,
-                state.ticket.status === 'Open'
-                  ? styles.statusOpen
-                  : styles.statusResolved,
-              ]}
-              testID={`ticket-details-status-${state.ticket.id}`}
-            >
-              <Text
-                style={[
-                  styles.statusBadgeText,
-                  state.ticket.status === 'Open'
-                    ? styles.statusOpenText
-                    : styles.statusResolvedText,
-                ]}
-              >
-                {state.ticket.status === 'Open'
-                  ? strings.tickets.statusOpen
-                  : strings.tickets.statusResolved}
-              </Text>
-            </View>
-          </View>
-        ) : null}
-        <AppButton
-          label={strings.tickets.close}
-          onPress={onClose}
-          testID="ticket-details-close"
+    <>
+      {visible && state.kind === 'loading' ? (
+        <LoadingOverlay
+          a11yLabel={strings.tickets.detailsLoading}
+          onRequestClose={onClose}
         />
-      </View>
-    </AppModal>
+      ) : null}
+      <AppModal
+        visible={visible && state.kind !== 'loading'}
+        onClose={onClose}
+        closeOnOutsidePress={false}
+      >
+        <View style={styles.sheet} testID="ticket-details-modal">
+          {state.kind === 'error' ? (
+            <Text style={styles.errorText} testID="ticket-details-error">
+              {state.message}
+            </Text>
+          ) : null}
+          {state.kind === 'ready' ? (
+            <View style={styles.content} testID="ticket-details-content">
+              <View style={styles.headerRow}>
+                <Text style={styles.heading}>
+                  {strings.tickets.detailsTitle}
+                </Text>
+                <View style={styles.headerActions}>
+                  <View
+                    style={[
+                      styles.statusBadge,
+                      state.ticket.status === 'Open'
+                        ? styles.statusOpen
+                        : styles.statusResolved,
+                    ]}
+                    testID={`ticket-details-status-${state.ticket.id}`}
+                  >
+                    <Text
+                      style={[
+                        styles.statusBadgeText,
+                        state.ticket.status === 'Open'
+                          ? styles.statusOpenText
+                          : styles.statusResolvedText,
+                      ]}
+                    >
+                      {state.ticket.status === 'Open'
+                        ? strings.tickets.statusOpen
+                        : strings.tickets.statusResolved}
+                    </Text>
+                  </View>
+                  {onDelete &&
+                  sessionUid &&
+                  sessionUid.length > 0 &&
+                  state.ticket.raisedByUid === sessionUid &&
+                  state.ticket.status === 'Open' ? (
+                    <Pressable
+                      testID={`ticket-details-delete-${state.ticket.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={strings.tickets.deleteAction}
+                      style={styles.iconButton}
+                      onPress={() => onDelete(state.ticket.id)}
+                    >
+                      <Trash2 size={18} color={theme.colors.error} />
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+              <View style={styles.rows}>
+                <DetailRow
+                  label={strings.tickets.titleLabel}
+                  value={state.ticket.title}
+                />
+                <View style={styles.divider} />
+                <DetailRow
+                  label={strings.tickets.locationLabel}
+                  value={state.ticket.location}
+                />
+                <View style={styles.divider} />
+                <DetailRow
+                  label={strings.tickets.categoryLabel}
+                  value={
+                    TICKET_CATEGORIES.find(
+                      (entry) => entry.id === state.ticket.category,
+                    )?.label ?? state.ticket.category
+                  }
+                  icon={
+                    TICKET_CATEGORIES.find(
+                      (entry) => entry.id === state.ticket.category,
+                    )?.emoji
+                  }
+                />
+                <View style={styles.divider} />
+                <DetailRow
+                  label={strings.tickets.raisedByLabel}
+                  value={
+                    sessionUid &&
+                    state.ticket.raisedByUid === sessionUid &&
+                    state.ticket.raisedByUid.length > 0
+                      ? `${state.ticket.raisedByName} (${strings.tickets.raisedByYou ?? 'you'})`
+                      : state.ticket.raisedByName
+                  }
+                  testID={`ticket-raised-by-${state.ticket.id}`}
+                />
+                <View style={styles.divider} />
+                <DetailRow
+                  label={strings.tickets.createdLabel}
+                  value={
+                    state.ticket.createdAt
+                      ? formatOrderTimestamp(state.ticket.createdAt)
+                      : state.ticket.time
+                  }
+                />
+                {state.ticket.description.length > 0 ? (
+                  <>
+                    <View style={styles.divider} />
+                    <DetailRow
+                      label={strings.tickets.descriptionLabel}
+                      value={state.ticket.description}
+                    />
+                  </>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+          <AppButton
+            label={strings.tickets.close}
+            onPress={onClose}
+            testID="ticket-details-close"
+          />
+        </View>
+      </AppModal>
+    </>
   );
 }
 
 function DetailRow({
   label,
   value,
+  icon,
   testID,
 }: {
   label: string;
   value: string;
+  icon?: string;
   testID?: string;
 }) {
   const theme = useTheme();
@@ -187,7 +247,7 @@ function DetailRow({
     <View style={styles.row}>
       <Text style={styles.detailLabel}>{label}</Text>
       <Text style={styles.detailValue} testID={testID}>
-        {value}
+        {icon ? `${icon} ${value}` : value}
       </Text>
     </View>
   );

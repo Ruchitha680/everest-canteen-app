@@ -94,6 +94,41 @@ export function getRazorpayKeySecret(): string {
   );
 }
 
+export function getRazorpayWebhookSecret(): string {
+  // A dedicated webhook secret is preferred, but falling back to the key
+  // secret keeps webhook signature verification working even when the
+  // dashboard webhook secret is unset (RAZORPAY_KEY_SECRET is already injected
+  // into the api function).
+  return process.env.RAZORPAY_WEBHOOK_SECRET?.trim() ?? getRazorpayKeySecret();
+}
+
 export function getChefEmail(): string {
   return requireRazorpayVar(process.env.CHEF_EMAIL, 'CHEF_EMAIL').toLowerCase();
+}
+
+export const FIREBASE_WEB_API_KEY_VAR = 'FIREBASE_WEB_API_KEY';
+export const LOGIN_PRIVATE_KEY_VAR = 'LOGIN_PRIVATE_KEY';
+
+export function getFirebaseWebApiKey(): string {
+  const value =
+    process.env[FIREBASE_WEB_API_KEY_VAR]?.trim() ||
+    process.env.EXPO_FIREBASE_API_KEY?.trim();
+  if (!value) {
+    throw new Error(
+      `Missing required environment variable ${FIREBASE_WEB_API_KEY_VAR} ` +
+        '(falls back to EXPO_FIREBASE_API_KEY). Inject it via Infisical.',
+    );
+  }
+  return value;
+}
+
+export function getLoginPrivateKey(): string {
+  const value = process.env[LOGIN_PRIVATE_KEY_VAR];
+  if (!value) {
+    throw new Error(
+      `Missing required environment variable ${LOGIN_PRIVATE_KEY_VAR}. ` +
+        'Inject the RSA private key via Infisical.',
+    );
+  }
+  return value;
 }

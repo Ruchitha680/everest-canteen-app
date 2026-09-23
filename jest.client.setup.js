@@ -49,3 +49,7 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
     })),
   });
 }
+
+jest.mock('@react-native-community/netinfo', () =>
+  require('@react-native-community/netinfo/jest/netinfo-mock.js'),
+);

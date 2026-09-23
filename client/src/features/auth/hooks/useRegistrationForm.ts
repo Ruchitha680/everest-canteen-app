@@ -3,6 +3,7 @@ import strings from '../../../constants/strings.json';
 import type { CompleteAccount, ProfileCompletionPayload } from '../types';
 import { completeAccount } from '../services/profileCompletion';
 import {
+  validateConfirmPassword,
   validateFullName,
   validatePassword,
   validatePhoneNumber,
@@ -56,6 +57,22 @@ export function useRegistrationForm({
     [],
   );
 
+  // Removes the error for a single field only, so editing one field can
+  // never clear (or show) an error on an unrelated field.
+  const clearFieldError = useCallback(
+    (field: keyof Omit<RegistrationFormValues, 'email'>) => {
+      setErrors((previous) => {
+        if (!(field in previous)) {
+          return previous;
+        }
+        const next = { ...previous };
+        delete next[field];
+        return next;
+      });
+    },
+    [],
+  );
+
   const setFullName = useCallback(
     (fullName: string) => {
       setField('fullName', fullName);
@@ -76,20 +93,31 @@ export function useRegistrationForm({
     [setField],
   );
   const setPhoneNumber = useCallback(
-    (phoneNumber: string) =>
-      setField('phoneNumber', phoneNumber.replace(/\D+/g, '')),
-    [setField],
+    (phoneNumber: string) => {
+      setField('phoneNumber', phoneNumber.replace(/\D+/g, ''));
+      clearFieldError('phoneNumber');
+    },
+    [setField, clearFieldError],
   );
   const setPassword = useCallback(
-    (password: string) => setField('password', password),
-    [setField],
+    (password: string) => {
+      setField('password', password);
+      clearFieldError('password');
+    },
+    [setField, clearFieldError],
   );
   const setConfirmPassword = useCallback(
-    (confirmPassword: string) => setField('confirmPassword', confirmPassword),
-    [setField],
+    (confirmPassword: string) => {
+      setField('confirmPassword', confirmPassword);
+      clearFieldError('confirmPassword');
+    },
+    [setField, clearFieldError],
   );
 
   const blurFullName = useCallback(() => {
+    if (values.fullName.trim() === '' && !errors.fullName) {
+      return;
+    }
     const fullNameError = validateFullName(values.fullName);
     setErrors((previous) => {
       const next = { ...previous };
@@ -100,9 +128,12 @@ export function useRegistrationForm({
       }
       return next;
     });
-  }, [values.fullName]);
+  }, [values.fullName, errors.fullName]);
 
   const blurPhoneNumber = useCallback(() => {
+    if (values.phoneNumber === '' && !errors.phoneNumber) {
+      return;
+    }
     const phoneError = validatePhoneNumber(values.phoneNumber);
     setErrors((previous) => {
       const next = { ...previous };
@@ -113,9 +144,12 @@ export function useRegistrationForm({
       }
       return next;
     });
-  }, [values.phoneNumber]);
+  }, [values.phoneNumber, errors.phoneNumber]);
 
   const blurPassword = useCallback(() => {
+    if (values.password === '' && !errors.password) {
+      return;
+    }
     const passwordError = validatePassword(values.password);
     setErrors((previous) => {
       const next = { ...previous };
@@ -126,7 +160,26 @@ export function useRegistrationForm({
       }
       return next;
     });
-  }, [values.password]);
+  }, [values.password, errors.password]);
+
+  const blurConfirmPassword = useCallback(() => {
+    if (values.confirmPassword === '' && !errors.confirmPassword) {
+      return;
+    }
+    const confirmPasswordError = validateConfirmPassword(
+      values.confirmPassword,
+      values.password,
+    );
+    setErrors((previous) => {
+      const next = { ...previous };
+      if (confirmPasswordError) {
+        next.confirmPassword = confirmPasswordError;
+      } else {
+        delete next.confirmPassword;
+      }
+      return next;
+    });
+  }, [values.confirmPassword, values.password, errors.confirmPassword]);
 
   const submit = useCallback(async () => {
     if (submittingRef.current || !verifiedEmail) {
@@ -185,6 +238,7 @@ export function useRegistrationForm({
     setPhoneNumber,
     blurPhoneNumber,
     blurPassword,
+    blurConfirmPassword,
     setPassword,
     setConfirmPassword,
     isSubmitting,

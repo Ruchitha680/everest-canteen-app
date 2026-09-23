@@ -44,27 +44,29 @@ export function ForgotPasswordScreen() {
     return (
       <View style={styles.screen}>
         <ScrollView
-          contentContainerStyle={[styles.content, styles.sentCard]}
+          contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.iconCircle}>
-            <Text style={styles.iconGlyph}>✉️</Text>
-          </View>
-          <Text style={styles.sentTitle}>
-            {strings.auth.passwordReset.sentTitle}
-          </Text>
-          <Text style={styles.sentBody}>
-            {strings.auth.passwordReset.sentBody}
-          </Text>
-          <Pressable
-            testID="forgot-back-to-sign-in"
-            accessibilityRole="button"
-            onPress={() => router.replace('/sign-in')}
-          >
-            <Text style={styles.backLink}>
-              {strings.auth.passwordReset.backToSignIn}
+          <View style={styles.sentCard}>
+            <View style={styles.iconCircle}>
+              <Text style={styles.iconGlyph}>✉️</Text>
+            </View>
+            <Text style={styles.sentTitle}>
+              {strings.auth.passwordReset.sentTitle}
             </Text>
-          </Pressable>
+            <Text style={styles.sentBody}>
+              {strings.auth.passwordReset.sentBody}
+            </Text>
+            <Pressable
+              testID="forgot-back-to-sign-in"
+              accessibilityRole="button"
+              onPress={() => router.replace('/sign-in')}
+            >
+              <Text style={styles.backLink}>
+                {strings.auth.passwordReset.backToSignIn}
+              </Text>
+            </Pressable>
+          </View>
         </ScrollView>
       </View>
     );
@@ -92,11 +94,13 @@ export function ForgotPasswordScreen() {
             label={strings.auth.passwordReset.emailLabel}
             value={email}
             onChangeText={onEmailChange}
-            placeholder={strings.auth.passwordReset.emailPlaceholder}
             keyboardType="email-address"
             autoComplete="email"
             autoCapitalize="none"
             error={fieldErrorKey ? FIELD_ERROR_COPY[fieldErrorKey] : undefined}
+            returnKeyType="done"
+            onSubmitEditing={submit}
+            selectTextOnFocus
           />
           <View style={styles.buttonContainer}>
             <AppButton

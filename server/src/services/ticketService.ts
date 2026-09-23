@@ -4,7 +4,9 @@ import {
   claimTicketNotification,
   createTicket,
   deleteResolvedTicketAtomically,
+  deleteTicketById,
   getTicketById,
+  getUserContact,
   getUserDisplayName,
   listAllTickets,
   listTicketIdsByStatus,
@@ -18,6 +20,7 @@ import {
   sendTicketRaisedNotification,
   sendTicketResolvedNotification,
 } from './notificationService';
+import { emitTicketsChange } from './ticketsEvents';
 import type {
   TicketCategoryId,
   TicketDocument,
@@ -61,9 +64,8 @@ const TICKET_CATEGORIES: TicketCategoryId[] = [
   'other',
 ];
 
-const MAX_DESCRIPTION_LENGTH = 50;
-const MAX_TITLE_LENGTH = 30;
-const MAX_LOCATION_LENGTH = 30;
+const MAX_TITLE_LENGTH = 50;
+const MAX_LOCATION_LENGTH = 50;
 const MAX_TICKET_ID_ATTEMPTS = 5;
 
 interface RawTicketFields {
@@ -112,11 +114,6 @@ function parseTicketFields(raw: unknown): {
 
 function readOptionalDescription(raw: unknown): string {
   const description = readTrimmed(((raw ?? {}) as RawTicketFields).description);
-  if (description.length > MAX_DESCRIPTION_LENGTH) {
-    throw new TicketValidationError(
-      `Description must be ${MAX_DESCRIPTION_LENGTH} characters or fewer`,
-    );
-  }
   return description;
 }
 
@@ -150,6 +147,7 @@ export async function reportTicket(
     updatedAt: now,
   };
   await createTicket(document);
+  emitTicketsChange();
   if (raisedByRole === 'user') {
     try {
       const claimed = await claimTicketNotification(document.ticketId);
@@ -222,10 +220,6 @@ export async function getTicketDetails(
   return { ticket: await ensureRaisedByName(ticket) };
 }
 
-/**
- * Owner-only edit of an Open ticket's Title/Location/Category. Description and
- * status are intentionally immutable after creation.
- */
 export async function editOwnTicket(
   ticketId: string,
   uid: string,
@@ -240,6 +234,7 @@ export async function editOwnTicket(
   const fields = parseTicketFields(rawBody);
   const description = readOptionalDescription(rawBody);
   await updateTicketFields(ticketId, { ...fields, description });
+  emitTicketsChange();
   const updated = {
     ...ticket,
     ...fields,
@@ -247,6 +242,19 @@ export async function editOwnTicket(
     updatedAt: new Date().toISOString(),
   };
   return { ticket: await ensureRaisedByName(updated) };
+}
+
+export async function deleteOwnTicket(
+  ticketId: string,
+  uid: string,
+): Promise<{ deleted: true }> {
+  const ticket = await requireVisibleTicket(ticketId, uid, false);
+  if (ticket.status === 'Resolved') {
+    throw new TicketStateConflictError('Resolved tickets cannot be deleted');
+  }
+  await deleteTicketById(ticketId);
+  emitTicketsChange();
+  return { deleted: true };
 }
 
 function outcomeToTicket(
@@ -272,12 +280,12 @@ function outcomeToTicket(
   }
 }
 
-/** Chef-only Open → Resolved transition guarded by a transaction. */
 export async function resolveTicketAsChef(
   ticketId: string,
 ): Promise<TicketResponse> {
   const outcome = await resolveOpenTicketAtomically(ticketId);
   if (outcome.kind === 'applied' && outcome.document) {
+    emitTicketsChange();
     const resolved = outcome.document;
     try {
       await sendTicketResolvedNotification(resolved);
@@ -291,11 +299,6 @@ export async function resolveTicketAsChef(
   return outcomeToTicket(ticketId, outcome);
 }
 
-/**
- * Daily cleanup: removes exactly the tickets whose transaction-read status is
- * still Resolved; per-ticket atomicity means one failure never deletes a
- * ticket that flipped back to Open mid-run.
- */
 export async function purgeResolvedTickets(): Promise<number> {
   const candidates = await listTicketIdsByStatus('Resolved');
   let deleted = 0;
@@ -304,5 +307,64 @@ export async function purgeResolvedTickets(): Promise<number> {
       deleted += 1;
     }
   }
+  if (deleted > 0) {
+    emitTicketsChange();
+  }
   return deleted;
+}
+
+const MAX_RESOLVE_BATCH = 50;
+
+export interface ResolveContactsResult {
+  names: Record<string, string>;
+  phones: Record<string, string>;
+}
+
+export async function resolveTicketMemberContacts(
+  uid: string,
+  isChef: boolean,
+  requestedUids: unknown[],
+): Promise<ResolveContactsResult> {
+  const clean = Array.from(
+    new Set(
+      requestedUids.filter(
+        (entry): entry is string =>
+          typeof entry === 'string' && entry.trim().length > 0,
+      ),
+    ),
+  );
+
+  if (clean.length > MAX_RESOLVE_BATCH) {
+    throw new TicketValidationError(
+      `Resolve at most ${MAX_RESOLVE_BATCH} uids per request`,
+    );
+  }
+
+  const names: Record<string, string> = {};
+  const phones: Record<string, string> = {};
+
+  if (clean.length === 0) {
+    return { names, phones };
+  }
+
+  const allowed = new Set<string>(
+    isChef ? clean : [uid, ...(await listAllTickets()).map((t) => t.uid)],
+  );
+
+  await Promise.all(
+    clean.map(async (candidate) => {
+      if (!allowed.has(candidate)) {
+        return;
+      }
+      const contact = await getUserContact(candidate);
+      if (contact.name) {
+        names[candidate] = contact.name;
+      }
+      if (isChef && contact.phone) {
+        phones[candidate] = contact.phone;
+      }
+    }),
+  );
+
+  return { names, phones };
 }

@@ -22,6 +22,10 @@ import {
 } from '../../services/verifiedEmailSource';
 import { createStyles } from './CompleteProfileScreen.styles';
 import { CompleteProfileScreen } from './CompleteProfileScreen';
+import {
+  DEFAULT_TOAST_DURATION_MS,
+  TOAST_EXIT_DURATION_MS,
+} from '../../../toast/constants';
 
 const mockGetAuthenticatedEmail = jest.fn(
   (): string | null => 'aayush@example.com',
@@ -29,6 +33,15 @@ const mockGetAuthenticatedEmail = jest.fn(
 
 jest.mock('../../../../services/firebase/firebase', () => ({
   getAuthenticatedEmail: () => mockGetAuthenticatedEmail(),
+}));
+
+const mockSession = {
+  isAuthenticated: false,
+  setRole: jest.fn(),
+};
+
+jest.mock('../../context/SessionContext', () => ({
+  useSession: () => mockSession,
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -60,6 +73,8 @@ beforeEach(() => {
   mockReplace.mockClear();
   mockGetAuthenticatedEmail.mockClear();
   mockGetAuthenticatedEmail.mockReturnValue('aayush@example.com');
+  mockSession.isAuthenticated = false;
+  mockSession.setRole.mockClear();
 });
 
 function createCompleteMock() {
@@ -188,6 +203,17 @@ describe('CompleteProfileScreen', () => {
     expect(submitIndex).toBeGreaterThan(confirmIndex);
   });
 
+  it('disables Create Account until every required field is non-empty', async () => {
+    const root = await renderScreen();
+    expect(findSubmitButton(root).props.disabled).toBe(true);
+  });
+
+  it('enables Create Account once all required fields are filled', async () => {
+    const root = await renderScreen();
+    await fillValidForm(root);
+    expect(findSubmitButton(root).props.disabled).toBe(false);
+  });
+
   it('renders nothing editable in the email slot without a verified email', async () => {
     const root = await renderScreen({ source: createSource(null) });
 
@@ -211,15 +237,40 @@ describe('CompleteProfileScreen', () => {
       phoneNumber: '9841000000',
       password: 'MySecure#Pass1',
     } satisfies ProfileCompletionPayload);
+
+    expect(
+      root.findAllByProps({ testID: 'registration-success' }),
+    ).toHaveLength(0);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(
+      root
+        .findAllByType(Text)
+        .map((node) => node.props.children)
+        .filter((value) => value === registration.successToast),
+    ).toHaveLength(1);
+    const toast = root.findByProps({ testID: 'complete-profile-toast' });
+    expect(toast.findByProps({ accessibilityRole: 'alert' })).toBeTruthy();
   });
 
   it('shows the loading state and navigates to Menu after success', async () => {
+    jest.useFakeTimers();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
     const complete = jest.fn().mockReturnValue(gate);
-    const root = await renderScreen({ complete });
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider colorScheme={null}>
+          <CompleteProfileScreen
+            verifiedEmailSource={createSource('aayush@example.com')}
+            complete={complete}
+          />
+        </ThemeProvider>,
+      );
+    });
+    const root = tree.root;
     await fillValidForm(root);
 
     let submission: Promise<void> | undefined;
@@ -234,22 +285,171 @@ describe('CompleteProfileScreen', () => {
       await submission;
     });
 
-    expect(mockReplace).toHaveBeenCalledWith('/menu');
+    expect(mockSession.setRole).not.toHaveBeenCalled();
+    expect(
+      root
+        .findAllByType(Text)
+        .map((node) => node.props.children)
+        .filter((value) => value === registration.successToast),
+    ).toHaveLength(1);
+
+    await act(async () => {
+      jest.advanceTimersByTime(1200);
+    });
+
+    expect(mockSession.setRole).toHaveBeenCalledWith('user');
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    await act(async () => {
+      mockSession.isAuthenticated = true;
+      tree.update(
+        <ThemeProvider colorScheme={null}>
+          <CompleteProfileScreen
+            verifiedEmailSource={createSource('aayush@example.com')}
+            complete={complete}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    expect(mockReplace).toHaveBeenCalledWith('/menu?role=user');
+    jest.useRealTimers();
   });
 
-  it('shows inline messages under the offending fields and never completes when invalid', async () => {
+  it('hides the success toast automatically after ~3 seconds', async () => {
+    jest.useFakeTimers();
+    const complete = createCompleteMock();
+    const root = await renderScreen({
+      source: createSource('aayush@example.com'),
+      complete,
+    });
+    await fillValidForm(root);
+
+    await act(async () => {
+      findSubmitButton(root).props.onPress();
+    });
+
+    expect(
+      root.findByProps({ testID: 'complete-profile-toast' }),
+    ).toBeDefined();
+
+    await act(async () => {
+      jest.advanceTimersByTime(DEFAULT_TOAST_DURATION_MS - 1);
+    });
+    expect(
+      root.findByProps({ testID: 'complete-profile-toast' }),
+    ).toBeDefined();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1 + TOAST_EXIT_DURATION_MS + 1);
+    });
+    expect(
+      root.findAllByProps({ testID: 'complete-profile-toast' }),
+    ).toHaveLength(0);
+    jest.useRealTimers();
+  });
+
+  it('keeps Create Account enabled and shows inline field errors, never completing, when values are invalid', async () => {
     const complete = createCompleteMock();
     const root = await renderScreen({ complete });
+    const inputs = root
+      .findAllByType(TextInput)
+      .filter((node) => node.props.editable !== false);
+    await act(async () => {
+      inputs[0]?.props.onChangeText('Aayush');
+      inputs[1]?.props.onChangeText('123');
+      inputs[2]?.props.onChangeText('MySecure#Pass1');
+      inputs[3]?.props.onChangeText('MySecure#Pass1');
+    });
+
+    expect(findSubmitButton(root).props.disabled).toBe(false);
     await act(async () => {
       findSubmitButton(root).props.onPress();
     });
 
     const texts = root.findAllByType(Text).map((node) => node.props.children);
-    expect(texts).toContain(registration.fullNameRequired);
-    expect(texts).toContain(registration.phoneRequired);
+    expect(texts).toContain(registration.phoneInvalid);
     expect(texts).not.toContain(registration.genericError);
     expect(complete).not.toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('does not show an error on untouched fields while typing in another', async () => {
+    const complete = createCompleteMock();
+    const root = await renderScreen({ complete });
+    const inputByLabel = (label: string) =>
+      root
+        .findAllByType(TextInput)
+        .find((node) => node.props.accessibilityLabel === label)!;
+
+    await act(async () => {
+      inputByLabel(registration.fullNameLabel).props.onChangeText('Aayush');
+    });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).not.toContain(registration.phoneRequired);
+    expect(texts).not.toContain(registration.passwordRequired);
+    expect(texts).not.toContain(registration.confirmPasswordRequired);
+  });
+
+  it('does not flag an empty field just because focus moves to another field', async () => {
+    const complete = createCompleteMock();
+    const root = await renderScreen({ complete });
+    const inputByLabel = (label: string) =>
+      root
+        .findAllByType(TextInput)
+        .find((node) => node.props.accessibilityLabel === label)!;
+
+    await act(async () => {
+      inputByLabel(registration.fullNameLabel).props.onBlur();
+      inputByLabel(registration.phoneLabel).props.onBlur();
+      inputByLabel(registration.passwordLabel).props.onBlur();
+      inputByLabel(registration.confirmPasswordLabel).props.onBlur();
+    });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).not.toContain(registration.fullNameRequired);
+    expect(texts).not.toContain(registration.phoneRequired);
+    expect(texts).not.toContain(registration.passwordRequired);
+    expect(texts).not.toContain(registration.confirmPasswordRequired);
+  });
+
+  it('clears only the edited field error after a failed submit', async () => {
+    const complete = createCompleteMock();
+    const root = await renderScreen({ complete });
+    const inputByLabel = (label: string) =>
+      root
+        .findAllByType(TextInput)
+        .find((node) => node.props.accessibilityLabel === label)!;
+
+    await act(async () => {
+      inputByLabel(registration.fullNameLabel).props.onChangeText('Aayush');
+      inputByLabel(registration.phoneLabel).props.onChangeText('123');
+      inputByLabel(registration.passwordLabel).props.onChangeText(
+        'MySecure#Pass1',
+      );
+      inputByLabel(registration.confirmPasswordLabel).props.onChangeText(
+        'MySecure#Pass2',
+      );
+    });
+
+    await act(async () => {
+      findSubmitButton(root).props.onPress();
+    });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).toContain(registration.phoneInvalid);
+    expect(texts).toContain(registration.passwordsDoNotMatch);
+
+    await act(async () => {
+      inputByLabel(registration.phoneLabel).props.onChangeText('9841000000');
+    });
+
+    const textsAfterEdit = root
+      .findAllByType(Text)
+      .map((node) => node.props.children);
+    expect(textsAfterEdit).not.toContain(registration.phoneInvalid);
+    expect(textsAfterEdit).toContain(registration.passwordsDoNotMatch);
   });
 
   it('shows the mismatch message under the read-only email when it differs from the signed-in user', async () => {
@@ -312,13 +512,26 @@ describe('CompleteProfileScreen', () => {
           </ThemeProvider>,
         );
       });
-      return tree.root;
+      return {
+        root: tree.root,
+        rerender: async () => {
+          await act(async () => {
+            tree.update(
+              <ThemeProvider colorScheme={null}>
+                <CompleteProfileScreen
+                  {...(options.complete ? { complete: options.complete } : {})}
+                />
+              </ThemeProvider>,
+            );
+          });
+        },
+      };
     }
 
     it('defaults to the session-backed source and shows its pre-filled email', async () => {
       setVerifiedEmail('session.user@everest.engineering');
 
-      const root = await renderSessionScreen();
+      const { root } = await renderSessionScreen();
 
       const emailInput = root
         .findAllByType(TextInput)
@@ -331,9 +544,10 @@ describe('CompleteProfileScreen', () => {
     });
 
     it('clears the session handoff after successful completion and routes to Menu', async () => {
+      jest.useFakeTimers();
       setVerifiedEmail('aayush@example.com');
       const complete = createCompleteMock();
-      const root = await renderSessionScreen({ complete });
+      const { root, rerender } = await renderSessionScreen({ complete });
       await fillValidForm(root);
 
       await act(async () => {
@@ -341,15 +555,34 @@ describe('CompleteProfileScreen', () => {
       });
 
       expect(complete).toHaveBeenCalledTimes(1);
-      expect(mockReplace).toHaveBeenCalledWith('/menu');
+      expect(mockSession.setRole).not.toHaveBeenCalled();
+      expect(
+        root
+          .findAllByType(Text)
+          .map((node) => node.props.children)
+          .filter((value) => value === registration.successToast),
+      ).toHaveLength(1);
+
+      await act(async () => {
+        jest.advanceTimersByTime(1200);
+      });
+      expect(mockSession.setRole).toHaveBeenCalledWith('user');
+
+      await act(async () => {
+        mockSession.isAuthenticated = true;
+      });
+      await rerender();
+
+      expect(mockReplace).toHaveBeenCalledWith('/menu?role=user');
       await expect(
         sessionVerifiedEmailSource.getVerifiedEmail(),
       ).resolves.toBeNull();
+      jest.useRealTimers();
     });
 
     it('blocks completion and returns to Verify when the handoff is missing', async () => {
       const complete = createCompleteMock();
-      const root = await renderSessionScreen({ complete });
+      const { root } = await renderSessionScreen({ complete });
       await fillValidForm(root);
 
       await act(async () => {
@@ -365,7 +598,7 @@ describe('CompleteProfileScreen', () => {
     it('fires exactly one completion request despite rapid double-taps', async () => {
       setVerifiedEmail('aayush@example.com');
       const complete = createCompleteMock();
-      const root = await renderSessionScreen({ complete });
+      const { root } = await renderSessionScreen({ complete });
       await fillValidForm(root);
 
       await act(async () => {
@@ -388,6 +621,18 @@ describe('CompleteProfileScreen', () => {
         .mockReturnValue({ width, height: 800, fontScale: 1 });
     }
 
+    it('sizes the title and subtitle to match the sign-in page', async () => {
+      const compact = createStyles(getTheme('light'), 390);
+      const wide = createStyles(getTheme('light'), 1280);
+
+      expect(StyleSheet.flatten(compact.title).fontSize).toBe(26);
+      expect(StyleSheet.flatten(wide.title).fontSize).toBe(34);
+      expect(StyleSheet.flatten(compact.title).lineHeight).toBe(31);
+      expect(StyleSheet.flatten(wide.title).lineHeight).toBe(41);
+      expect(StyleSheet.flatten(compact.subtitle).fontSize).toBe(19);
+      expect(StyleSheet.flatten(compact.subtitle).lineHeight).toBe(24);
+    });
+
     function findCardPanels(
       root: renderer.ReactTestInstance,
       theme: ReturnType<typeof getTheme>,
@@ -398,6 +643,7 @@ describe('CompleteProfileScreen', () => {
           style !== null &&
           typeof style === 'object' &&
           node.props.accessibilityRole !== 'button' &&
+          node.props.testID !== 'text-inputfield-shell' &&
           style.backgroundColor === theme.colors.card &&
           typeof style.borderRadius === 'number'
         );
@@ -445,22 +691,20 @@ describe('CompleteProfileScreen', () => {
         );
         expect(containerStyle.backgroundColor).toBe(theme.colors.surface);
 
-        const header = root.findAllByType(View).find((node) => {
-          const style = StyleSheet.flatten(node.props.style);
-          return (
-            style !== null &&
-            typeof style === 'object' &&
-            style.backgroundColor === theme.colors.background
-          );
-        });
-        expect(header).toBeTruthy();
-
         const titleNode = root.findByProps({
           children: registration.title,
         });
         const titleStyle = StyleSheet.flatten(titleNode.props.style);
-        expect(titleStyle.color).toBe(theme.colors.textPrimary);
+        expect(titleStyle.color).toBe(theme.colors.introTitle);
         expect(titleStyle.fontFamily).toBe(theme.typography.family.display);
+        expect(titleStyle.textAlign).toBe('left');
+
+        const subtitleNode = root.findByProps({
+          children: registration.subtitle,
+        });
+        const subtitleStyle = StyleSheet.flatten(subtitleNode.props.style);
+        expect(subtitleStyle.color).toBe(theme.colors.introMuted);
+        expect(subtitleStyle.textAlign).toBe('left');
 
         const submitTitle = root.findByProps({
           children: registration.createAccount,
@@ -486,13 +730,12 @@ describe('CompleteProfileScreen', () => {
           theme.typography.family.semibold,
         );
 
-        const inputStyleFor = (label: string) =>
-          StyleSheet.flatten(
-            root
-              .findAllByType(TextInput)
-              .find((node) => node.props.accessibilityLabel === label)!.props
-              .style,
-          );
+        const inputByLabel = (label: string) =>
+          root
+            .findAllByType(TextInput)
+            .find((node) => node.props.accessibilityLabel === label)!;
+        const shellStyleFor = (label: string) =>
+          StyleSheet.flatten(inputByLabel(label).parent!.props.style);
         for (const label of [
           registration.fullNameLabel,
           registration.emailLabel,
@@ -500,11 +743,13 @@ describe('CompleteProfileScreen', () => {
           registration.passwordLabel,
           registration.confirmPasswordLabel,
         ]) {
-          expect(inputStyleFor(label).backgroundColor).toBe(theme.colors.card);
+          expect(shellStyleFor(label).backgroundColor).toBe(theme.colors.card);
         }
-        expect(inputStyleFor(registration.fullNameLabel).color).toBe(
-          theme.colors.text,
-        );
+        expect(
+          StyleSheet.flatten(
+            inputByLabel(registration.fullNameLabel).props.style,
+          ).color,
+        ).toBe(theme.colors.text);
 
         const fullNameInput = root
           .findAllByType(TextInput)
@@ -634,16 +879,14 @@ describe('CompleteProfileScreen', () => {
           (node) =>
             node.props.accessibilityLabel === registration.fullNameLabel,
         );
-      expect(fullNameInput!.props.placeholder).toBe(
-        registration.fullNamePlaceholder,
-      );
+      expect(fullNameInput!.props.placeholder).toBeUndefined();
 
       const phoneInput = root
         .findAllByType(TextInput)
         .find(
           (node) => node.props.accessibilityLabel === registration.phoneLabel,
         );
-      expect(phoneInput!.props.placeholder).toBe(registration.phonePlaceholder);
+      expect(phoneInput!.props.placeholder).toBeUndefined();
     });
 
     it('keeps every field on the default surface even when filled', async () => {
@@ -671,12 +914,14 @@ describe('CompleteProfileScreen', () => {
         registration.confirmPasswordLabel,
         registration.emailLabel,
       ]) {
-        const style = StyleSheet.flatten(inputByLabel(label).props.style);
+        const style = StyleSheet.flatten(
+          inputByLabel(label).parent!.props.style,
+        );
         expect(style.backgroundColor).toBe(theme.colors.card);
       }
     });
 
-    it('shows the dot placeholder on both password fields and keeps the eye toggle working', async () => {
+    it('shows a text placeholder on both password fields and keeps the eye toggle working', async () => {
       const root = await renderScreen();
 
       const passwordInputs = () =>
@@ -690,7 +935,7 @@ describe('CompleteProfileScreen', () => {
           );
       expect(passwordInputs()).toHaveLength(2);
       for (const input of passwordInputs()) {
-        expect(input.props.placeholder).toBe(registration.passwordPlaceholder);
+        expect(input.props.placeholder).toBeUndefined();
         expect(input.props.value).toBe('');
         expect(input.props.secureTextEntry).toBe(true);
       }

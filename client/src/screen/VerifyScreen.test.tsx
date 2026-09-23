@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Platform, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { router, useLocalSearchParams } from 'expo-router';
 import strings from '../constants/strings.json';
@@ -11,6 +11,9 @@ import {
 } from '../features/auth/services/verifiedEmailSource';
 import { subscribeToVerifyReturn } from '../features/auth/services/emailLinkHandoff';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { getTheme } from '../theme/theme';
+import { FORM_MAX_WIDTH } from '../features/auth/components/LoginScreen/LoginScreen.styles';
+import { createStyles } from './VerifyScreen.styles';
 import type { SubmitState } from '../types';
 import { VerifyScreen } from './VerifyScreen';
 
@@ -49,6 +52,13 @@ jest.mock('../features/auth/services/emailLinkHandoff', () => ({
   subscribeToVerifyReturn: jest.fn(() => jest.fn()),
 }));
 
+const mockToastShow = jest.fn();
+const mockToastDismiss = jest.fn();
+jest.mock('../features/toast/context/ToastContext', () => ({
+  useToast: () => ({ show: mockToastShow, dismiss: mockToastDismiss }),
+  ToastProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 const mockRememberPendingRegistrationEmail = jest.mocked(
   rememberPendingRegistrationEmail,
 );
@@ -74,7 +84,7 @@ function mockRegistration(
   });
 }
 
-async function renderScreen() {
+async function renderTree() {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
@@ -83,6 +93,11 @@ async function renderScreen() {
       </ThemeProvider>,
     );
   });
+  return tree;
+}
+
+async function renderScreen() {
+  const tree = await renderTree();
   return tree.root;
 }
 
@@ -108,6 +123,8 @@ describe('VerifyScreen', () => {
     mockPeekPendingRegistrationEmail.mockReturnValue(null);
     mockSubscribeToVerifyReturn.mockReset();
     mockSubscribeToVerifyReturn.mockReturnValue(jest.fn());
+    mockToastShow.mockReset();
+    mockToastDismiss.mockReset();
     mockUseVerificationDetection.mockReset();
     mockUseVerificationDetection.mockReturnValue({
       state: 'idle',
@@ -116,7 +133,7 @@ describe('VerifyScreen', () => {
     });
   });
 
-  it('renders the email input and Send Link button', async () => {
+  it('renders the email input and Send Verification Link button', async () => {
     const root = await renderScreen();
 
     expect(
@@ -124,7 +141,56 @@ describe('VerifyScreen', () => {
         children: 'Email address',
       }),
     ).toBeTruthy();
-    expect(root.findByProps({ children: 'Send Link' }));
+    expect(root.findByProps({ children: 'Send Verification Link' }));
+  });
+
+  it('uses the sign-in page typography for heading, subtext, link, and CTA', async () => {
+    const root = await renderScreen();
+    const theme = getTheme('light');
+
+    const brand = root.findByProps({ children: 'E. Canteen' });
+    const brandStyle = StyleSheet.flatten(brand.props.style);
+    expect(brandStyle.fontFamily).toBe(theme.typography.family.semibold);
+    expect(brandStyle.fontSize).toBe(strings.styles.authHeader.wordmarkSize);
+
+    const title = root.findByProps({ children: 'Create account' });
+    const titleStyle = StyleSheet.flatten(title.props.style);
+    expect(titleStyle.fontFamily).toBe(theme.typography.family.display);
+    expect(titleStyle.fontSize).toBe(26);
+    expect(titleStyle.lineHeight).toBe(31);
+    expect(titleStyle.color).toBe(theme.colors.introTitle);
+
+    const subtitle = root.findByProps({
+      children: 'Enter your email to get started',
+    });
+    const subtitleStyle = StyleSheet.flatten(subtitle.props.style);
+    expect(subtitleStyle.fontFamily).toBe(theme.typography.family.regular);
+    expect(subtitleStyle.fontSize).toBe(19);
+    expect(subtitleStyle.lineHeight).toBe(24);
+    expect(subtitleStyle.color).toBe(theme.colors.introMuted);
+
+    const backLink = root.findByProps({ testID: 'verify-back-to-login' });
+    const backLinkStyle = StyleSheet.flatten(
+      backLink.findByType(Text).props.style,
+    );
+    expect(backLinkStyle.fontFamily).toBe(theme.typography.family.semibold);
+    expect(backLinkStyle.fontSize).toBe(theme.typography.size.md);
+
+    const cta = root.findByProps({ children: 'Send Verification Link' });
+    const ctaStyle = StyleSheet.flatten(cta.props.style);
+    expect(ctaStyle.fontFamily).toBe(theme.typography.family.semibold);
+    expect(ctaStyle.fontSize).toBe(18);
+  });
+
+  it('constrains the form to the same max width as the sign-in page', () => {
+    const theme = getTheme('light');
+
+    expect(StyleSheet.flatten(createStyles(theme, true).form).maxWidth).toBe(
+      FORM_MAX_WIDTH,
+    );
+    expect(StyleSheet.flatten(createStyles(theme, false).form).maxWidth).toBe(
+      FORM_MAX_WIDTH,
+    );
   });
 
   it('forwards typed emails to the hook and submits on press', async () => {
@@ -147,25 +213,66 @@ describe('VerifyScreen', () => {
     expect(submit).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the inbox hints and disables the button after sending (no resend)', async () => {
+  it('shows a success toast and disables the button after sending (no resend)', async () => {
     mockRegistration({ submitState: 'sent' });
 
     const root = await renderScreen();
     const texts = root.findAllByType(Text).map((node) => node.props.children);
 
-    expect(texts).toContain(
+    expect(texts).not.toContain(
       'Verification link sent. Please check in the spam to complete your profile.',
     );
-    expect(texts).toContain(
+    expect(texts).not.toContain(
       "If you haven't got the link, please recheck the email.",
     );
-    expect(texts).not.toContain('Verification email sent');
+
+    expect(mockToastShow).toHaveBeenCalledTimes(1);
+    expect(mockToastShow).toHaveBeenCalledWith(
+      strings.auth.registration.sentLinkToast,
+      {
+        header: strings.auth.registration.sentLinkHeader,
+        type: 'success',
+      },
+    );
 
     const buttons = root
       .findAllByProps({ accessibilityRole: 'button' })
       .filter((node) => typeof node.props.onPress === 'function');
     expect(buttons).toHaveLength(1);
     expect(buttons[0]?.props.disabled).toBe(true);
+  });
+
+  it('fires the link-sent toast exactly once on the failure-free idle -> sent transition', async () => {
+    const tree = await renderTree();
+
+    expect(mockToastShow).not.toHaveBeenCalled();
+
+    mockRegistration({ submitState: 'sent' });
+    await act(async () => {
+      tree.update(
+        <ThemeProvider colorScheme="light">
+          <VerifyScreen />
+        </ThemeProvider>,
+      );
+    });
+
+    expect(mockToastShow).toHaveBeenCalledTimes(1);
+    expect(mockToastShow).toHaveBeenCalledWith(
+      strings.auth.registration.sentLinkToast,
+      {
+        header: strings.auth.registration.sentLinkHeader,
+        type: 'success',
+      },
+    );
+
+    await act(async () => {
+      tree.update(
+        <ThemeProvider colorScheme="light">
+          <VerifyScreen />
+        </ThemeProvider>,
+      );
+    });
+    expect(mockToastShow).toHaveBeenCalledTimes(1);
   });
 
   it('never shows a failure banner and keeps the button retryable', async () => {
@@ -208,22 +315,30 @@ describe('VerifyScreen', () => {
     ).toBeTruthy();
   });
 
-  it('blocks a taken email at the verify screen with the duplicate message and a sign-in link', async () => {
+  it('blocks a taken email at the verify screen with an already-registered toast and a sign-in link', async () => {
     mockRegistration({ validationErrorKey: 'errorEmailAlreadyRegistered' });
 
     const root = await renderScreen();
 
-    expect(
-      root.findByProps({
-        children: strings.auth.registration.emailAlreadyRegistered,
-      }),
-    ).toBeTruthy();
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).not.toContain(
+      strings.auth.registration.emailAlreadyRegistered,
+    );
+
+    expect(mockToastShow).toHaveBeenCalledTimes(1);
+    expect(mockToastShow).toHaveBeenCalledWith(
+      strings.auth.registration.emailAlreadyRegisteredToast,
+      {
+        header: strings.auth.registration.emailAlreadyRegisteredHeader,
+        type: 'error',
+      },
+    );
 
     // Blocked in place: no navigation fires automatically for a duplicate.
     expect(mockRouterReplace).not.toHaveBeenCalled();
     expect(mockRouterBack).not.toHaveBeenCalled();
 
-    // The user can choose to go sign in from the message itself.
+    // The user can choose to go sign in from the action button.
     const signInLink = root.findByProps({ testID: 'verify-go-signin' });
     await act(async () => {
       signInLink.props.onPress();
@@ -579,13 +694,23 @@ describe('VerifyScreen', () => {
       expect(mockRouterReplace).toHaveBeenCalledWith('/screen/verify');
     });
 
-    it('blocks a duplicate landing with the already-registered message and no navigation', async () => {
+    it('blocks a duplicate landing with an already-registered toast and no navigation', async () => {
       mockDetectionState('alreadyRegistered');
 
       const root = await renderScreen();
 
       const texts = root.findAllByType(Text).map((node) => node.props.children);
-      expect(texts).toContain(registration.emailAlreadyRegistered);
+      expect(texts).not.toContain(registration.emailAlreadyRegistered);
+
+      expect(mockToastShow).toHaveBeenCalledTimes(1);
+      expect(mockToastShow).toHaveBeenCalledWith(
+        registration.emailAlreadyRegisteredToast,
+        {
+          header: registration.emailAlreadyRegisteredHeader,
+          type: 'error',
+        },
+      );
+
       expect(root.findByProps({ testID: 'register-email-input' })).toBeTruthy();
       expect(mockRouterReplace).not.toHaveBeenCalled();
 

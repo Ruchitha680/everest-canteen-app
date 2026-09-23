@@ -2,6 +2,13 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
   useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
 }));
 
+jest.mock('../../../profile/hooks/useNotificationPreference', () => ({
+  useNotificationPreference: () => ({
+    enabled: true,
+    setEnabled: jest.fn(),
+  }),
+}));
+
 jest.mock('react-native-webview', () => ({
   WebView: 'WebView',
 }));
@@ -19,11 +26,13 @@ jest.mock('expo-router', () => ({
   Redirect: () => null,
   useRouter: () => ({ push: jest.fn() }),
   useIsFocused: () => true,
+  useLocalSearchParams: () => ({}),
+  useFocusEffect: () => {},
 }));
 
 jest.mock('../../../cart/services/cartApi', () => ({
   addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
-  setItemQuantity: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  getCart: jest.fn().mockResolvedValue(null),
   removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
   setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
 }));
@@ -37,6 +46,12 @@ jest.mock('../../../../services/firebase/firebase', () => ({
 jest.mock('../../../payments/services/paymentsApi', () => ({
   createCheckoutSession: jest.fn(),
   confirmAndCreateOrder: jest.fn(),
+  resolvePaymentStatus: jest.fn(),
+}));
+jest.mock('../../../payments/services/pendingPaymentStorage', () => ({
+  storePendingPayment: jest.fn(() => Promise.resolve()),
+  clearPendingPayment: jest.fn(() => Promise.resolve()),
+  readPendingPayment: jest.fn(() => Promise.resolve(null)),
 }));
 jest.mock('../../../payments/services/razorpayCheckout', () => ({
   openCheckout: jest.fn(),
@@ -85,6 +100,7 @@ import {
 } from '../../../auth/context/SessionContext';
 import { CartProvider, useCart } from '../../../cart/context/CartContext';
 import { MenuDataProvider } from '../../../menu/context/MenuDataContext';
+import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { OrdersScreen } from './OrdersScreen';
 
@@ -109,9 +125,11 @@ async function renderWithValidation(
         <SessionProvider>
           <MenuDataProvider>
             <CartProvider>
-              <SessionRoleSetter />
-              <TapToAdd itemId="breakfast-aloo-paratha" />
-              <OrdersScreen />
+              <PaymentLockProvider>
+                <SessionRoleSetter />
+                <TapToAdd itemId="breakfast-aloo-paratha" />
+                <OrdersScreen />
+              </PaymentLockProvider>
             </CartProvider>
           </MenuDataProvider>
         </SessionProvider>

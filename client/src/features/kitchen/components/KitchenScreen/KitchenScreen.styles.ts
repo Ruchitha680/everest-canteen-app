@@ -4,8 +4,12 @@ import type { Theme } from '../../../../theme/theme';
 export const createStyles = (
   { colors, dimensions, radius, spacing, typography, fonts }: Theme,
   _isCompact = false,
-) =>
-  StyleSheet.create({
+  sizes: { scale: (base: number) => number } = {
+    scale: (base: number) => Math.round(base),
+  },
+) => {
+  const s = sizes.scale;
+  return StyleSheet.create({
     screen: {
       flex: 1,
       backgroundColor: colors.pageBg,
@@ -18,6 +22,10 @@ export const createStyles = (
       paddingHorizontal: spacing.xl,
       paddingTop: spacing.xl + 4,
     },
+    headerBar: {
+      backgroundColor: colors.pageBg,
+      paddingBottom: spacing.xxl,
+    },
     bottomBar: {
       marginTop: 'auto',
     },
@@ -25,8 +33,8 @@ export const createStyles = (
       flex: 1,
     },
     heading: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.xl,
+      fontFamily: fonts.extrabold,
+      fontSize: 15,
       color: colors.heading,
       marginBottom: spacing.lg,
     },
@@ -41,22 +49,23 @@ export const createStyles = (
     emptyCard: {
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: 160,
+      minHeight: s(160),
     },
     emptyText: {
       fontFamily: fonts.regular,
-      fontSize: typography.size.md,
+      fontSize: s(typography.size.md),
       color: colors.muted,
       textAlign: 'center',
     },
     notice: {
       fontFamily: fonts.medium,
-      fontSize: typography.size.md,
+      fontSize: s(typography.size.md),
       color: colors.heading,
       textAlign: 'center',
       paddingHorizontal: spacing.xl,
     },
   });
+};
 
 export interface SegmentStyleOverrides {
   track?: ViewStyle;
@@ -71,18 +80,22 @@ export function createSegmentOverrides({
   colors,
   shadow,
   fonts,
-}: Pick<Theme, 'colors' | 'shadow' | 'fonts'>): SegmentStyleOverrides {
+  radius,
+}: Pick<
+  Theme,
+  'colors' | 'shadow' | 'fonts' | 'radius'
+>): SegmentStyleOverrides {
   return {
     track: {
       height: 48,
-      borderRadius: 16,
+      borderRadius: radius.field,
       borderWidth: 1,
       borderColor: colors.borderSoft,
       backgroundColor: colors.trackBg,
       padding: 4,
     },
     segment: {
-      borderRadius: 14,
+      borderRadius: radius.field,
     },
     segmentActive: {
       backgroundColor: colors.card,

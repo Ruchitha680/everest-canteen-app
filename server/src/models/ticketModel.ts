@@ -1,5 +1,8 @@
 import { getAuth } from 'firebase-admin/auth';
-import { getCanteenFirestore } from '../config/firebase';
+import {
+  ensureFirebaseAdminApp,
+  getCanteenFirestore,
+} from '../config/firebase';
 import type { TicketDocument, TicketStatus } from '../types/ticket';
 import { normalizeIndianPhone } from '../utils/phone';
 
@@ -29,11 +32,6 @@ export async function getTicketById(
     return null;
   }
   return snapshot.data() as TicketDocument;
-}
-
-export async function listTicketsByUid(uid: string): Promise<TicketDocument[]> {
-  const snapshot = await tickets().where('uid', '==', uid).get();
-  return snapshot.docs.map((entry) => entry.data() as TicketDocument);
 }
 
 export async function listAllTickets(): Promise<TicketDocument[]> {
@@ -114,6 +112,15 @@ export async function deleteResolvedTicketAtomically(
   });
 }
 
+/**
+ * Permanently removes a single ticket document. Ownership/state checks are the
+ * caller's responsibility; the delete itself is idempotent (deleting an
+ * already-deleted id is a Firestore no-op).
+ */
+export async function deleteTicketById(ticketId: string): Promise<void> {
+  await tickets().doc(ticketId).delete();
+}
+
 /** Ids of every ticket currently marked Resolved (cleanup candidates). */
 export async function listTicketIdsByStatus(
   status: TicketStatus,
@@ -153,7 +160,7 @@ export async function getUserContact(uid: string): Promise<UserContactInfo> {
 
   if (!name) {
     try {
-      const authUser = await getAuth().getUser(uid);
+      const authUser = await getAuth(ensureFirebaseAdminApp()).getUser(uid);
       if (
         typeof authUser.displayName === 'string' &&
         authUser.displayName.trim().length > 0

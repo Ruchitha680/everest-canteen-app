@@ -14,13 +14,15 @@ export function requireAuth(
   const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : '';
 
   if (!token) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
-  ensureFirebaseAdminApp();
-  getAuth()
-    .verifyIdToken(token)
+  getAuth(ensureFirebaseAdminApp())
+    // checkRevoked: verify the ID token was issued AFTER the latest
+    // revokeRefreshTokens(uid) call (e.g. a password reset), so revocations
+    // take effect immediately instead of lingering until token expiry.
+    .verifyIdToken(token, true)
     .then((decoded) => {
       (req as AuthenticatedRequest).uid = decoded.uid;
       (req as AuthenticatedRequest).email =
@@ -28,6 +30,6 @@ export function requireAuth(
       next();
     })
     .catch(() => {
-      failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+      failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     });
 }

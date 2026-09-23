@@ -8,6 +8,7 @@ export interface EmailValidationResult {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 const PERSON_NAME_PATTERN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
+export const NAME_MAX_LENGTH = 20;
 
 function getConfiguredDomain(): string {
   return (process.env.EXPO_PUBLIC_USER_DOMAIN ?? '').trim();
@@ -35,6 +36,35 @@ export function validateEverestEmail(rawEmail: string): EmailValidationResult {
 }
 
 /**
+ * Accepts @everest.engineering emails OR the configured chef email.
+ * Used by the forgot-password flow so the chef can reset their password.
+ */
+export function validateChefOrEverestEmail(
+  rawEmail: string,
+): EmailValidationResult {
+  const email = rawEmail.trim();
+
+  if (!email) {
+    return { valid: false, errorKey: 'errorRequired' };
+  }
+
+  if (!EMAIL_PATTERN.test(email)) {
+    return { valid: false, errorKey: 'errorInvalidFormat' };
+  }
+
+  const normalizedEmail = email.toLowerCase();
+  const chefAddr = (process.env.EXPO_PUBLIC_CHEF_EMAIL ?? '')
+    .trim()
+    .toLowerCase();
+
+  if (chefAddr && normalizedEmail === chefAddr) {
+    return { valid: true };
+  }
+
+  return validateEverestEmail(email);
+}
+
+/**
  * Shared Indian mobile validation: expects a bare 10-digit number starting
  * with 6–9. Both registration and profile-edit screens reuse this.
  */
@@ -59,6 +89,9 @@ export function validatePersonName(rawName: string): string | null {
   }
   if (/ {2}/.test(name)) {
     return 'Please remove extra spaces in the name.';
+  }
+  if (name.length > NAME_MAX_LENGTH) {
+    return `Name must be ${NAME_MAX_LENGTH} characters or fewer`;
   }
   if (!PERSON_NAME_PATTERN.test(name)) {
     return 'Name should contain letters only.';

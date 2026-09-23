@@ -3,11 +3,15 @@ import request from 'supertest';
 import { createApp } from './app';
 import { __resetInMemoryStoreForTests } from './services/menuService';
 
-/**
- * Contract tests for the /api/v1/menu endpoints. The service runs in its
- * in-memory store mode (no Firebase env in tests) and is reset between
- * scenarios through the shared test hooks.
- */
+jest.mock('firebase-admin/auth', () => ({
+  getAuth: () => ({ verifyIdToken: mockVerifyIdToken }),
+}));
+jest.mock('./config/firebase', () => ({ ensureFirebaseAdminApp: jest.fn() }));
+
+const mockVerifyIdToken = jest.fn();
+
+const CHEF_EMAIL = 'chef@everest.engineering';
+const CHEF_HEADER = { Authorization: 'Bearer chef-token' };
 
 const VALID_ITEM = {
   categoryId: 'lunch',
@@ -21,10 +25,11 @@ describe('/api/v1/menu contract', () => {
   let app: Express;
 
   beforeAll(() => {
+    process.env.CHEF_EMAIL = CHEF_EMAIL;
     delete process.env.MENU_WRITE_TOKEN;
-    // Demo-mode opt-out so unauthenticated mutation scenarios keep working.
     process.env.MENU_WRITE_ALLOW_OPEN = 'on';
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
+    process.env.MENU_STORE = 'inmemory';
     app = createApp();
   });
 
@@ -34,6 +39,10 @@ describe('/api/v1/menu contract', () => {
 
   beforeEach(() => {
     __resetInMemoryStoreForTests();
+    mockVerifyIdToken.mockReset().mockResolvedValue({
+      uid: 'chef-1',
+      email: CHEF_EMAIL,
+    });
   });
 
   describe('GET /api/v1/menu/items', () => {
@@ -45,7 +54,10 @@ describe('/api/v1/menu contract', () => {
     });
 
     it('lists created items', async () => {
-      await request(app).post('/api/v1/menu/items').send(VALID_ITEM);
+      await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send(VALID_ITEM);
 
       const res = await request(app).get('/api/v1/menu/items');
 
@@ -65,15 +77,37 @@ describe('/api/v1/menu contract', () => {
   describe('POST /api/v1/menu/items', () => {
     it.each([
       [{ ...VALID_ITEM, name: '   ' }, 'name is required'],
-      [{ ...VALID_ITEM, price: -5 }, 'price must be a non-negative number'],
+      [
+        { ...VALID_ITEM, price: -5 },
+        'price must be greater than 0 and at most 500',
+      ],
+      [
+        { ...VALID_ITEM, price: 0 },
+        'price must be greater than 0 and at most 500',
+      ],
+      [
+        { ...VALID_ITEM, price: 501 },
+        'price must be greater than 0 and at most 500',
+      ],
       [
         { ...VALID_ITEM, minQuantity: 0 },
         'minQuantity must be null or a positive integer',
       ],
+      [
+        { ...VALID_ITEM, maxQuantity: 0 },
+        'maxQuantity must be null or a positive integer',
+      ],
+      [
+        { ...VALID_ITEM, maxQuantity: 2.5 },
+        'maxQuantity must be null or a positive integer',
+      ],
     ])(
       'rejects invalid payload %j with 400 VALIDATION',
       async (body, message) => {
-        const res = await request(app).post('/api/v1/menu/items').send(body);
+        const res = await request(app)
+          .post('/api/v1/menu/items')
+          .set(CHEF_HEADER)
+          .send(body);
 
         expect(res.status).toBe(400);
         expect(res.body.error.code).toBe('VALIDATION');
@@ -84,9 +118,11 @@ describe('/api/v1/menu contract', () => {
     it('returns 201 with the created item', async () => {
       const res = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send({
           ...VALID_ITEM,
           minQuantity: 2,
+          maxQuantity: 20,
           imageUrl: '/images/food/x.jpg',
         });
 
@@ -95,9 +131,20 @@ describe('/api/v1/menu contract', () => {
         name: 'Veg Biryani',
         price: 70,
         minQuantity: 2,
+        maxQuantity: 20,
         imageUrl: '/images/food/x.jpg',
         isAvailable: true,
       });
+    });
+
+    it('defaults a created item maxQuantity to the 20-unit ceiling when omitted', async () => {
+      const res = await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send(VALID_ITEM);
+
+      expect(res.status).toBe(201);
+      expect(res.body.item.maxQuantity).toBe(20);
     });
 
     // The chef optimistically pins a client id when adding an item; the
@@ -108,12 +155,14 @@ describe('/api/v1/menu contract', () => {
 
       const created = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send({ ...VALID_ITEM, id: clientId });
       expect(created.status).toBe(201);
       expect(created.body.item.id).toBe(clientId);
 
       const edited = await request(app)
         .patch(`/api/v1/menu/items/${clientId}`)
+        .set(CHEF_HEADER)
         .send({ name: 'Veg Biryani Deluxe', price: 80 });
 
       expect(edited.status).toBe(200);
@@ -129,11 +178,13 @@ describe('/api/v1/menu contract', () => {
     it('updates fields and returns the merged item', async () => {
       const createdItem = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
       const id = createdItem.body.item.id as string;
 
       const res = await request(app)
         .patch(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER)
         .send({ isAvailable: false, price: 75 });
 
       expect(res.status).toBe(200);
@@ -144,9 +195,61 @@ describe('/api/v1/menu contract', () => {
       });
     });
 
+    it('updates maxQuantity and returns the merged item', async () => {
+      const createdItem = await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send({ ...VALID_ITEM, maxQuantity: 20 });
+      const id = createdItem.body.item.id as string;
+
+      const res = await request(app)
+        .patch(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER)
+        .send({ maxQuantity: 30 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.item.maxQuantity).toBe(30);
+    });
+
+    it('rejects an invalid maxQuantity patch with 400', async () => {
+      const createdItem = await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send(VALID_ITEM);
+      const id = createdItem.body.item.id as string;
+
+      const res = await request(app)
+        .patch(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER)
+        .send({ maxQuantity: 0 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
+    });
+
+    it('rejects an out-of-range price patch with 400', async () => {
+      const createdItem = await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send(VALID_ITEM);
+      const id = createdItem.body.item.id as string;
+
+      const res = await request(app)
+        .patch(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER)
+        .send({ price: 501 });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
+      expect(res.body.error.message).toContain(
+        'greater than 0 and at most 500',
+      );
+    });
+
     it('returns 404 for an unknown id', async () => {
       const res = await request(app)
         .patch('/api/v1/menu/items/does-not-exist')
+        .set(CHEF_HEADER)
         .send({ price: 10 });
 
       expect(res.status).toBe(404);
@@ -158,14 +261,19 @@ describe('/api/v1/menu contract', () => {
     it('deletes an existing item and then reports 404 on re-delete', async () => {
       const createdItem = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
       const id = createdItem.body.item.id as string;
 
-      const first = await request(app).delete(`/api/v1/menu/items/${id}`);
+      const first = await request(app)
+        .delete(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER);
       expect(first.status).toBe(200);
       expect(first.body).toStrictEqual({ deleted: true });
 
-      const second = await request(app).delete(`/api/v1/menu/items/${id}`);
+      const second = await request(app)
+        .delete(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER);
       expect(second.status).toBe(404);
     });
 
@@ -173,13 +281,14 @@ describe('/api/v1/menu contract', () => {
       const clientId = 'custom-delete-me';
       const created = await request(app)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send({ ...VALID_ITEM, id: clientId });
       expect(created.status).toBe(201);
       expect(created.body.item.id).toBe(clientId);
 
-      const removed = await request(app).delete(
-        `/api/v1/menu/items/${clientId}`,
-      );
+      const removed = await request(app)
+        .delete(`/api/v1/menu/items/${clientId}`)
+        .set(CHEF_HEADER);
       expect(removed.status).toBe(200);
       expect(removed.body).toStrictEqual({ deleted: true });
 
@@ -215,6 +324,7 @@ describe('/api/v1/menu contract', () => {
 
       const first = await request(app)
         .post('/api/v1/menu/seed')
+        .set(CHEF_HEADER)
         .send({ items: seedItems });
       expect(first.status).toBe(200);
       expect(first.body).toStrictEqual({ added: 2, skipped: 0 });
@@ -222,9 +332,11 @@ describe('/api/v1/menu contract', () => {
       // Chef edits one seeded item; a re-seed must not clobber it.
       await request(app)
         .patch('/api/v1/menu/items/lunch-veg-biryani')
+        .set(CHEF_HEADER)
         .send({ price: 99 });
       const second = await request(app)
         .post('/api/v1/menu/seed')
+        .set(CHEF_HEADER)
         .send({ items: seedItems });
       expect(second.body).toStrictEqual({ added: 0, skipped: 2 });
 
@@ -240,11 +352,28 @@ describe('/api/v1/menu contract', () => {
     it('rejects malformed seeds with 400', async () => {
       const res = await request(app)
         .post('/api/v1/menu/seed')
+        .set(CHEF_HEADER)
         .send({ items: [{ id: '', categoryId: 'x' }] });
 
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION');
     });
+  });
+
+  it('rejects a chef-authenticated mutation with the wrong role blob (403)', async () => {
+    mockVerifyIdToken.mockResolvedValue({
+      uid: 'member-1',
+      email: 'member@everest.engineering',
+    });
+    const app = createApp();
+
+    const res = await request(app)
+      .post('/api/v1/menu/items')
+      .set('Authorization', 'Bearer user-token')
+      .send(VALID_ITEM);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
   });
 
   describe('write-token gate', () => {
@@ -259,9 +388,10 @@ describe('/api/v1/menu contract', () => {
       delete process.env.MENU_WRITE_TOKEN;
     });
 
-    it('rejects mutations without the header (401)', async () => {
+    it('rejects mutations without the header even when chef-authenticated (401)', async () => {
       const res = await request(tokenedApp)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
 
       expect(res.status).toBe(401);
@@ -279,6 +409,7 @@ describe('/api/v1/menu contract', () => {
 
       const allowed = await request(tokenedApp)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .set('x-menu-write-token', 'secret-token')
         .send(VALID_ITEM);
       expect(allowed.status).toBe(201);
@@ -302,18 +433,19 @@ describe('/api/v1/menu contract', () => {
     it('rejects every mutation with 401 when no token is configured', async () => {
       const created = await request(closedApp)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
       expect(created.status).toBe(401);
       expect(created.body.error.code).toBe('UNAUTHORIZED');
 
-      const patched = await request(closedApp).patch(
-        '/api/v1/menu/items/whatever',
-      );
+      const patched = await request(closedApp)
+        .patch('/api/v1/menu/items/whatever')
+        .set(CHEF_HEADER);
       expect(patched.status).toBe(401);
 
-      const deleted = await request(closedApp).delete(
-        '/api/v1/menu/items/whatever',
-      );
+      const deleted = await request(closedApp)
+        .delete('/api/v1/menu/items/whatever')
+        .set(CHEF_HEADER);
       expect(deleted.status).toBe(401);
     });
 
@@ -329,10 +461,72 @@ describe('/api/v1/menu contract', () => {
 
       const allowed = await request(openApp)
         .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
         .send(VALID_ITEM);
 
       expect(allowed.status).toBe(201);
       delete process.env.MENU_WRITE_ALLOW_OPEN;
+    });
+  });
+
+  describe('implicit in-memory store refuses writes (no silent data loss)', () => {
+    let implicitApp: Express;
+
+    beforeAll(() => {
+      delete process.env.MENU_STORE;
+      delete process.env.FIREBASE_SERVICE_ACCOUNT;
+      delete process.env.FIREBASE_PROJECT_ID;
+      delete process.env.GOOGLE_CLOUD_PROJECT;
+      delete process.env.GCLOUD_PROJECT;
+      delete process.env.MENU_WRITE_TOKEN;
+      process.env.MENU_WRITE_ALLOW_OPEN = 'on';
+      implicitApp = createApp();
+    });
+
+    afterAll(() => {
+      process.env.MENU_STORE = 'inmemory';
+    });
+
+    it('still serves reads from the in-memory store', async () => {
+      const res = await request(implicitApp).get('/api/v1/menu/items');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({ items: [] });
+    });
+
+    it('rejects menu writes with 503 MENU_STORE_UNAVAILABLE', async () => {
+      const created = await request(implicitApp)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send(VALID_ITEM);
+      expect(created.status).toBe(503);
+      expect(created.body.error.code).toBe('MENU_STORE_UNAVAILABLE');
+
+      const patched = await request(implicitApp)
+        .patch('/api/v1/menu/items/custom-x')
+        .set(CHEF_HEADER)
+        .send({ price: 10 });
+      expect(patched.status).toBe(503);
+
+      const deleted = await request(implicitApp)
+        .delete('/api/v1/menu/items/custom-x')
+        .set(CHEF_HEADER);
+      expect(deleted.status).toBe(503);
+
+      const seeded = await request(implicitApp)
+        .post('/api/v1/menu/seed')
+        .set(CHEF_HEADER)
+        .send({
+          items: [
+            {
+              id: 'implicit-x',
+              categoryId: 'lunch',
+              name: 'Implicit',
+              price: 10,
+            },
+          ],
+        });
+      expect(seeded.status).toBe(503);
     });
   });
 });

@@ -66,16 +66,22 @@ const FOOD_IMAGES: Record<string, string> = {
 
 export const ALL_CATEGORY_ID = 'all';
 
+/** Fallback emoji used when a chef adds a category without providing one. */
+export const DEFAULT_CATEGORY_EMOJI = '🍽️';
+
 export const MENU_CATEGORIES: MenuCategory[] = [
   { id: ALL_CATEGORY_ID, label: 'All', emoji: '📋' },
-  { id: 'breakfast', label: 'Breakfast', emoji: '🍳' },
-  { id: 'lunch', label: 'Lunch', emoji: '🥗' },
-  { id: 'snacks', label: 'Snacks', emoji: '🍪' },
-  { id: 'veg-curries', label: 'Veg Curries', emoji: '🍛' },
-  { id: 'drinks', label: 'Drinks', emoji: '🥤' },
+  { id: 'breakfast', label: 'Breakfast', emoji: '🍳', isDefault: true },
+  { id: 'lunch', label: 'Lunch', emoji: '🥗', isDefault: true },
+  { id: 'snacks', label: 'Snacks', emoji: '🍪', isDefault: true },
+  { id: 'veg-curries', label: 'Veg Curries', emoji: '🍛', isDefault: true },
+  { id: 'drinks', label: 'Drinks', emoji: '🥤', isDefault: true },
   // Intentionally empty so the zero-item state is reachable (see spec 006).
-  { id: 'specials', label: 'Other', emoji: '🍱' },
+  { id: 'specials', label: 'Other', emoji: '🍱', isDefault: true },
 ];
+
+/** Default ceiling every seeded item gets unless overridden to null. */
+export const DEFAULT_MAX_QUANTITY = 20;
 
 function item(
   categoryId: string,
@@ -96,6 +102,7 @@ function item(
     imageUrl: FOOD_IMAGES[id] ?? null,
     isAvailable: true,
     minQuantity: minMatch ? Number(minMatch[1]) : null,
+    maxQuantity: DEFAULT_MAX_QUANTITY,
     ...overrides,
   };
 }

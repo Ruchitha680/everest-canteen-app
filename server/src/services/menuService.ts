@@ -4,8 +4,10 @@ import {
   getCanteenFirestore,
 } from '../config/firebase';
 import {
+  isImplicitInMemory,
   resolveStoreMode,
   resetInMemoryWarningsForTests,
+  warnInMemory,
   warnInMemoryOnce,
 } from './storeMode';
 import type {
@@ -15,6 +17,7 @@ import type {
   SeedMenuResponse,
   UpdateMenuItemRequest,
 } from '../types/menu';
+import { emitMenuItemsChange } from './menuItemsEvents';
 
 export class MenuItemNotFoundError extends Error {
   constructor(id: string) {
@@ -45,6 +48,8 @@ export class MenuStoreUnavailableError extends Error {
 const COLLECTION_ID = 'menuItems';
 /** Reserved for the future multi-branch layout; every v1 record uses it. */
 export const DEFAULT_BRANCH_ID = 'everest-hq';
+/** Default ceiling applied to seeded items unless explicitly overridden. */
+export const DEFAULT_MAX_QUANTITY = 20;
 
 const memoryItems = new Map<string, MenuRecord>();
 
@@ -88,8 +93,9 @@ export function validateCreateRequest(
   assert(
     typeof request.price === 'number' &&
       Number.isFinite(request.price) &&
-      request.price >= 0,
-    'price must be a non-negative number',
+      request.price > 0 &&
+      request.price <= 500,
+    'price must be greater than 0 and at most 500',
   );
   assert(
     request.imageUrl === undefined ||
@@ -102,6 +108,12 @@ export function validateCreateRequest(
       request.minQuantity === null ||
       (Number.isInteger(request.minQuantity) && request.minQuantity > 0),
     'minQuantity must be null or a positive integer',
+  );
+  assert(
+    request.maxQuantity === undefined ||
+      request.maxQuantity === null ||
+      (Number.isInteger(request.maxQuantity) && request.maxQuantity > 0),
+    'maxQuantity must be null or a positive integer',
   );
 }
 
@@ -132,8 +144,9 @@ export function validateUpdateRequest(
     assert(
       typeof request.price === 'number' &&
         Number.isFinite(request.price) &&
-        request.price >= 0,
-      'price must be a non-negative number',
+        request.price > 0 &&
+        request.price <= 500,
+      'price must be greater than 0 and at most 500',
     );
     patch.price = request.price;
   }
@@ -159,6 +172,14 @@ export function validateUpdateRequest(
     );
     patch.minQuantity = request.minQuantity;
   }
+  if (request.maxQuantity !== undefined) {
+    assert(
+      request.maxQuantity === null ||
+        (Number.isInteger(request.maxQuantity) && request.maxQuantity > 0),
+      'maxQuantity must be null or a positive integer',
+    );
+    patch.maxQuantity = request.maxQuantity;
+  }
   return patch;
 }
 
@@ -172,6 +193,12 @@ function stripInternalFields(record: MenuRecord): ApiMenuItem {
     imageUrl: record.imageUrl ?? null,
     isAvailable: record.isAvailable,
     minQuantity: record.minQuantity ?? null,
+    // Legacy docs predating the maxQuantity field carry no value; default
+    // them to the standard ceiling so the "+" button is always bounded.
+    maxQuantity:
+      typeof record.maxQuantity === 'number'
+        ? record.maxQuantity
+        : DEFAULT_MAX_QUANTITY,
   };
 }
 
@@ -213,6 +240,21 @@ async function memoryList(): Promise<MenuRecord[]> {
   return [...memoryItems.values()].sort((a, b) => a.createdAt - b.createdAt);
 }
 
+/**
+ * Implicit in-memory mode (no MENU_STORE, no Firebase credentials) is
+ * read-only: mutations fail loudly instead of silently writing to a store
+ * that dies with the process.
+ */
+function ensureDurableMutations(): void {
+  if (isImplicitInMemory()) {
+    throw new MenuStoreUnavailableError(
+      'Firestore is not configured (no FIREBASE_SERVICE_ACCOUNT / ' +
+        'FIREBASE_PROJECT_ID / MENU_STORE). Menu writes are disabled to ' +
+        'avoid silent data loss; reads still work from memory.',
+    );
+  }
+}
+
 export async function listMenuItems(): Promise<ApiMenuItem[]> {
   const records =
     resolveStoreMode() === 'firestore'
@@ -238,6 +280,7 @@ export async function createMenuItem(
     imageUrl: request.imageUrl ?? null,
     isAvailable: true,
     minQuantity: request.minQuantity ?? null,
+    maxQuantity: request.maxQuantity ?? null,
     categoryId: trimmed(request.categoryId),
   };
 
@@ -249,9 +292,11 @@ export async function createMenuItem(
         .set(record),
     );
   } else {
-    warnInMemoryOnce('menuService');
+    ensureDurableMutations();
+    warnInMemory('menuService');
     memoryItems.set(record.id, record);
   }
+  emitMenuItemsChange();
   return stripInternalFields(record);
 }
 
@@ -271,7 +316,8 @@ export async function updateMenuItem(
       await docRef.set({ ...patch, updatedAt: Date.now() }, { merge: true });
     });
   } else {
-    warnInMemoryOnce('menuService');
+    ensureDurableMutations();
+    warnInMemory('menuService');
     const current = memoryItems.get(id);
     if (!current) {
       throw new MenuItemNotFoundError(id);
@@ -292,6 +338,7 @@ export async function updateMenuItem(
   if (!updated) {
     throw new MenuItemNotFoundError(id);
   }
+  emitMenuItemsChange();
   return stripInternalFields(updated);
 }
 
@@ -305,12 +352,15 @@ export async function deleteMenuItem(id: string): Promise<void> {
       }
       await docRef.delete();
     });
+    emitMenuItemsChange();
     return;
   }
-  warnInMemoryOnce('menuService');
+  ensureDurableMutations();
+  warnInMemory('menuService');
   if (!memoryItems.delete(id)) {
     throw new MenuItemNotFoundError(id);
   }
+  emitMenuItemsChange();
 }
 
 /**
@@ -340,6 +390,7 @@ export async function seedMenuItems(
           price: item.price,
           imageUrl: item.imageUrl,
           minQuantity: item.minQuantity,
+          maxQuantity: item.maxQuantity,
         });
         const docRef = collection.doc(item.id);
         const exists = (await docRef.get()).exists;
@@ -351,6 +402,7 @@ export async function seedMenuItems(
           ...item,
           imageUrl: item.imageUrl ?? null,
           minQuantity: item.minQuantity ?? null,
+          maxQuantity: item.maxQuantity ?? DEFAULT_MAX_QUANTITY,
           isAvailable: item.isAvailable ?? true,
           branchId: DEFAULT_BRANCH_ID,
           createdAt: baseTime + index,
@@ -359,10 +411,14 @@ export async function seedMenuItems(
         added += 1;
       }
     });
+    if (added > 0) {
+      emitMenuItemsChange();
+    }
     return { added, skipped };
   }
 
-  warnInMemoryOnce('menuService');
+  ensureDurableMutations();
+  warnInMemory('menuService');
   const baseTime = Date.now();
   items.forEach((item, index) => {
     assert(item !== undefined, `items[${index}] is required`);
@@ -374,6 +430,7 @@ export async function seedMenuItems(
       price: item.price,
       imageUrl: item.imageUrl,
       minQuantity: item.minQuantity,
+      maxQuantity: item.maxQuantity,
     });
     if (memoryItems.has(item.id)) {
       skipped += 1;
@@ -383,6 +440,7 @@ export async function seedMenuItems(
       ...item,
       imageUrl: item.imageUrl ?? null,
       minQuantity: item.minQuantity ?? null,
+      maxQuantity: item.maxQuantity ?? DEFAULT_MAX_QUANTITY,
       isAvailable: item.isAvailable ?? true,
       branchId: DEFAULT_BRANCH_ID,
       createdAt: baseTime + index,
@@ -390,5 +448,8 @@ export async function seedMenuItems(
     });
     added += 1;
   });
+  if (added > 0) {
+    emitMenuItemsChange();
+  }
   return { added, skipped };
 }

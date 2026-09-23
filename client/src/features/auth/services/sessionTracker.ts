@@ -1,15 +1,40 @@
-import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
-import { getSessionStatus, sendHeartbeat } from './sessionService';
+import {
+  checkSession,
+  getSessionStatus,
+  sendHeartbeat,
+} from './sessionService';
 
 const STORAGE_KEY_PREFIX = 'everest.sessionInvalidated.';
+const SESSION_SIGNED_OUT_KEY_PREFIX = 'everest.signedOut.';
 const OWN_SESSION_KEY_PREFIX = 'everest.ownSession.';
-const POLL_INTERVAL_MS = 10_000;
+export const POLL_INTERVAL_MS = 10_000;
 const HEARTBEAT_INTERVAL_MS = 60_000;
+const TAB_RETURN_THROTTLE_MS = 2_000;
+export const CONSECUTIVE_FAILURES_BEFORE_LOGOUT = 2;
+
+function isNetworkAuthFailure(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const code = (error as { code?: unknown }).code;
+  return (
+    typeof code === 'string' &&
+    (code === 'auth/network-request-failed' ||
+      code === 'auth/internal-error' ||
+      code === 'auth/timeout')
+  );
+}
 
 function storageKey(uid: string): string {
   return `${STORAGE_KEY_PREFIX}${uid}`;
+}
+
+function sessionSignedOutKey(uid: string): string {
+  return `${SESSION_SIGNED_OUT_KEY_PREFIX}${uid}`;
 }
 
 function ownSessionKey(uid: string): string {
@@ -27,55 +52,62 @@ function safeGetLocalStorage(): Storage | null {
   }
 }
 
-/** Records this device's own active sessionId so its poll can detect being
- *  replaced by another login. Clears any stale cross-tab invalidation sentinel
- *  for a fresh, valid session. */
 export function storeOwnSession(uid: string, sessionId: string): void {
   const storage = safeGetLocalStorage();
-  if (!storage) {
+  if (storage) {
+    try {
+      storage.setItem(ownSessionKey(uid), sessionId);
+    } catch {
+      // ignore
+    }
+    try {
+      storage.removeItem(storageKey(uid));
+    } catch {
+      // ignore
+    }
+    try {
+      storage.removeItem(sessionSignedOutKey(uid));
+    } catch {
+      // localStorage unavailable — ignore.
+    }
     return;
   }
-  try {
-    storage.setItem(ownSessionKey(uid), sessionId);
-    storage.removeItem(storageKey(uid));
-  } catch {
-    // localStorage unavailable — ignore.
-  }
+  void AsyncStorage.setItem(ownSessionKey(uid), sessionId).catch(() => {
+    // ignore
+  });
 }
 
-/** The sessionId this device last registered for the user, or null. */
-export function getOwnSession(uid: string): string | null {
+export async function getOwnSession(uid: string): Promise<string | null> {
   const storage = safeGetLocalStorage();
-  if (!storage) {
-    return null;
+  if (storage) {
+    try {
+      return storage.getItem(ownSessionKey(uid));
+    } catch {
+      return null;
+    }
   }
   try {
-    return storage.getItem(ownSessionKey(uid));
+    return await AsyncStorage.getItem(ownSessionKey(uid));
   } catch {
     return null;
   }
 }
 
-/** Clears this device's recorded sessionId (e.g. after it was replaced). */
 export function clearOwnSession(uid: string): void {
   const storage = safeGetLocalStorage();
-  if (!storage) {
+  if (storage) {
+    try {
+      storage.removeItem(ownSessionKey(uid));
+    } catch {
+      // ignore
+    }
     return;
   }
-  try {
-    storage.removeItem(ownSessionKey(uid));
-  } catch {
-    // localStorage unavailable — ignore.
-  }
+  void AsyncStorage.removeItem(ownSessionKey(uid)).catch(() => {
+    // ignore
+  });
 }
 
-/**
- * Writes the cross-tab invalidation sentinel keyed by the signed-in user's
- * uid (the same uid `subscribeToSessionInvalidation` listens on). The session
- * document lives at `sessions/{uid}`, so the key must be the uid — not the
- * opaque generated `sessionId` value — or the other tab's storage event never
- * matches.
- */
 export function markSessionInvalidated(): void {
   if (Platform.OS !== 'web' || typeof window === 'undefined') {
     return;
@@ -87,7 +119,7 @@ export function markSessionInvalidated(): void {
   try {
     localStorage.setItem(storageKey(uid), Date.now().toString());
   } catch {
-    // localStorage unavailable — ignore.
+    // ignore
   }
 }
 
@@ -109,41 +141,218 @@ export function subscribeToSessionInvalidation(
   return () => window.removeEventListener('storage', listener);
 }
 
+export function markSessionSignedOut(): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    return;
+  }
+  const uid = getFirebaseAuth().currentUser?.uid;
+  if (!uid) {
+    return;
+  }
+  try {
+    localStorage.setItem(sessionSignedOutKey(uid), Date.now().toString());
+  } catch {
+    // localStorage unavailable — ignore.
+  }
+}
+
+export function subscribeToSessionSignedOut(
+  uid: string,
+  handler: () => void,
+): () => void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    return () => {};
+  }
+
+  const listener = (event: StorageEvent) => {
+    if (event.key === sessionSignedOutKey(uid) || event.key === null) {
+      handler();
+    }
+  };
+
+  window.addEventListener('storage', listener);
+  return () => window.removeEventListener('storage', listener);
+}
+
+export function hasSignedOutSignal(uid: string): boolean {
+  const storage = safeGetLocalStorage();
+  if (!storage) {
+    return false;
+  }
+  try {
+    return storage.getItem(sessionSignedOutKey(uid)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function hasInvalidationSignal(uid: string): boolean {
+  const storage = safeGetLocalStorage();
+  if (!storage) {
+    return false;
+  }
+  try {
+    return storage.getItem(storageKey(uid)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+async function postHeartbeat(uid: string): Promise<void> {
+  const sessionId = await getOwnSession(uid).catch(() => null);
+  if (!sessionId) {
+    return;
+  }
+  void sendHeartbeat(sessionId);
+}
+
 export function startSessionStatusPolling(
   uid: string,
   handler: () => void,
 ): () => void {
+  let stopped = false;
+  let lastCheckedAt = 0;
+  let consecutiveFailures = 0;
+
+  const conclude = (): void => {
+    if (stopped) {
+      return;
+    }
+    handler();
+  };
+
+  const reclaimSession = async (): Promise<void> => {
+    if (stopped) {
+      return;
+    }
+    const sessionId = `${Date.now()}-${Math.random().toString(36).slice(2, 15)}`;
+    const result = await checkSession({ sessionId }).catch(() => null);
+    if (result?.ok && result.status === 'registered') {
+      storeOwnSession(uid, sessionId);
+    }
+  };
+
+  const evaluate = async (attempt: number): Promise<void> => {
+    if (stopped) {
+      return;
+    }
+    const result = await getSessionStatus();
+    if (stopped) {
+      return;
+    }
+
+    const isInvalidCredentials =
+      !result.ok && result.error === 'invalidCredentials';
+    const isInvalidated = result.ok && result.status === 'invalidated';
+
+    if ((isInvalidCredentials || isInvalidated) && attempt < 1) {
+      let refreshed = false;
+      let networkFailure = false;
+      try {
+        const user = getFirebaseAuth().currentUser;
+        if (user) {
+          await user.getIdToken(true);
+          refreshed = true;
+        }
+      } catch (error) {
+        networkFailure = isNetworkAuthFailure(error);
+      }
+      if (refreshed) {
+        await evaluate(attempt + 1);
+        return;
+      }
+      if (networkFailure) {
+        consecutiveFailures = 0;
+        return;
+      }
+      consecutiveFailures += 1;
+      if (consecutiveFailures >= CONSECUTIVE_FAILURES_BEFORE_LOGOUT) {
+        conclude();
+      }
+      return;
+    }
+
+    if (!result.ok) {
+      return;
+    }
+
+    if (result.status === 'active' && result.sessionId) {
+      const ownSessionId = await getOwnSession(uid);
+      if (ownSessionId && ownSessionId === result.sessionId) {
+        consecutiveFailures = 0;
+        return;
+      }
+      if (ownSessionId && ownSessionId !== result.sessionId) {
+        consecutiveFailures += 1;
+        if (consecutiveFailures >= CONSECUTIVE_FAILURES_BEFORE_LOGOUT) {
+          conclude();
+        }
+      }
+      return;
+    }
+
+    if (result.status === 'none') {
+      const ownSessionId = await getOwnSession(uid);
+      if (ownSessionId) {
+        void reclaimSession();
+      }
+    }
+  };
+
+  const checkNow = (): void => {
+    if (stopped) {
+      return;
+    }
+    const now = Date.now();
+    if (now - lastCheckedAt < TAB_RETURN_THROTTLE_MS) {
+      return;
+    }
+    lastCheckedAt = now;
+    void evaluate(0);
+  };
+
+  const timer = setInterval(checkNow, POLL_INTERVAL_MS);
+
+  const onVisibilityChange = (): void => {
+    if (
+      typeof document !== 'undefined' &&
+      document.visibilityState === 'visible'
+    ) {
+      checkNow();
+    }
+  };
+  const onFocus = (): void => {
+    checkNow();
+  };
+
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.addEventListener('focus', onFocus);
+  }
+
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    }
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.removeEventListener('focus', onFocus);
+    }
+  };
+}
+
+export function startHeartbeatPolling(uid: string): () => void {
   let stopped = false;
 
   const timer = setInterval(() => {
     if (stopped) {
       return;
     }
-    void (async () => {
-      try {
-        const result = await getSessionStatus();
-        if (stopped) {
-          return;
-        }
-        if (result.ok && result.status === 'invalidated') {
-          handler();
-          return;
-        }
-        // The active session was replaced by a login elsewhere: the server
-        // reports 'active' but with a different sessionId than this device
-        // registered. Treat that as an invalidation (reliable across separate
-        // browser storage partitions, not just same-tab storage events).
-        if (result.ok && result.status === 'active' && result.sessionId) {
-          const ownSessionId = getOwnSession(uid);
-          if (ownSessionId && ownSessionId !== result.sessionId) {
-            handler();
-          }
-        }
-      } catch {
-        // Network error — will retry on next interval.
-      }
-    })();
-  }, POLL_INTERVAL_MS);
+    void postHeartbeat(uid);
+  }, HEARTBEAT_INTERVAL_MS);
 
   return () => {
     stopped = true;
@@ -151,18 +360,18 @@ export function startSessionStatusPolling(
   };
 }
 
-export function startHeartbeatPolling(): () => void {
-  let stopped = false;
+export function startAppStateHeartbeat(uid: string): () => void {
+  if (Platform.OS === 'web' || typeof AppState === 'undefined') {
+    return () => {};
+  }
 
-  const timer = setInterval(() => {
-    if (stopped) {
+  const onAppStateChange = (next: AppStateStatus): void => {
+    if (next !== 'active') {
       return;
     }
-    void sendHeartbeat();
-  }, HEARTBEAT_INTERVAL_MS);
-
-  return () => {
-    stopped = true;
-    clearInterval(timer);
+    void postHeartbeat(uid);
   };
+
+  const subscription = AppState.addEventListener('change', onAppStateChange);
+  return () => subscription.remove();
 }

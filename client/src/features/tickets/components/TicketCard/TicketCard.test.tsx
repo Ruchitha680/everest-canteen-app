@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Text } from 'react-native';
+import { Text, useWindowDimensions } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import strings from '../../../../constants/strings.json';
@@ -11,6 +11,13 @@ import { TicketCard } from './TicketCard';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() },
 }));
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: jest.fn(() => ({ width: 1280, height: 800 })),
+}));
+
+const mockDimensions = useWindowDimensions as jest.Mock;
 
 function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
   return {
@@ -167,6 +174,58 @@ describe('TicketCard', () => {
     expect(exists(resolvedWithEdit, 'edit-t-1')).toBe(false);
   });
 
+  it('shows the delete action only for own tickets with onDelete provided', async () => {
+    const onDelete = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard
+            ticket={makeTicket()}
+            role="user"
+            sessionUid="user-1"
+            onDelete={onDelete}
+          />
+        </ThemeProvider>,
+      );
+    });
+    await act(async () => {
+      findOne(tree, 'delete-t-1').props.onPress();
+    });
+    expect(onDelete).toHaveBeenCalledWith('t-1');
+
+    const other = await act(async () =>
+      renderer.create(
+        <ThemeProvider>
+          <TicketCard
+            ticket={makeTicket()}
+            role="user"
+            sessionUid="someone-else"
+            onDelete={onDelete}
+          />
+        </ThemeProvider>,
+      ),
+    );
+    expect(exists(other, 'delete-t-1')).toBe(false);
+  });
+
+  it('hides delete for an own resolved ticket even with onDelete provided', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <TicketCard
+            ticket={makeTicket({ status: 'Resolved' })}
+            role="user"
+            sessionUid="user-1"
+            onDelete={jest.fn()}
+          />
+        </ThemeProvider>,
+      );
+    });
+    expect(exists(tree, 'delete-t-1')).toBe(false);
+  });
+
   it('pressing View Details raises the details callback', async () => {
     const onShowDetails = jest.fn();
     let tree!: renderer.ReactTestRenderer;
@@ -234,5 +293,21 @@ describe('TicketCard', () => {
   it('does not show "Raised by you" badge when sessionUid is not provided', async () => {
     const tree = await renderCard(makeTicket(), 'user');
     expect(exists(tree, 'raised-by-you-t-1')).toBe(false);
+  });
+
+  it('keeps the created time on the same line as the location on wide screens', async () => {
+    mockDimensions.mockReturnValue({ width: 1280, height: 800 });
+    const tree = await renderCard(makeTicket());
+    const timeRow = findOne(tree, 'ticket-meta-time-t-1');
+    expect(JSON.stringify(timeRow.props.style)).not.toContain(
+      'flexBasis":"100%',
+    );
+  });
+
+  it('moves the created time to its own line on phone widths', async () => {
+    mockDimensions.mockReturnValue({ width: 390, height: 844 });
+    const tree = await renderCard(makeTicket());
+    const timeRow = findOne(tree, 'ticket-meta-time-t-1');
+    expect(JSON.stringify(timeRow.props.style)).toContain('flexBasis":"100%');
   });
 });

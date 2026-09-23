@@ -16,6 +16,13 @@ export const dimensions = {
   ticketAvatarSize: 56,
   ticketTabHeight: 56,
   dropdownListMaxHeight: 240,
+  /** Max width of a modal when presented as a bottom sheet. */
+  modalSheetMaxWidth: 420,
+  /** Max width of a modal when presented as a centered dialog. */
+  modalDialogMaxWidth: 520,
+  /** Min and max rows of the Add Category icon grid. */
+  categoryIconMinPerRow: 4,
+  categoryIconMaxPerRow: 6,
 } as const;
 
 export type DimensionToken = keyof typeof dimensions;

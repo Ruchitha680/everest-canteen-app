@@ -17,6 +17,13 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Custom menu categories (spec 007 follow-up): clients may read the list
+    // for filter-bar rendering, exactly like menuItems; writes stay server-only.
+    match /menuCategories/{categoryId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
     // Web clients live-follow the chef's Open/Paused decision via onSnapshot
     // (menuRealtime.ts). Single-doc reads only; writes stay server-side.
     match /config/serviceStatus {

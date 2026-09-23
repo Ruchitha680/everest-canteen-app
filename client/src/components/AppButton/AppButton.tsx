@@ -1,5 +1,11 @@
 import { useMemo } from 'react';
-import { ActivityIndicator, Pressable, Text } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  type StyleProp,
+  type TextStyle,
+} from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './AppButton.styles';
 
@@ -12,6 +18,8 @@ interface AppButtonProps {
   loading?: boolean;
   loadingLabel?: string;
   variant?: 'primary' | 'destructiveSoft' | 'destructiveOutline';
+  /** Optional label typography override (e.g. to match a page's primary CTA). */
+  labelStyle?: StyleProp<TextStyle>;
 }
 
 export function AppButton({
@@ -22,12 +30,17 @@ export function AppButton({
   loading = false,
   loadingLabel,
   variant = 'primary',
+  labelStyle,
 }: AppButtonProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const busy = disabled || loading;
   const isSoftDestructive = variant === 'destructiveSoft';
   const isOutlineDestructive = variant === 'destructiveOutline';
+  const loadingColor =
+    isSoftDestructive || isOutlineDestructive
+      ? theme.colors.warning
+      : theme.colors.textOnAccent;
 
   const handlePress = () => {
     if (!busy) {
@@ -49,13 +62,14 @@ export function AppButton({
       accessibilityState={{ disabled: busy }}
       testID={testID}
     >
-      {loading ? <ActivityIndicator color={theme.colors.textOnAccent} /> : null}
+      {loading ? <ActivityIndicator color={loadingColor} /> : null}
       <Text
         style={[
           styles.label,
           isSoftDestructive || isOutlineDestructive
             ? styles.labelDestructive
             : null,
+          labelStyle,
         ]}
       >
         {loading && loadingLabel ? loadingLabel : label}

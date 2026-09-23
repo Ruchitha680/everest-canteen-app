@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
+import { Tooltip } from '../Tooltip/Tooltip';
 import { createStyles } from './QuantityStepper.styles';
 
 export interface QuantityStepperStyleOverrides {
@@ -25,6 +26,12 @@ interface QuantityStepperProps {
   min?: number;
   /** Hard ceiling: "+" no-ops (and renders disabled) at this count. */
   max?: number;
+  /** Optional explanation shown on the "−" button when it is disabled at the
+   *  minimum bound. */
+  minTooltip?: string;
+  /** Optional explanation shown on the "+" button when it is disabled at the
+   *  maximum bound. */
+  maxTooltip?: string;
   testID?: string;
   styleOverrides?: QuantityStepperStyleOverrides;
 }
@@ -43,6 +50,8 @@ export function QuantityStepper({
   disabled = false,
   min,
   max,
+  minTooltip,
+  maxTooltip,
   testID = 'quantity-stepper',
   styleOverrides,
 }: QuantityStepperProps) {
@@ -60,25 +69,30 @@ export function QuantityStepper({
         disabled && styles.pillDisabled,
       ]}
     >
-      <Pressable
-        testID={`${testID}-decrement`}
-        accessibilityRole="button"
-        accessibilityLabel="Decrease quantity"
-        accessibilityState={{ disabled: disabled || atMin }}
-        disabled={disabled || atMin}
-        onPress={onDecrement}
-        style={[styles.step, (disabled || atMin) && styles.actionDisabled]}
+      <Tooltip
+        content={atMin ? (minTooltip ?? '') : ''}
+        testID={`${testID}-decrement-tooltip`}
       >
-        <Text
-          style={[
-            styles.symbol,
-            styleOverrides?.symbol,
-            (disabled || atMin) && styles.textDisabled,
-          ]}
+        <Pressable
+          testID={`${testID}-decrement`}
+          accessibilityRole="button"
+          accessibilityLabel="Decrease quantity"
+          accessibilityState={{ disabled: disabled || atMin }}
+          disabled={disabled}
+          onPress={disabled || atMin ? undefined : onDecrement}
+          style={[styles.step, (disabled || atMin) && styles.actionDisabled]}
         >
-          −
-        </Text>
-      </Pressable>
+          <Text
+            style={[
+              styles.symbol,
+              styleOverrides?.symbol,
+              (disabled || atMin) && styles.textDisabled,
+            ]}
+          >
+            −
+          </Text>
+        </Pressable>
+      </Tooltip>
       <Text
         testID={`${testID}-count`}
         style={[
@@ -89,25 +103,30 @@ export function QuantityStepper({
       >
         {quantity}
       </Text>
-      <Pressable
-        testID={`${testID}-increment`}
-        accessibilityRole="button"
-        accessibilityLabel="Increase quantity"
-        accessibilityState={{ disabled: disabled || atMax }}
-        disabled={disabled || atMax}
-        onPress={onIncrement}
-        style={[styles.step, (disabled || atMax) && styles.actionDisabled]}
+      <Tooltip
+        content={atMax ? (maxTooltip ?? '') : ''}
+        testID={`${testID}-increment-tooltip`}
       >
-        <Text
-          style={[
-            styles.symbol,
-            styleOverrides?.symbol,
-            (disabled || atMax) && styles.textDisabled,
-          ]}
+        <Pressable
+          testID={`${testID}-increment`}
+          accessibilityRole="button"
+          accessibilityLabel="Increase quantity"
+          accessibilityState={{ disabled: disabled || atMax }}
+          disabled={disabled}
+          onPress={disabled || atMax ? undefined : onIncrement}
+          style={[styles.step, (disabled || atMax) && styles.actionDisabled]}
         >
-          +
-        </Text>
-      </Pressable>
+          <Text
+            style={[
+              styles.symbol,
+              styleOverrides?.symbol,
+              (disabled || atMax) && styles.textDisabled,
+            ]}
+          >
+            +
+          </Text>
+        </Pressable>
+      </Tooltip>
     </View>
   );
 }

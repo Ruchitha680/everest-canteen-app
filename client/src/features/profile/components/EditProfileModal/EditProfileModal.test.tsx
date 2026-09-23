@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { TextInput } from 'react-native';
+import { StyleSheet, TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
 
 const mockSaveProfileEdits = jest.fn();
@@ -11,8 +11,10 @@ jest.mock('../../services/profileService', () => ({
 
 import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { getTheme } from '../../../../theme/theme';
 import type { ProfileView } from '../../types';
 import { EditProfileModal } from './EditProfileModal';
+import { NAME_MAX_LENGTH } from '../../../../utils/validation';
 
 const PROFILE: ProfileView = {
   role: 'user',
@@ -21,7 +23,6 @@ const PROFILE: ProfileView = {
   displayName: 'Divya Swarupa',
   email: 'divya@everest.engineering',
   phoneNumber: '+911234567890',
-  notificationsEnabled: true,
 };
 
 async function renderModal(
@@ -74,29 +75,28 @@ beforeEach(() => {
 });
 
 describe('EditProfileModal', () => {
-  it('prefills all three fields from the current profile', async () => {
+  it('prefills name and phone fields from the current profile', async () => {
     const tree = await renderModal();
 
     expect(inputByTestId(tree, 'edit-input-name').props.value).toBe(
       'Divya Swarupa',
-    );
-    expect(inputByTestId(tree, 'edit-input-email').props.value).toBe(
-      'divya@everest.engineering',
     );
     expect(inputByTestId(tree, 'edit-input-phone').props.value).toBe(
       '1234567890',
     );
   });
 
-  it('keeps email read-only while name and phone stay editable', async () => {
+  it('keeps name and phone editable without an email field', async () => {
     const tree = await renderModal();
 
-    expect(inputByTestId(tree, 'edit-input-email').props.editable).toBe(false);
+    expect(
+      tree.root.findAllByProps({ testID: 'edit-input-email' }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({ testID: 'edit-email-lock' }),
+    ).toHaveLength(0);
     expect(inputByTestId(tree, 'edit-input-name').props.editable).toBe(true);
     expect(inputByTestId(tree, 'edit-input-phone').props.editable).toBe(true);
-    expect(
-      tree.root.findAllByProps({ testID: 'edit-email-lock' }).length,
-    ).toBeGreaterThanOrEqual(1);
   });
 
   it('saves edited values for every field and reports success once', async () => {
@@ -118,7 +118,6 @@ describe('EditProfileModal', () => {
     expect(mockSaveProfileEdits).toHaveBeenCalledWith({
       uid: 'uid-1',
       fullName: 'Divya S',
-      email: 'divya@everest.engineering',
       phoneNumber: '9876543210',
     });
     expect(onSaved).toHaveBeenCalledTimes(1);
@@ -182,6 +181,26 @@ describe('EditProfileModal', () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
+  it('rejects a name that exceeds the maximum length', async () => {
+    const tree = await renderModal();
+
+    await act(async () => {
+      inputByTestId(tree, 'edit-input-name').props.onChangeText!(
+        'A'.repeat(NAME_MAX_LENGTH + 1) as never,
+      );
+    });
+    await act(async () => {
+      buttonInstance(tree, strings.profile.editSave).props.onPress();
+    });
+
+    expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+    expect(
+      tree.root.findAllByProps({
+        children: `Name must be ${NAME_MAX_LENGTH} characters or fewer`,
+      }).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
   it('rejects an empty phone number', async () => {
     const tree = await renderModal();
 
@@ -200,7 +219,7 @@ describe('EditProfileModal', () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it('shows a neutral "no changes" notice without saving when nothing changed', async () => {
+  it('shows a red "no changes" notice without saving when nothing changed', async () => {
     const tree = await renderModal();
 
     await act(async () => {
@@ -208,11 +227,12 @@ describe('EditProfileModal', () => {
     });
 
     expect(mockSaveProfileEdits).not.toHaveBeenCalled();
-    expect(
-      tree.root.findAllByProps({
-        children: strings.profile.editNoChanges,
-      }).length,
-    ).toBeGreaterThanOrEqual(1);
+    const notices = tree.root.findAllByProps({
+      children: strings.profile.editNoChanges,
+    });
+    expect(notices.length).toBeGreaterThanOrEqual(1);
+    const style = StyleSheet.flatten(notices[0]!.props.style);
+    expect(style.color).toBe(getTheme('light').colors.error);
   });
 
   it.each([
@@ -333,5 +353,50 @@ describe('EditProfileModal', () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(mockSaveProfileEdits).not.toHaveBeenCalled();
+  });
+
+  describe('keyboard navigation', () => {
+    it('uses "next" on the name field and "done" on the phone field', async () => {
+      const tree = await renderModal();
+
+      expect(inputByTestId(tree, 'edit-input-name').props.returnKeyType).toBe(
+        'next',
+      );
+      expect(inputByTestId(tree, 'edit-input-phone').props.returnKeyType).toBe(
+        'done',
+      );
+    });
+
+    it('selects name and phone text on focus for quick replacement', async () => {
+      const tree = await renderModal();
+
+      expect(
+        inputByTestId(tree, 'edit-input-name').props.selectTextOnFocus,
+      ).toBe(true);
+      expect(
+        inputByTestId(tree, 'edit-input-phone').props.selectTextOnFocus,
+      ).toBe(true);
+    });
+
+    it('saves the profile when Enter is pressed on the phone field', async () => {
+      const onSaved = jest.fn();
+      const tree = await renderModal({ onSaved });
+      mockSaveProfileEdits.mockResolvedValue(undefined as never);
+
+      await act(async () => {
+        inputByTestId(tree, 'edit-input-name').props.onChangeText!(
+          'Divya S' as never,
+        );
+        inputByTestId(tree, 'edit-input-phone').props.onChangeText!(
+          '+919876543210' as never,
+        );
+      });
+      await act(async () => {
+        inputByTestId(tree, 'edit-input-phone').props.onSubmitEditing();
+      });
+
+      expect(mockSaveProfileEdits).toHaveBeenCalledTimes(1);
+      expect(onSaved).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Modal, Text } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import { fonts } from '../../theme/fonts';
@@ -126,6 +126,71 @@ describe('AppSelect', () => {
     expect(() => findOne(tree, 'select-option-lunch')).toThrow();
   });
 
+  it('stretches the press-catcher across the host card to dismiss on any outside touch', async () => {
+    const boundsRef: React.RefObject<View | null> = { current: null };
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <View ref={boundsRef} testID="sheet" style={{ height: 600 }}>
+            <AppSelect
+              value="lunch"
+              options={OPTIONS}
+              placeholder="Category"
+              triggerTestID="select"
+              accessibilityLabel="Category"
+              boundsRef={boundsRef}
+              onSelect={jest.fn()}
+            />
+          </View>
+        </ThemeProvider>,
+      );
+    });
+
+    // The jest preset gives every View the SAME measureInWindow mock, so a
+    // single rect shapes all measured calls. Report the host card and press
+    // the trigger — the whole card (400x600 at wrap origin) must become the
+    // press-catcher and dismiss the list on any touch.
+    await act(async () => {
+      const trigger = tree.root.findAll(
+        (n) => n.props.testID === 'select',
+      )[0] as renderer.ReactTestInstance;
+      const host = trigger.findAll(
+        (n) =>
+          n.instance !== null &&
+          typeof (n.instance as { measureInWindow?: unknown })
+            .measureInWindow === 'function',
+      )[0];
+      (
+        host?.instance as { measureInWindow: jest.Mock }
+      ).measureInWindow.mockImplementation?.(
+        (callback: (x: number, y: number, w: number, h: number) => void) => {
+          callback(0, 0, 400, 600);
+        },
+      );
+      trigger.props.onPress();
+    });
+
+    const backdropStyle = StyleSheet.flatten(
+      findOne(tree, 'select-backdrop').props.style,
+    );
+    expect(backdropStyle).toMatchObject({
+      left: 0,
+      top: 0,
+      width: 400,
+      height: 600,
+    });
+
+    // A touch anywhere on the card closes the list instantly.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 320));
+    });
+    await act(async () => {
+      findOne(tree, 'select-backdrop').props.onPress();
+    });
+    expect(() => findOne(tree, 'select-option-lunch')).toThrow();
+  });
+
   it('falls back to the placeholder for empty and unknown values', async () => {
     const { tree } = await renderSelect({ value: '' });
 
@@ -149,20 +214,20 @@ describe('AppSelect', () => {
     );
   });
 
-  it('renders the open list in its own modal layer above every host surface', async () => {
+  it('renders the open list inline (not in a detached Modal layer)', async () => {
     const { tree } = await renderSelect();
 
-    // Closed: no dropdown layer exists at all.
+    // Closed: no option rows and no backdrop.
     expect(tree.root.findAllByType(Modal)).toHaveLength(0);
+    expect(() => findOne(tree, 'select-backdrop')).toThrow();
 
     await pressSelectTrigger(tree, 'select');
     for (const option of OPTIONS) {
       expect(findOne(tree, `select-option-${option.id}`)).toBeDefined();
     }
-    // Exactly one extra transparent modal: the dropdown's own layer.
-    expect(tree.root.findAllByType(Modal)).toHaveLength(1);
-    const layer = tree.root.findAllByType(Modal)[0]!;
-    expect(layer.props.transparent).toBe(true);
+    // The dropdown must NOT spawn its own native Modal on top of the host —
+    // it renders inline so it stays visually inside the form card on mobile.
+    expect(tree.root.findAllByType(Modal)).toHaveLength(0);
     expect(findOne(tree, 'select-backdrop')).toBeDefined();
 
     await act(async () => {
@@ -171,7 +236,7 @@ describe('AppSelect', () => {
     await act(async () => {
       findOne(tree, 'select-backdrop').props.onPress();
     });
-    expect(tree.root.findAllByType(Modal)).toHaveLength(0);
+    expect(() => findOne(tree, 'select-option-lunch')).toThrow();
   });
 });
 

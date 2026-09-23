@@ -1,6 +1,10 @@
 import type { Request, Response } from 'express';
 
-import { registerToken, removeToken } from '../services/fcmTokenService';
+import {
+  registerToken,
+  removeToken,
+  setNotificationsEnabled,
+} from '../services/fcmTokenService';
 import type { AuthenticatedRequest } from '../types/http';
 import type { NotificationTokenKind } from '../types/notification';
 import { failure, ok } from '../utils/responses';
@@ -21,7 +25,7 @@ function isTokenKind(value: unknown): value is NotificationTokenKind {
 function requireUid(req: Request, res: Response): string | null {
   const { uid } = req as AuthenticatedRequest;
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return null;
   }
   return uid;
@@ -87,5 +91,32 @@ export async function removeFCMTokenHandler(
   } catch (err) {
     console.error('[Notification] Token removal failed:', err);
     failure(res, 500, 'INTERNAL', 'Failed to remove push token');
+  }
+}
+
+export async function setNotificationsEnabledHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  try {
+    const uid = requireUid(req, res);
+    if (!uid) {
+      return;
+    }
+    const body = (req.body ?? {}) as { enabled?: unknown };
+    if (typeof body.enabled !== 'boolean') {
+      failure(res, 400, 'VALIDATION', 'A boolean enabled value is required');
+      return;
+    }
+
+    await setNotificationsEnabled(uid, body.enabled);
+    ok(res, {
+      ok: true,
+      notificationsEnabled: body.enabled,
+      message: 'Notification preference updated',
+    });
+  } catch (err) {
+    console.error('[Notification] Preference update failed:', err);
+    failure(res, 500, 'INTERNAL', 'Failed to update notification preference');
   }
 }

@@ -1,8 +1,10 @@
 import type { FirebaseApp } from 'firebase/app';
 import { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 import { useSession } from '../../auth/context/SessionContext';
+import { updateSessionFcmToken } from '../../auth/services/sessionService';
+import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
 import {
   registerFCMToken,
   rememberPushToken,
@@ -42,8 +44,10 @@ async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
 
     if (swRegistration.installing) {
       await new Promise<void>((resolve) => {
-        swRegistration.installing!.addEventListener('statechange', (e) => {
-          if ((e.target as ServiceWorker).state === 'activated') {
+        const sw = swRegistration.installing!;
+        sw.addEventListener('statechange', (e) => {
+          const state = (e.target as ServiceWorker).state;
+          if (state === 'activated' || state === 'redundant') {
             resolve();
           }
         });
@@ -97,6 +101,14 @@ async function readWebFCMToken(
   vapidKey: string,
   serviceWorkerRegistration: ServiceWorkerRegistration,
 ): Promise<string | null> {
+  if (
+    Platform.OS !== 'web' ||
+    typeof window === 'undefined' ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator)
+  ) {
+    return null;
+  }
   const { getMessaging, getToken } = await import('firebase/messaging');
   const token = await getToken(getMessaging(app), {
     vapidKey,
@@ -118,6 +130,9 @@ async function readWebFCMToken(
  * returned so the session can still be registered.
  */
 export async function getWebFCMToken(): Promise<string | null> {
+  if (Platform.OS !== 'web') {
+    return null;
+  }
   try {
     const { getApp, getApps } = await import('firebase/app');
 
@@ -150,6 +165,31 @@ export async function getWebFCMToken(): Promise<string | null> {
   }
 }
 
+/**
+ * Returns this platform's current FCM token without installing the long-lived
+ * registration listeners. Bridges web and Android:
+ * - web: browser FCM token (see getWebFCMToken).
+ * - android: native Firebase Cloud Messaging token via @react-native-firebase.
+ * Used so a login/order request can carry the device token the server needs to
+ * store as the active session token and target notifications only at this
+ * device. Returns null when FCM is unavailable or the read fails.
+ */
+export async function getDeviceFCMToken(): Promise<string | null> {
+  if (Platform.OS === 'web') {
+    return getWebFCMToken();
+  }
+  if (Platform.OS !== 'android' || !hasNativeFirebaseMessaging()) {
+    return null;
+  }
+  try {
+    const { getMessaging } = await import('@react-native-firebase/messaging');
+    const token = await getMessaging().getToken();
+    return token || null;
+  } catch {
+    return null;
+  }
+}
+
 async function requestWebPermission(): Promise<boolean> {
   if (typeof Notification === 'undefined') {
     return false;
@@ -173,6 +213,15 @@ async function registerWebToken(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
   isCancelled: () => boolean,
 ): Promise<() => void> {
+  if (
+    Platform.OS !== 'web' ||
+    typeof window === 'undefined' ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator)
+  ) {
+    return () => {};
+  }
+
   const granted = await requestWebPermission();
   if (!granted) {
     return () => {};
@@ -181,12 +230,10 @@ async function registerWebToken(
   const { getApp, getApps } = await import('firebase/app');
   const app = getApps().length > 0 ? getApp() : undefined;
   if (!app) {
-    console.error('[FCM] No Firebase app found');
     return () => {};
   }
   const vapidKey = process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY;
   if (!vapidKey) {
-    console.error('[FCM] EXPO_PUBLIC_FIREBASE_VAPID_KEY is missing');
     return () => {};
   }
 
@@ -232,23 +279,49 @@ async function registerWebToken(
 }
 
 /**
- * Handles the Android registration flow with the native FCM SDK: requests the
- * POST_NOTIFICATIONS permission, obtains a Firebase token, registers it under
- * kind 'web' (shared with browsers), and re-registers rotated tokens. Returns
- * a cleanup handler that removes the token-refresh listener.
+ * Requests the notification permission on Android (POST_NOTIFICATIONS on
+ * Android 13+). The OS only shows the dialog while the verdict is
+ * NOT_DETERMINED, so calling this from the root layout at app startup shows
+ * the prompt on the first open and is a no-op on every later launch between
+ * opens. React Native core is used instead of the deprecated iOS-only
+ * `@react-native-firebase/messaging` requestPermission, which on Android just
+ * resolves AUTHORIZED without ever prompting. The permission is independent of
+ * the native Firebase SDK, so no FCM guard gates the request. FCM tokens
+ * themselves can still be obtained without the permission, so a denial must
+ * never block registration or spam the console. Never throws; returns the
+ * outcome so callers can react to (or reason about) a permanent denial.
+ */
+export async function requestDeviceNotificationPermission(): Promise<
+  'granted' | 'denied' | 'never_ask_again' | null
+> {
+  if (Platform.OS !== 'android') {
+    return null;
+  }
+  try {
+    return await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Handles the Android registration flow with the native FCM SDK: obtains a
+ * Firebase token, registers it under kind 'web' (shared with browsers), and
+ * re-registers rotated tokens. Returns a cleanup handler that removes the
+ * token-refresh listener. The POST_NOTIFICATIONS prompt is owned by
+ * requestDeviceNotificationPermission() at app startup, not this hook.
  */
 async function registerAndroidToken(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
   isCancelled: () => boolean,
 ): Promise<() => void> {
+  if (!hasNativeFirebaseMessaging()) {
+    return () => {};
+  }
   const { getMessaging } = await import('@react-native-firebase/messaging');
   const messaging = getMessaging();
-
-  // Prompt for POST_NOTIFICATIONS (Android 13+) if the OS asks for it. The
-  // FCM token itself is still obtainable without the permission — display is
-  // simply suppressed until the user grants it — so a denial must never block
-  // registration or spam the console.
-  await messaging.requestPermission().catch(() => undefined);
 
   const acquire = async (): Promise<void> => {
     try {
@@ -282,6 +355,8 @@ export function useFCMToken(): void {
 
   useEffect(() => {
     if (!isAuthenticated) {
+      idTokenRef.current = null;
+      tokenRef.current = null;
       return;
     }
 
@@ -302,6 +377,9 @@ export function useFCMToken(): void {
       await registerFCMToken(token, kind, idToken);
       tokenRef.current = token;
       rememberPushToken(token, kind);
+      // Link the FCM token to the active session so the server can filter
+      // notifications to only this device. Best-effort: failure is non-fatal.
+      await updateSessionFcmToken(token).catch(() => undefined);
     }
 
     let cleanup: (() => void) | null = null;

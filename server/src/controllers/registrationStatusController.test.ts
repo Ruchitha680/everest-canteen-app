@@ -60,6 +60,20 @@ describe('registrationStatusController', () => {
     expect(mockGetRegistrationStatus).not.toHaveBeenCalled();
   });
 
+  it('accepts the configured chef email even on a foreign domain', async () => {
+    process.env.CHEF_EMAIL = 'everestadmin007@gmail.com';
+    mockGetRegistrationStatus.mockResolvedValue('registered');
+
+    const res = await request(app)
+      .get('/api/v1/auth/registration-status')
+      .query({ email: 'everestadmin007@gmail.com' });
+
+    expect(res.status).toBe(200);
+    expect(mockGetRegistrationStatus).toHaveBeenCalledWith(
+      'everestadmin007@gmail.com',
+    );
+  });
+
   it('accepts uppercase everest domains case-insensitively', async () => {
     mockGetRegistrationStatus.mockResolvedValue('pending');
 

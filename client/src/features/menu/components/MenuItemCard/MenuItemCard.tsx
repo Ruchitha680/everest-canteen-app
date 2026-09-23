@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SquarePen } from 'lucide-react-native';
@@ -7,6 +7,7 @@ import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
 import type { MenuItem } from '../../types';
+import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
 import { createStyles } from './MenuItemCard.styles';
 import { FoodImage } from '../FoodImage/FoodImage';
 import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
@@ -15,14 +16,14 @@ interface MenuItemCardProps {
   item: MenuItem;
   role: 'chef' | 'user';
   quantity?: number;
-  onIncrement?: () => void;
-  onDecrement?: () => void;
-  onEdit?: () => void;
-  onHideToggle?: () => void;
-  onDelete?: () => void;
+  onIncrement?: (itemId: string) => void;
+  onDecrement?: (itemId: string) => void;
+  onEdit?: (itemId: string) => void;
+  onHideToggle?: (itemId: string) => void;
+  onDelete?: (itemId: string) => void;
 }
 
-export function MenuItemCard({
+export const MenuItemCard = memo(function MenuItemCard({
   item,
   role,
   quantity = 0,
@@ -52,7 +53,10 @@ export function MenuItemCard({
           />
           {unavailable ? (
             <View style={styles.badgeRow}>
-              <View style={styles.unavailableBadge}>
+              <View
+                style={styles.unavailableBadge}
+                testID="item-unavailable-badge"
+              >
                 <Text style={styles.unavailableText}>
                   {strings.menu.unavailableBadge}
                 </Text>
@@ -83,7 +87,9 @@ export function MenuItemCard({
                 testID={`edit-${item.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={`${strings.menu.editItem} ${item.name}`}
-                onPress={onEdit}
+                onPress={() => {
+                  onEdit?.(item.id);
+                }}
                 style={styles.actionPill}
               >
                 <SquarePen
@@ -96,7 +102,9 @@ export function MenuItemCard({
                 testID={`hide-${item.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={`${unavailable ? strings.menu.showItem : strings.menu.hideItem} ${item.name}`}
-                onPress={onHideToggle}
+                onPress={() => {
+                  onHideToggle?.(item.id);
+                }}
                 style={[styles.actionPill, unavailable && styles.restorePill]}
               >
                 <Feather
@@ -121,7 +129,9 @@ export function MenuItemCard({
                 testID={`delete-${item.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={`${strings.menu.deleteItem} ${item.name}`}
-                onPress={onDelete}
+                onPress={() => {
+                  onDelete?.(item.id);
+                }}
                 style={[styles.actionPill, styles.deletePill]}
               >
                 <Feather
@@ -139,8 +149,14 @@ export function MenuItemCard({
               <QuantityStepper
                 disabled={unavailable}
                 quantity={quantity}
-                onIncrement={onIncrement ?? (() => {})}
-                onDecrement={onDecrement ?? (() => {})}
+                min={item.minQuantity ?? undefined}
+                max={item.maxQuantity ?? DEFAULT_MAX_QUANTITY}
+                onIncrement={
+                  onIncrement ? () => onIncrement(item.id) : () => {}
+                }
+                onDecrement={
+                  onDecrement ? () => onDecrement(item.id) : () => {}
+                }
               />
             </View>
           )}
@@ -148,4 +164,4 @@ export function MenuItemCard({
       </View>
     </View>
   );
-}
+});

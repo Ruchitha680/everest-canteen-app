@@ -13,13 +13,26 @@ export function createStyles(theme: Theme) {
       justifyContent: 'center',
       padding: spacing.l,
     },
+    center: {
+      flex: 1,
+      width: '100%',
+      maxWidth: 420,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     sheet: {
       width: '100%',
+      maxHeight: '100%',
       maxWidth: 420,
       backgroundColor: colors.card,
       borderRadius: 16,
+    },
+    sheetContent: {
       padding: spacing.l,
       gap: spacing.md,
+    },
+    scroll: {
+      flexShrink: 1,
     },
     title: {
       fontFamily: fonts.bold,
@@ -30,36 +43,8 @@ export function createStyles(theme: Theme) {
     fieldGroup: {
       gap: spacing.xs,
     },
-    fieldLabel: {
-      color: colors.textSecondary,
-    },
-    input: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 10,
-      backgroundColor: colors.surface,
-      paddingHorizontal: spacing.m,
-      paddingVertical: spacing.s,
-      color: colors.text,
-      fontSize: typography.size.md,
-    },
-    inputRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-    },
-    inputFlex: {
-      flex: 1,
-    },
-    disabledInput: {
-      backgroundColor: colors.actionBg,
-      color: colors.textSecondary,
-    },
-    fieldErrorText: {
-      color: colors.error,
-    },
     infoText: {
-      color: colors.textSecondary,
+      color: colors.error,
       textAlign: 'center',
     },
     errorText: {
@@ -71,6 +56,10 @@ export function createStyles(theme: Theme) {
       justifyContent: 'space-between',
       alignItems: 'center',
       marginTop: spacing.xs,
+      gap: spacing.md,
+    },
+    actionButton: {
+      flex: 1,
     },
   });
 }

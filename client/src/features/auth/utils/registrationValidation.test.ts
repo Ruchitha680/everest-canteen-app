@@ -1,5 +1,10 @@
 import strings from '../../../constants/strings.json';
-import { validateRegistration, validateEmail } from './registrationValidation';
+import {
+  validateRegistration,
+  validateFullName,
+  validateEmail,
+  NAME_MAX_LENGTH,
+} from './registrationValidation';
 
 const registration = strings.auth.registration;
 
@@ -163,5 +168,17 @@ describe('validateRegistration', () => {
     });
 
     expect(errors.confirmPassword).toBe(registration.passwordsDoNotMatch);
+  });
+});
+
+describe('validateFullName', () => {
+  it('returns null for a name at the maximum allowed length', () => {
+    expect(validateFullName('A'.repeat(NAME_MAX_LENGTH))).toBeNull();
+  });
+
+  it('rejects a name that exceeds the maximum length', () => {
+    expect(validateFullName('A'.repeat(NAME_MAX_LENGTH + 1))).toBe(
+      registration.fullNameTooLong,
+    );
   });
 });

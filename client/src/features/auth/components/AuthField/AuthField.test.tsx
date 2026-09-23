@@ -147,9 +147,9 @@ describe('AuthField', () => {
   it('styles the field with shared tokens: 64px tall, rounded, card surface, border', async () => {
     const tree = await renderAuthField();
 
-    const input = tree.root.findByType(TextInput);
-    const wrap = input.parent;
-    const style = StyleSheet.flatten(wrap?.props.style);
+    const style = StyleSheet.flatten(
+      tree.root.findByType(TextInput).props.style,
+    );
 
     expect(style.height).toBe(64);
     expect(style.borderRadius).toBe(radius.field);
@@ -166,5 +166,34 @@ describe('AuthField', () => {
 
     expect(labelStyle.fontFamily).toBe(theme.typography.family.medium);
     expect(labelStyle.color).toBe(theme.colors.heading);
+  });
+
+  it('defaults returnKeyType to "next" for keyboard navigation', async () => {
+    const tree = await renderAuthField();
+
+    const input = tree.root.findByType(TextInput);
+    expect(input.props.returnKeyType).toBe('next');
+  });
+
+  it('allows overriding returnKeyType to "done" for the last field', async () => {
+    const tree = await renderAuthField({ returnKeyType: 'done' });
+
+    const input = tree.root.findByType(TextInput);
+    expect(input.props.returnKeyType).toBe('done');
+  });
+
+  it('passes onSubmitEditing to the TextInput for Enter key submission', async () => {
+    const onSubmitEditing = jest.fn();
+    const tree = await renderAuthField({ onSubmitEditing });
+
+    const input = tree.root.findByType(TextInput);
+    expect(input.props.onSubmitEditing).toBe(onSubmitEditing);
+  });
+
+  it('passes selectTextOnFocus to the TextInput for quick replacement', async () => {
+    const tree = await renderAuthField({ selectTextOnFocus: true });
+
+    const input = tree.root.findByType(TextInput);
+    expect(input.props.selectTextOnFocus).toBe(true);
   });
 });

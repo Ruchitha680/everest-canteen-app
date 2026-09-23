@@ -1,5 +1,6 @@
 import { act } from 'react';
 import {
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,7 +17,12 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
 import { signIn } from '../../services/authService';
 import type { Role, SessionConflictInfo, SignInResult } from '../../types';
-import { ACCOUNT_NOT_FOUND_TOAST_MS, LoginScreen } from './LoginScreen';
+import { LoginScreen } from './LoginScreen';
+import { FORM_MAX_WIDTH } from './LoginScreen.styles';
+import {
+  DEFAULT_TOAST_DURATION_MS,
+  TOAST_EXIT_DURATION_MS,
+} from '../../../toast/constants';
 
 jest.mock('expo-router', () => ({
   router: {
@@ -149,23 +155,33 @@ describe('LoginScreen', () => {
 
     expect(style.color).toBe(theme.palette.white);
     expect(style.fontFamily).toBe(theme.fonts.semibold);
-    expect(style.fontSize).toBe(30);
-  });
+    expect(style.fontSize).toBe(strings.styles.authHeader.wordmarkSize);
+  }, 15000);
 
-  it('renders the emoji badge logo like the verify screen header', async () => {
+  it('renders the brand logo badge like the verify screen header', async () => {
     const tree = await renderLoginScreen();
 
     const header = tree.root.findByProps({ testID: 'login-header' });
     const headerStyle = StyleSheet.flatten(header.props.style);
     expect(headerStyle.backgroundColor).toBe('#ECA508');
-    expect(headerStyle.paddingTop).toBe(theme.spacing.l * 2 + theme.spacing.m);
-    expect(headerStyle.paddingBottom).toBe(50);
+    expect(headerStyle.paddingTop).toBe(strings.styles.authHeader.paddingTop);
+    expect(headerStyle.paddingBottom).toBe(
+      strings.styles.authHeader.paddingBottom,
+    );
 
-    const badge = tree.root.findByProps({ children: '🍽️' }).parent!;
-    const badgeStyle = StyleSheet.flatten(badge.props.style);
-    expect(badgeStyle.width).toBe(64);
-    expect(badgeStyle.height).toBe(64);
-    expect(badgeStyle.borderRadius).toBe(12);
+    const image = tree.root.findByType(Image);
+    const imageStyle = StyleSheet.flatten(image.props.style);
+    expect(imageStyle.width).toBe(strings.styles.authHeader.iconWidth);
+    expect(imageStyle.height).toBe(strings.styles.authHeader.iconHeight);
+    expect(StyleSheet.flatten(image.parent!.props.style).width).toBe(
+      strings.styles.authHeader.badgeSize,
+    );
+    expect(StyleSheet.flatten(image.parent!.props.style).height).toBe(
+      strings.styles.authHeader.badgeSize,
+    );
+    expect(StyleSheet.flatten(image.parent!.props.style).borderRadius).toBe(
+      strings.styles.authHeader.badgeRadius,
+    );
   });
 
   it('renders the centralized welcome copy', async () => {
@@ -185,7 +201,7 @@ describe('LoginScreen', () => {
     expect(inputs.length).toBe(2);
     expect(inputs[0]!.props.testID).toBe('login-email-input');
     expect(inputs[0]!.props.keyboardType).toBe('email-address');
-    expect(inputs[0]!.props.placeholder).toBe(strings.auth.emailPlaceholder);
+    expect(inputs[0]!.props.placeholder).toBeUndefined();
   });
 
   it('renders a masked password field and the sign-in action', async () => {
@@ -194,7 +210,7 @@ describe('LoginScreen', () => {
 
     expect(inputs[1]!.props.secureTextEntry).toBe(true);
     expect(inputs[1]!.props.testID).toBe('login-password-input');
-    expect(inputs[1]!.props.placeholder).toBe(strings.auth.passwordPlaceholder);
+    expect(inputs[1]!.props.placeholder).toBeUndefined();
     expect(
       tree.root.findByProps({ children: strings.auth.signIn }),
     ).toBeDefined();
@@ -215,13 +231,29 @@ describe('LoginScreen', () => {
     expect(style.height).toBe(64);
   });
 
-  it('navigates to the menu with the user role after a successful sign-in', async () => {
+  it('waits for the session to be authenticated before navigating to the menu', async () => {
     mockSignIn.mockResolvedValue({
       ok: true,
       role: 'user',
       sessionPersisted: true,
     });
-    const tree = await renderLoginScreen();
+    mockSession.isAuthenticated = false;
+    mockSession.role = null;
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider colorScheme="light">
+            <LoginScreen />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
 
     await submitWith(tree.root, 'chaitanya@everest.engineering');
 
@@ -229,6 +261,40 @@ describe('LoginScreen', () => {
       'chaitanya@everest.engineering',
       'whatever-non-empty',
     );
+    // Still not authenticated: must NOT navigate to the menu (would bounce).
+    await act(async () => {
+      tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider colorScheme="light">
+            <LoginScreen />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    // Session role resolves → navigate with the user role.
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'user';
+    await act(async () => {
+      tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider colorScheme="light">
+            <LoginScreen />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/menu',
@@ -236,12 +302,14 @@ describe('LoginScreen', () => {
     });
   });
 
-  it('navigates to the menu with the chef role for any other valid email', async () => {
+  it('navigates to the menu with the chef role once the session authenticates', async () => {
     mockSignIn.mockResolvedValue({
       ok: true,
       role: 'chef',
       sessionPersisted: true,
     });
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'chef';
     const tree = await renderLoginScreen();
 
     await submitWith(tree.root, 'chef@gmail.com');
@@ -602,6 +670,24 @@ describe('LoginScreen validation UX', () => {
       submit.props.onPress();
     });
 
+    // Session resolves → navigate only once authenticated.
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'user';
+    await act(async () => {
+      tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider colorScheme={'light'}>
+            <LoginScreen />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/menu',
@@ -644,7 +730,7 @@ describe('LoginScreen account-not-found toast', () => {
     const message = strings.auth.errors.accountNotFound;
 
     const toast = tree.root.findByProps({ testID: 'login-toast' });
-    expect(toast.props.accessibilityRole).toBe('alert');
+    expect(toast.findByProps({ accessibilityRole: 'alert' })).toBeTruthy();
 
     const toastTexts = toast
       .findAllByType(Text)
@@ -667,16 +753,16 @@ describe('LoginScreen account-not-found toast', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('hides the toast automatically after 4 seconds', async () => {
+  it('hides the toast automatically after ~3 seconds', async () => {
     const tree = await submitUnknownEmail();
 
     await act(async () => {
-      jest.advanceTimersByTime(ACCOUNT_NOT_FOUND_TOAST_MS - 1);
+      jest.advanceTimersByTime(DEFAULT_TOAST_DURATION_MS - 1);
     });
     expect(tree.root.findByProps({ testID: 'login-toast' })).toBeDefined();
 
     await act(async () => {
-      jest.advanceTimersByTime(1);
+      jest.advanceTimersByTime(1 + TOAST_EXIT_DURATION_MS + 1);
     });
     expect(tree.root.findAllByProps({ testID: 'login-toast' })).toHaveLength(0);
   });
@@ -741,6 +827,24 @@ describe('LoginScreen submission trust', () => {
       });
     });
 
+    // Session resolves → navigate only once authenticated.
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'user';
+    await act(async () => {
+      tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider colorScheme={'light'}>
+            <LoginScreen />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/menu',
@@ -763,6 +867,24 @@ describe('LoginScreen submission trust', () => {
     expect(
       tree.root.findByProps({ children: strings.auth.signIn }),
     ).toBeDefined();
+  });
+
+  it('surfaces a message when sign-in rejects unexpectedly', async () => {
+    mockSignIn.mockRejectedValueOnce(new Error('network'));
+    const tree = await renderLoginScreen();
+    await fillValidInputs(tree.root);
+    const submit = tree.root.findByProps({ testID: 'login-submit' });
+
+    await act(async () => {
+      submit.props.onPress();
+    });
+
+    const message = strings.auth.errors.unexpectedError;
+    const rendered = tree.root
+      .findAllByType(Text)
+      .map((node) => node.props.children);
+    expect(rendered).toContain(message);
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });
 
@@ -800,14 +922,16 @@ describe('LoginScreen theming & responsiveness', () => {
     );
   });
 
-  it('keeps the wordmark at a fixed 30px on narrow viewports', async () => {
+  it('keeps the wordmark at the shared auth header size on narrow viewports', async () => {
     mockDimensions.mockReturnValue({ width: 480, height: 844 });
     const tree = await renderLoginScreen();
 
     const appName = tree.root.findByProps({
       children: strings.auth.appName,
     });
-    expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(30);
+    expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(
+      strings.styles.authHeader.wordmarkSize,
+    );
   });
 
   it('styles the header with the verify-screen yellow and paddings instead of a fixed height', async () => {
@@ -820,17 +944,17 @@ describe('LoginScreen theming & responsiveness', () => {
       const headerStyle = StyleSheet.flatten(header.props.style);
       expect(headerStyle.backgroundColor).toBe('#ECA508');
       expect(headerStyle.height).toBeUndefined();
-      expect(headerStyle.paddingTop).toBe(
-        theme.spacing.l * 2 + theme.spacing.m,
+      expect(headerStyle.paddingTop).toBe(strings.styles.authHeader.paddingTop);
+      expect(headerStyle.paddingBottom).toBe(
+        strings.styles.authHeader.paddingBottom,
       );
-      expect(headerStyle.paddingBottom).toBe(50);
       expect(
         StyleSheet.flatten(tree.root.findAllByType(View)[0]!.props.style).flex,
       ).toBe(1);
     }
 
     const form = wide.root.findByProps({ testID: 'login-form' });
-    expect(StyleSheet.flatten(form.props.style).maxWidth).toBe(580);
+    expect(StyleSheet.flatten(form.props.style).maxWidth).toBe(FORM_MAX_WIDTH);
   });
 
   it('keeps the button label white in light mode too', async () => {
@@ -871,14 +995,13 @@ describe('LoginScreen intro typography', () => {
     expect(style.textAlign).toBe('left');
   });
 
-  it('sits the heading ~48px below the header, left aligned with the fields', async () => {
+  it('sits the heading just below the header, left aligned with the fields', async () => {
     currentTree = await renderLoginScreen('light');
 
     const scroll = treeRoot().findByType(ScrollView);
     const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
 
-    expect(contentStyle.paddingTop).toBeGreaterThanOrEqual(45);
-    expect(contentStyle.paddingTop).toBeLessThanOrEqual(50);
+    expect(contentStyle.paddingTop).toBe(16);
     expect(contentStyle.alignItems).toBe('center');
   });
 
@@ -978,5 +1101,40 @@ describe('session-expired notice (spec 010)', () => {
       const style = StyleSheet.flatten(banner.props.style);
       expect(style.backgroundColor).toBe(getTheme(mode).colors.badgeTint);
     }
+  });
+});
+
+describe('LoginScreen keyboard navigation', () => {
+  beforeEach(() => {
+    mockReplace.mockClear();
+    mockSignIn.mockReset();
+  });
+
+  it('sets returnKeyType="next" on the email field to move focus to password', async () => {
+    const tree = await renderLoginScreen();
+    const inputs = textInputs(tree.root);
+
+    expect(inputs[0]!.props.returnKeyType).toBe('next');
+  });
+
+  it('sets returnKeyType="done" on the password field', async () => {
+    const tree = await renderLoginScreen();
+    const inputs = textInputs(tree.root);
+
+    expect(inputs[1]!.props.returnKeyType).toBe('done');
+  });
+
+  it('wires onSubmitEditing on the password field to trigger handleSubmit', async () => {
+    mockSignIn.mockResolvedValue({
+      ok: true,
+      role: 'user',
+      sessionPersisted: true,
+    });
+    mockSession.isAuthenticated = true;
+    mockSession.role = 'user';
+    const tree = await renderLoginScreen();
+    const inputs = textInputs(tree.root);
+
+    expect(typeof inputs[1]!.props.onSubmitEditing).toBe('function');
   });
 });

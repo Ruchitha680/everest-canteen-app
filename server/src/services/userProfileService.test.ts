@@ -1,11 +1,15 @@
 import { auth } from 'firebase-admin';
 import {
   DuplicateProfileEmailError,
+  ensureChefProfile,
   getProfileByEmail,
-  InvalidSessionTokenError,
+  updateProfileFields,
   saveUserProfile,
+  deleteUserProfile,
 } from './userProfileService';
 import { getCanteenFirestore } from '../config/firebase';
+import { deleteSession } from '../models/sessionModel';
+import { deleteCart } from '../models/cartModel';
 
 jest.mock('firebase-admin/app', () => ({
   getApp: jest.fn(() => ({ app: true })),
@@ -26,8 +30,13 @@ jest.mock('../config/firebase', () => ({
   getCanteenFirestore: jest.fn(),
 }));
 
+jest.mock('../models/sessionModel', () => ({ deleteSession: jest.fn() }));
+jest.mock('../models/cartModel', () => ({ deleteCart: jest.fn() }));
+
 const mockAuth = jest.mocked(auth);
 const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
+const mockDeleteSession = jest.mocked(deleteSession);
+const mockDeleteCart = jest.mocked(deleteCart);
 
 interface ProfileSnapshot {
   exists: boolean;
@@ -79,25 +88,24 @@ function ownedProfileDoc(uid: string) {
 }
 
 describe('saveUserProfile', () => {
+  const VERIFIED_IDENTITY = {
+    uid: 'uid-1',
+    email: 'E2E@everest.engineering',
+  };
+
   beforeEach(() => {
     jest.resetAllMocks();
-    mockAuth.mockReturnValue({
-      verifyIdToken: jest
-        .fn()
-        .mockResolvedValue({ uid: 'uid-1', email: 'E2E@everest.engineering' }),
-    } as never);
   });
 
-  it('verifies the token and writes the profile document into the canteen database', async () => {
+  it('writes the profile document using the verified identity', async () => {
     const { docChain } = firestoreHarness();
 
     const result = await saveUserProfile({
-      idToken: 'token-abc',
+      ...VERIFIED_IDENTITY,
       fullName: '  E2E Test User ',
       phoneNumber: '9876543210',
     });
 
-    expect(mockAuth).toHaveBeenCalled();
     expect(mockGetCanteenFirestore).toHaveBeenCalled();
     expect(result).toStrictEqual({
       uid: 'uid-1',
@@ -122,7 +130,7 @@ describe('saveUserProfile', () => {
     const { docChain } = firestoreHarness();
 
     const result = await saveUserProfile({
-      idToken: 'token-abc',
+      ...VERIFIED_IDENTITY,
       fullName: 'E2E Test User',
       phoneNumber: '+919876543210',
     });
@@ -140,43 +148,31 @@ describe('saveUserProfile', () => {
     'rejects invalid input (%j, %j)',
     async (fullName, phoneNumber, message) => {
       await expect(
-        saveUserProfile({ idToken: 't', fullName, phoneNumber }),
+        saveUserProfile({
+          ...VERIFIED_IDENTITY,
+          fullName,
+          phoneNumber,
+        }),
       ).rejects.toMatchObject({
         name: 'ProfileValidationError',
         message,
       });
-      expect(mockAuth).not.toHaveBeenCalled();
+      expect(mockGetCanteenFirestore).not.toHaveBeenCalled();
     },
   );
 
-  it('throws InvalidSessionTokenError when verification fails', async () => {
-    firestoreHarness();
-    mockAuth.mockReturnValue({
-      verifyIdToken: jest.fn().mockRejectedValue(new Error('expired')),
-    } as never);
-
+  it('rejects when the verified identity carries no email', async () => {
     await expect(
       saveUserProfile({
-        idToken: 'bad-token',
+        uid: 'uid-1',
+        email: '',
         fullName: 'A Name',
         phoneNumber: '9876543210',
       }),
-    ).rejects.toBeInstanceOf(InvalidSessionTokenError);
-  });
-
-  it('throws InvalidSessionTokenError when the token lacks an email claim', async () => {
-    firestoreHarness();
-    mockAuth.mockReturnValue({
-      verifyIdToken: jest.fn().mockResolvedValue({ uid: 'uid-2' }),
-    } as never);
-
-    await expect(
-      saveUserProfile({
-        idToken: 'token-no-email',
-        fullName: 'A Name',
-        phoneNumber: '9876543210',
-      }),
-    ).rejects.toBeInstanceOf(InvalidSessionTokenError);
+    ).rejects.toMatchObject({
+      name: 'ProfileValidationError',
+      message: 'A verified email is required',
+    });
   });
 
   it('keeps the original createdAt when the profile already exists', async () => {
@@ -185,7 +181,7 @@ describe('saveUserProfile', () => {
     });
 
     await saveUserProfile({
-      idToken: 'token-abc',
+      ...VERIFIED_IDENTITY,
       fullName: 'Updated Name',
       phoneNumber: '9876543210',
     });
@@ -201,7 +197,7 @@ describe('saveUserProfile', () => {
 
     await expect(
       saveUserProfile({
-        idToken: 'token-abc',
+        ...VERIFIED_IDENTITY,
         fullName: 'Duplicate Attempt',
         phoneNumber: '9876543210',
       }),
@@ -222,7 +218,7 @@ describe('saveUserProfile', () => {
 
     await expect(
       saveUserProfile({
-        idToken: 'token-abc',
+        ...VERIFIED_IDENTITY,
         fullName: 'Retry Save',
         phoneNumber: '9876543210',
       }),
@@ -297,5 +293,258 @@ describe('getProfileByEmail', () => {
     const profile = await getProfileByEmail('ghost@everest.engineering');
 
     expect(profile).toBeNull();
+  });
+});
+
+describe('updateProfileFields', () => {
+  function snapshot(options?: {
+    email?: string;
+    phoneNumber?: string | null;
+  }): ProfileSnapshot {
+    return {
+      exists: true,
+      get: (key: string) => {
+        if (key === 'email') {
+          return options?.email ?? 'member@everest.engineering';
+        }
+        if (key === 'phoneNumber') {
+          return options?.phoneNumber !== undefined
+            ? options.phoneNumber
+            : null;
+        }
+        return undefined;
+      },
+    };
+  }
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+  });
+
+  it('updates the editable fields and preserves the stored email', async () => {
+    const { docChain, doc } = firestoreHarness({
+      existingProfile: snapshot({ email: 'original@everest.engineering' }),
+    });
+
+    const result = await updateProfileFields({
+      uid: 'uid-1',
+      fullName: 'Updated Name',
+      phoneNumber: '9876543210',
+    });
+
+    expect(doc).toHaveBeenCalledWith('users/uid-1');
+    const written = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
+    expect(written.uid).toBe('uid-1');
+    expect(written.fullName).toBe('Updated Name');
+    expect(written.phoneNumber).toBe('9876543210');
+    expect(written.email).toBe('original@everest.engineering');
+    expect(written.updatedAt).toBeDefined();
+    expect(docChain.set.mock.calls[0]![1]).toEqual({ merge: true });
+    expect(result).toEqual({
+      uid: 'uid-1',
+      email: 'original@everest.engineering',
+      fullName: 'Updated Name',
+      phoneNumber: '9876543210',
+    });
+  });
+
+  it('throws a not-found error for unknown accounts', async () => {
+    firestoreHarness();
+
+    await expect(
+      updateProfileFields({
+        uid: 'gone',
+        fullName: 'A Name',
+        phoneNumber: '9876543210',
+      }),
+    ).rejects.toThrow('Profile account not found');
+  });
+
+  it('rejects invalid names before reading the document', async () => {
+    const { docChain } = firestoreHarness({
+      existingProfile: snapshot(),
+    });
+
+    await expect(
+      updateProfileFields({
+        uid: 'uid-1',
+        fullName: '123',
+        phoneNumber: '9876543210',
+      }),
+    ).rejects.toThrow('letters only');
+
+    expect(docChain.set).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid mobile number before reading the document', async () => {
+    const { docChain } = firestoreHarness({
+      existingProfile: snapshot(),
+    });
+
+    await expect(
+      updateProfileFields({
+        uid: 'uid-1',
+        fullName: 'A Name',
+        phoneNumber: '12345',
+      }),
+    ).rejects.toThrow('10-digit');
+
+    expect(docChain.set).not.toHaveBeenCalled();
+  });
+});
+
+describe('ensureChefProfile', () => {
+  function chefHarness(existingProfile?: ProfileSnapshot) {
+    const docChain = {
+      get:
+        existingProfile !== undefined
+          ? jest.fn().mockResolvedValue(existingProfile)
+          : jest.fn().mockResolvedValue({ exists: false, get: jest.fn() }),
+      set: jest.fn().mockResolvedValue(undefined),
+    };
+    const doc = jest.fn().mockReturnValue(docChain);
+    mockGetCanteenFirestore.mockReturnValue({
+      doc,
+    } as never);
+    return { docChain, doc };
+  }
+
+  it('creates the chef profile document with the chef role', async () => {
+    const { docChain, doc } = chefHarness();
+
+    await ensureChefProfile('chef-uid', 'Ramesh@Gmail.com');
+
+    expect(doc).toHaveBeenCalledWith('users/chef-uid');
+    const written = docChain.get;
+    expect(written).toHaveBeenCalled();
+    expect(docChain.set).toHaveBeenCalledTimes(1);
+    const data = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
+    expect(data.uid).toBe('chef-uid');
+    expect(data.email).toBe('ramesh@gmail.com');
+    expect(data.role).toBe('chef');
+    expect(data.status).toBe('active');
+    expect(data.profileComplete).toBe(true);
+    expect(data.createdAt).toBeDefined();
+    expect(data.updatedAt).toBeDefined();
+    expect(docChain.set.mock.calls[0]![1]).toEqual({ merge: true });
+  });
+
+  it('preserves the original createdAt and merges into an existing document', async () => {
+    const { docChain } = chefHarness({
+      exists: true,
+      get: () => 'ORIGINAL_TIMESTAMP',
+    });
+
+    await ensureChefProfile('chef-uid', 'ramesh@gmail.com');
+
+    const data = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
+    expect(data.createdAt).toBe('ORIGINAL_TIMESTAMP');
+    expect(docChain.set.mock.calls[0]![1]).toEqual({ merge: true });
+  });
+});
+
+describe('deleteUserProfile', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockAuth.mockReturnValue({
+      deleteUser: jest.fn().mockResolvedValue(undefined),
+    } as never);
+  });
+
+  function deleteHarness(options: {
+    ongoingOrders: boolean;
+    orderDocs?: number;
+  }) {
+    const batchDelete = jest.fn();
+    const batchCommit = jest.fn().mockResolvedValue(undefined);
+    const batch = jest.fn().mockReturnValue({
+      delete: batchDelete,
+      commit: batchCommit,
+    });
+    const userDocDelete = jest.fn().mockResolvedValue(undefined);
+    const doc = jest.fn().mockImplementation((path: string) => {
+      if (path.startsWith('users/')) {
+        return { delete: userDocDelete };
+      }
+      return {
+        get: jest.fn().mockResolvedValue({ exists: false }),
+        delete: jest.fn().mockResolvedValue(undefined),
+      };
+    });
+    // `hasOngoingOrders` fires the first `get()` on the orders query; the
+    // cleanup query in `deleteUserProfile` fires the second. Snapshot them by
+    // position so the block and the batch-deletion paths stay independent.
+    const ongoingDocs = options.ongoingOrders ? [{}] : [];
+    const uidDocs = Array.from({ length: options.orderDocs ?? 0 }, () => ({}));
+    const snapshots = [ongoingDocs, uidDocs];
+    let calls = 0;
+    const queryChain = {
+      where: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      get: jest.fn().mockImplementation(() => {
+        const docs = snapshots[calls++ % snapshots.length]!;
+        return Promise.resolve({ docs, empty: docs.length === 0 });
+      }),
+    };
+    const collection = jest.fn().mockReturnValue(queryChain);
+    mockGetCanteenFirestore.mockReturnValue({
+      doc,
+      collection,
+      batch,
+    } as never);
+    return { batchDelete, batchCommit, userDocDelete, batch };
+  }
+
+  it('deletes the profile, session, and cart documents', async () => {
+    const { batchDelete, batchCommit, userDocDelete } = deleteHarness({
+      ongoingOrders: false,
+    });
+    mockDeleteSession.mockResolvedValue(true);
+    mockDeleteCart.mockResolvedValue(true);
+
+    await deleteUserProfile('uid-1');
+
+    // No order documents exist, so the batch runs with nothing to delete.
+    expect(batchDelete).not.toHaveBeenCalled();
+    expect(batchCommit).toHaveBeenCalled();
+    // The user profile document is removed.
+    expect(userDocDelete).toHaveBeenCalled();
+    // The single-doc-per-uid session and cart records are removed too.
+    expect(mockDeleteSession).toHaveBeenCalledWith('uid-1');
+    expect(mockDeleteCart).toHaveBeenCalledWith('uid-1');
+    // Firebase Auth account is deleted.
+    expect(mockAuth().deleteUser).toHaveBeenCalledWith('uid-1');
+  });
+
+  it('deletes order documents in a batch before removing the profile', async () => {
+    const { batchDelete, batchCommit, userDocDelete } = deleteHarness({
+      ongoingOrders: false,
+      orderDocs: 2,
+    });
+
+    await deleteUserProfile('uid-1');
+
+    expect(batchDelete).toHaveBeenCalledTimes(2);
+    expect(batchCommit).toHaveBeenCalled();
+    expect(userDocDelete).toHaveBeenCalled();
+  });
+
+  it('cleans up session and cart even when there are no order documents', async () => {
+    deleteHarness({ ongoingOrders: false });
+
+    await deleteUserProfile('uid-1');
+
+    expect(mockDeleteSession).toHaveBeenCalledWith('uid-1');
+    expect(mockDeleteCart).toHaveBeenCalledWith('uid-1');
+  });
+
+  it('blocks deletion while the user has ongoing orders', async () => {
+    const { userDocDelete } = deleteHarness({ ongoingOrders: true });
+
+    await expect(deleteUserProfile('uid-1')).rejects.toThrow('ongoing orders');
+
+    expect(userDocDelete).not.toHaveBeenCalled();
+    expect(mockDeleteSession).not.toHaveBeenCalled();
+    expect(mockDeleteCart).not.toHaveBeenCalled();
   });
 });

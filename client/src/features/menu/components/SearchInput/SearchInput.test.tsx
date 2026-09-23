@@ -66,4 +66,12 @@ describe('SearchInput', () => {
     });
     expect(changes).toEqual(['']);
   });
+
+  it('selects the query text on focus for quick replacement', async () => {
+    const { tree } = await renderSearch();
+    expect(
+      tree.root.findByProps({ testID: 'menu-search-input' }).props
+        .selectTextOnFocus,
+    ).toBe(true);
+  });
 });

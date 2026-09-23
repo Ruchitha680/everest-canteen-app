@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { Role } from '../../auth/types';
-import { readNotificationsEnabled } from '../services/notificationPreference';
+import { peekCachedProfile, setCachedProfile } from '../services/profileCache';
 import { setCachedDisplayName } from '../services/profileDisplayCache';
 import {
   buildPlaceholderProfile,
@@ -17,31 +17,51 @@ interface UseProfileResult {
 
 /**
  * Load-state machine for the Profile screen: idle → loading → ready | error.
- * `retry` re-runs the whole load after a failure (spec FR-011).
+ * Revisits paint a cached profile immediately (background revalidation in a
+ * `refreshing` state) so the screen never flashes a loading spinner; `retry`
+ * re-runs the load after a failure (spec FR-011).
  */
-export function useProfile(role: Role): UseProfileResult {
-  const [state, setState] = useState<ProfileLoadState>({ status: 'idle' });
+export function useProfile(
+  role: Role,
+  identityEmail?: string | null,
+): UseProfileResult {
+  const [state, setState] = useState<ProfileLoadState>(() => {
+    const email = identityEmail ?? resolveIdentityEmail(role);
+    const cached = email ? peekCachedProfile(email) : null;
+    return cached
+      ? { status: 'refreshing', profile: cached }
+      : { status: 'idle' };
+  });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
     async function load(): Promise<void> {
-      setState({ status: 'loading' });
+      const email = identityEmail ?? resolveIdentityEmail(role);
+      const cached = email ? peekCachedProfile(email) : null;
+      setState((prev) => {
+        if (cached) {
+          return { status: 'refreshing', profile: cached };
+        }
+        if (prev.status === 'ready') {
+          return { status: 'refreshing', profile: prev.profile };
+        }
+        return { status: 'loading' };
+      });
       try {
-        const email = resolveIdentityEmail(role);
-        const [profile, notificationsEnabled] = await Promise.all([
-          email
-            ? fetchProfileByEmail(email, role)
-            : Promise.resolve(buildPlaceholderProfile(role)),
-          readNotificationsEnabled(),
-        ]);
+        const profile = email
+          ? await fetchProfileByEmail(email, role)
+          : buildPlaceholderProfile(role);
         if (!cancelled) {
-          setCachedDisplayName(profile.displayName);
-          setState({
-            status: 'ready',
-            profile: { ...profile, notificationsEnabled },
-          });
+          // Only cache a real profile for the header. A placeholder
+          // ('User'/'Chef') must never be persisted, otherwise refreshing
+          // would keep showing 'Hi, User' until the real identity resolves.
+          if (email) {
+            setCachedDisplayName(profile.displayName);
+            setCachedProfile(email, profile);
+          }
+          setState({ status: 'ready', profile });
         }
       } catch (error) {
         if (!cancelled) {
@@ -58,7 +78,7 @@ export function useProfile(role: Role): UseProfileResult {
     return () => {
       cancelled = true;
     };
-  }, [role, attempt]);
+  }, [role, attempt, identityEmail]);
 
   const retry = useCallback(() => {
     setAttempt((current) => current + 1);

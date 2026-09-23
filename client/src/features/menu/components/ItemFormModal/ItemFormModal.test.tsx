@@ -17,6 +17,7 @@ interface ModalProps {
   items?: Parameters<typeof ItemFormModal>[0]['items'];
   defaultCategoryId?: string;
   item?: Parameters<typeof ItemFormModal>[0]['item'];
+  isEdit?: boolean;
   onSave: (draft: ItemDraft) => void;
   onClose: () => void;
 }
@@ -149,6 +150,28 @@ describe('ItemFormModal', () => {
     expect(findOne(tree, 'form-category-option-lunch')).toBeDefined();
   });
 
+  it('closes the category dropdown when another form field is focused', async () => {
+    const { tree } = await renderModal();
+
+    for (const field of [
+      'form-item-name',
+      'form-item-description',
+      'form-item-price',
+    ]) {
+      await pressSelectTrigger(tree, 'form-category');
+      expect(findOne(tree, 'form-category-option-breakfast')).toBeDefined();
+
+      await act(async () => {
+        findOne(tree, field).props.onFocus();
+      });
+
+      expect(() => findOne(tree, 'form-category-option-breakfast')).toThrow();
+      expect(
+        findOne(tree, 'form-category').props.accessibilityState,
+      ).toMatchObject({ expanded: false });
+    }
+  });
+
   it('clamps Min Qty to the 1–20 stepper range', async () => {
     const drafts: ItemDraft[] = [];
     const { tree } = await renderModal({
@@ -161,15 +184,19 @@ describe('ItemFormModal', () => {
     const decrement = () => findOne(tree, 'form-item-min-qty-decrement');
 
     // "−" is disabled at the floor of 1.
-    expect(decrement().props.disabled).toBe(true);
-    for (let i = 0; i < 25; i += 1) {
+    expect(decrement().props.accessibilityState.disabled).toBe(true);
+    for (
+      let i = 0;
+      i < 25 && !increment().props.accessibilityState.disabled;
+      i += 1
+    ) {
       await act(async () => {
         increment().props.onPress();
       });
     }
     expect(findOne(tree, 'form-item-min-qty-count').props.children).toBe(20);
     // "+" is disabled at the ceiling of 20.
-    expect(increment().props.disabled).toBe(true);
+    expect(increment().props.accessibilityState.disabled).toBe(true);
 
     await act(async () => {
       findOne(tree, 'form-item-name').props.onChangeText('Honey Tea');
@@ -341,7 +368,7 @@ describe('ItemFormModal', () => {
     await act(async () => {
       findOne(tree, 'form-item-name').props.onChangeText('Cold Coffee');
       findOne(tree, 'form-item-description').props.onChangeText('Chilled');
-      findOne(tree, 'form-item-price').props.onChangeText('6049');
+      findOne(tree, 'form-item-price').props.onChangeText('60.49');
     });
     await act(async () => {
       findOne(tree, 'form-save').props.onPress();
@@ -351,8 +378,9 @@ describe('ItemFormModal', () => {
     expect(drafts[0]).toEqual({
       name: 'Cold Coffee',
       description: 'Chilled',
-      price: 6049,
+      price: 60.49,
       minQuantity: 1,
+      maxQuantity: 20,
       categoryId: 'drinks',
     });
 
@@ -414,7 +442,7 @@ describe('ItemFormModal', () => {
       isAvailable: true,
       minQuantity: 2,
     };
-    const { tree } = await renderModal({ item: existing });
+    const { tree } = await renderModal({ item: existing, isEdit: true });
 
     expect(findOne(tree, 'form-item-name').props.value).toBe('Masala Dosa');
     expect(findOne(tree, 'form-item-price').props.value).toBe('50');
@@ -425,5 +453,121 @@ describe('ItemFormModal', () => {
     expect(
       tree.root.findByProps({ children: strings.menu.saveItem }),
     ).toBeDefined();
+  });
+
+  it('keeps the edit labels if the mode prop flips while open', async () => {
+    const session = await renderModal({ isEdit: true });
+    expect(
+      session.tree.root.findByProps({ children: strings.menu.saveItem }),
+    ).toBeDefined();
+
+    // Simulate the moment Cancel/Save is pressed: the parent resets its
+    // mode state while the sheet is still animating out. The open-time
+    // snapshot must keep the labels on "Edit Item"/"Save" until it unmounts.
+    await act(async () => {
+      session.tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider>
+            <ItemFormModal {...session.props} isEdit={false} />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+
+    expect(
+      session.tree.root.findByProps({ children: strings.menu.editItemTitle }),
+    ).toBeDefined();
+    expect(
+      session.tree.root.findByProps({ children: strings.menu.saveItem }),
+    ).toBeDefined();
+    expect(
+      session.tree.root.findAllByProps({ children: strings.menu.createItem }),
+    ).toHaveLength(0);
+  });
+
+  it('keeps the typed draft when live category/data identity churns while open', async () => {
+    const session = await renderModal();
+
+    await act(async () => {
+      findOne(session.tree, 'form-item-name').props.onChangeText('Honey Tea');
+      findOne(session.tree, 'form-item-price').props.onChangeText('45');
+    });
+
+    // A realtime snapshot delivers a fresh array reference with identical
+    // content — it must not clear the chef's typed draft.
+    const categoriesCopy = CATEGORIES.map((category) => ({ ...category }));
+    const itemsCopy: NonNullable<ModalProps['items']> = [];
+    await act(async () => {
+      session.tree.update(
+        <SafeAreaProvider
+          initialMetrics={{
+            insets: { top: 0, bottom: 0, left: 0, right: 0 },
+            frame: { x: 0, y: 0, width: 0, height: 0 },
+          }}
+        >
+          <ThemeProvider>
+            <ItemFormModal
+              {...session.props}
+              categories={categoriesCopy}
+              items={itemsCopy}
+            />
+          </ThemeProvider>
+        </SafeAreaProvider>,
+      );
+    });
+
+    expect(findOne(session.tree, 'form-item-name').props.value).toBe(
+      'Honey Tea',
+    );
+    expect(findOne(session.tree, 'form-item-price').props.value).toBe('45');
+  });
+
+  describe('keyboard navigation', () => {
+    it('uses "next" on the name and description fields and "done" on price', async () => {
+      const { tree } = await renderModal();
+
+      expect(findOne(tree, 'form-item-name').props.returnKeyType).toBe('next');
+      expect(findOne(tree, 'form-item-description').props.returnKeyType).toBe(
+        'next',
+      );
+      expect(findOne(tree, 'form-item-price').props.returnKeyType).toBe('done');
+    });
+
+    it('submits the form when Enter is pressed on the price field', async () => {
+      const drafts: ItemDraft[] = [];
+      const { tree } = await renderModal({
+        onSave: (draft) => {
+          drafts.push(draft);
+        },
+      });
+
+      await act(async () => {
+        findOne(tree, 'form-item-name').props.onChangeText('Honey Tea');
+        findOne(tree, 'form-item-description').props.onChangeText(
+          'Warm honey tea',
+        );
+        findOne(tree, 'form-item-price').props.onChangeText('45');
+      });
+
+      await act(async () => {
+        findOne(tree, 'form-item-price').props.onSubmitEditing();
+      });
+
+      expect(drafts).toHaveLength(1);
+      expect(drafts[0]?.name).toBe('Honey Tea');
+    });
+
+    it('selects price text on focus for quick replacement', async () => {
+      const { tree } = await renderModal();
+
+      expect(findOne(tree, 'form-item-price').props.selectTextOnFocus).toBe(
+        true,
+      );
+    });
   });
 });

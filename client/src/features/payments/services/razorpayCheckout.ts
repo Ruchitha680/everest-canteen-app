@@ -7,7 +7,15 @@ import type {
   CheckoutSession,
 } from '../types';
 
-const CHECKOUT_JS_URL = 'https://checkout.razorpay.com/v1/checkout.js';
+const CHECKOUT_JS_URL =
+  'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
+
+// UPI redirects to an external app and only fires the success handler on
+// return, so a genuine success needs a grace window that covers that
+// round-trip. Dismissal alone is NOT a failure: after the grace window it
+// resolves as 'unconfirmed' so the caller waits on the server webhook
+// authority instead of falsely cancelling a real charge.
+const ONDISMISS_GRACE_MS = 10_000;
 
 type WebRazorpayInstance = {
   open: () => void;
@@ -178,6 +186,21 @@ async function openWebCheckout(
       resolve({ kind: 'failed', message: 'Razorpay checkout unavailable' });
       return;
     }
+
+    let settled = false;
+    let dismissTimer: ReturnType<typeof setTimeout> | null = null;
+    const settle = (result: CheckoutResult) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (dismissTimer !== null) {
+        clearTimeout(dismissTimer);
+        dismissTimer = null;
+      }
+      resolve(result);
+    };
+
     const checkout = new RazorpayCtor({
       key: session.keyId,
       order_id: session.razorpayOrderId,
@@ -186,12 +209,23 @@ async function openWebCheckout(
       name: 'E-Canteen',
       theme: { color: palette.brandYellow },
       handler: (response) =>
-        resolve({ kind: 'success', confirmation: toConfirmation(response) }),
-      modal: { ondismiss: () => resolve({ kind: 'cancelled' }) },
+        settle({ kind: 'success', confirmation: toConfirmation(response) }),
+      modal: {
+        ondismiss: () => {
+          dismissTimer = setTimeout(
+            () =>
+              settle({
+                kind: 'unconfirmed',
+                message: 'Payment status is being confirmed.',
+              }),
+            ONDISMISS_GRACE_MS,
+          );
+        },
+      },
     });
     checkout.on('payment.failed', (response: unknown) => {
       const res = response as { error?: { description?: string } };
-      resolve({
+      settle({
         kind: 'failed',
         message: res.error?.description ?? 'Payment failed',
       });

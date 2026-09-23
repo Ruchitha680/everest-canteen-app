@@ -1,12 +1,11 @@
 import { getMessaging } from 'firebase-admin/messaging';
 import { ensureFirebaseAdminApp } from '../config/firebase';
 import {
-  getChefNotificationTokens,
+  getChefUserRecords,
   getTokenRecordsByUid,
-  getTokensByUid,
-  getWebTokensByUid,
   removeTokenFromAllUsers,
 } from './fcmTokenService';
+import { getActiveSessionFcmToken } from './sessionService';
 import {
   sendOrderCompletedNotification,
   sendOrderPlacedNotification,
@@ -23,24 +22,24 @@ jest.mock('../config/firebase', () => ({
   ensureFirebaseAdminApp: jest.fn(),
 }));
 jest.mock('./fcmTokenService', () => ({
-  getChefNotificationTokens: jest.fn(),
+  getChefUserRecords: jest.fn(),
   getTokenRecordsByUid: jest.fn(),
-  getTokensByUid: jest.fn(),
-  getWebTokensByUid: jest.fn(),
   removeTokenFromAllUsers: jest.fn(),
   isFcmDeliverable: jest.fn(
     (record: { kind: string }) =>
       record.kind === 'web' || record.kind === 'fcm',
   ),
 }));
+jest.mock('./sessionService', () => ({
+  getActiveSessionFcmToken: jest.fn(),
+}));
 
 const mockGetMessaging = jest.mocked(getMessaging);
-const mockGetChefTokens = jest.mocked(getChefNotificationTokens);
+const mockGetChefUserRecords = jest.mocked(getChefUserRecords);
 const mockGetTokenRecordsByUid = jest.mocked(getTokenRecordsByUid);
-const mockGetTokensByUid = jest.mocked(getTokensByUid);
-const mockGetWebTokensByUid = jest.mocked(getWebTokensByUid);
 const mockEnsureFirebaseAdminApp = jest.mocked(ensureFirebaseAdminApp);
 const mockRemoveToken = jest.mocked(removeTokenFromAllUsers);
+const mockGetActiveSessionFcmToken = jest.mocked(getActiveSessionFcmToken);
 
 function makeOrder(overrides: Record<string, unknown> = {}) {
   return {
@@ -63,6 +62,39 @@ function makeOrder(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function webToken(
+  token: string,
+  registeredAt?: string,
+): NotificationTokenRecord {
+  return {
+    kind: 'web',
+    token,
+    registeredAt: registeredAt ?? '2026-08-28T03:00:00.000Z',
+  };
+}
+
+function fcmToken(
+  token: string,
+  registeredAt?: string,
+): NotificationTokenRecord {
+  return {
+    kind: 'fcm',
+    token,
+    registeredAt: registeredAt ?? '2026-08-28T03:00:00.000Z',
+  };
+}
+
+function expoToken(token: string): NotificationTokenRecord {
+  return { kind: 'expo', token, registeredAt: '2026-08-28T03:00:00.000Z' };
+}
+
+interface SentMessage {
+  token: string;
+  notification: { title: string; body: string };
+  data: Record<string, string>;
+  android: { notification: { tag: string } };
+}
+
 describe('notificationService.sendOrderCompletedNotification', () => {
   let mockSendEach: jest.Mock;
 
@@ -74,55 +106,104 @@ describe('notificationService.sendOrderCompletedNotification', () => {
     mockGetMessaging.mockReturnValue({
       sendEach: mockSendEach,
     } as never);
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
   });
 
-  it('sends a completion notification to the owning user tokens only', async () => {
+  it('sends a completion notification to the active session token only', async () => {
     const order = makeOrder();
-    mockGetTokensByUid.mockResolvedValue(['token-a', 'token-b']);
+    mockGetTokenRecordsByUid.mockResolvedValue([
+      webToken('token-a'),
+      webToken('token-b'),
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('token-a');
 
     await sendOrderCompletedNotification(order);
 
     expect(mockEnsureFirebaseAdminApp).toHaveBeenCalled();
-    expect(mockGetTokensByUid).toHaveBeenCalledWith('user-1');
+    expect(mockGetTokenRecordsByUid).toHaveBeenCalledWith('user-1');
     expect(mockSendEach).toHaveBeenCalledTimes(1);
 
-    const messages = mockSendEach.mock.calls[0][0] as Array<{
-      token: string;
-      notification: { title: string; body: string };
-      data: Record<string, string>;
-    }>;
-    expect(messages).toHaveLength(2);
+    const messages = mockSendEach.mock.calls[0][0] as Array<SentMessage>;
+    expect(messages).toHaveLength(1);
 
     for (const message of messages) {
       expect(message.token).toMatch(/^token-/);
-      expect(message.notification.title).toBe('Order Ready');
-      expect(message.notification.body).toBe(
-        'Your order is ready. Please come and collect your order.',
-      );
+      expect(message.data.title).toBe('Your order is ready! 🍽️');
+      expect(message.data.body).toBe('Please pickup and enjoy! 😋');
       expect(message.data.orderId).toBe('ORD-1234');
       expect(message.data.items).toContain('Idli');
       expect(message.data.total).toBe('6000');
+      expect(message.data.tag).toBe('order-ORD-1234-done');
     }
   });
 
   it('sends nothing when the user has no tokens', async () => {
     const order = makeOrder();
-    mockGetTokensByUid.mockResolvedValue([]);
+    mockGetTokenRecordsByUid.mockResolvedValue([]);
 
     await sendOrderCompletedNotification(order);
 
-    expect(mockGetTokensByUid).toHaveBeenCalledWith('user-1');
+    expect(mockGetTokenRecordsByUid).toHaveBeenCalledWith('user-1');
     expect(mockSendEach).not.toHaveBeenCalled();
   });
 
   it('never throws to the caller on delivery failure', async () => {
     const order = makeOrder();
-    mockGetTokensByUid.mockResolvedValue(['token-a']);
+    mockGetTokenRecordsByUid.mockResolvedValue([webToken('token-a')]);
     mockSendEach.mockRejectedValue(new Error('fcm unavailable'));
 
     await expect(
       sendOrderCompletedNotification(order),
     ).resolves.toBeUndefined();
+  });
+
+  it('filters to the active session token when available', async () => {
+    const order = makeOrder();
+    mockGetTokenRecordsByUid.mockResolvedValue([
+      webToken('token-a'),
+      webToken('token-b'),
+      webToken('token-c'),
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('token-b');
+
+    await sendOrderCompletedNotification(order);
+
+    expect(mockGetActiveSessionFcmToken).toHaveBeenCalledWith('user-1');
+    const messages = mockSendEach.mock.calls[0]![0] as Array<{
+      token: string;
+    }>;
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.token).toBe('token-b');
+  });
+
+  it('falls back to the newest registered token when no active session token is set (fail-open)', async () => {
+    const order = makeOrder();
+    mockGetTokenRecordsByUid.mockResolvedValue([
+      webToken('token-a', '2026-08-24T03:00:00.000Z'),
+      webToken('token-b', '2026-08-28T03:00:00.000Z'),
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
+
+    await sendOrderCompletedNotification(order);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<{ token: string }>;
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.token).toBe('token-b');
+  });
+
+  it('sends only the active token even if it rotated out of the pool', async () => {
+    const order = makeOrder();
+    mockGetTokenRecordsByUid.mockResolvedValue([
+      webToken('token-a'),
+      webToken('token-b'),
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('rotated-token-c');
+
+    await sendOrderCompletedNotification(order);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<{ token: string }>;
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.token).toBe('rotated-token-c');
   });
 });
 
@@ -150,50 +231,48 @@ describe('notificationService.sendOrderPlacedNotification', () => {
     mockGetMessaging.mockReturnValue({
       sendEach: mockSendEach,
     } as never);
-    mockGetWebTokensByUid.mockResolvedValue(['user-token-a', 'user-token-b']);
-    mockGetChefTokens.mockResolvedValue([
-      webToken('chef-token-a'),
-      {
-        kind: 'expo',
-        token: 'Exp-ignore-me',
-        registeredAt: '2026-08-28T03:00:00.000Z',
-      },
+    mockGetTokenRecordsByUid.mockResolvedValue([
+      webToken('user-token-a'),
+      webToken('user-token-b'),
     ]);
+    mockGetChefUserRecords.mockResolvedValue([
+      { uid: 'chef-1', records: [webToken('chef-token-a')] },
+    ]);
+    mockGetActiveSessionFcmToken.mockImplementation(async (uid: string) =>
+      uid === 'user-1' ? 'user-token-a' : 'chef-token-a',
+    );
   });
 
-  it('notifies the user with "Your order is confirmed." wording over FCM', async () => {
+  it('notifies the user with the "Order placed 🎉" wording over FCM', async () => {
     const order = makeOrder();
     const user = makeUser({ fullName: 'User Name' });
 
     await sendOrderPlacedNotification(order, user);
 
-    const messages = mockSendEach.mock.calls[0]![0] as Array<{
-      token: string;
-      notification: { title: string; body: string };
-    }>;
+    const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
     expect(messages.some((m) => m.token === 'user-token-a')).toBe(true);
     const userMessage = messages.find((m) => m.token === 'user-token-a')!;
-    expect(userMessage.notification.title).toBe('Order is Confirmed');
-    expect(userMessage.notification.body).toMatch(
-      /^Your order is confirmed · Idli \(₹60\.00\)$/,
+    expect(userMessage.data.title).toBe('Order placed 🎉');
+    expect(userMessage.data.body).toBe(
+      'Sit back and relax while we prepare your order.',
     );
   });
 
-  it('notifies every Chef web token with a clear "New order placed" payload', async () => {
+  it("notifies the Chef's single active-session target with a clear 'New order placed' payload", async () => {
     const order = makeOrder();
     const user = makeUser({ username: 'Alice' });
 
     await sendOrderPlacedNotification(order, user);
 
-    const messages = mockSendEach.mock.calls[0]![0] as Array<{
-      token: string;
-      notification: { title: string; body: string };
-    }>;
-    const chefMessage = messages.find((m) => m.token === 'chef-token-a')!;
-    expect(chefMessage.notification.title).toBe('New order placed');
-    expect(chefMessage.notification.body).toBe('Alice ordered: Idli (₹60.00)');
-    // Expo tokens are never in the order path — FCM only.
-    expect(messages.some((m) => m.token.includes('Exp-ignore'))).toBe(false);
+    const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+    const chefMessages = messages.filter(
+      (m) => m.data.title === 'New order placed',
+    );
+    expect(chefMessages.map((m) => m.token)).toStrictEqual(['chef-token-a']);
+    expect(chefMessages[0]!.data.body).toBe('Alice ordered: Idli (₹60.00)');
+    for (const message of messages) {
+      expect(message.data.tag).toBe('order-ORD-1234');
+    }
   });
 
   it('targets the ordering device token instead of broadcasting to every token', async () => {
@@ -208,6 +287,41 @@ describe('notificationService.sendOrderPlacedNotification', () => {
     );
     expect(messages.map((m) => m.token)).not.toContain('user-token-a');
     expect(messages.map((m) => m.token)).not.toContain('user-token-b');
+  });
+
+  it('notifies only the active session token when no device token is present', async () => {
+    const order = makeOrder();
+    const user = makeUser();
+
+    await sendOrderPlacedNotification(order, user);
+
+    const userMessages = mockSendEach.mock.calls[0]![0] as Array<{
+      token: string;
+    }>;
+    const deliveredWebTokens = userMessages
+      .filter((m) => m.token.startsWith('user-token'))
+      .map((m) => m.token);
+    expect(deliveredWebTokens).toEqual(['user-token-a']);
+  });
+
+  it('falls back to the newest registered user token when no active session token is set (fail-open)', async () => {
+    const order = makeOrder();
+    const user = makeUser();
+    mockGetTokenRecordsByUid.mockResolvedValue([
+      webToken('user-token-a', '2026-08-24T03:00:00.000Z'),
+      webToken('user-token-b', '2026-08-28T03:00:00.000Z'),
+    ]);
+    mockGetActiveSessionFcmToken.mockImplementation(async (uid: string) =>
+      uid === 'user-1' ? null : 'chef-token-a',
+    );
+
+    await sendOrderPlacedNotification(order, user);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<{ token: string }>;
+    const userTokens = messages
+      .filter((m) => m.token.startsWith('user-token'))
+      .map((m) => m.token);
+    expect(userTokens).toEqual(['user-token-b']);
   });
 
   it('never throws to the caller on delivery failure', async () => {
@@ -232,38 +346,31 @@ const TICKET: TicketDocument = {
   updatedAt: '2026-08-28T03:00:00.000Z',
 };
 
-function webToken(token: string): NotificationTokenRecord {
-  return { kind: 'web', token, registeredAt: '2026-08-28T03:00:00.000Z' };
-}
-
-function fcmToken(token: string): NotificationTokenRecord {
-  return { kind: 'fcm', token, registeredAt: '2026-08-28T03:00:00.000Z' };
-}
-
-function expoToken(token: string): NotificationTokenRecord {
-  return { kind: 'expo', token, registeredAt: '2026-08-28T03:00:00.000Z' };
-}
-
 describe('sendTicketRaisedNotification', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
     jest.clearAllMocks();
     global.fetch = originalFetch;
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
   });
 
-  it('sends via FCM to every Chef web and Android (fcm) token', async () => {
-    mockGetChefTokens.mockResolvedValue([
-      webToken('chef-token-1'),
-      webToken('chef-token-2'),
-      fcmToken('chef-android-token'),
+  it('sends via FCM to the single active-session Chef target only (no stacking)', async () => {
+    mockGetChefUserRecords.mockResolvedValue([
+      {
+        uid: 'chef-1',
+        records: [
+          webToken('chef-token-1'),
+          webToken('chef-token-2'),
+          fcmToken('chef-android-token'),
+        ],
+      },
     ]);
+    mockGetActiveSessionFcmToken.mockImplementation(async (uid: string) =>
+      uid === 'chef-1' ? 'chef-android-token' : null,
+    );
     const sendEach = jest.fn().mockResolvedValue({
-      responses: [
-        { success: true, error: undefined },
-        { success: true, error: undefined },
-        { success: true, error: undefined },
-      ],
+      responses: [{ success: true, error: undefined }],
     });
     mockGetMessaging.mockReturnValue({ sendEach } as never);
 
@@ -271,39 +378,37 @@ describe('sendTicketRaisedNotification', () => {
 
     expect(ensureFirebaseAdminApp).toHaveBeenCalled();
     expect(sendEach).toHaveBeenCalledTimes(1);
-    const messages = sendEach.mock.calls[0][0] as Array<{
-      token: string;
-      notification: { title: string; body: string };
-      data: Record<string, string>;
-    }>;
+    const messages = sendEach.mock.calls[0][0] as Array<SentMessage>;
     expect(messages.map((message) => message.token)).toStrictEqual([
-      'chef-token-1',
-      'chef-token-2',
       'chef-android-token',
     ]);
-    expect(messages[0]?.notification.title).toBe('New ticket raised');
+    expect(messages[0]?.data.title).toBe('New ticket raised');
     // Body carries the ticket title · location (the push UI contract).
-    expect(messages[0]?.notification.body).toBe(
-      'AC leaking · Block B / Room 204',
+    expect(messages[0]?.data.body).toBe(
+      'New ticket: AC leaking · Block B / Room 204',
     );
     expect(messages[0]?.data).toMatchObject({
       ticketId: 'TKT-123456',
-      title: 'AC leaking',
+      ticketTitle: 'AC leaking',
       category: 'electrician',
       location: 'Block B / Room 204',
       raisedByName: 'Alex Johnson',
       createdAt: '2026-08-28T03:00:00.000Z',
     });
+    expect(messages[0]?.data.tag).toBe('ticket-TKT-123456');
   });
 
-  it('fans out to Expo push (existing paths) for mobile tokens with the same payload', async () => {
-    mockGetChefTokens.mockResolvedValue([
-      webToken('chef-web-token'),
-      expoToken('ExponentPushToken[chef-phone]'),
+  it('routes a legacy Expo Chef token through Expo when it is the single active target', async () => {
+    mockGetChefUserRecords.mockResolvedValue([
+      {
+        uid: 'chef-1',
+        records: [expoToken('ExponentPushToken[chef-phone]')],
+      },
     ]);
-    const sendEach = jest
-      .fn()
-      .mockResolvedValue({ responses: [{ success: true, error: undefined }] });
+    mockGetActiveSessionFcmToken.mockImplementation(async (uid: string) =>
+      uid === 'chef-1' ? 'ExponentPushToken[chef-phone]' : null,
+    );
+    const sendEach = jest.fn();
     mockGetMessaging.mockReturnValue({ sendEach } as never);
     const fetchMock = jest.fn().mockResolvedValue({
       json: () => Promise.resolve({ data: [{ status: 'ok' }] }),
@@ -312,12 +417,7 @@ describe('sendTicketRaisedNotification', () => {
 
     await sendTicketRaisedNotification(TICKET);
 
-    expect(
-      sendEach.mock.calls[0][0].map(
-        (message: { token: string }) => message.token,
-      ),
-    ).toStrictEqual(['chef-web-token']);
-
+    expect(sendEach).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledWith(
       'https://exp.host/--/api/v2/push/send',
       expect.objectContaining({ method: 'POST' }),
@@ -327,7 +427,7 @@ describe('sendTicketRaisedNotification', () => {
       {
         to: 'ExponentPushToken[chef-phone]',
         title: 'New ticket raised',
-        body: 'AC leaking · Block B / Room 204',
+        body: 'New ticket: AC leaking · Block B / Room 204',
         data: expect.objectContaining({ ticketId: 'TKT-123456' }),
         channelId: 'tickets',
       },
@@ -335,7 +435,7 @@ describe('sendTicketRaisedNotification', () => {
   });
 
   it('is a no-op when no Chef has registered tokens', async () => {
-    mockGetChefTokens.mockResolvedValue([]);
+    mockGetChefUserRecords.mockResolvedValue([]);
     const sendEach = jest.fn();
     mockGetMessaging.mockReturnValue({ sendEach } as never);
 
@@ -344,7 +444,10 @@ describe('sendTicketRaisedNotification', () => {
   });
 
   it('prunes stale FCM tokens reported as no longer registered', async () => {
-    mockGetChefTokens.mockResolvedValue([webToken('stale-token')]);
+    mockGetChefUserRecords.mockResolvedValue([
+      { uid: 'chef-1', records: [webToken('stale-token')] },
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('stale-token');
     mockGetMessaging.mockReturnValue({
       sendEach: jest.fn().mockResolvedValue({
         responses: [
@@ -362,7 +465,10 @@ describe('sendTicketRaisedNotification', () => {
   });
 
   it('prunes Expo tokens Expo reports as DeviceNotRegistered', async () => {
-    mockGetChefTokens.mockResolvedValue([expoToken('ExponentPushToken[dead]')]);
+    mockGetChefUserRecords.mockResolvedValue([
+      { uid: 'chef-1', records: [expoToken('ExponentPushToken[dead]')] },
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('ExponentPushToken[dead]');
     global.fetch = jest.fn().mockResolvedValue({
       json: () =>
         Promise.resolve({
@@ -378,7 +484,10 @@ describe('sendTicketRaisedNotification', () => {
   });
 
   it('swallows a send failure so it never affects ticket creation', async () => {
-    mockGetChefTokens.mockResolvedValue([webToken('chef-token-1')]);
+    mockGetChefUserRecords.mockResolvedValue([
+      { uid: 'chef-1', records: [webToken('chef-token-1')] },
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('chef-token-1');
     mockGetMessaging.mockReturnValue({
       sendEach: jest.fn().mockRejectedValue(new Error('messaging/unavailable')),
     } as never);
@@ -393,18 +502,17 @@ describe('sendTicketResolvedNotification', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     global.fetch = originalFetch;
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
   });
 
-  it('sends the ticket-resolved payload to the reporter web tokens via FCM', async () => {
+  it('sends the ticket-resolved payload to the active session token via FCM', async () => {
     mockGetTokenRecordsByUid.mockResolvedValue([
       webToken('user-token-1'),
       webToken('user-token-2'),
     ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('user-token-2');
     const sendEach = jest.fn().mockResolvedValue({
-      responses: [
-        { success: true, error: undefined },
-        { success: true, error: undefined },
-      ],
+      responses: [{ success: true, error: undefined }],
     });
     mockGetMessaging.mockReturnValue({ sendEach } as never);
 
@@ -413,30 +521,27 @@ describe('sendTicketResolvedNotification', () => {
     expect(mockGetTokenRecordsByUid).toHaveBeenCalledWith('user-1');
     expect(ensureFirebaseAdminApp).toHaveBeenCalled();
     expect(sendEach).toHaveBeenCalledTimes(1);
-    const messages = sendEach.mock.calls[0][0] as Array<{
-      token: string;
-      notification: { title: string; body: string };
-      data: Record<string, string>;
-    }>;
+    const messages = sendEach.mock.calls[0][0] as Array<SentMessage>;
     expect(messages.map((message) => message.token)).toStrictEqual([
-      'user-token-1',
       'user-token-2',
     ]);
     for (const message of messages) {
-      expect(message.notification.title).toBe('Ticket Resolved');
-      expect(message.notification.body).toBe(
-        'Your ticket AC leaking has been resolved.',
+      expect(message.data.title).toBe('Ticket resolved 🎉');
+      expect(message.data.body).toBe(
+        'Hurray! Your ticket AC leaking has been resolved.',
       );
       expect(message.data.type).toBe('ticket-resolved');
       expect(message.data.ticketId).toBe('TKT-123456');
-      expect(message.data.title).toBe('AC leaking');
+      expect(message.data.ticketTitle).toBe('AC leaking');
       expect(message.data.location).toBe('Block B / Room 204');
       expect(message.data.category).toBe('electrician');
+      expect(message.data.tag).toBe('ticket-TKT-123456-resolved');
     }
   });
 
   it('delivers Android (fcm) reporter tokens via Firebase Cloud Messaging', async () => {
     mockGetTokenRecordsByUid.mockResolvedValue([fcmToken('android-fcm-token')]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('android-fcm-token');
     const sendEach = jest.fn().mockResolvedValue({
       responses: [{ success: true, error: undefined }],
     });
@@ -458,10 +563,13 @@ describe('sendTicketResolvedNotification', () => {
     expect(messages[0]?.data.type).toBe('ticket-resolved');
   });
 
-  it('delivers via Expo push to legacy (expo) reporter tokens', async () => {
+  it('delivers via Expo push to a legacy (expo) reporter token when it is the active target', async () => {
     mockGetTokenRecordsByUid.mockResolvedValue([
       expoToken('ExponentPushToken[user-phone]'),
     ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue(
+      'ExponentPushToken[user-phone]',
+    );
     const sendEach = jest.fn();
     mockGetMessaging.mockReturnValue({ sendEach } as never);
     const fetchMock = jest.fn().mockResolvedValue({
@@ -480,11 +588,11 @@ describe('sendTicketResolvedNotification', () => {
     expect(posted).toEqual([
       {
         to: 'ExponentPushToken[user-phone]',
-        title: 'Ticket Resolved',
-        body: 'Your ticket AC leaking has been resolved.',
+        title: 'Ticket resolved 🎉',
+        body: 'Hurray! Your ticket AC leaking has been resolved.',
         data: expect.objectContaining({
           type: 'ticket-resolved',
-          title: 'AC leaking',
+          ticketTitle: 'AC leaking',
           location: 'Block B / Room 204',
           category: 'electrician',
         }),
@@ -493,16 +601,14 @@ describe('sendTicketResolvedNotification', () => {
     ]);
   });
 
-  it('fans out to the specific reporter on web and Android (fcm) via FCM', async () => {
+  it('delivers only the active session token to the reporter via FCM', async () => {
     mockGetTokenRecordsByUid.mockResolvedValue([
       webToken('user-web-token'),
       fcmToken('user-android-fcm-token'),
     ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('user-android-fcm-token');
     const sendEach = jest.fn().mockResolvedValue({
-      responses: [
-        { success: true, error: undefined },
-        { success: true, error: undefined },
-      ],
+      responses: [{ success: true, error: undefined }],
     });
     mockGetMessaging.mockReturnValue({ sendEach } as never);
     const fetchMock = jest.fn();
@@ -517,7 +623,7 @@ describe('sendTicketResolvedNotification', () => {
       sendEach.mock.calls[0][0].map(
         (message: { token: string }) => message.token,
       ),
-    ).toStrictEqual(['user-web-token', 'user-android-fcm-token']);
+    ).toStrictEqual(['user-android-fcm-token']);
   });
 
   it('is a no-op when the reporter has no registered tokens', async () => {
@@ -549,5 +655,45 @@ describe('sendTicketResolvedNotification', () => {
     await expect(
       sendTicketResolvedNotification(TICKET),
     ).resolves.toBeUndefined();
+  });
+
+  it('filters FCM tokens to the active session when available', async () => {
+    mockGetTokenRecordsByUid.mockResolvedValue([
+      webToken('user-web-1'),
+      webToken('user-web-2'),
+      fcmToken('user-android'),
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('user-web-2');
+    const sendEach = jest.fn().mockResolvedValue({
+      responses: [{ success: true, error: undefined }],
+    });
+    mockGetMessaging.mockReturnValue({ sendEach } as never);
+    global.fetch = jest.fn() as unknown as typeof fetch;
+
+    await sendTicketResolvedNotification(TICKET);
+
+    expect(mockGetActiveSessionFcmToken).toHaveBeenCalledWith('user-1');
+    const messages = sendEach.mock.calls[0]![0] as Array<{ token: string }>;
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.token).toBe('user-web-2');
+  });
+
+  it('falls back to the newest registered token when no active session token is set (fail-open)', async () => {
+    mockGetTokenRecordsByUid.mockResolvedValue([
+      webToken('user-web-1', '2026-08-24T03:00:00.000Z'),
+      fcmToken('user-android', '2026-08-25T03:00:00.000Z'),
+      webToken('user-web-2', '2026-08-28T03:00:00.000Z'),
+    ]);
+    const sendEach = jest.fn().mockResolvedValue({
+      responses: [{ success: true, error: undefined }],
+    });
+    mockGetMessaging.mockReturnValue({ sendEach } as never);
+    global.fetch = jest.fn() as unknown as typeof fetch;
+
+    await sendTicketResolvedNotification(TICKET);
+
+    const messages = sendEach.mock.calls[0]![0] as Array<{ token: string }>;
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.token).toBe('user-web-2');
   });
 });

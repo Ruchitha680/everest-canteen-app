@@ -27,6 +27,9 @@ const mockRealtimeSupported = jest.fn(() => false);
 jest.mock('./menuRealtime', () => ({
   realtimeMenuSupported: () => mockRealtimeSupported(),
   subscribeRemoteMenu: (...args: unknown[]) => mockSubscribeRemoteMenu(...args),
+  realtimeMenuItemsSSESupported: () => false,
+  subscribeRemoteMenuItemsSSE: (...args: unknown[]) =>
+    mockSubscribeRemoteMenu(...args),
 }));
 
 const mockGetItem = AsyncStorage.getItem as jest.Mock;
@@ -42,6 +45,7 @@ const SAMPLE_ITEMS: MenuItem[] = [
     imageUrl: '/images/food/breakfast-aloo-paratha.jpg',
     isAvailable: true,
     minQuantity: null,
+    maxQuantity: 20,
   },
 ];
 
@@ -72,6 +76,35 @@ describe('loadMenuItems', () => {
     mockGetItem.mockResolvedValue(JSON.stringify({ items: [] }));
 
     await expect(loadMenuItems()).resolves.toBeNull();
+  });
+
+  it('defaults legacy items without a maxQuantity to the fallback ceiling', async () => {
+    const legacy = [
+      {
+        id: 'legacy-item',
+        categoryId: 'breakfast',
+        name: 'Legacy',
+        price: 10,
+        isAvailable: true,
+        minQuantity: null,
+      },
+    ];
+    mockGetItem.mockResolvedValue(JSON.stringify(legacy));
+
+    const items = await loadMenuItems();
+    const [item] = items ?? [];
+
+    expect(item?.maxQuantity).toBe(20);
+  });
+
+  it('preserves an explicit nullable maxQuantity', async () => {
+    const unbounded = [{ ...SAMPLE_ITEMS[0], maxQuantity: null }];
+    mockGetItem.mockResolvedValue(JSON.stringify(unbounded));
+
+    const items = await loadMenuItems();
+    const [item] = items ?? [];
+
+    expect(item?.maxQuantity).toBeNull();
   });
 });
 
@@ -267,7 +300,7 @@ describe('shared-store sync (remote sync on)', () => {
     expect(stopRealtime).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to polling when the snapshot channel errors', async () => {
+  it('does NOT start HTTP polling when the snapshot channel errors', async () => {
     jest.useFakeTimers();
     mockRealtimeSupported.mockReturnValue(true);
     let signalError: (() => void) | undefined;
@@ -279,18 +312,16 @@ describe('shared-store sync (remote sync on)', () => {
     );
     mockGetItem.mockResolvedValue(JSON.stringify([]));
 
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ items: SAMPLE_ITEMS }),
-    });
-
+    global.fetch = jest.fn();
     const handler = jest.fn();
     const unsubscribe = subscribeToMenuItems(handler);
 
     signalError?.();
-    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS);
-    expect(global.fetch).toHaveBeenCalled();
-    expect(handler).toHaveBeenCalledTimes(1);
+    // Advance well past the poll interval: a failed web snapshot must not spin
+    // up a 2s HTTP poll (that would flood the network tab every reload).
+    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 10);
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
 
     unsubscribe();
   });

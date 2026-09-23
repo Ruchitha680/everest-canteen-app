@@ -13,6 +13,7 @@ import { createStyles } from './SegmentedToggle.styles';
 export interface SegmentedToggleOption {
   key: string;
   label: string;
+  badge?: number;
 }
 
 export interface SegmentedToggleStyleOverrides {
@@ -64,15 +65,32 @@ export function SegmentedToggle({
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
           >
-            <Text
-              style={[
-                styles.label,
-                isActive && styles.labelActive,
-                isActive ? styleOverrides?.labelActive : styleOverrides?.label,
-              ]}
-            >
-              {option.label}
-            </Text>
+            <View style={styles.labelRow}>
+              <Text
+                style={[
+                  styles.label,
+                  isActive && styles.labelActive,
+                  isActive
+                    ? styleOverrides?.labelActive
+                    : styleOverrides?.label,
+                ]}
+              >
+                {option.label}
+              </Text>
+
+              {option.badge != null && option.badge >= 1 ? (
+                <View style={[styles.badge, isActive && styles.badgeActive]}>
+                  <Text
+                    style={[
+                      styles.badgeText,
+                      isActive && styles.badgeTextActive,
+                    ]}
+                  >
+                    {option.badge}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </Pressable>
         );
       })}

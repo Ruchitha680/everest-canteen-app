@@ -13,7 +13,6 @@ export const createStyles = (
   StyleSheet.create({
     header: {
       paddingTop: (compact ? spacing.md : spacing.xl) + topInset,
-      paddingHorizontal: spacing.xl,
       paddingBottom: spacing.md,
     },
     row: {
@@ -23,6 +22,7 @@ export const createStyles = (
     },
     greetingBlock: {
       flex: 1,
+      flexShrink: 1,
       gap: 2,
     },
     greeting: {
@@ -51,6 +51,9 @@ export const createStyles = (
       backgroundColor: colors.accentSoft,
       borderColor: colors.accentSoft,
     },
+    navPillDisabled: {
+      opacity: 0.5,
+    },
     navLabel: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
@@ -72,6 +75,9 @@ export const createStyles = (
       fontFamily: fonts.bold,
       color: colors.accent,
     },
+    navLabelDisabled: {
+      color: colors.muted,
+    },
     avatar: {
       width: dimensions.avatarSize,
       height: dimensions.avatarSize,
@@ -85,9 +91,23 @@ export const createStyles = (
       fontSize: typography.size.md,
       color: colors.textPrimary,
     },
+    skeletonNameShape: {
+      alignSelf: 'flex-start',
+      width: 140,
+      height: compact ? typography.size.lg : typography.size.xl,
+      borderRadius: radius.field,
+      backgroundColor: colors.actionBg,
+    },
+    skeletonAvatarShape: {
+      width: dimensions.avatarSize,
+      height: dimensions.avatarSize,
+      borderRadius: dimensions.avatarSize / 2,
+      backgroundColor: colors.actionBg,
+    },
     maxWidth: {
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
+      paddingHorizontal: spacing.xl,
     },
   });

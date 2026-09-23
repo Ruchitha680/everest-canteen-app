@@ -31,43 +31,11 @@ try {
 // onBackgroundMessage is the single display path: when it is registered the
 // compat SDK hands the raw push to us instead of auto-showing its own
 // notification, so a ticket push renders exactly one OS notification.
-
-// Relays a copy of every push to open app tabs so the page console reflects
-// what the service worker saw (SW console logs are invisible from the page).
-function relayToClients(type, payload) {
-  return self.clients
-    .matchAll({ type: 'window', includeUncontrolled: true })
-    .then(function (clients) {
-      for (var i = 0; i < clients.length; i++) {
-        clients[i].postMessage({ type: type, payload: payload });
-      }
-    });
-}
-
-// Raw push listener: logs every push the browser delivers to the SW. This is
-// the absolute first signal we need when debugging delivery.
-self.addEventListener('push', function (event) {
-  var raw = '';
-  if (event.data) {
-    try {
-      raw = event.data.text();
-    } catch {
-      raw = '[unreadable]';
-    }
-  }
-  console.log('[PUSH-DEBUG] SW raw push event received:', raw);
-  event.waitUntil(relayToClients('PUSH_SEEN', raw));
-});
-
 firebase.messaging().onBackgroundMessage(function (payload) {
-  console.log(
-    '[PUSH-DEBUG] SW background message received:',
-    JSON.stringify(payload),
-  );
   var notification = payload.notification || {};
-  var title = notification.title || 'Everest Canteen';
-  var body = notification.body || 'You have a new notification';
   var data = payload.data || {};
+  var title = notification.title || data.title || 'Everest Canteen';
+  var body = notification.body || data.body || 'You have a new notification';
   var options = {
     body: body,
     icon: '/app-icon-192.png',
@@ -75,8 +43,6 @@ firebase.messaging().onBackgroundMessage(function (payload) {
     tag: 'everest-ticket-' + (data.ticketId || 'push'),
     data: data,
   };
-  relayToClients('PUSH_BACKGROUND', payload);
-  console.log('[PUSH-DEBUG] SW showing notification:', title, body);
   return self.registration.showNotification(title, options);
 });
 

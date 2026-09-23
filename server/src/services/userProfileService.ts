@@ -4,13 +4,18 @@ import {
   getCanteenFirestore,
 } from '../config/firebase';
 import { hasOngoingOrders } from '../models/orderModel';
+import { deleteCart } from '../models/cartModel';
+import { deleteSession } from '../models/sessionModel';
 import {
   assertValidProfileEdits,
   INDIAN_MOBILE_PATTERN,
 } from '../utils/validators';
 
 export interface SaveUserProfileInput {
-  idToken: string;
+  /** Verified Firebase Auth uid (from `requireAuth`, never the request body). */
+  uid: string;
+  /** Verified email claim from the caller's ID token. */
+  email: string;
   fullName: string;
   phoneNumber: string;
 }
@@ -68,7 +73,6 @@ export async function getProfileByEmail(
 export interface UpdateProfileFieldsInput {
   uid: string;
   fullName: string;
-  email: string;
   phoneNumber: string;
 }
 
@@ -81,8 +85,8 @@ export class ProfileNotFoundError extends Error {
 
 /**
  * Applies profile edits for an existing account via the Admin SDK
- * (bypasses Firestore rules). Email changes are reflected in both the
- * Firestore document and the Firebase Auth user.
+ * (bypasses Firestore rules). Email is preserved from the existing
+ * Firestore document and is no longer accepted from the client.
  */
 export async function updateProfileFields(
   input: UpdateProfileFieldsInput,
@@ -91,14 +95,10 @@ export async function updateProfileFields(
 
   const uid = input.uid.trim();
   const fullName = input.fullName.trim();
-  const email = input.email.trim().toLowerCase();
   const rawPhoneNumber = input.phoneNumber.trim();
 
   if (!uid) {
     throw new ProfileValidationError('Account id is required');
-  }
-  if (!EMAIL_INPUT_PATTERN.test(email)) {
-    throw new ProfileValidationError('A valid email address is required');
   }
   // Edit flow enforces the stricter Indian mobile + letters-only rules
   // (registration keeps its legacy phone handling).
@@ -114,25 +114,10 @@ export async function updateProfileFields(
     throw new ProfileNotFoundError();
   }
 
-  const currentEmail =
+  const email =
     typeof existing.get('email') === 'string'
       ? String(existing.get('email')).trim().toLowerCase()
       : '';
-  const emailChanged = email !== currentEmail;
-  if (emailChanged) {
-    try {
-      await auth().updateUser(uid, { email });
-    } catch (error) {
-      const code =
-        typeof error === 'object' && error !== null && 'code' in error
-          ? String((error as { code: unknown }).code)
-          : '';
-      if (code.includes('email-already-exists')) {
-        throw new ProfileValidationError('Email is already in use');
-      }
-      throw error;
-    }
-  }
 
   const now = new Date();
   await docRef.set(
@@ -154,11 +139,37 @@ export async function updateProfileFields(
   };
 }
 
-export class InvalidSessionTokenError extends Error {
-  constructor(message = 'Invalid or expired session token') {
-    super(message);
-    this.name = 'InvalidSessionTokenError';
-  }
+/**
+ * Ensures the chef's Firestore profile document exists with the cheffing role.
+ * Runs idempotently on every chef session registration: a missing document is
+ * created, an existing one is left intact via `{ merge: true }` (only missing
+ * fields are backfilled). Without this document `fetchUserRole` cannot resolve
+ * the chef role on a restored session, which would otherwise bounce an already
+ * signed-in chef back to Sign-In after a refresh/reopen.
+ */
+export async function ensureChefProfile(
+  uid: string,
+  email: string,
+): Promise<void> {
+  ensureFirebaseAdminApp();
+  const normalized = email.trim().toLowerCase();
+  const now = new Date();
+  const docRef = getCanteenFirestore().doc(`users/${uid}`);
+  const existing = await docRef.get();
+  await docRef.set(
+    {
+      uid,
+      email: normalized,
+      role: 'chef',
+      status: 'active',
+      profileComplete: true,
+      updatedAt: now,
+      ...(existing.exists
+        ? { createdAt: existing.get('createdAt') }
+        : { createdAt: now }),
+    },
+    { merge: true },
+  );
 }
 
 export class ProfileValidationError extends Error {
@@ -178,15 +189,28 @@ export class DuplicateProfileEmailError extends Error {
 }
 
 const PHONE_PATTERN = /^\d{7,15}$/;
-const EMAIL_INPUT_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * Creates the member profile document using an identity already verified by
+ * the `requireAuth` middleware (`uid`/`email` come from the ID token, never
+ * from the request body). The email is preserved from the verified claim and
+ * no longer accepted from the client.
+ */
 export async function saveUserProfile(
   input: SaveUserProfileInput,
 ): Promise<SavedUserProfile> {
   ensureFirebaseAdminApp();
 
+  const { uid } = input;
+  const normalizedEmail = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim();
   const rawPhoneNumber = input.phoneNumber.trim();
+  if (!uid) {
+    throw new ProfileValidationError('Account id is required');
+  }
+  if (!normalizedEmail) {
+    throw new ProfileValidationError('A verified email is required');
+  }
   if (!fullName) {
     throw new ProfileValidationError('Full name is required');
   }
@@ -199,26 +223,10 @@ export async function saveUserProfile(
     throw new ProfileValidationError('Phone number must contain 7-15 digits');
   }
 
-  let decodedToken: { uid: string; email?: string };
-  try {
-    decodedToken = await auth().verifyIdToken(input.idToken.trim());
-  } catch {
-    throw new InvalidSessionTokenError();
-  }
-
-  const { uid } = decodedToken;
-  const email =
-    typeof decodedToken.email === 'string'
-      ? decodedToken.email.trim().toLowerCase()
-      : '';
-  if (!email) {
-    throw new InvalidSessionTokenError('Session token carries no email claim');
-  }
-
   // Uniqueness guard: another account already claims this email, so refuse
   // to create a second profile record for it. Re-saves for the SAME uid
   // (retry after a partial completion) keep working.
-  const existingByEmail = await getProfileByEmail(email);
+  const existingByEmail = await getProfileByEmail(normalizedEmail);
   if (existingByEmail && existingByEmail.uid !== uid) {
     throw new DuplicateProfileEmailError();
   }
@@ -236,7 +244,7 @@ export async function saveUserProfile(
   await docRef.set({
     uid,
     fullName,
-    email,
+    email: normalizedEmail,
     phoneNumber: storedPhone,
     ...(existing.exists
       ? { createdAt: existing.get('createdAt') }
@@ -247,7 +255,7 @@ export async function saveUserProfile(
     status: 'active',
   });
 
-  return { uid, email, fullName, phoneNumber: storedPhone };
+  return { uid, email: normalizedEmail, fullName, phoneNumber: storedPhone };
 }
 
 export class OngoingOrdersError extends Error {
@@ -283,6 +291,11 @@ export async function deleteUserProfile(uid: string): Promise<void> {
   await batch.commit();
 
   await db.doc(`users/${uid}`).delete();
+
+  // Per-user session and cart documents are single-doc-per-uid; remove both
+  // rather than leaving orphaned records behind for a deleted account.
+  await deleteSession(uid);
+  await deleteCart(uid);
 
   try {
     await auth().deleteUser(uid);

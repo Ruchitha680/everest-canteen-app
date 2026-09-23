@@ -1,0 +1,169 @@
+import { act } from 'react';
+import renderer from 'react-test-renderer';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+const mockPush = jest.fn();
+const mockPathname = jest.fn(() => '/menu');
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  usePathname: () => mockPathname(),
+}));
+
+jest.mock('../../../profile/services/profileDisplayCache', () => ({
+  peekCachedDisplayName: () => null,
+  subscribeProfileDisplay: () => () => {},
+}));
+
+const mockUseProfile = jest.fn();
+jest.mock('../../../profile/hooks/useProfile', () => ({
+  useProfile: () => mockUseProfile(),
+}));
+
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import type { Role } from '../../../auth/types';
+import { AppHeader } from './AppHeader';
+
+const READY = {
+  role: 'user',
+  uid: 'u-1',
+  initial: 'D',
+  displayName: 'Divya Swarupa',
+  email: 'divya@everest.engineering',
+  phoneNumber: null,
+};
+
+let now = 1_000_000;
+
+async function renderHeader(
+  role: Role = 'user',
+  overrides: Record<string, unknown> = {},
+): Promise<renderer.ReactTestRenderer> {
+  return renderElement(<AppHeader role={role} {...overrides} />);
+}
+
+async function renderElement(
+  element: React.ReactElement,
+): Promise<renderer.ReactTestRenderer> {
+  const wrapped = (
+    <SafeAreaProvider
+      initialMetrics={{
+        insets: { top: 0, bottom: 0, left: 0, right: 0 },
+        frame: { x: 0, y: 0, width: 0, height: 0 },
+      }}
+    >
+      <ThemeProvider colorScheme="light">{element}</ThemeProvider>
+    </SafeAreaProvider>
+  );
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(wrapped);
+  });
+  return tree;
+}
+
+function avatarStep(
+  tree: renderer.ReactTestRenderer,
+): renderer.ReactTestInstance {
+  return tree.root.findByProps({ testID: 'header-profile-avatar' });
+}
+
+beforeEach(() => {
+  now = 1_000_000;
+  jest.spyOn(Date, 'now').mockImplementation(() => now);
+  mockPush.mockReset();
+  mockPathname.mockReset().mockReturnValue('/menu');
+  mockUseProfile.mockReset().mockReturnValue({
+    state: { status: 'ready', profile: READY },
+    retry: jest.fn(),
+  });
+});
+
+afterAll(() => {
+  jest.restoreAllMocks();
+});
+
+describe('AppHeader avatar navigation', () => {
+  it('pushes /profile exactly once on a rapid double-tap', async () => {
+    const tree = await renderHeader();
+
+    await act(async () => {
+      avatarStep(tree).props.onPress();
+      avatarStep(tree).props.onPress();
+      avatarStep(tree).props.onPress();
+    });
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith('/profile?role=user');
+  });
+
+  it('pushes again once the duplicate-press window has elapsed', async () => {
+    const tree = await renderHeader();
+
+    await act(async () => {
+      avatarStep(tree).props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledTimes(1);
+
+    now = 1_000_801;
+    await act(async () => {
+      avatarStep(tree).props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledTimes(2);
+    expect(mockPush).toHaveBeenLastCalledWith('/profile?role=user');
+  });
+
+  it('re-arms the latch when the tabs re-enter after a profile visit', async () => {
+    const tree = await renderElement(<AppHeader role="user" />);
+    const update = async () => {
+      await act(async () => {
+        tree.update(
+          <SafeAreaProvider
+            initialMetrics={{
+              insets: { top: 0, bottom: 0, left: 0, right: 0 },
+              frame: { x: 0, y: 0, width: 0, height: 0 },
+            }}
+          >
+            <ThemeProvider colorScheme="light">
+              <AppHeader role="user" />
+            </ThemeProvider>
+          </SafeAreaProvider>,
+        );
+      });
+    };
+
+    await act(async () => {
+      avatarStep(tree).props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledTimes(1);
+
+    mockPathname.mockReturnValue('/profile');
+    await update();
+    mockPathname.mockReturnValue('/menu');
+    await update();
+    await act(async () => {
+      avatarStep(tree).props.onPress();
+    });
+
+    expect(mockPush).toHaveBeenCalledTimes(2);
+  });
+
+  it('guards chef double-taps and targets the chef profile route', async () => {
+    const tree = await renderHeader('chef');
+
+    await act(async () => {
+      avatarStep(tree).props.onPress();
+      avatarStep(tree).props.onPress();
+    });
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith('/profile?role=chef');
+  });
+
+  it('does not navigate when the header is disabled', async () => {
+    const tree = await renderHeader('user', { disabled: true });
+
+    const avatar = avatarStep(tree);
+    expect(avatar.props.onPress).toBeUndefined();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+});

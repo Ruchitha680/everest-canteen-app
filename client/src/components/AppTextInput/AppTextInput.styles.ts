@@ -9,9 +9,9 @@ export const createStyles = (theme: Theme) =>
       width: '100%',
     },
     label: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.sm,
-      color: theme.colors.text,
+      fontFamily: theme.typography.family.medium,
+      fontSize: theme.typography.size.sm,
+      color: theme.colors.heading,
       marginBottom: spacing.s,
     },
     input: {
@@ -19,7 +19,7 @@ export const createStyles = (theme: Theme) =>
       borderColor: theme.colors.border,
       borderRadius: 16,
       backgroundColor: theme.colors.card,
-      color: theme.colors.textOnSurface,
+      color: theme.colors.text,
       paddingHorizontal: 10,
       paddingVertical: 12,
       fontFamily: typography.family.regular,

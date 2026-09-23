@@ -1,22 +1,10 @@
-import { useWindowDimensions } from 'react-native';
 import { Redirect } from 'expo-router';
 
-import { isRole } from '../src/features/auth/types';
-import { useSession } from '../src/features/auth/context/SessionContext';
-import { KitchenScreen } from '../src/features/kitchen/components/KitchenScreen/KitchenScreen';
-import { dimensions } from '../src/theme/dimensions';
-
+/**
+ * The kitchen now lives on the persistent "orders" tab (chef role), so this
+ * standalone deep-link route just lands there — it inherits the shared tab
+ * shell instead of mounting a second, headerless kitchen.
+ */
 export default function KitchenRoute() {
-  const { width } = useWindowDimensions();
-  const session = useSession();
-
-  if (!isRole(session.role)) {
-    return <Redirect href="/sign-in" />;
-  }
-
-  if (session.role !== 'chef') {
-    return <Redirect href="/orders" />;
-  }
-
-  return <KitchenScreen isCompact={width <= dimensions.mobileMaxWidth} />;
+  return <Redirect href="/orders" />;
 }

@@ -6,21 +6,24 @@ import {
   TicketNotFoundError,
   TicketStateConflictError,
   TicketValidationError,
+  deleteOwnTicket,
   editOwnTicket,
   getTicketDetails,
   listTicketsForViewer,
   purgeResolvedTickets,
   reportTicket,
   resolveTicketAsChef,
+  resolveTicketMemberContacts,
 } from '../services/ticketService';
-import { getUserContact } from '../models/ticketModel';
 import { isChefIdentity } from '../middleware/requireChef';
 import { created, failure, ok } from '../utils/responses';
+import { writeSseStream } from '../utils/sse';
+import { onTicketsChange } from '../services/ticketsEvents';
 
 function requireUid(req: Request, res: Response): string | null {
   const { uid } = req as AuthenticatedRequest;
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return null;
   }
   return uid;
@@ -128,6 +131,24 @@ export function ticketsUpdateController(
     });
 }
 
+export function ticketsDeleteController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const uid = requireUid(req, res);
+  if (!uid) {
+    return;
+  }
+  deleteOwnTicket(readTicketId(req), uid)
+    .then((result) => ok(res, result))
+    .catch((err: unknown) => {
+      if (!sendTicketError(err, res)) {
+        next(err);
+      }
+    });
+}
+
 export function ticketsResolveController(
   req: Request,
   res: Response,
@@ -150,13 +171,34 @@ export function ticketsResolveController(
 }
 
 export function ticketsCleanupController(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): void {
+  if (!requireUid(req, res)) {
+    return;
+  }
   purgeResolvedTickets()
     .then((deleted) => ok(res, { deleted }))
     .catch(next);
+}
+
+export function ticketsStreamHandler(req: Request, res: Response): void {
+  const uid = requireUid(req, res);
+  if (!uid) {
+    return;
+  }
+  const chef = isChef(req);
+  writeSseStream(req, res, (send) => {
+    void listTicketsForViewer(uid, chef)
+      .then(({ tickets }) => send({ tickets }))
+      .catch(() => undefined);
+    return onTicketsChange(() => {
+      void listTicketsForViewer(uid, chef)
+        .then(({ tickets }) => send({ tickets }))
+        .catch(() => undefined);
+    });
+  });
 }
 
 export async function resolveNamesController(
@@ -164,27 +206,21 @@ export async function resolveNamesController(
   res: Response,
   next: NextFunction,
 ): Promise<void> {
+  const uid = requireUid(req, res);
+  if (!uid) {
+    return;
+  }
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const uids = Array.isArray(body.uids) ? body.uids : [];
-    const validUids = uids.filter(
-      (u): u is string => typeof u === 'string' && u.length > 0,
+    const result = await resolveTicketMemberContacts(
+      uid,
+      isChef(req),
+      Array.isArray(body.uids) ? body.uids : [],
     );
-    const names: Record<string, string> = {};
-    const phones: Record<string, string> = {};
-    await Promise.all(
-      validUids.map(async (uid) => {
-        const contact = await getUserContact(uid);
-        if (contact.name) {
-          names[uid] = contact.name;
-        }
-        if (contact.phone) {
-          phones[uid] = contact.phone;
-        }
-      }),
-    );
-    ok(res, { names, phones });
+    ok(res, result);
   } catch (error) {
-    next(error);
+    if (!sendTicketError(error, res)) {
+      next(error);
+    }
   }
 }

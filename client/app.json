@@ -12,7 +12,8 @@
       "backgroundColor": "#E3A73B"
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "output": "static"
     },
     "android": {
       "package": "com.everestcanteen.app",
@@ -43,6 +44,18 @@
               "scheme": "https",
               "host": "everest-canteen-71e5a.web.app",
               "pathPrefix": "/__/auth/action"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "everest-canteen-71e5a.web.app",
+              "pathPrefix": "/screen/reset-password"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]

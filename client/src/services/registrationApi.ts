@@ -2,40 +2,12 @@ import type {
   EmailAvailabilityCheck,
   RegistrationSessionApiResult,
   RegistrationStatusCheck,
-  ResendVerificationResult,
   SaveUserProfileResult,
 } from './serviceResults';
 import type { ResetEligibility } from '../features/auth/types';
 
 export function apiBaseUrl(): string {
   return (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').trim();
-}
-
-export async function requestResendVerification(
-  email: string,
-): Promise<ResendVerificationResult> {
-  const baseUrl = apiBaseUrl();
-
-  try {
-    const response = await fetch(`${baseUrl}/api/v1/auth/resend-verification`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-    });
-
-    if (!response.ok) {
-      return { ok: false, retryable: true };
-    }
-
-    const body = (await response.json()) as { tempPassword?: string };
-    if (typeof body.tempPassword !== 'string' || body.tempPassword === '') {
-      return { ok: false, retryable: true };
-    }
-
-    return { ok: true, tempPassword: body.tempPassword };
-  } catch {
-    return { ok: false, retryable: true };
-  }
 }
 
 export async function requestRegistrationSession(
@@ -49,6 +21,7 @@ export async function requestRegistrationSession(
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
         body: JSON.stringify({ email }),
       },
     );
@@ -94,6 +67,7 @@ export async function checkRegistrationStatus(
   try {
     const response = await fetch(
       `${baseUrl}/api/v1/auth/registration-status?email=${encodeURIComponent(email)}`,
+      { cache: 'no-store' },
     );
 
     if (!response.ok) {
@@ -126,6 +100,7 @@ export async function fetchResetEligibility(
   try {
     const response = await fetch(
       `${baseUrl}/api/v1/auth/registration-status?email=${encodeURIComponent(email)}`,
+      { cache: 'no-store' },
     );
 
     if (!response.ok) {
@@ -186,6 +161,7 @@ async function fetchProfileExists(email: string): Promise<boolean | null> {
   try {
     const response = await fetch(
       `${baseUrl}/api/v1/users/exists?email=${encodeURIComponent(email)}`,
+      { cache: 'no-store' },
     );
     if (!response.ok) {
       return null;
@@ -207,9 +183,11 @@ export async function saveUserProfile(input: {
   try {
     const response = await fetch(`${baseUrl}/api/v1/users/profile`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${input.idToken}`,
+      },
       body: JSON.stringify({
-        idToken: input.idToken,
         fullName: input.fullName,
         phoneNumber: input.phoneNumber,
       }),
@@ -227,9 +205,7 @@ export async function saveUserProfile(input: {
         if (body.error?.code === 'EMAIL_ALREADY_REGISTERED') {
           return { ok: false, retryable: false, alreadyRegistered: true };
         }
-      } catch {
-        // Fall through to the generic failure shape.
-      }
+      } catch {}
     }
 
     return { ok: false, retryable: response.status >= 500 };

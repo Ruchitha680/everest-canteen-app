@@ -1,20 +1,21 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import { getCanteenFirestore } from '../config/firebase';
-import { getRazorpayKeySecret } from '../config/env';
-import { getCart } from '../models/cartModel';
-import { getMenuItem } from '../models/menuModel';
-import { normalizeIndianPhone } from '../utils/phone';
+import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
 import {
-  createOrder,
+  claimPaymentIntentAndCreateOrder,
+  getPaymentIntent,
+} from '../models/paymentIntentModel';
+import {
   findOrderByOrderId,
   listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
   listOrdersByUid,
-  orderIdExists,
+  orderWithinRetention,
   transitionOrderToDone,
 } from '../models/orderModel';
-import type { ConfirmPaymentRequest } from '../types/payments';
+import { normalizeIndianPhone } from '../utils/phone';
+import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
 import type {
   OrderDocument,
   OrderLineItem,
@@ -26,6 +27,7 @@ import {
   sendOrderCompletedNotification,
   sendOrderPlacedNotification,
 } from './notificationService';
+import { emitOrdersChange } from './ordersEvents';
 
 export class OrderValidationError extends Error {
   constructor(message: string) {
@@ -34,25 +36,137 @@ export class OrderValidationError extends Error {
   }
 }
 
-const MAX_ORDER_ID_ATTEMPTS = 5;
+const RAZORPAY_PAYMENTS_URL = 'https://api.razorpay.com/v1/payments';
+const RAZORPAY_ORDERS_URL = 'https://api.razorpay.com/v1/orders';
 
 function signaturesMatch(expected: string, provided: string): boolean {
   const expectedBytes = Buffer.from(expected, 'utf8');
   const providedBytes = Buffer.from(provided, 'utf8');
+
   if (expectedBytes.length !== providedBytes.length) {
     return false;
   }
+
   return timingSafeEqual(expectedBytes, providedBytes);
 }
 
-async function mintOrderId(): Promise<string> {
-  for (let attempt = 0; attempt < MAX_ORDER_ID_ATTEMPTS; attempt += 1) {
-    const candidate = `ORD-${randomInt(1000, 10000)}`;
-    if (!(await orderIdExists(candidate))) {
-      return candidate;
-    }
+async function razorpayAuthHeader(): Promise<string | null> {
+  let keyId: string;
+  let keySecret: string;
+
+  try {
+    keyId = getRazorpayKeyId();
+    keySecret = getRazorpayKeySecret();
+  } catch {
+    return null;
   }
-  throw new Error('Unable to allocate a unique order reference');
+
+  return `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
+}
+
+interface RazorpayOrderPayment {
+  id?: unknown;
+  status?: unknown;
+}
+
+async function fetchRazorpayOrderPayments(
+  razorpayOrderId: string,
+): Promise<RazorpayOrderPayment[]> {
+  const auth = await razorpayAuthHeader();
+  if (!auth) {
+    return [];
+  }
+
+  try {
+    const response = await fetch(
+      `${RAZORPAY_ORDERS_URL}/${encodeURIComponent(razorpayOrderId)}/payments`,
+      {
+        headers: {
+          Authorization: auth,
+        },
+      },
+    );
+
+    if (!response.ok) {
+      console.warn(
+        `[orderService] Razorpay payments fetch HTTP ${response.status} ` +
+          `for order ${razorpayOrderId}`,
+      );
+      return [];
+    }
+
+    const payload = (await response.json()) as { items?: unknown };
+    return Array.isArray(payload.items)
+      ? (payload.items as RazorpayOrderPayment[])
+      : [];
+  } catch (err) {
+    console.warn(
+      `[orderService] Razorpay payments fetch unreachable for order ` +
+        `${razorpayOrderId}:`,
+      err,
+    );
+    return [];
+  }
+}
+
+async function captureRazorpayPayment(
+  paymentId: string,
+  amountPaise: number,
+): Promise<boolean> {
+  const auth = await razorpayAuthHeader();
+  if (!auth) {
+    return false;
+  }
+
+  try {
+    const response = await fetch(
+      `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(paymentId)}/capture`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: auth,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency: 'INR',
+        }),
+      },
+    );
+
+    if (!response.ok) {
+      console.warn(
+        `[orderService] Razorpay capture HTTP ${response.status} ` +
+          `for payment ${paymentId}`,
+      );
+      return false;
+    }
+
+    const payload = (await response.json()) as { status?: unknown };
+    const captured = payload.status === 'captured';
+    console.log(
+      `[orderService] Razorpay capture ${paymentId}: ` +
+        `status=${payload.status}`,
+    );
+    return captured;
+  } catch (err) {
+    console.warn(
+      `[orderService] Razorpay capture unreachable for payment ` +
+        `${paymentId}:`,
+      err,
+    );
+    return false;
+  }
+}
+
+function selectCaptureablePayment(
+  payments: RazorpayOrderPayment[],
+): RazorpayOrderPayment | null {
+  const captured = payments.find((payment) => payment.status === 'captured');
+  if (captured) {
+    return captured;
+  }
+  return payments.find((payment) => payment.status === 'authorized') ?? null;
 }
 
 async function getUserProfileForOrder(
@@ -64,8 +178,10 @@ async function getUserProfileForOrder(
 }> {
   let fullName: unknown;
   let phoneNumber: unknown;
+
   try {
     const snapshot = await getCanteenFirestore().doc(`users/${uid}`).get();
+
     fullName = snapshot.get('fullName');
     phoneNumber = snapshot.get('phoneNumber');
   } catch (error) {
@@ -73,6 +189,7 @@ async function getUserProfileForOrder(
       `[orderService] Failed to resolve profile for uid=${uid} at order time`,
       error,
     );
+
     fullName = undefined;
     phoneNumber = undefined;
   }
@@ -82,21 +199,11 @@ async function getUserProfileForOrder(
       ? fullName.trim()
       : undefined;
 
-  // If the profile document is missing/empty we still want a resolvable link
-  // on the order so an authenticated member never shows as "Unknown member".
-  // Fall back to the verified token's email local-part, which is always
-  // available for an authenticated caller.
   const fallbackName =
     name ??
     (typeof email === 'string' && email.includes('@')
       ? email.slice(0, email.indexOf('@')).trim()
       : undefined);
-
-  if (!name && !fallbackName) {
-    console.warn(
-      `[orderService] No resolvable profile for uid=${uid} (email=${email ?? 'n/a'}) at order time — order will lack a member snapshot`,
-    );
-  }
 
   return {
     userName: fallbackName,
@@ -107,18 +214,175 @@ async function getUserProfileForOrder(
   };
 }
 
+async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
+  let keyId: string;
+  let keySecret: string;
+
+  try {
+    keyId = getRazorpayKeyId();
+    keySecret = getRazorpayKeySecret();
+  } catch {
+    return;
+  }
+
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+
+  try {
+    const response = await fetch(
+      `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(razorpayPaymentId)}`,
+      {
+        headers: {
+          Authorization: `Basic ${auth}`,
+        },
+      },
+    );
+
+    if (!response.ok) {
+      console.warn(
+        `[orderService] Razorpay verification HTTP ${response.status} ` +
+          `for ${razorpayPaymentId}; proceeding on signature authority`,
+      );
+
+      return;
+    }
+
+    const payload = (await response.json()) as {
+      status?: unknown;
+    };
+
+    if (payload.status !== 'captured') {
+      console.warn(
+        `[orderService] Payment ${razorpayPaymentId} reports status ` +
+          `${JSON.stringify(payload.status)}; proceeding on signature authority`,
+      );
+    }
+  } catch (err) {
+    console.warn(
+      `[orderService] Razorpay verification unreachable for ` +
+        `${razorpayPaymentId}; proceeding on signature authority`,
+      err,
+    );
+  }
+}
+
+export async function createOrderForPaidIntent(input: {
+  intent: PaymentIntent;
+  razorpayPaymentId: string;
+  email?: string;
+  customerName?: string;
+  customerPhone?: string;
+  fcmToken?: string;
+}): Promise<{
+  order: OrderDocument;
+  created: boolean;
+}> {
+  const { intent, razorpayPaymentId, email } = input;
+
+  const items: OrderLineItem[] = intent.items.map((entry) => ({
+    itemId: entry.itemId,
+    name: entry.name,
+    unitPriceRupees: entry.unitPriceRupees,
+    quantity: entry.quantity,
+    lineAmountPaise: Math.round(entry.unitPriceRupees * 100) * entry.quantity,
+  }));
+
+  const amountPaise = items.reduce(
+    (sum, line) => sum + line.lineAmountPaise,
+    0,
+  );
+
+  const userProfile = await getUserProfileForOrder(intent.uid, email);
+
+  const customerName =
+    typeof input.customerName === 'string' ? input.customerName.trim() : '';
+
+  const customerPhone =
+    typeof input.customerPhone === 'string' ? input.customerPhone.trim() : '';
+
+  const buildOrder = (orderId: string): OrderDocument => ({
+    orderId,
+    uid: intent.uid,
+
+    ...(userProfile.userName ? { userName: userProfile.userName } : {}),
+
+    ...(userProfile.userPhone ? { userPhone: userProfile.userPhone } : {}),
+
+    ...(userProfile.userName
+      ? {}
+      : customerName
+        ? { userName: customerName }
+        : {}),
+
+    ...(userProfile.userPhone
+      ? {}
+      : customerPhone
+        ? { userPhone: customerPhone }
+        : {}),
+
+    status: 'Confirmed',
+    createdAt: new Date().toISOString(),
+    items,
+    amountPaise,
+    currency: 'INR',
+    razorpayOrderId: intent.razorpayOrderId,
+    razorpayPaymentId,
+  });
+
+  const claim = await claimPaymentIntentAndCreateOrder(
+    intent.razorpayOrderId,
+    razorpayPaymentId,
+    buildOrder,
+  );
+
+  if (claim.kind === 'created') {
+    emitOrdersChange({ uid: intent.uid });
+
+    try {
+      const userDoc = await getCanteenFirestore()
+        .collection('users')
+        .doc(intent.uid)
+        .get();
+
+      if (userDoc.exists) {
+        const user = userDoc.data() as UserDocument;
+
+        await sendOrderPlacedNotification(
+          claim.order,
+          user,
+          typeof input.fcmToken === 'string' ? input.fcmToken : undefined,
+        );
+      } else {
+        console.warn(
+          `[Order] User doc not found for uid ${intent.uid}, ` +
+            `skipping notification`,
+        );
+      }
+    } catch (err) {
+      console.error('[Order] Error triggering notification:', err);
+    }
+  }
+
+  return {
+    order: claim.order,
+    created: claim.kind === 'created',
+  };
+}
+
 export async function confirmPaymentAndCreateOrder(
   uid: string,
   rawConfirmation: unknown,
   email?: string,
 ): Promise<OrderResponse> {
   const body = (rawConfirmation ?? {}) as Partial<ConfirmPaymentRequest>;
+
   const razorpayOrderId =
     typeof body.razorpayOrderId === 'string' ? body.razorpayOrderId.trim() : '';
+
   const razorpayPaymentId =
     typeof body.razorpayPaymentId === 'string'
       ? body.razorpayPaymentId.trim()
       : '';
+
   const razorpaySignature =
     typeof body.razorpaySignature === 'string'
       ? body.razorpaySignature.trim()
@@ -129,6 +393,7 @@ export async function confirmPaymentAndCreateOrder(
   }
 
   const secret = getRazorpayKeySecret();
+
   const expectedSignature = createHmac('sha256', secret)
     .update(`${razorpayOrderId}|${razorpayPaymentId}`)
     .digest('hex');
@@ -137,145 +402,146 @@ export async function confirmPaymentAndCreateOrder(
     throw new OrderValidationError('Invalid payment signature');
   }
 
-  const cart = await getCart(uid);
-  const rawItems = cart?.items ?? [];
+  const intent = await getPaymentIntent(razorpayOrderId);
 
-  if (rawItems.length === 0) {
+  if (!intent) {
     throw new OrderValidationError(
-      'Cannot place an order without items in the cart',
+      'Cannot confirm this payment: the checkout session could not be found',
     );
   }
 
-  const validatedItems: OrderLineItem[] = [];
-  for (const entry of rawItems) {
-    const menuItem = await getMenuItem(entry.itemId);
-
-    if (!menuItem) {
-      throw new OrderValidationError(
-        `Item "${entry.name}" is no longer available`,
-      );
-    }
-
-    if (!menuItem.available) {
-      throw new OrderValidationError(
-        `Item "${menuItem.name}" is currently unavailable`,
-      );
-    }
-
-    const minQty = menuItem.minQuantity ?? 1;
-    if (entry.qty < minQty) {
-      throw new OrderValidationError(
-        `Item "${menuItem.name}" requires a minimum of ${minQty} units (you have ${entry.qty})`,
-      );
-    }
-
-    validatedItems.push({
-      itemId: entry.itemId,
-      name: menuItem.name,
-      unitPriceRupees: menuItem.price,
-      quantity: entry.qty,
-      lineAmountPaise: Math.round(menuItem.price * 100) * entry.qty,
-    });
+  if (intent.uid !== uid) {
+    throw new OrderValidationError(
+      'Cannot confirm this payment: checkout session belongs to another user',
+    );
   }
 
-  const items = validatedItems;
+  await verifyPaymentSoft(razorpayPaymentId);
 
-  const amountPaise = items.reduce(
-    (sum, line) => sum + line.lineAmountPaise,
-    0,
-  );
-
-  const userProfile = await getUserProfileForOrder(uid, email);
-
-  const customerName =
-    typeof body.customerName === 'string' ? body.customerName.trim() : '';
-  const customerPhone =
-    typeof body.customerPhone === 'string' ? body.customerPhone.trim() : '';
-
-  const order: OrderDocument = {
-    orderId: await mintOrderId(),
-    uid,
-    ...(userProfile.userName ? { userName: userProfile.userName } : {}),
-    ...(userProfile.userPhone ? { userPhone: userProfile.userPhone } : {}),
-    // Fall back to the caller-provided snapshot when the server-side profile
-    // lookup found nothing, so an authenticated member's order is never left
-    // without a resolvable name/phone in Firestore.
-    ...(userProfile.userName
-      ? {}
-      : customerName
-        ? { userName: customerName }
-        : {}),
-    ...(userProfile.userPhone
-      ? {}
-      : customerPhone
-        ? { userPhone: customerPhone }
-        : {}),
-    status: 'Confirmed',
-    createdAt: new Date().toISOString(),
-    items,
-    amountPaise,
-    currency: 'INR',
-  };
-
-  await createOrder(order);
-
-  // Trigger the notification BEFORE the HTTP response is returned. Firebase
-  // Cloud Functions terminates a request as soon as the response is sent, so a
-  // fire-and-forget promise (with its 1-4s retry backoff) may never complete
-  // and no notification would be delivered. Awaited here, notification
-  // failures are swallowed so they never fail or roll back the order (FR-008).
-  try {
-    const userDoc = await getCanteenFirestore()
-      .collection('users')
-      .doc(uid)
-      .get();
-    if (userDoc.exists) {
-      const user = userDoc.data() as UserDocument;
-      const orderingDeviceToken =
-        typeof body.fcmToken === 'string' ? body.fcmToken : undefined;
-      await sendOrderPlacedNotification(order, user, orderingDeviceToken);
-    } else {
-      console.warn(
-        `[Order] User doc not found for uid ${uid}, skipping notification`,
-      );
-    }
-  } catch (err) {
-    console.error('[Order] Error triggering notification:', err);
-  }
+  const { order } = await createOrderForPaidIntent({
+    intent,
+    razorpayPaymentId,
+    email,
+    customerName: body.customerName,
+    customerPhone: body.customerPhone,
+    fcmToken: body.fcmToken,
+  });
 
   return { order };
 }
 
+export type ResolvePaymentResult =
+  { paid: true; orderId: string } | { paid: false };
+
+export async function resolvePaymentStatus(
+  razorpayOrderId: string,
+  uid: string,
+  options?: { email?: string; fcmToken?: string },
+): Promise<ResolvePaymentResult> {
+  const orderId =
+    typeof razorpayOrderId === 'string' ? razorpayOrderId.trim() : '';
+
+  if (!orderId) {
+    throw new OrderValidationError('Missing razorpayOrderId');
+  }
+
+  const intent = await getPaymentIntent(orderId);
+
+  if (!intent || intent.uid !== uid) {
+    throw new OrderValidationError(
+      'Cannot resolve this payment: the checkout session could not be found',
+    );
+  }
+
+  if (intent.status !== 'pending') {
+    return intent.status === 'fulfilled'
+      ? { paid: true, orderId }
+      : { paid: false };
+  }
+
+  const payments = await fetchRazorpayOrderPayments(orderId);
+  const payment = selectCaptureablePayment(payments);
+
+  if (!payment) {
+    console.warn(
+      `[orderService] No captured or authorized Razorpay payment for ` +
+        `${orderId}; resolving as not paid`,
+    );
+    return { paid: false };
+  }
+
+  const paymentId = typeof payment.id === 'string' ? payment.id : '';
+  if (!paymentId) {
+    console.warn(
+      `[orderService] Razorpay payment without an id for order ${orderId}; ` +
+        'resolving as not paid',
+    );
+    return { paid: false };
+  }
+
+  if (payment.status === 'authorized') {
+    const captured = await captureRazorpayPayment(
+      paymentId,
+      intent.amountPaise,
+    );
+    if (!captured) {
+      return { paid: false };
+    }
+  }
+
+  await createOrderForPaidIntent({
+    intent,
+    razorpayPaymentId: paymentId,
+    email: options?.email,
+    fcmToken: options?.fcmToken,
+  });
+
+  return { paid: true, orderId };
+}
+
 export async function listOrders(uid: string): Promise<OrdersListResponse> {
   const orders = await listOrdersByUid(uid);
+
   orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
   return { orders };
 }
 
 export async function listPendingOrders(): Promise<OrdersListResponse> {
   const orders = await listConfirmedOrdersNewestFirst();
+
   return { orders };
 }
 
 export async function listCompletedOrders(): Promise<OrdersListResponse> {
   const orders = await listDoneOrdersDescending();
-  return { orders };
+
+  return { orders: orders.filter((order) => orderWithinRetention(order)) };
 }
 
 export type OrderDoneResult =
-  | { kind: 'ok'; order: OrderDocument }
-  | { kind: 'not-found' }
-  | { kind: 'conflict' };
+  | {
+      kind: 'ok';
+      order: OrderDocument;
+    }
+  | {
+      kind: 'not-found';
+    }
+  | {
+      kind: 'conflict';
+    };
 
-/**
- * Completes exactly one order (spec 009 US2). The body must be exactly
- * `{ status: 'Done' }`; outcome unions map 1:1 onto the HTTP contract.
- */
 export async function markOrderDone(
   orderId: string,
   rawBody: unknown,
 ): Promise<OrderDoneResult> {
-  const body = rawBody as { status?: unknown } | null | undefined;
+  const body = rawBody as
+    | {
+        status?: unknown;
+      }
+    | null
+    | undefined;
+
   if (
     body === null ||
     typeof body !== 'object' ||
@@ -286,28 +552,40 @@ export async function markOrderDone(
   }
 
   const outcome = await transitionOrderToDone(orderId);
+
   if (outcome === 'missing') {
-    return { kind: 'not-found' };
+    return {
+      kind: 'not-found',
+    };
   }
+
   if (outcome === 'already-done') {
-    return { kind: 'conflict' };
+    return {
+      kind: 'conflict',
+    };
   }
 
   const found = await findOrderByOrderId(orderId);
+
   if (!found) {
-    // Vanished between the transaction and re-read; treat as completed.
-    return { kind: 'ok', order: { orderId, status: 'Done' } as OrderDocument };
+    return {
+      kind: 'ok',
+      order: {
+        orderId,
+        status: 'Done',
+      } as OrderDocument,
+    };
   }
 
-  // Only the first successful transition ('updated') triggers a completion
-  // notification. Repeat attempts resolve to 'already-done'/'conflict' above
-  // and send nothing, so duplicate notifications are prevented. Failures are
-  // swallowed so they never fail the request or roll back the order.
   try {
+    emitOrdersChange({ uid: found.data.uid });
     await sendOrderCompletedNotification(found.data);
   } catch (err) {
     console.error('[Order] Error triggering completion notification:', err);
   }
 
-  return { kind: 'ok', order: found.data };
+  return {
+    kind: 'ok',
+    order: found.data,
+  };
 }

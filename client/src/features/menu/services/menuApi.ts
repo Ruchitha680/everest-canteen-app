@@ -1,26 +1,26 @@
 import type { MenuItem, ServiceStatus } from '../types';
+import { getAuthenticatedIdToken } from '../../../services/firebase/firebase';
 import { apiBaseUrl } from '../../../services/registrationApi';
 
-/**
- * Remote menu sync over the Express API (spec 007). All failures are
- * non-fatal: the app keeps serving its cached/local list, matching SC-004.
- *
- * Remote traffic is explicitly gated behind EXPO_PUBLIC_MENU_REMOTE_SYNC=on
- * so plain dev runs and unit tests never hit the network by accident.
- */
 export function remoteSyncEnabled(): boolean {
   return process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC === 'on';
 }
 
-function writeHeaders(): Record<string, string> {
+export async function writeHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  // TEMPORARY pre-auth stub until spec 003 tokens land.
   const token = process.env.EXPO_PUBLIC_MENU_WRITE_TOKEN?.trim();
   if (token) {
     headers['x-menu-write-token'] = token;
   }
+
+  try {
+    const idToken = await getAuthenticatedIdToken();
+    if (idToken) {
+      headers.Authorization = `Bearer ${idToken}`;
+    }
+  } catch {}
   return headers;
 }
 
@@ -60,44 +60,55 @@ export async function fetchRemoteMenuItems(): Promise<MenuItem[] | null> {
 async function mutate(url: string, init: RequestInit): Promise<boolean> {
   try {
     const response = await fetch(url, init);
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      console.warn(
+        `Menu API ${init.method ?? 'GET'} ${url} failed with status ` +
+          `${response.status}${body.trim() ? `: ${body.trim().slice(0, 200)}` : ''}`,
+      );
+    }
     return response.ok;
-  } catch {
+  } catch (error) {
+    console.warn(
+      `Menu API ${init.method ?? 'GET'} ${url} failed: ` +
+        `${(error as Error).message ?? 'network error'}`,
+    );
     return false;
   }
 }
 
-export function pushNewMenuItem(item: MenuItem): Promise<boolean> {
+export async function pushNewMenuItem(item: MenuItem): Promise<boolean> {
   if (!remoteSyncEnabled()) {
-    return Promise.resolve(false);
+    return false;
   }
   return mutate(`${apiBaseUrl()}/api/v1/menu/items`, {
     method: 'POST',
-    headers: writeHeaders(),
+    headers: await writeHeaders(),
     body: JSON.stringify(item),
   });
 }
 
-export function pushMenuItemPatch(
+export async function pushMenuItemPatch(
   id: string,
   patch: Partial<Omit<MenuItem, 'id'>>,
 ): Promise<boolean> {
   if (!remoteSyncEnabled()) {
-    return Promise.resolve(false);
+    return false;
   }
   return mutate(`${apiBaseUrl()}/api/v1/menu/items/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    headers: writeHeaders(),
+    headers: await writeHeaders(),
     body: JSON.stringify(patch),
   });
 }
 
-export function pushMenuItemDelete(id: string): Promise<boolean> {
+export async function pushMenuItemDelete(id: string): Promise<boolean> {
   if (!remoteSyncEnabled()) {
-    return Promise.resolve(false);
+    return false;
   }
   return mutate(`${apiBaseUrl()}/api/v1/menu/items/${encodeURIComponent(id)}`, {
     method: 'DELETE',
-    headers: writeHeaders(),
+    headers: await writeHeaders(),
   });
 }
 
@@ -110,7 +121,7 @@ export async function seedRemoteMenuItems(
   try {
     const response = await fetch(`${apiBaseUrl()}/api/v1/menu/seed`, {
       method: 'POST',
-      headers: writeHeaders(),
+      headers: await writeHeaders(),
       body: JSON.stringify({ items }),
     });
     if (!response.ok) {
@@ -154,15 +165,16 @@ export async function fetchRemoteCanteenStatus(): Promise<ServiceStatus | null> 
   }
 }
 
-export function pushRemoteCanteenStatus(
+export async function pushRemoteCanteenStatus(
   status: ServiceStatus,
 ): Promise<boolean> {
   if (!remoteSyncEnabled()) {
-    return Promise.resolve(false);
+    return false;
   }
+  const headers = await writeHeaders();
   return mutate(`${apiBaseUrl()}/api/v1/canteen/status`, {
     method: 'PUT',
-    headers: writeHeaders(),
+    headers,
     body: JSON.stringify({ status }),
   });
 }

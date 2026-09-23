@@ -1,4 +1,4 @@
-import { addItemAtomic } from './cartModel';
+import { addItemAtomic, deleteCart, getCart, replaceCart } from './cartModel';
 
 jest.mock('../config/firebase', () => {
   const runTransaction = jest.fn();
@@ -70,5 +70,72 @@ describe('cartModel.addItemAtomic', () => {
     mockRunTransaction.mockRejectedValue(new Error('contention'));
 
     await expect(addItemAtomic('user-1', ENTRY)).rejects.toThrow('contention');
+  });
+});
+
+describe('cartModel.deleteCart', () => {
+  beforeEach(() => {
+    mockRunTransaction.mockReset();
+    mockDoc.mockReset();
+  });
+
+  it('deletes the single cart document for the uid', async () => {
+    const del = jest.fn().mockResolvedValue(undefined);
+    mockDoc.mockReturnValue({
+      get: jest.fn().mockResolvedValue({ exists: true }),
+      delete: del,
+    });
+
+    const result = await deleteCart('user-1');
+
+    expect(mockDoc).toHaveBeenCalledWith('carts/user-1');
+    expect(result).toBe(true);
+    expect(del).toHaveBeenCalled();
+  });
+
+  it('returns false when no cart exists without deleting anything', async () => {
+    const del = jest.fn();
+    mockDoc.mockReturnValue({
+      get: jest.fn().mockResolvedValue({ exists: false }),
+      delete: del,
+    });
+
+    const result = await deleteCart('user-1');
+
+    expect(result).toBe(false);
+    expect(del).not.toHaveBeenCalled();
+  });
+});
+
+describe('cartModel single-cart-per-user invariant', () => {
+  beforeEach(() => {
+    mockRunTransaction.mockReset();
+    mockDoc.mockReset();
+  });
+
+  it('reads exactly one cart document keyed by the user uid', async () => {
+    mockDoc.mockReturnValue({
+      get: jest.fn().mockResolvedValue({
+        exists: true,
+        data: () => ({ items: [], updatedAt: 1755937200000 }),
+      }),
+    });
+
+    const cart = await getCart('user-1');
+
+    expect(mockDoc).toHaveBeenCalledTimes(1);
+    expect(mockDoc).toHaveBeenCalledWith('carts/user-1');
+    expect(cart?.updatedAt).toBe(1755937200000);
+  });
+
+  it('writes exactly one cart document keyed by the user uid', async () => {
+    const set = jest.fn().mockResolvedValue(undefined);
+    mockDoc.mockReturnValue({ set });
+
+    await replaceCart('user-1', [{ itemId: 'snacks-samosa' } as never]);
+
+    expect(mockDoc).toHaveBeenCalledTimes(1);
+    expect(mockDoc).toHaveBeenCalledWith('carts/user-1');
+    expect(set).toHaveBeenCalledTimes(1);
   });
 });

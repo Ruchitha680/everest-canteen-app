@@ -34,6 +34,34 @@ function overlayOf(tree: renderer.ReactTestRenderer) {
   return tree.root.findByProps({ testID: 'bottom-sheet-overlay' });
 }
 
+function panelOf(tree: renderer.ReactTestRenderer) {
+  return tree.root.findByProps({ testID: 'bottom-sheet-panel' });
+}
+
+const PANEL_LAYOUT = { x: 0, y: 100, width: 400, height: 200 };
+
+function pressOverlay(
+  tree: renderer.ReactTestRenderer,
+  locationX: number,
+  locationY: number,
+) {
+  return act(async () => {
+    overlayOf(tree).props.onPress({ nativeEvent: { locationX, locationY } });
+  });
+}
+
+async function renderPanelWithLayout(
+  tree: renderer.ReactTestRenderer,
+  layout = PANEL_LAYOUT,
+) {
+  await act(async () => {
+    panelOf(tree).props.onLayout({
+      nativeEvent: { layout, target: 1 },
+    });
+  });
+  return tree;
+}
+
 describe('AppModal', () => {
   it('renders children over a dimmed scrim when visible', async () => {
     const tree = await renderModal();
@@ -42,13 +70,46 @@ describe('AppModal', () => {
     expect(tree.root.findByProps({ children: 'modal body' })).toBeDefined();
   });
 
-  it('tapping the scrim closes while taps inside the panel do not', async () => {
+  it('tapping the scrim outside the panel closes the modal', async () => {
     let closeCalls = 0;
     const tree = await renderModal({ onClose: () => (closeCalls += 1) });
+    await renderPanelWithLayout(tree);
 
-    await act(async () => {
-      overlayOf(tree).props.onPress();
+    await pressOverlay(tree, 200, 40);
+
+    expect(closeCalls).toBe(1);
+  });
+
+  it('does not close on scrim tap when closeOnOutsidePress is false', async () => {
+    let closeCalls = 0;
+    const tree = await renderModal({
+      onClose: () => (closeCalls += 1),
+      closeOnOutsidePress: false,
     });
+
+    await pressOverlay(tree, 200, 40);
+    expect(closeCalls).toBe(0);
+  });
+
+  it('does not close when the tap lands inside the panel', async () => {
+    let closeCalls = 0;
+    const tree = await renderModal({ onClose: () => (closeCalls += 1) });
+    await renderPanelWithLayout(tree);
+
+    await pressOverlay(tree, 200, 150);
+
+    expect(closeCalls).toBe(0);
+  });
+
+  it('closes on overlay tap outside the panel after a panel interaction', async () => {
+    let closeCalls = 0;
+    const tree = await renderModal({ onClose: () => (closeCalls += 1) });
+    await renderPanelWithLayout(tree);
+
+    await pressOverlay(tree, 200, 150);
+    expect(closeCalls).toBe(0);
+
+    await pressOverlay(tree, 200, 40);
     expect(closeCalls).toBe(1);
   });
 
@@ -56,7 +117,7 @@ describe('AppModal', () => {
     const tree = await renderModal({}, 400);
 
     expect(
-      tree.root.findByProps({ testID: 'bottom-sheet-overlay' }).props.style,
+      tree.root.findByProps({ testID: 'bottom-sheet-avoid' }).props.style,
     ).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ justifyContent: 'flex-end' }),
@@ -73,7 +134,7 @@ describe('AppModal', () => {
       const tree = await renderModal({}, 1200);
 
       expect(
-        tree.root.findByProps({ testID: 'bottom-sheet-overlay' }).props.style,
+        tree.root.findByProps({ testID: 'bottom-sheet-avoid' }).props.style,
       ).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ justifyContent: 'center' }),

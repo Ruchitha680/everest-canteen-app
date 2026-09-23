@@ -1,31 +1,38 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
-import { StatusBar } from 'expo-status-bar';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
-import {
-  useActiveColorScheme,
-  useTheme,
-} from '../../../../theme/ThemeProvider';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { useToast } from '../../../toast/context/ToastContext';
 import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
-import { useCart } from '../../../cart/context/CartContext';
-import { useHasUnavailableInCart } from '../../../cart/hooks/useHasUnavailableInCart';
 import {
   ALL_CATEGORY_ID,
+  OPEN_TAB_ID,
+  RESOLVED_TAB_ID,
+  STATUS_TABS,
   TICKET_CATEGORIES,
   type TicketCategoryId,
 } from '../../types';
 import { useTicketsData } from '../../context/TicketsDataContext';
-import { ticketsForCategory } from '../../services/ticketService';
+import {
+  ticketsForCategory,
+  ticketsForStatus,
+} from '../../services/ticketService';
 import { useTicketSearch } from '../../hooks/useTicketSearch';
 import { SearchInput } from '../../../menu/components/SearchInput/SearchInput';
-import { AppHeader } from '../../../menu/components/AppHeader/AppHeader';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
+import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
+import { createSegmentOverrides } from '../../../orders/components/OrdersScreen/OrdersScreen.styles';
 import { TicketCategoryTabs } from '../TicketCategoryTabs/TicketCategoryTabs';
-import { BottomTabBar } from '../../../menu/components/BottomTabBar/BottomTabBar';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
 import { TicketCard } from '../TicketCard/TicketCard';
@@ -40,30 +47,54 @@ interface TicketsScreenProps {
 
 export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
+
+  const toast = useToast();
+
   const styles = createStyles(theme, { compact: isCompact });
-  const colorScheme = useActiveColorScheme();
+
+  const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
+
+  const { width: windowWidth } = useWindowDimensions();
+
+  const fabRight = useMemo(() => {
+    const { menuCardMaxWidth, avatarSize } = theme.dimensions;
+    const gap = theme.spacing.xl;
+    // Centered content column; on narrow windows the column spans full width.
+    const columnRight =
+      windowWidth > menuCardMaxWidth
+        ? (windowWidth + menuCardMaxWidth) / 2
+        : windowWidth;
+    // Menu cards sit one padding step inside the column; gap keeps the + clear.
+    const cardsRight = columnRight - gap;
+    const fabLeft = cardsRight + gap + theme.spacing.sm + theme.spacing.md;
+    const desiredInset = windowWidth - (fabLeft + avatarSize);
+    return Math.max(gap, desiredInset);
+  }, [theme, windowWidth]);
 
   useAndroidBackToMenu(role);
 
-  const { tickets, reportTicket, updateTicket, resolveTicket } =
+  const { tickets, reportTicket, updateTicket, resolveTicket, deleteTicket } =
     useTicketsData();
 
   const { uid: sessionUid } = useSession();
   const sessionUidOpt = sessionUid ?? undefined;
 
-  const cart = useCart();
-  const hasUnavailable = useHasUnavailableInCart();
   const isChef = role === 'chef';
 
   const { ticketId: deepLinkTicketId } = useLocalSearchParams<{
     ticketId?: string;
   }>();
 
-  const [selectedCategoryId, setSelectedCategoryId] = useState(ALL_CATEGORY_ID);
+  const { tab: deepLinkTab } = useLocalSearchParams<{
+    tab?: string;
+  }>();
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState('electrician');
+
+  const [selectedStatusId, setSelectedStatusId] = useState(OPEN_TAB_ID);
 
   const [isFormModalVisible, setIsFormModalVisible] = useState(false);
 
-  /** Present while editing an own ticket; null means raise-report mode. */
   const [editingTicket, setEditingTicket] = useState<string | null>(null);
 
   const [detailsTicketId, setDetailsTicketId] = useState<string | null>(null);
@@ -72,38 +103,71 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     null,
   );
 
+  const [deletingTicketId, setDeletingTicketId] = useState<string | null>(null);
+
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resolveInFlightRef = useRef(false);
+
   const [resolving, setResolving] = useState(false);
 
+  const deleteInFlightRef = useRef(false);
+
+  const [deleting, setDeleting] = useState(false);
+
+  // Tabs keep inactive screens attached (detachInactiveScreens: false) so
+  // switching never re-layouts the ticket list. Dismiss modal overlays when
+  // the screen loses focus so a form, details or confirmation dialog can't
+  // linger over another tab. A blur listener (not useIsFocused) is used so
+  // tab switches don't force a re-render of the whole list: with no overlay
+  // open the dismiss setters are no-ops and React bails out.
+  const navigation = useNavigation();
+
+  const scrollRef = useRef<ScrollView>(null);
+
   useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [selectedStatusId, selectedCategoryId]);
 
-  function showToast(message: string): void {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+        // Returning to the screen (tabs keep it mounted) should always surface
+        // the default Open tab rather than a previously-selected one.
+        setSelectedStatusId(OPEN_TAB_ID);
+      }),
+    [navigation],
+  );
 
-    setToastMessage(message);
+  useEffect(
+    () =>
+      navigation.addListener('blur', () => {
+        setIsFormModalVisible(false);
+        setEditingTicket(null);
+        setDetailsTicketId(null);
+        setResolvingTicketId(null);
+        setDeletingTicketId(null);
+      }),
+    [navigation],
+  );
 
-    toastTimerRef.current = setTimeout(() => {
-      toastTimerRef.current = null;
-      setToastMessage(null);
-    }, 3000);
+  function showToast(message: string, header: string): void {
+    toast.show(message, { header, type: 'success' });
   }
 
+  const statusTickets = useMemo(
+    () =>
+      ticketsForStatus(
+        tickets,
+        selectedStatusId === RESOLVED_TAB_ID ? 'Resolved' : 'Open',
+      ),
+    [tickets, selectedStatusId],
+  );
+
   const categoryTickets = useMemo(
-    () => ticketsForCategory(tickets, selectedCategoryId),
-    [tickets, selectedCategoryId],
+    () => ticketsForCategory(statusTickets, selectedCategoryId),
+    [statusTickets, selectedCategoryId],
   );
 
   const {
@@ -112,20 +176,10 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     results: visibleTickets,
   } = useTicketSearch(categoryTickets);
 
-  const selectedCategory = TICKET_CATEGORIES.find(
-    (category) => category.id === selectedCategoryId,
-  );
-
-  // Reset search when switching category tabs.
   useEffect(() => {
     setQuery('');
-  }, [selectedCategoryId, setQuery]);
+  }, [selectedCategoryId, selectedStatusId, setQuery]);
 
-  // A push notification may deep-link to a specific ticket: on Web the service
-  // worker (notificationclick) either focuses an open tab and posts an
-  // OPEN_TICKET window message, or opens /tickets?ticketId=...; on native the
-  // notification tap routes here with the same query param. Both just open the
-  // details modal for that ticket.
   useEffect(() => {
     if (typeof deepLinkTicketId === 'string' && deepLinkTicketId.length > 0) {
       setDetailsTicketId(deepLinkTicketId);
@@ -133,16 +187,26 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   }, [deepLinkTicketId]);
 
   useEffect(() => {
+    if (deepLinkTab === RESOLVED_TAB_ID) {
+      setSelectedStatusId(RESOLVED_TAB_ID);
+    }
+  }, [deepLinkTab]);
+
+  useEffect(() => {
     if (Platform.OS !== 'web') {
       return undefined;
     }
+
     const onMessage = (event: MessageEvent): void => {
       const { type, ticketId: eventTicketId } = event.data ?? {};
+
       if (type === 'OPEN_TICKET' && typeof eventTicketId === 'string') {
         setDetailsTicketId(eventTicketId);
       }
     };
+
     window.addEventListener('message', onMessage);
+
     return () => {
       window.removeEventListener('message', onMessage);
     };
@@ -166,25 +230,17 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
       : undefined;
   }, [editingTicket, tickets]);
 
-  function handleTabSelect(tab: 'menu' | 'orders' | 'tickets'): void {
-    if (tab === 'tickets') {
-      return;
-    }
-
-    router.push(`/${tab}`);
-  }
-
   function openRaiseForm(): void {
     setActionError(null);
     setEditingTicket(null);
     setIsFormModalVisible(true);
   }
 
-  function openEditForm(ticketId: string): void {
+  const openEditForm = useCallback((ticketId: string) => {
     setActionError(null);
     setEditingTicket(ticketId);
     setIsFormModalVisible(true);
-  }
+  }, []);
 
   async function submitForm(draft: {
     title: string;
@@ -209,6 +265,9 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
       showToast(
         isEdit ? strings.tickets.updateSuccess : strings.tickets.reportSuccess,
+        isEdit
+          ? strings.tickets.updateSuccessHeader
+          : strings.tickets.reportSuccessHeader,
       );
     }
 
@@ -230,23 +289,47 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     resolveInFlightRef.current = false;
     setResolving(false);
     setResolvingTicketId(null);
+
     setActionError(succeeded ? null : strings.tickets.actionFailed);
+  }
+
+  const openDeleteForm = useCallback((ticketId: string) => {
+    setActionError(null);
+    setDeletingTicketId(ticketId);
+  }, []);
+
+  async function confirmDelete(): Promise<void> {
+    const ticketId = deletingTicketId;
+
+    if (!ticketId || deleteInFlightRef.current) {
+      return;
+    }
+
+    deleteInFlightRef.current = true;
+    setDeleting(true);
+
+    const succeeded = await deleteTicket(ticketId);
+
+    deleteInFlightRef.current = false;
+    setDeleting(false);
+    setDeletingTicketId(null);
+    setDetailsTicketId(null);
+
+    if (succeeded) {
+      setActionError(null);
+      showToast(
+        strings.tickets.deleteSuccess,
+        strings.tickets.deleteSuccessHeader,
+      );
+    } else {
+      setActionError(strings.tickets.actionFailed);
+    }
   }
 
   return (
     <View style={styles.screen}>
-      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-
-      <AppHeader
-        role={role}
-        isCompact={isCompact}
-        activeTab="tickets"
-        onSelectTab={handleTabSelect}
-        ordersDot={cart.hasItems}
-        ordersDotWarning={hasUnavailable}
-      />
-
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -257,22 +340,38 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
             a Fragment) so stickyHeaderIndices can pin only it — the ticket
             list below stays free to scroll. */}
         <View style={styles.filterBarSticky}>
-          <SearchInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={strings.tickets.searchPlaceholder}
-          />
+          <View style={styles.filterItem}>
+            <SearchInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={strings.tickets.searchPlaceholder}
+            />
+          </View>
+
+          <View style={styles.filterItem}>
+            <SegmentedToggle
+              options={STATUS_TABS.map((tab) => ({
+                key: tab.id,
+                label:
+                  tab.id === RESOLVED_TAB_ID
+                    ? strings.tickets.resolvedTabLabel
+                    : strings.tickets.openTabLabel,
+              }))}
+              activeKey={selectedStatusId}
+              onChange={setSelectedStatusId}
+              testIDPrefix="status-tab"
+              styleOverrides={segmentStyles}
+            />
+          </View>
+
           <TicketCategoryTabs
-            categories={TICKET_CATEGORIES}
+            categories={TICKET_CATEGORIES.filter(
+              (category) => category.id !== ALL_CATEGORY_ID,
+            )}
             selectedId={selectedCategoryId}
             onSelect={setSelectedCategoryId}
             isCompact={isCompact}
           />
-        </View>
-
-        <View style={styles.sectionHeading} testID="category-heading">
-          <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
-          <Text style={styles.sectionTitle}>{selectedCategory?.label}</Text>
         </View>
 
         {actionError ? (
@@ -283,15 +382,13 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
         {visibleTickets.length === 0 ? (
           <CenteredState
-            emoji={
-              query.length > 0
-                ? '🔍'
-                : (selectedCategory?.emoji ?? strings.menu.emptyCategoryEmoji)
-            }
+            emoji={query.length > 0 ? '🔍' : strings.tickets.emptyEmoji}
             message={
               query.length > 0
                 ? strings.tickets.searchNoResults
-                : strings.tickets.emptyMessage
+                : selectedStatusId === RESOLVED_TAB_ID
+                  ? strings.tickets.emptyResolvedMessage
+                  : strings.tickets.emptyOpenMessage
             }
             testID={
               query.length > 0 ? 'search-empty-state' : 'empty-category-state'
@@ -318,6 +415,12 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
                     ? openEditForm
                     : undefined
                 }
+                onDelete={
+                  ticket.raisedByUid.length > 0 &&
+                  ticket.raisedByUid === sessionUid
+                    ? openDeleteForm
+                    : undefined
+                }
               />
             ))}
           </View>
@@ -328,20 +431,11 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         testID="fab-report-ticket"
         accessibilityRole="button"
         accessibilityLabel={strings.tickets.reportTitle}
-        style={styles.fab}
+        style={[styles.fab, { right: fabRight }]}
         onPress={openRaiseForm}
       >
         <Text style={styles.fabIcon}>+</Text>
       </Pressable>
-
-      {isCompact ? (
-        <BottomTabBar
-          activeTab="tickets"
-          onSelect={handleTabSelect}
-          ordersDot={cart.hasItems}
-          ordersDotWarning={hasUnavailable}
-        />
-      ) : null}
 
       <ReportIssueModal
         visible={isFormModalVisible}
@@ -359,6 +453,10 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         ticketId={detailsTicketId}
         isChef={isChef}
         sessionUid={sessionUidOpt}
+        onDelete={(ticketId) => {
+          setDetailsTicketId(null);
+          openDeleteForm(ticketId);
+        }}
         onClose={() => {
           setDetailsTicketId(null);
         }}
@@ -378,16 +476,19 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         loading={resolving}
       />
 
-      {toastMessage ? (
-        <View
-          style={styles.toast}
-          testID="tickets-toast"
-          accessibilityRole="alert"
-        >
-          <Feather name="check-circle" size={18} color={theme.colors.green} />
-          <Text style={styles.toastText}>{toastMessage}</Text>
-        </View>
-      ) : null}
+      <ConfirmDialog
+        visible={deletingTicketId !== null}
+        onCancel={() => {
+          setDeletingTicketId(null);
+        }}
+        onConfirm={() => {
+          void confirmDelete();
+        }}
+        title={strings.tickets.deleteConfirmTitle}
+        body={strings.tickets.deleteConfirmBody}
+        variant="delete"
+        loading={deleting}
+      />
     </View>
   );
 }

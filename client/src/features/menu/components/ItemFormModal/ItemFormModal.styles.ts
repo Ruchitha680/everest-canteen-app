@@ -12,6 +12,10 @@ export const createStyles = ({
     sheet: {
       gap: spacing.md,
       paddingBottom: spacing.md,
+      flexShrink: 1,
+    },
+    scroll: {
+      flexShrink: 1,
     },
     sheetContent: {
       gap: spacing.xs + 2,
@@ -40,24 +44,6 @@ export const createStyles = ({
     },
     stepperSlot: {
       flexDirection: 'row',
-    },
-    multiline: {
-      minHeight: typography.size.lg * 4,
-      textAlignVertical: 'top',
-    },
-    input: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.field,
-      paddingVertical: spacing.md - 2,
-      paddingHorizontal: spacing.lg,
-      fontFamily: fonts.regular,
-      fontSize: typography.size.sm,
-      color: colors.text,
-    },
-    inputError: {
-      borderColor: colors.error,
     },
     errorText: {
       fontFamily: fonts.medium,

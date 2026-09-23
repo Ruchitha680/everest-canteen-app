@@ -1,24 +1,23 @@
 import { createHmac } from 'node:crypto';
 
-import { getCart } from '../models/cartModel';
+import {
+  claimPaymentIntentAndCreateOrder,
+  getPaymentIntent,
+} from '../models/paymentIntentModel';
 import { getMenuItem } from '../models/menuModel';
-import { createOrder, orderIdExists } from '../models/orderModel';
-import { getRazorpayKeySecret } from '../config/env';
+import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
 import { getCanteenFirestore } from '../config/firebase';
 import { sendOrderPlacedNotification } from './notificationService';
 
-jest.mock('../models/cartModel', () => ({ getCart: jest.fn() }));
-jest.mock('../models/menuModel', () => ({ getMenuItem: jest.fn() }));
-jest.mock('../models/orderModel', () => ({
-  createOrder: jest.fn(),
-  findOrderByOrderId: jest.fn(),
-  listConfirmedOrdersNewestFirst: jest.fn(),
-  listDoneOrdersDescending: jest.fn(),
-  listOrdersByUid: jest.fn(),
-  orderIdExists: jest.fn(),
-  transitionOrderToDone: jest.fn(),
+jest.mock('../models/paymentIntentModel', () => ({
+  claimPaymentIntentAndCreateOrder: jest.fn(),
+  getPaymentIntent: jest.fn(),
 }));
-jest.mock('../config/env', () => ({ getRazorpayKeySecret: jest.fn() }));
+jest.mock('../models/menuModel', () => ({ getMenuItem: jest.fn() }));
+jest.mock('../config/env', () => ({
+  getRazorpayKeyId: jest.fn(),
+  getRazorpayKeySecret: jest.fn(),
+}));
 
 jest.mock('../config/firebase', () => ({
   getCanteenFirestore: jest.fn(() => ({
@@ -39,10 +38,10 @@ import {
   confirmPaymentAndCreateOrder,
 } from './orderService';
 
-const mockGetCart = jest.mocked(getCart);
+const mockClaimIntent = jest.mocked(claimPaymentIntentAndCreateOrder);
+const mockGetPaymentIntent = jest.mocked(getPaymentIntent);
 const mockGetMenuItem = jest.mocked(getMenuItem);
-const mockCreateOrder = jest.mocked(createOrder);
-const mockOrderIdExists = jest.mocked(orderIdExists);
+const mockGetKeyId = jest.mocked(getRazorpayKeyId);
 const mockGetKeySecret = jest.mocked(getRazorpayKeySecret);
 const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
 const mockSendOrderPlacedNotification = jest.mocked(
@@ -69,6 +68,23 @@ function validSignature() {
   );
 }
 
+const INTENT = {
+  uid: 'user-1',
+  razorpayOrderId: 'order_RB58MiP5SPFYyM',
+  items: [
+    {
+      itemId: 'item-1',
+      name: 'Vada Pav',
+      unitPriceRupees: 15,
+      quantity: 2,
+    },
+  ],
+  amountPaise: 3000,
+  currency: 'INR' as const,
+  status: 'pending' as const,
+  createdAt: '2026-08-24T03:00:00.000Z',
+};
+
 function mockUserNotificationPath(): void {
   mockSendOrderPlacedNotification.mockResolvedValue(undefined);
 
@@ -85,141 +101,73 @@ function mockUserNotificationPath(): void {
 }
 
 beforeEach(() => {
-  mockGetCart.mockReset();
+  mockClaimIntent.mockReset();
+  mockGetPaymentIntent.mockReset();
   mockGetMenuItem.mockReset();
-  mockCreateOrder.mockReset();
-  mockOrderIdExists.mockReset();
+  mockGetKeyId.mockReset();
   mockGetKeySecret.mockReset();
   mockGetCanteenFirestore.mockReset();
   mockSendOrderPlacedNotification.mockReset();
 
   mockGetKeySecret.mockReturnValue(SECRET);
-  mockOrderIdExists.mockResolvedValue(false);
+  mockGetKeyId.mockReturnValue('rzp_test_key1234');
+  mockGetPaymentIntent.mockResolvedValue(INTENT);
+  mockClaimIntent.mockImplementation(
+    async (_razorpayOrderId, _razorpayPaymentId, buildOrder) => {
+      const order = buildOrder('ORD-1234');
+      return { kind: 'created', order, orderDocId: 'doc-1' };
+    },
+  );
   mockUserNotificationPath();
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ status: 'captured', id: 'pay_29QQoUBi66xm2f' }),
+  }) as unknown as typeof fetch;
 });
 
-describe('orderService — cart validation against menu', () => {
-  it('rejects order when cart has an unavailable item', async () => {
-    mockGetCart.mockResolvedValue({
-      items: [
-        {
-          itemId: 'item-1',
-          name: 'Egg Biryani',
-          unitPrice: 80,
-          qty: 1,
-        },
-      ],
-      updatedAt: 1,
-    });
-
-    mockGetMenuItem.mockResolvedValue({
-      id: 'item-1',
-      name: 'Egg Biryani',
-      price: 80,
-      available: false,
-      minQuantity: null,
-      categoryId: 'lunch',
-    });
+describe('orderService — intent snapshot is authoritative for the order', () => {
+  it('rejects confirmation for a checkout that never produced a payment intent', async () => {
+    mockGetPaymentIntent.mockResolvedValue(null);
 
     await expect(
       confirmPaymentAndCreateOrder('user-1', {
         ...CONFIRMATION,
         razorpaySignature: validSignature(),
       }),
-    ).rejects.toThrow(OrderValidationError);
+    ).rejects.toBeInstanceOf(OrderValidationError);
 
-    await expect(
-      confirmPaymentAndCreateOrder('user-1', {
-        ...CONFIRMATION,
-        razorpaySignature: validSignature(),
-      }),
-    ).rejects.toThrow(/unavailable/i);
-
-    expect(mockCreateOrder).not.toHaveBeenCalled();
+    expect(mockClaimIntent).not.toHaveBeenCalled();
   });
 
-  it('rejects order when cart qty is below minimum', async () => {
-    mockGetCart.mockResolvedValue({
-      items: [
-        {
-          itemId: 'item-1',
-          name: 'Samosa',
-          unitPrice: 15,
-          qty: 3,
-        },
-      ],
-      updatedAt: 1,
-    });
-
-    mockGetMenuItem.mockResolvedValue({
-      id: 'item-1',
-      name: 'Samosa',
-      price: 15,
-      available: true,
-      minQuantity: 5,
-      categoryId: 'snacks',
-    });
+  it('rejects confirmation when the intent belongs to another user', async () => {
+    mockGetPaymentIntent.mockResolvedValue({ ...INTENT, uid: 'hacker' });
 
     await expect(
       confirmPaymentAndCreateOrder('user-1', {
         ...CONFIRMATION,
         razorpaySignature: validSignature(),
       }),
-    ).rejects.toThrow(OrderValidationError);
+    ).rejects.toBeInstanceOf(OrderValidationError);
 
-    await expect(
-      confirmPaymentAndCreateOrder('user-1', {
-        ...CONFIRMATION,
-        razorpaySignature: validSignature(),
-      }),
-    ).rejects.toThrow(/minimum/i);
-
-    expect(mockCreateOrder).not.toHaveBeenCalled();
+    expect(mockClaimIntent).not.toHaveBeenCalled();
   });
 
-  it('rejects order when item no longer exists in menu', async () => {
-    mockGetCart.mockResolvedValue({
-      items: [
-        {
-          itemId: 'deleted-item',
-          name: 'Ghost',
-          unitPrice: 10,
-          qty: 1,
-        },
-      ],
-      updatedAt: 1,
-    });
-
-    mockGetMenuItem.mockResolvedValue(null);
-
+  it('rejects a tampered signature without reading the intent', async () => {
     await expect(
       confirmPaymentAndCreateOrder('user-1', {
         ...CONFIRMATION,
-        razorpaySignature: validSignature(),
+        razorpaySignature: signatureFor('order_OTHER', 'pay_OTHER'),
       }),
-    ).rejects.toThrow(OrderValidationError);
+    ).rejects.toBeInstanceOf(OrderValidationError);
 
-    await expect(
-      confirmPaymentAndCreateOrder('user-1', {
-        ...CONFIRMATION,
-        razorpaySignature: validSignature(),
-      }),
-    ).rejects.toThrow(/no longer available/i);
+    expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+    expect(mockClaimIntent).not.toHaveBeenCalled();
   });
 
-  it('succeeds when all items are valid and uses current menu price', async () => {
-    mockGetCart.mockResolvedValue({
-      items: [
-        {
-          itemId: 'item-1',
-          name: 'Vada Pav',
-          unitPrice: 15,
-          qty: 2,
-        },
-      ],
-      updatedAt: 1,
-    });
-
+  it('builds the order from the charged intent snapshot even if the menu price moved', async () => {
+    // The customer was charged 15/unit at checkout; the menu now reads 20. The
+    // order must still charge the snapshot price so a price change can never
+    // create a wrong-total order after payment succeeds.
     mockGetMenuItem.mockResolvedValue({
       id: 'item-1',
       name: 'Vada Pav',
@@ -234,9 +182,44 @@ describe('orderService — cart validation against menu', () => {
       razorpaySignature: validSignature(),
     });
 
-    expect(result.order.items[0]!.unitPriceRupees).toBe(20);
-    expect(result.order.items[0]!.lineAmountPaise).toBe(4000);
-    expect(result.order.amountPaise).toBe(4000);
-    expect(mockCreateOrder).toHaveBeenCalledTimes(1);
+    expect(result.order.items[0]!.unitPriceRupees).toBe(15);
+    expect(result.order.items[0]!.lineAmountPaise).toBe(3000);
+    expect(result.order.amountPaise).toBe(3000);
+    expect(mockGetMenuItem).not.toHaveBeenCalled();
+    expect(mockClaimIntent).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns the existing order without re-notifying when a webhook already claimed the intent', async () => {
+    mockClaimIntent.mockResolvedValueOnce({
+      kind: 'existing',
+      order: {
+        orderId: 'ORD-1234',
+        uid: 'user-1',
+        status: 'Confirmed',
+        createdAt: '2026-08-24T03:00:00.000Z',
+        items: [
+          {
+            itemId: 'item-1',
+            name: 'Vada Pav',
+            unitPriceRupees: 15,
+            quantity: 2,
+            lineAmountPaise: 3000,
+          },
+        ],
+        amountPaise: 3000,
+        currency: 'INR',
+        razorpayOrderId: 'order_RB58MiP5SPFYyM',
+        razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+      },
+      orderDocId: 'doc-1',
+    });
+
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: validSignature(),
+    });
+
+    expect(result.order.orderId).toBe('ORD-1234');
+    expect(mockSendOrderPlacedNotification).not.toHaveBeenCalled();
   });
 });

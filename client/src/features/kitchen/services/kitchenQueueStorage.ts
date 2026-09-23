@@ -5,7 +5,11 @@ import type { OrderSummary } from '../../orders/types';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
 import { fetchPendingKitchenQueue } from './kitchenApi';
-import { subscribeRemotePendingOrders } from './kitchenRealtime';
+import {
+  realtimeKitchenSSESupported,
+  subscribeRemotePendingOrders,
+  subscribeRemotePendingOrdersSSE,
+} from './kitchenRealtime';
 
 export const KITCHEN_QUEUE_STORAGE_KEY = 'kitchen.queue.v1';
 
@@ -159,15 +163,37 @@ export function subscribeToKitchenQueue(
             (orders) => {
               void saveKitchenQueue(orders).then(handler);
             },
-            // Snapshot failed (network/rules): degrade to polling, loudly.
+            // Snapshot failed (network/rules): keep the known queue on screen.
+            // A timer HTTP poll here would flood the web network tab, so we
+            // rely on focus/mount refetches instead.
             () => {
               warnSnapshotFailedOnce();
-              stopPolling = stopPolling ?? startPolling();
             },
           ),
         );
       } catch {
-        stopPolling = startPolling();
+        warnSnapshotFailedOnce();
+      }
+    } else if (realtimeKitchenSSESupported()) {
+      let fellBack = false;
+      const startFallbackPolling = () => {
+        if (!fellBack) {
+          fellBack = true;
+          stopPolling = startPolling();
+        }
+      };
+      try {
+        unsubscribers.push(
+          subscribeRemotePendingOrdersSSE(
+            (orders) => {
+              void saveKitchenQueue(orders).then(handler);
+            },
+            startFallbackPolling,
+            getAuthToken,
+          ),
+        );
+      } catch {
+        startFallbackPolling();
       }
     } else {
       stopPolling = startPolling();

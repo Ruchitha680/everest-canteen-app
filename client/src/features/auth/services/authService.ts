@@ -1,14 +1,20 @@
 import {
-  signInWithEmailAndPassword,
+  signInWithCustomToken,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
 import { Platform } from 'react-native';
 
+import { requestPasswordLogin } from '../../../services/authApi';
 import { apiBaseUrl } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import type { Role, SignInResult, ValidationError } from '../types';
+import {
+  encryptPassword,
+  LOGIN_PASSWORD_MAX_CHARS,
+} from '../utils/passwordEncryption';
 import { checkSession, logoutSession } from './sessionService';
-import { storeOwnSession } from './sessionTracker';
+import { getOwnSession, storeOwnSession } from './sessionTracker';
 
 export const SIGN_IN_LATENCY_MS = 500;
 
@@ -19,10 +25,6 @@ function chefEmail(): string {
   return (process.env.EXPO_PUBLIC_CHEF_EMAIL ?? '').trim().toLowerCase();
 }
 
-function chefPassword(): string {
-  return process.env.EXPO_PUBLIC_CHEF_PASSWORD ?? '';
-}
-
 function userDomain(): string {
   return (process.env.EXPO_PUBLIC_USER_DOMAIN ?? DEFAULT_USER_DOMAIN)
     .trim()
@@ -31,16 +33,6 @@ function userDomain(): string {
 
 export function validateEmail(email: string): boolean {
   return EMAIL_PATTERN.test(email.trim());
-}
-
-export function matchesChefCredentials(
-  email: string,
-  password: string,
-): boolean {
-  return (
-    email.trim().toLowerCase() === chefEmail() &&
-    password.trim() === chefPassword()
-  );
 }
 
 export function isUserEmail(email: string): boolean {
@@ -77,16 +69,16 @@ async function userDocumentExists(
   }
 }
 
-function mapFirebaseAuthError(error: unknown): ValidationError {
-  const code = (error as { code?: string } | null)?.code;
-  switch (code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
+function mapPasswordLoginError(error: string): ValidationError {
+  switch (error) {
+    case 'invalidCredentials':
       return 'invalidCredentials';
-    case 'auth/too-many-requests':
-      return 'tooManyRequests';
-    case 'auth/user-disabled':
+    case 'userDisabled':
       return 'userDisabled';
+    case 'rateLimited':
+      return 'tooManyRequests';
+    case 'networkError':
+      return 'networkError';
     default:
       return 'unexpectedError';
   }
@@ -96,8 +88,24 @@ export function generateSessionId(): string {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
 }
 
+function isPastedCiphertext(password: string): boolean {
+  const prefix = 'enc:';
+  const trimmed = password.trim();
+  if (trimmed.startsWith(prefix)) {
+    const payload = trimmed.slice(prefix.length);
+    if (payload.length >= 100 && /^[A-Za-z0-9+/=]+$/.test(payload)) {
+      return true;
+    }
+  }
+  return trimmed.length > LOGIN_PASSWORD_MAX_CHARS;
+}
+
 async function checkSessionConflict(role: Role): Promise<SignInResult> {
   const sessionId = generateSessionId();
+  const fcmToken = await Promise.race([
+    getDeviceFCMToken().catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+  ]);
   const result = await checkSession({
     sessionId,
     deviceInfo: {
@@ -105,13 +113,35 @@ async function checkSessionConflict(role: Role): Promise<SignInResult> {
       userAgent:
         typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
     },
+    fcmToken: fcmToken ?? undefined,
   });
 
   if (!result.ok) {
+    console.error('[signIn][checkSession] failed:', result.error);
     return { ok: false, error: result.error };
   }
 
   if (result.status === 'conflict') {
+    const auth = getFirebaseAuth();
+    const uid = auth.currentUser?.uid;
+
+    // A second sign-in while another tab of THIS SAME browser holds the live
+    // session is not a takeover. The browser-wide localStorage record mirrors
+    // the shared Firebase login, so when the conflicted session matches it the
+    // member is just re-entering the session this browser already owns — enter
+    // silently instead of showing the "Continue here" prompt or replacing (and
+    // kicking) the sibling tab. Single-session semantics stay intact for
+    // genuinely different devices, whose own record can never match.
+    const ownSessionId = uid ? await getOwnSession(uid) : null;
+    if (ownSessionId && result.existingSession?.sessionId === ownSessionId) {
+      return {
+        ok: true,
+        role,
+        sessionPersisted: true,
+        sessionId: ownSessionId,
+      };
+    }
+
     return {
       ok: true,
       role,
@@ -124,7 +154,13 @@ async function checkSessionConflict(role: Role): Promise<SignInResult> {
   const auth = getFirebaseAuth();
   const uid = auth.currentUser?.uid;
   if (uid) {
-    storeOwnSession(uid, result.sessionId);
+    try {
+      storeOwnSession(uid, result.sessionId);
+    } catch (error) {
+      // Best-effort bookmarking of the own session id. A storage failure here
+      // must never fail a successful server-side registration.
+      console.error('[signIn][storeOwnSession] failed:', error);
+    }
   }
 
   return {
@@ -151,51 +187,55 @@ export async function signIn(
 
   await delay(SIGN_IN_LATENCY_MS);
 
-  if (normalizedEmail === chefEmail()) {
-    if (password.trim().length === 0) {
-      return { ok: false, error: 'passwordRequired' };
-    }
-    if (!matchesChefCredentials(trimmedEmail, password)) {
-      return { ok: false, error: 'invalidCredentials' };
-    }
-    // Spec 010: mark successful chef sessions as persisted so callers can
-    // rely on built-in storage restoring them; failures stay an error per
-    // the strict chef login contract.
-    try {
-      await signInWithEmailAndPassword(
-        getFirebaseAuth(),
-        normalizedEmail,
-        password.trim(),
-      );
-      return checkSessionConflict('chef');
-    } catch {
-      return { ok: false, error: 'invalidCredentials' };
-    }
+  const isChef = normalizedEmail === chefEmail();
+  if (!isChef && !isUserEmail(trimmedEmail)) {
+    return { ok: false, error: 'organizationOnly' };
   }
 
-  if (isUserEmail(trimmedEmail)) {
-    if (password.trim().length === 0) {
-      return { ok: false, error: 'passwordRequired' };
-    }
+  const trimmedPassword = password.trim();
+  if (trimmedPassword.length === 0) {
+    return { ok: false, error: 'passwordRequired' };
+  }
+
+  if (isPastedCiphertext(trimmedPassword)) {
+    return { ok: false, error: 'invalidCredentials' };
+  }
+
+  if (!isChef) {
     // Firestore pre-check: without a registered profile there is nothing
-    // to sign in to, so skip Firebase entirely and prompt for registration.
+    // to sign in to, so skip the login entirely and prompt for registration.
     const accountExists = await userDocumentExists(normalizedEmail);
     if (accountExists === false) {
       return { ok: false, error: 'accountNotFound' };
     }
-    try {
-      await signInWithEmailAndPassword(
-        getFirebaseAuth(),
-        normalizedEmail,
-        password.trim(),
-      );
-      return checkSessionConflict('user');
-    } catch (error) {
-      return { ok: false, error: mapFirebaseAuthError(error) };
-    }
   }
 
-  return { ok: false, error: 'organizationOnly' };
+  const encrypted = encryptPassword(trimmedPassword);
+  if (!encrypted) {
+    console.error(
+      '[signIn] EXPO_PUBLIC_LOGIN_PUBLIC_KEY missing or encryption failed; refusing plaintext sign-in.',
+    );
+    return { ok: false, error: 'unexpectedError' };
+  }
+
+  const outcome = await requestPasswordLogin(normalizedEmail, encrypted);
+  if (!outcome.ok) {
+    return { ok: false, error: mapPasswordLoginError(outcome.error) };
+  }
+
+  try {
+    await signInWithCustomToken(getFirebaseAuth(), outcome.token);
+  } catch (error) {
+    console.error('[signIn] custom-token exchange failed:', error);
+    return { ok: false, error: 'networkError' };
+  }
+
+  try {
+    return await checkSessionConflict(isChef ? 'chef' : 'user');
+  } catch (error) {
+    console.error('[signIn][checkSessionConflict] threw:', error);
+    return { ok: false, error: 'networkError' };
+  }
 }
 
 /**
@@ -205,7 +245,9 @@ export async function signIn(
  */
 export async function signOut(): Promise<void> {
   try {
-    await logoutSession();
+    const uid = getFirebaseAuth().currentUser?.uid;
+    const sessionId = uid ? await getOwnSession(uid) : null;
+    await logoutSession(sessionId ?? undefined);
   } catch {
     // Best-effort: session cleanup failed, proceed with Firebase sign-out.
   }

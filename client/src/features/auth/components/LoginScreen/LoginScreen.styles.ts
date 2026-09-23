@@ -1,26 +1,48 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 import { fonts } from '../../../../theme/fonts';
+import strings from '../../../../constants/strings.json';
 
 export const MOBILE_MAX_WIDTH = 900;
-export const HEADER_HEIGHT_PERCENT = '24.8%';
-export const FORM_MAX_WIDTH = 580;
+export const FORM_MAX_WIDTH = 460;
 
-const INTRO_TOP_PADDING = 48;
-const INTRO_TITLE_FONT = fonts.bold;
+const {
+  paddingTop,
+  paddingBottom,
+  gap,
+  badgeSize,
+  badgeRadius,
+  iconWidth,
+  iconHeight,
+  wordmarkSize,
+} = strings.styles.authHeader;
+
+export const HEADER_PADDING_TOP = paddingTop;
+export const HEADER_BOTTOM_PADDING = paddingBottom;
+export const HEADER_GAP = gap;
+export const HEADER_BADGE_SIZE = badgeSize;
+export const HEADER_BADGE_RADIUS = badgeRadius;
+export const HEADER_ICON_WIDTH = iconWidth;
+export const HEADER_ICON_HEIGHT = iconHeight;
+export const HEADER_WORDMARK_SIZE = wordmarkSize;
+
+const INTRO_TOP_PADDING = 16;
 const INTRO_SUBTITLE_GAP = 11;
-const HEADER_BOTTOM_PADDING = 50;
-const BADGE_SIZE = 64;
-const BADGE_RADIUS = 12;
-const WORDMARK_SIZE = 30;
-const INTRO_TITLE_SIZE_COMPACT = 26;
-const INTRO_TITLE_SIZE_WIDE = 34;
-const INTRO_TITLE_LINE_HEIGHT_COMPACT = 31;
-const INTRO_TITLE_LINE_HEIGHT_WIDE = 41;
-const INTRO_SUBTITLE_SIZE = 19;
-const INTRO_SUBTITLE_LINE_HEIGHT = 24;
+
+/** Shared auth intro heading typography, reused by every auth screen so a
+ * given screen's title/subtitle always match the Sign-In page. */
+export const INTRO_TITLE_FONT = fonts.bold;
+export const INTRO_TITLE_SIZE_COMPACT = 26;
+export const INTRO_TITLE_SIZE_WIDE = 34;
+export const INTRO_TITLE_LINE_HEIGHT_COMPACT = 31;
+export const INTRO_TITLE_LINE_HEIGHT_WIDE = 41;
+export const INTRO_SUBTITLE_SIZE = 19;
+export const INTRO_SUBTITLE_LINE_HEIGHT = 24;
+
 const SUBMIT_HEIGHT = 64;
-const SUBMIT_LABEL_SIZE = 18;
+
+/** Primary CTA label size, shared by every auth screen's primary button. */
+export const SUBMIT_LABEL_SIZE = 18;
 
 export const createStyles = (
   { colors, fonts, palette, radius, spacing, typography }: Theme,
@@ -38,24 +60,25 @@ export const createStyles = (
     header: {
       backgroundColor: colors.brandHeader,
       alignItems: 'center',
-      paddingTop: spacing.l * 2 + spacing.m + topInset,
-      paddingBottom: HEADER_BOTTOM_PADDING,
-      gap: spacing.m,
+      paddingTop: s(HEADER_PADDING_TOP) + topInset,
+      paddingBottom: s(HEADER_BOTTOM_PADDING),
+      gap: s(HEADER_GAP),
     },
     brandBadge: {
-      width: BADGE_SIZE,
-      height: BADGE_SIZE,
-      borderRadius: BADGE_RADIUS,
+      width: s(HEADER_BADGE_SIZE),
+      height: s(HEADER_BADGE_SIZE),
+      borderRadius: s(HEADER_BADGE_RADIUS),
       backgroundColor: colors.badgeTint,
       alignItems: 'center',
       justifyContent: 'center',
     },
     brandIcon: {
-      fontSize: typography.size.xxl,
+      width: s(HEADER_ICON_WIDTH),
+      height: s(HEADER_ICON_HEIGHT),
     },
     appName: {
       fontFamily: fonts.semibold,
-      fontSize: WORDMARK_SIZE,
+      fontSize: s(HEADER_WORDMARK_SIZE),
       color: palette.white,
     },
     scroll: {
@@ -65,11 +88,12 @@ export const createStyles = (
       alignItems: 'center',
       paddingHorizontal: spacing.lg,
       paddingTop: INTRO_TOP_PADDING,
-      paddingBottom: spacing.xxl + bottomInset,
+      paddingBottom: spacing.l + bottomInset,
     },
     form: {
       width: '100%',
       maxWidth: FORM_MAX_WIDTH,
+      marginTop: spacing.md,
     },
     welcomeTitle: {
       fontFamily: INTRO_TITLE_FONT,
@@ -89,7 +113,7 @@ export const createStyles = (
       color: colors.introMuted,
       textAlign: 'left',
       marginTop: INTRO_SUBTITLE_GAP,
-      marginBottom: spacing.xxl,
+      marginBottom: spacing.m,
     },
     submit: {
       height: s(SUBMIT_HEIGHT),
@@ -140,24 +164,6 @@ export const createStyles = (
       fontSize: typography.size.sm,
       color: colors.accent,
       textAlign: 'center',
-    },
-    toast: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.sm,
-      marginTop: spacing.md,
-      paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.md,
-      borderRadius: radius.field,
-      backgroundColor: colors.lightDelete,
-    },
-    toastText: {
-      fontFamily: fonts.regular,
-      fontSize: typography.size.md,
-      color: colors.delete,
-      textAlign: 'center',
-      flexShrink: 1,
     },
   });
 };

@@ -16,10 +16,9 @@ export interface MenuItemDocument {
   price: number;
   available: boolean;
   minQuantity: number | null;
+  maxQuantity?: number | null;
   categoryId: string;
 }
-
-export type AddCartItemRequest = { itemId?: unknown };
 
 export interface CartResponse {
   cart: {

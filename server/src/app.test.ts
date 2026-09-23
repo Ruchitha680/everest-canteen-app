@@ -1,8 +1,9 @@
 import request from 'supertest';
+import { createHmac } from 'node:crypto';
 import { createApp } from './app';
-import { clearUsers } from './services/usersService';
 
 process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
+process.env.RAZORPAY_WEBHOOK_SECRET = 'webhook_secret_test';
 
 describe('HTTP contract', () => {
   const app = createApp();
@@ -46,6 +47,32 @@ describe('HTTP contract', () => {
     });
   });
 
+  describe('POST /api/v1/webhooks/razorpay', () => {
+    it('accepts a correctly signed JSON delivery (raw body captured before parsing)', async () => {
+      const rawBody = JSON.stringify({ event: 'subscription.activated' });
+      const sig = createHmac('sha256', 'webhook_secret_test')
+        .update(rawBody)
+        .digest('hex');
+      const res = await request(app)
+        .post('/api/v1/webhooks/razorpay')
+        .set('x-razorpay-signature', `sha256=${sig}`)
+        .send({ event: 'subscription.activated' });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ received: true });
+    });
+
+    it('rejects a wrongly signed JSON delivery with 403', async () => {
+      const res = await request(app)
+        .post('/api/v1/webhooks/razorpay')
+        .set('x-razorpay-signature', 'sha256=deadbeef')
+        .send({ event: 'subscription.activated' });
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+  });
+
   describe('unknown routes', () => {
     it('returns a 404 NOT_FOUND envelope as JSON', async () => {
       const res = await request(app).get('/does-not-exist');
@@ -55,71 +82,6 @@ describe('HTTP contract', () => {
       expect(res.body).toEqual({
         error: { code: 'NOT_FOUND', message: 'Route not found' },
       });
-    });
-  });
-
-  describe('POST /api/users/register', () => {
-    const validPayload = {
-      username: 'Aayush',
-      email: 'aayush@example.com',
-      phoneNumber: '9841000000',
-      password: 'MySecure#Pass1',
-    };
-
-    beforeEach(() => {
-      clearUsers();
-    });
-
-    it('returns 201 with the complete profile payload on success', async () => {
-      const res = await request(app)
-        .post('/api/users/register')
-        .send(validPayload);
-
-      expect(res.status).toBe(201);
-      expect(res.type).toBe('application/json');
-      expect(res.body.user).toMatchObject({
-        username: 'Aayush',
-        email: 'aayush@example.com',
-        phoneNumber: '9841000000',
-        role: 'user',
-      });
-      expect(typeof res.body.user.id).toBe('string');
-      expect(Number.isFinite(Date.parse(res.body.user.createdAt))).toBe(true);
-      expect(Number.isFinite(Date.parse(res.body.user.updatedAt))).toBe(true);
-      expect(res.body.user.credential).toBeUndefined();
-      expect(JSON.stringify(res.body)).not.toContain(validPayload.password);
-    });
-
-    it('returns a 400 VALIDATION envelope when required fields are missing', async () => {
-      const res = await request(app)
-        .post('/api/users/register')
-        .send({ username: '', email: '', phoneNumber: '', password: '' });
-
-      expect(res.status).toBe(400);
-      expect(res.type).toBe('application/json');
-      expect(res.body.error.code).toBe('VALIDATION');
-      expect(typeof res.body.error.message).toBe('string');
-    });
-
-    it('returns a 409 CONFLICT envelope for an already registered email', async () => {
-      await request(app).post('/api/users/register').send(validPayload);
-
-      const res = await request(app)
-        .post('/api/users/register')
-        .send({ ...validPayload, username: 'Someone Else' });
-
-      expect(res.status).toBe(409);
-      expect(res.type).toBe('application/json');
-      expect(res.body).toEqual({
-        error: { code: 'CONFLICT', message: expect.any(String) },
-      });
-    });
-
-    it('keeps existing routes unaffected', async () => {
-      const res = await request(app).get('/api/status');
-
-      expect(res.status).toBe(200);
-      expect(res.body.status).toBe('ok');
     });
   });
 });

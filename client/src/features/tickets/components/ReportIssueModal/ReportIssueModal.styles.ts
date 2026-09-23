@@ -2,19 +2,21 @@ import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  fonts,
-}: Theme) =>
+export const createStyles = (
+  { colors, radius, spacing, typography, fonts }: Theme,
+  sheetMaxHeight: number,
+) =>
   StyleSheet.create({
     sheet: {
-      minHeight: 340,
-      justifyContent: 'space-between',
+      maxHeight: sheetMaxHeight,
       gap: spacing.md,
       paddingBottom: spacing.md,
+      overflow: 'hidden',
+      flexShrink: 0.5,
+    },
+    scroll: {
+      flexGrow: 1,
+      flexShrink: 1,
     },
     sheetContent: {
       gap: spacing.sm + 2,
@@ -32,25 +34,7 @@ export const createStyles = ({
       fontSize: typography.size.lg,
       color: colors.heading,
       marginBottom: spacing.xs,
-    },
-    input: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.field,
-      paddingVertical: spacing.md - 2,
-      paddingHorizontal: spacing.lg,
-      fontFamily: fonts.regular,
-      fontSize: typography.size.sm,
-      color: colors.text,
-    },
-    multilineInput: {
-      minHeight: 88,
-      paddingTop: spacing.md - 2,
-      textAlignVertical: 'top',
-    },
-    inputError: {
-      borderColor: colors.error,
+      flexShrink: 0,
     },
     errorText: {
       fontFamily: fonts.medium,
@@ -61,6 +45,7 @@ export const createStyles = ({
       flexDirection: 'row',
       justifyContent: 'flex-end',
       gap: spacing.sm,
+      flexShrink: 0,
     },
     button: {
       flex: 1,

@@ -1,6 +1,6 @@
 import { act } from 'react';
 import type { ComponentProps } from 'react';
-import { Text } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { AppButton } from './AppButton';
@@ -35,6 +35,13 @@ describe('AppButton', () => {
     const { root } = await renderButton();
 
     expect(root.findByProps({ children: label })).toBeTruthy();
+  });
+
+  it('applies an optional labelStyle override to the label', async () => {
+    const { root } = await renderButton({ labelStyle: { fontSize: 18 } });
+
+    const text = root.findByType(Text);
+    expect(StyleSheet.flatten(text.props.style).fontSize).toBe(18);
   });
 
   it('fires onPress when enabled', async () => {
@@ -85,6 +92,17 @@ describe('AppButton', () => {
     expect(text.props.style).toEqual(
       expect.arrayContaining([expect.objectContaining({ color: '#DE615D' })]),
     );
+  });
+
+  it('uses the orange warning loader color for destructive variants while loading', async () => {
+    const { root } = await renderButton({
+      variant: 'destructiveOutline',
+      loading: true,
+      loadingLabel: sendingLabel,
+    });
+
+    const indicator = root.findByType(ActivityIndicator);
+    expect(indicator.props.color).toBe('#E3A73B');
   });
 
   it('renders the destructive outline variant with a border and no fill', async () => {

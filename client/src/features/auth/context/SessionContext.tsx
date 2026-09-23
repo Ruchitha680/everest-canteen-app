@@ -1,4 +1,4 @@
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
 import {
   createContext,
   useCallback,
@@ -11,13 +11,24 @@ import {
 import type { ReactNode } from 'react';
 
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { unregisterPushTokens } from '../../notifications/services/fcmTokenService';
+import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import { fetchUserRole } from '../services/roleService';
+import { generateSessionId } from '../services/authService';
 import {
   subscribeToSessionInvalidation,
+  subscribeToSessionSignedOut,
   startSessionStatusPolling,
   startHeartbeatPolling,
+  startAppStateHeartbeat,
   clearOwnSession,
+  getOwnSession,
+  hasInvalidationSignal,
+  hasSignedOutSignal,
+  markSessionInvalidated,
+  storeOwnSession,
 } from '../services/sessionTracker';
+import { checkSession, getSessionStatus } from '../services/sessionService';
 import type { Role, SessionEndReason } from '../types';
 
 interface SessionUser {
@@ -26,27 +37,16 @@ interface SessionUser {
 }
 
 interface SessionValue {
-  /** Signed-in identity handle from the auth-state listener. */
   user: SessionUser | null;
-  /** Role from the stored registration record (server profile endpoint). */
   role: Role | null;
-  /** True until the first determination AND any role retrieval settle. */
   isLoading: boolean;
-  /** Derived: user !== null && role !== null. */
   isAuthenticated: boolean;
-  /** Why the last session ended; drives the Sign-In notice. */
   sessionEndedReason: SessionEndReason;
-  /** Retained: current platform uid (existing consumers). */
   uid: string | null;
-  /** Retained: simulated-chef fallback path ONLY (no platform event fires there). */
   setRole: (role: Role) => void;
-  /** Retained: API client token source. */
   getIdToken: () => Promise<string | null>;
-  /** Eager local reset used by sign-out so stale frames can never render. */
   clearSession: () => void;
-  /** Resets sessionEndedReason after the Sign-In notice was consumed. */
   dismissSessionEndedNotice: () => void;
-  /** Re-runs the role fetch after a restore failure (FR-014 retry). */
   retryRestore: () => void;
 }
 
@@ -77,6 +77,29 @@ function readCurrentUser(): {
   }
 }
 
+async function reclaimSessionOnRestore(uid: string): Promise<void> {
+  const ownSessionId = await getOwnSession(uid).catch(() => null);
+  if (!ownSessionId) {
+    return;
+  }
+  const status = await getSessionStatus().catch(() => null);
+  if (!status?.ok) {
+    return;
+  }
+  if (status.status !== 'none') {
+    return;
+  }
+  const sessionId = generateSessionId();
+  const fcmToken = await getDeviceFCMToken().catch(() => null);
+  const result = await checkSession({
+    sessionId,
+    fcmToken: fcmToken ?? undefined,
+  });
+  if (result.ok && result.status === 'registered') {
+    storeOwnSession(uid, sessionId);
+  }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ProviderState>(() => ({
     ...IDLE_STATE,
@@ -85,11 +108,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const mountedRef = useRef(true);
   const signingOutRef = useRef(false);
   const resolvedOnceRef = useRef(false);
-  // True only while the member holds a role-bearing session; losing a mere
-  // pre-app verification session (e.g. right after Create Account) is not a
-  // revocation and must stay silent.
   const wasAuthenticatedRef = useRef(false);
   const userRef = useRef<SessionUser | null>(null);
+  const pendingEndReasonRef = useRef<SessionEndReason>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -98,21 +119,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  /**
-   * Handles one auth determination. Null events map to an end reason only
-   * after the very first resolution (a fresh launch must not show a notice);
-   * user events trigger the role fetch before protected content may render.
-   */
   const handleAuthEvent = useCallback(
     (user: SessionUser | null, wasResolvedBefore: boolean) => {
       if (!user) {
+        const lastUid = userRef.current?.uid ?? null;
+        const reasonOverride = pendingEndReasonRef.current;
+        pendingEndReasonRef.current = null;
         const reason: SessionEndReason = !wasResolvedBefore
           ? null
-          : signingOutRef.current
-            ? 'signedOut'
-            : wasAuthenticatedRef.current
-              ? 'expired'
-              : null;
+          : (reasonOverride ??
+            (lastUid !== null && hasSignedOutSignal(lastUid)
+              ? 'signedOut'
+              : lastUid !== null && hasInvalidationSignal(lastUid)
+                ? 'invalidated'
+                : signingOutRef.current
+                  ? 'signedOut'
+                  : wasAuthenticatedRef.current
+                    ? 'expired'
+                    : null));
         signingOutRef.current = false;
         wasAuthenticatedRef.current = false;
         userRef.current = null;
@@ -125,19 +149,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       signingOutRef.current = false;
       wasAuthenticatedRef.current = false;
       if (mountedRef.current) {
-        setState({ user, role: null, isLoading: true, reason: null });
+        setState((prev) => {
+          const sameMember = prev.user === null || prev.user.uid === user.uid;
+          const preservedRole = sameMember ? prev.role : null;
+          return {
+            user,
+            role: preservedRole,
+            isLoading: preservedRole !== null ? prev.isLoading : true,
+            reason: null,
+          };
+        });
       }
       void fetchUserRole(user.email).then((result) => {
-        // A newer auth event superseded this fetch; drop the stale result.
         if (!mountedRef.current || userRef.current !== user) {
           return;
         }
         wasAuthenticatedRef.current = result.ok;
-        setState({
-          user,
-          role: result.ok ? result.role : null,
-          isLoading: false,
-          reason: null,
+        setState((prev) => {
+          if (prev.role && !result.ok) {
+            return { ...prev, isLoading: false };
+          }
+          if (!result.ok && result.reason === 'network' && !prev.role) {
+            return { user, role: null, isLoading: true, reason: null };
+          }
+          return {
+            user,
+            role: result.ok ? result.role : null,
+            isLoading: false,
+            reason: null,
+          };
         });
       });
     },
@@ -162,32 +202,73 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const unsubInvalidation = subscribeToSessionInvalidation(user.uid, () => {
-      if (mountedRef.current) {
-        clearOwnSession(user.uid);
+    const endSession = () => {
+      if (!mountedRef.current) {
+        return;
+      }
+      void (async () => {
+        if (mountedRef.current) {
+          const status = await getSessionStatus().catch(() => null);
+          if (status?.ok && status.status === 'active' && status.sessionId) {
+            const ownSessionId = await getOwnSession(user.uid).catch(
+              () => null,
+            );
+            if (ownSessionId && ownSessionId === status.sessionId) {
+              return;
+            }
+          }
+        }
+        if (!mountedRef.current) {
+          return;
+        }
+        pendingEndReasonRef.current = 'invalidated';
         signingOutRef.current = true;
         wasAuthenticatedRef.current = false;
         userRef.current = null;
         setState({ ...IDLE_STATE, reason: 'invalidated' });
-      }
-    });
-
-    const unsubPolling = startSessionStatusPolling(user.uid, () => {
-      if (mountedRef.current) {
         clearOwnSession(user.uid);
-        signingOutRef.current = true;
-        wasAuthenticatedRef.current = false;
-        userRef.current = null;
-        setState({ ...IDLE_STATE, reason: 'invalidated' });
-      }
-    });
+        await unregisterPushTokens(getIdToken).catch(() => undefined);
+        markSessionInvalidated();
+        void firebaseSignOut(getFirebaseAuth()).catch(() => {});
+      })();
+    };
 
-    const unsubHeartbeat = startHeartbeatPolling();
+    const handleSignedOutElsewhere = () => {
+      if (!mountedRef.current) {
+        return;
+      }
+      pendingEndReasonRef.current = 'signedOut';
+      signingOutRef.current = true;
+      wasAuthenticatedRef.current = false;
+      userRef.current = null;
+      clearOwnSession(user.uid);
+      setState({ ...IDLE_STATE, reason: 'signedOut' });
+    };
+
+    const unsubInvalidation = subscribeToSessionInvalidation(
+      user.uid,
+      endSession,
+    );
+
+    const unsubSignedOut = subscribeToSessionSignedOut(
+      user.uid,
+      handleSignedOutElsewhere,
+    );
+
+    const unsubPolling = startSessionStatusPolling(user.uid, endSession);
+
+    const unsubHeartbeat = startHeartbeatPolling(user.uid);
+
+    const unsubAppStateHeartbeat = startAppStateHeartbeat(user.uid);
+
+    void reclaimSessionOnRestore(user.uid);
 
     return () => {
       unsubInvalidation();
+      unsubSignedOut();
       unsubPolling();
       unsubHeartbeat();
+      unsubAppStateHeartbeat();
     };
   }, [state.user]);
 
@@ -238,7 +319,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       retryRestore,
     }),
     [
-      state,
+      state.user,
+      state.role,
+      state.isLoading,
+      state.reason,
       setRole,
       getIdToken,
       clearSession,

@@ -1,11 +1,13 @@
 import {
-  createOrder,
+  deleteOrderById,
   listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
+  listDoneOrdersPastRetention,
   listOrdersByUid,
   orderIdExists,
   ORDER_TTL_HOURS,
   orderExpireAt,
+  orderWithinRetention,
   transitionOrderToDone,
 } from './orderModel';
 import type { OrderDocument } from '../types/order';
@@ -73,16 +75,6 @@ describe('orderModel', () => {
 
     setupQuery([]);
     expect(await orderIdExists('ORD-9999')).toBe(false);
-  });
-
-  it('createOrder adds an auto-id document to the orders collection', async () => {
-    const add = jest.fn().mockResolvedValue({ id: 'auto-id-1' });
-    mockCollection.mockReturnValue({ add } as never);
-
-    await createOrder(ORDER);
-
-    expect(mockCollection).toHaveBeenCalledWith('orders');
-    expect(add).toHaveBeenCalledWith(ORDER);
   });
 
   it('listOrdersByUid reads every order owned by the uid', async () => {
@@ -199,6 +191,90 @@ describe('orderModel', () => {
     });
   });
 
+  describe('orderWithinRetention (72h history window)', () => {
+    const now = new Date('2026-09-14T06:00:00.000Z');
+
+    it('keeps non-Done orders and Done orders younger than 72h visible', () => {
+      expect(orderWithinRetention({ status: 'Confirmed' }, now)).toBe(true);
+      expect(
+        orderWithinRetention({ status: 'Done', completedAt: 'nope' }, now),
+      ).toBe(true);
+      expect(
+        orderWithinRetention(
+          {
+            status: 'Done',
+            completedAt: '2026-09-13T06:00:00.000Z',
+          },
+          now,
+        ),
+      ).toBe(true);
+    });
+
+    it('hides Done orders older than 72h', () => {
+      expect(
+        orderWithinRetention(
+          {
+            status: 'Done',
+            completedAt: '2026-09-10T06:00:00.000Z',
+          },
+          now,
+        ),
+      ).toBe(false);
+    });
+
+    it('uses the documented 72h constant', () => {
+      expect(ORDER_TTL_HOURS).toBe(72);
+    });
+  });
+
+  describe('listDoneOrdersPastRetention + deleteOrderById (nightly purge)', () => {
+    it('returns doc id + uid only for Done orders past the 72h window', async () => {
+      const stale: OrderDocument = {
+        ...ORDER,
+        orderId: 'ORD-1001',
+        status: 'Done',
+        completedAt: '2026-09-10T00:00:00.000Z',
+      };
+      const recent: OrderDocument = {
+        ...ORDER,
+        orderId: 'ORD-1002',
+        status: 'Done',
+        completedAt: '2026-09-13T00:00:00.000Z',
+      };
+      const withoutCompleted: OrderDocument = {
+        ...ORDER,
+        orderId: 'ORD-1003',
+        status: 'Done',
+      };
+      const where = jest.fn().mockReturnThis();
+      const get = jest.fn().mockResolvedValue({
+        docs: [
+          { id: 'doc-stale', data: () => stale },
+          { id: 'doc-recent', data: () => recent },
+          { id: 'doc-unknown', data: () => withoutCompleted },
+        ],
+      });
+      mockCollection.mockReturnValue({ where, get } as never);
+
+      await expect(
+        await listDoneOrdersPastRetention(new Date('2026-09-14T06:00:00.000Z')),
+      ).toStrictEqual([{ id: 'doc-stale', uid: 'user-1' }]);
+      expect(where).toHaveBeenCalledWith('status', '==', 'Done');
+    });
+
+    it('deleteOrderById deletes the exact order document', async () => {
+      const deleteFn = jest.fn().mockResolvedValue(undefined);
+      const doc = jest.fn(() => ({ delete: deleteFn }));
+      mockCollection.mockReturnValue({ doc } as never);
+
+      await deleteOrderById('doc-9');
+
+      expect(mockCollection).toHaveBeenCalledWith('orders');
+      expect(doc).toHaveBeenCalledWith('doc-9');
+      expect(deleteFn).toHaveBeenCalledWith();
+    });
+  });
+
   describe('transitionOrderToDone (009 mark as done)', () => {
     interface TxHarness {
       where: jest.Mock;
@@ -284,8 +360,7 @@ describe('orderModel', () => {
       expect(typeof expireAt.seconds).toBe('number');
       const deltaMs = expireAt.seconds * 1000 - completedAt;
       const expectedMs = ORDER_TTL_HOURS * 60 * 60 * 1000;
-      // expireAt carries second precision while completedAt has millisecond
-      // precision, so allow up to ~1s of rounding slack.
+
       expect(deltaMs).toBeGreaterThanOrEqual(expectedMs - 1000);
       expect(deltaMs).toBeLessThanOrEqual(expectedMs + 1000);
       expect(harness.state()?.expireAt).toBeDefined();
@@ -311,7 +386,6 @@ describe('orderModel', () => {
     it('yields exactly one updated outcome for concurrent double-completion', async () => {
       const harness = setupTransaction(ORDER);
 
-      // Two racing calls share document state through the same harness.
       const [first, second] = [
         await transitionOrderToDone('ORD-1234'),
         await transitionOrderToDone('ORD-1234'),

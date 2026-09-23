@@ -9,6 +9,21 @@
   display: none;
 }
 
+/* Theme-matched bootstrap background so a cold start or reload never paints a
+   blank white page before React hydrates and mounts its loading screen. The
+   inline <script> in +html.tsx covers the same window pre-paint. */
+html,
+body {
+  background-color: #e3a73b;
+}
+
+@media (prefers-color-scheme: dark) {
+  html,
+  body {
+    background-color: #1c1c1e;
+  }
+}
+
 input:focus,
 input:focus-visible,
 input:focus-within {
@@ -16,30 +31,25 @@ input:focus-within {
   box-shadow: none;
 }
 
-input:-webkit-autofill,
-input:-webkit-autofill:hover,
-input:-webkit-autofill:focus,
-input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
-  background-color: #ffffff;
-  -webkit-text-fill-color: #4a4a4a;
-  caret-color: #4a4a4a;
-  transition: background-color 9999s ease-in-out 0s;
+/* --- Mobile input-zoom prevention ----------------------------------------
+   iOS Safari and Android Chrome auto-zoom into any focused input/textarea
+   whose text is under 16px. Every native text control here renders at 16px
+   already; the !important floor guards all current and future inputs so no
+   field can ever slip below the readable threshold and trigger a zoom. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
-@media (prefers-color-scheme: dark) {
-  input:-webkit-autofill,
-  input:-webkit-autofill:hover,
-  input:-webkit-autofill:focus,
-  input:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 1000px #2a2a2c inset;
-    background-color: #2a2a2c;
-    -webkit-text-fill-color: #e6e6e6;
-    caret-color: #e6e6e6;
-  }
+input,
+textarea,
+select {
+  font-size: 16px !important;
 }
 
-[data-testid='login-email-input']::selection,
-[data-testid='login-password-input']::selection {
-  background-color: transparent;
+/* No double-tap-to-zoom anywhere (pan and pinch zoom still work), so tapping
+   or focusing a field never scales the page. This is what actually stops the
+   unexpected zoom on iOS Safari, which ignores the viewport lockdown above. */
+* {
+  touch-action: manipulation;
 }

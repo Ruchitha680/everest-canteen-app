@@ -6,7 +6,11 @@ import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { listOrders } from './ordersApi';
-import { subscribeRemoteUserOrders } from './orderRealtime';
+import {
+  realtimeUserOrdersSSESupported,
+  subscribeRemoteUserOrders,
+  subscribeRemoteUserOrdersSSE,
+} from './orderRealtime';
 
 export const USER_ORDERS_STORAGE_KEY = 'orders.user.v1';
 
@@ -56,6 +60,13 @@ export async function loadUserOrders(): Promise<OrderSummary[] | null> {
 export async function saveUserOrders(orders: OrderSummary[]): Promise<void> {
   try {
     await AsyncStorage.setItem(USER_ORDERS_STORAGE_KEY, JSON.stringify(orders));
+  } catch {}
+}
+
+/** Removes this device's cached order list (e.g. after account deletion). */
+export async function clearUserOrders(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(USER_ORDERS_STORAGE_KEY);
   } catch {}
 }
 
@@ -133,15 +144,37 @@ export function subscribeToUserOrders(
             (orders) => {
               void saveUserOrders(orders).then(handler);
             },
-            // Snapshot failed (network/rules): degrade to polling, loudly.
+            // Snapshot failed (network/rules): keep the known orders on screen.
+            // A timer HTTP poll here would flood the web network tab, so we
+            // rely on focus/mount refetches instead.
             () => {
               warnSnapshotFailedOnce();
-              stopPolling = stopPolling ?? startPolling();
             },
           ),
         );
       } catch {
-        stopPolling = startPolling();
+        warnSnapshotFailedOnce();
+      }
+    } else if (realtimeUserOrdersSSESupported()) {
+      let fellBack = false;
+      const startFallbackPolling = () => {
+        if (!fellBack) {
+          fellBack = true;
+          stopPolling = startPolling();
+        }
+      };
+      try {
+        unsubscribers.push(
+          subscribeRemoteUserOrdersSSE(
+            (orders) => {
+              void saveUserOrders(orders).then(handler);
+            },
+            startFallbackPolling,
+            getAuthToken,
+          ),
+        );
+      } catch {
+        startFallbackPolling();
       }
     } else {
       stopPolling = startPolling();

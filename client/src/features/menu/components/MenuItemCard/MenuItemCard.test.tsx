@@ -1,6 +1,7 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
 import strings from '../../../../constants/strings.json';
+import { TooltipHostProvider } from '../../../../components/Tooltip/context/TooltipHost';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { MenuItem } from '../../types';
 import { MenuItemCard } from './MenuItemCard';
@@ -22,7 +23,11 @@ const unavailableItem: MenuItem = { ...availableItem, isAvailable: false };
 async function renderCard(ui: React.ReactElement) {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
-    tree = renderer.create(<ThemeProvider>{ui}</ThemeProvider>);
+    tree = renderer.create(
+      <TooltipHostProvider>
+        <ThemeProvider>{ui}</ThemeProvider>
+      </TooltipHostProvider>,
+    );
   });
   return tree;
 }
@@ -113,6 +118,50 @@ describe('MenuItemCard', () => {
     ).toBe(true);
   });
 
+  it('disables the decrement button at the item minimum', async () => {
+    const minItem: MenuItem = { ...availableItem, minQuantity: 1 };
+    const tree = await renderCard(
+      <MenuItemCard item={minItem} role="user" quantity={1} />,
+    );
+
+    const count = tree.root.findByProps({ testID: 'quantity-stepper-count' });
+    const dec = tree.root.findByProps({
+      testID: 'quantity-stepper-decrement',
+    });
+
+    expect(count.props.children).toBe(1);
+    expect(dec.props.disabled).toBe(false);
+    expect(dec.props.accessibilityState.disabled).toBe(true);
+    expect(dec.props.onPress).toBeUndefined();
+  });
+
+  it('disables the increment button at the item max without showing the max tooltip', async () => {
+    const boundedItem: MenuItem = {
+      ...availableItem,
+      maxQuantity: 20,
+    };
+    const tree = await renderCard(
+      <MenuItemCard item={boundedItem} role="user" quantity={20} />,
+    );
+
+    const inc = tree.root.findByProps({
+      testID: 'quantity-stepper-increment',
+    });
+    expect(inc.props.accessibilityState.disabled).toBe(true);
+    expect(inc.props.onPress).toBeUndefined();
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'quantity-stepper-increment-tooltip-trigger' })
+        .props.onPressIn();
+    });
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'quantity-stepper-increment-tooltip-bubble',
+      }),
+    ).toThrow();
+  });
+
   it('truncates long names to one line and descriptions to two', async () => {
     const tree = await renderCard(
       <MenuItemCard item={availableItem} role="user" />,
@@ -136,9 +185,10 @@ describe('MenuItemCard', () => {
     expect(
       tree.root.findByProps({ children: strings.menu.showItem }),
     ).toBeDefined();
-    expect(() =>
-      tree.root.findByProps({ children: strings.menu.hideItem }),
-    ).toThrow();
+    const pill = tree.root.findByProps({ testID: `hide-${availableItem.id}` });
+    expect(
+      pill.findAllByProps({ children: strings.menu.showItem }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('mutes unavailable content and badges it for both themes', async () => {
@@ -159,7 +209,7 @@ describe('MenuItemCard', () => {
       );
       expect(mutedNodes.length).toBeGreaterThan(0);
       expect(
-        tree.root.findByProps({ children: strings.menu.unavailableBadge }),
+        tree.root.findByProps({ testID: 'item-unavailable-badge' }),
       ).toBeDefined();
     }
   });
@@ -181,12 +231,15 @@ describe('MenuItemCard', () => {
           node.props.style.some((entry) => entry?.opacity === 0.55),
       );
       expect(mutedNodes).toHaveLength(0);
-      expect(
-        tree.root.findByProps({ children: strings.menu.hideItem }),
-      ).toBeDefined();
       expect(() =>
-        tree.root.findByProps({ children: strings.menu.unavailableBadge }),
+        tree.root.findByProps({ testID: 'item-unavailable-badge' }),
       ).toThrow();
+      const pill = tree.root.findByProps({
+        testID: `hide-${availableItem.id}`,
+      });
+      expect(
+        pill.findAllByProps({ children: strings.menu.hideItem }).length,
+      ).toBeGreaterThan(0);
     }
   });
 });

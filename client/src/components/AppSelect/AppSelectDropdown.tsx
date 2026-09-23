@@ -1,10 +1,8 @@
 import {
-  Modal,
   Pressable,
   ScrollView,
   Text,
   View,
-  useWindowDimensions,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -19,7 +17,11 @@ export interface DropdownPlacement {
 }
 
 export interface AppSelectDropdownProps {
-  /** Window-space trigger rect that positions the floating option list. */
+  /**
+   * Trigger rect, in the local coordinates of the nearest positioned
+   * ancestor (the select's own wrap View), that positions the floating
+   * option list.
+   */
   anchor: { x: number; y: number; width: number; height: number } | null;
   placement: DropdownPlacement;
   options: { id: string; label: string }[];
@@ -27,15 +29,28 @@ export interface AppSelectDropdownProps {
   triggerTestID: string;
   onChoose: (id: string) => void;
   onClose: () => void;
+  /**
+   * Optional rect (also in wrap-local coordinates) that the invisible
+   * press-catcher should cover. When a host constrains the list to a card
+   * (boundsRef), this stretches the backdrop across that whole card so ANY
+   * touch outside the option list closes it instantly. When unset the
+   * backdrop shrinks to the trigger strip.
+   */
+  backdropRect?: {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null;
 }
 
 /**
- * The dropdown renders in its own transparent Modal layer above everything —
- * including the hosting form modal — so no ancestor scroll view, overflow
- * rule, or press-capture layer can clip it or dismiss it mid-interaction.
- * A full-screen invisible backdrop closes it; the option list floats at the
- * trigger's window position, flipped/clamped by the host so it stays
- * visually inside the modal card and scrolls internally when tall.
+ * The dropdown renders inline inside the hosting read (not its own Modal
+ * layer) so on mobile it stays visually contained within the form card
+ * rather than appearing as a disconnected overlay. An absolute full-card
+ * backdrop (elevated above the list) closes it; the option list floats at
+ * the trigger's local position, flipped/clamped by the host so it stays
+ * inside the modal card and scrolls internally when tall.
  */
 export function AppSelectDropdown({
   anchor,
@@ -45,10 +60,10 @@ export function AppSelectDropdown({
   triggerTestID,
   onChoose,
   onClose,
+  backdropRect,
 }: AppSelectDropdownProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
-  const { height: windowHeight } = useWindowDimensions();
 
   const gap = theme.spacing.xs;
   let floatPosition: StyleProp<ViewStyle> = null;
@@ -58,7 +73,7 @@ export function AppSelectDropdown({
   } else if (placement.dropUp) {
     floatPosition = {
       top: undefined,
-      bottom: windowHeight - anchor.y + gap,
+      bottom: gap,
     };
   } else {
     floatPosition = {
@@ -68,15 +83,21 @@ export function AppSelectDropdown({
   }
 
   return (
-    <Modal
-      transparent
-      visible
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={onClose}
-    >
+    <View style={styles.dropdownLayer}>
       <Pressable
-        style={styles.dropdownBackdrop}
+        style={[
+          styles.dropdownBackdrop,
+          backdropRect
+            ? {
+                left: backdropRect.left,
+                top: backdropRect.top,
+                width: backdropRect.width,
+                height: backdropRect.height,
+                right: undefined,
+                bottom: undefined,
+              }
+            : null,
+        ]}
         onPress={onClose}
         testID={`${triggerTestID}-backdrop`}
       />
@@ -119,6 +140,6 @@ export function AppSelectDropdown({
           </ScrollView>
         </View>
       ) : null}
-    </Modal>
+    </View>
   );
 }

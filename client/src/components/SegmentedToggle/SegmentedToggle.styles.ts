@@ -8,7 +8,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       gap: spacing.sm,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: radius.control,
+      borderRadius: radius.field,
       backgroundColor: colors.card,
       padding: spacing.xs,
     },
@@ -17,10 +17,15 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       paddingVertical: spacing.sm,
-      borderRadius: radius.control,
+      borderRadius: radius.field,
     },
     segmentActive: {
       backgroundColor: colors.splashBackground,
+    },
+    labelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
     },
     label: {
       fontFamily: typography.family.medium,
@@ -30,5 +35,26 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     labelActive: {
       fontFamily: typography.family.semibold,
       color: colors.onPrimary,
+    },
+    badge: {
+      backgroundColor: colors.pillCream,
+      borderRadius: 10,
+      minWidth: 18,
+      height: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 4,
+    },
+    badgeActive: {
+      backgroundColor: colors.pillCream,
+    },
+    badgeText: {
+      fontFamily: typography.family.semibold,
+      fontSize: 11,
+      lineHeight: 14,
+      color: colors.orangeValue,
+    },
+    badgeTextActive: {
+      color: colors.orangeValue,
     },
   });

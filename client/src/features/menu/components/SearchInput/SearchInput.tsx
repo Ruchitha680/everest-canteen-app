@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
@@ -23,6 +23,7 @@ export function SearchInput({
   const theme = useTheme();
   const styles = createStyles(theme);
   const [isFocused, setIsFocused] = useState(false);
+  const inputRef = useRef<TextInput>(null);
   const hasQuery = value.trim().length > 0;
 
   return (
@@ -36,6 +37,7 @@ export function SearchInput({
         color={theme.colors.textSecondary}
       />
       <TextInput
+        ref={inputRef}
         testID="menu-search-input"
         style={styles.input}
         value={value}
@@ -50,6 +52,10 @@ export function SearchInput({
         }}
         maxLength={MAX_QUERY_LENGTH}
         returnKeyType="search"
+        selectTextOnFocus
+        onSubmitEditing={() => {
+          inputRef.current?.blur();
+        }}
       />
       {hasQuery ? (
         <Pressable

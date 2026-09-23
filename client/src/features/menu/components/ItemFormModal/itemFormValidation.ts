@@ -5,7 +5,8 @@ export const NAME_MIN_LENGTH = 2;
 export const NAME_MAX_LENGTH = 60;
 export const DESCRIPTION_MAX_LENGTH = 150;
 
-export type ItemFormField = 'name' | 'description' | 'price' | 'minQty';
+export type ItemFormField =
+  'name' | 'description' | 'price' | 'minQty' | 'maxQty';
 
 export type ItemFormErrors = {
   [K in ItemFormField]?: string | null;
@@ -23,6 +24,7 @@ export interface DraftFields {
   description: string;
   price: string;
   minQuantity: string;
+  maxQuantity?: string;
   categoryId: string;
 }
 
@@ -77,6 +79,9 @@ export function validatePrice(raw: string): string | null {
   if (value <= 0) {
     return strings.menu.priceTooLow;
   }
+  if (value > 500) {
+    return strings.menu.priceTooHigh;
+  }
   // "1.234" style inputs sneak past the pattern's length cap when pasted.
   const decimals = trimmed.split('.')[1];
   if (decimals !== undefined && decimals.length > 2) {
@@ -96,6 +101,28 @@ export function validateMinQty(raw: string): string | null {
   }
   if (value < 1) {
     return strings.menu.minQtyAtLeastOne;
+  }
+  return null;
+}
+
+export function validateMaxQty(
+  raw: string | undefined,
+  minQty: string,
+): string | null {
+  if (raw === undefined || raw.trim().length === 0) {
+    return strings.menu.maxQtyRequired;
+  }
+  const trimmed = raw.trim();
+  const value = Number(trimmed);
+  if (!Number.isInteger(value)) {
+    return strings.menu.maxQtyNotWhole;
+  }
+  if (value < 1) {
+    return strings.menu.maxQtyAtLeastOne;
+  }
+  const min = Number(minQty.trim());
+  if (Number.isInteger(min) && value < min) {
+    return strings.menu.maxQtyTooLow;
   }
   return null;
 }
@@ -137,5 +164,6 @@ export function validateDraft(
     description: validateDescription(fields.description),
     price: validatePrice(fields.price),
     minQty: validateMinQty(fields.minQuantity),
+    maxQty: validateMaxQty(fields.maxQuantity, fields.minQuantity),
   };
 }

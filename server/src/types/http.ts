@@ -9,10 +9,6 @@ export interface StatusResponse {
 
 export type RegistrationStatus = 'unknown' | 'pending' | 'registered';
 
-export interface RegistrationStatusResponse {
-  status: RegistrationStatus;
-}
-
 export type ApiErrorCode =
   | 'NOT_FOUND'
   | 'INTERNAL'
@@ -24,13 +20,19 @@ export type ApiErrorCode =
   | 'USER_NOT_FOUND'
   | 'EMAIL_NOT_VERIFIED'
   | 'ALREADY_COMPLETED'
+  | 'ALREADY_REGISTERED'
   | 'EMAIL_ALREADY_REGISTERED'
   | 'UNAUTHORIZED'
   | 'MENU_STORE_UNAVAILABLE'
   | 'ONGOING_ORDERS'
   | 'INVALID_TOKEN'
   | 'SESSION_NOT_FOUND'
-  | 'SESSION_INVALIDATED';
+  | 'SESSION_INVALIDATED'
+  | 'RATE_LIMITED'
+  | 'INVALID_CREDENTIALS'
+  | 'INVALID_ENCRYPTED_PASSWORD'
+  | 'ACCOUNT_DISABLED'
+  | 'WEAK_PASSWORD';
 
 export interface ApiErrorResponse {
   error: {

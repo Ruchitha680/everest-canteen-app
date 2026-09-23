@@ -429,7 +429,22 @@ describe('useVerificationDetection awaited-verification polling', () => {
     expect(latest.state).toBe('verified');
   });
 
-  it('waits silently when the account is already verified before any poll', async () => {
+  it('advances an active waiting tab when the account is already verified on first poll (link consumed in another browser)', async () => {
+    mockCheckRegistrationStatus.mockResolvedValue('verified');
+    mockEstablishRegistrationSession.mockResolvedValue({ ok: true });
+
+    await renderHook();
+    await advanceOnePollInterval();
+
+    expect(mockEstablishRegistrationSession).toHaveBeenCalledWith(
+      'alice@everest.engineering',
+    );
+    expect(onVerified).toHaveBeenCalledTimes(1);
+    expect(latest.state).toBe('verified');
+  });
+
+  it('waits silently when the account is already verified on first poll while inactive', async () => {
+    probeActive = false;
     mockCheckRegistrationStatus.mockResolvedValue('verified');
 
     await renderHook();

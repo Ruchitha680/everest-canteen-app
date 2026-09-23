@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { TextInput } from 'react-native';
+import { ActivityIndicator, Platform, TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -20,7 +20,13 @@ jest.mock('../../../auth/context/SessionContext', () => ({
   useSession: () => ({
     clearSession: mockClearSession,
     getIdToken: jest.fn().mockResolvedValue('mock-token'),
+    uid: 'u-1',
   }),
+}));
+
+const mockResetCart = jest.fn();
+jest.mock('../../../cart/context/CartContext', () => ({
+  useCart: () => ({ reset: mockResetCart }),
 }));
 
 jest.mock('../../../../components/AppModal/AppModal', () => ({
@@ -50,12 +56,56 @@ jest.mock('../../../../services/api/apiClient', () => ({
 }));
 
 const mockAuthSignOut = jest.fn(() => Promise.resolve());
+const mockSignOutLocally = jest.fn(() => Promise.resolve());
 jest.mock('../../../auth/services/authService', () => ({
   signOut: () => mockAuthSignOut(),
+  signOutLocally: () => mockSignOutLocally(),
+}));
+
+const mockClearOwnSession = jest.fn();
+const mockMarkSessionInvalidated = jest.fn();
+const mockMarkSessionSignedOut = jest.fn();
+jest.mock('../../../auth/services/sessionTracker', () => ({
+  clearOwnSession: (...args: unknown[]) => mockClearOwnSession(...args),
+  markSessionInvalidated: (...args: unknown[]) =>
+    mockMarkSessionInvalidated(...args),
+  markSessionSignedOut: (...args: unknown[]) =>
+    mockMarkSessionSignedOut(...args),
+}));
+
+const mockUnregisterPushTokens = jest.fn(() => Promise.resolve());
+jest.mock('../../../notifications/services/fcmTokenService', () => ({
+  unregisterPushTokens: () => mockUnregisterPushTokens(),
+}));
+
+const mockClearCartQuantities: jest.Mock<Promise<void>, [string]> = jest.fn();
+jest.mock('../../../cart/services/cartStorage', () => ({
+  clearCartQuantities: (uid: string) => mockClearCartQuantities(uid),
+}));
+
+const mockClearUserOrders = jest.fn(() => Promise.resolve());
+jest.mock('../../../orders/services/userOrdersStorage', () => ({
+  clearUserOrders: () => mockClearUserOrders(),
 }));
 
 jest.mock('../../hooks/useProfile', () => ({
   useProfile: () => mockUseProfile(),
+}));
+
+const mockSetNotificationEnabled = jest.fn().mockResolvedValue(undefined);
+jest.mock('../../hooks/useNotificationPreference', () => ({
+  useNotificationPreference: () => ({
+    enabled: false,
+    setEnabled: (value: boolean) => {
+      mockSetNotificationEnabled(value);
+      return Promise.resolve();
+    },
+  }),
+}));
+
+const mockReadNotificationsEnabled = jest.fn().mockResolvedValue(false);
+jest.mock('../../services/notificationPreference', () => ({
+  readNotificationsEnabled: () => mockReadNotificationsEnabled(),
 }));
 
 import strings from '../../../../constants/strings.json';
@@ -80,7 +130,6 @@ const READY_USER: ProfileLoadState = {
     displayName: 'Divya Swarupa',
     email: 'divya@everest.engineering',
     phoneNumber: '+911234567890',
-    notificationsEnabled: true,
   },
 };
 
@@ -137,6 +186,8 @@ function flatStyle(
 beforeEach(() => {
   mockUseProfile.mockReset();
   mockBack.mockReset();
+  mockSetNotificationEnabled.mockReset().mockResolvedValue(undefined);
+  mockReadNotificationsEnabled.mockReset().mockResolvedValue(false);
 });
 
 describe('ProfileScreen', () => {
@@ -166,16 +217,29 @@ describe('ProfileScreen', () => {
       expect(json).toContain('"borderRadius":18');
     });
 
-    it('shows the role badge for the active role', async () => {
+    it('does not show a role badge for the user role', async () => {
       const tree = await renderScreen();
 
       expect(
-        tree.root.findByProps({
-          children: strings.profile.roleBadge.user,
-        }),
-      ).toBeTruthy();
+        tree.root.findAllByProps({ testID: 'profile-role-badge' }).length,
+      ).toBe(0);
+    });
+
+    it('shows the chef role badge for the chef role', async () => {
+      mockUseProfile.mockReturnValue({
+        state: {
+          ...READY_USER,
+          profile: { ...READY_USER.profile, role: 'chef' },
+        },
+        retry: jest.fn(),
+      });
+      const tree = await renderScreen();
+
       expect(
         tree.root.findByProps({ testID: 'profile-role-badge' }),
+      ).toBeTruthy();
+      expect(
+        tree.root.findByProps({ children: strings.profile.roleBadge.chef }),
       ).toBeTruthy();
     });
 
@@ -201,11 +265,186 @@ describe('ProfileScreen', () => {
       expect(
         tree.root.findByProps({ testID: 'profile-card-notifications' }),
       ).toBeTruthy();
-      expect(
-        tree.root.findAllByProps({
-          children: strings.profile.notificationsOn,
-        }).length,
-      ).toBeGreaterThanOrEqual(1);
+    });
+
+    it('renders a notification toggle switch that reflects the current setting', async () => {
+      const tree = await renderScreen();
+
+      const toggle = tree.root.findByProps({
+        testID: 'profile-notifications-toggle',
+      });
+      expect(toggle).toBeTruthy();
+      expect(toggle.props.value).toBe(false);
+
+      await act(async () => {
+        toggle.props.onValueChange(true);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(mockSetNotificationEnabled).toHaveBeenCalledWith(true);
+    });
+
+    describe('notification disable popup (web)', () => {
+      const originalOS = Platform.OS;
+
+      beforeEach(() => {
+        (Platform as { OS: string }).OS = 'web';
+      });
+
+      afterAll(() => {
+        (Platform as { OS: string }).OS = originalOS;
+      });
+
+      function popupCount(tree: renderer.ReactTestRenderer): number {
+        return tree.root
+          .findAllByProps({ testID: 'notification-popup-card' })
+          .filter((node) => typeof node.type === 'string').length;
+      }
+
+      it('shows the popup and keeps the toggle on when OFF is tapped while the browser still allows', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(true);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(false);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+
+        expect(mockSetNotificationEnabled).not.toHaveBeenCalled();
+        expect(popupCount(tree)).toBe(1);
+        expect(
+          tree.root.findByProps({
+            children: strings.profile.notificationDisablePopupTitle,
+          }),
+        ).toBeTruthy();
+      });
+
+      it('turns OFF normally when the browser does not allow notifications', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(false);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(false);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+
+        expect(mockSetNotificationEnabled).toHaveBeenCalledWith(false);
+        expect(popupCount(tree)).toBe(0);
+      });
+
+      it('closes the popup via the X button', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(true);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(false);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        expect(popupCount(tree)).toBe(1);
+
+        const close = tree.root.findByProps({
+          testID: 'notification-popup-close',
+        });
+        await act(async () => {
+          close.props.onPress();
+        });
+
+        expect(popupCount(tree)).toBe(0);
+      });
+    });
+
+    describe('notification enable popup (web)', () => {
+      const originalOS = Platform.OS;
+
+      beforeEach(() => {
+        (Platform as { OS: string }).OS = 'web';
+      });
+
+      afterAll(() => {
+        (Platform as { OS: string }).OS = originalOS;
+      });
+
+      function popupCount(tree: renderer.ReactTestRenderer): number {
+        return tree.root
+          .findAllByProps({ testID: 'notification-popup-card' })
+          .filter((node) => typeof node.type === 'string').length;
+      }
+
+      it('shows the popup and keeps the toggle off when ON is tapped while the browser blocks notifications', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(false);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(true);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+
+        expect(mockSetNotificationEnabled).not.toHaveBeenCalled();
+        expect(popupCount(tree)).toBe(1);
+        expect(
+          tree.root.findByProps({
+            children: strings.profile.notificationEnablePopupTitle,
+          }),
+        ).toBeTruthy();
+      });
+
+      it('turns ON normally when the browser already allows notifications', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(true);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(true);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+
+        expect(mockSetNotificationEnabled).toHaveBeenCalledWith(true);
+        expect(popupCount(tree)).toBe(0);
+      });
+
+      it('closes the enable popup via the X button', async () => {
+        mockReadNotificationsEnabled.mockResolvedValue(false);
+        const tree = await renderScreen();
+
+        const toggle = tree.root.findByProps({
+          testID: 'profile-notifications-toggle',
+        });
+        await act(async () => {
+          toggle.props.onValueChange(true);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+        expect(popupCount(tree)).toBe(1);
+
+        const close = tree.root.findByProps({
+          testID: 'notification-popup-close',
+        });
+        await act(async () => {
+          close.props.onPress();
+        });
+
+        expect(popupCount(tree)).toBe(0);
+      });
     });
 
     it('renders a single edit entry point beside the display name, not in the card', async () => {
@@ -261,6 +500,26 @@ describe('ProfileScreen', () => {
       );
       expect(deleteStyle.backgroundColor).toBe('transparent');
       expect(deleteStyle.borderWidth).toBe(1);
+    });
+
+    it('makes the whole Delete Account box the press target, not just the label', async () => {
+      const tree = await renderScreen();
+
+      const deleteAction = actionInstance(tree, strings.profile.deleteAccount);
+      const style = flatStyle(deleteAction);
+      expect(style.paddingVertical).toBeDefined();
+      expect(style.paddingHorizontal).toBeDefined();
+      expect(style.borderWidth).toBe(1);
+
+      await act(async () => {
+        deleteAction.props.onPress();
+        await Promise.resolve();
+      });
+      expect(
+        tree.root.findByProps({
+          children: strings.profile.deleteConfirmTitle,
+        }),
+      ).toBeTruthy();
     });
 
     it('navigates back when the header chevron is pressed', async () => {
@@ -370,9 +629,49 @@ describe('sign out wiring (spec 010)', () => {
     mockReplace.mockReset();
     mockClearSession.mockReset();
     mockAuthSignOut.mockReset().mockResolvedValue(undefined);
+    mockUnregisterPushTokens.mockReset().mockResolvedValue(undefined);
   });
 
-  it('clears the session eagerly and returns to sign-in on Sign Out press', async () => {
+  it('shows a signing-out spinner and disables the button while pending', async () => {
+    let finishUnregister!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finishUnregister = resolve;
+    });
+    mockUnregisterPushTokens.mockReturnValueOnce(pending);
+    const tree = await renderScreen();
+
+    await act(async () => {
+      actionInstance(tree, strings.profile.signOut).props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(mockClearSession).not.toHaveBeenCalled();
+
+    const signOutButton = tree.root
+      .findAllByProps({ accessibilityRole: 'button' })
+      .find(
+        (node) =>
+          !node.props.testID &&
+          typeof node.props.onPress === 'function' &&
+          node.findAllByProps({ children: strings.profile.signingOut }).length >
+            0,
+      );
+    if (!signOutButton) {
+      throw new Error('Signing-out button not found');
+    }
+    expect(signOutButton.props.disabled).toBe(true);
+    expect(
+      signOutButton.findAllByType(ActivityIndicator).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    await act(async () => {
+      finishUnregister();
+      await Promise.resolve();
+    });
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the session eagerly on Sign Out press; guard redirects to sign-in', async () => {
     const tree = await renderScreen();
 
     await act(async () => {
@@ -382,7 +681,10 @@ describe('sign out wiring (spec 010)', () => {
 
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockAuthSignOut).toHaveBeenCalledTimes(1);
-    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
+    // Navigation is reactively handled by AuthGuard once clearSession flips
+    // isAuthenticated to false — the hook no longer navigates itself, which
+    // prevents the Sign-In page from rendering twice (the blink).
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('leaves Firestore profile data and other actions untouched', async () => {
@@ -450,6 +752,13 @@ describe('delete account double confirmation (spec 010)', () => {
     });
     mockClearSession.mockReset();
     mockReplace.mockReset();
+    mockSignOutLocally.mockReset().mockResolvedValue(undefined);
+    mockClearOwnSession.mockReset();
+    mockMarkSessionInvalidated.mockReset();
+    mockUnregisterPushTokens.mockReset().mockResolvedValue(undefined);
+    mockClearCartQuantities.mockReset().mockResolvedValue(undefined);
+    mockClearUserOrders.mockReset().mockResolvedValue(undefined);
+    mockResetCart.mockReset();
     const profileService = jest.requireMock(
       '../../services/profileService',
     ) as {
@@ -514,6 +823,15 @@ describe('delete account double confirmation (spec 010)', () => {
     await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(mockSignOutLocally).toHaveBeenCalledTimes(1);
+    expect(mockUnregisterPushTokens).toHaveBeenCalledTimes(1);
+    expect(mockClearOwnSession).toHaveBeenCalledWith(READY_USER.profile.uid);
+    expect(mockResetCart).toHaveBeenCalledTimes(1);
+    expect(mockClearCartQuantities).toHaveBeenCalledWith(
+      READY_USER.profile.uid,
+    );
+    expect(mockClearUserOrders).toHaveBeenCalledTimes(1);
+    expect(mockMarkSessionInvalidated).toHaveBeenCalledTimes(1);
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/sign-in');
   });
@@ -525,6 +843,14 @@ describe('delete account double confirmation (spec 010)', () => {
     await pressDialogAction(tree, 'confirm-dialog-confirm');
     await pressDialogAction(tree, 'confirm-dialog-confirm');
 
+    expect(mockSignOutLocally).toHaveBeenCalledTimes(1);
+    expect(mockClearOwnSession).toHaveBeenCalledWith(READY_USER.profile.uid);
+    expect(mockResetCart).toHaveBeenCalledTimes(1);
+    expect(mockClearCartQuantities).toHaveBeenCalledWith(
+      READY_USER.profile.uid,
+    );
+    expect(mockClearUserOrders).toHaveBeenCalledTimes(1);
+    expect(mockMarkSessionInvalidated).toHaveBeenCalledTimes(1);
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/sign-in');
     expectNoDialogRemains(tree);
@@ -565,6 +891,9 @@ describe('delete account double confirmation (spec 010)', () => {
 
     const okButton = tree.root.findByProps({ testID: 'confirm-dialog-ok' });
     expect(typeof okButton.props.onPress).toBe('function');
+    const okStyle = flatStyle(okButton);
+    expect(okStyle.paddingVertical).toBeDefined();
+    expect(okStyle.paddingHorizontal).toBeDefined();
     await pressDialogAction(tree, 'confirm-dialog-ok');
 
     expectNoDialogRemains(tree);

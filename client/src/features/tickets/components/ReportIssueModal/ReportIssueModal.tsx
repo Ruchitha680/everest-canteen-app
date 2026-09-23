@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   Text,
-  TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
 import { AppSelect } from '../../../../components/AppSelect/AppSelect';
+import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import {
   ALL_CATEGORY_ID,
@@ -22,7 +24,6 @@ import {
   validateReportIssue,
   MAX_TITLE_LENGTH,
   MAX_LOCATION_LENGTH,
-  MAX_DESCRIPTION_LENGTH,
   type ReportIssueErrors,
 } from '../../services/reportIssueValidation';
 import { createStyles } from './ReportIssueModal.styles';
@@ -37,6 +38,14 @@ interface ReportIssueModalProps {
 
 const DEFAULT_CATEGORY: TicketCategoryId = 'electrician';
 
+/**
+ * The sheet must never outgrow the viewport so its scroll area can take over.
+ * The keyboard-aware shrink is handled by the shared AppModal wrapper.
+ */
+function maxSheetHeight(windowHeight: number): number {
+  return Math.min(Math.round(windowHeight * 0.92), 680);
+}
+
 export function ReportIssueModal({
   visible,
   onClose,
@@ -45,7 +54,8 @@ export function ReportIssueModal({
   initialValues,
 }: ReportIssueModalProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const { height: windowHeight } = useWindowDimensions();
+  const styles = createStyles(theme, maxSheetHeight(windowHeight));
   const isEditMode = mode === 'edit';
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
@@ -59,17 +69,28 @@ export function ReportIssueModal({
 
   const prevVisibleRef = useRef(false);
   useEffect(() => {
-    if (visible && !prevVisibleRef.current) {
-      setTitle(initialValues?.title ?? '');
-      setLocation(initialValues?.location ?? '');
-      setDescription(initialValues?.description ?? '');
-      setCategory(initialValues?.category ?? DEFAULT_CATEGORY);
-      setErrors({});
-      setSubmitError(null);
-      submittingRef.current = false;
+    if (visible) {
+      if (!prevVisibleRef.current) {
+        if (isEditMode && initialValues) {
+          setTitle(initialValues.title);
+          setLocation(initialValues.location);
+          setDescription(initialValues.description ?? '');
+          setCategory(initialValues.category);
+        } else {
+          // A freshly-opened Report (Add) form always starts blank, even if
+          // a previous session was cancelled mid-entry or was an Edit.
+          setTitle('');
+          setLocation('');
+          setDescription('');
+          setCategory(DEFAULT_CATEGORY);
+        }
+        setErrors({});
+        setSubmitError(null);
+        submittingRef.current = false;
+      }
     }
     prevVisibleRef.current = visible;
-  }, [visible, initialValues]);
+  }, [visible, isEditMode, initialValues]);
 
   async function submit(): Promise<void> {
     if (submittingRef.current) {
@@ -105,7 +126,12 @@ export function ReportIssueModal({
       category,
       description: description.trim(),
     });
-    if (!succeeded) {
+    if (succeeded) {
+      setTitle('');
+      setLocation('');
+      setDescription('');
+      setCategory(DEFAULT_CATEGORY);
+    } else {
       setSubmitError(
         isEditMode
           ? strings.tickets.updateFailed
@@ -116,97 +142,61 @@ export function ReportIssueModal({
     setSubmitting(false);
   }
 
-  const canSubmit =
-    title.trim().length > 0 &&
-    location.trim().length > 0 &&
-    category.length > 0;
-
-  function renderField(options: {
-    label: string;
-    placeholder: string;
-    testID: string;
-    value: string;
-    error?: string;
-    errorTestID?: string;
-    onChangeText?: (text: string) => void;
-    multiline?: boolean;
-    maxLength?: number;
-  }) {
-    return (
-      <View style={styles.fieldBlock}>
-        <Text style={styles.label}>{options.label}</Text>
-        <TextInput
-          testID={options.testID}
-          style={[
-            styles.input,
-            options.error ? styles.inputError : null,
-            options.multiline ? styles.multilineInput : null,
-          ]}
-          value={options.value}
-          placeholder={options.placeholder}
-          placeholderTextColor={theme.colors.muted}
-          onChangeText={options.onChangeText}
-          multiline={options.multiline}
-          maxLength={options.maxLength}
-        />
-        {options.error && options.errorTestID ? (
-          <Text style={styles.errorText} testID={options.errorTestID}>
-            {options.error}
-          </Text>
-        ) : null}
-      </View>
-    );
-  }
-
   return (
-    <AppModal visible={visible} onClose={onClose} maxWidth={520}>
+    <AppModal visible={visible} onClose={onClose} closeOnOutsidePress={false}>
       <View ref={sheetRef} style={styles.sheet} testID="report-modal">
-        <View style={styles.sheetContent}>
-          <Text style={styles.title}>
-            {isEditMode
-              ? strings.tickets.editTitle
-              : strings.tickets.reportTitle}
-          </Text>
-          {renderField({
-            label: strings.tickets.titleLabel,
-            placeholder: strings.tickets.titlePlaceholder,
-            testID: 'report-title',
-            value: title,
-            error: errors.title,
-            errorTestID: 'report-error-title',
-            maxLength: MAX_TITLE_LENGTH,
-            onChangeText: (text) => {
+        <Text style={styles.title}>
+          {isEditMode ? strings.tickets.editTitle : strings.tickets.reportTitle}
+        </Text>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.sheetContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <TextInputField
+            label={strings.tickets.titleLabel}
+            testID="report-title"
+            errorTestID="report-error-title"
+            value={title}
+            error={errors.title}
+            maxLength={MAX_TITLE_LENGTH}
+            returnKeyType="next"
+            selectTextOnFocus
+            onChangeText={(text) => {
               setTitle(text);
               setErrors((current) => ({ ...current, title: undefined }));
-            },
-          })}
-          {renderField({
-            label: strings.tickets.locationLabel,
-            placeholder: strings.tickets.locationPlaceholder,
-            testID: 'report-location',
-            value: location,
-            error: errors.location,
-            errorTestID: 'report-error-location',
-            maxLength: MAX_LOCATION_LENGTH,
-            onChangeText: (text) => {
+            }}
+          />
+          <TextInputField
+            label={strings.tickets.locationLabel}
+            testID="report-location"
+            errorTestID="report-error-location"
+            value={location}
+            error={errors.location}
+            maxLength={MAX_LOCATION_LENGTH}
+            returnKeyType="next"
+            onChangeText={(text) => {
               setLocation(text);
               setErrors((current) => ({ ...current, location: undefined }));
-            },
-          })}
-          {renderField({
-            label: strings.tickets.descriptionLabel,
-            placeholder: strings.tickets.descriptionPlaceholder,
-            testID: 'report-description',
-            value: description,
-            error: errors.description,
-            errorTestID: 'report-error-description',
-            maxLength: MAX_DESCRIPTION_LENGTH,
-            onChangeText: (text) => {
+            }}
+          />
+          <TextInputField
+            label={strings.tickets.descriptionLabel}
+            testID="report-description"
+            errorTestID="report-error-description"
+            value={description}
+            error={errors.description}
+            multiline
+            returnKeyType="done"
+            onSubmitEditing={() => {
+              void submit();
+            }}
+            onChangeText={(text) => {
               setDescription(text);
               setErrors((current) => ({ ...current, description: undefined }));
-            },
-            multiline: true,
-          })}
+            }}
+          />
           <View style={styles.fieldBlock}>
             <Text style={styles.label}>{strings.tickets.categoryLabel}</Text>
             <AppSelect
@@ -231,7 +221,7 @@ export function ReportIssueModal({
               </Text>
             ) : null}
           </View>
-        </View>
+        </ScrollView>
         {submitError ? (
           <Text style={styles.errorText} testID="report-error-submit">
             {submitError}
@@ -253,15 +243,15 @@ export function ReportIssueModal({
             accessibilityLabel={
               isEditMode ? strings.tickets.saveChanges : strings.tickets.submit
             }
-            accessibilityState={{ disabled: submitting || !canSubmit }}
-            disabled={submitting || !canSubmit}
+            accessibilityState={{ disabled: submitting }}
+            disabled={submitting}
             onPress={() => {
               void submit();
             }}
             style={[
               styles.button,
               styles.primaryButton,
-              submitting || !canSubmit ? styles.primaryButtonDisabled : null,
+              submitting ? styles.primaryButtonDisabled : null,
             ]}
           >
             {submitting ? (

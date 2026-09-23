@@ -10,13 +10,32 @@ import {
   remoteSyncEnabled,
   seedRemoteMenuItems,
 } from './menuApi';
-import { realtimeMenuSupported, subscribeRemoteMenu } from './menuRealtime';
+import {
+  realtimeMenuItemsSSESupported,
+  realtimeMenuSupported,
+  subscribeRemoteMenu,
+  subscribeRemoteMenuItemsSSE,
+} from './menuRealtime';
 
 const MENU_ITEMS_STORAGE_KEY = 'menu.items.v1';
 const SEED_PUSHED_STORAGE_KEY = 'menu.seedPushed.v1';
 
 /** How often a synced client polls the shared API for chef changes. */
 export const REMOTE_POLL_INTERVAL_MS = 2000;
+
+/**
+ * Default ceiling applied to persisted items that predate the maxQuantity
+ * field, so existing cached menus still cap orders at a sane limit.
+ */
+const FALLBACK_MAX_QUANTITY = 20;
+
+function normalizeItems(items: MenuItem[]): MenuItem[] {
+  return items.map((item) => ({
+    ...item,
+    maxQuantity:
+      item.maxQuantity === undefined ? FALLBACK_MAX_QUANTITY : item.maxQuantity,
+  }));
+}
 
 /**
  * Loads the persisted menu item list. Returns null when nothing valid is
@@ -29,7 +48,10 @@ export async function loadMenuItems(): Promise<MenuItem[] | null> {
       return null;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as MenuItem[]) : null;
+    if (!Array.isArray(parsed)) {
+      return null;
+    }
+    return normalizeItems(parsed as MenuItem[]);
   } catch {
     return null;
   }
@@ -55,6 +77,22 @@ function warnRemoteUnavailableOnce(): void {
     return;
   }
   warnedRemoteUnavailable = true;
+  console.warn(
+    'Menu remote sync unavailable: the shared store is not accepting changes. ' +
+      'The app will keep serving the local copy until the server recovers.',
+  );
+}
+
+function logUnsynced(operation: string, rejected: boolean): void {
+  if (rejected) {
+    warnRemoteUnavailableOnce();
+    console.warn(
+      `Menu remote sync: ${operation} could not be synced ` +
+        '(the server rejected the write).',
+    );
+  } else {
+    console.info(`Menu remote sync disabled: ${operation} stays local only.`);
+  }
 }
 
 let warnedSnapshotFailed = false;
@@ -85,8 +123,8 @@ export async function fetchAndCacheRemoteItems(): Promise<MenuItem[] | null> {
 /** Fire-and-forget push of a newly created item to the shared store. */
 export async function syncCreatedItem(item: MenuItem): Promise<void> {
   const pushed = await pushNewMenuItem(item);
-  if (!pushed && remoteSyncEnabled()) {
-    warnRemoteUnavailableOnce();
+  if (!pushed) {
+    logUnsynced('create', remoteSyncEnabled());
   }
 }
 
@@ -96,16 +134,16 @@ export async function syncUpdatedItem(
   patch: Partial<Omit<MenuItem, 'id'>>,
 ): Promise<void> {
   const pushed = await pushMenuItemPatch(id, patch);
-  if (!pushed && remoteSyncEnabled()) {
-    warnRemoteUnavailableOnce();
+  if (!pushed) {
+    logUnsynced(`update of "${id}"`, remoteSyncEnabled());
   }
 }
 
 /** Fire-and-forget removal of an item from the shared store. */
 export async function syncDeletedItem(id: string): Promise<void> {
   const pushed = await pushMenuItemDelete(id);
-  if (!pushed && remoteSyncEnabled()) {
-    warnRemoteUnavailableOnce();
+  if (!pushed) {
+    logUnsynced(`delete of "${id}"`, remoteSyncEnabled());
   }
 }
 
@@ -135,12 +173,6 @@ export async function seedRemoteMenuIfFirstRun(
   }
 }
 
-/**
- * Notifies the handler when the stored menu changes underneath the app:
- * another web tab wrote it (browser `storage` events fire only in tabs other
- * than the writer), the Firestore subscription pushed an update (web), or
- * the polling fallback found fresher data. Returns an unsubscribe function.
- */
 export function subscribeToMenuItems(handler: () => void): () => void {
   const unsubscribers: Array<() => void> = [];
 
@@ -185,16 +217,34 @@ export function subscribeToMenuItems(handler: () => void): () => void {
             (items) => {
               void saveMenuItems(items).then(handler);
             },
-            // Snapshot failed (network/rules): degrade to polling, loudly.
+            // Snapshot failed (network/rules): leave the last items on screen.
+            // Polling over HTTP on a timer would add steady load on web, so we
+            // avoid it; the screen refetches on focus/mount instead.
             () => {
               warnSnapshotFailedOnce();
-              stopPolling = stopPolling ?? startPolling();
             },
           ),
         );
       } catch {
         // Firebase init can throw when the web config is incomplete.
-        stopPolling = startPolling();
+        warnSnapshotFailedOnce();
+      }
+    } else if (realtimeMenuItemsSSESupported()) {
+      let fellBack = false;
+      const startFallbackPolling = () => {
+        if (!fellBack) {
+          fellBack = true;
+          stopPolling = startPolling();
+        }
+      };
+      try {
+        unsubscribers.push(
+          subscribeRemoteMenuItemsSSE((items) => {
+            void saveMenuItems(items).then(handler);
+          }, startFallbackPolling),
+        );
+      } catch {
+        startFallbackPolling();
       }
     } else {
       stopPolling = startPolling();

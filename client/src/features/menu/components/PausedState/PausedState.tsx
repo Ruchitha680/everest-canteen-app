@@ -16,6 +16,7 @@ export function PausedState({
       emoji={strings.menu.emptyCategoryEmoji}
       message={strings.menu.servicePausedMessage}
       messageColor={theme.colors.delete}
+      messageStyle={{ fontSize: theme.typography.size.sm }}
       testID={testID}
     />
   );

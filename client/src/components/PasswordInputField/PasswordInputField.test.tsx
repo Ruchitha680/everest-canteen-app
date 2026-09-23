@@ -143,4 +143,33 @@ describe('PasswordInputField', () => {
     });
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
+
+  it('defaults returnKeyType to "next" for keyboard navigation', async () => {
+    const root = await renderPassword();
+
+    const input = root.findByType(TextInput);
+    expect(input.props.returnKeyType).toBe('next');
+  });
+
+  it('passes returnKeyType through to the inner TextInput', async () => {
+    const root = await renderPassword({ returnKeyType: 'done' });
+
+    const input = root.findByType(TextInput);
+    expect(input.props.returnKeyType).toBe('done');
+  });
+
+  it('passes onSubmitEditing through to the inner TextInput', async () => {
+    const onSubmitEditing = jest.fn();
+    const root = await renderPassword({ onSubmitEditing });
+
+    const input = root.findByType(TextInput);
+    expect(input.props.onSubmitEditing).toBe(onSubmitEditing);
+  });
+
+  it('passes selectTextOnFocus through to the inner TextInput', async () => {
+    const root = await renderPassword({ selectTextOnFocus: true });
+
+    const input = root.findByType(TextInput);
+    expect(input.props.selectTextOnFocus).toBe(true);
+  });
 });

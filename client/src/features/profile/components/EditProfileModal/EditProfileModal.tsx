@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, TextInput, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { AppButton } from '../../../../components/AppButton/AppButton';
+import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
+import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { ProfileView } from '../../types';
 import { saveProfileEdits } from '../../services/profileService';
@@ -13,6 +14,7 @@ import {
   validatePersonName,
   validateIndianMobile,
   stripPhonePrefix,
+  NAME_MAX_LENGTH,
 } from '../../../../utils/validation';
 
 /** Per-field copy shown directly beneath the offending input. */
@@ -43,8 +45,9 @@ interface EditProfileModalProps {
 
 /**
  * Single edit entry point for the Profile screen (round 4): opens from the
- * pencil beside the display name and updates Full Name / Email / Phone via
- * the server API. `onSaved` lets the screen refetch stored truth.
+ * pencil beside the display name and updates Full Name and Phone via the
+ * server API. Email is immutable and preserved server-side. `onSaved` lets
+ * the screen refetch stored truth.
  */
 export function EditProfileModal({
   visible,
@@ -56,7 +59,6 @@ export function EditProfileModal({
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -66,7 +68,6 @@ export function EditProfileModal({
   useEffect(() => {
     if (visible) {
       setFullName(profile.displayName);
-      setEmail(profile.email ?? '');
       const raw = profile.phoneNumber ?? '';
       setPhoneNumber(raw ? stripPhonePrefix(raw) : '');
       setFieldErrors({});
@@ -139,7 +140,6 @@ export function EditProfileModal({
       await saveProfileEdits({
         uid: profile.uid,
         fullName,
-        email,
         phoneNumber,
       });
       onSaved();
@@ -159,105 +159,88 @@ export function EditProfileModal({
       testID="profile-edit-modal"
     >
       <Pressable style={styles.overlay} testID="edit-overlay">
-        <Pressable style={styles.sheet} onPress={() => {}}>
-          <AppText variant="sectionHeading" style={styles.title}>
-            {strings.profile.editSheetTitle}
-          </AppText>
-
-          <View style={styles.fieldGroup} testID="edit-field-name">
-            <AppText variant="description" style={styles.fieldLabel}>
-              {strings.profile.rows.fullName}
-            </AppText>
-            <TextInput
-              style={styles.input}
-              value={fullName}
-              onChangeText={updateName}
-              placeholderTextColor={theme.colors.textSecondary}
-              editable={!saving}
-              testID="edit-input-name"
-            />
-            {fieldErrors.fullName ? (
-              <AppText variant="description" style={styles.fieldErrorText}>
-                {fieldErrors.fullName}
+        <KeyboardAvoidingContainer
+          style={styles.center}
+          behavior={Platform.OS === 'web' ? undefined : 'padding'}
+        >
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={styles.sheetContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <AppText variant="sectionHeading" style={styles.title}>
+                {strings.profile.editSheetTitle}
               </AppText>
-            ) : null}
-          </View>
 
-          <View style={styles.fieldGroup} testID="edit-field-email">
-            <AppText variant="description" style={styles.fieldLabel}>
-              {strings.profile.rows.email}
-            </AppText>
-            <View style={styles.inputRow}>
-              <TextInput
-                style={[styles.input, styles.inputFlex, styles.disabledInput]}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                placeholderTextColor={theme.colors.textSecondary}
-                editable={false}
-                testID="edit-input-email"
-              />
-              <Feather
-                name="lock"
-                size={14}
-                color={theme.colors.textSecondary}
-                testID="edit-email-lock"
-              />
-            </View>
-          </View>
+              <View style={styles.fieldGroup} testID="edit-field-name">
+                <TextInputField
+                  label={strings.profile.rows.fullName}
+                  value={fullName}
+                  onChangeText={updateName}
+                  editable={!saving}
+                  maxLength={NAME_MAX_LENGTH}
+                  testID="edit-input-name"
+                  error={fieldErrors.fullName}
+                  returnKeyType="next"
+                  selectTextOnFocus
+                />
+              </View>
 
-          <View style={styles.fieldGroup} testID="edit-field-phone">
-            <AppText variant="description" style={styles.fieldLabel}>
-              {strings.profile.rows.phone}
-            </AppText>
-            <TextInput
-              style={styles.input}
-              value={phoneNumber}
-              onChangeText={updatePhone}
-              keyboardType="phone-pad"
-              placeholder="10-digit mobile number"
-              placeholderTextColor={theme.colors.textSecondary}
-              editable={!saving}
-              testID="edit-input-phone"
-            />
-            {fieldErrors.phoneNumber ? (
-              <AppText variant="description" style={styles.fieldErrorText}>
-                {fieldErrors.phoneNumber}
-              </AppText>
-            ) : null}
-          </View>
+              <View style={styles.fieldGroup} testID="edit-field-phone">
+                <TextInputField
+                  label={strings.profile.rows.phone}
+                  value={phoneNumber}
+                  onChangeText={updatePhone}
+                  keyboardType="phone-pad"
+                  editable={!saving}
+                  testID="edit-input-phone"
+                  error={fieldErrors.phoneNumber}
+                  returnKeyType="done"
+                  onSubmitEditing={() => {
+                    void handleSave();
+                  }}
+                  selectTextOnFocus
+                />
+              </View>
 
-          {infoMessage ? (
-            <AppText variant="description" style={styles.infoText}>
-              {infoMessage}
-            </AppText>
-          ) : null}
+              {infoMessage ? (
+                <AppText variant="description" style={styles.infoText}>
+                  {infoMessage}
+                </AppText>
+              ) : null}
 
-          {saveFailed ? (
-            <AppText variant="description" style={styles.errorText}>
-              {strings.profile.editSaveError}
-            </AppText>
-          ) : null}
+              {saveFailed ? (
+                <AppText variant="description" style={styles.errorText}>
+                  {strings.profile.editSaveError}
+                </AppText>
+              ) : null}
 
-          <View style={styles.actionsRow}>
-            <AppButton
-              label={strings.profile.editCancel}
-              onPress={onClose}
-              variant="destructiveOutline"
-              disabled={saving}
-              testID="edit-cancel"
-            />
-            <AppButton
-              label={strings.profile.editSave}
-              onPress={() => {
-                void handleSave();
-              }}
-              disabled={saving}
-              testID="edit-save"
-            />
-          </View>
-        </Pressable>
+              <View style={styles.actionsRow}>
+                <View style={styles.actionButton}>
+                  <AppButton
+                    label={strings.profile.editCancel}
+                    onPress={onClose}
+                    variant="destructiveOutline"
+                    disabled={saving}
+                    testID="edit-cancel"
+                  />
+                </View>
+                <View style={styles.actionButton}>
+                  <AppButton
+                    label={strings.profile.editSave}
+                    onPress={() => {
+                      void handleSave();
+                    }}
+                    disabled={saving}
+                    testID="edit-save"
+                  />
+                </View>
+              </View>
+            </ScrollView>
+          </Pressable>
+        </KeyboardAvoidingContainer>
       </Pressable>
     </Modal>
   );

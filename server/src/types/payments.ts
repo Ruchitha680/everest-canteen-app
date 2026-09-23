@@ -3,10 +3,6 @@ export interface CheckoutItemRequest {
   quantity: number;
 }
 
-export interface CheckoutSessionRequest {
-  items: CheckoutItemRequest[];
-}
-
 export interface CheckoutSessionResponse {
   razorpayOrderId: string;
   keyId: string;
@@ -15,22 +11,34 @@ export interface CheckoutSessionResponse {
   displayTotal: string;
 }
 
+export interface PaymentIntentItem {
+  itemId: string;
+  name: string;
+  unitPriceRupees: number;
+  quantity: number;
+}
+
+export type PaymentIntentStatus = 'pending' | 'fulfilled' | 'failed';
+
+export interface PaymentIntent {
+  uid: string;
+  razorpayOrderId: string;
+  items: PaymentIntentItem[];
+  amountPaise: number;
+  currency: 'INR';
+  status: PaymentIntentStatus;
+  createdAt: string;
+  razorpayPaymentId?: string;
+  orderId?: string;
+  orderDocId?: string;
+  failedReason?: string;
+}
+
 export interface ConfirmPaymentRequest {
   razorpayOrderId: string;
   razorpayPaymentId: string;
   razorpaySignature: string;
-  /**
-   * The customer's own display name + phone, captured from their profile at
-   * confirmation time so the order carries a resolvable snapshot even when a
-   * server-side profile lookup finds nothing.
-   */
   customerName?: string;
   customerPhone?: string;
-  /**
-   * The FCM token of the device that is actively placing the order. When
-   * present, the "Order is Preparing" confirmation is delivered only to this
-   * exact device/token so the ordering customer is notified on the device they
-   * are actually using, rather than every device that has ever registered.
-   */
   fcmToken?: string;
 }

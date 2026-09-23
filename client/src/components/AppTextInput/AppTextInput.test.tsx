@@ -62,4 +62,37 @@ describe('AppTextInput', () => {
     const texts = root.findAllByType(Text).map((node) => node.props.children);
     expect(texts).not.toContain(errorMessage);
   });
+
+  it('passes returnKeyType through to the native TextInput', async () => {
+    const { root } = await renderInput({ returnKeyType: 'done' });
+
+    expect(root.findByType(TextInput).props.returnKeyType).toBe('done');
+  });
+
+  it('passes onSubmitEditing through to the native TextInput', async () => {
+    const onSubmitEditing = jest.fn();
+    const { root } = await renderInput({ onSubmitEditing });
+
+    expect(root.findByType(TextInput).props.onSubmitEditing).toBe(
+      onSubmitEditing,
+    );
+  });
+
+  it('passes selectTextOnFocus through to the native TextInput', async () => {
+    const { root } = await renderInput({ selectTextOnFocus: true });
+
+    expect(root.findByType(TextInput).props.selectTextOnFocus).toBe(true);
+  });
+
+  it('passes maxLength through to the native TextInput', async () => {
+    const { root } = await renderInput({ maxLength: 40 });
+
+    expect(root.findByType(TextInput).props.maxLength).toBe(40);
+  });
+
+  it('passes editable through to the native TextInput', async () => {
+    const { root } = await renderInput({ editable: false });
+
+    expect(root.findByType(TextInput).props.editable).toBe(false);
+  });
 });

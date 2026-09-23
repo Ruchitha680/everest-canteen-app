@@ -4,11 +4,29 @@ import type { AuthenticatedRequest } from '../types/http';
 import {
   addItemToCart,
   CartValidationError,
+  getCartForUser,
   MenuItemNotFoundError,
   MenuItemUnavailableError,
   setCart,
 } from '../services/cartService';
 import { failure, ok } from '../utils/responses';
+
+export function cartGetController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const { uid } = req as AuthenticatedRequest;
+
+  if (!uid) {
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
+    return;
+  }
+
+  getCartForUser(uid)
+    .then((result) => ok(res, result))
+    .catch(next);
+}
 
 export function cartController(
   req: Request,
@@ -19,7 +37,7 @@ export function cartController(
   const { itemId } = (req.body ?? {}) as { itemId?: unknown };
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -51,7 +69,7 @@ export function cartReplaceController(
   const { items } = (req.body ?? {}) as { items?: unknown };
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 

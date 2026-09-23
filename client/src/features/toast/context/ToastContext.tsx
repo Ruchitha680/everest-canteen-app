@@ -8,29 +8,20 @@ import {
   type ReactNode,
 } from 'react';
 
-import type { ToastContextValue, ToastMessage } from '../types';
+import { DEFAULT_TOAST_DURATION_MS } from '../constants';
+import type { ToastContextValue, ToastMessage, ToastOptions } from '../types';
 import { Toast } from '../components/Toast/Toast';
 
-const ToastContext = createContext<ToastContextValue | undefined>(undefined);
+export { DEFAULT_TOAST_DURATION_MS };
 
-export const DEFAULT_TOAST_DURATION_MS = 4000;
+const ToastContext = createContext<ToastContextValue | undefined>(undefined);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<ToastMessage | null>(null);
   const queueRef = useRef<ToastMessage[]>([]);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasCurrentRef = useRef(false);
 
-  const dismiss = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    hasCurrentRef.current = false;
-    setCurrent(null);
-  }, []);
-
-  const processQueue = useCallback(() => {
+  const advance = useCallback(() => {
     const next = queueRef.current.shift();
     if (!next) {
       hasCurrentRef.current = false;
@@ -38,36 +29,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       return;
     }
     setCurrent(next);
-    const duration = next.duration ?? DEFAULT_TOAST_DURATION_MS;
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      processQueue();
-    }, duration);
   }, []);
 
-  const show = useCallback(
-    (message: string, duration?: number) => {
-      const toast: ToastMessage = {
-        id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        message,
-        duration,
-      };
+  const dismiss = useCallback(() => {
+    hasCurrentRef.current = false;
+    setCurrent(null);
+  }, []);
 
-      if (hasCurrentRef.current) {
-        queueRef.current.push(toast);
-        return;
-      }
+  const show = useCallback((message: string, options?: ToastOptions) => {
+    const toast: ToastMessage = {
+      id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      message,
+      header: options?.header,
+      type: options?.type,
+      duration: options?.duration,
+    };
 
-      hasCurrentRef.current = true;
-      setCurrent(toast);
-      const ms = duration ?? DEFAULT_TOAST_DURATION_MS;
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        processQueue();
-      }, ms);
-    },
-    [processQueue],
-  );
+    if (hasCurrentRef.current) {
+      queueRef.current.push(toast);
+      return;
+    }
+
+    hasCurrentRef.current = true;
+    setCurrent(toast);
+  }, []);
 
   const value = useMemo<ToastContextValue>(
     () => ({ show, dismiss }),
@@ -79,8 +64,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {current ? (
         <Toast
+          header={current.header ?? 'Notice'}
           message={current.message}
-          onDismiss={dismiss}
+          type={current.type ?? 'info'}
+          duration={current.duration ?? DEFAULT_TOAST_DURATION_MS}
+          onDismiss={advance}
           testID="global-toast"
         />
       ) : null}

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { signInWithEmailLink } from 'firebase/auth';
+import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { checkEmailAvailability } from '../../../services/registrationApi';
 import {
   peekPendingRegistrationEmail,
@@ -9,6 +11,7 @@ import { rememberPendingAuthLink } from '../services/verifiedEmailSource';
 interface UseDeepLinkVerificationParams {
   mode?: string;
   oobCode?: string;
+  email?: string;
 }
 
 interface UseDeepLinkVerificationResult {
@@ -20,6 +23,7 @@ interface UseDeepLinkVerificationResult {
 export function useDeepLinkVerification({
   mode,
   oobCode,
+  email,
 }: UseDeepLinkVerificationParams): UseDeepLinkVerificationResult {
   const [isProcessing, setIsProcessing] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +42,8 @@ export function useDeepLinkVerification({
       return;
     }
 
-    const pendingEmail = peekPendingRegistrationEmail();
+    const pendingEmail =
+      peekPendingRegistrationEmail() ?? email?.trim() ?? null;
     if (!pendingEmail) {
       settledRef.current = true;
       setIsProcessing(false);
@@ -46,13 +51,15 @@ export function useDeepLinkVerification({
       return;
     }
 
-    const email = pendingEmail;
+    const claimedEmail = pendingEmail;
     const code = oobCode;
     let cancelled = false;
 
     async function processLink(): Promise<void> {
       try {
-        const availability = await checkEmailAvailability(email.toLowerCase());
+        const availability = await checkEmailAvailability(
+          claimedEmail.toLowerCase(),
+        );
         if (cancelled) {
           return;
         }
@@ -73,12 +80,29 @@ export function useDeepLinkVerification({
           `?mode=signIn` +
           `&oobCode=${encodeURIComponent(code)}` +
           `&apiKey=${encodeURIComponent(apiKey)}`;
-        rememberPendingAuthLink(link);
 
-        setVerifiedEmail(email);
+        const sameBrowserSender =
+          peekPendingRegistrationEmail()?.toLowerCase() ===
+          claimedEmail.toLowerCase();
+        if (sameBrowserSender) {
+          rememberPendingAuthLink(link);
+        } else {
+          try {
+            await signInWithEmailLink(getFirebaseAuth(), claimedEmail, link);
+          } catch {
+            if (!cancelled) {
+              settledRef.current = true;
+              setIsProcessing(false);
+              setError('Session expired. Please try registering again.');
+            }
+            return;
+          }
+        }
+
+        setVerifiedEmail(claimedEmail);
         settledRef.current = true;
         setIsProcessing(false);
-        setVerifiedEmailState(email);
+        setVerifiedEmailState(claimedEmail);
       } catch {
         if (!cancelled) {
           settledRef.current = true;
@@ -93,7 +117,7 @@ export function useDeepLinkVerification({
     return () => {
       cancelled = true;
     };
-  }, [mode, oobCode]);
+  }, [mode, oobCode, email]);
 
   return { isProcessing, error, verifiedEmail };
 }

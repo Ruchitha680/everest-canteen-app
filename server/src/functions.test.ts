@@ -1,6 +1,13 @@
-jest.mock('firebase-functions/v2/https', () => ({
-  onRequest: jest.fn(() => 'api-stub'),
-}));
+jest.mock('firebase-functions/v2/https', () => {
+  const apiOptions: unknown[] = [];
+  return {
+    onRequest: jest.fn((options: unknown, handler: unknown) => {
+      apiOptions.push(options);
+      return { options, handler };
+    }),
+    getCapturedApiOptions: () => apiOptions,
+  };
+});
 jest.mock('firebase-functions/v2/scheduler', () => {
   const configs: unknown[] = [];
   const handlers: unknown[] = [];
@@ -40,10 +47,13 @@ jest.mock('firebase-functions/v2/firestore', () => {
   };
 });
 jest.mock('firebase-functions/params', () => ({
-  defineSecret: jest.fn(() => 'secret-stub'),
+  defineSecret: jest.fn((name: string) => ({ key: name })),
 }));
 jest.mock('./services/ticketService', () => ({
   purgeResolvedTickets: jest.fn().mockResolvedValue(0),
+}));
+jest.mock('./services/cleanupService', () => ({
+  purgeExpiredDoneOrders: jest.fn().mockResolvedValue(0),
 }));
 jest.mock('./models/ticketModel', () => ({
   claimTicketNotification: jest.fn(),
@@ -53,15 +63,23 @@ jest.mock('./services/notificationService', () => ({
 }));
 
 import { claimTicketNotification } from './models/ticketModel';
-import { onTicketCreated } from './functions';
+import {
+  API_SECRET_NAMES,
+  cleanupExpiredDoneOrders,
+  onTicketCreated,
+} from './functions';
 import { sendTicketRaisedNotification } from './services/notificationService';
+import { purgeExpiredDoneOrders } from './services/cleanupService';
+import { FIREBASE_WEB_API_KEY_VAR, LOGIN_PRIVATE_KEY_VAR } from './config/env';
 import type { TicketDocument } from './types/ticket';
 
-// Access the captured config/handler from the mock factory
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const firestoreMock = require('firebase-functions/v2/firestore');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const schedulerMock = require('firebase-functions/v2/scheduler');
 const mockClaim = jest.mocked(claimTicketNotification);
 const mockSendTicketNotification = jest.mocked(sendTicketRaisedNotification);
+const mockPurgeExpiredDoneOrders = jest.mocked(purgeExpiredDoneOrders);
 
 const TICKET: TicketDocument = {
   ticketId: 'TKT-123456',
@@ -76,6 +94,32 @@ const TICKET: TicketDocument = {
   createdAt: '2026-08-28T03:00:00.000Z',
   updatedAt: '2026-08-28T03:00:00.000Z',
 };
+
+describe('api function secrets', () => {
+  function apiOptions(): { secrets?: Array<{ key: string }> } {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const httpsMock = require('firebase-functions/v2/https');
+    const options = httpsMock.getCapturedApiOptions() as Array<{
+      secrets?: Array<{ key: string }>;
+    }>;
+    return options[options.length - 1]!;
+  }
+
+  it('injects every secret the encrypted-login flow needs', () => {
+    const injected =
+      apiOptions()
+        .secrets?.map((secret) => secret.key)
+        .sort() ?? [];
+    expect(injected).toEqual([...API_SECRET_NAMES].sort());
+  });
+
+  it('keeps the login env vars wired to the api handler', () => {
+    const defineSecretMock = jest.requireMock('firebase-functions/params')
+      .defineSecret as jest.Mock;
+    expect(defineSecretMock).toHaveBeenCalledWith(LOGIN_PRIVATE_KEY_VAR);
+    expect(defineSecretMock).toHaveBeenCalledWith(FIREBASE_WEB_API_KEY_VAR);
+  });
+});
 
 describe('functions exports', () => {
   beforeEach(() => {
@@ -154,6 +198,37 @@ describe('functions exports', () => {
         expect.any(Error),
       );
       consoleSpy.mockRestore();
+    });
+  });
+
+  describe('cleanupExpiredDoneOrders (nightly order purge)', () => {
+    function triggerHandler(): () => Promise<void> {
+      const handlers = schedulerMock.getCapturedHandlers() as Array<
+        () => Promise<void>
+      >;
+      return handlers[handlers.length - 1]!;
+    }
+
+    it('is registered as a scheduler trigger', () => {
+      expect(cleanupExpiredDoneOrders).toBeDefined();
+    });
+
+    it('runs nightly at 10:00 PM IST', () => {
+      const configs = schedulerMock.getCapturedConfigs() as Array<{
+        schedule: string;
+        timeZone: string;
+      }>;
+      const last = configs[configs.length - 1]!;
+      expect(last.schedule).toBe('0 22 * * *');
+      expect(last.timeZone).toBe('Asia/Kolkata');
+    });
+
+    it('purges the expired Done orders when it runs', async () => {
+      mockPurgeExpiredDoneOrders.mockResolvedValue(3);
+
+      await triggerHandler()();
+
+      expect(mockPurgeExpiredDoneOrders).toHaveBeenCalledTimes(1);
     });
   });
 });

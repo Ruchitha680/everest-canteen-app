@@ -71,39 +71,67 @@ export async function registerToken(
 ): Promise<void> {
   const db = getCanteenFirestore();
   const userRef = db.collection(USERS_COLLECTION).doc(uid);
-  const userDoc = await userRef.get();
 
-  if (!userDoc.exists) {
-    throw new Error(`User ${uid} not found`);
-  }
+  // The read-modify-write must be atomic. Login claims the session and prunes
+  // the superseded device's token (`removeToken`) at the same moment this
+  // device registers its fresh token — two non-transactional read-modify-writes
+  // on the same list would drop whichever finished first (the new token would
+  // silently vanish while the session doc kept it, so the browser looked
+  // registered but no push could ever target it). A transaction serializes the
+  // two writers so register and remove both observe the latest list.
+  await db.runTransaction(async (tx) => {
+    const userDoc = await tx.get(userRef);
 
-  const userData = userDoc.data() as UserDocument;
-  const existing = readTokenRecords(userData).filter(
-    (entry) => entry.token !== token,
-  );
-  const updated = [
-    ...existing,
-    { kind, token, registeredAt: new Date().toISOString() },
-  ].slice(-MAX_TOKENS);
+    if (!userDoc.exists) {
+      throw new Error(`User ${uid} not found`);
+    }
 
-  await userRef.update({ notificationTokens: updated });
+    const userData = userDoc.data() as UserDocument;
+    const existing = readTokenRecords(userData).filter(
+      (entry) => entry.token !== token,
+    );
+    const updated = [
+      ...existing,
+      { kind, token, registeredAt: new Date().toISOString() },
+    ].slice(-MAX_TOKENS);
+
+    const legacySource = Array.isArray(userData.fcmTokens)
+      ? userData.fcmTokens
+      : [];
+    const legacy = legacySource.filter(
+      (entry) =>
+        typeof entry === 'string' && entry.length > 0 && entry !== token,
+    );
+
+    tx.update(userRef, {
+      notificationTokens: updated,
+      ...(legacy.length !== legacySource.length ? { fcmTokens: legacy } : {}),
+    });
+  });
 }
 
 export async function removeToken(uid: string, token: string): Promise<void> {
   const db = getCanteenFirestore();
   const userRef = db.collection(USERS_COLLECTION).doc(uid);
-  const userDoc = await userRef.get();
 
-  if (!userDoc.exists) {
-    return;
-  }
+  // Same atomicity requirement as registerToken: this must not clobber a
+  // concurrent register of a newer token (see registerToken's note). Inside a
+  // transaction the remove observes the freshest list, so a just-registered
+  // token always survives a simultaneous stale-token cleanup.
+  await db.runTransaction(async (tx) => {
+    const userDoc = await tx.get(userRef);
 
-  const userData = userDoc.data() as UserDocument;
-  const remaining = readTokenRecords(userData).filter(
-    (entry) => entry.token !== token,
-  );
+    if (!userDoc.exists) {
+      return;
+    }
 
-  await userRef.update({ notificationTokens: remaining });
+    const userData = userDoc.data() as UserDocument;
+    const remaining = readTokenRecords(userData).filter(
+      (entry) => entry.token !== token,
+    );
+
+    tx.update(userRef, { notificationTokens: remaining });
+  });
 }
 
 /** Returns every registered token for a user (web + expo). */
@@ -117,15 +145,15 @@ export async function getTokenRecordsByUid(
     return [];
   }
 
-  return readTokenRecords(userDoc.data() as UserDocument);
-}
+  const userData = userDoc.data() as UserDocument;
 
-/** FCM-web tokens only, for Firebase Cloud Messaging delivery (orders). */
-export async function getWebTokensByUid(uid: string): Promise<string[]> {
-  const records = await getTokenRecordsByUid(uid);
-  return records
-    .filter((entry) => entry.kind === 'web')
-    .map((entry) => entry.token);
+  // The user opted out of notifications (in-app preference toggled off), so
+  // suppress every push to them regardless of state (foreground/background).
+  if (userData.notificationsEnabled === false) {
+    return [];
+  }
+
+  return readTokenRecords(userData);
 }
 
 /**
@@ -137,16 +165,8 @@ export function isFcmDeliverable(record: NotificationTokenRecord): boolean {
   return record.kind === 'web' || record.kind === 'fcm';
 }
 
-/** Legacy name used by the order-notification flow. */
-export const getTokensByUid = getWebTokensByUid;
-
-/**
- * Every Chef profile's unified tokens (multi-chef aware). Chefs are
- * identified by `role == 'chef'`, falling back to the centrally-configured
- * CHEF_EMAIL when no chef-role doc exists yet.
- */
-export async function getChefNotificationTokens(): Promise<
-  NotificationTokenRecord[]
+export async function getChefUserRecords(): Promise<
+  Array<{ uid: string; records: NotificationTokenRecord[] }>
 > {
   try {
     const db = getCanteenFirestore();
@@ -155,9 +175,6 @@ export async function getChefNotificationTokens(): Promise<
 
     if (snapshot.empty) {
       const chefEmail = getChefEmail();
-      console.log(
-        `[Notification] No chef-role docs; falling back to ${chefEmail}`,
-      );
       snapshot = await usersRef.where('email', '==', chefEmail).limit(1).get();
     }
 
@@ -166,17 +183,44 @@ export async function getChefNotificationTokens(): Promise<
       return [];
     }
 
-    const tokens = uniqueTokenRecords(
-      snapshot.docs.flatMap((doc) =>
-        readTokenRecords(doc.data() as UserDocument),
-      ),
+    return (
+      snapshot.docs
+        // Skip chefs who opted out of notifications (preference toggled off).
+        .filter(
+          (doc) => (doc.data() as UserDocument).notificationsEnabled !== false,
+        )
+        .map((doc) => ({
+          uid: doc.id,
+          records: readTokenRecords(doc.data() as UserDocument),
+        }))
     );
-    console.log(`[Notification] Chef tokens: ${tokens.length}`);
-    return tokens;
   } catch (err) {
     console.error('[Notification] Chef token lookup failed:', err);
     return [];
   }
+}
+
+export async function getChefNotificationTokens(): Promise<
+  NotificationTokenRecord[]
+> {
+  const chefs = await getChefUserRecords();
+  return uniqueTokenRecords(chefs.flatMap((chef) => chef.records));
+}
+
+/**
+ * Persists the user's notification preference (in-app toggle). Intentionally
+ * a no-op merge write: this is what the notification-send layer reads to
+ * suppress pushes, so an "off" value stops delivery in every app state.
+ */
+export async function setNotificationsEnabled(
+  uid: string,
+  enabled: boolean,
+): Promise<void> {
+  const db = getCanteenFirestore();
+  await db
+    .collection(USERS_COLLECTION)
+    .doc(uid)
+    .set({ notificationsEnabled: enabled }, { merge: true });
 }
 
 /** Removes a (now-invalid) token from every user who holds it. */
@@ -184,16 +228,29 @@ export async function removeTokenFromAllUsers(token: string): Promise<void> {
   const db = getCanteenFirestore();
   const usersSnapshot = await db.collection(USERS_COLLECTION).get();
 
-  const batch = db.batch();
+  // One transaction per affected user (not a batch): the batch would overwrite
+  // each notificationTokens list with a value read *before* the commit, so a
+  // concurrent registerToken of a fresh token on the same doc would be
+  // clobbered. Serializing each removal keeps both writers observing the
+  // latest list.
   for (const doc of usersSnapshot.docs) {
     const userData = doc.data() as UserDocument;
     const remaining = readTokenRecords(userData).filter(
       (entry) => entry.token !== token,
     );
-    if (remaining.length !== readTokenRecords(userData).length) {
-      batch.update(doc.ref, { notificationTokens: remaining });
+    if (remaining.length === readTokenRecords(userData).length) {
+      continue;
     }
+    await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(doc.ref);
+      if (!fresh.exists) {
+        return;
+      }
+      const freshData = fresh.data() as UserDocument;
+      const freshRemaining = readTokenRecords(freshData).filter(
+        (entry) => entry.token !== token,
+      );
+      tx.update(doc.ref, { notificationTokens: freshRemaining });
+    });
   }
-
-  await batch.commit();
 }

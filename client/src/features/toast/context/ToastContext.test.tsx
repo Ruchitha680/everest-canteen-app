@@ -91,6 +91,33 @@ describe('ToastProvider', () => {
     jest.useRealTimers();
   });
 
+  it('honors header and type options passed to show()', async () => {
+    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        <Wrapper>
+          <TestProbe onToast={toastApi} />
+        </Wrapper>,
+      );
+      await resolveNext(undefined);
+    });
+
+    await act(async () => {
+      toastApi.show('Ticket submitted successfully', {
+        header: 'Submitted',
+        type: 'success',
+      });
+      await resolveNext(undefined);
+    });
+
+    const toast = tree.root.findByProps({ testID: 'global-toast' });
+    expect(toast.props.message).toBe('Ticket submitted successfully');
+    expect(toast.props.header).toBe('Submitted');
+    expect(toast.props.type).toBe('success');
+  });
+
   it('queues multiple toasts and shows them sequentially', async () => {
     jest.useFakeTimers();
     const toastApi = { show: jest.fn(), dismiss: jest.fn() };

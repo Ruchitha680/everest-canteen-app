@@ -6,8 +6,13 @@ interface TicketsScreenStyleParams {
   compact: boolean;
 }
 
+// The tab bar footer already absorbs the safe-area inset, so a fixed offset
+// keeps the gap between the floating button and the footer identical across
+// every device (vs. adding the device-specific inset here).
+const FLOAT_BOTTOM_OFFSET = 20;
+
 export const createStyles = (
-  { colors, spacing, typography, fonts, dimensions, radius, shadow }: Theme,
+  { colors, spacing, typography, fonts, dimensions, shadow }: Theme,
   { compact }: TicketsScreenStyleParams,
 ) =>
   StyleSheet.create({
@@ -28,23 +33,11 @@ export const createStyles = (
     },
     filterBarSticky: {
       backgroundColor: colors.surface,
-      gap: spacing.md,
-      paddingBottom: spacing.xs,
+      paddingTop: 0,
+      paddingBottom: spacing.md,
     },
-    sectionHeading: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      marginTop: 0,
-    },
-    sectionEmoji: {
-      fontSize: typography.size.md,
-    },
-    sectionTitle: {
-      fontFamily: fonts.extrabold,
-      fontSize: compact ? typography.size.md : typography.size.lg,
-      lineHeight: compact ? typography.size.md + 6 : typography.size.lg + 6,
-      color: colors.heading,
+    filterItem: {
+      marginBottom: compact ? spacing.lg + 8 : spacing.md,
     },
     cardList: {
       alignItems: 'flex-start',
@@ -59,10 +52,10 @@ export const createStyles = (
     fab: {
       position: 'absolute',
       right: spacing.xl,
-      bottom: compact ? 96 : spacing.xl + 8,
-      width: 64,
-      height: 64,
-      borderRadius: 32,
+      bottom: FLOAT_BOTTOM_OFFSET,
+      width: dimensions.avatarSize,
+      height: dimensions.avatarSize,
+      borderRadius: dimensions.avatarSize / 2,
       backgroundColor: colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
@@ -74,25 +67,8 @@ export const createStyles = (
     },
     fabIcon: {
       fontFamily: fonts.regular,
-      fontSize: 24,
-      lineHeight: 28,
+      fontSize: typography.size.lg,
+      lineHeight: 20,
       color: colors.textOnAccent,
-    },
-    toast: {
-      position: 'absolute',
-      bottom: 100,
-      alignSelf: 'center',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.lg,
-      borderRadius: radius.field,
-      backgroundColor: colors.lightGreen,
-    },
-    toastText: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.sm,
-      color: colors.green,
     },
   });

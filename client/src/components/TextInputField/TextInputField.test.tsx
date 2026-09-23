@@ -71,6 +71,61 @@ describe('TextInputField', () => {
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
+  it('reports focus through the onFocus callback when provided', async () => {
+    const onFocus = jest.fn();
+    const root = await renderField({ onFocus });
+
+    await act(async () => {
+      root.findByType(TextInput).props.onFocus();
+    });
+
+    expect(onFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a maxLength through to the native TextInput', async () => {
+    const root = await renderField({ maxLength: 30 });
+
+    expect(root.findByType(TextInput).props.maxLength).toBe(30);
+  });
+
+  it('passes selectTextOnFocus through to the native TextInput', async () => {
+    const root = await renderField({ selectTextOnFocus: true });
+
+    expect(root.findByType(TextInput).props.selectTextOnFocus).toBe(true);
+  });
+
+  it('forwards a testID to the native TextInput', async () => {
+    const root = await renderField({ testID: 'form-item-name' });
+
+    expect(root.findByType(TextInput).props.testID).toBe('form-item-name');
+  });
+
+  it('forwards an errorTestID to the error message text', async () => {
+    const root = await renderField({
+      error: strings.auth.registration.fullNameRequired,
+      errorTestID: 'form-error-name',
+    });
+
+    expect(
+      root.findByProps({ children: strings.auth.registration.fullNameRequired })
+        .props.testID,
+    ).toBe('form-error-name');
+  });
+
+  it('renders multiline inputs with top-aligned text', async () => {
+    const root = await renderField({ multiline: true });
+
+    const input = root.findByType(TextInput);
+    expect(input.props.multiline).toBe(true);
+    expect(StyleSheet.flatten(input.props.style).textAlignVertical).toBe('top');
+  });
+
+  it('passes a numeric keyboard type through to the native TextInput', async () => {
+    const root = await renderField({ keyboardType: 'number-pad' });
+
+    expect(root.findByType(TextInput).props.keyboardType).toBe('number-pad');
+  });
+
   it('shows the field-level error message only when provided', async () => {
     const clean = await renderField();
     const cleanTexts = clean
@@ -99,13 +154,18 @@ describe('TextInputField', () => {
     const labelStyle = StyleSheet.flatten(label.props.style);
     expect(labelStyle.color).toBe(theme.colors.heading);
 
+    const shellStyle = StyleSheet.flatten(
+      root.findByProps({ testID: 'text-inputfield-shell' }).props.style,
+    );
+    expect(shellStyle.backgroundColor).toBe(theme.colors.card);
+    expect(shellStyle.borderWidth).toBe(1);
+    expect(shellStyle.borderColor).toBe(theme.colors.inputBorder);
+    expect(shellStyle.borderRadius).toBe(theme.radius.field);
+
     const inputStyle = StyleSheet.flatten(
       root.findByType(TextInput).props.style,
     );
-    expect(inputStyle.backgroundColor).toBe(theme.colors.card);
-    expect(inputStyle.borderColor).toBe(theme.colors.cardBorder);
     expect(inputStyle.color).toBe(theme.colors.text);
-    expect(inputStyle.borderRadius).toBe(theme.radius.field);
   });
 
   it('keeps the default surface regardless of the value', async () => {
@@ -113,13 +173,13 @@ describe('TextInputField', () => {
 
     const emptyRoot = await renderField();
     const emptyStyle = StyleSheet.flatten(
-      emptyRoot.findByType(TextInput).props.style,
+      emptyRoot.findByProps({ testID: 'text-inputfield-shell' }).props.style,
     );
     expect(emptyStyle.backgroundColor).toBe(theme.colors.card);
 
     const typedRoot = await renderField({ value: 'aayush@example.com' });
     const typedStyle = StyleSheet.flatten(
-      typedRoot.findByType(TextInput).props.style,
+      typedRoot.findByProps({ testID: 'text-inputfield-shell' }).props.style,
     );
     expect(typedStyle.backgroundColor).toBe(theme.colors.card);
   });
@@ -135,5 +195,42 @@ describe('TextInputField', () => {
     });
     const style = StyleSheet.flatten(errorText.props.style);
     expect(style.color).toBe(theme.colors.error);
+  });
+
+  it('highlights the input border with the error color when invalid', async () => {
+    const theme = getTheme('light');
+    const root = await renderField({
+      error: strings.auth.registration.fullNameRequired,
+    });
+
+    const shellStyle = StyleSheet.flatten(
+      root.findByProps({ testID: 'text-inputfield-shell' }).props.style,
+    );
+    expect(shellStyle.borderColor).toBe(theme.colors.error);
+  });
+
+  it('highlights the input border blue while focused and clears it on blur', async () => {
+    const theme = getTheme('light');
+    const root = await renderField();
+
+    const input = root.findByType(TextInput);
+    await act(async () => {
+      input.props.onFocus();
+    });
+
+    let shellStyle = StyleSheet.flatten(
+      root.findByProps({ testID: 'text-inputfield-shell' }).props.style,
+    );
+    expect(shellStyle.borderColor).toBe(theme.colors.inputFocus);
+
+    await act(async () => {
+      input.props.onBlur();
+    });
+
+    shellStyle = StyleSheet.flatten(
+      root.findByProps({ testID: 'text-inputfield-shell' }).props.style,
+    );
+    expect(shellStyle.borderColor).toBe(theme.colors.inputBorder);
+    expect(shellStyle.borderWidth).toBe(1);
   });
 });

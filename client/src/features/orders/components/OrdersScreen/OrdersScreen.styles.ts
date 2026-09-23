@@ -27,6 +27,10 @@ export const createStyles = (
       paddingHorizontal: spacing.xl,
       paddingTop: spacing.xl + 4,
     },
+    headerBar: {
+      backgroundColor: colors.pageBg,
+      paddingBottom: spacing.xxl,
+    },
     bottomBar: {
       marginTop: 'auto',
     },
@@ -61,10 +65,9 @@ export const createStyles = (
 
     heading: {
       fontFamily: fonts.extrabold,
-      fontSize: isCompact ? typography.size.lg : typography.size.xl,
+      fontSize: 15,
       color: colors.heading,
       marginBottom: spacing.lg,
-      marginTop: spacing.lg,
     },
     sectionHeading: {
       marginTop: spacing.xxl + 11,
@@ -128,37 +131,6 @@ export const createStyles = (
       paddingHorizontal: spacing.lg,
       paddingBottom: spacing.sm,
     },
-    removalBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      backgroundColor: colors.lightDelete,
-      borderRadius: radius.field,
-      borderLeftWidth: 3,
-      borderLeftColor: colors.delete,
-      borderWidth: 1,
-      borderColor: colors.deleteBorder,
-      paddingVertical: spacing.md,
-      paddingHorizontal: spacing.lg,
-      marginTop: spacing.lg,
-      marginBottom: spacing.md,
-    },
-    removalBannerIcon: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: colors.delete,
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-    },
-    removalBannerText: {
-      flex: 1,
-      fontFamily: fonts.medium,
-      fontSize: typography.size.sm,
-      color: colors.delete,
-      lineHeight: typography.size.sm + 5,
-    },
     removeButton: {
       alignItems: 'center',
       justifyContent: 'center',
@@ -199,30 +171,6 @@ export const createStyles = (
       minHeight: 56,
       gap: spacing.sm,
     },
-    feeRows: {
-      backgroundColor: colors.totalCream,
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.sm,
-      paddingBottom: spacing.sm,
-    },
-    feeRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.sm,
-      marginBottom: 2,
-    },
-    feeLabel: {
-      flex: 1,
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.xs,
-      color: colors.textSecondary,
-    },
-    feeValue: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.xs,
-      color: colors.muted,
-    },
     totalLabel: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
@@ -232,6 +180,28 @@ export const createStyles = (
       fontFamily: fonts.bold,
       fontSize: s(typography.size.lg),
       color: colors.orangeValue,
+    },
+    feeDisclaimer: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      alignSelf: 'center',
+      width: isCompact ? '91%' : '96%',
+      gap: spacing.m,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.lg,
+      backgroundColor: colors.pillCream,
+      borderRadius: s(18),
+      borderWidth: isCompact ? 1.5 : 2,
+      borderColor: colors.focusE,
+      marginTop: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    feeDisclaimerText: {
+      ...typography.wrap,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.xs,
+      lineHeight: typography.size.xs + 4,
+      color: colors.warningText,
     },
 
     placeOrderArea: {
@@ -311,18 +281,22 @@ export function createSegmentOverrides({
   colors,
   shadow,
   fonts,
-}: Pick<Theme, 'colors' | 'shadow' | 'fonts'>): SegmentStyleOverrides {
+  radius,
+}: Pick<
+  Theme,
+  'colors' | 'shadow' | 'fonts' | 'radius'
+>): SegmentStyleOverrides {
   return {
     track: {
       height: 48,
-      borderRadius: 16,
+      borderRadius: radius.field,
       borderWidth: 1,
       borderColor: colors.borderSoft,
       backgroundColor: colors.trackBg,
       padding: 4,
     },
     segment: {
-      borderRadius: 14,
+      borderRadius: radius.field,
     },
     segmentActive: {
       backgroundColor: colors.card,

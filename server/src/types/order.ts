@@ -17,13 +17,9 @@ export interface OrderDocument {
   userPhone?: string;
   status: OrderStatus;
   createdAt: string;
-  /** ISO string set when the order transitions to 'Done'. */
   completedAt?: string;
-  /**
-   * Firestore Timestamp set to `completedAt + 72h` when the order is marked
-   * Done; drives Firestore TTL so completed orders self-delete. Absent while
-   * the order is ongoing so TTL never touches 'Confirmed' orders.
-   */
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
   expireAt?: Timestamp;
   items: OrderLineItem[];
   amountPaise: number;

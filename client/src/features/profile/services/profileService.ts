@@ -1,6 +1,9 @@
 import { apiDelete, apiGet, apiPatch } from '../../../services/api/apiClient';
 import { stripPhonePrefix } from '../../../utils/validation';
-import { getAuthenticatedEmail } from '../../../services/firebase/firebase';
+import {
+  getAuthenticatedEmail,
+  getAuthenticatedIdToken,
+} from '../../../services/firebase/firebase';
 import { peekPendingRegistrationEmail } from '../../auth/services/verifiedEmailSource';
 import type { Role } from '../../auth/types';
 import type { ProfileView } from '../types';
@@ -95,7 +98,6 @@ function toProfileView(
     displayName,
     email,
     phoneNumber: phoneNumber.length > 0 ? phoneNumber : null,
-    notificationsEnabled: true,
   };
 }
 
@@ -112,14 +114,12 @@ export function buildPlaceholderProfile(role: Role): ProfileView {
     displayName,
     email: null,
     phoneNumber: null,
-    notificationsEnabled: true,
   };
 }
 
 export interface SaveProfileEditsInput {
   uid: string;
   fullName: string;
-  email: string;
   phoneNumber: string;
 }
 
@@ -131,13 +131,18 @@ export interface SaveProfileEditsInput {
 export async function saveProfileEdits(
   input: SaveProfileEditsInput,
 ): Promise<void> {
-  await apiPatch(`${profileApiBaseUrl()}/api/v1/users/profile`, {
-    uid: input.uid.trim(),
-    fullName: input.fullName.trim(),
-    email: input.email.trim().toLowerCase(),
-    phoneNumber: stripPhonePrefix(input.phoneNumber),
-  });
+  const idToken = await getAuthenticatedIdToken();
+  await apiPatch(
+    `${profileApiBaseUrl()}/api/v1/users/profile`,
+    {
+      fullName: input.fullName.trim(),
+      phoneNumber: stripPhonePrefix(input.phoneNumber),
+    },
+    { authToken: idToken ?? undefined },
+  );
 }
+
+const inflightFetches = new Map<string, Promise<ProfileView>>();
 
 /**
  * Fetches the member account via the server API (Admin SDK — Firestore
@@ -145,8 +150,37 @@ export async function saveProfileEdits(
  * error — the view degrades to whatever the identity provides (spec
  * FR-010). API failures propagate so callers can surface the error/retry
  * state (spec FR-011).
+ *
+ * Concurrent callers for the same email+role share a single in-flight
+ * request instead of each issuing their own identical GET.
  */
 export async function fetchProfileByEmail(
+  email: string,
+  role: Role,
+): Promise<ProfileView> {
+  const key = `${email.trim().toLowerCase()}::${role}`;
+  const inflight = inflightFetches.get(key);
+  if (inflight) {
+    return inflight;
+  }
+  const request = fetchProfileByEmailUncached(email, role);
+  inflightFetches.set(key, request);
+  request.then(
+    () => {
+      if (inflightFetches.get(key) === request) {
+        inflightFetches.delete(key);
+      }
+    },
+    () => {
+      if (inflightFetches.get(key) === request) {
+        inflightFetches.delete(key);
+      }
+    },
+  );
+  return request;
+}
+
+async function fetchProfileByEmailUncached(
   email: string,
   role: Role,
 ): Promise<ProfileView> {
@@ -155,10 +189,12 @@ export async function fetchProfileByEmail(
     throw new Error('Profile email is required');
   }
 
+  const idToken = await getAuthenticatedIdToken();
   const body = await apiGet<UserProfileApiResponse>(
     `${profileApiBaseUrl()}/api/v1/users/profile?email=${encodeURIComponent(
       normalizedEmail,
     )}`,
+    { authToken: idToken ?? undefined },
   );
   return toProfileView(role, normalizedEmail, body.user);
 }
@@ -167,4 +203,21 @@ export async function deleteAccount(authToken: string): Promise<void> {
   await apiDelete(`${profileApiBaseUrl()}/api/v1/users/profile`, {
     authToken,
   });
+}
+
+/**
+ * Persists the user's notification toggle server-side so the backend stops
+ * sending pushes when disabled (gates delivery in every app state, not just
+ * the foreground). Uses the server's Admin SDK since Firestore rules deny
+ * direct client writes to `users`.
+ */
+export async function setNotificationsEnabled(
+  enabled: boolean,
+  authToken: string,
+): Promise<void> {
+  await apiPatch(
+    `${profileApiBaseUrl()}/api/v1/users/notification-preference`,
+    { enabled },
+    { authToken },
+  );
 }

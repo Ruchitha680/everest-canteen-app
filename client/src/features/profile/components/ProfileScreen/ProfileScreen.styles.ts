@@ -11,7 +11,7 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       flex: 1,
       backgroundColor: colors.surface,
     },
-    container: {
+    scrollContent: {
       flexGrow: 1,
     },
     headerBar: {
@@ -21,13 +21,16 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       paddingTop: spacing.m + topInset,
       paddingBottom: spacing.m,
     },
+    headerInnerWrap: {
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
+      paddingHorizontal: spacing.l,
+    },
     headerInner: {
       flexDirection: 'row',
       alignItems: 'center',
       width: '100%',
-      maxWidth: dimensions.menuCardMaxWidth,
-      alignSelf: 'center',
-      paddingHorizontal: spacing.l,
     },
     headerGroup: {
       flexDirection: 'row',
@@ -51,11 +54,11 @@ export function createStyles(theme: Theme, topInset: number = 0) {
     },
     content: {
       flexGrow: 1,
-      alignItems: 'center',
-      maxWidth: dimensions.menuCardMaxWidth,
-      width: '100%',
       alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
       paddingHorizontal: spacing.l,
+      alignItems: 'center',
       paddingTop: spacing.lg,
       paddingBottom: spacing.xxl,
       gap: spacing.md + 2,
@@ -101,12 +104,10 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       fontFamily: fonts.bold,
       fontSize: typography.size.lg,
       color: colors.heading,
+      flexShrink: 1,
     },
     row: {
       alignSelf: 'stretch',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
       paddingVertical: spacing.md,
@@ -115,14 +116,41 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       borderBottomWidth: 0,
     },
     rowLabel: {
-      flexShrink: 1,
+      fontFamily: fonts.medium,
+      fontSize: typography.size.sm,
+      color: colors.muted,
+      marginBottom: spacing.sm,
     },
     rowValue: {
-      flex: 1,
-      textAlign: 'right',
       fontFamily: fonts.medium,
       fontSize: typography.size.md,
       color: colors.text,
+    },
+    notificationRow: {
+      alignSelf: 'stretch',
+      flexDirection: 'row',
+      flexWrap: 'nowrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: spacing.md,
+    },
+    notificationIcon: {
+      marginRight: spacing.md,
+      alignSelf: 'center',
+    },
+    notificationLabel: {
+      fontFamily: fonts.medium,
+      fontSize: typography.size.sm,
+      color: colors.muted,
+    },
+    notificationLabelGroup: {
+      flex: 1,
+      alignItems: 'flex-start',
+      justifyContent: 'center',
+    },
+    switchControl: {
+      // Android's native Switch has a fixed footprint; scale shrinks it.
+      transform: [{ scale: 0.8 }],
     },
     legalSectionTitle: {
       fontFamily: fonts.semibold,
@@ -135,14 +163,6 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       flexDirection: 'row',
       alignItems: 'center',
       paddingVertical: spacing.md,
-    },
-    legalIconContainer: {
-      width: 44,
-      height: 44,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: spacing.md,
     },
     legalText: {
       flex: 1,

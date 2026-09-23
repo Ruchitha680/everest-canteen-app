@@ -2,6 +2,13 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
   useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
 }));
 
+jest.mock('../../../profile/hooks/useNotificationPreference', () => ({
+  useNotificationPreference: () => ({
+    enabled: true,
+    setEnabled: jest.fn(),
+  }),
+}));
+
 jest.mock('react-native-webview', () => ({
   WebView: 'WebView',
 }));
@@ -19,11 +26,13 @@ jest.mock('expo-router', () => ({
   Redirect: () => null,
   useRouter: () => ({ push: jest.fn() }),
   useIsFocused: () => true,
+  useLocalSearchParams: () => ({}),
+  useFocusEffect: () => {},
 }));
 
 jest.mock('../../../cart/services/cartApi', () => ({
   addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
-  setItemQuantity: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  getCart: jest.fn().mockResolvedValue(null),
   removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
   setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
 }));
@@ -37,6 +46,12 @@ jest.mock('../../../../services/firebase/firebase', () => ({
 jest.mock('../../../payments/services/paymentsApi', () => ({
   createCheckoutSession: jest.fn(),
   confirmAndCreateOrder: jest.fn(),
+  resolvePaymentStatus: jest.fn(),
+}));
+jest.mock('../../../payments/services/pendingPaymentStorage', () => ({
+  storePendingPayment: jest.fn(() => Promise.resolve()),
+  clearPendingPayment: jest.fn(() => Promise.resolve()),
+  readPendingPayment: jest.fn(() => Promise.resolve(null)),
 }));
 jest.mock('../../../payments/services/razorpayCheckout', () => ({
   openCheckout: jest.fn(),
@@ -72,8 +87,10 @@ jest.mock('../../../cart/context/CartWarningContext', () => ({
   }),
 }));
 
+const mockToastShow = jest.fn();
+const mockToastDismiss = jest.fn();
 jest.mock('../../../toast/context/ToastContext', () => ({
-  useToast: () => ({ show: jest.fn(), dismiss: jest.fn() }),
+  useToast: () => ({ show: mockToastShow, dismiss: mockToastDismiss }),
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -96,6 +113,7 @@ jest.mock('../../../menu/context/MenuDataContext', () => ({
     items: mockMenuItems,
     categories: [],
     status: 'open',
+    isMenuReady: true,
     isSavingStatus: false,
     toggleStatus: jest.fn(),
     toggleItemAvailability: jest.fn(),
@@ -110,6 +128,7 @@ import {
   useSession,
 } from '../../../auth/context/SessionContext';
 import { CartProvider, useCart } from '../../../cart/context/CartContext';
+import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { OrdersScreen } from './OrdersScreen';
 
@@ -135,10 +154,12 @@ async function renderOrdersScreen() {
       <ThemeProvider>
         <SessionProvider>
           <CartProvider>
-            <OrdersScreen />
-            <SessionRoleSetter />
-            <CartItemAdder />
-            <CartItemRemover />
+            <PaymentLockProvider>
+              <OrdersScreen />
+              <SessionRoleSetter />
+              <CartItemAdder />
+              <CartItemRemover />
+            </PaymentLockProvider>
           </CartProvider>
         </SessionProvider>
       </ThemeProvider>,
@@ -150,17 +171,13 @@ async function renderOrdersScreen() {
   return tree;
 }
 
-function findBanner(tree: renderer.ReactTestRenderer): string | null {
-  try {
-    const banner = tree.root.findByProps({ testID: 'removal-banner' });
-    const textNode = banner.findAll(
-      (n) =>
-        n.props.testID === undefined && typeof n.props.children === 'string',
-    );
-    return textNode.length > 0 ? textNode[0]!.props.children : null;
-  } catch {
-    return null;
-  }
+function switchTab(
+  tree: renderer.ReactTestRenderer,
+  key: 'ongoing' | 'delivered',
+): void {
+  act(() => {
+    tree.root.findByProps({ testID: `status-tab-${key}` }).props.onPress();
+  });
 }
 
 function isItemInCart(
@@ -178,6 +195,8 @@ function isItemInCart(
 describe('OrdersScreen reactive item removal', () => {
   beforeEach(() => {
     mockMenuItems = [{ ...MAGGIE_ITEM }];
+    mockToastShow.mockClear();
+    mockToastDismiss.mockClear();
     mockUseCartValidation.mockReturnValue({
       hasUnavailableItems: false,
       hasQuantityViolations: false,
@@ -217,14 +236,9 @@ describe('OrdersScreen reactive item removal', () => {
 
     expect(isItemInCart(tree, 'item-1')).toBe(false);
 
-    const toast = tree.root.findByProps({ testID: 'removal-banner' });
-    expect(toast).toBeDefined();
-    const toastTexts = toast.findAllByType(Text);
-    const toastText = toastTexts.find(
-      (t) => typeof t.props.children === 'string',
-    );
-    expect(toastText!.props.children).toBe(
+    expect(mockToastShow).toHaveBeenCalledWith(
       strings.orders.itemHidden.replace('{name}', 'Maggie'),
+      { header: strings.orders.removedHeader, type: 'error' },
     );
   });
 
@@ -245,14 +259,9 @@ describe('OrdersScreen reactive item removal', () => {
 
     expect(isItemInCart(tree, 'item-1')).toBe(false);
 
-    const toast = tree.root.findByProps({ testID: 'removal-banner' });
-    expect(toast).toBeDefined();
-    const toastTexts = toast.findAllByType(Text);
-    const toastText = toastTexts.find(
-      (t) => typeof t.props.children === 'string',
-    );
-    expect(toastText!.props.children).toBe(
+    expect(mockToastShow).toHaveBeenCalledWith(
       strings.orders.itemDeleted.replace('{name}', 'Maggie'),
+      { header: strings.orders.removedHeader, type: 'error' },
     );
   });
 
@@ -263,6 +272,69 @@ describe('OrdersScreen reactive item removal', () => {
       tree.root.findByProps({ children: 'add' }).props.onPress();
     });
 
-    expect(findBanner(tree)).toBeNull();
+    expect(mockToastShow).not.toHaveBeenCalled();
+  });
+
+  it('does not show the unavailable toast on the delivered tab', async () => {
+    const tree = await renderOrdersScreen();
+
+    switchTab(tree, 'delivered');
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockMenuItems = [
+      {
+        id: 'item-1',
+        name: 'Maggie',
+        price: 40,
+        imageUrl: null,
+        isAvailable: false,
+        minQuantity: null,
+        categoryId: 'cat-1',
+        description: '',
+      },
+    ];
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(mockToastShow).not.toHaveBeenCalled();
+  });
+
+  it('dismisses an already-shown unavailable toast when switching to the delivered tab', async () => {
+    const tree = await renderOrdersScreen();
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockMenuItems = [
+      {
+        id: 'item-1',
+        name: 'Maggie',
+        price: 40,
+        imageUrl: null,
+        isAvailable: false,
+        minQuantity: null,
+        categoryId: 'cat-1',
+        description: '',
+      },
+    ];
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(mockToastShow).toHaveBeenCalledWith(
+      strings.orders.itemHidden.replace('{name}', 'Maggie'),
+      { header: strings.orders.removedHeader, type: 'error' },
+    );
+
+    switchTab(tree, 'delivered');
+
+    expect(mockToastDismiss).toHaveBeenCalled();
   });
 });

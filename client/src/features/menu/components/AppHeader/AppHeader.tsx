@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, Text, View } from 'react-native';
+import { useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
@@ -22,8 +22,69 @@ const NAV_TABS: { id: MenuTab; label: string }[] = [
   { id: 'tickets', label: strings.menu.navTickets },
 ];
 
+const DUPLICATE_PRESS_WINDOW_MS = 800;
+
+/**
+ * Pulsing opacity shared by both header skeleton shapes. Mirrors the timing in
+ * SkeletonImage so the loading look is consistent app-wide.
+ */
+function useSkeletonPulse() {
+  const pulse = useRef(new Animated.Value(0.4)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0.4,
+          duration: 900,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return pulse;
+}
+
+/**
+ * Neutral pulsing placeholder for the header name + avatar shown only while
+ * the real profile is still resolving and no cached name exists yet. Reuses
+ * the same opacity-pulse animation as SkeletonImage so the loading shape never
+ * shows a hardcoded "Hi, User"/"U".
+ */
+function HeaderSkeleton({ compact }: { compact: boolean }) {
+  const theme = useTheme();
+  const styles = createStyles(theme, { compact, topInset: 0 });
+  const pulse = useSkeletonPulse();
+
+  return (
+    <Animated.View style={[styles.skeletonNameShape, { opacity: pulse }]} />
+  );
+}
+
+/** Pulsing circular placeholder for the header avatar while the real initial
+ * is still resolving. Remains fully tappable via its parent Pressable. */
+function HeaderAvatarSkeleton() {
+  const theme = useTheme();
+  const styles = createStyles(theme, { compact: false, topInset: 0 });
+  const pulse = useSkeletonPulse();
+
+  return (
+    <Animated.View
+      style={[styles.skeletonAvatarShape, { opacity: pulse }]}
+      testID="header-avatar-skeleton"
+    />
+  );
+}
+
 interface AppHeaderProps {
   role: Role;
+  userEmail?: string | null;
   isCompact?: boolean;
   activeTab?: MenuTab;
   onSelectTab?: (tab: MenuTab) => void;
@@ -32,6 +93,7 @@ interface AppHeaderProps {
   status?: ServiceStatus;
   isSavingStatus?: boolean;
   onToggleStatus?: () => void;
+  disabled?: boolean;
 }
 
 /**
@@ -40,6 +102,7 @@ interface AppHeaderProps {
  */
 export function AppHeader({
   role,
+  userEmail,
   isCompact,
   activeTab = 'menu',
   onSelectTab,
@@ -48,6 +111,7 @@ export function AppHeader({
   status,
   isSavingStatus = false,
   onToggleStatus,
+  disabled = false,
 }: AppHeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -56,32 +120,52 @@ export function AppHeader({
     topInset: insets.top,
   });
   const router = useRouter();
-  const { state } = useProfile(role);
+  const pathname = usePathname();
+  const { state } = useProfile(role, userEmail);
   const isChef = role === 'chef';
+
+  const lastAvatarPressRef = useRef(0);
+  useEffect(() => {
+    if (pathname !== '/profile') {
+      lastAvatarPressRef.current = 0;
+    }
+  }, [pathname]);
+  function handleProfileAvatarPress(): void {
+    const now = Date.now();
+    if (now - lastAvatarPressRef.current < DUPLICATE_PRESS_WINDOW_MS) {
+      return;
+    }
+    lastAvatarPressRef.current = now;
+    router.push(`/profile?role=${role}`);
+  }
   // Header mirrors the Profile circle: first character of the signed-in
   // name. The display cache makes edits made on the Profile screen reflect
   // here instantly; the hook's own fetch covers a cold app start.
   const [cachedName, setCachedName] = useState(peekCachedDisplayName());
   useEffect(() => subscribeProfileDisplay(setCachedName), []);
-  const displayName =
-    cachedName ?? (state.status === 'ready' ? state.profile.displayName : null);
-  const avatarInitial = displayName
-    ? deriveInitial(displayName, role)
-    : isChef
-      ? 'C'
-      : 'U';
-
-  const greetingName = displayName ?? (isChef ? 'Chef' : 'User');
-  const greetingText = strings.profile.greetingTemplate.replace(
-    '{name}',
-    greetingName,
-  );
+  // Only treat a name as real when it came from an actual identity. A
+  // placeholder profile ('User'/'Chef', email null) is used while the real
+  // identity resolves, and must never render a personalized greeting. On a
+  // page refresh the real name hydrates synchronously from the display cache.
+  const profileName =
+    state.status === 'ready' && state.profile.email !== null
+      ? state.profile.displayName
+      : null;
+  const displayName = cachedName ?? profileName;
+  const nameKnown = displayName !== null;
+  const avatarInitial = nameKnown ? deriveInitial(displayName, role) : null;
 
   return (
     <View style={styles.header} testID="app-header">
       <View style={[styles.row, styles.maxWidth]}>
         <View style={styles.greetingBlock}>
-          <Text style={styles.greeting}>{greetingText}</Text>
+          {nameKnown ? (
+            <Text numberOfLines={1} style={styles.greeting}>
+              {strings.profile.greetingTemplate.replace('{name}', displayName)}
+            </Text>
+          ) : (
+            <HeaderSkeleton compact={isCompact ?? false} />
+          )}
           <Text style={styles.subtitle}>
             {isChef
               ? strings.menu.chefGreetingSubtitle
@@ -97,16 +181,27 @@ export function AppHeader({
                   key={tab.id}
                   testID={`nav-${tab.id}`}
                   accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  style={[styles.navPill, active && styles.navPillActive]}
+                  accessibilityState={{
+                    selected: active,
+                    disabled,
+                  }}
+                  style={[
+                    styles.navPill,
+                    active && styles.navPillActive,
+                    disabled && styles.navPillDisabled,
+                  ]}
                   onPress={
-                    onSelectTab && !active
+                    onSelectTab && !active && !disabled
                       ? () => onSelectTab(tab.id)
                       : undefined
                   }
                 >
                   <Text
-                    style={[styles.navLabel, active && styles.navLabelActive]}
+                    style={[
+                      styles.navLabel,
+                      active && styles.navLabelActive,
+                      disabled && styles.navLabelDisabled,
+                    ]}
                   >
                     {tab.label}
                   </Text>
@@ -136,9 +231,14 @@ export function AppHeader({
           testID="header-profile-avatar"
           accessibilityRole="button"
           accessibilityLabel={strings.profile.avatarAccessibilityLabel}
-          onPress={() => router.push(`/profile?role=${role}`)}
+          accessibilityState={{ disabled }}
+          onPress={disabled ? undefined : handleProfileAvatarPress}
         >
-          <Text style={styles.avatarInitial}>{avatarInitial}</Text>
+          {avatarInitial ? (
+            <Text style={styles.avatarInitial}>{avatarInitial}</Text>
+          ) : (
+            <HeaderAvatarSkeleton />
+          )}
         </Pressable>
       </View>
     </View>

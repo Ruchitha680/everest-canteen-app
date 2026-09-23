@@ -1,12 +1,10 @@
 import {
   getSession,
-  upsertSession,
   invalidateSession,
   deleteSession,
   updateHeartbeat,
 } from './sessionModel';
 
-const mockSet = jest.fn();
 const mockGet = jest.fn();
 const mockUpdate = jest.fn();
 const mockDelete = jest.fn();
@@ -16,7 +14,6 @@ jest.mock('../config/firebase', () => ({
     collection: () => ({
       doc: () => ({
         get: mockGet,
-        set: mockSet,
         update: mockUpdate,
         delete: mockDelete,
       }),
@@ -73,43 +70,6 @@ describe('sessionModel', () => {
       const result = await getSession('user-uid-1');
 
       expect(result).toBeNull();
-    });
-  });
-
-  describe('upsertSession', () => {
-    it('creates a new session document', async () => {
-      mockGet.mockResolvedValue({ exists: false });
-
-      const session = createSessionDoc();
-      const result = await upsertSession('user-uid-1', session);
-
-      expect(mockSet).toHaveBeenCalledWith({
-        sessionId: session.sessionId,
-        createdAt: session.createdAt,
-        lastActiveAt: session.lastActiveAt,
-        invalidatedAt: session.invalidatedAt,
-        deviceInfo: session.deviceInfo,
-        email: session.email,
-      });
-      expect(result).toEqual({ uid: 'user-uid-1', ...session });
-    });
-
-    it('replaces existing session document', async () => {
-      const existingDoc = createSessionDoc({
-        sessionId: 'old-session',
-        invalidatedAt: null,
-      });
-      mockGet.mockResolvedValue({
-        exists: true,
-        id: 'user-uid-1',
-        data: () => existingDoc,
-      });
-
-      const newSession = createSessionDoc({ sessionId: 'new-session' });
-      const result = await upsertSession('user-uid-1', newSession);
-
-      expect(mockSet).toHaveBeenCalled();
-      expect(result.sessionId).toBe('new-session');
     });
   });
 
@@ -186,13 +146,57 @@ describe('sessionModel', () => {
         data: () => doc,
       });
 
-      const result = await updateHeartbeat('user-uid-1');
+      const result = await updateHeartbeat('user-uid-1', 'session-123');
 
       expect(result).not.toBeNull();
       expect(result?.lastActiveAt).toBeDefined();
       expect(mockUpdate).toHaveBeenCalledWith({
         lastActiveAt: expect.any(String),
       });
+    });
+
+    it('updates lastActiveAt when the heartbeat matches the owning session', async () => {
+      const doc = createSessionDoc({ sessionId: 'session-123' });
+      mockGet.mockResolvedValue({
+        exists: true,
+        id: 'user-uid-1',
+        data: () => doc,
+      });
+
+      const result = await updateHeartbeat('user-uid-1', 'session-123');
+
+      expect(result).not.toBeNull();
+      expect(mockUpdate).toHaveBeenCalledWith({
+        lastActiveAt: expect.any(String),
+      });
+    });
+
+    it('ignores a heartbeat that carries no sessionId when the document is owned', async () => {
+      const doc = createSessionDoc({ sessionId: 'session-current' });
+      mockGet.mockResolvedValue({
+        exists: true,
+        id: 'user-uid-1',
+        data: () => doc,
+      });
+
+      const result = await updateHeartbeat('user-uid-1');
+
+      expect(result).toBeNull();
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it('ignores a heartbeat from a session that no longer owns the document', async () => {
+      const doc = createSessionDoc({ sessionId: 'session-current' });
+      mockGet.mockResolvedValue({
+        exists: true,
+        id: 'user-uid-1',
+        data: () => doc,
+      });
+
+      const result = await updateHeartbeat('user-uid-1', 'session-superseded');
+
+      expect(result).toBeNull();
+      expect(mockUpdate).not.toHaveBeenCalled();
     });
 
     it('returns null for invalidated session', async () => {

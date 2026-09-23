@@ -1,4 +1,9 @@
-import { ApiError, apiPost, apiPut } from '../../../services/api/apiClient';
+import {
+  ApiError,
+  apiGet,
+  apiPost,
+  apiPut,
+} from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 
@@ -64,6 +69,32 @@ function malformedCartError(): ApiError {
   return new ApiError(200, 'UNKNOWN', 'Malformed cart response');
 }
 
+/**
+ * Fetches the user's server-side cart. Returns null when the user has no
+ * server cart yet (or remote sync / auth is unavailable) so callers can
+ * distinguish "no cart on server" from "empty cart".
+ */
+export async function getCart(): Promise<ServerCart | null> {
+  if (!remoteSyncEnabled()) {
+    return null;
+  }
+  const token = await currentTokenOrNull();
+  if (!token) {
+    return null;
+  }
+  const result = await apiGet<{ cart: unknown }>('/api/v1/cart', {
+    authToken: token,
+  });
+  if (result.cart === null || result.cart === undefined) {
+    return null;
+  }
+  const cart = parseCart(result);
+  if (!cart) {
+    throw malformedCartError();
+  }
+  return cart;
+}
+
 export async function addItemToCart(itemId: string): Promise<AddItemResult> {
   if (!remoteSyncEnabled()) {
     // Env-gated sync stays off — pure local cart behaviour.
@@ -114,13 +145,6 @@ export async function setCart(
     throw malformedCartError();
   }
   return { ok: true, synced: true, cart };
-}
-
-export async function setItemQuantity(
-  _itemId: string,
-  _qty: number,
-): Promise<AddItemResult> {
-  return LOCAL_ONLY_RESULT;
 }
 
 export async function removeItemFromCart(

@@ -13,6 +13,7 @@ import {
   saveUserProfile,
   updateProfileFields,
 } from '../services/userProfileService';
+import type { AuthenticatedRequest } from '../types/http';
 
 jest.mock('../services/userProfileService', () => ({
   ...jest.requireActual('../services/userProfileService'),
@@ -25,9 +26,18 @@ const mockGetProfileByEmail = jest.mocked(getProfileByEmail);
 const mockUpdateProfileFields = jest.mocked(updateProfileFields);
 const mockSaveUserProfile = jest.mocked(saveUserProfile);
 
-function buildApp(): Express {
+function buildApp(identity?: { uid?: string; email?: string }): Express {
   const app = express();
   app.use(express.json());
+  // Mirrors what requireAuth attaches to the request: the handlers read the
+  // identity exclusively from here and ignore any uid/email in the body/query.
+  app.use((req, _res, next) => {
+    if (identity) {
+      (req as AuthenticatedRequest).uid = identity.uid;
+      (req as AuthenticatedRequest).email = identity.email;
+    }
+    next();
+  });
   app.get('/api/v1/users/profile', getUserProfileHandler);
   app.patch('/api/v1/users/profile', patchUserProfileHandler);
   app.post('/api/v1/users/profile', saveUserProfileHandler);
@@ -38,17 +48,18 @@ describe('patchUserProfileHandler', () => {
   let app: Express;
 
   beforeEach(() => {
-    app = buildApp();
+    app = buildApp({ uid: 'u1' });
     mockUpdateProfileFields.mockReset();
   });
 
-  it('rejects payloads without an account id', async () => {
-    const response = await request(app)
+  it('rejects requests without a verified identity', async () => {
+    const anonApp = buildApp();
+    const response = await request(anonApp)
       .patch('/api/v1/users/profile')
-      .send({ fullName: 'X' });
+      .send({ fullName: 'X', phoneNumber: '' });
 
-    expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe('VALIDATION');
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
     expect(mockUpdateProfileFields).not.toHaveBeenCalled();
   });
 
@@ -60,9 +71,7 @@ describe('patchUserProfileHandler', () => {
     );
 
     const response = await request(app).patch('/api/v1/users/profile').send({
-      uid: 'u1',
       fullName: 'Divya',
-      email: 'a@b.co',
       phoneNumber: '12345',
     });
 
@@ -75,13 +84,13 @@ describe('patchUserProfileHandler', () => {
 
     const response = await request(app)
       .patch('/api/v1/users/profile')
-      .send({ uid: 'gone', fullName: 'A', email: 'a@b.co', phoneNumber: '' });
+      .send({ fullName: 'A', phoneNumber: '' });
 
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe('VALIDATION');
   });
 
-  it('returns the updated record on success', async () => {
+  it('updates only the verified caller account, ignoring body uid', async () => {
     mockUpdateProfileFields.mockResolvedValue({
       uid: 'u1',
       email: 'divya@everest.engineering',
@@ -90,9 +99,8 @@ describe('patchUserProfileHandler', () => {
     });
 
     const response = await request(app).patch('/api/v1/users/profile').send({
-      uid: 'u1',
+      uid: 'uid-of-someone-else',
       fullName: 'Divya S',
-      email: 'divya@everest.engineering',
       phoneNumber: '+911234567890',
     });
 
@@ -101,38 +109,51 @@ describe('patchUserProfileHandler', () => {
     expect(mockUpdateProfileFields).toHaveBeenCalledWith({
       uid: 'u1',
       fullName: 'Divya S',
-      email: 'divya@everest.engineering',
       phoneNumber: '+911234567890',
+    });
+  });
+
+  it('preserves the existing email even when the client omits it', async () => {
+    mockUpdateProfileFields.mockResolvedValue({
+      uid: 'u1',
+      email: 'divya@everest.engineering',
+      fullName: 'Divya S',
+      phoneNumber: '+911234567890',
+    });
+
+    const response = await request(app).patch('/api/v1/users/profile').send({
+      fullName: 'Divya S',
+      phoneNumber: '1234567890',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.email).toBe('divya@everest.engineering');
+    expect(mockUpdateProfileFields).toHaveBeenCalledWith({
+      uid: 'u1',
+      fullName: 'Divya S',
+      phoneNumber: '1234567890',
     });
   });
 });
 
 describe('getUserProfileHandler', () => {
-  const ORIGINAL_ENV = { ...process.env };
   let app: Express;
 
-  beforeAll(() => {
-    process.env.EXPO_PUBLIC_USER_DOMAIN = 'everest.engineering';
-  });
-
-  afterAll(() => {
-    process.env = ORIGINAL_ENV;
-  });
-
   beforeEach(() => {
-    app = buildApp();
+    app = buildApp({ email: 'divya@everest.engineering' });
     mockGetProfileByEmail.mockReset();
   });
 
-  it('rejects requests without a valid email', async () => {
-    const response = await request(app).get('/api/v1/users/profile');
+  it('rejects requests without a verified identity', async () => {
+    const anonApp = buildApp();
+    const response = await request(anonApp).get('/api/v1/users/profile');
 
-    expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe('VALIDATION');
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
     expect(mockGetProfileByEmail).not.toHaveBeenCalled();
   });
 
-  it('accepts any well-formed email so chef identities resolve', async () => {
+  it('reads the verified caller email and lets chef identities resolve', async () => {
     mockGetProfileByEmail.mockResolvedValue(null);
 
     const response = await request(app)
@@ -141,10 +162,13 @@ describe('getUserProfileHandler', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.user).toBeNull();
-    expect(mockGetProfileByEmail).toHaveBeenCalledWith('someone@gmail.com');
+    expect(mockGetProfileByEmail).toHaveBeenCalledTimes(1);
+    expect(mockGetProfileByEmail).toHaveBeenCalledWith(
+      'divya@everest.engineering',
+    );
   });
 
-  it('returns the matching member account', async () => {
+  it('returns only the caller profile even when a different email is supplied', async () => {
     mockGetProfileByEmail.mockResolvedValue({
       uid: 'uid-1',
       email: 'divya@everest.engineering',
@@ -154,7 +178,7 @@ describe('getUserProfileHandler', () => {
 
     const response = await request(app)
       .get('/api/v1/users/profile')
-      .query({ email: 'divya@everest.engineering' });
+      .query({ email: 'victim@everest.engineering' });
 
     expect(response.status).toBe(200);
     expect(response.body.user).toEqual({
@@ -168,12 +192,10 @@ describe('getUserProfileHandler', () => {
     );
   });
 
-  it('returns a null user when no account exists', async () => {
+  it('returns a null user when the caller has no account', async () => {
     mockGetProfileByEmail.mockResolvedValue(null);
 
-    const response = await request(app)
-      .get('/api/v1/users/profile')
-      .query({ email: 'unknown@everest.engineering' });
+    const response = await request(app).get('/api/v1/users/profile');
 
     expect(response.status).toBe(200);
     expect(response.body.user).toBeNull();
@@ -182,9 +204,7 @@ describe('getUserProfileHandler', () => {
   it('forwards service failures to the error handler', async () => {
     mockGetProfileByEmail.mockRejectedValue(new Error('firestore down'));
 
-    const response = await request(app)
-      .get('/api/v1/users/profile')
-      .query({ email: 'divya@everest.engineering' });
+    const response = await request(app).get('/api/v1/users/profile');
 
     expect(response.status).toBe(500);
   });
@@ -194,12 +214,13 @@ describe('saveUserProfileHandler', () => {
   let app: Express;
 
   beforeEach(() => {
-    app = buildApp();
+    app = buildApp({ uid: 'uid-1', email: 'new@everest.engineering' });
     mockSaveUserProfile.mockReset();
   });
 
-  it('rejects requests without a session token', async () => {
-    const response = await request(app)
+  it('rejects requests without a verified identity', async () => {
+    const anonApp = buildApp();
+    const response = await request(anonApp)
       .post('/api/v1/users/profile')
       .send({ fullName: 'X', phoneNumber: '9876543210' });
 
@@ -207,7 +228,7 @@ describe('saveUserProfileHandler', () => {
     expect(mockSaveUserProfile).not.toHaveBeenCalled();
   });
 
-  it('creates the profile on success', async () => {
+  it('creates the profile with the verified identity, ignoring body uid', async () => {
     mockSaveUserProfile.mockResolvedValue({
       uid: 'uid-1',
       email: 'new@everest.engineering',
@@ -216,20 +237,26 @@ describe('saveUserProfileHandler', () => {
     });
 
     const response = await request(app).post('/api/v1/users/profile').send({
-      idToken: 'token-1',
+      uid: 'uid-of-someone-else',
+      idToken: 'not-trusted-here',
       fullName: 'New User',
       phoneNumber: '+919876543210',
     });
 
     expect(response.status).toBe(201);
     expect(response.body.user.email).toBe('new@everest.engineering');
+    expect(mockSaveUserProfile).toHaveBeenCalledWith({
+      uid: 'uid-1',
+      email: 'new@everest.engineering',
+      fullName: 'New User',
+      phoneNumber: '+919876543210',
+    });
   });
 
   it('maps a duplicate email rejection to a 409 EMAIL_ALREADY_REGISTERED envelope', async () => {
     mockSaveUserProfile.mockRejectedValue(new DuplicateProfileEmailError());
 
     const response = await request(app).post('/api/v1/users/profile').send({
-      idToken: 'token-1',
       fullName: 'Duplicate Attempt',
       phoneNumber: '9876543210',
     });

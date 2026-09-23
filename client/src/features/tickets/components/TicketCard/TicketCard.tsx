@@ -1,6 +1,7 @@
+import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { SquarePen } from 'lucide-react-native';
+import { SquarePen, Trash2 } from 'lucide-react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -9,7 +10,7 @@ import type { Role } from '../../../auth/types';
 import type { Ticket } from '../../types';
 import { createStyles } from './TicketCard.styles';
 
-const MAX_LOCATION_WORDS = 7;
+const MAX_LOCATION_WORDS = 12;
 
 function truncateLocation(
   location: string,
@@ -26,20 +27,25 @@ interface TicketCardProps {
   onResolve?: (ticketId: string) => void;
   onShowDetails?: (ticketId: string) => void;
   onEdit?: (ticketId: string) => void;
+  onDelete?: (ticketId: string) => void;
   sessionUid?: string;
 }
 
-export function TicketCard({
+export const TicketCard = memo(function TicketCard({
   ticket,
   role,
   onResolve,
   onShowDetails,
   onEdit,
+  onDelete,
   sessionUid,
 }: TicketCardProps) {
   const theme = useTheme();
   const responsive = useResponsive();
-  const styles = createStyles(theme, { scale: responsive.scale });
+  const styles = createStyles(theme, {
+    scale: responsive.scale,
+    phone: responsive.isPhone,
+  });
   const isOpen = ticket.status === 'Open';
   const canResolve = role === 'chef' && isOpen && onResolve !== undefined;
   const canEdit = isOpen && onEdit !== undefined;
@@ -47,13 +53,19 @@ export function TicketCard({
     sessionUid !== undefined &&
     sessionUid.length > 0 &&
     ticket.raisedByUid === sessionUid;
+  const canDelete = isOwnTicket && isOpen && onDelete !== undefined;
 
   const statusBadge = (
     <View
       testID={`ticket-status-${ticket.id}`}
       style={[styles.badge, isOpen ? styles.badgeOpen : styles.badgeResolved]}
     >
-      <Text style={[isOpen ? styles.badgeOpenText : styles.badgeResolvedText]}>
+      <Text
+        style={[isOpen ? styles.badgeOpenText : styles.badgeResolvedText]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+      >
         {isOpen ? strings.tickets.statusOpen : strings.tickets.statusResolved}
       </Text>
     </View>
@@ -77,39 +89,64 @@ export function TicketCard({
         />
       </View>
       <View style={styles.cardBody}>
-        {canEdit ? (
+        <View style={styles.cardHeader}>
           <Pressable
-            testID={`edit-${ticket.id}`}
-            accessibilityRole="button"
-            accessibilityLabel={strings.tickets.editAction}
-            style={styles.editIconButton}
-            onPress={() => {
-              onEdit?.(ticket.id);
-            }}
+            accessibilityLabel={
+              isOwnTicket
+                ? `${ticket.title}, ${strings.tickets.raisedByLabel} ${strings.tickets.raisedByYou ?? 'you'}`
+                : ticket.title
+            }
+            onPress={onShowDetails ? () => onShowDetails(ticket.id) : undefined}
+            style={styles.titlePressable}
           >
-            <SquarePen size={18} color={theme.colors.textSecondary} />
+            <Text numberOfLines={2} style={styles.title}>
+              {ticket.title}
+            </Text>
           </Pressable>
-        ) : null}
-        <Pressable
-          accessibilityLabel={
-            isOwnTicket
-              ? `${ticket.title}, ${strings.tickets.raisedByLabel} ${strings.tickets.raisedByYou ?? 'you'}`
-              : ticket.title
-          }
-          onPress={onShowDetails ? () => onShowDetails(ticket.id) : undefined}
-        >
-          <Text numberOfLines={2} style={styles.title}>
-            {ticket.title}
-          </Text>
-        </Pressable>
+          {canEdit || canDelete ? (
+            <View style={styles.cardActions}>
+              {canEdit ? (
+                <Pressable
+                  testID={`edit-${ticket.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.tickets.editAction}
+                  style={styles.editIconButton}
+                  onPress={() => {
+                    onEdit?.(ticket.id);
+                  }}
+                >
+                  <SquarePen size={18} color={theme.colors.textSecondary} />
+                </Pressable>
+              ) : null}
+              {canDelete ? (
+                <Pressable
+                  testID={`delete-${ticket.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.tickets.deleteAction}
+                  style={styles.editIconButton}
+                  onPress={() => {
+                    onDelete?.(ticket.id);
+                  }}
+                >
+                  <Trash2 size={18} color={theme.colors.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
         <View style={styles.metaStack}>
           <View style={styles.metaLine}>
             <Feather name="map-pin" size={16} color={theme.colors.muted} />
             <Text style={styles.location} numberOfLines={1}>
               {truncateLocation(ticket.location)}
             </Text>
-            <Feather name="clock" size={15} color={theme.colors.muted} />
-            <Text style={styles.time}>{ticket.time}</Text>
+            <View
+              style={styles.metaTimeRow}
+              testID={`ticket-meta-time-${ticket.id}`}
+            >
+              <Feather name="clock" size={15} color={theme.colors.muted} />
+              <Text style={styles.time}>{ticket.time}</Text>
+            </View>
           </View>
           {isOwnTicket ? (
             <View
@@ -137,12 +174,12 @@ export function TicketCard({
                 style={styles.actionPill}
                 onPress={() => onShowDetails(ticket.id)}
               >
-                <Feather
-                  name="eye"
-                  size={15}
-                  color={theme.colors.textSecondary}
-                />
-                <Text style={styles.actionLabel}>
+                <Text
+                  style={styles.actionLabel}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
                   {strings.tickets.viewDetails}
                 </Text>
               </Pressable>
@@ -157,12 +194,12 @@ export function TicketCard({
                   onResolve?.(ticket.id);
                 }}
               >
-                <Feather
-                  name="check-circle"
-                  size={16}
-                  color={theme.colors.green}
-                />
-                <Text style={styles.resolveLabel}>
+                <Text
+                  style={styles.resolveLabel}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
                   {strings.tickets.markResolved}
                 </Text>
               </Pressable>
@@ -172,4 +209,4 @@ export function TicketCard({
       </View>
     </View>
   );
-}
+});

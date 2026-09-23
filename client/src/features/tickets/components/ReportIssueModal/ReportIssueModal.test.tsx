@@ -106,12 +106,8 @@ describe('ReportIssueModal', () => {
       .flatMap((node) => node.props.children);
     expect(labels).toContain(strings.tickets.reportTitle);
     expect(labels).toContain(strings.tickets.descriptionLabel);
-    expect(findOne(tree, 'report-title').props.placeholder).toBe(
-      strings.tickets.titlePlaceholder,
-    );
-    expect(findOne(tree, 'report-location').props.placeholder).toBe(
-      strings.tickets.locationPlaceholder,
-    );
+    expect(findOne(tree, 'report-title').props.placeholder).toBeUndefined();
+    expect(findOne(tree, 'report-location').props.placeholder).toBeUndefined();
     // Trigger shows the default category label (electrician).
     const trigger = findOne(tree, 'report-category');
     const triggerText = trigger.findAllByType(Text)[0]?.props.children;
@@ -268,23 +264,81 @@ describe('ReportIssueModal', () => {
     );
   });
 
-  it('resets to defaults each time it reopens', async () => {
+  it('clears a cancelled draft so reopening starts a fresh blank Add form', async () => {
     const session = await makeReopenable();
-    // First session: type something, then the parent closes it.
+    // First session: type something, then the parent closes it (Cancel).
     await changeText(session.tree, 'report-title', 'Draft');
     await session.rerender(false);
-    // Parent reopens: form must start from a clean slate.
+    // Parent reopens: the previously typed draft must not leak into the new form.
+    const reopened = await session.rerender(true);
+    expect(findOne(reopened, 'report-title').props.value).toBe('');
+  });
+
+  it('clears the form after a successful submit so the next report starts fresh', async () => {
+    const session = await makeReopenable();
+    await changeText(session.tree, 'report-title', 'Done ticket');
+    await changeText(session.tree, 'report-location', 'Block C / Room 9');
+    await press(findOne(session.tree, 'report-submit'));
+    await session.rerender(false);
     const reopened = await session.rerender(true);
     expect(findOne(reopened, 'report-title').props.value).toBe('');
     expect(findOne(reopened, 'report-location').props.value).toBe('');
   });
 
-  // Small harness to exercise the reset-on-open effect through prop changes.
+  it('loads the edited ticket fresh when edit mode reopens over a report draft', async () => {
+    const session = await makeReopenable();
+    await changeText(session.tree, 'report-title', 'Stale draft');
+    await session.rerender(false);
+    const reopened = await session.rerender(true, {
+      mode: 'edit',
+      initialValues: {
+        title: 'Fan noisy',
+        location: 'Block C / Room 9',
+        category: 'electrician' as const,
+      },
+    });
+    expect(findOne(reopened, 'report-title').props.value).toBe('Fan noisy');
+  });
+
+  it('opens a fresh blank Add form after a previous Edit session, without leaking the edited values', async () => {
+    const session = await makeReopenable();
+    // Open in edit mode so the form is populated with the ticket's values.
+    await session.rerender(false);
+    await session.rerender(true, {
+      mode: 'edit',
+      initialValues: {
+        title: 'Fan noisy',
+        location: 'Block C / Room 9',
+        category: 'electrician' as const,
+        description: 'A long description',
+      },
+    });
+    expect(findOne(session.tree, 'report-title').props.value).toBe('Fan noisy');
+    // Close, then reopen the same modal as a fresh report (Add) form.
+    await session.rerender(false);
+    const reopened = await session.rerender(true, { mode: 'report' });
+    expect(findOne(reopened, 'report-title').props.value).toBe('');
+    expect(findOne(reopened, 'report-location').props.value).toBe('');
+    expect(findOne(reopened, 'report-description').props.value).toBe('');
+  });
+
+  // Small harness to exercise the open effect through prop changes.
   async function makeReopenable() {
     let tree!: renderer.ReactTestRenderer;
     const onClose = jest.fn();
     const onSubmit = resolvingSubmit();
-    const renderAt = async (isVisible: boolean) => {
+    const renderAt = async (
+      isVisible: boolean,
+      overrides: {
+        mode?: 'report' | 'edit';
+        initialValues?: {
+          title: string;
+          location: string;
+          category: 'electrician';
+          description?: string;
+        };
+      } = {},
+    ) => {
       await act(async () => {
         tree.update(
           safeArea(
@@ -292,6 +346,17 @@ describe('ReportIssueModal', () => {
               visible={isVisible}
               onClose={onClose}
               onSubmit={onSubmit}
+              mode={overrides.mode}
+              initialValues={
+                overrides.initialValues as
+                  | {
+                      title: string;
+                      location: string;
+                      category: 'electrician';
+                      description?: string;
+                    }
+                  | undefined
+              }
             />,
           ),
         );
@@ -323,5 +388,62 @@ describe('ReportIssueModal', () => {
   it('renders nothing interactive when closed', async () => {
     const { tree } = await renderModal({ visible: false });
     expect(exists(tree, 'report-title')).toBe(false);
+  });
+
+  describe('keyboard navigation', () => {
+    it('uses "next" on title/location and "done" on description', async () => {
+      const { tree } = await renderModal();
+
+      expect(findOne(tree, 'report-title').props.returnKeyType).toBe('next');
+      expect(findOne(tree, 'report-location').props.returnKeyType).toBe('next');
+      expect(findOne(tree, 'report-description').props.returnKeyType).toBe(
+        'done',
+      );
+    });
+
+    it('selects title text on focus for quick replacement', async () => {
+      const { tree } = await renderModal();
+
+      expect(findOne(tree, 'report-title').props.selectTextOnFocus).toBe(true);
+    });
+
+    it('submits the form when Enter is pressed on the description field', async () => {
+      const { tree, onSubmit } = await renderModal();
+
+      await changeText(tree, 'report-title', 'Broken light');
+      await changeText(tree, 'report-location', 'Corridor 3');
+      await act(async () => {
+        findOne(tree, 'report-description').props.onSubmitEditing();
+      });
+
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Broken light' }),
+      );
+    });
+  });
+
+  it('does not close when tapping the backdrop', async () => {
+    const { tree, onClose } = await renderModal();
+    await press(findOne(tree, 'bottom-sheet-overlay'));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(exists(tree, 'report-modal')).toBe(true);
+  });
+
+  it('accepts title and location up to 50 characters', async () => {
+    const { tree, onSubmit } = await renderModal();
+    await changeText(tree, 'report-title', 'Fan'.repeat(16) + 'Fa');
+    await changeText(tree, 'report-location', 'Block'.repeat(10));
+    await press(findOne(tree, 'report-submit'));
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(exists(tree, 'report-error-title')).toBe(false);
+    expect(exists(tree, 'report-error-location')).toBe(false);
+  });
+
+  it('keeps the submit button enabled even with blank fields', async () => {
+    const { tree } = await renderModal();
+    const submit = findOne(tree, 'report-submit');
+    expect(submit.props.disabled).toBe(false);
   });
 });

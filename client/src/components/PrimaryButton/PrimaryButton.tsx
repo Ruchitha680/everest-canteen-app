@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, Text } from 'react-native';
 import { useMemo } from 'react';
+import type { StyleProp, TextStyle } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './PrimaryButton.styles';
 
@@ -8,6 +9,7 @@ interface PrimaryButtonProps {
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
+  titleStyle?: StyleProp<TextStyle>;
 }
 
 export function PrimaryButton({
@@ -15,6 +17,7 @@ export function PrimaryButton({
   onPress,
   loading = false,
   disabled = false,
+  titleStyle,
 }: PrimaryButtonProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -37,7 +40,7 @@ export function PrimaryButton({
       {loading ? (
         <ActivityIndicator color={theme.palette.white} />
       ) : (
-        <Text style={styles.title}>{title}</Text>
+        <Text style={[styles.title, titleStyle]}>{title}</Text>
       )}
     </Pressable>
   );

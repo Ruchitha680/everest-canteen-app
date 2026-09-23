@@ -26,23 +26,9 @@ export async function getSession(uid: string): Promise<SessionDocument | null> {
     invalidatedAt: (data.invalidatedAt as string | null) ?? null,
     deviceInfo: (data.deviceInfo as SessionDocument['deviceInfo']) ?? null,
     email: data.email as string,
+    activeFcmToken:
+      typeof data.activeFcmToken === 'string' ? data.activeFcmToken : undefined,
   };
-}
-
-export async function upsertSession(
-  uid: string,
-  session: Omit<SessionDocument, 'uid'>,
-): Promise<SessionDocument> {
-  await docRef(uid).set({
-    sessionId: session.sessionId,
-    createdAt: session.createdAt,
-    lastActiveAt: session.lastActiveAt,
-    invalidatedAt: session.invalidatedAt,
-    deviceInfo: session.deviceInfo,
-    email: session.email,
-  });
-
-  return { uid, ...session };
 }
 
 export async function invalidateSession(
@@ -81,6 +67,7 @@ export async function deleteSession(uid: string): Promise<boolean> {
 
 export async function updateHeartbeat(
   uid: string,
+  sessionId?: string,
 ): Promise<{ lastActiveAt: string } | null> {
   const snapshot = await docRef(uid).get();
 
@@ -93,8 +80,26 @@ export async function updateHeartbeat(
     return null;
   }
 
+  if (data.sessionId && sessionId !== data.sessionId) {
+    return null;
+  }
+
   const lastActiveAt = new Date().toISOString();
   await docRef(uid).update({ lastActiveAt });
 
   return { lastActiveAt };
+}
+
+export async function updateSessionFcmToken(
+  uid: string,
+  fcmToken: string,
+): Promise<boolean> {
+  const snapshot = await docRef(uid).get();
+
+  if (!snapshot.exists) {
+    return false;
+  }
+
+  await docRef(uid).update({ activeFcmToken: fcmToken });
+  return true;
 }

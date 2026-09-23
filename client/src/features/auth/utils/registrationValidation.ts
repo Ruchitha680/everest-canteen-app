@@ -5,6 +5,7 @@ export type RegistrationFieldErrors = Partial<
   Record<keyof RegistrationFormValues, string>
 >;
 
+export const NAME_MAX_LENGTH = 20;
 const MIN_PASSWORD_LENGTH = 8;
 const UPPERCASE_PATTERN = /[A-Z]/;
 const SPECIAL_CHARACTER_PATTERN = /[\p{P}\p{S}]/u;
@@ -14,6 +15,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function validateFullName(value: string): string | null {
   if (!value.trim()) {
     return strings.auth.registration.fullNameRequired;
+  }
+  if (value.trim().length > NAME_MAX_LENGTH) {
+    return strings.auth.registration.fullNameTooLong;
   }
   return null;
 }
@@ -59,7 +63,7 @@ export function validatePassword(value: string): string | null {
   return null;
 }
 
-function validateConfirmPassword(
+export function validateConfirmPassword(
   confirmPassword: string,
   password: string,
 ): string | null {

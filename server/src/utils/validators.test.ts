@@ -1,15 +1,44 @@
 import { ProfileValidationError } from '../services/userProfileService';
 import {
   assertValidProfileEdits,
+  isAcceptedEmail,
   validateIndianMobile,
   validatePersonName,
 } from './validators';
+
+describe('isAcceptedEmail', () => {
+  const ORIGINAL_ENV = { ...process.env };
+  const opts = { everestEmailDomain: 'everest.engineering' };
+
+  afterAll(() => {
+    process.env = ORIGINAL_ENV;
+  });
+
+  it('accepts an everest.engineering email case-insensitively', () => {
+    expect(isAcceptedEmail('USER@EVEREST.Engineering', opts)).toBe(true);
+  });
+
+  it('accepts the configured chef email even on a foreign domain', () => {
+    process.env.CHEF_EMAIL = 'everestadmin007@gmail.com';
+    expect(isAcceptedEmail('EverestAdmin007@Gmail.com', opts)).toBe(true);
+  });
+
+  it('rejects a foreign domain that is not the chef email', () => {
+    process.env.CHEF_EMAIL = 'everestadmin007@gmail.com';
+    expect(isAcceptedEmail('bob@gmail.com', opts)).toBe(false);
+  });
+
+  it('does not special-case a chef email when none is configured', () => {
+    delete process.env.CHEF_EMAIL;
+    expect(isAcceptedEmail('everestadmin007@gmail.com', opts)).toBe(false);
+  });
+});
 
 describe('validatePersonName', () => {
   it.each([
     ['Divya', 'single word'],
     ['Divya Swarupa', 'multi word'],
-    ['  Ravi Kumar Teja  ', 'surrounding whitespace is trimmed'],
+    ['  Ravi Kumar  ', 'surrounding whitespace is trimmed'],
     ['Divya ', 'trailing space is trimmed before checking'],
   ])('accepts %s (%s)', (name) => {
     expect(validatePersonName(name)).toBeNull();
@@ -29,6 +58,12 @@ describe('validatePersonName', () => {
   it('calls out extra spaces explicitly instead of the letters rule', () => {
     expect(validatePersonName('Divya  Swarupa')).toBe(
       'Please remove extra spaces in the name.',
+    );
+  });
+
+  it('rejects a name beyond the maximum length', () => {
+    expect(validatePersonName('A'.repeat(21))).toBe(
+      'Name must be 20 characters or fewer.',
     );
   });
 });

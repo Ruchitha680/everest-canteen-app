@@ -2,6 +2,10 @@ import type { NextFunction, Request, Response } from 'express';
 
 import type { AuthenticatedRequest } from '../types/http';
 import {
+  PaymentIntentMissingError,
+  PaymentIntentRejectedError,
+} from '../models/paymentIntentModel';
+import {
   OrderValidationError,
   confirmPaymentAndCreateOrder,
   listCompletedOrders,
@@ -10,6 +14,8 @@ import {
   markOrderDone,
 } from '../services/orderService';
 import { created, failure, ok } from '../utils/responses';
+import { writeSseStream } from '../utils/sse';
+import { onOrdersChange } from '../services/ordersEvents';
 
 export function ordersCreateController(
   req: Request,
@@ -19,7 +25,7 @@ export function ordersCreateController(
   const { uid, email } = req as AuthenticatedRequest;
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -27,6 +33,14 @@ export function ordersCreateController(
     .then((result) => created(res, result))
     .catch((err: unknown) => {
       if (err instanceof OrderValidationError) {
+        failure(res, 400, 'VALIDATION', err.message);
+        return;
+      }
+      if (err instanceof PaymentIntentRejectedError) {
+        failure(res, 409, 'CONFLICT', err.message);
+        return;
+      }
+      if (err instanceof PaymentIntentMissingError) {
         failure(res, 400, 'VALIDATION', err.message);
         return;
       }
@@ -42,7 +56,7 @@ export function ordersListController(
   const { uid } = req as AuthenticatedRequest;
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -59,7 +73,7 @@ export function kitchenListController(
   const { uid } = req as AuthenticatedRequest;
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -80,7 +94,7 @@ export function orderStatusUpdateController(
   const { uid } = req as AuthenticatedRequest;
 
   if (!uid) {
-    failure(res, 401, 'UNAUTHORIZED', 'Sign in to continue');
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
@@ -109,4 +123,38 @@ export function orderStatusUpdateController(
       }
       next(err);
     });
+}
+
+export function ordersStreamHandler(req: Request, res: Response): void {
+  const { uid } = req as AuthenticatedRequest;
+  if (!uid) {
+    failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
+    return;
+  }
+  writeSseStream(req, res, (send) => {
+    void listOrders(uid)
+      .then(({ orders }) => send({ orders }))
+      .catch(() => undefined);
+    return onOrdersChange(({ uid: affectedUid }) => {
+      if (affectedUid !== uid) {
+        return;
+      }
+      void listOrders(uid)
+        .then(({ orders }) => send({ orders }))
+        .catch(() => undefined);
+    });
+  });
+}
+
+export function kitchenStreamHandler(req: Request, res: Response): void {
+  writeSseStream(req, res, (send) => {
+    void listPendingOrders()
+      .then(({ orders }) => send({ orders }))
+      .catch(() => undefined);
+    return onOrdersChange(() => {
+      void listPendingOrders()
+        .then(({ orders }) => send({ orders }))
+        .catch(() => undefined);
+    });
+  });
 }
