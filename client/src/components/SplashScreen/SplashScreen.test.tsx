@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import strings from '../../constants/strings.json';
 import { getTheme } from '../../theme/theme';
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { SplashScreen } from './SplashScreen';
+import { SplashScreen, SPLASH_MIN_VISIBLE_MS } from './SplashScreen';
 
 const mockReplace = jest.fn();
 const mockRetryRestore = jest.fn();
@@ -58,6 +58,11 @@ describe('SplashScreen', () => {
     mockSessionState.isAuthenticated = false;
     mockSessionState.role = null;
     mockSessionState.user = null;
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('renders the centralized app name and tagline', async () => {
@@ -141,12 +146,37 @@ describe('SplashScreen', () => {
   it('keeps the brand visuals and navigates nowhere while loading', async () => {
     await renderSplash();
 
-    // Awaiting the render already flushed every microtask; a fixed timer
-    // would have fired by now if one still existed.
+    // Awaiting the render already flushed every microtask; even after the full
+    // minimum duration the splash must stay put while the session is loading.
+    await act(async () => {
+      jest.advanceTimersByTime(SPLASH_MIN_VISIBLE_MS);
+    });
     expect(mockReplace).not.toHaveBeenCalled();
     expect(
       rootHasText(strings.app.name) && rootHasText(strings.app.tagline),
     ).toBe(true);
+  });
+
+  it('holds the splash for the minimum duration even when the session resolves instantly', async () => {
+    mockSessionState.isLoading = false;
+    mockSessionState.isAuthenticated = true;
+    mockSessionState.role = 'chef';
+    mockSessionState.user = { uid: 'uid-9', email: 'm@everest.engineering' };
+
+    await renderSplash();
+
+    // The session is already resolved, but the splash must not leave early.
+    await act(async () => {
+      jest.advanceTimersByTime(SPLASH_MIN_VISIBLE_MS - 1);
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(rootHasText(strings.app.name)).toBe(true);
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/menu?role=chef');
   });
 
   it('exits to the role home exactly once when authenticated', async () => {
@@ -157,6 +187,10 @@ describe('SplashScreen', () => {
 
     await renderSplash();
 
+    await act(async () => {
+      jest.advanceTimersByTime(SPLASH_MIN_VISIBLE_MS);
+    });
+
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/menu?role=user');
   });
@@ -165,6 +199,10 @@ describe('SplashScreen', () => {
     mockSessionState.isLoading = false;
 
     await renderSplash();
+
+    await act(async () => {
+      jest.advanceTimersByTime(SPLASH_MIN_VISIBLE_MS);
+    });
 
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/sign-in');
@@ -183,21 +221,41 @@ describe('SplashScreen', () => {
       );
     });
 
+    // Session resolved but the minimum duration has not elapsed yet.
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(SPLASH_MIN_VISIBLE_MS);
+    });
+
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/sign-in');
   });
 
   it('repeated rapid remounts stay stable without duplicate navigation', async () => {
+    const mounted: renderer.ReactTestRenderer[] = [];
     for (let i = 0; i < 3; i += 1) {
-      await renderSplash();
+      mounted.push(await renderSplash());
     }
     // Every mount is still unresolved: nothing navigates prematurely.
     expect(mockReplace).not.toHaveBeenCalled();
+
+    // Tear the earlier mounts down (clearing their min-visible timers) before
+    // the session resolves, as a real navigation away would.
+    await act(async () => {
+      for (const tree of mounted) {
+        tree.unmount();
+      }
+    });
 
     mockSessionState.isLoading = false;
     mockSessionState.isAuthenticated = true;
     mockSessionState.role = 'chef';
     const last = await renderSplash();
+
+    await act(async () => {
+      jest.advanceTimersByTime(SPLASH_MIN_VISIBLE_MS);
+    });
 
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/menu?role=chef');
