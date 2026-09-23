@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { Trash2 } from 'lucide-react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -39,11 +45,9 @@ function errorMessageFor(error: unknown): string {
   return strings.tickets.detailsLoadFailed;
 }
 
-/**
- * Full ticket details inside the shared modal wrapper. Data is fetched fresh
- * so not-found/unauthorized outcomes surface exactly as the API reports
- * them; nothing renders until ownership has passed server-side checks.
- */
+function maxSheetHeight(windowHeight: number): number {
+  return Math.min(Math.round(windowHeight * 0.92), 680);
+}
 export function TicketDetailsModal({
   visible,
   ticketId,
@@ -53,13 +57,12 @@ export function TicketDetailsModal({
   onDelete,
 }: TicketDetailsModalProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const { height: windowHeight } = useWindowDimensions();
+  const styles = createStyles(theme, maxSheetHeight(windowHeight));
   const [state, setState] = useState<DetailsState>({ kind: 'loading' });
   const prevVisibleRef = useRef(false);
 
-  // Reset to loading synchronously the moment the modal becomes visible so a
-  // stale ready/error card can't flash on reopen before the full-screen loader
-  // renders.
+
   if (visible && !prevVisibleRef.current) {
     prevVisibleRef.current = true;
     setState({ kind: 'loading' });
@@ -162,7 +165,11 @@ export function TicketDetailsModal({
                   ) : null}
                 </View>
               </View>
-              <View style={styles.rows}>
+              <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={styles.rows}
+                showsVerticalScrollIndicator={false}
+              >
                 <DetailRow
                   label={strings.tickets.titleLabel}
                   value={state.ticket.title}
@@ -216,14 +223,16 @@ export function TicketDetailsModal({
                     />
                   </>
                 ) : null}
-              </View>
+              </ScrollView>
             </View>
           ) : null}
-          <AppButton
-            label={strings.tickets.close}
-            onPress={onClose}
-            testID="ticket-details-close"
-          />
+          <View style={styles.footer}>
+            <AppButton
+              label={strings.tickets.close}
+              onPress={onClose}
+              testID="ticket-details-close"
+            />
+          </View>
         </View>
       </AppModal>
     </>
