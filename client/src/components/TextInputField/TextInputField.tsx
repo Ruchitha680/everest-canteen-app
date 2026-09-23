@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
+import { Tooltip } from '../Tooltip/Tooltip';
 import { createStyles } from './TextInputField.styles';
 
 interface TextInputFieldProps {
@@ -22,6 +23,8 @@ interface TextInputFieldProps {
   onBlur?: () => void;
   trailing?: ReactNode;
   maxLength?: number;
+  charCount?: boolean;
+  charLimitMessage?: string;
   multiline?: boolean;
   testID?: string;
   errorTestID?: string;
@@ -46,6 +49,8 @@ export function TextInputField({
   onBlur,
   trailing,
   maxLength,
+  charCount = false,
+  charLimitMessage,
   multiline = false,
   testID,
   errorTestID,
@@ -69,53 +74,80 @@ export function TextInputField({
     onBlur?.();
   };
 
+  const inputShell = (
+    <View
+      testID="text-inputfield-shell"
+      style={[
+        styles.inputShell,
+        error ? styles.inputShellError : null,
+        isFocused && !error ? styles.inputShellFocused : null,
+      ]}
+    >
+      <TextInput
+        testID={testID}
+        style={[
+          styles.input,
+          trailing ? styles.inputWithTrailing : null,
+          multiline ? styles.multilineInput : null,
+        ]}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={theme.colors.muted}
+        editable={editable}
+        secureTextEntry={secureTextEntry}
+        autoCapitalize={autoCapitalize}
+        readOnly={readOnly}
+        keyboardType={keyboardType}
+        multiline={multiline}
+        textAlignVertical={multiline ? 'top' : undefined}
+        {...(autoComplete ? { autoComplete } : {})}
+        onFocus={handleFocus}
+        {...(editable ? { onBlur: handleBlur } : {})}
+        accessibilityLabel={label}
+        {...(maxLength !== undefined ? { maxLength } : {})}
+        returnKeyType={returnKeyType}
+        onSubmitEditing={onSubmitEditing}
+        selectTextOnFocus={selectTextOnFocus}
+      />
+
+      {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+    </View>
+  );
+
+  const limitReached =
+    charLimitMessage !== undefined &&
+    maxLength !== undefined &&
+    value.length >= maxLength;
+
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
 
-      <View
-        testID="text-inputfield-shell"
-        style={[
-          styles.inputShell,
-          error ? styles.inputShellError : null,
-          isFocused && !error ? styles.inputShellFocused : null,
-        ]}
-      >
-        <TextInput
-          testID={testID}
-          style={[
-            styles.input,
-            trailing ? styles.inputWithTrailing : null,
-            multiline ? styles.multilineInput : null,
-          ]}
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={theme.colors.muted}
-          editable={editable}
-          secureTextEntry={secureTextEntry}
-          autoCapitalize={autoCapitalize}
-          readOnly={readOnly}
-          keyboardType={keyboardType}
-          multiline={multiline}
-          textAlignVertical={multiline ? 'top' : undefined}
-          {...(autoComplete ? { autoComplete } : {})}
-          onFocus={handleFocus}
-          {...(editable ? { onBlur: handleBlur } : {})}
-          accessibilityLabel={label}
-          {...(maxLength !== undefined ? { maxLength } : {})}
-          returnKeyType={returnKeyType}
-          onSubmitEditing={onSubmitEditing}
-          selectTextOnFocus={selectTextOnFocus}
-        />
-
-        {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
-      </View>
+      {charLimitMessage ? (
+        <Tooltip
+          content={limitReached ? charLimitMessage : ''}
+          testID="char-limit-tooltip"
+          wrapperStyle={styles.tooltipWrapper}
+          textStyle={{ color: theme.colors.accent }}
+          visible={limitReached && isFocused}
+        >
+          {inputShell}
+        </Tooltip>
+      ) : (
+        inputShell
+      )}
 
       {error ? (
         <Text style={styles.error} testID={errorTestID}>
           {error}
         </Text>
+      ) : null}
+
+      {charCount && maxLength !== undefined ? (
+        <View style={styles.charCountRow}>
+          <Text style={styles.charCount}>{`${value.length}/${maxLength}`}</Text>
+        </View>
       ) : null}
     </View>
   );

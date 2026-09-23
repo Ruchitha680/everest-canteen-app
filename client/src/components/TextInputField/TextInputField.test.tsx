@@ -4,6 +4,7 @@ import renderer from 'react-test-renderer';
 import strings from '../../constants/strings.json';
 import { getTheme } from '../../theme/theme';
 import { ThemeProvider } from '../../theme/ThemeProvider';
+import { Tooltip } from '../Tooltip/Tooltip';
 import { TextInputField } from './TextInputField';
 
 type TextInputFieldProps = React.ComponentProps<typeof TextInputField>;
@@ -86,6 +87,135 @@ describe('TextInputField', () => {
     const root = await renderField({ maxLength: 30 });
 
     expect(root.findByType(TextInput).props.maxLength).toBe(30);
+  });
+
+  it('shows a character counter when charCount and maxLength are set', async () => {
+    const root = await renderField({ maxLength: 50, charCount: true });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).toContain('0/50');
+  });
+
+  it('reflects the current value length in the character counter', async () => {
+    const root = await renderField({
+      maxLength: 50,
+      charCount: true,
+      value: 'AC leaking',
+    });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).toContain(`10/50`);
+  });
+
+  it('right-aligns the character counter with a muted color', async () => {
+    const theme = getTheme('light');
+    const root = await renderField({ maxLength: 50, charCount: true });
+
+    const counter = root.findByProps({ children: '0/50' });
+    const style = StyleSheet.flatten(counter.props.style);
+    expect(style.color).toBe(theme.colors.muted);
+    expect(style.marginLeft).toBe('auto');
+
+    const row = counter.parent;
+    const rowStyle = StyleSheet.flatten(row?.props.style);
+    expect(rowStyle.flexDirection).toBe('row');
+  });
+
+  it('hides the character counter when charCount is off', async () => {
+    const root = await renderField({ maxLength: 50 });
+
+    const texts = root.findAllByType(Text).map((node) => node.props.children);
+    expect(texts).not.toContain('0/50');
+  });
+
+  it('gives the tooltip the limit message when the max length is reached', async () => {
+    const root = await renderField({
+      maxLength: 50,
+      charCount: true,
+      charLimitMessage: 'Only 50 characters are allowed',
+      value: 'A'.repeat(50),
+    });
+
+    const tooltip = root.findByType(Tooltip);
+    expect(tooltip.props.content).toBe('Only 50 characters are allowed');
+  });
+
+  it('withholds the limit message from the tooltip while below the max length', async () => {
+    const root = await renderField({
+      maxLength: 50,
+      charCount: true,
+      charLimitMessage: 'Character limit reached',
+      value: 'Shorter',
+    });
+
+    const tooltip = root.findByType(Tooltip);
+    expect(tooltip.props.content).toBe('');
+  });
+
+  it('colors the tooltip message with the accent (submit) color', async () => {
+    const theme = getTheme('light');
+    const root = await renderField({
+      maxLength: 50,
+      charCount: true,
+      charLimitMessage: 'Character limit reached',
+      value: 'A'.repeat(50),
+    });
+
+    const tooltip = root.findByType(Tooltip);
+    expect(tooltip.props.content).toBe('Character limit reached');
+    expect(StyleSheet.flatten(tooltip.props.textStyle).color).toBe(
+      theme.colors.accent,
+    );
+  });
+
+  it('keeps the tooltip visible while focused at the limit until blur', async () => {
+    const props: TextInputFieldProps = {
+      label: strings.auth.registration.fullNameLabel,
+      value: 'A'.repeat(50),
+      onChangeText: () => undefined,
+      maxLength: 50,
+      charCount: true,
+      charLimitMessage: 'Character limit reached',
+    };
+
+    const root = await renderField(props);
+
+    const tooltip = root.findByType(Tooltip);
+    expect(tooltip.props.visible).toBe(false);
+
+    const input = root.findByType(TextInput);
+    await act(async () => {
+      input.props.onFocus();
+    });
+    expect(root.findByType(Tooltip).props.visible).toBe(true);
+
+    await act(async () => {
+      input.props.onBlur();
+    });
+    expect(root.findByType(Tooltip).props.visible).toBe(false);
+  });
+
+  it('omits the tooltip entirely when no charLimitMessage is provided', async () => {
+    const root = await renderField({ maxLength: 50, charCount: true });
+
+    expect(root.findAllByType(Tooltip)).toHaveLength(0);
+  });
+
+  it('keeps the input full-width inside the tooltip wrapper', async () => {
+    const root = await renderField({
+      maxLength: 50,
+      charCount: true,
+      charLimitMessage: 'Only 50 characters are allowed',
+      value: 'A'.repeat(50),
+    });
+
+    const tooltip = root.findByType(Tooltip);
+    const wrapperStyle = StyleSheet.flatten(tooltip.props.wrapperStyle);
+    expect(wrapperStyle.alignItems).toBe('stretch');
+    expect(wrapperStyle.width).toBe('100%');
+
+    expect(root.findByProps({ testID: 'text-inputfield-shell' })).toBeTruthy();
+    expect(root.findByProps({ children: '50/50' })).toBeTruthy();
   });
 
   it('passes selectTextOnFocus through to the native TextInput', async () => {

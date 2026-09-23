@@ -55,4 +55,20 @@ export const createStyles = ({ colors, spacing, typography, radius }: Theme) =>
       color: colors.error,
       marginTop: spacing.sm,
     },
+    charCountRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.sm,
+    },
+    charCount: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.xs,
+      color: colors.muted,
+      marginLeft: 'auto',
+    },
+    tooltipWrapper: {
+      alignItems: 'stretch',
+      width: '100%',
+    },
   });

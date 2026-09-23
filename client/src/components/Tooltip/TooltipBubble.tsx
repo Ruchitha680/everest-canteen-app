@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { Text, View, type StyleProp, type TextStyle } from 'react-native';
 import type { LayoutChangeEvent, MouseEvent } from 'react-native';
 
 import type { TooltipStyles } from './Tooltip.styles';
@@ -17,6 +17,7 @@ export function TooltipBubble({
   onLayout,
   extraStyle,
   interactive = false,
+  textStyle,
   onMouseEnter,
   onMouseLeave,
 }: {
@@ -27,6 +28,7 @@ export function TooltipBubble({
   onLayout?: (event: LayoutChangeEvent) => void;
   extraStyle?: Record<string, unknown>;
   interactive?: boolean;
+  textStyle?: StyleProp<TextStyle>;
 } & WebBubbleHandlers) {
   return (
     <View
@@ -48,7 +50,7 @@ export function TooltipBubble({
           },
         ]}
       />
-      <Text style={styles.text}>{content}</Text>
+      <Text style={[styles.text, textStyle]}>{content}</Text>
     </View>
   );
 }

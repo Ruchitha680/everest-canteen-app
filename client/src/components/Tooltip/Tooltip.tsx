@@ -6,7 +6,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './Tooltip.styles';
@@ -17,6 +24,8 @@ interface TooltipProps {
   children: React.ReactNode;
   visible?: boolean;
   testID?: string;
+  wrapperStyle?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<TextStyle>;
 }
 
 const MIN_VISIBLE_MS = 1000;
@@ -26,6 +35,8 @@ export function Tooltip({
   children,
   visible = false,
   testID = 'tooltip',
+  wrapperStyle,
+  textStyle,
 }: TooltipProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -65,9 +76,9 @@ export function Tooltip({
     if (!show || !content) {
       return undefined;
     }
-    host.register({ id: hostId, content, styles, triggerRef });
+    host.register({ id: hostId, content, styles, triggerRef, textStyle });
     return () => host.unregister(hostId);
-  }, [show, content, styles, host, hostId]);
+  }, [show, content, styles, host, hostId, textStyle]);
 
   const childHandlers = {
     onPressIn: () => setPressed(true),
@@ -80,7 +91,11 @@ export function Tooltip({
   );
 
   return (
-    <View testID={testID} style={styles.wrapper} collapsable={false}>
+    <View
+      testID={testID}
+      style={[styles.wrapper, wrapperStyle]}
+      collapsable={false}
+    >
       <Pressable
         testID={`${testID}-trigger`}
         ref={triggerRef}
