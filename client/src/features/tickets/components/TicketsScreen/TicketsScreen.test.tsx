@@ -627,6 +627,51 @@ describe('TicketsScreen', () => {
 
       expect(findOne(tree, 'report-title').props.value).toBe('Fan noisy');
     });
+
+    it('keeps the edited card unchanged while the edit form is open, even if a snapshot arrives', async () => {
+      const edited = makeTicket({
+        title: 'Rewired fan',
+        category: 'plumber',
+      });
+
+      mockUpdateTicket.mockResolvedValue(edited);
+
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'edit-TKT-100001').props.onPress();
+      });
+
+      await act(async () => {
+        findOne(tree, 'report-title').props.onChangeText('Rewired fan');
+      });
+
+      // A realtime snapshot already contains the patched copy — it must not
+      // update the card behind the still-open edit form.
+      await act(async () => {
+        pushTickets([
+          ...USER_LIST.filter((t) => t.id !== 'TKT-100001'),
+          edited,
+        ]);
+      });
+
+      expect(exists(tree, 'report-modal')).toBe(true);
+      expect(texts(tree).map(String).join('|')).not.toContain('Rewired fan');
+
+      await act(async () => {
+        findOne(tree, 'report-submit').props.onPress();
+      });
+
+      expect(exists(tree, 'report-modal')).toBe(false);
+
+      await act(async () => {
+        findOne(tree, 'category-pill-plumber').props.onPress();
+      });
+
+      const cardTexts = texts(tree).map(String).join('|');
+
+      expect(cardTexts).toContain('Rewired fan');
+    });
   });
 
   describe('view details (spec 010 US2)', () => {
