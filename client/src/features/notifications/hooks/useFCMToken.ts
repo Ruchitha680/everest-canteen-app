@@ -11,21 +11,6 @@ import {
 } from '../services/fcmTokenService';
 import type { NotificationTokenKind } from '../types';
 
-/**
- * Registers the signed-in user's push destination(s) with the backend once
- * they authenticate:
- * - Web browsers request Notification permission (only when the browser has
- *   not decided yet) and store a Firebase Cloud Messaging token (kind 'web').
- *   Those same tokens power the order-notification flow's web delivery. Chrome
- *   rotates the token whenever the service worker registration is replaced, so
- *   this hook also re-registers rotated tokens (onTokenRefresh /
- *   controllerchange) — otherwise pushes silently stop arriving.
- * - Android uses the native Firebase Cloud Messaging SDK
- *   (@react-native-firebase/messaging) and stores the token under the same
- *   kind 'web', so both platforms fan out over FCM only. Spec 013 removed the
- *   Expo push service from the order path entirely — Expo Go is unsupported.
- */
-
 async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
   try {
     const swRegistration = await navigator.serviceWorker.register(
@@ -33,7 +18,6 @@ async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
     );
 
     if (swRegistration.waiting || swRegistration.installing) {
-      // Force the waiting worker to activate so the newest handler is used.
       const sw = swRegistration.waiting ?? swRegistration.installing;
       if (sw) {
         sw.postMessage({ type: 'SKIP_WAITING' });
@@ -90,12 +74,6 @@ function writeCachedWebToken(token: string | null): void {
   }
 }
 
-/**
- * Reads an FCM token for the given service-worker registration, caching the
- * result for the order-flow read. Shared by getWebFCMToken() (one-shot reads)
- * and registerWebToken() (initial fetch + controllerchange rotations). Errors
- * propagate to the caller so each path applies its own retry/cache fallback.
- */
 async function readWebFCMToken(
   app: FirebaseApp,
   vapidKey: string,
@@ -120,15 +98,6 @@ async function readWebFCMToken(
   return token || null;
 }
 
-/**
- * Returns the browser's current Firebase Cloud Messaging token without
- * installing the long-lived registration listeners, so the order flow can
- * target a confirmation notification at the exact device placing the order
- * (delivered to the backend as `deviceToken`). getToken() can abort when
- * Chrome races rapid service-worker updates ("AbortError: Registration failed
- * - push service error"); in that case the last known-good cached token is
- * returned so the session can still be registered.
- */
 export async function getWebFCMToken(): Promise<string | null> {
   if (Platform.OS !== 'web') {
     return null;
@@ -165,15 +134,6 @@ export async function getWebFCMToken(): Promise<string | null> {
   }
 }
 
-/**
- * Returns this platform's current FCM token without installing the long-lived
- * registration listeners. Bridges web and Android:
- * - web: browser FCM token (see getWebFCMToken).
- * - android: native Firebase Cloud Messaging token via @react-native-firebase.
- * Used so a login/order request can carry the device token the server needs to
- * store as the active session token and target notifications only at this
- * device. Returns null when FCM is unavailable or the read fails.
- */
 export async function getDeviceFCMToken(): Promise<string | null> {
   if (Platform.OS === 'web') {
     return getWebFCMToken();
@@ -190,14 +150,6 @@ export async function getDeviceFCMToken(): Promise<string | null> {
   }
 }
 
-/**
- * Requests the browser Notification permission (web only). Returns true when
- * the user has granted permission, false when denied or the prompt is
- * dismissed. On mobile browsers the prompt is only honored from a user gesture
- * (a tap), so while the default hook path requests it on mount, this is also
- * exported so the app can re-request it from a gesture and then register the
- * FCM token (see enableWebNotifications).
- */
 export async function requestWebNotificationPermission(): Promise<boolean> {
   if (
     typeof window === 'undefined' ||
@@ -227,12 +179,6 @@ async function requestWebPermission(): Promise<boolean> {
   return requestWebNotificationPermission();
 }
 
-/**
- * Registers the SW, obtains the FCM token, and stores it — the core web
- * registration that both the on-mount hook and the user-gesture "enable" path
- * reuse. Assumes permission has already been granted. Returns a cleanup handler
- * that removes the rotation listener.
- */
 async function registerWebTokenCore(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
   isCancelled: () => boolean,
@@ -276,10 +222,6 @@ async function registerWebTokenCore(
 
   await acquire();
 
-  // Chrome rotates the FCM token whenever the service worker registration is
-  // replaced. The browser keeps the NEW token; without re-registering it,
-  // pushes to the stored (now-stale) token silently never arrive. Listen for
-  // the new controller taking over and re-fetch the (rotated) token.
   const onControllerChange = () => {
     if (!isCancelled() && active) {
       void acquire();
@@ -299,13 +241,6 @@ async function registerWebTokenCore(
   };
 }
 
-/**
- * The on-mount web registration path: requests permission (only when the
- * browser has not decided yet) and, when granted, registers the token. On some
- * mobile browsers the prompt is only honored from a user gesture, so a mount
- * request may be dismissed silently; the hook's permissionchange listener then
- * re-runs registration via registerWebTokenCore once the user enables it.
- */
 async function registerWebToken(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
   isCancelled: () => boolean,
@@ -317,19 +252,6 @@ async function registerWebToken(
   return registerWebTokenCore(onToken, isCancelled);
 }
 
-/**
- * Requests the notification permission on Android (POST_NOTIFICATIONS on
- * Android 13+). The OS only shows the dialog while the verdict is
- * NOT_DETERMINED, so calling this from the root layout at app startup shows
- * the prompt on the first open and is a no-op on every later launch between
- * opens. React Native core is used instead of the deprecated iOS-only
- * `@react-native-firebase/messaging` requestPermission, which on Android just
- * resolves AUTHORIZED without ever prompting. The permission is independent of
- * the native Firebase SDK, so no FCM guard gates the request. FCM tokens
- * themselves can still be obtained without the permission, so a denial must
- * never block registration or spam the console. Never throws; returns the
- * outcome so callers can react to (or reason about) a permanent denial.
- */
 export async function requestDeviceNotificationPermission(): Promise<
   'granted' | 'denied' | 'never_ask_again' | null
 > {
@@ -345,13 +267,6 @@ export async function requestDeviceNotificationPermission(): Promise<
   }
 }
 
-/**
- * Handles the Android registration flow with the native FCM SDK: obtains a
- * Firebase token, registers it under kind 'web' (shared with browsers), and
- * re-registers rotated tokens. Returns a cleanup handler that removes the
- * token-refresh listener. The POST_NOTIFICATIONS prompt is owned by
- * requestDeviceNotificationPermission() at app startup, not this hook.
- */
 async function registerAndroidToken(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
   isCancelled: () => boolean,
@@ -387,11 +302,6 @@ async function registerAndroidToken(
   };
 }
 
-/**
- * Registers a push token with the backend and links it to the active session.
- * Shared by the hook's onmount flow and the user-gesture enable path so a
- * granted permission always results in an actually-registered token.
- */
 async function registerTokenWithBackend(
   token: string,
   kind: NotificationTokenKind,
@@ -399,8 +309,6 @@ async function registerTokenWithBackend(
 ): Promise<void> {
   await registerFCMToken(token, kind, idToken);
   rememberPushToken(token, kind);
-  // Link the FCM token to the active session so the server can filter
-  // notifications to only this device. Best-effort: failure is non-fatal.
   await updateSessionFcmToken(token).catch(() => undefined);
 }
 
@@ -448,13 +356,6 @@ export function useFCMToken(): void {
       })
       .catch(() => undefined);
 
-    // On mobile browsers the permission prompt is only honored from a user
-    // gesture, so the on-mount request may be dismissed without ever granting.
-    // When the user later enables notifications (the Profile toggle requests
-    // permission from a tap), the permission transitions to 'granted'; re-run
-    // web registration then so their token reaches the backend. On browsers
-    // without a notifications permission query (Safari) this is a no-op: the
-    // Profile toggle's enable path registers directly instead.
     let permissionCleanup: (() => void) | null = null;
     const onPermissionChange = () => {
       if (
@@ -507,14 +408,6 @@ export function useFCMToken(): void {
   }, [getIdToken, isAuthenticated]);
 }
 
-/**
- * User-gesture entrypoint (web Profile "Enable notifications" toggle): requests
- * browser permission from the tap (the only context mobile browsers honor) and,
- * when granted, registers the FCM token against the signed-in user — reusing
- * the same core registration flow as the on-mount hook. Returns the resulting
- * grant state so the UI can reflect it. On non-web platforms this is a no-op
- * (Android permission + registration are handled by the native flow).
- */
 export async function enableWebNotifications(
   getIdToken: () => Promise<string | null>,
 ): Promise<boolean> {
@@ -533,8 +426,7 @@ export async function enableWebNotifications(
   if (!idToken) {
     return false;
   }
-  // One-shot registration: the long-lived controllerchange rotation listener
-  // is owned by useFCMToken(), so a rotation after this call is still handled.
+ 
   await registerWebTokenCore(
     (token, kind) => registerTokenWithBackend(token, kind, idToken),
     () => false,
