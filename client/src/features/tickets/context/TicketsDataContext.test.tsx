@@ -77,7 +77,7 @@ const DRAFT: TicketDraft = {
 let snapshot: {
   tickets: Ticket[];
   reportTicket: (draft: TicketDraft) => Promise<boolean>;
-  setReportFormOpen: (open: boolean) => void;
+  setReportFormOpen: (open: boolean, editingTicketId?: string | null) => void;
   updateTicket: (
     ticketId: string,
     draft: Pick<TicketDraft, 'title' | 'location' | 'category'>,
@@ -279,6 +279,104 @@ describe('TicketsDataContext', () => {
     });
 
     expect(ctx().tickets.map((entry) => entry.id)).toEqual([created.id]);
+  });
+
+  it('keeps an edited ticket at its old version while the edit form is open and reveals it on close', async () => {
+    const existing = makeTicket({ title: 'Fan noisy' });
+    const edited = makeTicket({ title: 'Rewired fan', category: 'plumber' });
+    mockFetchTickets.mockResolvedValue([existing]);
+    mockUpdateTicket.mockResolvedValue(edited);
+
+    await renderTree(<Reader />);
+
+    expect(ctx().tickets[0]?.title).toBe('Fan noisy');
+
+    await act(async () => {
+      ctx().setReportFormOpen(true, 'TKT-100001');
+    });
+    let succeeded = false;
+    await act(async () => {
+      succeeded = await ctx().updateTicket('TKT-100001', {
+        title: 'Rewired fan',
+        location: 'Block C / Room 9',
+        category: 'plumber',
+      });
+    });
+
+    expect(succeeded).toBe(true);
+    expect(ctx().tickets[0]?.title).toBe('Fan noisy');
+
+    await act(async () => {
+      ctx().setReportFormOpen(false);
+    });
+
+    expect(ctx().tickets[0]?.title).toBe('Rewired fan');
+  });
+
+  it('filters the edited ticket from realtime snapshots until the form closes', async () => {
+    const existing = makeTicket({ title: 'Fan noisy' });
+    const edited = makeTicket({ title: 'Rewired fan', category: 'plumber' });
+    mockFetchTickets.mockResolvedValue([existing]);
+
+    await renderTree(<Reader />);
+
+    await act(async () => {
+      ctx().setReportFormOpen(true, 'TKT-100001');
+    });
+
+    // A realtime snapshot delivers the patched copy before the edit is saved
+    // — it must not update the card behind the still-open edit form.
+    await act(async () => {
+      pushTickets?.([edited]);
+    });
+
+    expect(ctx().tickets[0]?.title).toBe('Fan noisy');
+
+    await act(async () => {
+      ctx().setReportFormOpen(false);
+    });
+
+    // The form closed without a successful save: the list keeps the old copy.
+    expect(ctx().tickets[0]?.title).toBe('Fan noisy');
+  });
+
+  it('merges immediately when the edit form closed before the request resolved', async () => {
+    const existing = makeTicket({ title: 'Fan noisy' });
+    const edited = makeTicket({ title: 'Rewired fan', category: 'plumber' });
+    let resolveUpdate!: (ticket: Ticket) => void;
+    mockFetchTickets.mockResolvedValue([existing]);
+    mockUpdateTicket.mockImplementation(
+      () =>
+        new Promise<Ticket>((resolve) => {
+          resolveUpdate = resolve;
+        }),
+    );
+
+    await renderTree(<Reader />);
+
+    await act(async () => {
+      ctx().setReportFormOpen(true, 'TKT-100001');
+    });
+
+    let updatePromise!: Promise<boolean>;
+    await act(async () => {
+      updatePromise = ctx().updateTicket('TKT-100001', {
+        title: 'Rewired fan',
+        location: 'Block C / Room 9',
+        category: 'plumber',
+      });
+    });
+
+    await act(async () => {
+      ctx().setReportFormOpen(false);
+    });
+
+    await act(async () => {
+      resolveUpdate(edited);
+      await updatePromise;
+    });
+
+    expect(ctx().tickets[0]?.title).toBe('Rewired fan');
   });
 
   it('updateTicket merges the edited ticket from the response', async () => {
