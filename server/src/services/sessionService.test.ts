@@ -225,6 +225,57 @@ describe('sessionService', () => {
       expect(set).not.toHaveBeenCalled();
     });
 
+    it('claims the active session silently when the same device re-enters', async () => {
+      const { set } = setupTx({
+        exists: true,
+        data: () => ({
+          sessionId: 'session-123',
+          createdAt: new Date(Date.now() - 60_000).toISOString(),
+          lastActiveAt: new Date(Date.now() - 1_000).toISOString(),
+          invalidatedAt: null,
+          deviceInfo: { platform: 'web' as const, deviceId: 'device-abc' },
+        }),
+      });
+
+      const result = await checkSession({
+        uid: 'user-uid-1',
+        email: 'user@everest.engineering',
+        sessionId: 'new-session',
+        deviceInfo: { platform: 'web', deviceId: 'device-abc' },
+      });
+
+      expect(result.status).toBe('registered');
+      expect(result.sessionId).toBe('new-session');
+      expect(set).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ sessionId: 'new-session' }),
+      );
+    });
+
+    it('still reports a conflict across different devices', async () => {
+      const { set } = setupTx({
+        exists: true,
+        data: () => ({
+          sessionId: 'session-123',
+          createdAt: new Date(Date.now() - 60_000).toISOString(),
+          lastActiveAt: new Date(Date.now() - 1_000).toISOString(),
+          invalidatedAt: null,
+          deviceInfo: { platform: 'web' as const, deviceId: 'device-abc' },
+        }),
+      });
+
+      const result = await checkSession({
+        uid: 'user-uid-1',
+        email: 'user@everest.engineering',
+        sessionId: 'new-session',
+        deviceInfo: { platform: 'android', deviceId: 'device-xyz' },
+      });
+
+      expect(result.status).toBe('conflict');
+      expect(result.existingSession?.sessionId).toBe('session-123');
+      expect(set).not.toHaveBeenCalled();
+    });
+
     it('registers new session (no conflict) when existing session is stale', async () => {
       const { set } = setupTx({
         exists: true,
