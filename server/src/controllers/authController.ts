@@ -12,6 +12,7 @@ import {
 import type { AuthenticatedRequest } from '../types/http';
 import { failure, ok } from '../utils/responses';
 import { EMAIL_PATTERN, isAcceptedEmail } from '../utils/validators';
+import { logger } from '../utils/logger';
 
 function isChefEmail(email: string): boolean {
   try {
@@ -77,7 +78,7 @@ export async function loginHandler(
         );
         return;
       }
-      console.error('[auth][login] password decrypt failed:', error);
+      logger.error('[auth][login] password decrypt failed:', error);
       failure(res, 401, 'INVALID_CREDENTIALS', 'Incorrect email or password.');
       return;
     }
@@ -98,7 +99,7 @@ export async function loginHandler(
           const token = await createSignInCustomToken(outcome.uid);
           ok(res, { token });
         } catch (error) {
-          console.error('[auth][login] custom token mint failed:', error);
+          logger.error('[auth][login] custom token mint failed:', error);
           failure(res, 500, 'INTERNAL', 'Sign-in could not be completed.');
         }
         return;
@@ -148,7 +149,7 @@ export async function setPasswordHandler(
     try {
       password = decryptPassword(rawPassword.trim());
     } catch (error) {
-      console.error('[auth][set-password] password decrypt failed:', error);
+      logger.error('[auth][set-password] password decrypt failed:', error);
       failure(
         res,
         400,

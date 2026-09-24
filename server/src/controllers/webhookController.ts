@@ -8,6 +8,7 @@ import {
   verifyRazorpayWebhookSignature,
 } from '../services/webhookService';
 import { failure, ok } from '../utils/responses';
+import { logger } from '../utils/logger';
 
 /**
  * The exact bytes Razorpay signed may live in the captured raw stream, an
@@ -61,14 +62,14 @@ export async function razorpayWebhookController(
       if (err instanceof WebhookSignatureError) {
         continue;
       }
-      console.error('[Webhook] Error processing event:', err);
+      logger.error('[Webhook] Error processing event:', err);
       failure(res, 500, 'INTERNAL', 'Webhook processing failed');
       return;
     }
   }
 
   const firstBody = candidates[0] ?? '';
-  console.warn(
+  logger.warn(
     `[Webhook] signature-verify fail sig=${signature} bodyHash=${createHash('sha256').update(firstBody).digest('hex').slice(0, 16)} secretLen=${getRazorpayWebhookSecret().length}`,
   );
 

@@ -13,6 +13,7 @@ import {
   resolvePaymentStatus,
 } from '../services/orderService';
 import { failure, ok } from '../utils/responses';
+import { logger } from '../utils/logger';
 
 export function paymentsController(
   req: Request,
@@ -43,11 +44,11 @@ export function paymentsController(
         return;
       }
       if (err instanceof PaymentProviderError) {
-        console.error(`[Payment] Provider error: ${err.message}`);
+        logger.error(`[Payment] Provider error: ${err.message}`);
         failure(res, 500, 'INTERNAL', err.message);
         return;
       }
-      console.error('[Payment] Unexpected error:', err);
+      logger.error('[Payment] Unexpected error:', err);
       next(err);
     });
 }
@@ -88,7 +89,7 @@ export function paymentsResolveController(
         failure(res, 400, 'VALIDATION', err.message);
         return;
       }
-      console.error('[Payment] Resolve error:', err);
+      logger.error('[Payment] Resolve error:', err);
       next(err);
     });
 }

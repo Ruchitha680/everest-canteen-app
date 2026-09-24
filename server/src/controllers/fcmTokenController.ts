@@ -8,6 +8,7 @@ import {
 import type { AuthenticatedRequest } from '../types/http';
 import type { NotificationTokenKind } from '../types/notification';
 import { failure, ok } from '../utils/responses';
+import { logger } from '../utils/logger';
 
 const TOKEN_KINDS: ReadonlyArray<NotificationTokenKind> = [
   'web',
@@ -64,7 +65,7 @@ export async function registerFCMTokenHandler(
       message: `Registered ${kind} push token`,
     });
   } catch (err) {
-    console.error('[Notification] Token registration failed:', err);
+    logger.error('[Notification] Token registration failed:', err);
     failure(res, 500, 'INTERNAL', 'Failed to register push token');
   }
 }
@@ -89,7 +90,7 @@ export async function removeFCMTokenHandler(
     await removeToken(uid, token);
     ok(res, { ok: true, message: 'Push token removed' });
   } catch (err) {
-    console.error('[Notification] Token removal failed:', err);
+    logger.error('[Notification] Token removal failed:', err);
     failure(res, 500, 'INTERNAL', 'Failed to remove push token');
   }
 }
@@ -116,7 +117,7 @@ export async function setNotificationsEnabledHandler(
       message: 'Notification preference updated',
     });
   } catch (err) {
-    console.error('[Notification] Preference update failed:', err);
+    logger.error('[Notification] Preference update failed:', err);
     failure(res, 500, 'INTERNAL', 'Failed to update notification preference');
   }
 }
