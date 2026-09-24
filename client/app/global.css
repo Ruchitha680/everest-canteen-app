@@ -17,6 +17,28 @@ body {
   background-color: #e3a73b;
 }
 
+/* Global Poppins + sans fallback stack. Without a generic family in the stack,
+   any element using a custom face name (e.g. "Poppins_400Regular") that is not
+   yet loaded falls back to the browser's default UA font, which on most
+   platforms is a serif (Times/Georgia). This guarantees every face resolves
+   against a sans-serif generic so a serif can never flash during load. The
+   real @font-face rules are injected at runtime by useFonts (font-display:
+   block) and mirrored self-hosted in +html.tsx for the very first paint. */
+html,
+body {
+  font-family:
+    'Poppins_400Regular',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 @media (prefers-color-scheme: dark) {
   html,
   body {
