@@ -1,4 +1,11 @@
-import { ApiError, apiGet, apiPost } from './apiClient';
+import {
+  ApiError,
+  apiGet,
+  apiPost,
+  apiPut,
+  apiPatch,
+  apiDelete,
+} from './apiClient';
 import { onNetworkRequestFailed } from './networkEvents';
 
 const ORIGINAL_FETCH = global.fetch;
@@ -139,6 +146,65 @@ describe('apiClient auth support (008-razorpay-place-order)', () => {
 
     expect(listener).not.toHaveBeenCalled();
     unsubscribe();
+  });
+
+  it('merges caller-supplied extra headers into the request', async () => {
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, {}));
+
+    await apiGet('/api/v1/orders', {
+      authToken: 't',
+      headers: { 'X-Trace': 'abc' },
+    });
+
+    const headers = fetchMock.mock.calls[0][1].headers;
+    expect(headers['X-Trace']).toBe('abc');
+    expect(headers.Authorization).toBe('Bearer t');
+  });
+
+  it('tolerates a non-JSON error body with a default message', async () => {
+    mockFetchOnce(async () => {
+      return {
+        ok: false,
+        status: 500,
+        json: async () => {
+          throw new Error('not json');
+        },
+      } as unknown as Response;
+    });
+
+    await expect(apiGet('/api/v1/orders')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 500,
+      code: 'UNKNOWN',
+      message: 'Request failed with status 500',
+    });
+  });
+
+  it('supports PATCH requests', async () => {
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, { ok: 1 }));
+
+    await expect(
+      apiPatch('/api/v1/items/1', { name: 'x' }, { authToken: 't' }),
+    ).resolves.toEqual({ ok: 1 });
+    expect(fetchMock.mock.calls[0][1].method).toBe('PATCH');
+  });
+
+  it('supports DELETE requests', async () => {
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, { ok: 1 }));
+
+    await expect(
+      apiDelete('/api/v1/items/1', { authToken: 't' }),
+    ).resolves.toEqual({ ok: 1 });
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+  });
+
+  it('supports PUT requests', async () => {
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, { ok: 1 }));
+
+    await expect(
+      apiPut('/api/v1/status', { status: 'paused' }, { authToken: 't' }),
+    ).resolves.toEqual({ ok: 1 });
+    expect(fetchMock.mock.calls[0][1].method).toBe('PUT');
   });
 });
 
