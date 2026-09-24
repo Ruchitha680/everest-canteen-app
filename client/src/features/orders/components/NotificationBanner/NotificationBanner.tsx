@@ -12,11 +12,6 @@ interface NotificationBannerProps {
   testID?: string;
 }
 
-/**
- * Orders-Ongoing banner shown while the user has items in the cart but
- * order notifications are turned off. Presentational only - visibility and
- * dismissal are owned by the OrdersScreen.
- */
 export function NotificationBanner({
   onEnable,
   onDismiss,

@@ -24,12 +24,6 @@ export interface ResolvePaymentResponse {
   orderId?: string;
 }
 
-/**
- * Asks the server to check the actual Razorpay payment state for a checkout
- * that ended without a client-side success signal (e.g. the iOS Safari UPI
- * redirect whose in-page handler was lost). The server creates the order from
- * the Razorpay truth, so the app can truthfully show success or retry.
- */
 export function resolvePaymentStatus(
   razorpayOrderId: string,
   authToken: string,

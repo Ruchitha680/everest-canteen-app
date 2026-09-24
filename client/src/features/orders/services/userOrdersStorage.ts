@@ -39,7 +39,6 @@ function isOrderSummary(value: unknown): value is OrderSummary {
   );
 }
 
-/** Loads the cached order list; null when nothing valid is stored yet. */
 export async function loadUserOrders(): Promise<OrderSummary[] | null> {
   try {
     const raw = await AsyncStorage.getItem(USER_ORDERS_STORAGE_KEY);
@@ -63,7 +62,6 @@ export async function saveUserOrders(orders: OrderSummary[]): Promise<void> {
   } catch {}
 }
 
-/** Removes this device's cached order list (e.g. after account deletion). */
 export async function clearUserOrders(): Promise<void> {
   try {
     await AsyncStorage.removeItem(USER_ORDERS_STORAGE_KEY);
@@ -82,11 +80,6 @@ export async function fetchAndCacheRemoteUserOrders(
   }
 }
 
-/**
- * Notifies the handler when this user's orders change underneath this
- * client: another tab wrote them, the snapshot channel pushed, or the poll
- * fallback found a different list. Returns an unsubscribe function.
- */
 export function subscribeToUserOrders(
   handler: () => void,
   getAuthToken: () => Promise<string | null>,
@@ -144,9 +137,6 @@ export function subscribeToUserOrders(
             (orders) => {
               void saveUserOrders(orders).then(handler);
             },
-            // Snapshot failed (network/rules): keep the known orders on screen.
-            // A timer HTTP poll here would flood the web network tab, so we
-            // rely on focus/mount refetches instead.
             () => {
               warnSnapshotFailedOnce();
             },
