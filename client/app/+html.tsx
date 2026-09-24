@@ -71,10 +71,6 @@ export default function RootLayout({ children }: PropsWithChildren) {
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/app-icon-192.png" />
         <meta name="theme-color" content="#065F46" />
-        {/* Self-hosted @font-face rules + font preloads so every Poppins face
-            is declared from the first paint. font-display:block guarantees the
-            browser holds text invisible (up to ~3s) instead of briefly
-            painting a serif/system fallback while a face loads. */}
         {FONT_FACES.map(({ family, src }) => (
           <link
             key={`preload-${family}`}

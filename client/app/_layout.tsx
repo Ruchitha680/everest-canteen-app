@@ -242,9 +242,7 @@ export default function RootLayout() {
             }
           }
         }
-      } catch {
-        // Non-critical: the status poll below still holds the gate.
-      }
+      } catch {}
     };
 
     forceBlockDisplay();
