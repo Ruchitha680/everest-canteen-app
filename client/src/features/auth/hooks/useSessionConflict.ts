@@ -6,8 +6,8 @@ import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import { generateSessionId } from '../services/authService';
 import { checkSession } from '../services/sessionService';
+import { getDeviceId } from '../services/deviceIdentity';
 import {
-  clearOwnSession,
   storeOwnSession,
   markSessionInvalidated,
 } from '../services/sessionTracker';
@@ -85,10 +85,6 @@ export function useSessionConflict(): UseSessionConflictReturn {
         if (result.ok && result.status === 'conflict') {
           setConflictInfoState(result.existingSession);
           pendingSessionIdRef.current = sessionId;
-          const uid = getFirebaseAuth().currentUser?.uid;
-          if (uid) {
-            clearOwnSession(uid);
-          }
         } else if (!result.ok) {
           setError(strings.auth.session.checkFailed);
         }
@@ -115,15 +111,22 @@ export function useSessionConflict(): UseSessionConflictReturn {
 
       try {
         const sessionId = generateSessionId();
-        const deviceInfo: { platform?: 'web' | 'android' } = {
-          platform:
-            typeof Platform !== 'undefined' && Platform.OS === 'web'
-              ? 'web'
-              : 'android',
+        const platform: 'web' | 'android' =
+          typeof Platform !== 'undefined' && Platform.OS === 'web'
+            ? 'web'
+            : 'android';
+        const fcmTokenPromise = getFcmTokenBounded();
+        const deviceId = await getDeviceId().catch(() => null);
+        const deviceInfo: {
+          platform?: 'web' | 'android';
+          deviceId?: string;
+        } = {
+          platform,
+          deviceId: deviceId ?? undefined,
         };
 
         // Best-effort: a token failure must never prevent a takeover attempt.
-        const fcmToken = await getFcmTokenBounded();
+        const fcmToken = await fcmTokenPromise;
         const attempt = (): Promise<SessionCheckResult> =>
           withTimeout(
             checkSession({
@@ -179,10 +182,6 @@ export function useSessionConflict(): UseSessionConflictReturn {
   const goBack = useCallback(async (): Promise<void> => {
     setError(null);
     setConflictInfoState(null);
-    const uid = getFirebaseAuth().currentUser?.uid;
-    if (uid) {
-      clearOwnSession(uid);
-    }
   }, []);
 
   const reset = useCallback(() => {

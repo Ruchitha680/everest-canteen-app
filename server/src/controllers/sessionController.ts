@@ -23,7 +23,11 @@ export async function checkSessionHandler(
   const { sessionId, deviceInfo, takeover, fcmToken } = (req.body ?? {}) as {
     sessionId?: unknown;
     takeover?: unknown;
-    deviceInfo?: { userAgent?: string; platform?: 'web' | 'android' };
+    deviceInfo?: {
+      userAgent?: string;
+      platform?: 'web' | 'android';
+      deviceId?: string;
+    };
     fcmToken?: unknown;
   };
 

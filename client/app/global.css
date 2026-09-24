@@ -17,6 +17,21 @@ body {
   background-color: #e3a73b;
 }
 
+html,
+body {
+  font-family:
+    'Poppins_400Regular',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 @media (prefers-color-scheme: dark) {
   html,
   body {

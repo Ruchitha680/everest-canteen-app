@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Image,
   type ImageSourcePropType,
@@ -61,6 +61,9 @@ export function FoodImage({ uri, label, desaturated }: FoodImageProps) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const onLoad = useCallback(() => setLoaded(true), []);
+  const onError = useCallback(() => setFailed(true), []);
+
   if (!uri || failed) {
     return <SkeletonImage desaturated={desaturated} missing />;
   }
@@ -81,8 +84,8 @@ export function FoodImage({ uri, label, desaturated }: FoodImageProps) {
           !loaded && styles.hidden,
           desaturated && styles.dimmed,
         ]}
-        onLoad={() => setLoaded(true)}
-        onError={() => setFailed(true)}
+        onLoad={onLoad}
+        onError={onError}
       />
     </View>
   );

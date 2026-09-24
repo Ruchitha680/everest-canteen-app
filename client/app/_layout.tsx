@@ -17,6 +17,7 @@ import {
   useFonts,
 } from '@expo-google-fonts/poppins';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
+import { FontDisplay } from 'expo-font';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -143,12 +144,30 @@ function resolveBootstrapScheme(
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Poppins_400Regular,
-    Poppins_500Medium,
-    Poppins_600SemiBold,
-    Poppins_700Bold,
-    Poppins_800ExtraBold,
-    MaterialSymbols_400Regular,
+    Poppins_400Regular: {
+      uri: Poppins_400Regular,
+      display: FontDisplay.BLOCK,
+    },
+    Poppins_500Medium: {
+      uri: Poppins_500Medium,
+      display: FontDisplay.BLOCK,
+    },
+    Poppins_600SemiBold: {
+      uri: Poppins_600SemiBold,
+      display: FontDisplay.BLOCK,
+    },
+    Poppins_700Bold: {
+      uri: Poppins_700Bold,
+      display: FontDisplay.BLOCK,
+    },
+    Poppins_800ExtraBold: {
+      uri: Poppins_800ExtraBold,
+      display: FontDisplay.BLOCK,
+    },
+    MaterialSymbols_400Regular: {
+      uri: MaterialSymbols_400Regular,
+      display: FontDisplay.BLOCK,
+    },
   });
 
   const colorScheme = useColorScheme();
@@ -159,6 +178,10 @@ export default function RootLayout() {
 
   const [didMount, setDidMount] = useState(false);
 
+  const [webFontsReady, setWebFontsReady] = useState(
+    () => Platform.OS !== 'web',
+  );
+
   useEffect(() => {
     setBootstrapScheme(colorScheme ?? 'light');
   }, [colorScheme]);
@@ -167,7 +190,106 @@ export default function RootLayout() {
     setDidMount(true);
   }, []);
 
-  if (!fontsLoaded) {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !fontsLoaded || webFontsReady) {
+      return;
+    }
+
+    let isMounted = true;
+    let attempts = 0;
+
+    const release = (): void => {
+      if (isMounted) {
+        setWebFontsReady(true);
+      }
+    };
+
+    const families = [
+      'Poppins_400Regular',
+      'Poppins_500Medium',
+      'Poppins_600SemiBold',
+      'Poppins_700Bold',
+      'Poppins_800ExtraBold',
+      'MaterialSymbols_400Regular',
+    ];
+    const familyNames = new Set(families);
+
+    const fonts = typeof document !== 'undefined' ? document.fonts : null;
+    if (!fonts) {
+      release();
+      return;
+    }
+
+    const forceBlockDisplay = (): void => {
+      try {
+        for (const sheet of document.styleSheets) {
+          let rules: CSSRuleList | null = null;
+          try {
+            rules = sheet.cssRules;
+          } catch {
+            continue;
+          }
+          if (!rules) {
+            continue;
+          }
+          for (const rule of rules) {
+            if (!(rule instanceof CSSFontFaceRule)) {
+              continue;
+            }
+            const family = rule.style.fontFamily.replace(/['"]/g, '');
+            if (familyNames.has(family)) {
+              rule.style.setProperty('font-display', 'block');
+            }
+          }
+        }
+      } catch {}
+    };
+
+    forceBlockDisplay();
+
+    const allReady = (): boolean =>
+      families.every((family) => {
+        for (const fontFace of fonts) {
+          if (
+            fontFace.family.replace(/['"]/g, '') === family &&
+            fontFace.status === 'loaded'
+          ) {
+            return true;
+          }
+        }
+        return false;
+      });
+
+    if (allReady()) {
+      release();
+      return;
+    }
+
+    const specs = families.map((family) => `16px "${family}"`);
+
+    void Promise.all(specs.map((spec) => fonts.load(spec)))
+      .then(() => {
+        if (isMounted) {
+          setWebFontsReady(true);
+        }
+      })
+      .catch(() => undefined);
+
+    const timer = setInterval(() => {
+      attempts += 1;
+      if (allReady() || attempts >= 200) {
+        clearInterval(timer);
+        release();
+      }
+    }, 50);
+
+    return () => {
+      isMounted = false;
+      clearInterval(timer);
+    };
+  }, [fontsLoaded, webFontsReady]);
+
+  if (!fontsLoaded || !webFontsReady) {
     if (!didMount) {
       return null;
     }

@@ -18,6 +18,7 @@ const mockCheckSession = jest.fn();
 const mockLogoutSession = jest.fn();
 const mockStoreOwnSession = jest.fn();
 const mockGetOwnSession = jest.fn();
+const mockGetDeviceId = jest.fn();
 const mockRequestPasswordLogin = jest.fn();
 const mockEncryptPassword = jest.fn();
 
@@ -37,6 +38,9 @@ jest.mock('../services/sessionTracker', () => ({
   storeOwnSession: (uid: string, sessionId: string) =>
     mockStoreOwnSession(uid, sessionId),
   getOwnSession: (uid: string) => mockGetOwnSession(uid),
+}));
+jest.mock('./deviceIdentity', () => ({
+  getDeviceId: (...args: unknown[]) => mockGetDeviceId(...args),
 }));
 jest.mock('../../../services/authApi', () => ({
   requestPasswordLogin: (...args: unknown[]) =>
@@ -89,6 +93,8 @@ beforeEach(() => {
   mockStoreOwnSession.mockReset();
   mockGetOwnSession.mockReset();
   mockGetOwnSession.mockResolvedValue('own-session-1');
+  mockGetDeviceId.mockReset();
+  mockGetDeviceId.mockResolvedValue('device-1');
   mockRequestPasswordLogin.mockReset();
   mockRequestPasswordLogin.mockResolvedValue({
     ok: true,

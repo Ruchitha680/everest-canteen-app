@@ -15,6 +15,7 @@ import {
 } from '../utils/passwordEncryption';
 import { checkSession, logoutSession } from './sessionService';
 import { getOwnSession, storeOwnSession } from './sessionTracker';
+import { getDeviceId } from './deviceIdentity';
 
 export const SIGN_IN_LATENCY_MS = 500;
 
@@ -106,12 +107,14 @@ async function checkSessionConflict(role: Role): Promise<SignInResult> {
     getDeviceFCMToken().catch(() => null),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
   ]);
+  const deviceId = await getDeviceId().catch(() => null);
   const result = await checkSession({
     sessionId,
     deviceInfo: {
       platform: Platform.OS === 'web' ? 'web' : 'android',
       userAgent:
         typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+      deviceId: deviceId ?? undefined,
     },
     fcmToken: fcmToken ?? undefined,
   });

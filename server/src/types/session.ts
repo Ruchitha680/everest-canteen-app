@@ -7,6 +7,7 @@ export interface SessionDocument {
   deviceInfo: {
     userAgent?: string;
     platform?: 'web' | 'android';
+    deviceId?: string;
   } | null;
   email: string;
   activeFcmToken?: string;
