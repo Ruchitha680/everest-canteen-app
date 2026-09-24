@@ -3,6 +3,7 @@ import {
   invalidateSession,
   deleteSession,
   updateHeartbeat,
+  updateSessionFcmToken,
 } from './sessionModel';
 
 const mockGet = jest.fn();
@@ -221,6 +222,29 @@ describe('sessionModel', () => {
       const result = await updateHeartbeat('user-uid-1');
 
       expect(result).toBeNull();
+    });
+  });
+
+  describe('updateSessionFcmToken', () => {
+    it('stores the token on the active session', async () => {
+      mockGet.mockResolvedValue({
+        exists: true,
+        data: () => createSessionDoc(),
+      });
+
+      const result = await updateSessionFcmToken('user-uid-1', 'tok-1');
+
+      expect(result).toBe(true);
+      expect(mockUpdate).toHaveBeenCalledWith({ activeFcmToken: 'tok-1' });
+    });
+
+    it('returns false when the session does not exist', async () => {
+      mockGet.mockResolvedValue({ exists: false });
+
+      const result = await updateSessionFcmToken('user-uid-1', 'tok-1');
+
+      expect(result).toBe(false);
+      expect(mockUpdate).not.toHaveBeenCalled();
     });
   });
 });
