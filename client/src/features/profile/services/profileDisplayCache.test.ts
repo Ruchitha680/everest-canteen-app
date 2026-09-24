@@ -66,4 +66,22 @@ describe('profileDisplayCache', () => {
     expect(mockSetItem).not.toHaveBeenCalled();
     expect(mockRemoveItem).toHaveBeenCalledWith('profile.display-name.v1');
   });
+
+  it('keeps the in-memory name when persistence fails', () => {
+    mockSetItem.mockRejectedValue(new Error('disk full'));
+
+    setCachedDisplayName('Divya Swarupa');
+
+    expect(peekCachedDisplayName()).toBe('Divya Swarupa');
+    setCachedDisplayName(null);
+  });
+
+  it('tolerates a failing removal of a reset name', () => {
+    setCachedDisplayName('Divya Swarupa');
+    mockRemoveItem.mockRejectedValue(new Error('disk full'));
+
+    setCachedDisplayName(null);
+
+    expect(peekCachedDisplayName()).toBeNull();
+  });
 });
