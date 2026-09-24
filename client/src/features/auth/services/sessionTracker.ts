@@ -15,6 +15,7 @@ export const POLL_INTERVAL_MS = 10_000;
 const HEARTBEAT_INTERVAL_MS = 60_000;
 const TAB_RETURN_THROTTLE_MS = 2_000;
 export const CONSECUTIVE_FAILURES_BEFORE_LOGOUT = 2;
+const CONSECUTIVE_FAILURE_WINDOW_MS = 60_000;
 
 function isNetworkAuthFailure(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
@@ -25,7 +26,8 @@ function isNetworkAuthFailure(error: unknown): boolean {
     typeof code === 'string' &&
     (code === 'auth/network-request-failed' ||
       code === 'auth/internal-error' ||
-      code === 'auth/timeout')
+      code === 'auth/timeout' ||
+      code === 'auth/too-many-requests')
   );
 }
 
@@ -72,8 +74,8 @@ export function storeOwnSession(uid: string, sessionId: string): void {
     }
     return;
   }
-  void AsyncStorage.setItem(ownSessionKey(uid), sessionId).catch(() => {
-    // ignore
+  void AsyncStorage.setItem(ownSessionKey(uid), sessionId).catch((error) => {
+    console.error('[storeOwnSession] AsyncStorage write failed:', error);
   });
 }
 
@@ -206,6 +208,36 @@ async function postHeartbeat(uid: string): Promise<void> {
   void sendHeartbeat(sessionId);
 }
 
+let reclaimInFlight: Promise<void> | null = null;
+
+interface ReclaimSessionOptions {
+  fcmToken?: string;
+}
+
+export async function reclaimSession(
+  uid: string,
+  options: ReclaimSessionOptions = {},
+): Promise<void> {
+  if (reclaimInFlight) {
+    await reclaimInFlight;
+    return;
+  }
+  const sessionId = `${Date.now()}-${Math.random().toString(36).slice(2, 15)}`;
+  const run = (async () => {
+    const result = await checkSession({
+      sessionId,
+      fcmToken: options.fcmToken,
+    }).catch(() => null);
+    if (result?.ok && result.status === 'registered') {
+      storeOwnSession(uid, sessionId);
+    }
+  })().finally(() => {
+    reclaimInFlight = null;
+  });
+  reclaimInFlight = run;
+  await run;
+}
+
 export function startSessionStatusPolling(
   uid: string,
   handler: () => void,
@@ -213,6 +245,7 @@ export function startSessionStatusPolling(
   let stopped = false;
   let lastCheckedAt = 0;
   let consecutiveFailures = 0;
+  let lastFailureAt = 0;
 
   const conclude = (): void => {
     if (stopped) {
@@ -221,14 +254,21 @@ export function startSessionStatusPolling(
     handler();
   };
 
-  const reclaimSession = async (): Promise<void> => {
-    if (stopped) {
-      return;
+  const resetFailures = (): void => {
+    consecutiveFailures = 0;
+    lastFailureAt = 0;
+  };
+
+  const recordFailure = (): void => {
+    const now = Date.now();
+    if (now - lastFailureAt >= CONSECUTIVE_FAILURE_WINDOW_MS) {
+      consecutiveFailures = 1;
+    } else {
+      consecutiveFailures += 1;
     }
-    const sessionId = `${Date.now()}-${Math.random().toString(36).slice(2, 15)}`;
-    const result = await checkSession({ sessionId }).catch(() => null);
-    if (result?.ok && result.status === 'registered') {
-      storeOwnSession(uid, sessionId);
+    lastFailureAt = now;
+    if (consecutiveFailures >= CONSECUTIVE_FAILURES_BEFORE_LOGOUT) {
+      conclude();
     }
   };
 
@@ -262,13 +302,10 @@ export function startSessionStatusPolling(
         return;
       }
       if (networkFailure) {
-        consecutiveFailures = 0;
+        resetFailures();
         return;
       }
-      consecutiveFailures += 1;
-      if (consecutiveFailures >= CONSECUTIVE_FAILURES_BEFORE_LOGOUT) {
-        conclude();
-      }
+      recordFailure();
       return;
     }
 
@@ -279,14 +316,11 @@ export function startSessionStatusPolling(
     if (result.status === 'active' && result.sessionId) {
       const ownSessionId = await getOwnSession(uid);
       if (ownSessionId && ownSessionId === result.sessionId) {
-        consecutiveFailures = 0;
+        resetFailures();
         return;
       }
       if (ownSessionId && ownSessionId !== result.sessionId) {
-        consecutiveFailures += 1;
-        if (consecutiveFailures >= CONSECUTIVE_FAILURES_BEFORE_LOGOUT) {
-          conclude();
-        }
+        recordFailure();
       }
       return;
     }
@@ -294,8 +328,13 @@ export function startSessionStatusPolling(
     if (result.status === 'none') {
       const ownSessionId = await getOwnSession(uid);
       if (ownSessionId) {
-        void reclaimSession();
+        void reclaimSession(uid);
       }
+      return;
+    }
+
+    if (result.status === 'invalidated') {
+      recordFailure();
     }
   };
 
