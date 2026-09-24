@@ -3,6 +3,7 @@ import {
   DuplicateProfileEmailError,
   ensureChefProfile,
   getProfileByEmail,
+  ProfileValidationError,
   updateProfileFields,
   saveUserProfile,
   deleteUserProfile,
@@ -124,6 +125,17 @@ describe('saveUserProfile', () => {
     expect(written.status).toBe('active');
     expect(written.createdAt).toBeDefined();
     expect(written.updatedAt).toBeDefined();
+  });
+
+  it('rejects a save with a blank account id', async () => {
+    await expect(
+      saveUserProfile({
+        uid: '',
+        email: 'e2e@everest.engineering',
+        fullName: 'E2E Test User',
+        phoneNumber: '9876543210',
+      }),
+    ).rejects.toBeInstanceOf(ProfileValidationError);
   });
 
   it('stores a submitted E.164 phone number verbatim', async () => {
@@ -358,6 +370,17 @@ describe('updateProfileFields', () => {
         phoneNumber: '9876543210',
       }),
     ).rejects.toThrow('Profile account not found');
+  });
+
+  it('rejects a blank account id before touching the database', async () => {
+    await expect(
+      updateProfileFields({
+        uid: '   ',
+        fullName: 'A Name',
+        phoneNumber: '9876543210',
+      }),
+    ).rejects.toBeInstanceOf(ProfileValidationError);
+    expect(mockGetCanteenFirestore).not.toHaveBeenCalled();
   });
 
   it('rejects invalid names before reading the document', async () => {
