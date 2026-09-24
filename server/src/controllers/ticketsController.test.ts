@@ -12,17 +12,22 @@ import {
   editOwnTicket,
   getTicketDetails,
   listTicketsForViewer,
+  purgeResolvedTickets,
   reportTicket,
   resolveTicketAsChef,
   resolveTicketMemberContacts,
 } from '../services/ticketService';
+import { writeSseStream } from '../utils/sse';
+import { emitTicketsChange } from '../services/ticketsEvents';
 import {
   resolveNamesController,
+  ticketsCleanupController,
   ticketsCreateController,
   ticketsDeleteController,
   ticketsGetController,
   ticketsListController,
   ticketsResolveController,
+  ticketsStreamHandler,
   ticketsUpdateController,
 } from './ticketsController';
 
@@ -34,10 +39,14 @@ jest.mock('../services/ticketService', () => ({
   deleteOwnTicket: jest.fn(),
   resolveTicketAsChef: jest.fn(),
   resolveTicketMemberContacts: jest.fn(),
+  purgeResolvedTickets: jest.fn(),
   TicketValidationError: class TicketValidationError extends Error {},
   TicketNotFoundError: class TicketNotFoundError extends Error {},
   TicketAccessDeniedError: class TicketAccessDeniedError extends Error {},
   TicketStateConflictError: class TicketStateConflictError extends Error {},
+}));
+jest.mock('../utils/sse', () => ({
+  writeSseStream: jest.fn(),
 }));
 
 const mockReport = jest.mocked(reportTicket);
@@ -47,6 +56,8 @@ const mockEdit = jest.mocked(editOwnTicket);
 const mockDelete = jest.mocked(deleteOwnTicket);
 const mockResolve = jest.mocked(resolveTicketAsChef);
 const mockResolveContacts = jest.mocked(resolveTicketMemberContacts);
+const mockPurge = jest.mocked(purgeResolvedTickets);
+const mockWriteSseStream = jest.mocked(writeSseStream);
 
 const TICKET: TicketDocument = {
   ticketId: 'TKT-123456',
@@ -62,15 +73,19 @@ const TICKET: TicketDocument = {
   updatedAt: '2026-08-24T03:00:00.000Z',
 };
 
-function buildApp(options: { chef?: boolean } = {}): Express {
+function buildApp(
+  options: { chef?: boolean; withUid?: boolean } = {},
+): Express {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
     const identity = req as { uid?: string; email?: string };
-    identity.uid = 'user-1';
-    identity.email = options.chef
-      ? 'ramesh@gmail.com'
-      : 'divyaswarupa@everest.engineering';
+    if (options.withUid !== false) {
+      identity.uid = 'user-1';
+      identity.email = options.chef
+        ? 'ramesh@gmail.com'
+        : 'divyaswarupa@everest.engineering';
+    }
     next();
   });
   app.get('/api/v1/tickets', ticketsListController);
@@ -79,6 +94,7 @@ function buildApp(options: { chef?: boolean } = {}): Express {
   app.patch('/api/v1/tickets/:ticketId', ticketsUpdateController);
   app.delete('/api/v1/tickets/:ticketId', ticketsDeleteController);
   app.post('/api/v1/tickets/:ticketId/resolve', ticketsResolveController);
+  app.post('/api/v1/tickets/cleanup', ticketsCleanupController);
   app.post('/api/v1/users/resolve-names', resolveNamesController);
   app.use(errorHandler);
   return app;
@@ -99,6 +115,8 @@ describe('ticketsController', () => {
     mockDelete.mockReset();
     mockResolve.mockReset();
     mockResolveContacts.mockReset();
+    mockPurge.mockReset();
+    mockWriteSseStream.mockReset();
   });
 
   describe('create', () => {
@@ -130,6 +148,25 @@ describe('ticketsController', () => {
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION');
     });
+
+    it('rejects with 401 when no uid is present', async () => {
+      const anonApp = buildApp({ withUid: false });
+
+      const res = await request(anonApp).post('/api/v1/tickets').send({});
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockReport).not.toHaveBeenCalled();
+    });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      mockReport.mockRejectedValue(new Error('firestore down'));
+
+      const res = await request(app).post('/api/v1/tickets').send({});
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
+    });
   });
 
   describe('list', () => {
@@ -149,6 +186,25 @@ describe('ticketsController', () => {
       await request(chefApp).get('/api/v1/tickets');
 
       expect(mockList).toHaveBeenCalledWith('user-1', true);
+    });
+
+    it('rejects with 401 when no uid is present', async () => {
+      const anonApp = buildApp({ withUid: false });
+
+      const res = await request(anonApp).get('/api/v1/tickets');
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockList).not.toHaveBeenCalled();
+    });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      mockList.mockRejectedValue(new Error('firestore down'));
+
+      const res = await request(app).get('/api/v1/tickets');
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
     });
   });
 
@@ -173,6 +229,25 @@ describe('ticketsController', () => {
 
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('rejects with 401 when no uid is present', async () => {
+      const anonApp = buildApp({ withUid: false });
+
+      const res = await request(anonApp).get('/api/v1/tickets/TKT-123456');
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockGet).not.toHaveBeenCalled();
+    });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      mockGet.mockRejectedValue(new Error('firestore down'));
+
+      const res = await request(app).get('/api/v1/tickets/TKT-123456');
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
     });
   });
 
@@ -206,6 +281,29 @@ describe('ticketsController', () => {
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('CONFLICT');
     });
+
+    it('rejects with 401 when no uid is present', async () => {
+      const anonApp = buildApp({ withUid: false });
+
+      const res = await request(anonApp)
+        .patch('/api/v1/tickets/TKT-123456')
+        .send({ title: 't', location: 'l', category: 'plumber' });
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockEdit).not.toHaveBeenCalled();
+    });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      mockEdit.mockRejectedValue(new Error('firestore down'));
+
+      const res = await request(app)
+        .patch('/api/v1/tickets/TKT-123456')
+        .send({ title: 't', location: 'l', category: 'plumber' });
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
+    });
   });
 
   describe('delete', () => {
@@ -238,6 +336,25 @@ describe('ticketsController', () => {
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('NOT_FOUND');
     });
+
+    it('rejects with 401 when no uid is present', async () => {
+      const anonApp = buildApp({ withUid: false });
+
+      const res = await request(anonApp).delete('/api/v1/tickets/TKT-123456');
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockDelete).not.toHaveBeenCalled();
+    });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      mockDelete.mockRejectedValue(new Error('firestore down'));
+
+      const res = await request(app).delete('/api/v1/tickets/TKT-123456');
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
+    });
   });
 
   describe('resolve', () => {
@@ -267,6 +384,144 @@ describe('ticketsController', () => {
         '/api/v1/tickets/TKT-123456/resolve',
       );
       expect(conflict.status).toBe(409);
+    });
+
+    it('rejects with 401 when no uid is present', async () => {
+      const anonApp = buildApp({ withUid: false });
+
+      const res = await request(anonApp).post(
+        '/api/v1/tickets/TKT-123456/resolve',
+      );
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockResolve).not.toHaveBeenCalled();
+    });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      const chefApp = buildApp({ chef: true });
+      mockResolve.mockRejectedValue(new Error('firestore down'));
+
+      const res = await request(chefApp).post(
+        '/api/v1/tickets/TKT-123456/resolve',
+      );
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
+    });
+  });
+
+  describe('cleanup', () => {
+    it('purges resolved tickets and reports the count', async () => {
+      mockPurge.mockResolvedValue(12);
+
+      const res = await request(app).post('/api/v1/tickets/cleanup');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({ deleted: 12 });
+      expect(mockPurge).toHaveBeenCalledWith();
+    });
+
+    it('rejects with 401 when no uid is present', async () => {
+      const anonApp = buildApp({ withUid: false });
+
+      const res = await request(anonApp).post('/api/v1/tickets/cleanup');
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockPurge).not.toHaveBeenCalled();
+    });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      mockPurge.mockRejectedValue(new Error('firestore down'));
+
+      const res = await request(app).post('/api/v1/tickets/cleanup');
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
+    });
+  });
+
+  describe('ticketsStreamHandler', () => {
+    let unsubscribe: () => void;
+
+    afterEach(() => {
+      unsubscribe?.();
+    });
+
+    function captureSubscribe(): (send: jest.Mock) => () => void {
+      let captured: (send: jest.Mock) => () => void = () => () => undefined;
+      mockWriteSseStream.mockImplementation((_req, _res, subscribe) => {
+        captured = subscribe as (send: jest.Mock) => () => void;
+        return () => undefined;
+      });
+      ticketsStreamHandler(
+        { uid: 'user-1' } as unknown as express.Request,
+        {} as express.Response,
+      );
+      return captured;
+    }
+
+    it('rejects with 401 when no uid is present', () => {
+      const res = {
+        status: jest.fn().mockReturnThis(),
+        json: jest.fn().mockReturnThis(),
+      } as unknown as express.Response;
+
+      ticketsStreamHandler({} as express.Request, res);
+
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(mockWriteSseStream).not.toHaveBeenCalled();
+    });
+
+    it('pushes the initial tickets and swallows reader failures', async () => {
+      mockList.mockResolvedValue({ tickets: [TICKET] });
+      const send = jest.fn();
+      const subscribe = captureSubscribe();
+
+      unsubscribe = subscribe(send);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(send).toHaveBeenCalledWith({ tickets: [TICKET] });
+      expect(mockList).toHaveBeenCalledWith('user-1', false);
+
+      mockList.mockRejectedValue(new Error('db down'));
+      emitTicketsChange();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-pushes after a change and swallows re-read failures', async () => {
+      mockList
+        .mockResolvedValueOnce({ tickets: [TICKET] })
+        .mockRejectedValueOnce(new Error('db down'));
+      const send = jest.fn();
+      const subscribe = captureSubscribe();
+
+      unsubscribe = subscribe(send);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      emitTicketsChange();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('swallows a failed initial read without pushing', async () => {
+      mockList.mockRejectedValue(new Error('db down'));
+      const send = jest.fn();
+      const subscribe = captureSubscribe();
+
+      unsubscribe = subscribe(send);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(send).not.toHaveBeenCalled();
     });
   });
 
@@ -332,6 +587,17 @@ describe('ticketsController', () => {
 
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION');
+    });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      mockResolveContacts.mockRejectedValue(new Error('firestore down'));
+
+      const res = await request(app)
+        .post('/api/v1/users/resolve-names')
+        .send({ uids: ['user-2'] });
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
     });
   });
 });
