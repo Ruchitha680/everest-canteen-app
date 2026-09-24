@@ -37,7 +37,11 @@ async function getIdToken(): Promise<string | null> {
 export async function checkSession(params: {
   sessionId: string;
   takeover?: boolean;
-  deviceInfo?: { userAgent?: string; platform?: 'web' | 'android' };
+  deviceInfo?: {
+    userAgent?: string;
+    platform?: 'web' | 'android';
+    deviceId?: string;
+  };
   fcmToken?: string;
 }): Promise<SessionCheckResult> {
   const token = await getIdToken();
