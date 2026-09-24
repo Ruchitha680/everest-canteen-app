@@ -1,10 +1,11 @@
 import { act } from 'react';
-import { Platform, Pressable } from 'react-native';
+import { AppState, Linking, Platform, Pressable } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import {
   getNotificationsEnabledSync,
   readNotificationsEnabled,
+  refreshNotificationPreference,
   requestNotificationPermission,
   setNotificationPreference,
   subscribeNotificationsEnabled,
@@ -23,6 +24,7 @@ jest.mock('../services/notificationPreference', () => {
     readNotificationPreference: jest.fn(async () => enabled),
     getNotificationsEnabledSync: jest.fn(() => enabled),
     readNotificationsEnabled: jest.fn(async () => enabled),
+    refreshNotificationPreference: jest.fn(async () => undefined),
     requestNotificationPermission: jest.fn(async () => false),
     setNotificationPreference: jest.fn(async (value: boolean) => {
       enabled = value;
@@ -46,34 +48,69 @@ const mockSet = setNotificationPreference as unknown as jest.Mock;
 const mockSubscribe = subscribeNotificationsEnabled as jest.Mock;
 const mockPersist = persistNotificationsEnabled as unknown as jest.Mock;
 const mockReadNotificationsEnabled = readNotificationsEnabled as jest.Mock;
+const mockRefresh = refreshNotificationPreference as jest.Mock;
+let mockAppStateAddEventListener: jest.SpyInstance;
+let mockOpenSettings: jest.SpyInstance;
 
 const mockGetIdToken: jest.Mock<Promise<string | null>, []> = jest.fn(
   async () => 'token-1',
 );
 
+function mockAppStateAndSettings(): void {
+  mockAppStateAddEventListener = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockReturnValue({ remove: jest.fn() } as never);
+  mockOpenSettings = jest
+    .spyOn(Linking, 'openSettings')
+    .mockResolvedValue(undefined);
+}
+
+function restoreAppStateAndSettings(): void {
+  mockAppStateAddEventListener?.mockRestore();
+  mockOpenSettings?.mockRestore();
+}
+
 function HookProbe({ onValue }: { onValue: (enabled: boolean) => void }) {
   const { enabled, setEnabled } = useNotificationPreference(mockGetIdToken);
   onValue(enabled);
   return (
-    <Pressable
-      testID="set-on"
-      onPress={() => {
-        void setEnabled(true);
-      }}
-    >
-      set
-    </Pressable>
+    <>
+      <Pressable
+        testID="set-on"
+        onPress={() => {
+          void setEnabled(true);
+        }}
+      >
+        set
+      </Pressable>
+      <Pressable
+        testID="set-off"
+        onPress={() => {
+          void setEnabled(false);
+        }}
+      >
+        set
+      </Pressable>
+    </>
   );
 }
 
 describe('useNotificationPreference', () => {
   beforeEach(() => {
+    mockAppStateAndSettings();
     mockRequest.mockReset().mockResolvedValue(true);
     mockSet.mockReset().mockResolvedValue(undefined);
     mockSubscribe.mockClear();
     mockPersist.mockReset().mockResolvedValue(undefined);
     mockGetIdToken.mockReset().mockResolvedValue('token-1');
+    mockRefresh.mockReset().mockResolvedValue(undefined);
+    mockAppStateAddEventListener.mockReturnValue({ remove: jest.fn() });
+    mockOpenSettings.mockResolvedValue(undefined);
     (getNotificationsEnabledSync as jest.Mock).mockClear();
+  });
+
+  afterEach(() => {
+    restoreAppStateAndSettings();
   });
 
   it('starts from the cached preference so the toggle does not flip on mount', async () => {
@@ -144,6 +181,88 @@ describe('useNotificationPreference', () => {
 
     expect(mockSet).toHaveBeenCalledWith(true);
     expect(mockPersist).not.toHaveBeenCalled();
+  });
+});
+
+describe('useNotificationPreference on Android (device settings sync)', () => {
+  const originalOS = Platform.OS;
+
+  beforeEach(() => {
+    mockAppStateAndSettings();
+    (Platform as { OS: string }).OS = 'android';
+    mockRequest.mockReset().mockResolvedValue(true);
+    mockSet.mockReset().mockResolvedValue(undefined);
+    mockPersist.mockReset().mockResolvedValue(undefined);
+    mockRefresh.mockReset().mockResolvedValue(undefined);
+    mockAppStateAddEventListener.mockReturnValue({ remove: jest.fn() });
+    mockOpenSettings.mockResolvedValue(undefined);
+    mockGetIdToken.mockReset().mockResolvedValue('token-1');
+    (getNotificationsEnabledSync as jest.Mock).mockClear();
+  });
+
+  afterEach(() => {
+    (Platform as { OS: string }).OS = originalOS;
+    restoreAppStateAndSettings();
+  });
+
+  it('opens device settings when the toggle is turned off', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<HookProbe onValue={() => undefined} />);
+    });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'set-off' }).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockSet).toHaveBeenCalledWith(false);
+    expect(mockPersist).toHaveBeenCalledWith(false, 'token-1');
+    expect(mockOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('mirrors a device re-grant to the server delivery gate', async () => {
+    await act(async () => {
+      renderer.create(<HookProbe onValue={() => undefined} />);
+    });
+
+    const listener = mockSubscribe.mock.calls[0]?.[0] as (
+      value: boolean,
+    ) => void;
+    expect(listener).toBeDefined();
+
+    await act(async () => {
+      listener(true);
+      await Promise.resolve();
+    });
+
+    expect(mockPersist).toHaveBeenCalledWith(true, 'token-1');
+  });
+
+  it('resamples the preference when the app returns to the foreground', async () => {
+    jest.useFakeTimers();
+    await act(async () => {
+      renderer.create(<HookProbe onValue={() => undefined} />);
+    });
+
+    const onAppStateChange = mockAppStateAddEventListener.mock.calls[0]?.[1];
+    expect(onAppStateChange).toBeDefined();
+
+    await act(async () => {
+      onAppStateChange('active');
+      await Promise.resolve();
+    });
+
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+      await Promise.resolve();
+    });
+
+    expect(mockRefresh).toHaveBeenCalledTimes(2);
+    jest.useRealTimers();
   });
 });
 
