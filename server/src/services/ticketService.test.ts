@@ -27,6 +27,7 @@ jest.mock('../models/ticketModel', () => ({
   listTicketIdsByStatus: jest.fn(),
   getUserDisplayName: jest.fn(),
   getUserContact: jest.fn(),
+  patchTicketRaisedByName: jest.fn(),
 }));
 
 jest.mock('./notificationService', () => ({
@@ -44,6 +45,7 @@ import {
   getUserDisplayName,
   listAllTickets,
   listTicketIdsByStatus,
+  patchTicketRaisedByName,
   resolveOpenTicketAtomically,
   ticketIdExists,
   updateTicketFields,
@@ -67,6 +69,7 @@ const mockDeleteById = jest.mocked(deleteTicketById);
 const mockIdsByStatus = jest.mocked(listTicketIdsByStatus);
 const mockDisplayName = jest.mocked(getUserDisplayName);
 const mockGetContact = jest.mocked(getUserContact);
+const mockPatchRaisedByName = jest.mocked(patchTicketRaisedByName);
 
 function ticket(overrides: Partial<TicketDocument>): TicketDocument {
   return {
@@ -192,6 +195,19 @@ describe('ticketService', () => {
       );
       expect(mockCreate).not.toHaveBeenCalled();
     });
+
+    it('fails once every minted ticket reference collides', async () => {
+      mockExists.mockResolvedValue(true);
+
+      await expect(
+        reportTicket('user-1', 'chef', {
+          title: 't',
+          location: 'l',
+          category: 'other',
+        }),
+      ).rejects.toThrow('Unable to allocate a unique ticket reference');
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
   });
 
   describe('listTicketsForViewer', () => {
@@ -220,6 +236,28 @@ describe('ticketService', () => {
 
       expect(result.tickets).toHaveLength(1);
       expect(mockListAll).toHaveBeenCalled();
+      expect(mockPatchRaisedByName).not.toHaveBeenCalled();
+    });
+
+    it('backfills raisedBy names that are still unknown or empty', async () => {
+      mockListAll.mockResolvedValue([
+        ticket({ ticketId: 'TKT-1', raisedByName: 'Unknown member' }),
+        ticket({ ticketId: 'TKT-2', raisedByName: '' }),
+      ]);
+      mockDisplayName.mockResolvedValue('New Display Name');
+      mockPatchRaisedByName.mockResolvedValue(undefined);
+
+      const result = await listTicketsForViewer('user-1', false);
+
+      expect(result.tickets.map((entry) => entry.raisedByName)).toStrictEqual([
+        'New Display Name',
+        'New Display Name',
+      ]);
+      expect(mockPatchRaisedByName).toHaveBeenCalledTimes(2);
+      expect(mockPatchRaisedByName).toHaveBeenCalledWith(
+        'TKT-1',
+        'New Display Name',
+      );
     });
   });
 
