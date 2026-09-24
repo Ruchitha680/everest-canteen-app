@@ -1,17 +1,20 @@
 import express, { type Express } from 'express';
 import request from 'supertest';
 import {
+  deleteUserProfileHandler,
   getUserProfileHandler,
   patchUserProfileHandler,
   saveUserProfileHandler,
 } from './userProfileController';
 import {
   DuplicateProfileEmailError,
+  OngoingOrdersError,
   getProfileByEmail,
   ProfileNotFoundError,
   ProfileValidationError,
   saveUserProfile,
   updateProfileFields,
+  deleteUserProfile,
 } from '../services/userProfileService';
 import type { AuthenticatedRequest } from '../types/http';
 
@@ -20,11 +23,13 @@ jest.mock('../services/userProfileService', () => ({
   getProfileByEmail: jest.fn(),
   updateProfileFields: jest.fn(),
   saveUserProfile: jest.fn(),
+  deleteUserProfile: jest.fn(),
 }));
 
 const mockGetProfileByEmail = jest.mocked(getProfileByEmail);
 const mockUpdateProfileFields = jest.mocked(updateProfileFields);
 const mockSaveUserProfile = jest.mocked(saveUserProfile);
+const mockDeleteUserProfile = jest.mocked(deleteUserProfile);
 
 function buildApp(identity?: { uid?: string; email?: string }): Express {
   const app = express();
@@ -41,6 +46,7 @@ function buildApp(identity?: { uid?: string; email?: string }): Express {
   app.get('/api/v1/users/profile', getUserProfileHandler);
   app.patch('/api/v1/users/profile', patchUserProfileHandler);
   app.post('/api/v1/users/profile', saveUserProfileHandler);
+  app.delete('/api/v1/users/profile', deleteUserProfileHandler);
   return app;
 }
 
@@ -133,6 +139,16 @@ describe('patchUserProfileHandler', () => {
       fullName: 'Divya S',
       phoneNumber: '1234567890',
     });
+  });
+
+  it('forwards unexpected service failures to the error handler', async () => {
+    mockUpdateProfileFields.mockRejectedValue(new Error('firestore down'));
+
+    const response = await request(app)
+      .patch('/api/v1/users/profile')
+      .send({ fullName: 'Divya', phoneNumber: '9876543210' });
+
+    expect(response.status).toBe(500);
   });
 });
 
@@ -266,5 +282,77 @@ describe('saveUserProfileHandler', () => {
     expect(response.body.error.message).toBe(
       'This email is already registered. You already have an account — try signing in instead.',
     );
+  });
+
+  it('maps validation failures to a 400 envelope', async () => {
+    mockSaveUserProfile.mockRejectedValue(
+      new ProfileValidationError('Provide your full name.'),
+    );
+
+    const response = await request(app).post('/api/v1/users/profile').send({
+      fullName: '',
+      phoneNumber: '9876543210',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION');
+  });
+
+  it('forwards unexpected service failures to the error handler', async () => {
+    mockSaveUserProfile.mockRejectedValue(new Error('firestore down'));
+
+    const response = await request(app).post('/api/v1/users/profile').send({
+      fullName: 'Divya',
+      phoneNumber: '9876543210',
+    });
+
+    expect(response.status).toBe(500);
+  });
+});
+
+describe('deleteUserProfileHandler', () => {
+  let app: Express;
+
+  beforeEach(() => {
+    app = buildApp({ uid: 'u1' });
+    mockDeleteUserProfile.mockReset();
+  });
+
+  it('rejects requests without a verified identity', async () => {
+    const anonApp = buildApp();
+    const response = await request(anonApp).delete('/api/v1/users/profile');
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
+    expect(mockDeleteUserProfile).not.toHaveBeenCalled();
+  });
+
+  it('deletes the caller profile on success', async () => {
+    mockDeleteUserProfile.mockResolvedValue(undefined);
+
+    const response = await request(app).delete('/api/v1/users/profile');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toStrictEqual({ deleted: true });
+    expect(mockDeleteUserProfile).toHaveBeenCalledWith('u1');
+  });
+
+  it('maps ongoing-orders protection to a 409 ONGOING_ORDERS envelope', async () => {
+    mockDeleteUserProfile.mockRejectedValue(
+      new OngoingOrdersError('Order ORD-1 is still in progress'),
+    );
+
+    const response = await request(app).delete('/api/v1/users/profile');
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('ONGOING_ORDERS');
+  });
+
+  it('forwards unexpected service failures to the error handler', async () => {
+    mockDeleteUserProfile.mockRejectedValue(new Error('firestore down'));
+
+    const response = await request(app).delete('/api/v1/users/profile');
+
+    expect(response.status).toBe(500);
   });
 });
