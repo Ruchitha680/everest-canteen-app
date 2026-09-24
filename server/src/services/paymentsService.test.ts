@@ -110,6 +110,25 @@ describe('paymentsService.createCheckoutSession', () => {
     );
   });
 
+  it('rejects a provider payload whose order id is not a string', async () => {
+    mockGetMenuItem.mockResolvedValue({
+      id: 'egg-veggie-plate',
+      name: 'Egg & Veggie Plate',
+      price: 10.49,
+      available: true,
+      minQuantity: null,
+      categoryId: 'lunch',
+    });
+    mockGetKeyId.mockReturnValue('rzp_test_key1234');
+    mockGetKeySecret.mockReturnValue('secret');
+    mockFetch(async () => ({ ok: true, json: async () => ({ id: 123 }) }));
+
+    await expect(
+      createCheckoutSession('user-1', SESSION_ITEMS),
+    ).rejects.toBeInstanceOf(PaymentProviderError);
+    expect(mockCreatePaymentIntent).not.toHaveBeenCalled();
+  });
+
   it('rejects with NOT_FOUND-class error when an item is not on the menu', async () => {
     mockGetMenuItem.mockResolvedValue(null);
 
