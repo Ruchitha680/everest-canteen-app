@@ -6,6 +6,7 @@ import {
   markPaymentIntentFailed,
 } from '../models/paymentIntentModel';
 import { createOrderForPaidIntent } from './orderService';
+import { logger } from '../utils/logger';
 
 export class WebhookSignatureError extends Error {
   constructor() {
@@ -111,7 +112,7 @@ export async function handleRazorpayWebhook(
   try {
     payload = JSON.parse(rawBody) as RazorpayWebhookPayload;
   } catch {
-    console.error('[Webhook] Ignoring unparseable payload body');
+    logger.error('[Webhook] Ignoring unparseable payload body');
     return;
   }
 
@@ -122,7 +123,7 @@ export async function handleRazorpayWebhook(
 
   if (event === PAYMENT_CAPTURED_EVENT) {
     if (!razorpayOrderId || !razorpayPaymentId) {
-      console.warn(
+      logger.warn(
         `[Webhook] payment.captured without order_id/payment id; ignoring (event=${event})`,
       );
       return;
@@ -133,7 +134,7 @@ export async function handleRazorpayWebhook(
 
   if (event === PAYMENT_AUTHORIZED_EVENT) {
     if (!razorpayOrderId || !razorpayPaymentId) {
-      console.warn(
+      logger.warn(
         `[Webhook] payment.authorized without order_id/payment id; ignoring`,
       );
       return;
@@ -151,7 +152,7 @@ export async function handleRazorpayWebhook(
 
     // Non-UPI methods authorize first and capture later; the order is created
     // on capture only, so log the pre-capture state instead of acting on it.
-    console.log(
+    logger.info(
       `[Webhook] payment.authorized for order ${razorpayOrderId} ` +
         `(payment ${razorpayPaymentId}); awaiting capture`,
     );
@@ -165,7 +166,7 @@ export async function handleRazorpayWebhook(
     return;
   }
 
-  console.log(`[Webhook] Ignoring unsupported event=${event}`);
+  logger.info(`[Webhook] Ignoring unsupported event=${event}`);
 }
 
 async function handlePaidPayment(
@@ -175,13 +176,13 @@ async function handlePaidPayment(
 ): Promise<void> {
   const intent = await getPaymentIntent(razorpayOrderId);
   if (!intent) {
-    console.warn(
+    logger.warn(
       `[Webhook] No payment intent for order ${razorpayOrderId}; ignoring`,
     );
     return;
   }
   if (intent.status !== 'pending') {
-    console.log(
+    logger.info(
       `[Webhook] paymentIntent ${razorpayOrderId} already ${intent.status}; ignoring duplicate delivery`,
     );
     return;
@@ -192,7 +193,7 @@ async function handlePaidPayment(
     paidAmount !== undefined &&
     Math.abs(paidAmount - intent.amountPaise) > AMOUNT_DELTA_TOLERANCE_PAISE
   ) {
-    console.error(
+    logger.error(
       `[Webhook] Amount mismatch for order ${razorpayOrderId}: ` +
         `paid ${paidAmount} paise vs intent ${intent.amountPaise} paise; ` +
         'refusing to create an order from this payment',
@@ -204,7 +205,7 @@ async function handlePaidPayment(
         'webhook amount mismatch',
       );
     } catch (err) {
-      console.error('[Webhook] Failed to mark mismatched intent failed:', err);
+      logger.error('[Webhook] Failed to mark mismatched intent failed:', err);
     }
     return;
   }
@@ -213,7 +214,7 @@ async function handlePaidPayment(
     intent,
     razorpayPaymentId,
   });
-  console.log(
+  logger.info(
     `[Webhook] paid ${razorpayOrderId}: ` +
       `${created ? 'created' : 'already exists'} order ${order.orderId}`,
   );
@@ -225,7 +226,7 @@ async function handlePaymentFailed(
 ): Promise<void> {
   const intent = await getPaymentIntent(razorpayOrderId);
   if (!intent || intent.status !== 'pending') {
-    console.log(
+    logger.info(
       `[Webhook] payment.failed for ${razorpayOrderId} (status=${intent?.status ?? 'no intent'}); ignoring`,
     );
     return;

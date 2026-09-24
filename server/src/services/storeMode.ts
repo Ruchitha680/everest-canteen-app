@@ -4,6 +4,8 @@
  * plain dev runs without Firebase credentials.
  */
 
+import { logger } from '../utils/logger';
+
 export type StoreMode = 'firestore' | 'inmemory';
 
 export function resolveStoreMode(): StoreMode {
@@ -52,7 +54,7 @@ export function warnInMemoryOnce(scope: string): void {
  * looks healthy while silently discarding chef changes on restart.
  */
 export function warnInMemory(scope: string): void {
-  console.warn(
+  logger.warn(
     `[${scope}] MENU_STORE=inmemory — this write is NOT durable and dies ` +
       'with the process. Set MENU_STORE=firestore to persist to Firestore.',
   );
