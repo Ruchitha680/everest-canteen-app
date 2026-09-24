@@ -192,4 +192,181 @@ describe('ToastProvider', () => {
 
     jest.useRealTimers();
   });
+
+  it('merges show() calls with the same mergeKey into the active toast', async () => {
+    jest.useFakeTimers();
+    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        <Wrapper>
+          <TestProbe onToast={toastApi} />
+        </Wrapper>,
+      );
+    });
+
+    await act(async () => {
+      toastApi.show('Maggie was removed from the menu and your cart.', {
+        mergeKey: 'item-removal',
+        type: 'error',
+      });
+    });
+
+    let toast = tree.root.findByProps({ testID: 'global-toast' });
+    expect(toast.props.message).toBe(
+      'Maggie was removed from the menu and your cart.',
+    );
+
+    let merged!: boolean;
+    await act(async () => {
+      merged = toastApi.show(
+        'Maggie, Paneer were removed from the menu and your cart.',
+        { mergeKey: 'item-removal', type: 'error' },
+      );
+    });
+
+    expect(merged).toBe(true);
+    toast = tree.root.findByProps({ testID: 'global-toast' });
+    expect(toast.props.message).toBe(
+      'Maggie, Paneer were removed from the menu and your cart.',
+    );
+
+    // No second toast was queued: a single lifecycle is enough to clear it.
+    await act(async () => {
+      jest.advanceTimersByTime(4000);
+    });
+    expect(tree.root.findAllByProps({ testID: 'global-toast' })).toHaveLength(
+      0,
+    );
+
+    jest.useRealTimers();
+  });
+
+  it('restarts the auto-dismiss timer when the active toast is merged', async () => {
+    jest.useFakeTimers();
+    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        <Wrapper>
+          <TestProbe onToast={toastApi} />
+        </Wrapper>,
+      );
+    });
+
+    await act(async () => {
+      toastApi.show('First', { mergeKey: 'k' });
+    });
+
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+
+    await act(async () => {
+      toastApi.show('First, second', { mergeKey: 'k' });
+    });
+
+    let toast = tree.root.findByProps({ testID: 'global-toast' });
+    expect(toast.props.message).toBe('First, second');
+
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+
+    toast = tree.root.findByProps({ testID: 'global-toast' });
+    expect(toast.props.message).toBe('First, second');
+
+    await act(async () => {
+      jest.advanceTimersByTime(2600);
+    });
+
+    expect(tree.root.findAllByProps({ testID: 'global-toast' })).toHaveLength(
+      0,
+    );
+
+    jest.useRealTimers();
+  });
+
+  it('merges show() calls with the same mergeKey into a queued toast', async () => {
+    jest.useFakeTimers();
+    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        <Wrapper>
+          <TestProbe onToast={toastApi} />
+        </Wrapper>,
+      );
+    });
+
+    await act(async () => {
+      toastApi.show('Order placed');
+      toastApi.show('Maggie was removed from the menu and your cart.', {
+        mergeKey: 'item-removal',
+        type: 'error',
+      });
+      toastApi.show(
+        'Maggie, Paneer were removed from the menu and your cart.',
+        { mergeKey: 'item-removal', type: 'error' },
+      );
+    });
+
+    await act(async () => {
+      jest.advanceTimersByTime(4000);
+    });
+
+    const toast = tree.root.findByProps({ testID: 'global-toast' });
+    expect(toast.props.message).toBe(
+      'Maggie, Paneer were removed from the menu and your cart.',
+    );
+
+    await act(async () => {
+      jest.advanceTimersByTime(4000);
+    });
+
+    expect(tree.root.findAllByProps({ testID: 'global-toast' })).toHaveLength(
+      0,
+    );
+
+    jest.useRealTimers();
+  });
+
+  it('dismiss(mergeKey) hides the active toast and drops queued toasts with that key', async () => {
+    jest.useFakeTimers();
+    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        <Wrapper>
+          <TestProbe onToast={toastApi} />
+        </Wrapper>,
+      );
+    });
+
+    await act(async () => {
+      toastApi.show('Order placed');
+      toastApi.show('Maggie was removed from the menu and your cart.', {
+        mergeKey: 'item-removal',
+        type: 'error',
+      });
+    });
+
+    await act(async () => {
+      toastApi.dismiss('item-removal');
+    });
+
+    await act(async () => {
+      jest.advanceTimersByTime(4000);
+    });
+
+    expect(tree.root.findAllByProps({ testID: 'global-toast' })).toHaveLength(
+      0,
+    );
+
+    jest.useRealTimers();
+  });
 });
