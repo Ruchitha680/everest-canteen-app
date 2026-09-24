@@ -40,7 +40,6 @@ export async function saveCartQuantities(
   try {
     await AsyncStorage.setItem(storageKey(userId), JSON.stringify(quantities));
   } catch {
-    // Best-effort: swallow storage errors.
   }
 }
 
@@ -50,11 +49,9 @@ export async function clearCartQuantities(
   try {
     await AsyncStorage.removeItem(storageKey(userId));
   } catch {
-    // Best-effort: swallow storage errors.
   }
 }
 
-/** One-time migration key so the min-quantity sweep runs at most once. */
 function sweepFlagKey(userId: string | null): string {
   return `${storageKey(userId)}:seeded:sweep:v1`;
 }
@@ -73,6 +70,5 @@ export async function markSeededSweepRun(userId: string | null): Promise<void> {
   try {
     await AsyncStorage.setItem(sweepFlagKey(userId), '1');
   } catch {
-    // Best-effort: swallow storage errors.
   }
 }

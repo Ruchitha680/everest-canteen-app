@@ -20,11 +20,6 @@ import {
 } from './storeMode';
 import { emitMenuCategoriesChange } from './menuCategoriesEvents';
 
-/**
- * Thrown when a delete is rejected because the category still contains menu
- * items. Distinct from ValidationError so callers can render a targeted
- * message, though both surface as 400 responses.
- */
 export class CategoryNotEmptyError extends Error {
   constructor(categoryId: string) {
     super(`Category still has items: ${categoryId}`);
@@ -36,7 +31,6 @@ const COLLECTION_ID = 'menuCategories';
 
 const memoryCategories = new Map<string, MenuCategoryRecord>();
 
-/** Test-only: clears the dev-only in-memory store between scenarios. */
 export function __resetInMemoryCategoriesForTests(): void {
   memoryCategories.clear();
   resetInMemoryWarningsForTests();
@@ -78,11 +72,6 @@ function stripInternalFields(record: MenuCategoryRecord): ApiMenuCategory {
   };
 }
 
-/**
- * Lists the built-in default categories followed by any custom ones the chef
- * has created. Defaults are always present even before the store is seeded,
- * so a fresh client renders the same six buckets it always has.
- */
 export async function listCategories(): Promise<ApiMenuCategory[]> {
   const stored =
     resolveStoreMode() === 'firestore'
@@ -122,9 +111,7 @@ export async function createCategory(
       : '🍽️';
 
   const now = Date.now();
-  // Honor a client-supplied custom id so the chef's local id and the stored
-  // doc id agree (delete then targets the right doc). Fall back to a fresh
-  // uuid when absent/malformed so existing callers keep working unchanged.
+  
   const id =
     typeof request.id === 'string' && request.id.trim().startsWith('custom-')
       ? request.id.trim()

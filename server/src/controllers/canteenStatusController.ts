@@ -36,12 +36,6 @@ export async function putCanteenStatusHandler(
   }
 }
 
-/**
- * Streams canteen status changes as Server-Sent Events. Clients hold an
- * open connection; the server pushes `status: open` or `status: paused`
- * whenever the chef toggles, and sends a `:keepalive` comment every 15 s
- * so proxies and firewalls never close the idle connection.
- */
 export function canteenStatusStreamHandler(req: Request, res: Response): void {
   writeSseStream(req, res, (send) =>
     onCanteenStatusChange((status) => {

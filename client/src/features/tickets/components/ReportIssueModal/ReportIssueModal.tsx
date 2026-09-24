@@ -77,8 +77,6 @@ export function ReportIssueModal({
           setDescription(initialValues.description ?? '');
           setCategory(initialValues.category);
         } else {
-          // A freshly-opened Report (Add) form always starts blank, even if
-          // a previous session was cancelled mid-entry or was an Edit.
           setTitle('');
           setLocation('');
           setDescription('');

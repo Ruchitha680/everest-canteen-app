@@ -21,13 +21,8 @@ import {
 const MENU_ITEMS_STORAGE_KEY = 'menu.items.v1';
 const SEED_PUSHED_STORAGE_KEY = 'menu.seedPushed.v1';
 
-/** How often a synced client polls the shared API for chef changes. */
 export const REMOTE_POLL_INTERVAL_MS = 2000;
 
-/**
- * Default ceiling applied to persisted items that predate the maxQuantity
- * field, so existing cached menus still cap orders at a sane limit.
- */
 const FALLBACK_MAX_QUANTITY = 20;
 
 function normalizeItems(items: MenuItem[]): MenuItem[] {
@@ -54,16 +49,10 @@ export async function loadMenuItems(): Promise<MenuItem[] | null> {
   }
 }
 
-/**
- * Persists the full menu item list under a single storage key.
- * Storage failures are swallowed: the in-memory list stays authoritative
- * for the running session and the next successful change re-persists it.
- */
 export async function saveMenuItems(items: MenuItem[]): Promise<void> {
   try {
     await AsyncStorage.setItem(MENU_ITEMS_STORAGE_KEY, JSON.stringify(items));
   } catch {
-    // Non-fatal: persistence is best-effort until a real backend exists.
   }
 }
 
@@ -113,7 +102,6 @@ export async function fetchAndCacheRemoteItems(): Promise<MenuItem[] | null> {
   return items;
 }
 
-/** Fire-and-forget push of a newly created item to the shared store. */
 export async function syncCreatedItem(item: MenuItem): Promise<void> {
   const pushed = await pushNewMenuItem(item);
   if (!pushed) {
@@ -131,7 +119,6 @@ export async function syncUpdatedItem(
   }
 }
 
-/** Fire-and-forget removal of an item from the shared store. */
 export async function syncDeletedItem(id: string): Promise<void> {
   const pushed = await pushMenuItemDelete(id);
   if (!pushed) {
@@ -156,7 +143,6 @@ export async function seedRemoteMenuIfFirstRun(
       await AsyncStorage.setItem(SEED_PUSHED_STORAGE_KEY, '1');
     }
   } catch {
-    // Flag handling must never break app startup.
   }
 }
 
@@ -210,7 +196,6 @@ export function subscribeToMenuItems(handler: () => void): () => void {
           ),
         );
       } catch {
-        // Firebase init can throw when the web config is incomplete.
         warnSnapshotFailedOnce();
       }
     } else if (realtimeMenuItemsSSESupported()) {

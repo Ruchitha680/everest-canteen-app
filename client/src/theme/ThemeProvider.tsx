@@ -37,12 +37,7 @@ export function ThemeProvider({ children, colorScheme }: ThemeProviderProps) {
     colorScheme ?? (Platform.OS === 'web' ? webScheme : systemScheme);
   const activeScheme = resolvedScheme ?? systemScheme;
   const theme = useMemo(() => getTheme(activeScheme), [activeScheme]);
-
-  // Keep Chrome/Firefox autofill paint in lockstep with the resolved theme.
-  // Without a reset the browser paints an inconsistent black/navy/blue fill
-  // over autofilled fields. Injecting a theme-tuned tint (soft blue in light,
-  // navy in dark, like Gmail) right where the theme is resolved guarantees
-  // autofill colors always match what is rendered.
+  
   useEffect(() => {
     if (Platform.OS !== 'web') {
       return;

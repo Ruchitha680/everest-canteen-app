@@ -177,8 +177,6 @@ describe('shared-store orders sync (remote sync on)', () => {
     const unsubscribe = subscribeToUserOrders(handler, getAuthToken);
 
     signalError?.();
-    // Advance well past the poll interval: a failed web snapshot must not
-    // start a 2s HTTP poll.
     await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 10);
     expect(mockListOrders).not.toHaveBeenCalled();
     expect(handler).not.toHaveBeenCalled();

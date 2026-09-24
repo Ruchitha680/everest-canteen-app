@@ -60,23 +60,25 @@ export function storeOwnSession(uid: string, sessionId: string): void {
     try {
       storage.setItem(ownSessionKey(uid), sessionId);
     } catch {
-      // ignore
     }
     try {
       storage.removeItem(storageKey(uid));
     } catch {
-      // ignore
     }
     try {
       storage.removeItem(sessionSignedOutKey(uid));
     } catch {
-      // localStorage unavailable — ignore.
     }
     return;
   }
+<<<<<<< HEAD
   void AsyncStorage.setItem(ownSessionKey(uid), sessionId).catch(
     () => undefined,
   );
+=======
+  void AsyncStorage.setItem(ownSessionKey(uid), sessionId).catch(() => {
+  });
+>>>>>>> 0084cbd8 (Removed unwanted commits)
 }
 
 export async function getOwnSession(uid: string): Promise<string | null> {
@@ -101,12 +103,10 @@ export function clearOwnSession(uid: string): void {
     try {
       storage.removeItem(ownSessionKey(uid));
     } catch {
-      // ignore
     }
     return;
   }
   void AsyncStorage.removeItem(ownSessionKey(uid)).catch(() => {
-    // ignore
   });
 }
 
@@ -121,7 +121,6 @@ export function markSessionInvalidated(): void {
   try {
     localStorage.setItem(storageKey(uid), Date.now().toString());
   } catch {
-    // ignore
   }
 }
 
@@ -154,7 +153,6 @@ export function markSessionSignedOut(): void {
   try {
     localStorage.setItem(sessionSignedOutKey(uid), Date.now().toString());
   } catch {
-    // localStorage unavailable — ignore.
   }
 }
 

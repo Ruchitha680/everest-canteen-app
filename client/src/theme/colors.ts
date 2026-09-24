@@ -76,8 +76,8 @@ export const palette = {
   darkLegalPurpleBg: '#262038',
   darkLegalPurpleIcon: '#9B7EC7',
 
-  autofillBlueLight: '#E8F0FE', // Soft browser-style autofill tint (light).
-  autofillBlueDark: '#2E3A52', // Muted navy autofill tint that fits dark cards.
+  autofillBlueLight: '#E8F0FE', 
+  autofillBlueDark: '#2E3A52',
   inputBorderLight: '#000000',
   inputFocusLight: '#2E6FF2',
   inputFocusDark: '#6AA5FF',
@@ -218,7 +218,6 @@ export const darkColors = {
   disabled: palette.darkDisabled,
   error: palette.errorRed,
 
-  // Extended semantic tokens
   focus: palette.brandYellow,
   focusE: palette.focusTintDark,
   textOnSurface: palette.darkHeading,

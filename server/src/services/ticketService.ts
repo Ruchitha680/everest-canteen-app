@@ -80,10 +80,6 @@ function readTrimmed(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/**
- * Shared create/update field validation: trims the inputs and enforces the
- * required fields plus the fixed category set. Returns the clean values.
- */
 function parseTicketFields(raw: unknown): {
   title: string;
   location: string;

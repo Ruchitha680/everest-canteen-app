@@ -53,12 +53,6 @@ export function paymentsController(
     });
 }
 
-/**
- * Resolves a checkout that ended without a client-side success signal
- * (`unconfirmed` / dropped UPI redirect). Asks Razorpay for the payment state
- * so the app can show "Payment successful" and surface the Confirmed order
- * without waiting on the webhook.
- */
 export function paymentsResolveController(
   req: Request,
   res: Response,

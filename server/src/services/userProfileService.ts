@@ -12,9 +12,7 @@ import {
 } from '../utils/validators';
 
 export interface SaveUserProfileInput {
-  /** Verified Firebase Auth uid (from `requireAuth`, never the request body). */
   uid: string;
-  /** Verified email claim from the caller's ID token. */
   email: string;
   fullName: string;
   phoneNumber: string;
@@ -32,14 +30,9 @@ export interface UserProfileRecord {
   email: string;
   fullName: string;
   phoneNumber: string | null;
-  /** Stored registration role; omitted for legacy documents without one. */
   role?: 'user' | 'chef';
 }
 
-/**
- * Fetches the member account for an email via the Admin SDK (bypasses
- * Firestore rules). Returns null when no account document exists.
- */
 export async function getProfileByEmail(
   email: string,
 ): Promise<UserProfileRecord | null> {
@@ -61,9 +54,6 @@ export async function getProfileByEmail(
     fullName: typeof data.fullName === 'string' ? data.fullName : '',
     phoneNumber: typeof data.phoneNumber === 'string' ? data.phoneNumber : null,
   };
-  // Spec 010: pass the stored registration role through for session
-  // restoration; legacy documents without it simply omit the field so
-  // clients fail safe instead of guessing.
   if (data.role === 'user' || data.role === 'chef') {
     profile.role = data.role;
   }
@@ -83,11 +73,6 @@ export class ProfileNotFoundError extends Error {
   }
 }
 
-/**
- * Applies profile edits for an existing account via the Admin SDK
- * (bypasses Firestore rules). Email is preserved from the existing
- * Firestore document and is no longer accepted from the client.
- */
 export async function updateProfileFields(
   input: UpdateProfileFieldsInput,
 ): Promise<UserProfileRecord> {
@@ -100,8 +85,7 @@ export async function updateProfileFields(
   if (!uid) {
     throw new ProfileValidationError('Account id is required');
   }
-  // Edit flow enforces the stricter Indian mobile + letters-only rules
-  // (registration keeps its legacy phone handling).
+
   assertValidProfileEdits(fullName, rawPhoneNumber);
   const storedPhone: string | null = INDIAN_MOBILE_PATTERN.test(rawPhoneNumber)
     ? rawPhoneNumber
@@ -139,14 +123,6 @@ export async function updateProfileFields(
   };
 }
 
-/**
- * Ensures the chef's Firestore profile document exists with the cheffing role.
- * Runs idempotently on every chef session registration: a missing document is
- * created, an existing one is left intact via `{ merge: true }` (only missing
- * fields are backfilled). Without this document `fetchUserRole` cannot resolve
- * the chef role on a restored session, which would otherwise bounce an already
- * signed-in chef back to Sign-In after a refresh/reopen.
- */
 export async function ensureChefProfile(
   uid: string,
   email: string,
@@ -190,12 +166,6 @@ export class DuplicateProfileEmailError extends Error {
 
 const PHONE_PATTERN = /^\d{7,15}$/;
 
-/**
- * Creates the member profile document using an identity already verified by
- * the `requireAuth` middleware (`uid`/`email` come from the ID token, never
- * from the request body). The email is preserved from the verified claim and
- * no longer accepted from the client.
- */
 export async function saveUserProfile(
   input: SaveUserProfileInput,
 ): Promise<SavedUserProfile> {
@@ -214,8 +184,6 @@ export async function saveUserProfile(
   if (!fullName) {
     throw new ProfileValidationError('Full name is required');
   }
-  // Clients may send either a bare national number (legacy) or a full
-  // E.164 payload starting with '+'; E.164 is stored verbatim.
   const digitsOnly = rawPhoneNumber.startsWith('+')
     ? rawPhoneNumber.slice(1)
     : rawPhoneNumber;
@@ -223,9 +191,6 @@ export async function saveUserProfile(
     throw new ProfileValidationError('Phone number must contain 7-15 digits');
   }
 
-  // Uniqueness guard: another account already claims this email, so refuse
-  // to create a second profile record for it. Re-saves for the SAME uid
-  // (retry after a partial completion) keep working.
   const existingByEmail = await getProfileByEmail(normalizedEmail);
   if (existingByEmail && existingByEmail.uid !== uid) {
     throw new DuplicateProfileEmailError();
@@ -234,8 +199,6 @@ export async function saveUserProfile(
   const docRef = getCanteenFirestore().doc(`users/${uid}`);
   const existing = await docRef.get();
 
-  // E.164 input is stored verbatim; bare national numbers keep legacy
-  // parity with the +1 country prefix used by the original payload.
   const storedPhone = rawPhoneNumber.startsWith('+')
     ? rawPhoneNumber
     : `+1${rawPhoneNumber}`;
@@ -267,10 +230,6 @@ export class OngoingOrdersError extends Error {
   }
 }
 
-/**
- * Deletes the user's Firestore profile, Firebase Auth account, and any
- * associated data. Blocks if the user has ongoing (Confirmed) orders.
- */
 export async function deleteUserProfile(uid: string): Promise<void> {
   ensureFirebaseAdminApp();
 
@@ -292,15 +251,11 @@ export async function deleteUserProfile(uid: string): Promise<void> {
 
   await db.doc(`users/${uid}`).delete();
 
-  // Per-user session and cart documents are single-doc-per-uid; remove both
-  // rather than leaving orphaned records behind for a deleted account.
   await deleteSession(uid);
   await deleteCart(uid);
 
   try {
     await auth().deleteUser(uid);
   } catch {
-    // Firebase Auth deletion is best-effort — the Firestore profile is
-    // already gone, so the account is effectively unusable.
   }
 }

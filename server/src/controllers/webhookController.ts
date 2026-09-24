@@ -10,11 +10,6 @@ import {
 import { failure, ok } from '../utils/responses';
 import { logger } from '../utils/logger';
 
-/**
- * The exact bytes Razorpay signed may live in the captured raw stream, an
- * express-buffered body, or an already-parsed JSON object. Razorpay sends
- * minified JSON, so re-serialising the parsed object reproduces those bytes.
- */
 function rawBodyCandidates(req: Request): string[] {
   const candidates: string[] = [];
 
@@ -35,10 +30,6 @@ function rawBodyCandidates(req: Request): string[] {
   return candidates;
 }
 
-/**
- * Razorpay webhook endpoint. Always returns 200 for valid signatures
- * (idempotent by design); invalid signatures get 403.
- */
 export async function razorpayWebhookController(
   req: Request,
   res: Response,

@@ -20,7 +20,6 @@ interface BottomTabBarProps {
   disabled?: boolean;
 }
 
-/** Mobile-only bottom navigation shared by both roles (spec 006). */
 export function BottomTabBar({
   activeTab,
   onSelect,

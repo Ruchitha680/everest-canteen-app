@@ -54,20 +54,16 @@ export const createStyles = ({
       borderWidth: 1,
       borderColor: colors.border,
     },
-    // Same treatment as the menu card's Delete pill: soft red surface,
-    // red border and red text.
     deleteButton: {
       backgroundColor: colors.lightDelete,
       borderWidth: 1,
       borderColor: colors.deleteBorder,
     },
-    // Resolve variant: brand accent surface, accent border and accent text.
     resolveButton: {
       backgroundColor: colors.accentSoft,
       borderWidth: 1,
       borderColor: colors.accent,
     },
-    // Info variant: same brand accent treatment as resolve.
     infoButton: {
       backgroundColor: colors.accentSoft,
       borderWidth: 1,

@@ -31,9 +31,6 @@ export async function requestRegistrationSession(
         'transient';
       if (response.status === 404 || response.status === 409) {
         kind = 'unrecoverable';
-        // A completed account already owns this email — surface it as a
-        // distinct outcome so the UI can explain the duplicate instead of
-        // hinting at a generic verification problem.
         try {
           const body = (await response.json()) as {
             error?: { code?: unknown };
@@ -42,7 +39,6 @@ export async function requestRegistrationSession(
             kind = 'alreadyCompleted';
           }
         } catch {
-          // Body unreadable — keep the unrecoverable classification.
         }
       }
       return { ok: false, kind };
@@ -89,9 +85,6 @@ export async function checkRegistrationStatus(
   }
 }
 
-// Password-reset eligibility needs the raw three-way answer so an
-// unregistered address can be told apart from a pending one (spec FR-008).
-// checkRegistrationStatus deliberately collapses those; keep it untouched.
 export async function fetchResetEligibility(
   email: string,
 ): Promise<ResetEligibility> {
@@ -121,33 +114,16 @@ export async function fetchResetEligibility(
   }
 }
 
-// Registration entry-point guard: combines two independent signals so that
-// any definitively-taken email is blocked at the verify screen before a link
-// is sent or any account is provisioned.
-//
-//  1. A completed Firestore `users` profile always means "fully registered."
-//  2. A verified Firebase Auth account (regardless of Firestore) already
-//     owns the email — re-registering would silently sign into that account.
-//
-// Both lookups run server-side (Firestore rules deny direct client reads;
-// Auth existence is only available via Admin SDK). Only when *both* are
-// inconclusive do we return 'available' so registration can proceed.
 export async function checkEmailAvailability(
   email: string,
 ): Promise<EmailAvailabilityCheck> {
   const normalized = email.toLowerCase();
 
-  // Signal 1: completed profile doc (the strongest / most common block).
   const profileExists = await fetchProfileExists(normalized);
   if (profileExists === true) {
     return { status: 'alreadyRegistered' };
   }
 
-  // Signal 2: verified Auth account without a profile doc, or when the
-  // profile lookup was inconclusive. Both 'registered' and 'pending' from
-  // the status endpoint indicate an Auth record exists; only 'registered'
-  // (emailVerified) blocks re-registration — 'pending' is a legitimate
-  // mid-flow state the user may need to resume.
   const authStatus = await fetchResetEligibility(normalized);
   if (authStatus === 'registered') {
     return { status: 'alreadyRegistered' };

@@ -6,7 +6,6 @@ export type ValidationMessageKey =
   | 'errorWrongDomain'
   | 'errorEmailAlreadyRegistered';
 
-// Format/domain checks can never produce the registration-only duplicate key.
 export type EmailFormatErrorKey = Exclude<
   ValidationMessageKey,
   'errorEmailAlreadyRegistered'

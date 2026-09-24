@@ -94,8 +94,6 @@ describe('QuantityStepper', () => {
       });
 
     await renderAt(1);
-    // The button is kept interactive so the tooltip can fire on hover/tap,
-    // but it reports "disabled" and no-ops the press at the boundary.
     expect(
       tree.root.findByProps({ testID: 'quantity-stepper-decrement' }).props
         .disabled,
@@ -153,7 +151,6 @@ describe('QuantityStepper', () => {
       );
     });
 
-    // Tooltip appears only on hover/tap, so fire the press trigger first.
     expect(() =>
       tree.root.findByProps({
         testID: 'quantity-stepper-decrement-tooltip-bubble',
@@ -296,7 +293,6 @@ describe('QuantityStepper', () => {
       );
     });
 
-    // Tooltip appears only on hover/tap, so fire the press trigger first.
     expect(() =>
       tree.root.findByProps({
         testID: 'quantity-stepper-increment-tooltip-bubble',

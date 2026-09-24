@@ -33,11 +33,6 @@ export class ValidationError extends Error {
   }
 }
 
-/**
- * Thrown when the configured store cannot serve requests (e.g. Firestore
- * credentials missing/invalid). Clients are expected to keep serving their
- * last cached menu when they see this.
- */
 export class MenuStoreUnavailableError extends Error {
   constructor(detail: string) {
     super(`Menu store unavailable: ${detail}`);
@@ -46,14 +41,11 @@ export class MenuStoreUnavailableError extends Error {
 }
 
 const COLLECTION_ID = 'menuItems';
-/** Reserved for the future multi-branch layout; every v1 record uses it. */
 export const DEFAULT_BRANCH_ID = 'everest-hq';
-/** Default ceiling applied to seeded items unless explicitly overridden. */
 export const DEFAULT_MAX_QUANTITY = 20;
 
 const memoryItems = new Map<string, MenuRecord>();
 
-/** Test-only: clears the dev-only in-memory store between scenarios. */
 export function __resetInMemoryStoreForTests(): void {
   memoryItems.clear();
   resetInMemoryWarningsForTests();
@@ -202,12 +194,6 @@ function stripInternalFields(record: MenuRecord): ApiMenuItem {
   };
 }
 
-/**
- * Runs a Firestore operation, translating unexpected failures (missing or
- * invalid credentials, network errors) into MenuStoreUnavailableError while
- * letting domain validation errors bubble through untouched. Shared with
- * other services backed by the same store.
- */
 export async function withFirestore<T>(
   operation: () => Promise<T>,
 ): Promise<T> {
@@ -240,11 +226,6 @@ async function memoryList(): Promise<MenuRecord[]> {
   return [...memoryItems.values()].sort((a, b) => a.createdAt - b.createdAt);
 }
 
-/**
- * Implicit in-memory mode (no MENU_STORE, no Firebase credentials) is
- * read-only: mutations fail loudly instead of silently writing to a store
- * that dies with the process.
- */
 function ensureDurableMutations(): void {
   if (isImplicitInMemory()) {
     throw new MenuStoreUnavailableError(
@@ -363,10 +344,6 @@ export async function deleteMenuItem(id: string): Promise<void> {
   emitMenuItemsChange();
 }
 
-/**
- * One-time bootstrap helper: inserts only ids that do not exist yet, so
- * re-running never duplicates items or clobbers chef-made changes.
- */
 export async function seedMenuItems(
   items: ApiMenuItem[],
 ): Promise<SeedMenuResponse> {

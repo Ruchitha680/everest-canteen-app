@@ -243,7 +243,6 @@ describe('shared-store sync (remote sync on)', () => {
       ok: true,
       json: async () => remotePayload,
     }));
-    // Cache currently equals the first payload so the first poll is a no-op.
     mockGetItem.mockImplementation(async (key: string) =>
       key === 'menu.items.v1' ? JSON.stringify(SAMPLE_ITEMS) : null,
     );
@@ -282,7 +281,6 @@ describe('shared-store sync (remote sync on)', () => {
     const handler = jest.fn();
     const unsubscribe = subscribeToMenuItems(handler);
 
-    // The poll must never run while the snapshot channel is healthy.
     await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 3);
     expect(global.fetch).not.toHaveBeenCalled();
 
@@ -317,8 +315,6 @@ describe('shared-store sync (remote sync on)', () => {
     const unsubscribe = subscribeToMenuItems(handler);
 
     signalError?.();
-    // Advance well past the poll interval: a failed web snapshot must not spin
-    // up a 2s HTTP poll (that would flood the network tab every reload).
     await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 10);
     expect(global.fetch).not.toHaveBeenCalled();
     expect(handler).not.toHaveBeenCalled();

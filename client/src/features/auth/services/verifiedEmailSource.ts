@@ -32,9 +32,6 @@ export function clearVerifiedEmail(): void {
   sessionVerifiedEmail = null;
 }
 
-// Resolves the claimed identity for the deferred-registration flow: the
-// in-memory value set when the emailed link landed, falling back to the
-// remembered registration email (covers a fresh tab opening the link).
 export const deferredVerifiedEmailSource: VerifiedEmailSource = {
   getVerifiedEmail: async () =>
     sessionVerifiedEmail ?? peekPendingRegistrationEmail(),
@@ -60,7 +57,6 @@ function writeStoredPendingRegistrationEmail(value: string | null): void {
       globalThis.localStorage?.setItem(PENDING_REGISTRATION_EMAIL_KEY, value);
     }
   } catch {
-    // Storage unavailable (private mode, SSR) — memory layer still works.
   }
 }
 
@@ -111,7 +107,6 @@ function writeStoredPendingAuthLink(value: string | null): void {
       globalThis.localStorage?.setItem(PENDING_AUTH_LINK_KEY, value);
     }
   } catch {
-    // Storage unavailable (private mode, SSR) — memory layer still works.
   }
 }
 
@@ -157,7 +152,6 @@ function writeStoredUnverifiedObservation(value: boolean): void {
       globalThis.localStorage?.removeItem(UNVERIFIED_OBSERVATION_KEY);
     }
   } catch {
-    // Storage unavailable (private mode, SSR) — memory layer still works.
   }
 }
 

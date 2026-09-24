@@ -24,8 +24,6 @@ function actionCodeSettings() {
       'EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL is not set; a deployed origin is required for password reset.',
     );
   }
-  // Let Firebase's hosted page collect the new password (single prompt),
-  // then redirect back to the continue URL, which bounces to sign-in.
   return {
     url: base,
     handleCodeInApp: false as const,
@@ -36,11 +34,6 @@ function firebaseErrorCode(error: unknown): string | undefined {
   return (error as { code?: string })?.code;
 }
 
-/**
- * Tells the server a password reset was requested so it can invalidate the
- * account's active session and revoke its refresh token before the reset
- * email is even sent. Best-effort: a failure never blocks the reset email.
- */
 async function invalidateActiveSession(email: string): Promise<void> {
   try {
     await fetch(`${apiBaseUrl()}/api/v1/auth/password-reset-invalidate`, {
@@ -49,8 +42,6 @@ async function invalidateActiveSession(email: string): Promise<void> {
       body: JSON.stringify({ email }),
     });
   } catch {
-    // The server enforces invalidation on its side as soon as the request
-    // lands; a client network failure must not stop the reset email.
   }
 }
 

@@ -213,7 +213,6 @@ function addAndroidNotificationListeners(
           try {
             unsub();
           } catch {
-            // Listener already removed — non-fatal.
           }
         }
 

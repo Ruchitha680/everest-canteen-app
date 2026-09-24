@@ -32,13 +32,6 @@ function requireUid(req: Request, res: Response): string | null {
   return uid;
 }
 
-/**
- * Opens a push destination against the signed-in user. The unified store uses
- * one `users/{uid}.notificationTokens` list for web FCM browser tokens,
- * Android FCM device tokens, and legacy Expo-push tokens, so the
- * order-notification flow, the chef ticket-notification flow, and the client
- * share the exact same endpoint.
- */
 export async function registerFCMTokenHandler(
   req: Request,
   res: Response,

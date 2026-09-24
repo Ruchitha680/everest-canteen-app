@@ -70,12 +70,6 @@ async function resolveSingleTarget(
   return newest[0] ?? null;
 }
 
-/**
- * The raw Firestore `users/{uid}` document stores the display name as
- * `fullName` (the registration flow) while the `UserDocument` type and older
- * order snapshots use `username`/`userName`. Resolve whichever is present and
- * never return a non-string so the FCM `data` payload stays valid.
- */
 function resolveDisplayName(user: UserDocument): string {
   const record = user as UserDocument & {
     fullName?: unknown;
@@ -280,13 +274,6 @@ interface ExpoPushMessage {
   channelId: string;
 }
 
-/**
- * Sends messages to Expo's push service for Android (expo-notifications →
- * Expo push). Best-effort: per-token failures are pruned (DeviceNotRegistered)
- * and counted, never thrown, so a delivery hiccup never affects the ticket or
- * order that triggered the notification. Shares the same failure-isolation
- * philosophy as the FCM sendWithRetry above.
- */
 async function sendExpoPush(
   messages: ExpoPushMessage[],
 ): Promise<{ successCount: number; failureCount: number }> {

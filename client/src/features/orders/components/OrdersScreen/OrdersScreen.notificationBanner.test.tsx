@@ -307,8 +307,6 @@ describe('OrdersScreen notification-off banner', () => {
       expect(enable.props.disabled).toBe(true);
       expect(mockSetNotificationsEnabled).toHaveBeenCalledWith(true);
 
-      // Past the 2s loader the banner closes even if the enable flow resolves
-      // only now.
       await act(async () => {
         jest.advanceTimersByTime(2000);
         resolveEnable();
@@ -346,14 +344,11 @@ describe('OrdersScreen notification-off banner', () => {
     });
     expect(bannerCount(tree)).toBe(0);
 
-    // No order has been confirmed yet: the banner must not come back.
     await act(async () => {
       mockPushUserOrders?.();
     });
     expect(bannerCount(tree)).toBe(0);
 
-    // A new order gets placed and confirmed: suppression expires and the
-    // banner surfaces again while the cart still holds items.
     mockStoredUserOrders = [{ ...CONFIRMED_ORDER }];
     await act(async () => {
       mockPushUserOrders?.();
@@ -375,13 +370,11 @@ describe('OrdersScreen notification-off banner', () => {
     });
     expect(bannerCount(tree)).toBe(0);
 
-    // Re-emitting the same confirmed order keeps the banner dismissed.
     await act(async () => {
       mockPushUserOrders?.();
     });
     expect(bannerCount(tree)).toBe(0);
 
-    // A different order is placed and confirmed: suppression expires.
     mockStoredUserOrders = [
       { ...CONFIRMED_ORDER },
       { ...CONFIRMED_ORDER, orderId: 'ORD-2222' },

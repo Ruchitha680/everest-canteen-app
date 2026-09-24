@@ -9,14 +9,12 @@ export interface OrderStatusUpdateResponse {
   order: OrderSummary;
 }
 
-/** Chef-only pending queue, newest first. */
 export function fetchPendingKitchenQueue(
   authToken: string,
 ): Promise<KitchenQueueResponse> {
   return apiGet<KitchenQueueResponse>('/api/v1/kitchen/orders', { authToken });
 }
 
-/** Chef-only completed history, newest first. */
 export function fetchCompletedKitchenQueue(
   authToken: string,
 ): Promise<KitchenQueueResponse> {

@@ -17,14 +17,7 @@ export function createTypography(colors: ColorTokenMap) {
       xl: 28,
       xxl: 32,
     },
-    /**
-     * Shared text-wrapping fragment. Forces flex text children to shrink
-     * within their row/column (min-width 0) so long, space-less strings wrap
-     * onto multiple lines instead of overflowing the card. On web React
-     * Native already maps the text's word-wrap to break-word; combining the
-     * explicit word-break with the width constraint keeps every platform
-     * contained to the container's width.
-     */
+
     wrap: {
       flexShrink: 1,
       minWidth: 0,

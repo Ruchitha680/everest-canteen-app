@@ -243,6 +243,5 @@ export async function signOutLocally(): Promise<void> {
   try {
     await firebaseSignOut(getFirebaseAuth());
   } catch {
-    // Already signed out, offline, or no Auth backing: nothing to recover.
   }
 }

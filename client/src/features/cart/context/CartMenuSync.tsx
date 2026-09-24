@@ -15,9 +15,6 @@ export function CartMenuSync() {
   const prevItemsRef = useRef<MenuItem[]>(items);
   const sweepStartedRef = useRef(false);
 
-  // One-time cleanup: older builds auto-added every available item with a
-  // min-quantity to the cart on each load. Strip any of those stale auto-seeded
-  // entries exactly once (per device) once the live menu and cart both settle.
   useEffect(() => {
     if (!isMenuReady || !hydrated || sweepStartedRef.current) {
       return;

@@ -19,9 +19,6 @@ export function requireAuth(
   }
 
   getAuth(ensureFirebaseAdminApp())
-    // checkRevoked: verify the ID token was issued AFTER the latest
-    // revokeRefreshTokens(uid) call (e.g. a password reset), so revocations
-    // take effect immediately instead of lingering until token expiry.
     .verifyIdToken(token, true)
     .then((decoded) => {
       (req as AuthenticatedRequest).uid = decoded.uid;

@@ -798,8 +798,6 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      // The focus recheck happens immediately, but a single read is not enough
-      // to conclude the session.
       focusHandlerRef.handler?.();
       await Promise.resolve();
       await Promise.resolve();

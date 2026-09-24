@@ -1,9 +1,3 @@
-/**
- * Store selection shared by every persisted domain (menu items, canteen
- * status): Firestore when configured, a process-local in-memory store for
- * plain dev runs without Firebase credentials.
- */
-
 import { logger } from '../utils/logger';
 
 export type StoreMode = 'firestore' | 'inmemory';
@@ -27,11 +21,6 @@ export function resolveStoreMode(): StoreMode {
   return 'inmemory';
 }
 
-/**
- * True when the store fell back to in-memory without an explicit opt-in
- * (no MENU_STORE and no Firebase credentials). In that state mutations are
- * refused so a misconfigured server can never silently swallow writes.
- */
 export function isImplicitInMemory(): boolean {
   return (
     resolveStoreMode() === 'inmemory' &&
@@ -41,7 +30,6 @@ export function isImplicitInMemory(): boolean {
 
 const warnedScopes = new Set<string>();
 
-/** Warns once per scope that in-memory data dies with the process. */
 export function warnInMemoryOnce(scope: string): void {
   if (warnedScopes.has(scope)) {
     return;
@@ -49,10 +37,6 @@ export function warnInMemoryOnce(scope: string): void {
   warnedScopes.add(scope);
 }
 
-/**
- * Warns on every write so an explicit MENU_STORE=inmemory deployment never
- * looks healthy while silently discarding chef changes on restart.
- */
 export function warnInMemory(scope: string): void {
   logger.warn(
     `[${scope}] MENU_STORE=inmemory — this write is NOT durable and dies ` +
@@ -60,7 +44,6 @@ export function warnInMemory(scope: string): void {
   );
 }
 
-/** Test-only: lets suites assert the warning again after a reset. */
 export function resetInMemoryWarningsForTests(): void {
   warnedScopes.clear();
 }

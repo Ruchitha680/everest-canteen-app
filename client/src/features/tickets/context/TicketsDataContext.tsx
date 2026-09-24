@@ -28,10 +28,6 @@ import type { Ticket, TicketDraft, TicketEditDraft } from '../types';
 
 interface TicketsDataContextValue {
   tickets: Ticket[];
-  /**
-   * Mutations return whether they persisted; false keeps the caller's form
-   * open with an error while the stored data stays untouched (spec 010).
-   */
   reportTicket: (draft: TicketDraft) => Promise<boolean>;
   /**
    * Tracks whether the report (Add/Edit) form is open. While it is open the
@@ -45,15 +41,6 @@ interface TicketsDataContextValue {
   deleteTicket: (ticketId: string) => Promise<boolean>;
 }
 
-/**
- * Shared ticket collection for both roles. State is fully server-driven
- * (spec 010): the initial list loads from the API and stays live through the
- * snapshot/poll subscription in ticketsRealtime; mutation responses merge in
- * immediately so the actor sees their own change without waiting for sync.
- *
- * Any new tickets are surfaced through OS-level push notifications
- * (browser/Android) instead of an in-app banner (spec 012).
- */
 const TicketsDataContext = createContext<TicketsDataContextValue | undefined>(
   undefined,
 );
@@ -63,6 +50,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const isChef = role === 'chef';
 
+<<<<<<< HEAD
   // Ref mirrors let async callbacks read the latest value even across awaits
   // (a request resolving after the form has already closed, or a realtime
   // snapshot arriving while a submission is in flight).
@@ -113,6 +101,8 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
 
   // Live list for the current viewer; no session or remote sync means an
   // intentionally empty collection (no static seed data).
+=======
+>>>>>>> 0084cbd8 (Removed unwanted commits)
   useEffect(() => {
     if (!remoteSyncEnabled() || !uid) {
       return undefined;
@@ -160,7 +150,6 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
         }
         applyTicketList(() => resolved);
       } catch {
-        // Keep the previous ticket list when name resolution fails.
       }
     };
     void fetchTickets(isChef)
