@@ -73,8 +73,14 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   useAndroidBackToMenu(role);
 
-  const { tickets, reportTicket, updateTicket, resolveTicket, deleteTicket } =
-    useTicketsData();
+  const {
+    tickets,
+    reportTicket,
+    setReportFormOpen,
+    updateTicket,
+    resolveTicket,
+    deleteTicket,
+  } = useTicketsData();
 
   const { uid: sessionUid } = useSession();
   const sessionUidOpt = sessionUid ?? undefined;
@@ -151,6 +157,15 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
       }),
     [navigation],
   );
+
+  // Tell the context when the report (Add/Edit) form is open and, in edit
+  // mode, which ticket it works on, so the card stays at its previous version
+  // until the form closes — it must never update behind the still-open sheet
+  // (spec 010). Closing the form without a successful submission keeps the
+  // list untouched.
+  useEffect(() => {
+    setReportFormOpen(isFormModalVisible, editingTicket);
+  }, [isFormModalVisible, editingTicket, setReportFormOpen]);
 
   function showToast(message: string, header: string): void {
     toast.show(message, { header, type: 'success' });
