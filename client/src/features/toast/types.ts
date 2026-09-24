@@ -35,4 +35,6 @@ export interface ToastContextValue {
   show: (message: string, options?: ToastOptions) => boolean;
   /** Hides the current toast. Pass a `mergeKey` to also drop queued toasts with that key. */
   dismiss: (mergeKey?: string) => void;
+  /** Returns `true` while a toast with the given `mergeKey` is showing or queued. */
+  isActive: (mergeKey: string) => boolean;
 }

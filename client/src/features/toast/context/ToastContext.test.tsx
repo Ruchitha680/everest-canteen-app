@@ -39,7 +39,11 @@ describe('ToastProvider', () => {
   });
 
   it('shows a toast message when show() is called', async () => {
-    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    const toastApi = {
+      show: jest.fn(),
+      dismiss: jest.fn(),
+      isActive: jest.fn(),
+    };
     let tree!: renderer.ReactTestRenderer;
 
     await act(async () => {
@@ -63,7 +67,11 @@ describe('ToastProvider', () => {
 
   it('auto-dismisses toast after default duration', async () => {
     jest.useFakeTimers();
-    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    const toastApi = {
+      show: jest.fn(),
+      dismiss: jest.fn(),
+      isActive: jest.fn(),
+    };
     let tree!: renderer.ReactTestRenderer;
 
     await act(async () => {
@@ -92,7 +100,11 @@ describe('ToastProvider', () => {
   });
 
   it('honors header and type options passed to show()', async () => {
-    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    const toastApi = {
+      show: jest.fn(),
+      dismiss: jest.fn(),
+      isActive: jest.fn(),
+    };
     let tree!: renderer.ReactTestRenderer;
 
     await act(async () => {
@@ -120,7 +132,11 @@ describe('ToastProvider', () => {
 
   it('queues multiple toasts and shows them sequentially', async () => {
     jest.useFakeTimers();
-    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    const toastApi = {
+      show: jest.fn(),
+      dismiss: jest.fn(),
+      isActive: jest.fn(),
+    };
     let tree!: renderer.ReactTestRenderer;
 
     await act(async () => {
@@ -165,7 +181,11 @@ describe('ToastProvider', () => {
 
   it('dismiss() clears the current toast immediately', async () => {
     jest.useFakeTimers();
-    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    const toastApi = {
+      show: jest.fn(),
+      dismiss: jest.fn(),
+      isActive: jest.fn(),
+    };
     let tree!: renderer.ReactTestRenderer;
 
     await act(async () => {
@@ -195,7 +215,11 @@ describe('ToastProvider', () => {
 
   it('merges show() calls with the same mergeKey into the active toast', async () => {
     jest.useFakeTimers();
-    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    const toastApi = {
+      show: jest.fn(),
+      dismiss: jest.fn(),
+      isActive: jest.fn(),
+    };
     let tree!: renderer.ReactTestRenderer;
 
     await act(async () => {
@@ -245,7 +269,11 @@ describe('ToastProvider', () => {
 
   it('restarts the auto-dismiss timer when the active toast is merged', async () => {
     jest.useFakeTimers();
-    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    const toastApi = {
+      show: jest.fn(),
+      dismiss: jest.fn(),
+      isActive: jest.fn(),
+    };
     let tree!: renderer.ReactTestRenderer;
 
     await act(async () => {
@@ -291,7 +319,11 @@ describe('ToastProvider', () => {
 
   it('merges show() calls with the same mergeKey into a queued toast', async () => {
     jest.useFakeTimers();
-    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    const toastApi = {
+      show: jest.fn(),
+      dismiss: jest.fn(),
+      isActive: jest.fn(),
+    };
     let tree!: renderer.ReactTestRenderer;
 
     await act(async () => {
@@ -336,7 +368,11 @@ describe('ToastProvider', () => {
 
   it('dismiss(mergeKey) hides the active toast and drops queued toasts with that key', async () => {
     jest.useFakeTimers();
-    const toastApi = { show: jest.fn(), dismiss: jest.fn() };
+    const toastApi = {
+      show: jest.fn(),
+      dismiss: jest.fn(),
+      isActive: jest.fn(),
+    };
     let tree!: renderer.ReactTestRenderer;
 
     await act(async () => {
@@ -366,6 +402,64 @@ describe('ToastProvider', () => {
     expect(tree.root.findAllByProps({ testID: 'global-toast' })).toHaveLength(
       0,
     );
+
+    jest.useRealTimers();
+  });
+
+  it('isActive() reflects whether a mergeKey toast is showing or queued', async () => {
+    jest.useFakeTimers();
+    const toastApi = {
+      show: jest.fn(),
+      dismiss: jest.fn(),
+      isActive: jest.fn(),
+    };
+
+    await act(async () => {
+      renderer.create(
+        <Wrapper>
+          <TestProbe onToast={toastApi} />
+        </Wrapper>,
+      );
+    });
+
+    expect(toastApi.isActive('item-removal')).toBe(false);
+
+    await act(async () => {
+      toastApi.show('Maggie was removed from the menu and your cart.', {
+        mergeKey: 'item-removal',
+        type: 'error',
+      });
+    });
+
+    expect(toastApi.isActive('item-removal')).toBe(true);
+
+    await act(async () => {
+      jest.advanceTimersByTime(4000);
+    });
+
+    expect(toastApi.isActive('item-removal')).toBe(false);
+
+    await act(async () => {
+      toastApi.show('Order placed');
+      toastApi.show('Paneer was removed from the menu and your cart.', {
+        mergeKey: 'item-removal',
+        type: 'error',
+      });
+    });
+
+    expect(toastApi.isActive('item-removal')).toBe(true);
+
+    await act(async () => {
+      jest.advanceTimersByTime(4000);
+    });
+
+    expect(toastApi.isActive('item-removal')).toBe(true);
+
+    await act(async () => {
+      jest.advanceTimersByTime(4000);
+    });
+
+    expect(toastApi.isActive('item-removal')).toBe(false);
 
     jest.useRealTimers();
   });

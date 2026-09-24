@@ -108,6 +108,7 @@ jest.mock('../../../toast/context/ToastContext', () => ({
   useToast: () => ({
     show: mockShowToast,
     dismiss: jest.fn(),
+    isActive: () => false,
   }),
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));

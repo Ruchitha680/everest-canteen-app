@@ -55,7 +55,11 @@ jest.mock('../features/auth/services/emailLinkHandoff', () => ({
 const mockToastShow = jest.fn();
 const mockToastDismiss = jest.fn();
 jest.mock('../features/toast/context/ToastContext', () => ({
-  useToast: () => ({ show: mockToastShow, dismiss: mockToastDismiss }),
+  useToast: () => ({
+    show: mockToastShow,
+    dismiss: mockToastDismiss,
+    isActive: () => false,
+  }),
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 

@@ -104,7 +104,11 @@ jest.mock('../../../cart/context/CartWarningContext', () => ({
 }));
 
 jest.mock('../../../toast/context/ToastContext', () => ({
-  useToast: () => ({ show: jest.fn(), dismiss: jest.fn() }),
+  useToast: () => ({
+    show: jest.fn(),
+    dismiss: jest.fn(),
+    isActive: () => false,
+  }),
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 

@@ -25,7 +25,11 @@ jest.mock('../../menu/context/MenuDataContext', () => ({
 }));
 
 jest.mock('../../toast/context/ToastContext', () => ({
-  useToast: () => ({ show: jest.fn(), dismiss: jest.fn() }),
+  useToast: () => ({
+    show: jest.fn(),
+    dismiss: jest.fn(),
+    isActive: () => false,
+  }),
 }));
 
 function makeMenuItem(overrides: Partial<MenuItem> = {}): MenuItem {

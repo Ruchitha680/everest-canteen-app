@@ -391,19 +391,25 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
       if (removedNames.length > 0) {
         const previous = episodeNamesRef.current;
-        const episodeHidden = [...previous.hidden, ...hiddenNames];
-        const episodeDeleted = [...previous.deleted, ...deletedNames];
+        const inSession = toast.isActive(REMOVAL_MERGE_KEY);
+        const episodeHidden = inSession
+          ? [...previous.hidden, ...hiddenNames]
+          : hiddenNames;
+        const episodeDeleted = inSession
+          ? [...previous.deleted, ...deletedNames]
+          : deletedNames;
         const msg = formatRemovalMessage(episodeHidden, episodeDeleted);
 
-        const merged = toast.show(msg, {
+        toast.show(msg, {
           mergeKey: REMOVAL_MERGE_KEY,
           header: strings.orders.removedHeader,
           type: 'error',
         });
 
-        episodeNamesRef.current = merged
-          ? { hidden: episodeHidden, deleted: episodeDeleted }
-          : { hidden: hiddenNames, deleted: deletedNames };
+        episodeNamesRef.current = {
+          hidden: episodeHidden,
+          deleted: episodeDeleted,
+        };
       }
 
       const next = new Map<string, { name: string; isAvailable: boolean }>();

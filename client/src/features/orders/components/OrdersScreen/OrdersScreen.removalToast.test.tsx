@@ -367,4 +367,40 @@ describe('OrdersScreen reactive item removal', () => {
       strings.orders.itemsDeleted.replace('{names}', 'Maggie, Paneer'),
     );
   });
+
+  it('does not carry stale names into a later, separate removal toast', async () => {
+    jest.useFakeTimers();
+    const tree = await renderOrdersScreen();
+
+    mockMenuItems = [{ ...MAGGIE_ITEM }, { ...PANEER_ITEM }];
+
+    addToCart(tree, 'item-1');
+    addToCart(tree, 'item-2');
+
+    mockMenuItems = [{ ...PANEER_ITEM }];
+
+    addToCart(tree, 'item-1');
+
+    expect(findRemovalToast(tree)?.props.message).toBe(
+      strings.orders.itemDeleted.replace('{name}', 'Maggie'),
+    );
+
+    act(() => {
+      jest.advanceTimersByTime(4000);
+    });
+
+    expect(findRemovalToast(tree)).toBeNull();
+
+    mockMenuItems = [];
+
+    addToCart(tree, 'item-2');
+
+    const toast = findRemovalToast(tree);
+    expect(toast).not.toBeNull();
+    expect(toast?.props.message).toBe(
+      strings.orders.itemDeleted.replace('{name}', 'Paneer'),
+    );
+
+    jest.useRealTimers();
+  });
 });

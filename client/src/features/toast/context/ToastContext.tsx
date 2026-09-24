@@ -109,9 +109,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const isActive = useCallback((mergeKey: string): boolean => {
+    return (
+      activeRef.current?.mergeKey === mergeKey ||
+      queueRef.current.some((queued) => queued.mergeKey === mergeKey)
+    );
+  }, []);
+
   const value = useMemo<ToastContextValue>(
-    () => ({ show, dismiss }),
-    [show, dismiss],
+    () => ({ show, dismiss, isActive }),
+    [show, dismiss, isActive],
   );
 
   return (
