@@ -128,6 +128,15 @@ describe('cartModel single-cart-per-user invariant', () => {
     expect(cart?.updatedAt).toBe(1755937200000);
   });
 
+  it('returns null when no cart document exists', async () => {
+    mockDoc.mockReturnValue({
+      get: jest.fn().mockResolvedValue({ exists: false }),
+    });
+
+    await expect(getCart('user-1')).resolves.toBeNull();
+    expect(mockDoc).toHaveBeenCalledWith('carts/user-1');
+  });
+
   it('writes exactly one cart document keyed by the user uid', async () => {
     const set = jest.fn().mockResolvedValue(undefined);
     mockDoc.mockReturnValue({ set });
