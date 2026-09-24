@@ -1,5 +1,53 @@
+import {
+  Poppins_400Regular,
+  Poppins_500Medium,
+  Poppins_600SemiBold,
+  Poppins_700Bold,
+  Poppins_800ExtraBold,
+} from '@expo-google-fonts/poppins';
+import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { ScrollViewStyleReset } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
+
+const FONT_FACES: { family: string; src: string | number; weight: number }[] = [
+  {
+    family: 'Poppins_400Regular',
+    src: Poppins_400Regular,
+    weight: 400,
+  },
+  {
+    family: 'Poppins_500Medium',
+    src: Poppins_500Medium,
+    weight: 500,
+  },
+  {
+    family: 'Poppins_600SemiBold',
+    src: Poppins_600SemiBold,
+    weight: 600,
+  },
+  {
+    family: 'Poppins_700Bold',
+    src: Poppins_700Bold,
+    weight: 700,
+  },
+  {
+    family: 'Poppins_800ExtraBold',
+    src: Poppins_800ExtraBold,
+    weight: 800,
+  },
+  {
+    family: 'MaterialSymbols_400Regular',
+    src: MaterialSymbols_400Regular,
+    weight: 400,
+  },
+];
+
+const FONT_FACE_CSS = FONT_FACES.map(
+  ({ family, src, weight }) =>
+    `@font-face{font-family:${JSON.stringify(family)};font-style:normal;font-weight:${weight};src:url(${JSON.stringify(
+      String(src),
+    )}) format("truetype");font-display:block}`,
+).join('');
 
 export default function RootLayout({ children }: PropsWithChildren) {
   return (
@@ -23,6 +71,21 @@ export default function RootLayout({ children }: PropsWithChildren) {
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/app-icon-192.png" />
         <meta name="theme-color" content="#065F46" />
+        {/* Self-hosted @font-face rules + font preloads so every Poppins face
+            is declared from the first paint. font-display:block guarantees the
+            browser holds text invisible (up to ~3s) instead of briefly
+            painting a serif/system fallback while a face loads. */}
+        {FONT_FACES.map(({ family, src }) => (
+          <link
+            key={`preload-${family}`}
+            rel="preload"
+            as="font"
+            type="font/ttf"
+            href={String(src)}
+            crossOrigin="anonymous"
+          />
+        ))}
+        <style id="e-canteen-web-fonts">{FONT_FACE_CSS}</style>
         {/* iOS 16.4+ web push only works for web apps added to the Home
             Screen (standalone). These tags make the app installable and tell
             iOS to run it as a standalone PWA so the browser Notification
