@@ -21,6 +21,7 @@ import {
   sendTicketResolvedNotification,
 } from './notificationService';
 import { emitTicketsChange } from './ticketsEvents';
+import { logger } from '../utils/logger';
 import type {
   TicketCategoryId,
   TicketDocument,
@@ -155,7 +156,7 @@ export async function reportTicket(
         await sendTicketRaisedNotification(document);
       }
     } catch (error) {
-      console.error(
+      logger.error(
         `[Ticket] Failed to notify Chef for ${document.ticketId}`,
         error,
       );
@@ -290,7 +291,7 @@ export async function resolveTicketAsChef(
     try {
       await sendTicketResolvedNotification(resolved);
     } catch (error) {
-      console.error(
+      logger.error(
         `[Ticket] Failed to notify reporter for ${resolved.ticketId}`,
         error,
       );
