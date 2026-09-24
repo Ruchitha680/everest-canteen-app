@@ -87,17 +87,21 @@ jest.mock('../../../cart/context/CartWarningContext', () => ({
   }),
 }));
 
-const mockToastShow = jest.fn();
-const mockToastDismiss = jest.fn();
-jest.mock('../../../toast/context/ToastContext', () => ({
-  useToast: () => ({ show: mockToastShow, dismiss: mockToastDismiss }),
-  ToastProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 const MAGGIE_ITEM = {
   id: 'item-1',
   name: 'Maggie',
   price: 40,
+  imageUrl: null,
+  isAvailable: true,
+  minQuantity: null,
+  categoryId: 'cat-1',
+  description: '',
+};
+
+const PANEER_ITEM = {
+  id: 'item-2',
+  name: 'Paneer',
+  price: 60,
   imageUrl: null,
   isAvailable: true,
   minQuantity: null,
@@ -128,6 +132,7 @@ import {
   useSession,
 } from '../../../auth/context/SessionContext';
 import { CartProvider, useCart } from '../../../cart/context/CartContext';
+import { ToastProvider } from '../../../toast/context/ToastContext';
 import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { OrdersScreen } from './OrdersScreen';
@@ -137,9 +142,9 @@ function SessionRoleSetter() {
   return <Text onPress={() => session.setRole('user')}>role</Text>;
 }
 
-function CartItemAdder() {
+function CartItemAdder({ itemId }: { itemId: string }) {
   const { increment } = useCart();
-  return <Text onPress={() => increment('item-1')}>add</Text>;
+  return <Text onPress={() => increment(itemId)}>{`add-${itemId}`}</Text>;
 }
 
 function CartItemRemover() {
@@ -152,16 +157,19 @@ async function renderOrdersScreen() {
   await act(async () => {
     tree = renderer.create(
       <ThemeProvider>
-        <SessionProvider>
-          <CartProvider>
-            <PaymentLockProvider>
-              <OrdersScreen />
-              <SessionRoleSetter />
-              <CartItemAdder />
-              <CartItemRemover />
-            </PaymentLockProvider>
-          </CartProvider>
-        </SessionProvider>
+        <ToastProvider>
+          <SessionProvider>
+            <CartProvider>
+              <PaymentLockProvider>
+                <OrdersScreen />
+                <SessionRoleSetter />
+                <CartItemAdder itemId="item-1" />
+                <CartItemAdder itemId="item-2" />
+                <CartItemRemover />
+              </PaymentLockProvider>
+            </CartProvider>
+          </SessionProvider>
+        </ToastProvider>
       </ThemeProvider>,
     );
   });
@@ -195,8 +203,6 @@ function isItemInCart(
 describe('OrdersScreen reactive item removal', () => {
   beforeEach(() => {
     mockMenuItems = [{ ...MAGGIE_ITEM }];
-    mockToastShow.mockClear();
-    mockToastDismiss.mockClear();
     mockUseCartValidation.mockReturnValue({
       hasUnavailableItems: false,
       hasQuantityViolations: false,
@@ -205,12 +211,23 @@ describe('OrdersScreen reactive item removal', () => {
     });
   });
 
+  function addToCart(tree: renderer.ReactTestRenderer, itemId: string): void {
+    act(() => {
+      tree.root.findByProps({ children: `add-${itemId}` }).props.onPress();
+    });
+  }
+
+  function findRemovalToast(
+    tree: renderer.ReactTestRenderer,
+  ): renderer.ReactTestInstance | null {
+    const toasts = tree.root.findAllByProps({ testID: 'global-toast' });
+    return toasts.length > 0 ? (toasts[0] as renderer.ReactTestInstance) : null;
+  }
+
   it('removes a hidden item from cart and shows a toast', async () => {
     const tree = await renderOrdersScreen();
 
-    await act(async () => {
-      tree.root.findByProps({ children: 'add' }).props.onPress();
-    });
+    addToCart(tree, 'item-1');
 
     expect(isItemInCart(tree, 'item-1')).toBe(true);
     expect(
@@ -230,49 +247,44 @@ describe('OrdersScreen reactive item removal', () => {
       },
     ];
 
-    await act(async () => {
-      tree.root.findByProps({ children: 'add' }).props.onPress();
-    });
+    addToCart(tree, 'item-1');
 
     expect(isItemInCart(tree, 'item-1')).toBe(false);
 
-    expect(mockToastShow).toHaveBeenCalledWith(
+    const toast = findRemovalToast(tree);
+    expect(toast).not.toBeNull();
+    expect(toast?.props.message).toBe(
       strings.orders.itemHidden.replace('{name}', 'Maggie'),
-      { header: strings.orders.removedHeader, type: 'error' },
     );
+    expect(toast?.props.type).toBe('error');
   });
 
   it('removes a deleted item from cart and shows a toast', async () => {
     const tree = await renderOrdersScreen();
 
-    await act(async () => {
-      tree.root.findByProps({ children: 'add' }).props.onPress();
-    });
+    addToCart(tree, 'item-1');
 
     expect(isItemInCart(tree, 'item-1')).toBe(true);
 
     mockMenuItems = [];
 
-    await act(async () => {
-      tree.root.findByProps({ children: 'add' }).props.onPress();
-    });
+    addToCart(tree, 'item-1');
 
     expect(isItemInCart(tree, 'item-1')).toBe(false);
 
-    expect(mockToastShow).toHaveBeenCalledWith(
+    const toast = findRemovalToast(tree);
+    expect(toast).not.toBeNull();
+    expect(toast?.props.message).toBe(
       strings.orders.itemDeleted.replace('{name}', 'Maggie'),
-      { header: strings.orders.removedHeader, type: 'error' },
     );
   });
 
   it('does not show toast when items have not changed', async () => {
     const tree = await renderOrdersScreen();
 
-    await act(async () => {
-      tree.root.findByProps({ children: 'add' }).props.onPress();
-    });
+    addToCart(tree, 'item-1');
 
-    expect(mockToastShow).not.toHaveBeenCalled();
+    expect(findRemovalToast(tree)).toBeNull();
   });
 
   it('does not show the unavailable toast on the delivered tab', async () => {
@@ -280,9 +292,7 @@ describe('OrdersScreen reactive item removal', () => {
 
     switchTab(tree, 'delivered');
 
-    await act(async () => {
-      tree.root.findByProps({ children: 'add' }).props.onPress();
-    });
+    addToCart(tree, 'item-1');
 
     mockMenuItems = [
       {
@@ -297,19 +307,15 @@ describe('OrdersScreen reactive item removal', () => {
       },
     ];
 
-    await act(async () => {
-      tree.root.findByProps({ children: 'add' }).props.onPress();
-    });
+    addToCart(tree, 'item-1');
 
-    expect(mockToastShow).not.toHaveBeenCalled();
+    expect(findRemovalToast(tree)).toBeNull();
   });
 
   it('dismisses an already-shown unavailable toast when switching to the delivered tab', async () => {
     const tree = await renderOrdersScreen();
 
-    await act(async () => {
-      tree.root.findByProps({ children: 'add' }).props.onPress();
-    });
+    addToCart(tree, 'item-1');
 
     mockMenuItems = [
       {
@@ -324,17 +330,41 @@ describe('OrdersScreen reactive item removal', () => {
       },
     ];
 
-    await act(async () => {
-      tree.root.findByProps({ children: 'add' }).props.onPress();
-    });
+    addToCart(tree, 'item-1');
 
-    expect(mockToastShow).toHaveBeenCalledWith(
-      strings.orders.itemHidden.replace('{name}', 'Maggie'),
-      { header: strings.orders.removedHeader, type: 'error' },
-    );
+    expect(findRemovalToast(tree)).not.toBeNull();
 
     switchTab(tree, 'delivered');
 
-    expect(mockToastDismiss).toHaveBeenCalled();
+    expect(findRemovalToast(tree)).toBeNull();
+  });
+
+  it('shows a single merged toast when multiple items are removed across separate updates', async () => {
+    const tree = await renderOrdersScreen();
+
+    mockMenuItems = [{ ...MAGGIE_ITEM }, { ...PANEER_ITEM }];
+
+    addToCart(tree, 'item-1');
+    addToCart(tree, 'item-2');
+
+    expect(isItemInCart(tree, 'item-1')).toBe(true);
+    expect(isItemInCart(tree, 'item-2')).toBe(true);
+
+    mockMenuItems = [{ ...PANEER_ITEM }];
+
+    addToCart(tree, 'item-1');
+
+    expect(isItemInCart(tree, 'item-1')).toBe(false);
+
+    mockMenuItems = [];
+
+    addToCart(tree, 'item-2');
+
+    expect(isItemInCart(tree, 'item-2')).toBe(false);
+
+    const toast = tree.root.findByProps({ testID: 'global-toast' });
+    expect(toast.props.message).toBe(
+      strings.orders.itemsDeleted.replace('{names}', 'Maggie, Paneer'),
+    );
   });
 });
