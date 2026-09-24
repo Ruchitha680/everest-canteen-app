@@ -224,6 +224,23 @@ describe('paymentIntentModel', () => {
       );
     });
 
+    it('rejects when the intent document exists but carries no data', async () => {
+      mockIntentDoc();
+      mockMintOrderId.mockResolvedValue('ORD-1234');
+      const { txGet, txUpdate } = makeClaimTx({
+        intentData: undefined as never,
+      });
+      mockRunTransaction.mockImplementation(
+        async (fn: (tx: MockClaimTx) => Promise<unknown>) => {
+          return fn({ get: txGet, set: jest.fn(), update: txUpdate });
+        },
+      );
+
+      await expect(
+        claimPaymentIntentAndCreateOrder('order_ABC', 'pay_1', buildOrder),
+      ).rejects.toBeInstanceOf(PaymentIntentMissingError);
+    });
+
     it('returns the existing order (idempotent) when a concurrent claim already fulfilled the intent', async () => {
       mockIntentDoc({ status: 'fulfilled', orderDocId: 'order-doc-1' });
 
