@@ -5,6 +5,7 @@ import type {
   NotificationTokenRecord,
 } from '../types/notification';
 import type { UserDocument } from '../types/user';
+import { logger } from '../utils/logger';
 
 const USERS_COLLECTION = 'users';
 const MAX_TOKENS = 8;
@@ -179,7 +180,7 @@ export async function getChefUserRecords(): Promise<
     }
 
     if (snapshot.empty) {
-      console.warn('[Notification] No Chef profiles found to notify');
+      logger.warn('[Notification] No Chef profiles found to notify');
       return [];
     }
 
@@ -195,7 +196,7 @@ export async function getChefUserRecords(): Promise<
         }))
     );
   } catch (err) {
-    console.error('[Notification] Chef token lookup failed:', err);
+    logger.error('[Notification] Chef token lookup failed:', err);
     return [];
   }
 }
