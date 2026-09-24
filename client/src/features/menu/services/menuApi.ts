@@ -1,6 +1,7 @@
 import type { MenuItem, ServiceStatus } from '../types';
 import { getAuthenticatedIdToken } from '../../../services/firebase/firebase';
 import { apiBaseUrl } from '../../../services/registrationApi';
+import { logger } from '../../../utils/logger';
 
 export function remoteSyncEnabled(): boolean {
   return process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC === 'on';
@@ -62,14 +63,14 @@ async function mutate(url: string, init: RequestInit): Promise<boolean> {
     const response = await fetch(url, init);
     if (!response.ok) {
       const body = await response.text().catch(() => '');
-      console.warn(
+      logger.warn(
         `Menu API ${init.method ?? 'GET'} ${url} failed with status ` +
           `${response.status}${body.trim() ? `: ${body.trim().slice(0, 200)}` : ''}`,
       );
     }
     return response.ok;
   } catch (error) {
-    console.warn(
+    logger.warn(
       `Menu API ${init.method ?? 'GET'} ${url} failed: ` +
         `${(error as Error).message ?? 'network error'}`,
     );
@@ -140,11 +141,6 @@ export async function seedRemoteMenuItems(
   }
 }
 
-/**
- * Canteen Open/Paused state over the same API. The value is a single
- * string, so both directions stay tiny and failure-tolerant like the
- * item helpers above.
- */
 function parseStatus(payload: unknown): ServiceStatus | null {
   const status = (payload as { status?: unknown } | null)?.status;
   return status === 'open' || status === 'paused' ? status : null;
