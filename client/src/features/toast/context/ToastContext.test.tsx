@@ -256,7 +256,6 @@ describe('ToastProvider', () => {
       'Maggie, Paneer were removed from the menu and your cart.',
     );
 
-    // No second toast was queued: a single lifecycle is enough to clear it.
     await act(async () => {
       jest.advanceTimersByTime(4000);
     });
