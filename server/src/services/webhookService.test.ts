@@ -216,6 +216,63 @@ describe('webhookService.handleRazorpayWebhook', () => {
     );
   });
 
+  it('swallows a failure to mark an amount-mismatched intent itself', async () => {
+    const body = capturedBody({ amount: 9999 });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockMarkFailed.mockRejectedValue(new Error('firestore down'));
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    await expect(
+      handleRazorpayWebhook(body, `sha256=${sign(body)}`),
+    ).resolves.toBeUndefined();
+
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to mark mismatched intent failed:'),
+      expect.any(Error),
+    );
+    consoleError.mockRestore();
+  });
+
+  it('ignores payment.failed for an unknown razorpay order', async () => {
+    const body = JSON.stringify({
+      event: 'payment.failed',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_29QQoUBi66xm2f',
+            order_id: 'order_RB58MiP5SPFYyM',
+          },
+        },
+      },
+    });
+    mockGetPaymentIntent.mockResolvedValue(null);
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockMarkFailed).not.toHaveBeenCalled();
+  });
+
+  it('ignores payment.failed once the intent is no longer pending', async () => {
+    const body = JSON.stringify({
+      event: 'payment.failed',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_29QQoUBi66xm2f',
+            order_id: 'order_RB58MiP5SPFYyM',
+          },
+        },
+      },
+    });
+    mockGetPaymentIntent.mockResolvedValue({ ...INTENT, status: 'fulfilled' });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockMarkFailed).not.toHaveBeenCalled();
+  });
+
   it('marks the intent failed on payment.failed', async () => {
     const body = JSON.stringify({
       event: 'payment.failed',
