@@ -74,9 +74,9 @@ export function storeOwnSession(uid: string, sessionId: string): void {
     }
     return;
   }
-  void AsyncStorage.setItem(ownSessionKey(uid), sessionId).catch((error) => {
-    console.error('[storeOwnSession] AsyncStorage write failed:', error);
-  });
+  void AsyncStorage.setItem(ownSessionKey(uid), sessionId).catch(
+    () => undefined,
+  );
 }
 
 export async function getOwnSession(uid: string): Promise<string | null> {

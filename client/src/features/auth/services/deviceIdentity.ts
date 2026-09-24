@@ -21,7 +21,7 @@ function writeToLocalStorage(value: string): void {
   try {
     window.localStorage.setItem(DEVICE_ID_KEY, value);
   } catch {
-    // ignore
+    return;
   }
 }
 
@@ -33,9 +33,7 @@ function generateDeviceId(): string {
     ) {
       return crypto.randomUUID();
     }
-  } catch {
-    // ignore
-  }
+  } catch {}
   return `${Date.now()}-${Math.random().toString(36).slice(2, 15)}`;
 }
 
