@@ -21,4 +21,8 @@ describe('normalizeIndianPhone', () => {
     expect(normalizeIndianPhone('abc')).toBe('abc');
     expect(normalizeIndianPhone('12345')).toBe('12345');
   });
+
+  it('keeps the +91 prefix for a 12-digit payload', () => {
+    expect(normalizeIndianPhone('+915098765432')).toBe('+915098765432');
+  });
 });
