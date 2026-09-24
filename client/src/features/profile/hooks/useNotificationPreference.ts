@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Linking, Platform } from 'react-native';
 import { enableWebNotifications } from '../../notifications/hooks/useFCMToken';
 import { setNotificationsEnabled as persistNotificationsEnabled } from '../services/profileService';
 import {
   getNotificationsEnabledSync,
   readNotificationPreference,
   readNotificationsEnabled,
+  refreshNotificationPreference,
   requestNotificationPermission,
   setNotificationPreference,
   subscribeNotificationsEnabled,
@@ -18,6 +19,17 @@ export function useNotificationPreference(
   setEnabled: (value: boolean) => Promise<void>;
 } {
   const [enabled, setEnabledState] = useState(getNotificationsEnabledSync);
+  const resampleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scheduleResample = useCallback(() => {
+    if (resampleTimer.current !== null) {
+      clearTimeout(resampleTimer.current);
+    }
+    resampleTimer.current = setTimeout(() => {
+      resampleTimer.current = null;
+      void refreshNotificationPreference();
+    }, 300);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -28,12 +40,33 @@ export function useNotificationPreference(
     });
     const unsubscribe = subscribeNotificationsEnabled((value) => {
       setEnabledState(value);
+      if (Platform.OS === 'android' && value) {
+        void getIdToken()
+          .then((idToken) => {
+            if (idToken) {
+              return persistNotificationsEnabled(true, idToken);
+            }
+          })
+          .catch(() => undefined);
+      }
     });
+    let appStateSubscription: { remove: () => void } | null = null;
+    if (Platform.OS !== 'web') {
+      appStateSubscription = AppState.addEventListener('change', () => {
+        void refreshNotificationPreference();
+        scheduleResample();
+      });
+    }
     return () => {
       active = false;
       unsubscribe();
+      appStateSubscription?.remove();
+      if (resampleTimer.current !== null) {
+        clearTimeout(resampleTimer.current);
+        resampleTimer.current = null;
+      }
     };
-  }, []);
+  }, [getIdToken, scheduleResample]);
 
   const setEnabled = useCallback(
     async (value: boolean) => {
@@ -52,6 +85,9 @@ export function useNotificationPreference(
         await persistNotificationsEnabled(value, idToken).catch(
           () => undefined,
         );
+      }
+      if (Platform.OS === 'android' && !value) {
+        Linking.openSettings().catch(() => undefined);
       }
     },
     [getIdToken],
