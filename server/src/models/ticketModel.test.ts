@@ -3,10 +3,15 @@ import {
   createTicket,
   deleteResolvedTicketAtomically,
   deleteTicketById,
+  getTicketById,
   getUserContact,
   getUserDisplayName,
+  listAllTickets,
+  listTicketIdsByStatus,
+  patchTicketRaisedByName,
   resolveOpenTicketAtomically,
   ticketIdExists,
+  updateTicketFields,
   type AtomicTicketOutcome,
 } from './ticketModel';
 import type { TicketDocument } from '../types/ticket';
@@ -15,10 +20,20 @@ jest.mock('../config/firebase', () => {
   const collection = jest.fn();
   const doc = jest.fn();
   const runTransaction = jest.fn();
-  return { getCanteenFirestore: () => ({ collection, doc, runTransaction }) };
+  return {
+    getCanteenFirestore: () => ({ collection, doc, runTransaction }),
+    ensureFirebaseAdminApp: jest.fn(() => 'admin-app'),
+  };
 });
+jest.mock('firebase-admin/auth', () => ({
+  getAuth: jest.fn(() => ({ getUser: jest.fn() })),
+}));
 
-import { getCanteenFirestore } from '../config/firebase';
+import {
+  ensureFirebaseAdminApp,
+  getCanteenFirestore,
+} from '../config/firebase';
+import { getAuth } from 'firebase-admin/auth';
 
 const mockCollection = jest.mocked(
   getCanteenFirestore().collection as jest.Mock,
@@ -27,6 +42,8 @@ const mockDoc = jest.mocked(getCanteenFirestore().doc as jest.Mock);
 const mockRunTransaction = jest.mocked(
   getCanteenFirestore().runTransaction as jest.Mock,
 );
+const mockEnsureFirebaseAdminApp = jest.mocked(ensureFirebaseAdminApp);
+const mockGetAuth = jest.mocked(getAuth);
 
 const TICKET: TicketDocument = {
   ticketId: 'TKT-123456',
@@ -58,6 +75,8 @@ describe('ticketModel', () => {
     mockCollection.mockReset();
     mockDoc.mockReset();
     mockRunTransaction.mockReset();
+    mockEnsureFirebaseAdminApp.mockReset();
+    mockGetAuth.mockReset();
   });
 
   it('createTicket stores the document under its ticketId in tickets/', async () => {
@@ -81,6 +100,116 @@ describe('ticketModel', () => {
 
     expect(doc).toHaveBeenCalledWith('TKT-123456');
     expect(deleteFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('getTicketById returns the document when it exists', async () => {
+    const get = jest
+      .fn()
+      .mockResolvedValue({ exists: true, data: () => TICKET });
+    const doc = jest.fn(() => ({ get }));
+    mockCollection.mockReturnValue({ doc } as never);
+
+    await expect(getTicketById('TKT-123456')).resolves.toEqual(TICKET);
+    expect(doc).toHaveBeenCalledWith('TKT-123456');
+  });
+
+  it('getTicketById returns null for a missing document', async () => {
+    const get = jest.fn().mockResolvedValue({ exists: false });
+    const doc = jest.fn(() => ({ get }));
+    mockCollection.mockReturnValue({ doc } as never);
+
+    await expect(getTicketById('TKT-000000')).resolves.toBeNull();
+  });
+
+  it('listAllTickets maps every document in the snapshot', async () => {
+    const get = jest.fn().mockResolvedValue({ docs: [{ data: () => TICKET }] });
+    mockCollection.mockReturnValue({ get } as never);
+
+    await expect(listAllTickets()).resolves.toEqual([TICKET]);
+  });
+
+  it('updateTicketFields patches the fields and bumps updatedAt', async () => {
+    const update = jest.fn().mockResolvedValue(undefined);
+    const doc = jest.fn(() => ({ update }));
+    mockCollection.mockReturnValue({ doc } as never);
+
+    await updateTicketFields('TKT-123456', {
+      title: 'New title',
+      description: 'Fixed now',
+    });
+
+    expect(update).toHaveBeenCalledWith({
+      title: 'New title',
+      description: 'Fixed now',
+      updatedAt: expect.any(String),
+    });
+  });
+
+  it('patchTicketRaisedByName backfills the display name', async () => {
+    const update = jest.fn().mockResolvedValue(undefined);
+    const doc = jest.fn(() => ({ update }));
+    mockCollection.mockReturnValue({ doc } as never);
+
+    await patchTicketRaisedByName('TKT-123456', 'Uma Gudhe');
+
+    expect(update).toHaveBeenCalledWith({ raisedByName: 'Uma Gudhe' });
+  });
+
+  it('listTicketIdsByStatus queries by status and extracts ticket ids', async () => {
+    const where = jest.fn().mockReturnThis();
+    const get = jest.fn().mockResolvedValue({
+      docs: [
+        { data: () => ({ ticketId: 'TKT-1' }) },
+        { data: () => ({ ticketId: 'TKT-2' }) },
+      ],
+    });
+    mockCollection.mockReturnValue({ where, get } as never);
+
+    await expect(listTicketIdsByStatus('Resolved')).resolves.toEqual([
+      'TKT-1',
+      'TKT-2',
+    ]);
+    expect(where).toHaveBeenCalledWith('status', '==', 'Resolved');
+  });
+
+  it('getUserContact falls back to the auth display name when the profile has none', async () => {
+    const mockGetUser = jest
+      .fn()
+      .mockResolvedValue({ displayName: '  Surya Rao  ' });
+    mockGetAuth.mockReturnValue({ getUser: mockGetUser } as never);
+    mockDoc.mockReturnValue({
+      get: jest.fn().mockResolvedValue({ get: () => '' }),
+    } as never);
+
+    await expect(getUserContact('user-5')).resolves.toEqual({
+      name: 'Surya Rao',
+    });
+    expect(mockEnsureFirebaseAdminApp).toHaveBeenCalled();
+    expect(mockGetUser).toHaveBeenCalledWith('user-5');
+  });
+
+  it('getUserContact falls back to the auth email local part', async () => {
+    const mockGetUser = jest
+      .fn()
+      .mockResolvedValue({ displayName: '', email: 'surya@example.com' });
+    mockGetAuth.mockReturnValue({ getUser: mockGetUser } as never);
+    mockDoc.mockReturnValue({
+      get: jest.fn().mockResolvedValue({ get: () => '' }),
+    } as never);
+
+    await expect(getUserContact('user-6')).resolves.toEqual({
+      name: 'surya',
+    });
+  });
+
+  it('getUserContact swallows auth lookup failures', async () => {
+    const mockGetUser = jest.fn().mockRejectedValue(new Error('auth down'));
+    mockGetAuth.mockReturnValue({ getUser: mockGetUser } as never);
+    mockDoc.mockReturnValue({
+      get: jest.fn().mockResolvedValue({ get: () => '' }),
+    } as never);
+
+    await expect(getUserContact('user-7')).resolves.toEqual({});
   });
 
   it('ticketIdExists queries the canteen tickets collection', async () => {
@@ -176,6 +305,15 @@ describe('ticketModel', () => {
         kind: 'wrong-status',
         status: 'Resolved',
       });
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('resolveOpenTicketAtomically reports missing without writing', async () => {
+      const { update } = transactionOver(null);
+
+      const outcome = await resolveOpenTicketAtomically('TKT-000000');
+
+      expect(outcome).toStrictEqual({ kind: 'missing' });
       expect(update).not.toHaveBeenCalled();
     });
 
