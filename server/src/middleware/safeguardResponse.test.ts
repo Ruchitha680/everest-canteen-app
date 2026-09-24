@@ -107,4 +107,18 @@ describe('safeguardResponse', () => {
 
     expect(res.body).toEqual({ user: {} });
   });
+
+  it('does not loop forever on repeated references to the same object', async () => {
+    const shared: Record<string, unknown> = { secret: 'hidden' };
+    const app = express();
+    app.use(express.json());
+    app.use(safeguardResponse);
+    app.post('/api/v1/test', (_req, res) => {
+      res.json({ first: shared, second: shared });
+    });
+
+    const res = await request(app).post('/api/v1/test').send({});
+
+    expect(res.body).toEqual({ first: {}, second: {} });
+  });
 });
