@@ -72,6 +72,30 @@ const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
 
 const MIN_NOTIFICATION_ENABLE_MS = 2000;
 
+const REMOVAL_MERGE_KEY = 'item-removal';
+
+function formatRemovalMessage(hidden: string[], deleted: string[]): string {
+  if (hidden.length === 0 && deleted.length === 0) {
+    return '';
+  }
+
+  const namesStr = [...hidden, ...deleted].join(', ');
+
+  if (hidden.length > 0 && deleted.length > 0) {
+    return strings.orders.itemsHidden.replace('{names}', namesStr);
+  }
+
+  if (deleted.length > 0) {
+    return deleted.length === 1
+      ? strings.orders.itemDeleted.replace('{name}', deleted[0]!)
+      : strings.orders.itemsDeleted.replace('{names}', namesStr);
+  }
+
+  return hidden.length === 1
+    ? strings.orders.itemHidden.replace('{name}', hidden[0]!)
+    : strings.orders.itemsHidden.replace('{names}', namesStr);
+}
+
 export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
   const theme = useTheme();
@@ -137,6 +161,10 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const prevItemsRef = useRef<
     Map<string, { name: string; isAvailable: boolean }>
   >(new Map());
+  const episodeNamesRef = useRef<{ hidden: string[]; deleted: string[] }>({
+    hidden: [],
+    deleted: [],
+  });
   const isFocused = useIsFocused();
 
   const [ordersRefresh, setOrdersRefresh] = useState(0);
@@ -362,27 +390,26 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       const removedNames = [...hiddenNames, ...deletedNames];
 
       if (removedNames.length > 0) {
-        const namesStr = removedNames.join(', ');
-        let msg: string;
-
-        if (hiddenNames.length > 0 && deletedNames.length > 0) {
-          msg = strings.orders.itemsHidden.replace('{names}', namesStr);
-        } else if (deletedNames.length > 0) {
-          msg =
-            deletedNames.length === 1
-              ? strings.orders.itemDeleted.replace('{name}', deletedNames[0]!)
-              : strings.orders.itemsDeleted.replace('{names}', namesStr);
-        } else {
-          msg =
-            hiddenNames.length === 1
-              ? strings.orders.itemHidden.replace('{name}', hiddenNames[0]!)
-              : strings.orders.itemsHidden.replace('{names}', namesStr);
-        }
+        const previous = episodeNamesRef.current;
+        const inSession = toast.isActive(REMOVAL_MERGE_KEY);
+        const episodeHidden = inSession
+          ? [...previous.hidden, ...hiddenNames]
+          : hiddenNames;
+        const episodeDeleted = inSession
+          ? [...previous.deleted, ...deletedNames]
+          : deletedNames;
+        const msg = formatRemovalMessage(episodeHidden, episodeDeleted);
 
         toast.show(msg, {
+          mergeKey: REMOVAL_MERGE_KEY,
           header: strings.orders.removedHeader,
           type: 'error',
         });
+
+        episodeNamesRef.current = {
+          hidden: episodeHidden,
+          deleted: episodeDeleted,
+        };
       }
 
       const next = new Map<string, { name: string; isAvailable: boolean }>();
@@ -404,7 +431,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   useEffect(() => {
     if (statusTab !== 'ongoing') {
-      toast.dismiss();
+      episodeNamesRef.current = { hidden: [], deleted: [] };
+      toast.dismiss(REMOVAL_MERGE_KEY);
     }
   }, [statusTab, toast]);
 

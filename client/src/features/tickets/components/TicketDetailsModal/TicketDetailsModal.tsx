@@ -62,7 +62,6 @@ export function TicketDetailsModal({
   const [state, setState] = useState<DetailsState>({ kind: 'loading' });
   const prevVisibleRef = useRef(false);
 
-
   if (visible && !prevVisibleRef.current) {
     prevVisibleRef.current = true;
     setState({ kind: 'loading' });

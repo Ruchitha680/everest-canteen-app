@@ -15,15 +15,18 @@ export interface ToastMessage {
   header?: string;
   type?: ToastType;
   duration?: number;
+  mergeKey?: string;
 }
 
 export interface ToastOptions {
   header?: string;
   type?: ToastType;
   duration?: number;
+  mergeKey?: string;
 }
 
 export interface ToastContextValue {
-  show: (message: string, options?: ToastOptions) => void;
-  dismiss: () => void;
+  show: (message: string, options?: ToastOptions) => boolean;
+  dismiss: (mergeKey?: string) => void;
+  isActive: (mergeKey: string) => boolean;
 }

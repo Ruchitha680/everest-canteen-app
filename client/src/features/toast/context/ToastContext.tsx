@@ -20,43 +20,105 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<ToastMessage | null>(null);
   const queueRef = useRef<ToastMessage[]>([]);
   const hasCurrentRef = useRef(false);
+  const activeRef = useRef<ToastMessage | null>(null);
 
   const advance = useCallback(() => {
     const next = queueRef.current.shift();
     if (!next) {
+      activeRef.current = null;
       hasCurrentRef.current = false;
       setCurrent(null);
       return;
     }
+    activeRef.current = next;
     setCurrent(next);
   }, []);
 
-  const dismiss = useCallback(() => {
+  const dismiss = useCallback((mergeKey?: string) => {
+    if (mergeKey) {
+      queueRef.current = queueRef.current.filter(
+        (queued) => queued.mergeKey !== mergeKey,
+      );
+      const active = activeRef.current;
+      if (active?.mergeKey === mergeKey) {
+        activeRef.current = null;
+        hasCurrentRef.current = false;
+        setCurrent(null);
+      }
+      return;
+    }
+
+    activeRef.current = null;
     hasCurrentRef.current = false;
     setCurrent(null);
   }, []);
 
-  const show = useCallback((message: string, options?: ToastOptions) => {
-    const toast: ToastMessage = {
-      id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      message,
-      header: options?.header,
-      type: options?.type,
-      duration: options?.duration,
-    };
+  const show = useCallback(
+    (message: string, options?: ToastOptions): boolean => {
+      const mergeKey = options?.mergeKey;
 
-    if (hasCurrentRef.current) {
-      queueRef.current.push(toast);
-      return;
-    }
+      if (mergeKey) {
+        const active = activeRef.current;
+        if (active?.mergeKey === mergeKey) {
+          activeRef.current = {
+            ...active,
+            message,
+            header: options?.header ?? active.header,
+            type: options?.type ?? active.type,
+            duration: options?.duration ?? active.duration,
+          };
+          setCurrent(activeRef.current);
+          return true;
+        }
 
-    hasCurrentRef.current = true;
-    setCurrent(toast);
+        const queuedIndex = queueRef.current.findIndex(
+          (queued) => queued.mergeKey === mergeKey,
+        );
+        if (queuedIndex !== -1) {
+          const queued = queueRef.current[queuedIndex]!;
+          queueRef.current[queuedIndex] = {
+            ...queued,
+            message,
+            header: options?.header ?? queued.header,
+            type: options?.type ?? queued.type,
+            duration: options?.duration ?? queued.duration,
+          };
+          return true;
+        }
+      }
+
+      const toast: ToastMessage = {
+        id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        message,
+        header: options?.header,
+        type: options?.type,
+        duration: options?.duration,
+        mergeKey,
+      };
+
+      if (hasCurrentRef.current) {
+        queueRef.current.push(toast);
+        return false;
+      }
+
+      activeRef.current = toast;
+      hasCurrentRef.current = true;
+      setCurrent(toast);
+      return false;
+    },
+    [],
+  );
+
+  const isActive = useCallback((mergeKey: string): boolean => {
+    return (
+      activeRef.current?.mergeKey === mergeKey ||
+      queueRef.current.some((queued) => queued.mergeKey === mergeKey)
+    );
   }, []);
 
   const value = useMemo<ToastContextValue>(
-    () => ({ show, dismiss }),
-    [show, dismiss],
+    () => ({ show, dismiss, isActive }),
+    [show, dismiss, isActive],
   );
 
   return (
