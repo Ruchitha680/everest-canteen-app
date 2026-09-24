@@ -115,6 +115,20 @@ describe('signInWithPasswordServerSide', () => {
     ).rejects.toThrow(/Firebase Auth sign-in rejected/);
   });
 
+  it('treats a non-JSON error response as an unknown Auth failure', async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => {
+        throw new Error('invalid json');
+      },
+    } as unknown as Response);
+
+    await expect(
+      signInWithPasswordServerSide('me@everest.engineering', 'nope'),
+    ).rejects.toThrow('Firebase Auth sign-in rejected (500): (no message)');
+  });
+
   it('throws when the response carries no identity', async () => {
     mockFetch.mockResolvedValue(jsonResponse(200, {}));
 
