@@ -1,0 +1,76 @@
+import { View } from 'react-native';
+
+import { InlineWarning } from '../../../../components/InlineWarning/InlineWarning';
+import strings from '../../../../constants/strings.json';
+import { useResponsive } from '../../../../utils/responsive';
+import type { ServiceStatus } from '../../../menu/types';
+import type { CartLine, CartTotals } from '../../types';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { CartLineRow } from '../CartLineRow/CartLineRow';
+import { CartSalesFooter } from '../CartSalesFooter/CartSalesFooter';
+import { PlaceOrderButton } from '../PlaceOrderButton/PlaceOrderButton';
+import { createStyles } from './CartOrderCard.styles';
+
+interface CartOrderCardProps {
+  lines: CartLine[];
+  totals: CartTotals;
+  canPlaceOrder: boolean;
+  canteenStatus: ServiceStatus;
+  placing: boolean;
+  isCompact: boolean;
+  onPlaceOrder: () => void;
+}
+
+export function CartOrderCard({
+  lines,
+  totals,
+  canPlaceOrder,
+  canteenStatus,
+  placing,
+  isCompact,
+  onPlaceOrder,
+}: CartOrderCardProps) {
+  const theme = useTheme();
+  const responsive = useResponsive();
+  const styles = createStyles(theme, { scale: responsive.scale });
+
+  const disabled =
+    totals.totalItems === 0 ||
+    placing ||
+    !canPlaceOrder ||
+    canteenStatus === 'paused';
+
+  return (
+    <View style={styles.card}>
+      {lines.map((line, index) => (
+        <CartLineRow
+          key={line.id}
+          item={line}
+          showDivider={index < lines.length - 1}
+        />
+      ))}
+
+      {lines
+        .filter((line) => line.isBelowMinimum)
+        .map((line) => (
+          <View key={`warn-${line.id}`} style={styles.warningRow}>
+            <InlineWarning
+              message={strings.realtimeSync.minQuantityWarning
+                .replace('{itemName}', line.name)
+                .replace('{minQty}', String(line.requiredMinimum))}
+              testID={`warning-${line.id}`}
+            />
+          </View>
+        ))}
+
+      <CartSalesFooter totals={totals} isCompact={isCompact} />
+
+      <PlaceOrderButton
+        label={strings.orders.placeOrder}
+        amount={totals.formattedTotal}
+        disabled={disabled}
+        onPress={onPlaceOrder}
+      />
+    </View>
+  );
+}

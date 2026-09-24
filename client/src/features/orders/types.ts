@@ -1,3 +1,24 @@
+export type StatusTab = 'ongoing' | 'delivered';
+
+export interface CartLine {
+  id: string;
+  name: string;
+  price: number;
+  imageUrl: string | null;
+  qty: number;
+  minQuantity: number | null;
+  maxQuantity: number | null;
+  isUnavailable: boolean;
+  isBelowMinimum: boolean;
+  requiredMinimum: number | null;
+}
+
+export interface CartTotals {
+  totalItems: number;
+  formattedTotal: string;
+  countLabel: string;
+}
+
 export interface OrderLineItem {
   itemId: string;
   name: string;
