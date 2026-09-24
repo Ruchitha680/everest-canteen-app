@@ -40,6 +40,7 @@ interface CheckSessionParams {
   deviceInfo?: {
     userAgent?: string;
     platform?: 'web' | 'android';
+    deviceId?: string;
   };
   fcmToken?: string;
 }
@@ -125,10 +126,15 @@ export async function checkSession(params: CheckSessionParams): Promise<{
       !Number.isFinite(lastActiveMs) ||
       Date.now() - lastActiveMs >= SESSION_STALE_MS;
     const priorActive = snap.exists && !isInvalidated && !isStale;
+    const incomingDeviceId = deviceInfo?.deviceId ?? null;
+    const sameDevice =
+      incomingDeviceId !== null &&
+      typeof data.deviceInfo?.deviceId === 'string' &&
+      incomingDeviceId === data.deviceInfo.deviceId;
     const priorActiveFcmToken =
       typeof data.activeFcmToken === 'string' ? data.activeFcmToken : null;
 
-    if (priorActive) {
+    if (priorActive && !sameDevice) {
       return {
         conflict: true as const,
         sessionId: typeof data.sessionId === 'string' ? data.sessionId : '',
