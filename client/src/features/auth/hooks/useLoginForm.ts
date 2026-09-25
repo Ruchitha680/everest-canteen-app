@@ -43,11 +43,6 @@ export interface LoginForm {
   handleGoBack: () => Promise<void>;
 }
 
-/**
- * Owns the sign-in form and the session-conflict resolution: field values and
- * per-field errors, the submit lock, the success redirect (deferred until the
- * session reports authenticated) and the "Continue here" takeover.
- */
 export function useLoginForm({
   onSignIn,
   onConflictChange,
