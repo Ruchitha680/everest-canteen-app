@@ -10,9 +10,13 @@ export const createStyles = ({
 }: Theme) =>
   StyleSheet.create({
     content: {
-      alignItems: 'center',
-      gap: spacing.sm,
+      gap: spacing.md,
       paddingBottom: spacing.md,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xl,
     },
     iconCircle: {
       width: spacing.xxl + spacing.lg,
@@ -21,26 +25,31 @@ export const createStyles = ({
       backgroundColor: colors.lightDelete,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: spacing.xs,
+      flexShrink: 0,
+    },
+    textBlock: {
+      flex: 1,
+      gap: spacing.xs,
+      minWidth: 0,
     },
     title: {
       fontFamily: fonts.bold,
       fontSize: typography.size.md + 2,
       color: colors.heading,
-      textAlign: 'center',
+      textAlign: 'left',
     },
     message: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       lineHeight: typography.size.sm + 6,
       color: colors.textSecondary,
-      textAlign: 'center',
+      textAlign: 'left',
     },
     actions: {
       flexDirection: 'row',
       gap: spacing.sm,
       alignSelf: 'stretch',
-      marginTop: spacing.sm + 2,
+      marginTop: spacing.xs,
     },
     button: {
       flex: 1,
