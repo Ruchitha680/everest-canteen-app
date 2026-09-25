@@ -41,7 +41,6 @@ export function useTicketsActions({
     toast.show(message, { header, type: 'success' });
   }
 
-  // Stable prefill so reopening the sheet doesn't reset the form mid-edit.
   const editInitialValues = useMemo(() => {
     if (!editingTicket) {
       return undefined;
