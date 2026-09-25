@@ -91,10 +91,11 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const [selectedStatusId, setSelectedStatusId] = useState(OPEN_TAB_ID);
 
   // Tabs keep inactive screens attached (detachInactiveScreens: false) so
-  // switching never re-layouts the ticket list. A blur listener (not
-  // useIsFocused) dismisses the screen's overlays so a form, details or
-  // confirmation dialog can't linger over another tab: with no overlay open
-  // the dismiss setters are no-ops and React bails out.
+  // switching never re-layouts the ticket list. Dismiss modal overlays when
+  // the screen loses focus so a form, details or confirmation dialog can't
+  // linger over another tab. A blur listener (not useIsFocused) is used so
+  // tab switches don't force a re-render of the whole list: with no overlay
+  // open the dismiss setters are no-ops and React bails out.
   const navigation = useNavigation();
 
   const scrollRef = useRef<ScrollView>(null);
