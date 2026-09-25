@@ -150,6 +150,7 @@ export const MenuItemCard = memo(function MenuItemCard({
                 disabled={unavailable}
                 quantity={quantity}
                 min={item.minQuantity ?? undefined}
+                allowEmpty
                 max={item.maxQuantity ?? DEFAULT_MAX_QUANTITY}
                 onIncrement={
                   onIncrement ? () => onIncrement(item.id) : () => {}

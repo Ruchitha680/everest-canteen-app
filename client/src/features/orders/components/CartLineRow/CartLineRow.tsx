@@ -74,6 +74,7 @@ export function CartLineRow({ item, showDivider }: CartLineRowProps) {
                   cart.decrement(item.id, item.minQuantity ?? undefined)
                 }
                 min={item.minQuantity ?? undefined}
+                allowEmpty
                 minTooltip={
                   item.minQuantity
                     ? strings.menu.minQuantityTooltip.replace(

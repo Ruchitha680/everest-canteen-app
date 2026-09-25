@@ -17,12 +17,13 @@ export interface QuantityStepperStyleOverrides {
   count?: StyleProp<TextStyle>;
 }
 
-interface QuantityStepperProps {
+export interface QuantityStepperProps {
   quantity: number;
   onIncrement: () => void;
   onDecrement: () => void;
   disabled?: boolean;
   min?: number;
+  allowEmpty?: boolean;
   max?: number;
   minTooltip?: string;
   maxTooltip?: string;
@@ -36,6 +37,7 @@ export function QuantityStepper({
   onDecrement,
   disabled = false,
   min,
+  allowEmpty = false,
   max,
   minTooltip,
   maxTooltip,
@@ -44,7 +46,13 @@ export function QuantityStepper({
 }: QuantityStepperProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
-  const atMin = min !== undefined && quantity <= min;
+
+  // Mirrors CartContext: only a minimum above one is an enforced floor, so a
+  // single-unit line can always be deselected down to zero.
+  const enforcedMin = min !== undefined && min > 1;
+  const effectiveMin = allowEmpty ? (enforcedMin ? (min as number) : 0) : min;
+
+  const atMin = effectiveMin !== undefined && quantity <= effectiveMin;
   const atMax = max !== undefined && quantity >= max;
 
   return (
@@ -57,7 +65,7 @@ export function QuantityStepper({
       ]}
     >
       <Tooltip
-        content={atMin ? (minTooltip ?? '') : ''}
+        content={enforcedMin && atMin ? (minTooltip ?? '') : ''}
         testID={`${testID}-decrement-tooltip`}
       >
         <Pressable
@@ -80,6 +88,7 @@ export function QuantityStepper({
           </Text>
         </Pressable>
       </Tooltip>
+
       <Text
         testID={`${testID}-count`}
         style={[
@@ -90,6 +99,7 @@ export function QuantityStepper({
       >
         {quantity}
       </Text>
+
       <Tooltip
         content={atMax ? (maxTooltip ?? '') : ''}
         testID={`${testID}-increment-tooltip`}

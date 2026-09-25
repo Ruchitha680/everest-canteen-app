@@ -118,18 +118,44 @@ describe('MenuItemCard', () => {
     ).toBe(true);
   });
 
-  it('disables the decrement button at the item minimum', async () => {
+  it('lets the last unit be removed when the item minimum is one', async () => {
+    let decrements = 0;
     const minItem: MenuItem = { ...availableItem, minQuantity: 1 };
     const tree = await renderCard(
-      <MenuItemCard item={minItem} role="user" quantity={1} />,
+      <MenuItemCard
+        item={minItem}
+        role="user"
+        quantity={1}
+        onDecrement={() => {
+          decrements += 1;
+        }}
+      />,
     );
-
     const count = tree.root.findByProps({ testID: 'quantity-stepper-count' });
     const dec = tree.root.findByProps({
       testID: 'quantity-stepper-decrement',
     });
 
     expect(count.props.children).toBe(1);
+    expect(dec.props.accessibilityState.disabled).toBe(false);
+    expect(typeof dec.props.onPress).toBe('function');
+
+    await act(async () => {
+      dec.props.onPress();
+    });
+    expect(decrements).toBe(1);
+  });
+
+  it('disables the decrement button when the item minimum is above one', async () => {
+    const minItem: MenuItem = { ...availableItem, minQuantity: 2 };
+    const tree = await renderCard(
+      <MenuItemCard item={minItem} role="user" quantity={2} />,
+    );
+
+    const dec = tree.root.findByProps({
+      testID: 'quantity-stepper-decrement',
+    });
+
     expect(dec.props.disabled).toBe(false);
     expect(dec.props.accessibilityState.disabled).toBe(true);
     expect(dec.props.onPress).toBeUndefined();
