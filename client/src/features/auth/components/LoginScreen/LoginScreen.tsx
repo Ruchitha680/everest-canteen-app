@@ -13,16 +13,7 @@ import { LoginHeader } from './LoginHeader';
 
 interface LoginScreenProps {
   onSignIn?: (role: Role) => void;
-  /** True right after an involuntary session revocation (spec 010, Q2). */
   sessionExpired?: boolean;
-  /**
-   * Signals the parent whenever sign-in.tsx must suppress its automatic
-   * redirect to /menu, which would otherwise unmount this component before
-   * the user can act on a session-conflict prompt (or before the conflict
-   * check has settled). Arm it while a sign-in attempt is in flight and leave
-   * it armed while the conflict popup is up; release it once the attempt
-   * resolves cleanly or the user resolves the conflict.
-   */
   onConflictChange?: (blocked: boolean) => void;
 }
 
