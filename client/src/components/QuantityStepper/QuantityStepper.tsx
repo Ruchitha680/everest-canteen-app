@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   Pressable,
   Text,
@@ -54,6 +55,7 @@ export function QuantityStepper({
 
   const atMin = effectiveMin !== undefined && quantity <= effectiveMin;
   const atMax = max !== undefined && quantity >= max;
+  const sharedAnchorRef = useRef<React.ElementRef<typeof Pressable>>(null);
 
   return (
     <View
@@ -67,6 +69,7 @@ export function QuantityStepper({
       <Tooltip
         content={enforcedMin && atMin ? (minTooltip ?? '') : ''}
         maxWidth={tooltipMaxWidth}
+        anchorRef={sharedAnchorRef}
         testID={`${testID}-decrement-tooltip`}
       >
         <Pressable
@@ -104,10 +107,12 @@ export function QuantityStepper({
       <Tooltip
         content={atMax ? (maxTooltip ?? '') : ''}
         maxWidth={tooltipMaxWidth}
+        anchorRef={sharedAnchorRef}
         testID={`${testID}-increment-tooltip`}
       >
         <Pressable
           testID={`${testID}-increment`}
+          ref={sharedAnchorRef}
           accessibilityRole="button"
           accessibilityLabel="Increase quantity"
           accessibilityState={{ disabled: disabled || atMax }}

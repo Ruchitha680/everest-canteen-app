@@ -331,6 +331,37 @@ describe('QuantityStepper', () => {
     expect(increment?.props.placement).toBeUndefined();
   });
 
+  it('anchors both tooltips to one trigger so the bubbles line up', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <TooltipHostProvider>
+          <ThemeProvider>
+            <QuantityStepper
+              quantity={2}
+              min={2}
+              max={20}
+              minTooltip="Min order is 2 units"
+              maxTooltip="Max order is 20 units"
+              onIncrement={() => {}}
+              onDecrement={() => {}}
+            />
+          </ThemeProvider>
+        </TooltipHostProvider>,
+      );
+    });
+
+    const tooltips = tree.root.findAllByType(Tooltip);
+    const decrement = tooltips.find(
+      (t) => t.props.testID === 'quantity-stepper-decrement-tooltip',
+    );
+    const increment = tooltips.find(
+      (t) => t.props.testID === 'quantity-stepper-increment-tooltip',
+    );
+    expect(decrement?.props.anchorRef).toBeDefined();
+    expect(decrement?.props.anchorRef).toBe(increment?.props.anchorRef);
+  });
+
   it('caps both tooltips to the width the caller reserves', async () => {
     let tree!: renderer.ReactTestRenderer;
 

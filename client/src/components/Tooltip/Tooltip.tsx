@@ -27,6 +27,7 @@ interface TooltipProps {
   placement?: VerticalSide;
   autoHideMs?: number;
   maxWidth?: number;
+  anchorRef?: React.RefObject<unknown>;
   testID?: string;
   wrapperStyle?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
@@ -42,6 +43,7 @@ export function Tooltip({
   placement = 'above',
   autoHideMs = DEFAULT_AUTO_HIDE_MS,
   maxWidth,
+  anchorRef,
   testID = 'tooltip',
   wrapperStyle,
   textStyle,
@@ -113,13 +115,23 @@ export function Tooltip({
       id: hostId,
       content,
       styles,
-      triggerRef,
+      triggerRef: anchorRef ?? triggerRef,
       textStyle,
       placement,
       maxWidth,
     });
     return () => host.unregister(hostId);
-  }, [show, content, styles, host, hostId, textStyle, placement, maxWidth]);
+  }, [
+    show,
+    content,
+    styles,
+    host,
+    hostId,
+    anchorRef,
+    textStyle,
+    placement,
+    maxWidth,
+  ]);
 
   const pressIn = () => {
     engage();
