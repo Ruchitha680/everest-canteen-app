@@ -7,11 +7,6 @@ import { scale as scaleByWidth } from '../../../utils/responsive';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { createStyles } from '../components/LoginScreen/LoginScreen.styles';
 
-/**
- * Single source for the Login screen's responsive styles: the compact
- * breakpoint, safe-area insets and the width-based scale function are all
- * derived here so the screen and its form/header share one configuration.
- */
 export function useLoginStyles() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
