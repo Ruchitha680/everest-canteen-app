@@ -146,7 +146,7 @@ If the application receives a payment result that cannot be trusted — tampered
 - The existing authentication system identifies the ordering user; orders belong to exactly one authenticated account.
 - Menu prices are whole rupees today, but totals are formatted with two decimals to satisfy the specified design and future-proof pricing.
 - Android delivery of the payment sheet uses Razorpay's official native module (requiring a development build instead of Expo Go); Web uses Razorpay's hosted checkout script — this platform split is hidden behind one internal checkout interface.
-- "Today · 3:00 AM" style timestamps render in the device's local timezone; non-same-day orders show their date instead of "Today".
+- Order timestamps always render the placed date and time together in the device's local timezone, using a 12-hour clock with AM/PM. Same-day orders are labelled "Today · 3:00 AM"; any other day is labelled "23 Aug 2026 · 3:00 PM".
 - ORD-#### references are 4-digit numeric identifiers generated server-side and guaranteed unique within the canteen's order history.
 - Order history growth is modest (canteen scale); pagination is not required for v1 beyond newest-first ordering.
 - Refunds, order cancellation, delivery/status progression beyond "Confirmed", and the Delivered tab's real data are out of scope for this feature.
