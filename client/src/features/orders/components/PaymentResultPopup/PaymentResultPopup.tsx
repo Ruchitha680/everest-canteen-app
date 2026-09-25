@@ -96,10 +96,12 @@ export function PaymentResultPopup({
                 testID="payment-result-icon"
               />
             </View>
-            <Text style={styles.title}>{popup.title}</Text>
-            <Text style={styles.message} numberOfLines={3}>
-              {popup.message}
-            </Text>
+            <View style={styles.content}>
+              <Text style={styles.title}>{popup.title}</Text>
+              <Text style={styles.message} numberOfLines={3}>
+                {popup.message}
+              </Text>
+            </View>
           </View>
         )}
       </Pressable>
