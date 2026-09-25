@@ -18,11 +18,13 @@ import {
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './Tooltip.styles';
 import { useTooltipHost } from './context/TooltipHost';
+import type { VerticalSide } from './positioning';
 
 interface TooltipProps {
   content: string;
   children: React.ReactNode;
   visible?: boolean;
+  placement?: VerticalSide;
   testID?: string;
   wrapperStyle?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
@@ -34,6 +36,7 @@ export function Tooltip({
   content,
   children,
   visible = false,
+  placement = 'above',
   testID = 'tooltip',
   wrapperStyle,
   textStyle,
@@ -76,9 +79,16 @@ export function Tooltip({
     if (!show || !content) {
       return undefined;
     }
-    host.register({ id: hostId, content, styles, triggerRef, textStyle });
+    host.register({
+      id: hostId,
+      content,
+      styles,
+      triggerRef,
+      textStyle,
+      placement,
+    });
     return () => host.unregister(hostId);
-  }, [show, content, styles, host, hostId, textStyle]);
+  }, [show, content, styles, host, hostId, textStyle, placement]);
 
   const childHandlers = {
     onPressIn: () => setPressed(true),

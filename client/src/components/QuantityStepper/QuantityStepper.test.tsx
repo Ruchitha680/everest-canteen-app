@@ -1,6 +1,7 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
 import { TooltipHostProvider } from '../Tooltip/context/TooltipHost';
+import { Tooltip } from '../Tooltip/Tooltip';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { QuantityStepper } from './QuantityStepper';
 
@@ -298,6 +299,30 @@ describe('QuantityStepper', () => {
         children: 'Minimum order is 2 units',
       }),
     ).toBeDefined();
+  });
+
+  it('places the minimum tooltip below the stepper so it clears the name', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <TooltipHostProvider>
+          <ThemeProvider>
+            <QuantityStepper
+              quantity={2}
+              min={2}
+              minTooltip="Minimum order is 2 units"
+              onIncrement={() => {}}
+              onDecrement={() => {}}
+            />
+          </ThemeProvider>
+        </TooltipHostProvider>,
+      );
+    });
+
+    const tooltip = tree.root
+      .findAllByType(Tooltip)
+      .find((t) => t.props.testID === 'quantity-stepper-decrement-tooltip');
+    expect(tooltip?.props.placement).toBe('below');
   });
 
   it('renders no minimum tooltip when the minimum is one (not a hard floor)', async () => {

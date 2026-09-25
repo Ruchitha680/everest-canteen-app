@@ -9,6 +9,7 @@ import {
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Tooltip } from '../Tooltip/Tooltip';
+import type { VerticalSide } from '../Tooltip/positioning';
 import { createStyles } from './QuantityStepper.styles';
 
 export interface QuantityStepperStyleOverrides {
@@ -26,6 +27,7 @@ export interface QuantityStepperProps {
   allowEmpty?: boolean;
   max?: number;
   minTooltip?: string;
+  minTooltipPlacement?: VerticalSide;
   maxTooltip?: string;
   testID?: string;
   styleOverrides?: QuantityStepperStyleOverrides;
@@ -40,6 +42,7 @@ export function QuantityStepper({
   allowEmpty = false,
   max,
   minTooltip,
+  minTooltipPlacement = 'below',
   maxTooltip,
   testID = 'quantity-stepper',
   styleOverrides,
@@ -47,8 +50,6 @@ export function QuantityStepper({
   const theme = useTheme();
   const styles = createStyles(theme);
 
-  // Mirrors CartContext: only a minimum above one is an enforced floor, so a
-  // single-unit line can always be deselected down to zero.
   const enforcedMin = min !== undefined && min > 1;
   const effectiveMin = allowEmpty ? (enforcedMin ? (min as number) : 0) : min;
 
@@ -66,6 +67,7 @@ export function QuantityStepper({
     >
       <Tooltip
         content={enforcedMin && atMin ? (minTooltip ?? '') : ''}
+        placement={minTooltipPlacement}
         testID={`${testID}-decrement-tooltip`}
       >
         <Pressable

@@ -83,6 +83,7 @@ export function CartLineRow({ item, showDivider }: CartLineRowProps) {
                       )
                     : undefined
                 }
+                minTooltipPlacement="below"
                 max={item.maxQuantity ?? DEFAULT_MAX_QUANTITY}
                 maxTooltip={
                   item.maxQuantity
