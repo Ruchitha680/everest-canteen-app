@@ -1,0 +1,56 @@
+import { Pressable, Text, View } from 'react-native';
+
+import { useResponsive } from '../../../../utils/responsive';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { createStyles } from './PlaceOrderButton.styles';
+
+interface PlaceOrderButtonProps {
+  label: string;
+  amount: string;
+  disabled: boolean;
+  onPress: () => void;
+}
+
+export function PlaceOrderButton({
+  label,
+  amount,
+  disabled,
+  onPress,
+}: PlaceOrderButtonProps) {
+  const theme = useTheme();
+  const responsive = useResponsive();
+  const styles = createStyles(theme, { scale: responsive.scale });
+
+  return (
+    <View style={styles.area}>
+      <Pressable
+        testID="place-order-button"
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} · ${amount}`}
+        accessibilityState={{ disabled }}
+        style={(state) => {
+          const { pressed, hovered } = state as typeof state & {
+            hovered?: boolean;
+          };
+
+          return [
+            styles.button,
+            (hovered || pressed) && styles.buttonHovered,
+            disabled && styles.buttonDisabled,
+          ];
+        }}
+      >
+        <View style={styles.content}>
+          <Text style={styles.label} testID="place-order-label">
+            {label}
+          </Text>
+          <Text style={styles.amount} testID="place-order-amount">
+            {amount}
+          </Text>
+        </View>
+      </Pressable>
+    </View>
+  );
+}

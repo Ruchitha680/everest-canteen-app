@@ -11,9 +11,6 @@ interface Props {
   onResult: (result: CheckoutResult) => void;
 }
 
-// Razorpay can fire the success handler after ondismiss; for UPI that can be
-// the full external-app round-trip. Keep the grace window at least that long
-// so a genuine success never collapses into a spurious 'cancelled'.
 const CHECKOUT_JS_URL =
   'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
 const ONDISMISS_GRACE_MS = 10_000;

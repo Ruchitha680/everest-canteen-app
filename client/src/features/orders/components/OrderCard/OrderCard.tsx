@@ -12,7 +12,6 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './OrderCard.styles';
 import { formatOrderTimestamp } from './formatOrderTimestamp';
 
-/** Per-instance test hooks so each surface can keep its own selectors. */
 export interface OrderCardTestIds {
   root?: string;
   amount?: string;
@@ -22,22 +21,9 @@ export interface OrderCardTestIds {
 
 interface OrderCardProps {
   order: OrderSummary;
-  /**
-   * Known contact to prefer (e.g. the signed-in user's own profile on the
-   * customer side). Falls back to resolving from the order's uid server-side.
-   */
   contact?: UserContact;
-  /**
-   * Hides the customer name/phone rows (user side). The chef side always
-   * renders them for order handoff, so it keeps the default `true`.
-   */
   showContact?: boolean;
-  /**
-   * Chef-only completion control (FR-005): customer surfaces never pass
-   * it, so the button simply does not exist there.
-   */
   onMarkDone?: () => void;
-  /** True while the mark-as-done API call is in flight. */
   markingDone?: boolean;
   testIDs?: OrderCardTestIds;
 }

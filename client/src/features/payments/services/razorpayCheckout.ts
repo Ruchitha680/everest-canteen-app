@@ -10,11 +10,6 @@ import type {
 const CHECKOUT_JS_URL =
   'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
 
-// UPI redirects to an external app and only fires the success handler on
-// return, so a genuine success needs a grace window that covers that
-// round-trip. Dismissal alone is NOT a failure: after the grace window it
-// resolves as 'unconfirmed' so the caller waits on the server webhook
-// authority instead of falsely cancelling a real charge.
 const ONDISMISS_GRACE_MS = 10_000;
 
 type WebRazorpayInstance = {
@@ -111,7 +106,6 @@ async function openNativeCheckout(
   session: CheckoutSession,
 ): Promise<CheckoutResult> {
   try {
-    // Lazy require keeps the native module off web paths and works under Jest.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const RazorpayNative = require('react-native-razorpay') as {
       default: {

@@ -15,17 +15,8 @@ export type CheckoutConfirmation = {
   razorpayOrderId: string;
   razorpayPaymentId: string;
   razorpaySignature: string;
-  /**
-   * The signed-in customer's own display name + phone, captured from their
-   * profile so the order can carry a resolvable snapshot in Firestore even
-   * when a server-side profile lookup is unavailable.
-   */
   customerName?: string;
   customerPhone?: string;
-  /**
-   * The FCM token of the device actively placing the order, so the "Order is
-   * Preparing" notification reaches exactly the device that placed it.
-   */
   fcmToken?: string;
 };
 
