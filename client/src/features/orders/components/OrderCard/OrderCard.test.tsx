@@ -152,6 +152,74 @@ describe('OrderCard', () => {
     }
   });
 
+  it('renders every calendar month with the correct short name', () => {
+    const now = new Date(2026, 7, 24, 10, 0, 0, 0);
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+
+    months.forEach((month, index) => {
+      const date = new Date(2025, index, 10, 14, 5, 0, 0);
+      expect(formatOrderTimestamp(date.toISOString(), now)).toBe(
+        `10 ${month} 2025 · 2:05 PM`,
+      );
+    });
+  });
+
+  it('keeps the clock time when an order crosses a year boundary', () => {
+    const now = new Date(2026, 5, 15, 12, 0, 0, 0);
+    const cases: Array<[Date, string]> = [
+      [new Date(2025, 11, 31, 23, 59, 0, 0), '31 Dec 2025 · 11:59 PM'],
+      [new Date(2026, 0, 1, 0, 1, 0, 0), '1 Jan 2026 · 12:01 AM'],
+    ];
+
+    for (const [date, expected] of cases) {
+      expect(formatOrderTimestamp(date.toISOString(), now)).toBe(expected);
+    }
+  });
+
+  it('renders a leap-day order with the correct date and time', () => {
+    expect(
+      formatOrderTimestamp(
+        new Date(2028, 1, 29, 9, 7, 0, 0).toISOString(),
+        new Date(2026, 5, 15, 12, 0, 0, 0),
+      ),
+    ).toBe('29 Feb 2028 · 9:07 AM');
+  });
+
+  it('switches from Today to the full date exactly at local midnight', () => {
+    const now = new Date(2026, 5, 15, 12, 0, 0, 0);
+    const lastMoment = new Date(2026, 5, 15, 23, 59, 59, 999);
+    const firstMoment = new Date(2026, 5, 16, 0, 0, 0, 0);
+
+    expect(formatOrderTimestamp(lastMoment.toISOString(), now)).toBe(
+      'Today · 11:59 PM',
+    );
+    expect(formatOrderTimestamp(firstMoment.toISOString(), now)).toBe(
+      '16 Jun 2026 · 12:00 AM',
+    );
+  });
+
+  it('shows date and time for a future-dated order', () => {
+    expect(
+      formatOrderTimestamp(
+        new Date(2026, 5, 16, 7, 45, 0, 0).toISOString(),
+        new Date(2026, 5, 15, 12, 0, 0, 0),
+      ),
+    ).toBe('16 Jun 2026 · 7:45 AM');
+  });
+
   it('renders a past order timestamp with both date and time', async () => {
     const placedAt = new Date();
     placedAt.setDate(placedAt.getDate() - 2);
