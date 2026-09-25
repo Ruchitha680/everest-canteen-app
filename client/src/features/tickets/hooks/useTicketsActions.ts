@@ -15,11 +15,6 @@ export interface TicketsActionsOptions {
   deleteTicket: TicketsData['deleteTicket'];
 }
 
-/**
- * Owns every ticket mutation and its overlay state: the report/edit form, the
- * details sheet, the resolve and delete confirmations, and the inline action
- * error. Duplicate confirms while a request is in flight are ignored.
- */
 export function useTicketsActions({
   tickets,
   reportTicket,
