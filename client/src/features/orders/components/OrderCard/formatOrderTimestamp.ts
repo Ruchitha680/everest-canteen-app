@@ -30,5 +30,5 @@ export function formatOrderTimestamp(
     return `Today · ${formatClock(date)}`;
   }
 
-  return `${date.getDate()} ${MONTHS[date.getMonth()] ?? ''} ${date.getFullYear()}`;
+  return `${date.getDate()} ${MONTHS[date.getMonth()] ?? ''} ${date.getFullYear()} · ${formatClock(date)}`;
 }
