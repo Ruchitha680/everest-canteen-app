@@ -75,8 +75,8 @@ describe('PaymentResultPopup', () => {
     const box = tree.root.findByProps({ testID: 'payment-result-popup' });
     const style = flatten(box);
     expect(style.backgroundColor).toBe(theme.colors.card);
-    expect(style.borderRadius).toBe(theme.radius.card);
-    expect(style.flexDirection).toBe('row');
+    expect(style.borderRadius).toBe(theme.radius.control);
+    expect(style.maxWidth).toBe(560);
 
     expect(tree.root.findByProps({ children: 'Payment Failed' })).toBeDefined();
     expect(
@@ -170,7 +170,7 @@ describe('PaymentResultPopup', () => {
     jest.useRealTimers();
   });
 
-  it('uses a wide horizontal card with tighter padding on compact (mobile) screens', () => {
+  it('uses a wider card with tighter padding on compact (mobile) screens', () => {
     const tree = renderPopup(
       {
         variant: 'error',
@@ -184,9 +184,9 @@ describe('PaymentResultPopup', () => {
     const box = tree.root.findByProps({ testID: 'payment-result-popup' });
     const style = flatten(box);
     expect(style.width).toBe('90%');
-    expect(style.flexDirection).toBe('row');
-    expect(style.paddingVertical).toBeGreaterThanOrEqual(16);
-    expect(style.paddingHorizontal).toBeLessThan(16);
+    expect(style.maxWidth).toBe(560);
+    expect(style.paddingVertical).toBeLessThanOrEqual(16);
+    expect(style.paddingHorizontal).toBeLessThanOrEqual(16);
   });
 
   it('keeps the fixed wide card width and standard padding on wider (web) screens', () => {
@@ -209,9 +209,9 @@ describe('PaymentResultPopup', () => {
 
     const box = tree.root.findByProps({ testID: 'payment-result-popup' });
     const style = flatten(box);
-    expect(style.width).toBe(340);
-    expect(style.flexDirection).toBe('row');
-    expect(style.paddingVertical).toBe(theme.spacing.xl);
+    expect(style.width).toBe('62%');
+    expect(style.maxWidth).toBe(560);
+    expect(style.paddingVertical).toBe(theme.spacing.lg);
     expect(style.paddingHorizontal).toBe(theme.spacing.lg);
   });
 });
