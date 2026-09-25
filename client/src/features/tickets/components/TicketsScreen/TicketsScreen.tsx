@@ -1,17 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { useToast } from '../../../toast/context/ToastContext';
 import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import {
@@ -20,7 +12,6 @@ import {
   RESOLVED_TAB_ID,
   STATUS_TABS,
   TICKET_CATEGORIES,
-  type TicketCategoryId,
 } from '../../types';
 import { useTicketsData } from '../../context/TicketsDataContext';
 import {
@@ -28,16 +19,18 @@ import {
   ticketsForStatus,
 } from '../../services/ticketService';
 import { useTicketSearch } from '../../hooks/useTicketSearch';
+import { useTicketsActions } from '../../hooks/useTicketsActions';
+import { useTicketsScreenEffects } from '../../hooks/useTicketsScreenEffects';
 import { SearchInput } from '../../../menu/components/SearchInput/SearchInput';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
 import { createSegmentOverrides } from '../../../orders/components/OrdersScreen/OrdersScreen.styles';
 import { TicketCategoryTabs } from '../TicketCategoryTabs/TicketCategoryTabs';
-import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
-import { TicketCard } from '../TicketCard/TicketCard';
 import { ReportIssueModal } from '../ReportIssueModal/ReportIssueModal';
 import { TicketDetailsModal } from '../TicketDetailsModal/TicketDetailsModal';
+import { TicketFab } from './TicketFab';
+import { TicketsList } from './TicketsList';
 import { createStyles } from './TicketsScreen.styles';
 
 interface TicketsScreenProps {
@@ -47,8 +40,6 @@ interface TicketsScreenProps {
 
 export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
-
-  const toast = useToast();
 
   const styles = createStyles(theme, { compact: isCompact });
 
@@ -99,64 +90,46 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const [selectedStatusId, setSelectedStatusId] = useState(OPEN_TAB_ID);
 
-  const [isFormModalVisible, setIsFormModalVisible] = useState(false);
-
-  const [editingTicket, setEditingTicket] = useState<string | null>(null);
-
-  const [detailsTicketId, setDetailsTicketId] = useState<string | null>(null);
-
-  const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(
-    null,
-  );
-
-  const [deletingTicketId, setDeletingTicketId] = useState<string | null>(null);
-
-  const [actionError, setActionError] = useState<string | null>(null);
-
-  const resolveInFlightRef = useRef(false);
-
-  const [resolving, setResolving] = useState(false);
-
-  const deleteInFlightRef = useRef(false);
-
-  const [deleting, setDeleting] = useState(false);
-
   // Tabs keep inactive screens attached (detachInactiveScreens: false) so
-  // switching never re-layouts the ticket list. Dismiss modal overlays when
-  // the screen loses focus so a form, details or confirmation dialog can't
-  // linger over another tab. A blur listener (not useIsFocused) is used so
-  // tab switches don't force a re-render of the whole list: with no overlay
-  // open the dismiss setters are no-ops and React bails out.
+  // switching never re-layouts the ticket list. A blur listener (not
+  // useIsFocused) dismisses the screen's overlays so a form, details or
+  // confirmation dialog can't linger over another tab: with no overlay open
+  // the dismiss setters are no-ops and React bails out.
   const navigation = useNavigation();
 
   const scrollRef = useRef<ScrollView>(null);
 
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [selectedStatusId, selectedCategoryId]);
-
-  useEffect(
-    () =>
-      navigation.addListener('focus', () => {
-        scrollRef.current?.scrollTo({ y: 0, animated: false });
-        // Returning to the screen (tabs keep it mounted) should always surface
-        // the default Open tab rather than a previously-selected one.
-        setSelectedStatusId(OPEN_TAB_ID);
-      }),
-    [navigation],
-  );
-
-  useEffect(
-    () =>
-      navigation.addListener('blur', () => {
-        setIsFormModalVisible(false);
-        setEditingTicket(null);
-        setDetailsTicketId(null);
-        setResolvingTicketId(null);
-        setDeletingTicketId(null);
-      }),
-    [navigation],
-  );
+  const {
+    isFormModalVisible,
+    editingTicket,
+    editInitialValues,
+    openRaiseForm,
+    openEditForm,
+    closeForm,
+    submitForm,
+    detailsTicketId,
+    setDetailsTicketId,
+    closeDetails,
+    deleteFromDetails,
+    resolvingTicketId,
+    setResolvingTicketId,
+    closeResolveDialog,
+    confirmResolve,
+    resolving,
+    deletingTicketId,
+    openDeleteForm,
+    closeDeleteDialog,
+    confirmDelete,
+    deleting,
+    actionError,
+    dismissOverlays,
+  } = useTicketsActions({
+    tickets,
+    reportTicket,
+    updateTicket,
+    resolveTicket,
+    deleteTicket,
+  });
 
   // Tell the context when the report (Add/Edit) form is open and, in edit
   // mode, which ticket it works on, so the card stays at its previous version
@@ -166,10 +139,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   useEffect(() => {
     setReportFormOpen(isFormModalVisible, editingTicket);
   }, [isFormModalVisible, editingTicket, setReportFormOpen]);
-
-  function showToast(message: string, header: string): void {
-    toast.show(message, { header, type: 'success' });
-  }
 
   const statusTickets = useMemo(
     () =>
@@ -191,155 +160,18 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     results: visibleTickets,
   } = useTicketSearch(categoryTickets);
 
-  useEffect(() => {
-    setQuery('');
-  }, [selectedCategoryId, selectedStatusId, setQuery]);
-
-  useEffect(() => {
-    if (typeof deepLinkTicketId === 'string' && deepLinkTicketId.length > 0) {
-      setDetailsTicketId(deepLinkTicketId);
-    }
-  }, [deepLinkTicketId]);
-
-  useEffect(() => {
-    if (deepLinkTab === RESOLVED_TAB_ID) {
-      setSelectedStatusId(RESOLVED_TAB_ID);
-    }
-  }, [deepLinkTab]);
-
-  useEffect(() => {
-    if (Platform.OS !== 'web') {
-      return undefined;
-    }
-
-    const onMessage = (event: MessageEvent): void => {
-      const { type, ticketId: eventTicketId } = event.data ?? {};
-
-      if (type === 'OPEN_TICKET' && typeof eventTicketId === 'string') {
-        setDetailsTicketId(eventTicketId);
-      }
-    };
-
-    window.addEventListener('message', onMessage);
-
-    return () => {
-      window.removeEventListener('message', onMessage);
-    };
-  }, []);
-
-  // Stable prefill so reopening the sheet doesn't reset the form mid-edit.
-  const editInitialValues = useMemo(() => {
-    if (!editingTicket) {
-      return undefined;
-    }
-
-    const ticket = tickets.find((entry) => entry.id === editingTicket);
-
-    return ticket
-      ? {
-          title: ticket.title,
-          location: ticket.location,
-          category: ticket.category,
-          description: ticket.description ?? '',
-        }
-      : undefined;
-  }, [editingTicket, tickets]);
-
-  function openRaiseForm(): void {
-    setActionError(null);
-    setEditingTicket(null);
-    setIsFormModalVisible(true);
-  }
-
-  const openEditForm = useCallback((ticketId: string) => {
-    setActionError(null);
-    setEditingTicket(ticketId);
-    setIsFormModalVisible(true);
-  }, []);
-
-  async function submitForm(draft: {
-    title: string;
-    location: string;
-    category: TicketCategoryId;
-    description?: string;
-  }): Promise<boolean> {
-    const isEdit = editingTicket !== null;
-
-    const succeeded = editingTicket
-      ? await updateTicket(editingTicket, {
-          title: draft.title,
-          location: draft.location,
-          category: draft.category,
-          description: draft.description ?? '',
-        })
-      : await reportTicket(draft);
-
-    if (succeeded) {
-      setEditingTicket(null);
-      setIsFormModalVisible(false);
-
-      showToast(
-        isEdit ? strings.tickets.updateSuccess : strings.tickets.reportSuccess,
-        isEdit
-          ? strings.tickets.updateSuccessHeader
-          : strings.tickets.reportSuccessHeader,
-      );
-    }
-
-    return succeeded;
-  }
-
-  async function confirmResolve(): Promise<void> {
-    const ticketId = resolvingTicketId;
-
-    if (!ticketId || resolveInFlightRef.current) {
-      return;
-    }
-
-    resolveInFlightRef.current = true;
-    setResolving(true);
-
-    const succeeded = await resolveTicket(ticketId);
-
-    resolveInFlightRef.current = false;
-    setResolving(false);
-    setResolvingTicketId(null);
-
-    setActionError(succeeded ? null : strings.tickets.actionFailed);
-  }
-
-  const openDeleteForm = useCallback((ticketId: string) => {
-    setActionError(null);
-    setDeletingTicketId(ticketId);
-  }, []);
-
-  async function confirmDelete(): Promise<void> {
-    const ticketId = deletingTicketId;
-
-    if (!ticketId || deleteInFlightRef.current) {
-      return;
-    }
-
-    deleteInFlightRef.current = true;
-    setDeleting(true);
-
-    const succeeded = await deleteTicket(ticketId);
-
-    deleteInFlightRef.current = false;
-    setDeleting(false);
-    setDeletingTicketId(null);
-    setDetailsTicketId(null);
-
-    if (succeeded) {
-      setActionError(null);
-      showToast(
-        strings.tickets.deleteSuccess,
-        strings.tickets.deleteSuccessHeader,
-      );
-    } else {
-      setActionError(strings.tickets.actionFailed);
-    }
-  }
+  useTicketsScreenEffects({
+    navigation,
+    scrollRef,
+    setQuery,
+    selectedCategoryId,
+    selectedStatusId,
+    setSelectedStatusId,
+    setDetailsTicketId,
+    deepLinkTicketId,
+    deepLinkTab,
+    dismissOverlays,
+  });
 
   return (
     <View style={styles.screen}>
@@ -389,75 +221,30 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           />
         </View>
 
-        {actionError ? (
-          <Text style={styles.actionError} testID="tickets-action-error">
-            {actionError}
-          </Text>
-        ) : null}
-
-        {visibleTickets.length === 0 ? (
-          <CenteredState
-            emoji={query.length > 0 ? '🔍' : strings.tickets.emptyEmoji}
-            message={
-              query.length > 0
-                ? strings.tickets.searchNoResults
-                : selectedStatusId === RESOLVED_TAB_ID
-                  ? strings.tickets.emptyResolvedMessage
-                  : strings.tickets.emptyOpenMessage
-            }
-            testID={
-              query.length > 0 ? 'search-empty-state' : 'empty-category-state'
-            }
-          />
-        ) : (
-          <View style={styles.cardList}>
-            {visibleTickets.map((ticket) => (
-              <TicketCard
-                key={ticket.id}
-                ticket={ticket}
-                role={role}
-                sessionUid={sessionUidOpt}
-                onResolve={
-                  isChef && ticket.status === 'Open'
-                    ? setResolvingTicketId
-                    : undefined
-                }
-                onShowDetails={setDetailsTicketId}
-                onEdit={
-                  ticket.status === 'Open' &&
-                  ticket.raisedByUid.length > 0 &&
-                  ticket.raisedByUid === sessionUid
-                    ? openEditForm
-                    : undefined
-                }
-                onDelete={
-                  ticket.raisedByUid.length > 0 &&
-                  ticket.raisedByUid === sessionUid
-                    ? openDeleteForm
-                    : undefined
-                }
-              />
-            ))}
-          </View>
-        )}
+        <TicketsList
+          isCompact={isCompact}
+          role={role}
+          sessionUid={sessionUid}
+          actionError={actionError}
+          visibleTickets={visibleTickets}
+          query={query}
+          selectedStatusId={selectedStatusId}
+          onResolve={setResolvingTicketId}
+          onShowDetails={setDetailsTicketId}
+          onEdit={openEditForm}
+          onDelete={openDeleteForm}
+        />
       </ScrollView>
 
-      <Pressable
-        testID="fab-report-ticket"
-        accessibilityRole="button"
-        accessibilityLabel={strings.tickets.reportTitle}
-        style={[styles.fab, { right: fabRight }]}
+      <TicketFab
+        isCompact={isCompact}
+        right={fabRight}
         onPress={openRaiseForm}
-      >
-        <Text style={styles.fabIcon}>+</Text>
-      </Pressable>
+      />
 
       <ReportIssueModal
         visible={isFormModalVisible}
-        onClose={() => {
-          setIsFormModalVisible(false);
-          setEditingTicket(null);
-        }}
+        onClose={closeForm}
         onSubmit={submitForm}
         mode={editingTicket ? 'edit' : 'report'}
         initialValues={editInitialValues}
@@ -468,20 +255,13 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         ticketId={detailsTicketId}
         isChef={isChef}
         sessionUid={sessionUidOpt}
-        onDelete={(ticketId) => {
-          setDetailsTicketId(null);
-          openDeleteForm(ticketId);
-        }}
-        onClose={() => {
-          setDetailsTicketId(null);
-        }}
+        onDelete={deleteFromDetails}
+        onClose={closeDetails}
       />
 
       <ConfirmDialog
         visible={resolvingTicketId !== null}
-        onCancel={() => {
-          setResolvingTicketId(null);
-        }}
+        onCancel={closeResolveDialog}
         onConfirm={() => {
           void confirmResolve();
         }}
@@ -493,9 +273,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
       <ConfirmDialog
         visible={deletingTicketId !== null}
-        onCancel={() => {
-          setDeletingTicketId(null);
-        }}
+        onCancel={closeDeleteDialog}
         onConfirm={() => {
           void confirmDelete();
         }}
