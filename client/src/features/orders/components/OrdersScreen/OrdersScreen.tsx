@@ -135,7 +135,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       ) : checkout.placing && !checkout.webviewCheckout ? (
         <ProcessingOverlay
           testID="payment-redirect-overlay"
-          message={strings.payments.redirectingToPayment}
+          message={
+            checkout.checkingPaymentStatus
+              ? strings.payments.paymentCancelledChecking
+              : strings.payments.redirectingToPayment
+          }
         />
       ) : (
         <>

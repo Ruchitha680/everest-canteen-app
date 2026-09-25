@@ -12,6 +12,10 @@ const CHECKOUT_JS_URL =
 
 const ONDISMISS_GRACE_MS = 10_000;
 
+export interface OpenCheckoutOptions {
+  onDismiss?: () => void;
+}
+
 type WebRazorpayInstance = {
   open: () => void;
   on: (event: string, handler: (response: unknown) => void) => void;
@@ -160,6 +164,7 @@ function loadCheckoutScript(): Promise<void> {
 
 async function openWebCheckout(
   session: CheckoutSession,
+  options: OpenCheckoutOptions,
 ): Promise<CheckoutResult> {
   try {
     await loadCheckoutScript();
@@ -206,6 +211,10 @@ async function openWebCheckout(
         settle({ kind: 'success', confirmation: toConfirmation(response) }),
       modal: {
         ondismiss: () => {
+          if (settled) {
+            return;
+          }
+          options.onDismiss?.();
           dismissTimer = setTimeout(
             () =>
               settle({
@@ -230,9 +239,10 @@ async function openWebCheckout(
 
 export function openCheckout(
   session: CheckoutSession,
+  options: OpenCheckoutOptions = {},
 ): Promise<CheckoutResult> {
   if (Platform.OS === 'android') {
     return openNativeCheckout(session);
   }
-  return openWebCheckout(session);
+  return openWebCheckout(session, options);
 }

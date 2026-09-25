@@ -323,6 +323,7 @@
 
   "payments": {
     "redirectingToPayment": "Redirecting to payment…",
+    "paymentCancelledChecking": "Payment cancelled. Returning to checkout…",
     "signInRequired": "Please sign in with your Everest email before placing an order.",
     "paymentSuccess": "Your order is confirmed.",
     "paymentNotCompletedTitle": "Payment Not Completed",

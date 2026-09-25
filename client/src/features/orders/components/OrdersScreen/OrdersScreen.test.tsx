@@ -646,7 +646,10 @@ describe('OrdersScreen', () => {
       [{ itemId: 'breakfast-aloo-paratha', quantity: 2 }],
       'tok-1',
     );
-    expect(mockOpenCheckout).toHaveBeenCalledWith(SESSION);
+    expect(mockOpenCheckout).toHaveBeenCalledWith(
+      SESSION,
+      expect.objectContaining({ onDismiss: expect.any(Function) }),
+    );
     expect(mockConfirmAndCreateOrder).toHaveBeenCalledWith(
       CONFIRMATION,
       'tok-1',
@@ -720,9 +723,80 @@ describe('OrdersScreen', () => {
     expect(
       tree.root.findByProps({ testID: 'payment-redirect-overlay' }),
     ).toBeDefined();
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.redirectingToPayment,
+      }),
+    ).toBeDefined();
     expect(() =>
       tree.root.findByProps({ testID: 'order-processing' }),
     ).toThrow();
+  });
+
+  it('shows the cancellation message as soon as Razorpay is dismissed', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockImplementation((_session, options) => {
+      options?.onDismiss?.();
+      return new Promise(() => {});
+    });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(
+      tree.root.findAllByProps({
+        children: strings.payments.paymentCancelledChecking,
+      }),
+    ).not.toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({
+        children: strings.payments.redirectingToPayment,
+      }),
+    ).toHaveLength(0);
+  });
+
+  it('shows the cancellation message while cancellation status is being resolved', async () => {
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+    mockOpenCheckout.mockResolvedValue({ kind: 'cancelled' });
+    mockResolvePaymentStatus.mockReturnValue(new Promise(() => {}));
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(
+      tree.root.findAllByProps({
+        children: strings.payments.paymentCancelledChecking,
+      }),
+    ).not.toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({
+        children: strings.payments.redirectingToPayment,
+      }),
+    ).toHaveLength(0);
   });
 
   it('shows the placed-orders empty state on the Ongoing tab when history is empty', async () => {

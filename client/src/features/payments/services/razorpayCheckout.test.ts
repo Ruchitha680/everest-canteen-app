@@ -231,6 +231,25 @@ describe('razorpayCheckout.openCheckout', () => {
       jest.useRealTimers();
     });
 
+    it('invokes the dismissal callback as soon as the web modal is dismissed', async () => {
+      jest.useFakeTimers();
+      setWindowRazorpay(FakeWebRazorpay);
+      const onDismiss = jest.fn();
+
+      const pending = openCheckout(SESSION, { onDismiss });
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      capturedWebOptions?.modal?.ondismiss?.();
+
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(11_000);
+      await expect(pending).resolves.toMatchObject({
+        kind: 'unconfirmed',
+      });
+      jest.useRealTimers();
+    });
+
     it('lets a genuine success inside the grace window win over a dismissal', async () => {
       jest.useFakeTimers();
       setWindowRazorpay(FakeWebRazorpay);
