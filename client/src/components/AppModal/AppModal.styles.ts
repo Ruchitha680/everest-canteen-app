@@ -41,7 +41,7 @@ export const createStyles = (
         dimensions.modalDialogMaxWidth,
         Math.max(0, viewportWidth - spacing.xl * 2),
       ),
-      borderRadius: 16,
+      borderRadius: radius.card,
       paddingTop: spacing.xl,
       paddingHorizontal: spacing.xl,
       paddingBottom: spacing.xl,
