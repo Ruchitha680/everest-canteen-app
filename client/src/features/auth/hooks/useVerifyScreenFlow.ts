@@ -33,8 +33,6 @@ export function useVerifyScreenFlow() {
     router.replace('/screen/verify');
   }, []);
 
-  // Read on every render so a freshly remembered email always wins over a
-  // stale value captured at mount.
   const storedPendingEmail = peekPendingRegistrationEmail();
 
   const pendingEmail = linkSent
@@ -63,9 +61,6 @@ export function useVerifyScreenFlow() {
     });
   }, []);
 
-  // Strict flow: automatic resolution happens ONLY on a visit that carries
-  // the marker planted in the emailed link's continue URL — proof the user
-  // just came back from clicking it.
   const returnedFromEmailLink =
     String(landingParameters.src ?? '') === 'verify-return';
 
