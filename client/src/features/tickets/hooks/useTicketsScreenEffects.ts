@@ -22,11 +22,6 @@ export interface TicketsScreenEffectsOptions {
   dismissOverlays: () => void;
 }
 
-/**
- * Side effects bound to the Tickets screen lifecycle: scroll resets when the
- * filters change, resetting to the default Open tab on return, deep links from
- * a URL or a sibling web tab, and dismissing overlays on blur.
- */
 export function useTicketsScreenEffects({
   navigation,
   scrollRef,
