@@ -24,12 +24,6 @@ const MIN_MARK_DONE_VISIBLE_MS = 500;
 
 export type QueueTab = 'ongoing' | 'delivered';
 
-/**
- * Owns the Kitchen screen's queue state: the pending/delivered tabs, the
- * delivered-history fetch and merge, per-order contact resolution, the
- * "Marking…" in-progress set and the mark-done action (including its minimum
- * visible duration, optimistic queue removal and converged-error handling).
- */
 export function useKitchenQueueScreen() {
   const session = useSession();
   const inFlightRef = useRef<Set<string>>(new Set());
