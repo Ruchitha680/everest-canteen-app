@@ -23,6 +23,7 @@ const RETRY_DELAYS = [1000, 2000, 4000];
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
+
 const RETRYABLE_ERRORS = [
   'messaging/unavailable',
   'messaging/internal-error',
@@ -50,11 +51,13 @@ async function resolveSingleTarget(
   records: NotificationTokenRecord[],
 ): Promise<NotificationTokenRecord | null> {
   let activeToken: string | null;
+
   try {
     activeToken = await getActiveSessionFcmToken(uid);
   } catch {
     activeToken = null;
   }
+
   if (activeToken && activeToken.length > 0) {
     return (
       records.find((entry) => entry.token === activeToken) ?? {
@@ -64,9 +67,11 @@ async function resolveSingleTarget(
       }
     );
   }
+
   const newest = records
     .filter(isFcmDeliverable)
     .sort((a, b) => (b.registeredAt ?? '').localeCompare(a.registeredAt ?? ''));
+
   return newest[0] ?? null;
 }
 
@@ -75,6 +80,7 @@ function resolveDisplayName(user: UserDocument): string {
     fullName?: unknown;
     userName?: unknown;
   };
+
   const candidate =
     typeof record.fullName === 'string'
       ? record.fullName
@@ -83,6 +89,7 @@ function resolveDisplayName(user: UserDocument): string {
         : typeof record.userName === 'string'
           ? record.userName
           : '';
+
   return candidate.trim() || 'Customer';
 }
 
@@ -107,6 +114,7 @@ function buildChefNotificationPayload(
   const safeUsername = String(username ?? '').trim() || 'Customer';
   const safePhone = String(order.userPhone ?? '').trim();
   const phonePart = safePhone ? ` | Phone: ${safePhone}` : '';
+
   return {
     title: 'New order placed',
     body: `${safeUsername}${phonePart} ordered: ${itemNames} (${getTotalRupees(order)})`,
@@ -158,6 +166,7 @@ function buildTicketResolvedPayload(
     location: ticket.location,
     category: ticket.category,
   };
+
   return {
     title: 'Ticket resolved 🎉',
     body: `Hurray! Your ticket ${ticket.title} has been resolved.`,
@@ -191,6 +200,7 @@ async function sendWithRetry(
     (msg, index, all) =>
       all.findIndex((candidate) => candidate.token === msg.token) === index,
   );
+
   let totalSuccess = 0;
   let totalFailures = 0;
 
@@ -212,7 +222,10 @@ async function sendWithRetry(
           priority: 'high',
         },
         webpush: {
-          headers: { Priority: 'high', Urgency: 'high' },
+          headers: {
+            Priority: 'high',
+            Urgency: 'high',
+          },
           notification: {
             title: msg.payload.title,
             body: msg.payload.body,
@@ -263,7 +276,10 @@ async function sendWithRetry(
     }
   }
 
-  return { successCount: totalSuccess, failureCount: totalFailures };
+  return {
+    successCount: totalSuccess,
+    failureCount: totalFailures,
+  };
 }
 
 interface ExpoPushMessage {
@@ -278,7 +294,10 @@ async function sendExpoPush(
   messages: ExpoPushMessage[],
 ): Promise<{ successCount: number; failureCount: number }> {
   if (messages.length === 0) {
-    return { successCount: 0, failureCount: 0 };
+    return {
+      successCount: 0,
+      failureCount: 0,
+    };
   }
 
   let pending = messages;
@@ -293,9 +312,12 @@ async function sendExpoPush(
 
       const response = await fetch(EXPO_PUSH_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify(pending),
       });
+
       const body = (await response.json().catch(() => null)) as {
         data?: Array<Record<string, unknown>>;
       } | null;
@@ -306,9 +328,11 @@ async function sendExpoPush(
       }
 
       const failed: ExpoPushMessage[] = [];
+
       for (let i = 0; i < body.data.length; i++) {
         const receipt = body.data[i];
         const original = pending[i];
+
         if (!receipt || !original) {
           continue;
         }
@@ -319,6 +343,7 @@ async function sendExpoPush(
         }
 
         const details = receipt.details as { error?: string } | undefined;
+
         const errorCode =
           details?.error ??
           (typeof receipt.message === 'string' ? receipt.message : 'unknown');
@@ -334,6 +359,7 @@ async function sendExpoPush(
       }
 
       pending = failed;
+
       if (pending.length > 0 && attempt < MAX_RETRIES) {
         await sleep(RETRY_DELAYS[attempt] ?? 1000);
       }
@@ -343,20 +369,24 @@ async function sendExpoPush(
     totalFailures += pending.length;
   }
 
-  return { successCount: totalSuccess, failureCount: totalFailures };
+  return {
+    successCount: totalSuccess,
+    failureCount: totalFailures,
+  };
 }
 
-export async function sendOrderPlacedNotification(
+export async function sendOrderPlacedUserNotification(
   order: OrderDocument,
-  user: UserDocument,
   deviceToken?: string,
 ): Promise<void> {
   try {
     const userRecords = await getTokenRecordsByUid(order.uid);
+
     const userTarget = deviceToken
       ? uniqueTokens([deviceToken])
       : (async () => {
           const target = await resolveSingleTarget(order.uid, userRecords);
+
           return target ? [target.token] : [];
         })();
 
@@ -369,13 +399,35 @@ export async function sendOrderPlacedNotification(
       );
     }
 
+    if (fcmMessages.length > 0) {
+      await sendWithRetry(fcmMessages);
+    }
+  } catch (err) {
+    logger.error(
+      '[Notification] Error sending order-placed notification:',
+      err,
+    );
+  }
+}
+
+export async function sendNewOrderToChefs(
+  order: OrderDocument,
+  user: UserDocument,
+): Promise<void> {
+  try {
     const chefUsers = await getChefUserRecords();
+
     const chefPayload = buildChefNotificationPayload(
       order,
       resolveDisplayName(user),
     );
+
+    const tag = `order-${order.orderId}`;
+    const fcmMessages: FcmPushMessage[] = [];
+
     for (const chef of chefUsers) {
       const target = await resolveSingleTarget(chef.uid, chef.records);
+
       if (target && isFcmDeliverable(target)) {
         fcmMessages.push(buildFcmMessage(target.token, chefPayload, tag));
       }
@@ -395,6 +447,7 @@ export async function sendOrderCompletedNotification(
   try {
     const records = await getTokenRecordsByUid(order.uid);
     const target = await resolveSingleTarget(order.uid, records);
+
     if (!target || !isFcmDeliverable(target)) {
       return;
     }
@@ -423,9 +476,11 @@ export async function sendTicketRaisedNotification(
 
     for (const chef of await getChefUserRecords()) {
       const target = await resolveSingleTarget(chef.uid, chef.records);
+
       if (!target) {
         continue;
       }
+
       if (isFcmDeliverable(target)) {
         fcmMessages.push(buildFcmMessage(target.token, payload, tag));
       } else if (target.kind === 'expo') {
@@ -456,13 +511,17 @@ export async function sendTicketResolvedNotification(
 ): Promise<void> {
   try {
     const reporterRecords = await getTokenRecordsByUid(ticket.uid);
+
     const payload = buildTicketResolvedPayload(ticket);
+
     const target = await resolveSingleTarget(ticket.uid, reporterRecords);
+
     if (!target) {
       return;
     }
 
     const tag = `ticket-${ticket.ticketId}-resolved`;
+
     if (isFcmDeliverable(target)) {
       await sendWithRetry([buildFcmMessage(target.token, payload, tag)]);
     } else if (target.kind === 'expo') {

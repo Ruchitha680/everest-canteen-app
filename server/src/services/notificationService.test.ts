@@ -7,8 +7,9 @@ import {
 } from './fcmTokenService';
 import { getActiveSessionFcmToken } from './sessionService';
 import {
+  sendNewOrderToChefs,
   sendOrderCompletedNotification,
-  sendOrderPlacedNotification,
+  sendOrderPlacedUserNotification,
   sendTicketRaisedNotification,
   sendTicketResolvedNotification,
 } from './notificationService';
@@ -296,21 +297,8 @@ describe('notificationService.sendOrderCompletedNotification', () => {
   });
 });
 
-describe('notificationService.sendOrderPlacedNotification', () => {
+describe('notificationService.sendOrderPlacedUserNotification', () => {
   let mockSendEach: jest.Mock;
-
-  function makeUser(extra: Record<string, unknown> = {}): UserDocument {
-    return {
-      id: 'user-1',
-      username: 'alice',
-      email: 'alice@canteen.dev',
-      phoneNumber: '9876543210',
-      role: 'user',
-      createdAt: '2026-08-24T03:00:00.000Z',
-      updatedAt: '2026-08-24T03:00:00.000Z',
-      ...extra,
-    };
-  }
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -334,9 +322,8 @@ describe('notificationService.sendOrderPlacedNotification', () => {
 
   it('notifies the user with the "Order placed 🎉" wording over FCM', async () => {
     const order = makeOrder();
-    const user = makeUser({ fullName: 'User Name' });
 
-    await sendOrderPlacedNotification(order, user);
+    await sendOrderPlacedUserNotification(order);
 
     const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
     expect(messages.some((m) => m.token === 'user-token-a')).toBe(true);
@@ -347,28 +334,21 @@ describe('notificationService.sendOrderPlacedNotification', () => {
     );
   });
 
-  it("notifies the Chef's single active-session target with a clear 'New order placed' payload", async () => {
+  it('never sends a chef notification', async () => {
     const order = makeOrder();
-    const user = makeUser({ username: 'Alice' });
 
-    await sendOrderPlacedNotification(order, user);
+    await sendOrderPlacedUserNotification(order);
 
     const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
-    const chefMessages = messages.filter(
-      (m) => m.data.title === 'New order placed',
+    expect(messages.some((m) => m.data.title === 'New order placed')).toBe(
+      false,
     );
-    expect(chefMessages.map((m) => m.token)).toStrictEqual(['chef-token-a']);
-    expect(chefMessages[0]!.data.body).toBe('Alice ordered: Idli (₹60.00)');
-    for (const message of messages) {
-      expect(message.data.tag).toBe('order-ORD-1234');
-    }
   });
 
   it('targets the ordering device token instead of broadcasting to every token', async () => {
     const order = makeOrder();
-    const user = makeUser();
 
-    await sendOrderPlacedNotification(order, user, 'device-token-1');
+    await sendOrderPlacedUserNotification(order, 'device-token-1');
 
     const messages = mockSendEach.mock.calls[0]![0] as Array<{ token: string }>;
     expect(messages.map((m) => m.token)).toEqual(
@@ -407,9 +387,8 @@ describe('notificationService.sendOrderPlacedNotification', () => {
 
   it('notifies only the active session token when no device token is present', async () => {
     const order = makeOrder();
-    const user = makeUser();
 
-    await sendOrderPlacedNotification(order, user);
+    await sendOrderPlacedUserNotification(order);
 
     const userMessages = mockSendEach.mock.calls[0]![0] as Array<{
       token: string;
@@ -422,7 +401,6 @@ describe('notificationService.sendOrderPlacedNotification', () => {
 
   it('falls back to the newest registered user token when no active session token is set (fail-open)', async () => {
     const order = makeOrder();
-    const user = makeUser();
     mockGetTokenRecordsByUid.mockResolvedValue([
       webToken('user-token-a', '2026-08-24T03:00:00.000Z'),
       webToken('user-token-b', '2026-08-28T03:00:00.000Z'),
@@ -431,7 +409,7 @@ describe('notificationService.sendOrderPlacedNotification', () => {
       uid === 'user-1' ? null : 'chef-token-a',
     );
 
-    await sendOrderPlacedNotification(order, user);
+    await sendOrderPlacedUserNotification(order);
 
     const messages = mockSendEach.mock.calls[0]![0] as Array<{ token: string }>;
     const userTokens = messages
@@ -443,7 +421,76 @@ describe('notificationService.sendOrderPlacedNotification', () => {
   it('never throws to the caller on delivery failure', async () => {
     mockSendEach.mockRejectedValue(new Error('fcm unavailable'));
     await expect(
-      sendOrderPlacedNotification(makeOrder(), makeUser()),
+      sendOrderPlacedUserNotification(makeOrder()),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe('notificationService.sendNewOrderToChefs', () => {
+  let mockSendEach: jest.Mock;
+
+  function makeUser(extra: Record<string, unknown> = {}): UserDocument {
+    return {
+      id: 'user-1',
+      username: 'alice',
+      email: 'alice@canteen.dev',
+      phoneNumber: '9876543210',
+      role: 'user',
+      createdAt: '2026-08-24T03:00:00.000Z',
+      updatedAt: '2026-08-24T03:00:00.000Z',
+      ...extra,
+    };
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSendEach = jest.fn().mockResolvedValue({
+      responses: [{ success: true }, { success: true }],
+    });
+    mockGetMessaging.mockReturnValue({
+      sendEach: mockSendEach,
+    } as never);
+    mockGetChefUserRecords.mockResolvedValue([
+      { uid: 'chef-1', records: [webToken('chef-token-a')] },
+    ]);
+    mockGetActiveSessionFcmToken.mockImplementation(async (uid: string) =>
+      uid === 'user-1' ? 'user-token-a' : 'chef-token-a',
+    );
+  });
+
+  it("notifies the Chef's single active-session target with a clear 'New order placed' payload", async () => {
+    const order = makeOrder();
+    const user = makeUser({ username: 'Alice' });
+
+    await sendNewOrderToChefs(order, user);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+    const chefMessages = messages.filter(
+      (m) => m.data.title === 'New order placed',
+    );
+    expect(chefMessages.map((m) => m.token)).toStrictEqual(['chef-token-a']);
+    expect(chefMessages[0]!.data.body).toBe('Alice ordered: Idli (₹60.00)');
+    for (const message of messages) {
+      expect(message.data.tag).toBe('order-ORD-1234');
+    }
+  });
+
+  it('never sends the user "Order placed 🎉" notification', async () => {
+    const order = makeOrder();
+    const user = makeUser();
+
+    await sendNewOrderToChefs(order, user);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+    expect(messages.some((m) => m.data.title === 'Order placed 🎉')).toBe(
+      false,
+    );
+  });
+
+  it('never throws to the caller on delivery failure', async () => {
+    mockSendEach.mockRejectedValue(new Error('fcm unavailable'));
+    await expect(
+      sendNewOrderToChefs(makeOrder(), makeUser()),
     ).resolves.toBeUndefined();
   });
 
