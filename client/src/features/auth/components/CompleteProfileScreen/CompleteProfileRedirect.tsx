@@ -6,10 +6,6 @@ import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButto
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useCompleteProfileStyles } from '../../hooks/useCompleteProfileStyles';
 
-/**
- * Full-screen states that take over while a verification deep link is being
- * processed, or after it fails, before the profile form is ever shown.
- */
 export function CompleteProfileRedirect({
   isProcessing,
   error,
