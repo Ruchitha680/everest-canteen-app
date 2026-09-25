@@ -30,11 +30,6 @@ interface ProfileScreenProps {
   role: Role;
 }
 
-/**
- * Shared role-aware Profile screen (spec 008, revision 2). Reads the
- * signed-in identity's account information; shows loading / error-retry
- * states per FR-015/FR-011 and skips missing rows per FR-010.
- */
 export function ProfileScreen({ role }: ProfileScreenProps) {
   const { signOut, isPending } = useSignOut();
   const theme = useTheme();
