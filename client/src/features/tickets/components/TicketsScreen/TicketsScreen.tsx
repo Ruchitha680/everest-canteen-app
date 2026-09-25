@@ -50,12 +50,10 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const fabRight = useMemo(() => {
     const { menuCardMaxWidth, avatarSize } = theme.dimensions;
     const gap = theme.spacing.xl;
-    // Centered content column; on narrow windows the column spans full width.
     const columnRight =
       windowWidth > menuCardMaxWidth
         ? (windowWidth + menuCardMaxWidth) / 2
         : windowWidth;
-    // Menu cards sit one padding step inside the column; gap keeps the + clear.
     const cardsRight = columnRight - gap;
     const fabLeft = cardsRight + gap + theme.spacing.sm + theme.spacing.md;
     const desiredInset = windowWidth - (fabLeft + avatarSize);
@@ -90,12 +88,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const [selectedStatusId, setSelectedStatusId] = useState(OPEN_TAB_ID);
 
-  // Tabs keep inactive screens attached (detachInactiveScreens: false) so
-  // switching never re-layouts the ticket list. Dismiss modal overlays when
-  // the screen loses focus so a form, details or confirmation dialog can't
-  // linger over another tab. A blur listener (not useIsFocused) is used so
-  // tab switches don't force a re-render of the whole list: with no overlay
-  // open the dismiss setters are no-ops and React bails out.
   const navigation = useNavigation();
 
   const scrollRef = useRef<ScrollView>(null);
@@ -132,11 +124,6 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     deleteTicket,
   });
 
-  // Tell the context when the report (Add/Edit) form is open and, in edit
-  // mode, which ticket it works on, so the card stays at its previous version
-  // until the form closes — it must never update behind the still-open sheet
-  // (spec 010). Closing the form without a successful submission keeps the
-  // list untouched.
   useEffect(() => {
     setReportFormOpen(isFormModalVisible, editingTicket);
   }, [isFormModalVisible, editingTicket, setReportFormOpen]);
