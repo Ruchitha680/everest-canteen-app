@@ -13,8 +13,6 @@ import {
   deferredVerifiedEmailSource,
 } from '../services/verifiedEmailSource';
 
-// How long the green success toast stays on the Complete Profile screen before
-// the freshly registered member is routed to the menu.
 const SUCCESS_TOAST_NAVIGATION_DELAY_MS = 1200;
 
 interface UseCompleteProfileHandoffOptions {
@@ -57,12 +55,6 @@ export function useCompleteProfileHandoff({
   }, []);
 
   useEffect(() => {
-    // A successful registration is already an active Firebase session (the
-    // profile save finalized the account while signed in), so the role is not
-    // discovered reactively like on a normal restore. Publish it via setRole
-    // so isAuthenticated flips true and the Menu guard never bounces the
-    // freshly registered member back to Sign-In. Carry the role in the URL so
-    // the menu renders directly instead of bouncing through its role guard.
     if (!pendingNavigate || !isAuthenticated) {
       return;
     }
@@ -112,10 +104,6 @@ export function useCompleteProfileHandoff({
       clearVerifiedEmail();
       clearPendingRegistrationEmail();
 
-      // Show the green success toast on this screen first, then step to the
-      // menu so the confirmation is not swallowed by the navigation. The role
-      // is published at the same moment to keep the Menu guard from bouncing
-      // the freshly registered member back to Sign-In.
       setToastMessage(strings.auth.registration.successToast);
       navigateTimerRef.current = setTimeout(() => {
         navigateTimerRef.current = null;
