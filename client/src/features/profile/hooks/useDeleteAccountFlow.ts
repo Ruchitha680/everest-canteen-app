@@ -76,19 +76,9 @@ export function useDeleteAccountFlow({
         return;
       }
       await deleteAccount(token);
-      // The server has already removed the Firestore session doc and the
-      // Firebase Auth user, so only clear this device's persisted state:
-      // the Firebase Auth session, registered push tokens, and the
-      // session tracker's own-session record (alerting sibling tabs).
       await unregisterPushTokens(getIdToken).catch(() => undefined);
       await signOutLocally().catch(() => undefined);
-      // The local cart is keyed by the session uid (CartContext uses
-      // `sessionUid` for `cart:{uid}` and Firestore sync), so prefer it
-      // over the profile-record uid, which can be null or stale when the
-      // account is being removed.
       const targetUid = sessionUid ?? profileUid;
-      // Clear the in-memory cart too, otherwise the current provider
-      // keeps showing leftover items until it remounts.
       resetCart();
       if (targetUid) {
         clearOwnSession(targetUid);
