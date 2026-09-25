@@ -9,7 +9,6 @@ import {
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Tooltip } from '../Tooltip/Tooltip';
-import type { VerticalSide } from '../Tooltip/positioning';
 import { createStyles } from './QuantityStepper.styles';
 
 export interface QuantityStepperStyleOverrides {
@@ -27,8 +26,8 @@ export interface QuantityStepperProps {
   allowEmpty?: boolean;
   max?: number;
   minTooltip?: string;
-  minTooltipPlacement?: VerticalSide;
   maxTooltip?: string;
+  tooltipMaxWidth?: number;
   testID?: string;
   styleOverrides?: QuantityStepperStyleOverrides;
 }
@@ -42,8 +41,8 @@ export function QuantityStepper({
   allowEmpty = false,
   max,
   minTooltip,
-  minTooltipPlacement = 'below',
   maxTooltip,
+  tooltipMaxWidth,
   testID = 'quantity-stepper',
   styleOverrides,
 }: QuantityStepperProps) {
@@ -67,7 +66,7 @@ export function QuantityStepper({
     >
       <Tooltip
         content={enforcedMin && atMin ? (minTooltip ?? '') : ''}
-        placement={minTooltipPlacement}
+        maxWidth={tooltipMaxWidth}
         testID={`${testID}-decrement-tooltip`}
       >
         <Pressable
@@ -104,6 +103,7 @@ export function QuantityStepper({
 
       <Tooltip
         content={atMax ? (maxTooltip ?? '') : ''}
+        maxWidth={tooltipMaxWidth}
         testID={`${testID}-increment-tooltip`}
       >
         <Pressable

@@ -185,7 +185,6 @@ describe('QuantityStepper', () => {
         .disabled,
     ).toBe(true);
 
-    // Even if a press slips through, nothing fires.
     expect(getCount()).toBe(0);
   });
 
@@ -212,8 +211,6 @@ describe('QuantityStepper', () => {
 
     await renderAt(2);
 
-    // The button is kept interactive so the tooltip can fire on hover/tap,
-    // but it reports "disabled" and no-ops the press at the boundary.
     expect(
       tree.root.findByProps({ testID: 'quantity-stepper-decrement' }).props
         .disabled,
@@ -271,7 +268,7 @@ describe('QuantityStepper', () => {
             <QuantityStepper
               quantity={2}
               min={2}
-              minTooltip="Minimum order is 2 units"
+              minTooltip="Min order is 2 units"
               onIncrement={() => {}}
               onDecrement={() => {}}
             />
@@ -296,13 +293,14 @@ describe('QuantityStepper', () => {
 
     expect(
       tree.root.findByProps({
-        children: 'Minimum order is 2 units',
+        children: 'Min order is 2 units',
       }),
     ).toBeDefined();
   });
 
-  it('places the minimum tooltip below the stepper so it clears the name', async () => {
+  it('leaves placement to the shared default so both tooltips match', async () => {
     let tree!: renderer.ReactTestRenderer;
+
     await act(async () => {
       tree = renderer.create(
         <TooltipHostProvider>
@@ -310,7 +308,9 @@ describe('QuantityStepper', () => {
             <QuantityStepper
               quantity={2}
               min={2}
-              minTooltip="Minimum order is 2 units"
+              max={20}
+              minTooltip="Min order is 2 units"
+              maxTooltip="Max order is 20 units"
               onIncrement={() => {}}
               onDecrement={() => {}}
             />
@@ -319,10 +319,49 @@ describe('QuantityStepper', () => {
       );
     });
 
-    const tooltip = tree.root
-      .findAllByType(Tooltip)
-      .find((t) => t.props.testID === 'quantity-stepper-decrement-tooltip');
-    expect(tooltip?.props.placement).toBe('below');
+    const tooltips = tree.root.findAllByType(Tooltip);
+    const decrement = tooltips.find(
+      (t) => t.props.testID === 'quantity-stepper-decrement-tooltip',
+    );
+    const increment = tooltips.find(
+      (t) => t.props.testID === 'quantity-stepper-increment-tooltip',
+    );
+
+    expect(decrement?.props.placement).toBeUndefined();
+    expect(increment?.props.placement).toBeUndefined();
+  });
+
+  it('caps both tooltips to the width the caller reserves', async () => {
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        <TooltipHostProvider>
+          <ThemeProvider>
+            <QuantityStepper
+              quantity={5}
+              max={20}
+              minTooltip="Min order is 2 units"
+              maxTooltip="Max order is 20 units"
+              tooltipMaxWidth={150}
+              onIncrement={() => {}}
+              onDecrement={() => {}}
+            />
+          </ThemeProvider>
+        </TooltipHostProvider>,
+      );
+    });
+
+    const tooltips = tree.root.findAllByType(Tooltip);
+    const decrement = tooltips.find(
+      (t) => t.props.testID === 'quantity-stepper-decrement-tooltip',
+    );
+    const increment = tooltips.find(
+      (t) => t.props.testID === 'quantity-stepper-increment-tooltip',
+    );
+
+    expect(decrement?.props.maxWidth).toBe(150);
+    expect(increment?.props.maxWidth).toBe(150);
   });
 
   it('renders no minimum tooltip when the minimum is one (not a hard floor)', async () => {
@@ -336,7 +375,7 @@ describe('QuantityStepper', () => {
               quantity={1}
               min={1}
               allowEmpty
-              minTooltip="Minimum order is 1 units"
+              minTooltip="Min order is 1 units"
               onIncrement={() => {}}
               onDecrement={() => {}}
             />
@@ -369,7 +408,7 @@ describe('QuantityStepper', () => {
           <QuantityStepper
             quantity={3}
             min={2}
-            minTooltip="Minimum order is 2 units"
+            minTooltip="Min order is 2 units"
             onIncrement={() => {}}
             onDecrement={() => {}}
           />
@@ -394,7 +433,7 @@ describe('QuantityStepper', () => {
             <QuantityStepper
               quantity={3}
               min={2}
-              minTooltip="Minimum order is 2 units"
+              minTooltip="Min order is 2 units"
               onIncrement={() => {}}
               onDecrement={() => {}}
             />
@@ -428,7 +467,7 @@ describe('QuantityStepper', () => {
             <QuantityStepper
               quantity={5}
               max={20}
-              maxTooltip="Maximum order is 20 units"
+              maxTooltip="Max order is 20 units"
               onIncrement={() => {}}
               onDecrement={() => {}}
             />
@@ -485,7 +524,7 @@ describe('QuantityStepper', () => {
             <QuantityStepper
               quantity={20}
               max={20}
-              maxTooltip="Maximum order is 20 units"
+              maxTooltip="Max order is 20 units"
               onIncrement={() => {}}
               onDecrement={() => {}}
             />
@@ -510,7 +549,7 @@ describe('QuantityStepper', () => {
 
     expect(
       tree.root.findByProps({
-        children: 'Maximum order is 20 units',
+        children: 'Max order is 20 units',
       }),
     ).toBeDefined();
   });
@@ -524,7 +563,7 @@ describe('QuantityStepper', () => {
           <QuantityStepper
             quantity={5}
             max={20}
-            maxTooltip="Maximum order is 20 units"
+            maxTooltip="Max order is 20 units"
             onIncrement={() => {}}
             onDecrement={() => {}}
           />
@@ -572,7 +611,7 @@ describe('QuantityStepper', () => {
             quantity={20}
             max={20}
             disabled
-            maxTooltip="Maximum order is 20 units"
+            maxTooltip="Max order is 20 units"
             onIncrement={() => {}}
             onDecrement={() => {}}
           />
@@ -600,7 +639,7 @@ describe('QuantityStepper', () => {
               <QuantityStepper
                 quantity={2}
                 min={2}
-                minTooltip="Minimum order is 2 units"
+                minTooltip="Min order is 2 units"
                 onIncrement={() => {}}
                 onDecrement={() => {}}
               />
@@ -617,7 +656,7 @@ describe('QuantityStepper', () => {
       const bubbleVisible = () => {
         try {
           tree.root.findByProps({
-            children: 'Minimum order is 2 units',
+            children: 'Min order is 2 units',
           });
           return true;
         } catch {
@@ -651,7 +690,9 @@ describe('QuantityStepper', () => {
 
   it('hides the tooltip automatically while the trigger is still held', async () => {
     jest.useFakeTimers();
+
     let tree!: renderer.ReactTestRenderer;
+
     try {
       await act(async () => {
         tree = renderer.create(
@@ -660,7 +701,7 @@ describe('QuantityStepper', () => {
               <QuantityStepper
                 quantity={2}
                 min={2}
-                minTooltip="Minimum order is 2 units"
+                minTooltip="Min order is 2 units"
                 onIncrement={() => {}}
                 onDecrement={() => {}}
               />
@@ -673,9 +714,12 @@ describe('QuantityStepper', () => {
         tree.root.findByProps({
           testID: 'quantity-stepper-decrement-tooltip-trigger',
         });
+
       const bubbleVisible = () => {
         try {
-          tree.root.findByProps({ children: 'Minimum order is 2 units' });
+          tree.root.findByProps({
+            children: 'Min order is 2 units',
+          });
           return true;
         } catch {
           return false;
@@ -685,12 +729,13 @@ describe('QuantityStepper', () => {
       await act(async () => {
         trigger().props.onPressIn();
       });
+
       expect(bubbleVisible()).toBe(true);
 
-      // The finger never lifts, so the tooltip must time itself out.
       await act(async () => {
         jest.advanceTimersByTime(2000);
       });
+
       expect(bubbleVisible()).toBe(false);
     } finally {
       jest.useRealTimers();
