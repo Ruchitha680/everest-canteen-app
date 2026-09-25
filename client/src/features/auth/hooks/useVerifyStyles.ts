@@ -7,10 +7,6 @@ import { scale as scaleByWidth } from '../../../utils/responsive';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { createStyles } from '../../../screen/VerifyScreen.styles';
 
-/**
- * Single source for the Verify screen's responsive styles so the screen and
- * its form/interstitial share one configuration.
- */
 export function useVerifyStyles() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
