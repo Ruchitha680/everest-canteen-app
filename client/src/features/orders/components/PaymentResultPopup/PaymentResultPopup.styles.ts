@@ -4,6 +4,8 @@ import type { Theme } from '../../../../theme/theme';
 import type { Responsive } from '../../../../utils/responsive';
 import type { PaymentPopupVariant } from '../../types';
 
+const CARD_MAX_WIDTH = 340;
+
 function accentColors(theme: Theme, variant: PaymentPopupVariant) {
   if (variant === 'success') {
     return {
@@ -23,7 +25,10 @@ export function createStyles(
   responsive: Responsive,
 ) {
   const { tile, tileBorder } = accentColors(theme, variant);
-  const iconSize = responsive.scale(52);
+  const iconSize = responsive.scale(56);
+  const verticalPadding = responsive.isCompact
+    ? responsive.scale(24)
+    : theme.spacing.xl;
   return StyleSheet.create({
     overlay: {
       flex: 1,
@@ -32,26 +37,25 @@ export function createStyles(
       justifyContent: 'center',
     },
     square: {
-      width: responsive.isCompact ? '58%' : 264,
-      maxWidth: 264,
-      aspectRatio: 1,
+      width: responsive.isCompact ? '90%' : CARD_MAX_WIDTH,
+      maxWidth: CARD_MAX_WIDTH,
       backgroundColor: theme.colors.card,
-      borderRadius: theme.radius.control,
+      borderRadius: theme.radius.card,
       borderWidth: 1,
       borderColor: theme.colors.border,
       ...theme.shadow,
       elevation: 10,
       shadowOpacity: 0.16,
       shadowRadius: 18,
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: responsive.isCompact ? responsive.scale(6) : theme.spacing.sm,
-      paddingVertical: responsive.isCompact
-        ? responsive.scale(12)
-        : theme.spacing.lg,
+      gap: responsive.scale(16),
+      paddingVertical: verticalPadding,
       paddingHorizontal: responsive.isCompact
-        ? responsive.scale(12)
+        ? responsive.scale(14)
         : theme.spacing.lg,
+      paddingRight: responsive.scale(50),
       opacity: 0,
       transform: [{ scale: 0.92 }],
     },
@@ -68,21 +72,27 @@ export function createStyles(
       borderColor: tileBorder,
       alignItems: 'center',
       justifyContent: 'center',
+      flexShrink: 0,
+    },
+    content: {
+      flex: 1,
+      gap: responsive.isCompact ? responsive.scale(4) : theme.spacing.xs,
+      minWidth: 0,
     },
     title: {
       fontFamily: theme.fonts.bold,
-      fontSize: theme.typography.size.md,
+      fontSize: theme.typography.size.md + 2,
       color: theme.colors.heading,
-      textAlign: 'center',
-      marginTop: theme.spacing.sm,
+      textAlign: 'left',
+      flexShrink: 1,
     },
     message: {
       fontFamily: theme.typography.family.regular,
       fontSize: theme.typography.size.sm,
       lineHeight: theme.typography.size.sm + 6,
       color: theme.colors.textSecondary,
-      textAlign: 'center',
-      paddingHorizontal: theme.spacing.sm,
+      textAlign: 'left',
+      flexShrink: 1,
     },
     dismissButton: {
       position: 'absolute',
