@@ -17,11 +17,6 @@ export interface MenuManagementOptions {
   onSelectCategory: (categoryId: string) => void;
 }
 
-/**
- * Owns the chef's menu-editing state: the item form target, the item/category
- * delete confirmations, the add-category popup and its duplicate-label
- * snapshot. Also keeps the user's cart in step with edited minimums.
- */
 export function useMenuManagement({
   items,
   categories,
