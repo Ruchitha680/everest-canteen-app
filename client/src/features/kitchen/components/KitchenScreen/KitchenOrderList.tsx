@@ -1,0 +1,107 @@
+import { ScrollView, Text, View } from 'react-native';
+
+import strings from '../../../../constants/strings.json';
+import {
+  OrderCard,
+  type OrderCardTestIds,
+} from '../../../orders/components/OrderCard/OrderCard';
+import type { OrderSummary } from '../../../orders/types';
+import type { UserContact } from '../../../tickets/services/userNameResolver';
+import type { QueueTab } from '../../hooks/useKitchenQueueScreen';
+import { useKitchenStyles } from './useKitchenStyles';
+
+export function KitchenOrderList({
+  isCompact,
+  queueTab,
+  queue,
+  doneOrders,
+  deliveredList,
+  contacts,
+  markingInProgress,
+  notice,
+  queueTestIds,
+  deliveredTestIds,
+  onMarkDone,
+}: {
+  isCompact: boolean;
+  queueTab: QueueTab;
+  queue: OrderSummary[];
+  doneOrders: OrderSummary[];
+  deliveredList: OrderSummary[];
+  contacts: Map<string, UserContact>;
+  markingInProgress: Set<string>;
+  notice: string | null;
+  queueTestIds: Map<string, OrderCardTestIds>;
+  deliveredTestIds: Map<string, OrderCardTestIds>;
+  onMarkDone: (order: OrderSummary) => void;
+}) {
+  const styles = useKitchenStyles(isCompact);
+
+  return (
+    <ScrollView
+      key={queueTab}
+      style={styles.list}
+      showsVerticalScrollIndicator={false}
+      testID={
+        queueTab === 'delivered'
+          ? 'kitchen-delivered-list'
+          : 'kitchen-queue-list'
+      }
+    >
+      {queueTab === 'delivered' ? (
+        <>
+          <Text style={styles.heading} testID="kitchen-delivered-heading">
+            {strings.orders.delivered}
+          </Text>
+          {doneOrders.length === 0 && deliveredList.length === 0 ? (
+            <View
+              style={[styles.emptyShell, styles.emptyCard]}
+              testID="kitchen-delivered-empty"
+            >
+              <Text style={styles.emptyText}>
+                {strings.orders.deliveredEmpty}
+              </Text>
+            </View>
+          ) : (
+            deliveredList.map((order) => (
+              <OrderCard
+                key={order.orderId}
+                order={order}
+                contact={contacts.get(order.uid)}
+                testIDs={deliveredTestIds.get(order.orderId)}
+              />
+            ))
+          )}
+        </>
+      ) : (
+        <>
+          <Text style={styles.heading}>{strings.kitchen.title}</Text>
+          {notice !== null ? (
+            <Text style={styles.notice} testID="kitchen-notice">
+              {notice}
+            </Text>
+          ) : null}
+          {queue.length === 0 ? (
+            <View
+              style={[styles.emptyShell, styles.emptyCard]}
+              testID="kitchen-empty"
+            >
+              <Text style={styles.emptyText}>{strings.kitchen.empty}</Text>
+            </View>
+          ) : (
+            queue.map((order) => (
+              <OrderCard
+                key={order.orderId}
+                order={order}
+                contact={contacts.get(order.uid)}
+                onMarkDone={() => onMarkDone(order)}
+                markingDone={markingInProgress.has(order.orderId)}
+                testIDs={queueTestIds.get(order.orderId)}
+              />
+            ))
+          )}
+        </>
+      )}
+    </ScrollView>
+  );
+}
