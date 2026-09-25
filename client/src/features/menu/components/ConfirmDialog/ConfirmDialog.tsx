@@ -46,19 +46,15 @@ export function ConfirmDialog({
   return (
     <AppModal visible={visible} onClose={onCancel}>
       <View style={styles.content} testID="confirm-dialog">
-        <View style={styles.header}>
-          <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-            <Feather
-              name={iconName}
-              size={theme.typography.size.lg}
-              color={iconColor}
-            />
-          </View>
-          <View style={styles.textBlock}>
-            <Text style={styles.title}>{title}</Text>
-            <Text style={styles.body}>{body}</Text>
-          </View>
+        <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
+          <Feather
+            name={iconName}
+            size={theme.typography.size.lg}
+            color={iconColor}
+          />
         </View>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.body}>{body}</Text>
         <View style={styles.actions}>
           {!hideCancel ? (
             <Pressable
