@@ -22,12 +22,6 @@ interface UseCompleteProfileHandoffOptions {
   complete?: CompleteAccount;
 }
 
-/**
- * Owns the Complete Profile screen's verification handoff: resolving the
- * verified email from either a deep link or the persisted source, the
- * registration form, the missing-handoff redirect, the success toast and the
- * delayed navigation that publishes the role once the session is active.
- */
 export function useCompleteProfileHandoff({
   verifiedEmailSource = deferredVerifiedEmailSource,
   complete,
