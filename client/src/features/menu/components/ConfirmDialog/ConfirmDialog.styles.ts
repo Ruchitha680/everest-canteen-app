@@ -10,13 +10,9 @@ export const createStyles = ({
 }: Theme) =>
   StyleSheet.create({
     content: {
-      gap: spacing.md,
-      paddingBottom: spacing.md,
-    },
-    header: {
-      flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xl,
+      gap: spacing.sm,
+      paddingBottom: spacing.md,
     },
     iconCircle: {
       width: spacing.xxl + spacing.lg,
@@ -25,31 +21,26 @@ export const createStyles = ({
       backgroundColor: colors.lightDelete,
       alignItems: 'center',
       justifyContent: 'center',
-      flexShrink: 0,
-    },
-    textBlock: {
-      flex: 1,
-      gap: spacing.xs,
-      minWidth: 0,
+      marginBottom: spacing.xs,
     },
     title: {
       fontFamily: fonts.bold,
       fontSize: typography.size.md + 2,
       color: colors.heading,
-      textAlign: 'left',
+      textAlign: 'center',
     },
     body: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       lineHeight: typography.size.sm + 6,
       color: colors.textSecondary,
-      textAlign: 'left',
+      textAlign: 'center',
     },
     actions: {
       flexDirection: 'row',
       gap: spacing.sm,
       alignSelf: 'stretch',
-      marginTop: spacing.xs,
+      marginTop: spacing.sm + 2,
     },
     button: {
       flex: 1,
@@ -63,16 +54,20 @@ export const createStyles = ({
       borderWidth: 1,
       borderColor: colors.border,
     },
+    // Same treatment as the menu card's Delete pill: soft red surface,
+    // red border and red text.
     deleteButton: {
       backgroundColor: colors.lightDelete,
       borderWidth: 1,
       borderColor: colors.deleteBorder,
     },
+    // Resolve variant: brand accent surface, accent border and accent text.
     resolveButton: {
       backgroundColor: colors.accentSoft,
       borderWidth: 1,
       borderColor: colors.accent,
     },
+    // Info variant: same brand accent treatment as resolve.
     infoButton: {
       backgroundColor: colors.accentSoft,
       borderWidth: 1,
