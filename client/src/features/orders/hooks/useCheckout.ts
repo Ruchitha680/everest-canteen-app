@@ -50,6 +50,7 @@ export function useCheckout({
   refreshOrders,
 }: UseCheckoutOptions): {
   placing: boolean;
+  checkingPaymentStatus: boolean;
   processingOrder: boolean;
   webviewCheckout: WebviewCheckoutState | null;
   paymentPopup: PaymentPopup | null;
@@ -62,6 +63,7 @@ export function useCheckout({
   const cart = useCart();
 
   const [placing, setPlacing] = useState(false);
+  const [checkingPaymentStatus, setCheckingPaymentStatus] = useState(false);
   const [processingOrder, setProcessingOrder] = useState(false);
   const [paymentPopup, setPaymentPopup] = useState<PaymentPopup | null>(null);
   const closePaymentPopup = useCallback(() => setPaymentPopup(null), []);
@@ -132,6 +134,7 @@ export function useCheckout({
     }
 
     setPlacing(true);
+    setCheckingPaymentStatus(false);
 
     try {
       const token = await session.getIdToken();
@@ -180,10 +183,13 @@ export function useCheckout({
         setWebviewCheckout(null);
         webviewResolveRef.current = null;
       } else {
-        result = await openCheckout(checkoutSession);
+        result = await openCheckout(checkoutSession, {
+          onDismiss: () => setCheckingPaymentStatus(true),
+        });
       }
 
       if (result.kind === 'cancelled') {
+        setCheckingPaymentStatus(true);
         await settleResidualCheckoutResult(checkoutSession, token, {
           notPaidTitle: strings.payments.paymentCancelledTitle,
           notPaidMessage: strings.payments.paymentCancelled,
@@ -204,6 +210,7 @@ export function useCheckout({
       }
 
       if (result.kind === 'unconfirmed') {
+        setCheckingPaymentStatus(true);
         await settleResidualCheckoutResult(checkoutSession, token, {
           notPaidTitle: strings.payments.paymentNotCompletedTitle,
           notPaidMessage: strings.payments.paymentNotCompleted,
@@ -245,11 +252,13 @@ export function useCheckout({
       openSuccessPopup();
     } finally {
       setPlacing(false);
+      setCheckingPaymentStatus(false);
     }
   }
 
   return {
     placing,
+    checkingPaymentStatus,
     processingOrder,
     webviewCheckout,
     paymentPopup,
