@@ -32,9 +32,6 @@ export function useMenuManagement({
   const [formItem, setFormItem] = useState<'new' | null | string>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [showAddCategory, setShowAddCategory] = useState(false);
-  // Label snapshot captured when the Add popup opens, so the just-created
-  // name is never treated as its own "already exists" duplicate while the
-  // modal is still closing.
   const [addCategoryLabels, setAddCategoryLabels] = useState<string[]>([]);
   const [pendingDeleteCategoryId, setPendingDeleteCategoryId] = useState<
     string | null
@@ -43,8 +40,6 @@ export function useMenuManagement({
     null,
   );
 
-  // Latest-snapshot refs keep the list card handlers referentially stable so
-  // memoized cards skip re-renders until their own data actually changes.
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
@@ -84,9 +79,6 @@ export function useMenuManagement({
     setPendingDeleteId(itemId);
   }, []);
 
-  // When the chef edits minQuantity for any item, bump the user's cart
-  // quantity up to the new floor so the stepper never shows a value below
-  // the current minimum.
   const prevItemsRef = useRef(items);
 
   useEffect(() => {
@@ -146,7 +138,6 @@ export function useMenuManagement({
     setPendingDeleteId(null);
   }, []);
 
-  /** Opens the delete confirmation or a targeted notice for non-empty ones. */
   const requestDeleteCategory = useCallback(
     (categoryId: string) => {
       if (items.some((item) => item.categoryId === categoryId)) {
