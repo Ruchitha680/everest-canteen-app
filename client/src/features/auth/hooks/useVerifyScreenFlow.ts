@@ -9,12 +9,6 @@ import { useVerificationDetection } from './useVerificationDetection';
 import { subscribeToVerifyReturn } from '../services/emailLinkHandoff';
 import { peekPendingRegistrationEmail } from '../services/verifiedEmailSource';
 
-/**
- * Owns the Verify screen's flow: the registration form state, email-link
- * auto-resolution, the return-from-link and direct-landing detection that
- * decide whether the form or the completing interstitial is shown, and the
- * one-shot toasts for "link sent" / "already registered".
- */
 export function useVerifyScreenFlow() {
   const registration = useRegistration();
   const toast = useToast();
