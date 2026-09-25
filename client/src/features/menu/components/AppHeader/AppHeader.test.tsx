@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { StyleSheet } from 'react-native';
 import renderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -20,6 +21,7 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
 }));
 
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { spacing } from '../../../../theme/spacing';
 import type { Role } from '../../../auth/types';
 import { AppHeader } from './AppHeader';
 
@@ -80,6 +82,27 @@ beforeEach(() => {
 
 afterAll(() => {
   jest.restoreAllMocks();
+});
+
+describe('AppHeader layout', () => {
+  it.each([
+    ['menu', true, 0],
+    ['menu', false, 0],
+    ['tickets', true, 0],
+    ['tickets', false, 0],
+    ['orders', true, spacing.md],
+    ['orders', false, spacing.md],
+  ] as const)(
+    'uses the expected bottom spacing for %s at compact=%s',
+    async (activeTab, isCompact, expectedPaddingBottom) => {
+      const tree = await renderHeader('user', { activeTab, isCompact });
+      const header = tree.root.findByProps({ testID: 'app-header' });
+
+      expect(StyleSheet.flatten(header.props.style).paddingBottom).toBe(
+        expectedPaddingBottom,
+      );
+    },
+  );
 });
 
 describe('AppHeader avatar navigation', () => {
