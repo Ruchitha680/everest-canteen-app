@@ -19,7 +19,6 @@ import { optimisticallyRemoveOrder } from '../services/kitchenQueueStorage';
 
 const CONVERGED_CODES = new Set(['CONFLICT', 'NOT_FOUND']);
 
-/** Minimum time the "Marking…" state stays visible so the action is felt. */
 const MIN_MARK_DONE_VISIBLE_MS = 500;
 
 export type QueueTab = 'ongoing' | 'delivered';
@@ -37,19 +36,16 @@ export function useKitchenQueueScreen() {
     () => new Set(),
   );
 
-  /** Animates the queue/delivered lists when an order moves between statuses. */
   function animateListChange(): void {
     if (Platform.OS === 'android') {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     }
   }
 
-  /** Marks an order as being processed so its button shows "Marking…". */
   function beginMarking(orderId: string): void {
     setMarkingInProgress((prev) => new Set(prev).add(orderId));
   }
 
-  /** Marks an order as no longer being processed. */
   function endMarking(orderId: string): void {
     setMarkingInProgress((prev) => {
       if (!prev.has(orderId)) {
@@ -97,8 +93,6 @@ export function useKitchenQueueScreen() {
   }, [queueTab, session.user?.uid, doneRefresh]);
 
   const deliveredList = useMemo(() => {
-    // Only genuinely completed orders may appear under Delivered, even if a
-    // stale or misbehaving backend slips pending rows into the history call.
     const completed = [...doneOrders, ...localDone].filter(
       (order) => order.status === 'Done',
     );
@@ -147,8 +141,6 @@ export function useKitchenQueueScreen() {
     };
   }, [queue, session.user?.uid]);
 
-  // Stable per-order testID objects so the memoized OrderCard skips
-  // re-renders when only unrelated state changes.
   const queueTestIds = useMemo(
     () =>
       new Map(
@@ -188,8 +180,6 @@ export function useKitchenQueueScreen() {
     setNotice(null);
     beginMarking(order.orderId);
     try {
-      // Keep the "Marking…" button visible long enough to feel the action,
-      // even if the API settles instantly.
       const startedAt = Date.now();
       const waitForFeedback = async () => {
         const elapsed = Date.now() - startedAt;
@@ -209,15 +199,11 @@ export function useKitchenQueueScreen() {
       try {
         const result = await markOrderDone(token, order.orderId);
         await waitForFeedback();
-        // Success: animate the card out of the pending queue and into the
-        // delivered list. The shared channel confirms shortly; stay removed.
         animateListChange();
         await optimisticallyRemoveOrder(order.orderId);
         markDoneLocally(result.order ?? { ...order, status: 'Done' });
       } catch (err) {
         const code = err instanceof ApiError ? err.code : ('NETWORK' as const);
-        // CONFLICT/NOT_FOUND mean the order already left the queue
-        // (converged by a sibling action) — treat as silently done.
         if (CONVERGED_CODES.has(code)) {
           await waitForFeedback();
           animateListChange();
