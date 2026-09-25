@@ -26,13 +26,6 @@ export interface DeleteAccountFlow {
   confirmFinalStep: () => Promise<void>;
 }
 
-/**
- * Owns the two-step "delete account" flow of the Profile screen (spec 008):
- * step one asks for confirmation, step two performs the deletion and surfaces
- * either a generic failure or the blocked-on-ongoing-orders case (HTTP 409).
- * Duplicate confirms while a deletion is in flight are ignored, and a missing
- * ID token aborts before any destructive work.
- */
 export function useDeleteAccountFlow({
   profileUid,
   onDeleted,
