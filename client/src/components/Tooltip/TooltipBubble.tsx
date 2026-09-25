@@ -23,6 +23,7 @@ export function TooltipBubble({
   testID,
   onLayout,
   extraStyle,
+  maxWidth,
   interactive = false,
   textStyle,
   onMouseEnter,
@@ -34,6 +35,7 @@ export function TooltipBubble({
   testID?: string;
   onLayout?: (event: LayoutChangeEvent) => void;
   extraStyle?: Record<string, unknown>;
+  maxWidth?: number;
   interactive?: boolean;
   textStyle?: StyleProp<TextStyle>;
 } & WebBubbleHandlers) {
@@ -44,6 +46,7 @@ export function TooltipBubble({
       {...({ onMouseEnter, onMouseLeave } as WebBubbleHandlers)}
       style={[
         styles.bubblePlain,
+        maxWidth !== undefined && { maxWidth },
         { left: placement.left, top: placement.top },
         interactive ? { pointerEvents: 'auto' } : { pointerEvents: 'none' },
         extraStyle,

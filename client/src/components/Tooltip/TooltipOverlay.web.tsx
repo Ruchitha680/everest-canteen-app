@@ -83,6 +83,7 @@ function WebBubble({
       extraStyle={{ position: 'fixed', opacity: placed ? 1 : 0 }}
       interactive
       textStyle={entry.textStyle}
+      maxWidth={entry.maxWidth}
       onMouseEnter={() => onBubbleHover(entry.id, true)}
       onMouseLeave={() => onBubbleHover(entry.id, false)}
     />,

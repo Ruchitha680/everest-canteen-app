@@ -26,6 +26,7 @@ interface TooltipProps {
   visible?: boolean;
   placement?: VerticalSide;
   autoHideMs?: number;
+  maxWidth?: number;
   testID?: string;
   wrapperStyle?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
@@ -40,6 +41,7 @@ export function Tooltip({
   visible = false,
   placement = 'above',
   autoHideMs = DEFAULT_AUTO_HIDE_MS,
+  maxWidth,
   testID = 'tooltip',
   wrapperStyle,
   textStyle,
@@ -114,9 +116,10 @@ export function Tooltip({
       triggerRef,
       textStyle,
       placement,
+      maxWidth,
     });
     return () => host.unregister(hostId);
-  }, [show, content, styles, host, hostId, textStyle, placement]);
+  }, [show, content, styles, host, hostId, textStyle, placement, maxWidth]);
 
   const pressIn = () => {
     engage();

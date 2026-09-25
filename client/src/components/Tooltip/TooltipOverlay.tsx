@@ -65,6 +65,7 @@ function NativeBubble({ entry }: { entry: TooltipEntry }) {
       testID={`tooltip-${entry.id}-bubble`}
       extraStyle={{ opacity: placed ? 1 : 0 }}
       textStyle={entry.textStyle}
+      maxWidth={entry.maxWidth}
     />
   );
 }

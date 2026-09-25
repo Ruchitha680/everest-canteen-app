@@ -19,6 +19,7 @@ export interface TooltipEntry {
   styles: TooltipStyles;
   textStyle?: StyleProp<TextStyle> | undefined;
   placement: VerticalSide;
+  maxWidth?: number;
   triggerRef: React.RefObject<unknown> | React.MutableRefObject<unknown>;
 }
 
