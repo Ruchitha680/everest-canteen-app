@@ -4,8 +4,6 @@ import type { Theme } from '../../../../theme/theme';
 import type { Responsive } from '../../../../utils/responsive';
 import type { PaymentPopupVariant } from '../../types';
 
-const CARD_MAX_WIDTH = 560;
-
 function accentColors(theme: Theme, variant: PaymentPopupVariant) {
   if (variant === 'success') {
     return {
@@ -34,8 +32,8 @@ export function createStyles(
       justifyContent: 'center',
     },
     square: {
-      width: responsive.isCompact ? '90%' : '62%',
-      maxWidth: CARD_MAX_WIDTH,
+      width: responsive.isCompact ? '58%' : 264,
+      maxWidth: 264,
       backgroundColor: theme.colors.card,
       borderRadius: theme.radius.control,
       borderWidth: 1,
@@ -48,10 +46,10 @@ export function createStyles(
       justifyContent: 'center',
       gap: responsive.isCompact ? responsive.scale(6) : theme.spacing.sm,
       paddingVertical: responsive.isCompact
-        ? responsive.scale(16)
-        : theme.spacing.lg,
+        ? responsive.scale(8)
+        : theme.spacing.md,
       paddingHorizontal: responsive.isCompact
-        ? responsive.scale(16)
+        ? responsive.scale(12)
         : theme.spacing.lg,
       opacity: 0,
       transform: [{ scale: 0.92 }],
