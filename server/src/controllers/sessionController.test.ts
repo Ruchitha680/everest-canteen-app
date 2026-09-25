@@ -7,6 +7,7 @@ import {
   invalidateSessionHandler,
   logoutSessionHandler,
   sessionStatusHandler,
+  updateSessionFcmTokenHandler,
 } from './sessionController';
 import * as sessionService from '../services/sessionService';
 import { updateHeartbeat } from '../models/sessionModel';
@@ -30,6 +31,9 @@ const mockInvalidateExistingSession = jest.mocked(
 );
 const mockLogoutSession = jest.mocked(sessionService.logoutSession);
 const mockGetSessionStatus = jest.mocked(sessionService.getSessionStatus);
+const mockUpdateActiveFcmToken = jest.mocked(
+  sessionService.updateActiveFcmToken,
+);
 const mockEnsureChefProfile = jest.mocked(ensureChefProfile);
 const mockIsChefIdentity = jest.mocked(isChefIdentity);
 const mockUpdateHeartbeat = jest.mocked(updateHeartbeat);
@@ -186,6 +190,21 @@ describe('sessionController', () => {
       expect(mockEnsureChefProfile).not.toHaveBeenCalled();
       expect(mockCheckSession).toHaveBeenCalled();
     });
+
+    it('forwards service failures to the error handler', async () => {
+      const req = createReq({
+        body: { sessionId: 'session-1' },
+        uid: 'user-1',
+        email: 'user@test.com',
+      });
+      const res = createRes();
+      const error = new Error('firestore down');
+      mockCheckSession.mockRejectedValue(error);
+
+      await checkSessionHandler(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
   });
 
   describe('invalidateSessionHandler', () => {
@@ -246,6 +265,20 @@ describe('sessionController', () => {
 
       expect(res.status).toHaveBeenCalledWith(400);
     });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      const req = createReq({
+        body: { sessionId: 'session-123' },
+        uid: 'user-1',
+      });
+      const res = createRes();
+      const error = new Error('firestore down');
+      mockInvalidateExistingSession.mockRejectedValue(error);
+
+      await invalidateSessionHandler(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
   });
 
   describe('logoutSessionHandler', () => {
@@ -295,6 +328,20 @@ describe('sessionController', () => {
 
       expect(res.status).toHaveBeenCalledWith(400);
     });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      const req = createReq({
+        uid: 'user-1',
+        body: { sessionId: 'session-123' },
+      });
+      const res = createRes();
+      const error = new Error('firestore down');
+      mockLogoutSession.mockRejectedValue(error);
+
+      await logoutSessionHandler(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
   });
 
   describe('sessionStatusHandler', () => {
@@ -323,6 +370,17 @@ describe('sessionController', () => {
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'active' }),
       );
+    });
+
+    it('forwards service failures to the error handler', async () => {
+      const req = createReq({ uid: 'user-1' });
+      const res = createRes();
+      const error = new Error('firestore down');
+      mockGetSessionStatus.mockRejectedValue(error);
+
+      await sessionStatusHandler(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
     });
   });
 
@@ -365,6 +423,91 @@ describe('sessionController', () => {
       await heartbeatHandler(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      const req = createReq({
+        uid: 'user-1',
+        body: { sessionId: 'session-123' },
+      });
+      const res = createRes();
+      const error = new Error('firestore down');
+      mockUpdateHeartbeat.mockRejectedValue(error);
+
+      await heartbeatHandler(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
+    });
+  });
+
+  describe('updateSessionFcmTokenHandler', () => {
+    it('returns 401 when uid is missing', async () => {
+      const req = createReq();
+      const res = createRes();
+
+      await updateSessionFcmTokenHandler(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(mockUpdateActiveFcmToken).not.toHaveBeenCalled();
+    });
+
+    it('returns 400 when fcmToken is missing or blank', async () => {
+      const req = createReq({
+        uid: 'user-1',
+        body: { fcmToken: '   ' },
+      });
+      const res = createRes();
+
+      await updateSessionFcmTokenHandler(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(mockUpdateActiveFcmToken).not.toHaveBeenCalled();
+    });
+
+    it('updates the active session fcm token on success', async () => {
+      const req = createReq({
+        uid: 'user-1',
+        body: { fcmToken: 'tok-123' },
+      });
+      const res = createRes();
+      mockUpdateActiveFcmToken.mockResolvedValue(true);
+
+      await updateSessionFcmTokenHandler(req, res, next);
+
+      expect(mockUpdateActiveFcmToken).toHaveBeenCalledWith(
+        'user-1',
+        'tok-123',
+      );
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'updated', fcmToken: 'tok-123' }),
+      );
+    });
+
+    it('returns 400 when no active session matches', async () => {
+      const req = createReq({
+        uid: 'user-1',
+        body: { fcmToken: 'tok-123' },
+      });
+      const res = createRes();
+      mockUpdateActiveFcmToken.mockResolvedValue(false);
+
+      await updateSessionFcmTokenHandler(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('forwards unexpected failures to the error handler', async () => {
+      const req = createReq({
+        uid: 'user-1',
+        body: { fcmToken: 'tok-123' },
+      });
+      const res = createRes();
+      const error = new Error('firestore down');
+      mockUpdateActiveFcmToken.mockRejectedValue(error);
+
+      await updateSessionFcmTokenHandler(req, res, next);
+
+      expect(next).toHaveBeenCalledWith(error);
     });
   });
 });

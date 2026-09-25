@@ -1,4 +1,5 @@
 import express, { type Express } from 'express';
+import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import { writeSseStream } from './sse';
 
@@ -90,5 +91,35 @@ describe('writeSseStream', () => {
       user: { uid: 'u1' },
       token: 'registration-session-token',
     });
+  });
+
+  it('writes keepalive pings and tears down when the client disconnects', () => {
+    jest.useFakeTimers();
+    try {
+      const req = new EventEmitter();
+      const unsubscribe = jest.fn();
+      const res = {
+        writeHead: jest.fn(),
+        flushHeaders: jest.fn(),
+        write: jest.fn().mockReturnValue(true),
+      };
+      const subscribe = jest.fn(
+        (_send: (payload: unknown) => void) => unsubscribe,
+      );
+
+      writeSseStream(req as never, res as never, subscribe);
+
+      const send = subscribe.mock.calls[0]![0] as (payload: unknown) => void;
+      send({ ok: true, password: 'hidden' });
+      expect(res.write).toHaveBeenLastCalledWith('data: {"ok":true}\n\n');
+
+      jest.advanceTimersByTime(15_000);
+      expect(res.write).toHaveBeenCalledWith(':keepalive\n\n');
+
+      req.emit('close');
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

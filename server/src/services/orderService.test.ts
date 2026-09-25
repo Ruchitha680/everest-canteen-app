@@ -137,6 +137,11 @@ function setupHappyPath(): void {
   mockSendOrderPlacedNotification.mockResolvedValue(undefined);
 
   mockGetCanteenFirestore.mockReturnValue({
+    doc: () => ({
+      get: async () => ({
+        get: jest.fn().mockReturnValue(undefined),
+      }),
+    }),
     collection: () => ({
       doc: () => ({
         get: async () => ({
@@ -145,6 +150,49 @@ function setupHappyPath(): void {
             uid: 'user-1',
             username: 'Chef',
           }),
+        }),
+      }),
+    }),
+  } as unknown as ReturnType<typeof getCanteenFirestore>);
+}
+
+function setupProfileSnapshot(profile: {
+  fullName?: string;
+  phoneNumber?: string;
+}): void {
+  mockGetCanteenFirestore.mockReturnValue({
+    doc: () => ({
+      get: async () => ({
+        get: jest.fn((key: string) =>
+          key === 'fullName' ? profile.fullName : profile.phoneNumber,
+        ),
+      }),
+    }),
+    collection: () => ({
+      doc: () => ({
+        get: async () => ({
+          exists: true,
+          data: () => ({
+            uid: 'user-1',
+            username: 'Chef',
+          }),
+        }),
+      }),
+    }),
+  } as unknown as ReturnType<typeof getCanteenFirestore>);
+}
+
+function setupMissingUserDoc(): void {
+  mockGetCanteenFirestore.mockReturnValue({
+    doc: () => ({
+      get: async () => ({
+        get: jest.fn().mockReturnValue(undefined),
+      }),
+    }),
+    collection: () => ({
+      doc: () => ({
+        get: async () => ({
+          exists: false,
         }),
       }),
     }),
@@ -363,6 +411,183 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     expect(result.order.orderId).toBe('ORD-1234');
     expect(mockSendOrderPlacedNotification).not.toHaveBeenCalled();
   });
+
+  it('rejects a signature whose length differs from the expected one', async () => {
+    mockGetKeySecret.mockReturnValue(SECRET);
+
+    await expect(
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: 'deadbeef',
+      }),
+    ).rejects.toBeInstanceOf(OrderValidationError);
+
+    expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it('proceeds on signature authority when the payment verification HTTP call fails', async () => {
+    setupHappyPath();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: signatureFor(
+        CONFIRMATION.razorpayOrderId,
+        CONFIRMATION.razorpayPaymentId,
+      ),
+    });
+
+    expect(result.order.status).toBe('Confirmed');
+  });
+
+  it('warns and proceeds when the verification reports a non-captured status', async () => {
+    setupHappyPath();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: 'created' }),
+    }) as unknown as typeof fetch;
+
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: signatureFor(
+        CONFIRMATION.razorpayOrderId,
+        CONFIRMATION.razorpayPaymentId,
+      ),
+    });
+
+    expect(result.order.status).toBe('Confirmed');
+  });
+
+  it('proceeds when the payment verification request is unreachable', async () => {
+    setupHappyPath();
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new Error('network down')) as unknown as typeof fetch;
+
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: signatureFor(
+        CONFIRMATION.razorpayOrderId,
+        CONFIRMATION.razorpayPaymentId,
+      ),
+    });
+
+    expect(result.order.status).toBe('Confirmed');
+  });
+
+  it('proceeds without soft verification when razorpay keys are unavailable', async () => {
+    mockGetKeySecret.mockReturnValue(SECRET);
+    mockGetKeyId.mockImplementation(() => {
+      throw new Error('credentials unavailable');
+    });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockClaimIntent.mockImplementation(
+      async (_razorpayOrderId, _paymentId, buildOrder) => {
+        const order = buildOrder('ORD-1234');
+        return { kind: 'created', order, orderDocId: 'doc-1' };
+      },
+    );
+    mockGetCanteenFirestore.mockReturnValue({
+      doc: () => ({
+        get: async () => ({ get: jest.fn().mockReturnValue(undefined) }),
+      }),
+      collection: () => ({
+        doc: () => ({
+          get: async () => ({
+            exists: true,
+            data: () => ({ uid: 'user-1', username: 'Chef' }),
+          }),
+        }),
+      }),
+    } as unknown as ReturnType<typeof getCanteenFirestore>);
+
+    global.fetch = jest.fn();
+
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: signatureFor(
+        CONFIRMATION.razorpayOrderId,
+        CONFIRMATION.razorpayPaymentId,
+      ),
+    });
+
+    expect(result.order.status).toBe('Confirmed');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('uses the stored profile name and phone when resolving the order customer', async () => {
+    setupHappyPath();
+    setupProfileSnapshot({
+      fullName: '  Aisha Khan  ',
+      phoneNumber: '9876543210',
+    });
+
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: signatureFor(
+        CONFIRMATION.razorpayOrderId,
+        CONFIRMATION.razorpayPaymentId,
+      ),
+    });
+
+    expect(result.order.userName).toBe('Aisha Khan');
+    expect(result.order.userPhone).toBe('+919876543210');
+  });
+
+  it('falls back to the email local part for the customer name', async () => {
+    setupHappyPath();
+
+    const result = await confirmPaymentAndCreateOrder(
+      'user-1',
+      {
+        ...CONFIRMATION,
+        razorpaySignature: signatureFor(
+          CONFIRMATION.razorpayOrderId,
+          CONFIRMATION.razorpayPaymentId,
+        ),
+      },
+      'aisha@everest.engineering',
+    );
+
+    expect(result.order.userName).toBe('aisha');
+  });
+
+  it('falls back to the customer-supplied name and phone', async () => {
+    setupHappyPath();
+
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: signatureFor(
+        CONFIRMATION.razorpayOrderId,
+        CONFIRMATION.razorpayPaymentId,
+      ),
+      customerName: 'Aisha Khan',
+      customerPhone: '9876543210',
+    });
+
+    expect(result.order.userName).toBe('Aisha Khan');
+    expect(result.order.userPhone).toBe('9876543210');
+  });
+
+  it('skips the placed notification when the user document is missing', async () => {
+    setupHappyPath();
+    setupMissingUserDoc();
+
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: signatureFor(
+        CONFIRMATION.razorpayOrderId,
+        CONFIRMATION.razorpayPaymentId,
+      ),
+    });
+
+    expect(result.order.status).toBe('Confirmed');
+    expect(mockSendOrderPlacedNotification).not.toHaveBeenCalled();
+  });
 });
 
 describe('orderService.resolvePaymentStatus', () => {
@@ -394,6 +619,11 @@ describe('orderService.resolvePaymentStatus', () => {
     );
     mockSendOrderPlacedNotification.mockResolvedValue(undefined);
     mockGetCanteenFirestore.mockReturnValue({
+      doc: () => ({
+        get: async () => ({
+          get: jest.fn().mockReturnValue(undefined),
+        }),
+      }),
       collection: () => ({
         doc: () => ({
           get: async () => ({
@@ -541,6 +771,77 @@ describe('orderService.resolvePaymentStatus', () => {
     );
 
     expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it('resolves as not paid when razorpay credentials are unavailable', async () => {
+    setupResolve('pending');
+    mockGetKeyId.mockImplementation(() => {
+      throw new Error('credentials unavailable');
+    });
+    mockGetKeySecret.mockImplementation(() => {
+      throw new Error('credentials unavailable');
+    });
+    global.fetch = jest.fn();
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({ paid: false });
+
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('resolves as not paid when the payments fetch fails over HTTP', async () => {
+    setupResolve('pending');
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({}),
+    }) as unknown as typeof fetch;
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({ paid: false });
+  });
+
+  it('resolves as not paid when the payments endpoint is unreachable', async () => {
+    setupResolve('pending');
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new Error('network down')) as unknown as typeof fetch;
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({ paid: false });
+  });
+
+  it('resolves as not paid when the capture call is unreachable', async () => {
+    setupResolve('pending');
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          items: [{ id: 'pay_29QQoUBi66xm2f', status: 'authorized' }],
+        }),
+      })
+      .mockRejectedValueOnce(
+        new Error('network down'),
+      ) as unknown as typeof fetch;
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({ paid: false });
+  });
+
+  it('resolves as not paid when a razorpay payment is missing an id', async () => {
+    setupResolve('pending');
+    razorpayPaymentsFetch([{ status: 'captured' }]);
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({ paid: false });
+
+    expect(mockClaimIntent).not.toHaveBeenCalled();
   });
 });
 
@@ -801,5 +1102,22 @@ describe('orderService.markOrderDone (009 chef completion)', () => {
     });
 
     expect(mockSendOrderCompletedNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns a synthetic Done order when the transition wins but the doc vanished', async () => {
+    mockTransition.mockResolvedValue('updated');
+    mockFindOrder.mockResolvedValue(null as never);
+
+    await expect(
+      markOrderDone('ORD-1234', { status: 'Done' }),
+    ).resolves.toStrictEqual({
+      kind: 'ok',
+      order: {
+        orderId: 'ORD-1234',
+        status: 'Done',
+      },
+    });
+
+    expect(mockSendOrderCompletedNotification).not.toHaveBeenCalled();
   });
 });

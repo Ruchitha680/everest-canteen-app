@@ -1,11 +1,14 @@
 jest.mock('firebase-functions/v2/https', () => {
   const apiOptions: unknown[] = [];
+  const apiHandlers: unknown[] = [];
   return {
     onRequest: jest.fn((options: unknown, handler: unknown) => {
       apiOptions.push(options);
+      apiHandlers.push(handler);
       return { options, handler };
     }),
     getCapturedApiOptions: () => apiOptions,
+    getCapturedApiHandlers: () => apiHandlers,
   };
 });
 jest.mock('firebase-functions/v2/scheduler', () => {
@@ -55,6 +58,7 @@ jest.mock('./services/ticketService', () => ({
 jest.mock('./services/cleanupService', () => ({
   purgeExpiredDoneOrders: jest.fn().mockResolvedValue(0),
 }));
+jest.mock('./app', () => ({ createApp: jest.fn() }));
 jest.mock('./models/ticketModel', () => ({
   claimTicketNotification: jest.fn(),
 }));
@@ -65,11 +69,15 @@ jest.mock('./services/notificationService', () => ({
 import { claimTicketNotification } from './models/ticketModel';
 import {
   API_SECRET_NAMES,
+  api,
   cleanupExpiredDoneOrders,
+  cleanupResolvedTickets,
   onTicketCreated,
 } from './functions';
 import { sendTicketRaisedNotification } from './services/notificationService';
 import { purgeExpiredDoneOrders } from './services/cleanupService';
+import { purgeResolvedTickets } from './services/ticketService';
+import { createApp } from './app';
 import { FIREBASE_WEB_API_KEY_VAR, LOGIN_PRIVATE_KEY_VAR } from './config/env';
 import type { TicketDocument } from './types/ticket';
 
@@ -77,9 +85,13 @@ import type { TicketDocument } from './types/ticket';
 const firestoreMock = require('firebase-functions/v2/firestore');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const schedulerMock = require('firebase-functions/v2/scheduler');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const httpsMock = require('firebase-functions/v2/https');
 const mockClaim = jest.mocked(claimTicketNotification);
 const mockSendTicketNotification = jest.mocked(sendTicketRaisedNotification);
 const mockPurgeExpiredDoneOrders = jest.mocked(purgeExpiredDoneOrders);
+const mockPurgeResolvedTickets = jest.mocked(purgeResolvedTickets);
+const mockCreateApp = jest.mocked(createApp);
 
 const TICKET: TicketDocument = {
   ticketId: 'TKT-123456',
@@ -229,6 +241,55 @@ describe('functions exports', () => {
       await triggerHandler()();
 
       expect(mockPurgeExpiredDoneOrders).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('api request handler', () => {
+    function apiHandler(): (req: unknown, res: unknown) => void {
+      const handlers = httpsMock.getCapturedApiHandlers() as Array<
+        (req: unknown, res: unknown) => void
+      >;
+      return handlers[handlers.length - 1]!;
+    }
+
+    beforeEach(() => {
+      mockCreateApp.mockReset();
+    });
+
+    it('bootstraps the app once and reuses it across requests', () => {
+      const expressApp = jest.fn();
+      mockCreateApp.mockReturnValue(expressApp as never);
+      const handler = apiHandler();
+
+      expect(api).toBeDefined();
+      handler({}, {});
+      handler({}, {});
+
+      expect(mockCreateApp).toHaveBeenCalledTimes(1);
+      expect(expressApp).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('cleanupResolvedTickets (nightly ticket purge)', () => {
+    it('purges the resolved tickets when it runs', async () => {
+      const handlers = schedulerMock.getCapturedHandlers() as Array<
+        () => Promise<void>
+      >;
+      const handler = handlers[0]!;
+
+      expect(cleanupResolvedTickets).toBeDefined();
+      const configs = schedulerMock.getCapturedConfigs() as Array<{
+        schedule: string;
+        timeZone: string;
+      }>;
+      expect(configs[0]).toEqual({
+        schedule: '0 22 * * *',
+        timeZone: 'Asia/Kolkata',
+      });
+
+      await handler();
+
+      expect(mockPurgeResolvedTickets).toHaveBeenCalledTimes(1);
     });
   });
 });

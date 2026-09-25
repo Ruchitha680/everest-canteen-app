@@ -326,6 +326,72 @@ describe('loginHandler', () => {
     expect(status).toHaveBeenCalledWith(200);
     expect(json).toHaveBeenCalledWith({ token: 'custom-token-1' });
   });
+
+  it('reports a 500 when minting the custom token fails', async () => {
+    mockCreateCustomToken.mockRejectedValue(new Error('auth backend down'));
+    const { status, json, res } = makeResponse();
+
+    await loginHandler(
+      makeRequest({
+        body: {
+          email: 'me@everest.engineering',
+          password: ciphertext('Suhail@49512'),
+        },
+      }),
+      res as Response,
+      jest.fn(),
+    );
+
+    expect(status).toHaveBeenCalledWith(500);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: expect.objectContaining({ code: 'INTERNAL' }),
+      }),
+    );
+  });
+
+  it('lets the domain check stand in when the chef email is not configured', async () => {
+    delete process.env.CHEF_EMAIL;
+    const { status, json, res } = makeResponse();
+
+    await loginHandler(
+      makeRequest({
+        body: {
+          email: 'me@everest.engineering',
+          password: ciphertext('Suhail@49512'),
+        },
+      }),
+      res as Response,
+      jest.fn(),
+    );
+
+    expect(mockSignInServerSide).toHaveBeenCalledWith(
+      'me@everest.engineering',
+      'Suhail@49512',
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith({ token: 'custom-token-1' });
+  });
+
+  it('forwards unexpected sign-in failures to the error handler', async () => {
+    const error = new Error('identity platform down');
+    mockSignInServerSide.mockRejectedValue(error);
+    const { res } = makeResponse();
+    const next = jest.fn();
+
+    await loginHandler(
+      makeRequest({
+        body: {
+          email: 'me@everest.engineering',
+          password: ciphertext('Suhail@49512'),
+        },
+      }),
+      res as Response,
+      next,
+    );
+
+    expect(next).toHaveBeenCalledWith(error);
+  });
 });
 
 describe('setPasswordHandler', () => {
@@ -404,5 +470,23 @@ describe('setPasswordHandler', () => {
         error: expect.objectContaining({ code: 'WEAK_PASSWORD' }),
       }),
     );
+  });
+
+  it('lets non-weak set-password failures reach the error handler', async () => {
+    const error = new Error('firestore down');
+    mockSetPasswordForUser.mockRejectedValue(error);
+    const { res } = makeResponse();
+    const next = jest.fn();
+
+    await setPasswordHandler(
+      makeRequest({
+        uid: 'uid-9',
+        body: { password: ciphertext('Suhail@49512') },
+      }),
+      res as Response,
+      next,
+    );
+
+    expect(next).toHaveBeenCalledWith(error);
   });
 });

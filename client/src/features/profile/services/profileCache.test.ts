@@ -52,4 +52,21 @@ describe('profileCache', () => {
       JSON.stringify({ email: 'divya@everest.engineering', profile }),
     );
   });
+
+  it('keeps the in-memory entry when persistence fails', () => {
+    const profile = {
+      role: 'user' as const,
+      initial: 'D',
+      displayName: 'Divya',
+      email: 'divya@everest.engineering',
+      phoneNumber: null,
+    };
+    mockSetItem.mockRejectedValue(new Error('disk full'));
+
+    setCachedProfile('divya@everest.engineering', profile);
+
+    expect(peekCachedProfile('divya@everest.engineering')).toStrictEqual(
+      profile,
+    );
+  });
 });

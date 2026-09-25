@@ -153,6 +153,7 @@ describe('shared-store status sync (remote sync on)', () => {
     const unsubscribe = subscribeToCanteenStatus(handler);
 
     signalError?.();
+    signalError?.();
     // Advance well past the poll interval: a failed web snapshot must not spin
     // up a 2s HTTP poll.
     await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 10);
@@ -160,6 +161,16 @@ describe('shared-store status sync (remote sync on)', () => {
     expect(handler).not.toHaveBeenCalled();
 
     unsubscribe();
+  });
+
+  it('warns once when the web snapshot subscription itself throws', () => {
+    mockSubscribeStatus.mockImplementation(() => {
+      throw new Error('firebase down');
+    });
+    mockGetItem.mockResolvedValue(null);
+
+    expect(() => subscribeToCanteenStatus(jest.fn())).not.toThrow();
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });
 

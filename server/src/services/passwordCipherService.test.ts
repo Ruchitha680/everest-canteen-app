@@ -1,5 +1,15 @@
-import { constants, generateKeyPairSync, publicEncrypt } from 'node:crypto';
+import {
+  constants,
+  generateKeyPairSync,
+  privateDecrypt,
+  publicEncrypt,
+} from 'node:crypto';
 import { decryptPassword, PasswordCipherError } from './passwordCipherService';
+
+jest.mock('node:crypto', () => {
+  const actual = jest.requireActual('node:crypto');
+  return { ...actual, privateDecrypt: jest.fn(actual.privateDecrypt) };
+});
 
 const keyPair = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const privateKeyPem = keyPair.privateKey.export({
@@ -71,6 +81,60 @@ describe('decryptPassword', () => {
     delete process.env.LOGIN_PRIVATE_KEY;
     expect(() => decryptPassword(encryptWithPublic('secret'))).toThrow(
       /LOGIN_PRIVATE_KEY/,
+    );
+  });
+
+  it('rejects ciphertext whose length mismatches the private key', () => {
+    jest.mocked(privateDecrypt).mockImplementationOnce(() => {
+      throw new Error('bad decrypt');
+    });
+
+    expect(() =>
+      decryptPassword(`enc:${Buffer.alloc(128).toString('base64')}`),
+    ).toThrowError(
+      expect.objectContaining<Partial<PasswordCipherError>>({
+        code: 'DECRYPT_FAILED',
+      }),
+    );
+  });
+
+  it('rejects a decrypted block with an invalid PKCS#1 header', () => {
+    jest
+      .mocked(privateDecrypt)
+      .mockImplementationOnce(() => Buffer.alloc(20, 7));
+
+    expect(() => decryptPassword(encryptWithPublic('secret'))).toThrowError(
+      expect.objectContaining<Partial<PasswordCipherError>>({
+        code: 'DECRYPT_FAILED',
+      }),
+    );
+  });
+
+  it('rejects a decrypted block with an empty message', () => {
+    jest
+      .mocked(privateDecrypt)
+      .mockImplementationOnce(() =>
+        Buffer.from([0, 2, 255, 1, 2, 3, 4, 5, 6, 7, 8, 0]),
+      );
+
+    expect(() => decryptPassword(encryptWithPublic('secret'))).toThrowError(
+      expect.objectContaining<Partial<PasswordCipherError>>({
+        code: 'MALFORMED_CIPHERTEXT',
+      }),
+    );
+  });
+
+  it('rejects a decrypted block whose separator sits too early', () => {
+    jest
+      .mocked(privateDecrypt)
+      .mockImplementationOnce(() =>
+        Buffer.from([0, 2, 17, 34, 0, 0, 0, 0, 0, 0, 0]),
+      );
+
+    expect(() => decryptPassword(encryptWithPublic('secret'))).toThrowError(
+      expect.objectContaining<Partial<PasswordCipherError>>({
+        code: 'DECRYPT_FAILED',
+      }),
     );
   });
 });

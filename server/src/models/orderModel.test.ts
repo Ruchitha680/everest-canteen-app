@@ -1,9 +1,11 @@
 import {
   deleteOrderById,
+  findOrderByOrderId,
   listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
   listDoneOrdersPastRetention,
   listOrdersByUid,
+  mintOrderId,
   orderIdExists,
   ORDER_TTL_HOURS,
   orderExpireAt,
@@ -11,6 +13,11 @@ import {
   transitionOrderToDone,
 } from './orderModel';
 import type { OrderDocument } from '../types/order';
+
+jest.mock('node:crypto', () => ({ randomInt: jest.fn() }));
+import { randomInt } from 'node:crypto';
+
+const mockRandomInt = randomInt as jest.Mock;
 
 jest.mock('firebase-admin/firestore', () => {
   const collection = jest.fn();
@@ -62,6 +69,7 @@ describe('orderModel', () => {
   beforeEach(() => {
     mockCollection.mockReset();
     mockRunTransaction.mockReset();
+    mockRandomInt.mockReset();
   });
 
   it('orderIdExists queries the orders collection for the reference', async () => {
@@ -75,6 +83,58 @@ describe('orderModel', () => {
 
     setupQuery([]);
     expect(await orderIdExists('ORD-9999')).toBe(false);
+  });
+
+  describe('mintOrderId', () => {
+    it('returns a unique ORD- reference on a collision-free attempt', async () => {
+      mockRandomInt.mockReturnValue(4321);
+      setupQuery([]);
+
+      await expect(mintOrderId()).resolves.toBe('ORD-4321');
+      expect(mockRandomInt).toHaveBeenCalledWith(1000, 10000);
+    });
+
+    it('retries on collisions and throws after exhausting attempts', async () => {
+      mockRandomInt.mockReturnValue(7777);
+      setupQuery([ORDER]);
+
+      await expect(mintOrderId()).rejects.toThrow(
+        'Unable to allocate a unique order reference',
+      );
+      expect(mockRandomInt).toHaveBeenCalledTimes(5);
+    });
+  });
+
+  describe('findOrderByOrderId', () => {
+    it('returns the matched document with its Firestore id', async () => {
+      const where = jest.fn().mockReturnThis();
+      const limit = jest.fn().mockReturnThis();
+      const get = jest.fn().mockResolvedValue({
+        empty: false,
+        docs: [{ id: 'doc-1', data: () => ORDER }],
+      });
+      mockCollection.mockReturnValue({ where, limit, get } as never);
+
+      await expect(findOrderByOrderId('ORD-1234')).resolves.toEqual({
+        id: 'doc-1',
+        data: ORDER,
+      });
+    });
+
+    it('returns null when nothing matches', async () => {
+      setupQuery([]);
+
+      await expect(findOrderByOrderId('ORD-9999')).resolves.toBeNull();
+    });
+
+    it('returns null when the snapshot holds no documents', async () => {
+      const where = jest.fn().mockReturnThis();
+      const limit = jest.fn().mockReturnThis();
+      const get = jest.fn().mockResolvedValue({ empty: false, docs: [] });
+      mockCollection.mockReturnValue({ where, limit, get } as never);
+
+      await expect(findOrderByOrderId('ORD-1234')).resolves.toBeNull();
+    });
   });
 
   it('listOrdersByUid reads every order owned by the uid', async () => {
@@ -372,6 +432,65 @@ describe('orderModel', () => {
       await expect(transitionOrderToDone('ORD-9999')).resolves.toBe('missing');
       expect(mockRunTransaction).not.toHaveBeenCalled();
       expect(harness.state()).toBeNull();
+    });
+
+    it('reports missing when the transaction snapshot disappears', async () => {
+      const where = jest.fn().mockReturnThis();
+      const limit = jest.fn().mockReturnThis();
+      const get = jest.fn().mockResolvedValue({
+        empty: false,
+        docs: [{ id: 'doc-1', data: () => ORDER }],
+      });
+      const doc = jest.fn(() => 'doc-ref');
+      const txGet = jest.fn().mockResolvedValue({ exists: false });
+      mockRunTransaction.mockImplementation(
+        async (fn: (tx: unknown) => unknown) => fn({ get: txGet }),
+      );
+      mockCollection.mockReturnValue({ where, limit, get, doc } as never);
+
+      await expect(transitionOrderToDone('ORD-1234')).resolves.toBe('missing');
+    });
+
+    it('reports missing when the transaction reads a recycled order id', async () => {
+      const where = jest.fn().mockReturnThis();
+      const limit = jest.fn().mockReturnThis();
+      const get = jest.fn().mockResolvedValue({
+        empty: false,
+        docs: [{ id: 'doc-1', data: () => ORDER }],
+      });
+      const doc = jest.fn(() => 'doc-ref');
+      const txGet = jest.fn().mockResolvedValue({
+        exists: true,
+        data: () => ({ ...ORDER, orderId: 'ORD-9999' }),
+      });
+      const txUpdate = jest.fn();
+      mockRunTransaction.mockImplementation(
+        async (fn: (tx: unknown) => unknown) =>
+          fn({ get: txGet, update: txUpdate }),
+      );
+      mockCollection.mockReturnValue({ where, limit, get, doc } as never);
+
+      await expect(transitionOrderToDone('ORD-1234')).resolves.toBe('missing');
+      expect(txUpdate).not.toHaveBeenCalled();
+    });
+
+    it('reports missing when the transaction snapshot has no data', async () => {
+      const where = jest.fn().mockReturnThis();
+      const limit = jest.fn().mockReturnThis();
+      const get = jest.fn().mockResolvedValue({
+        empty: false,
+        docs: [{ id: 'doc-1', data: () => ORDER }],
+      });
+      const doc = jest.fn(() => 'doc-ref');
+      const txGet = jest
+        .fn()
+        .mockResolvedValue({ exists: true, data: () => undefined });
+      mockRunTransaction.mockImplementation(
+        async (fn: (tx: unknown) => unknown) => fn({ get: txGet }),
+      );
+      mockCollection.mockReturnValue({ where, limit, get, doc } as never);
+
+      await expect(transitionOrderToDone('ORD-1234')).resolves.toBe('missing');
     });
 
     it('reports already-done without rewriting when the status is Done', async () => {
