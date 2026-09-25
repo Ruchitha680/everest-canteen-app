@@ -8,12 +8,10 @@ export interface ViewCartButtonAnimation {
   heightRef: { current: number };
 }
 
-/**
- * Slides the View Cart button in from below when the cart gains its first item
- * and slides it back out when the cart empties. The button is kept mounted
- * while it animates out so the exit transition is visible, then unmounted
- * (mounted=false). Values are driven on the native driver.
- */
+// Slide the View Cart button in from below when the cart gains its first
+// item and slide it back out when the cart empties. The button is kept
+// mounted while it animates out so the exit transition is visible, then
+// unmounted (mounted=false). Values are driven on the native driver.
 export function useViewCartButtonAnimation(
   show: boolean,
 ): ViewCartButtonAnimation {
