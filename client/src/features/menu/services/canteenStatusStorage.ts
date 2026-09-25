@@ -48,8 +48,7 @@ export async function saveCanteenStatus(status: ServiceStatus): Promise<void> {
       CANTEEN_STATUS_STORAGE_KEY,
       JSON.stringify(status),
     );
-  } catch {
-  }
+  } catch {}
 }
 
 export async function fetchAndCacheRemoteCanteenStatus(): Promise<ServiceStatus | null> {

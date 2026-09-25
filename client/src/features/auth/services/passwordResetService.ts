@@ -41,8 +41,7 @@ async function invalidateActiveSession(email: string): Promise<void> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
     });
-  } catch {
-  }
+  } catch {}
 }
 
 export async function requestPasswordReset(

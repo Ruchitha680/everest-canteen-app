@@ -289,7 +289,6 @@ describe('chef edits reflect on the user view (same session)', () => {
   });
 });
 
-
 describe('chef changes reach an independent user tab via storage events', () => {
   const originalOS = Platform.OS;
 

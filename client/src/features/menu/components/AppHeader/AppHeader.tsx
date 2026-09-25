@@ -123,7 +123,7 @@ export function AppHeader({
     lastAvatarPressRef.current = now;
     router.push(`/profile?role=${role}`);
   }
-  
+
   const [cachedName, setCachedName] = useState(peekCachedDisplayName());
   useEffect(() => subscribeProfileDisplay(setCachedName), []);
 

@@ -38,8 +38,7 @@ export async function requestRegistrationSession(
           if (body.error?.code === 'ALREADY_COMPLETED') {
             kind = 'alreadyCompleted';
           }
-        } catch {
-        }
+        } catch {}
       }
       return { ok: false, kind };
     }

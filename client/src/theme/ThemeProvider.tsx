@@ -37,7 +37,7 @@ export function ThemeProvider({ children, colorScheme }: ThemeProviderProps) {
     colorScheme ?? (Platform.OS === 'web' ? webScheme : systemScheme);
   const activeScheme = resolvedScheme ?? systemScheme;
   const theme = useMemo(() => getTheme(activeScheme), [activeScheme]);
-  
+
   useEffect(() => {
     if (Platform.OS !== 'web') {
       return;

@@ -13,12 +13,7 @@ export async function storePendingPayment(
     } else {
       await AsyncStorage.setItem(NATIVE_KEY, razorpayOrderId);
     }
-<<<<<<< HEAD
   } catch {}
-=======
-  } catch {
-  }
->>>>>>> 0084cbd8 (Removed unwanted commits)
 }
 
 export async function clearPendingPayment(): Promise<void> {
@@ -28,12 +23,7 @@ export async function clearPendingPayment(): Promise<void> {
     } else {
       await AsyncStorage.removeItem(NATIVE_KEY);
     }
-<<<<<<< HEAD
   } catch {}
-=======
-  } catch {
-  }
->>>>>>> 0084cbd8 (Removed unwanted commits)
 }
 
 export async function readPendingPayment(): Promise<string | null> {

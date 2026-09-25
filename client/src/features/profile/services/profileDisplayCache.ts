@@ -22,8 +22,7 @@ void AsyncStorage.getItem(DISPLAY_NAME_STORAGE_KEY)
       void AsyncStorage.removeItem(DISPLAY_NAME_STORAGE_KEY).catch(() => {});
     }
   })
-  .catch(() => {
-  });
+  .catch(() => {});
 
 export function peekCachedDisplayName(): string | null {
   return cachedDisplayName;

@@ -76,7 +76,7 @@ export const palette = {
   darkLegalPurpleBg: '#262038',
   darkLegalPurpleIcon: '#9B7EC7',
 
-  autofillBlueLight: '#E8F0FE', 
+  autofillBlueLight: '#E8F0FE',
   autofillBlueDark: '#2E3A52',
   inputBorderLight: '#000000',
   inputFocusLight: '#2E6FF2',

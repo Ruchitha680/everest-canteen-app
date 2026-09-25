@@ -60,8 +60,7 @@ export function subscribeToTicketUpdates(
       if (remote) {
         onTickets(remote);
       }
-    } catch {
-    }
+    } catch {}
   };
 
   const startPolling = (): void => {

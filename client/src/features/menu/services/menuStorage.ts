@@ -52,8 +52,7 @@ export async function loadMenuItems(): Promise<MenuItem[] | null> {
 export async function saveMenuItems(items: MenuItem[]): Promise<void> {
   try {
     await AsyncStorage.setItem(MENU_ITEMS_STORAGE_KEY, JSON.stringify(items));
-  } catch {
-  }
+  } catch {}
 }
 
 let warnedRemoteUnavailable = false;
@@ -142,8 +141,7 @@ export async function seedRemoteMenuIfFirstRun(
     if (result !== null) {
       await AsyncStorage.setItem(SEED_PUSHED_STORAGE_KEY, '1');
     }
-  } catch {
-  }
+  } catch {}
 }
 
 export function subscribeToMenuItems(handler: () => void): () => void {

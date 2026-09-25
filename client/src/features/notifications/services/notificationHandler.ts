@@ -212,8 +212,7 @@ function addAndroidNotificationListeners(
         for (const unsub of applied) {
           try {
             unsub();
-          } catch {
-          }
+          } catch {}
         }
 
         applied.clear();

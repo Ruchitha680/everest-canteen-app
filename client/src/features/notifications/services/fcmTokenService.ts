@@ -64,13 +64,11 @@ export async function unregisterPushTokens(
             await deleteToken(getMessaging(app));
           }
         }
-      } catch {
-      }
+      } catch {}
     }
 
     if (idToken) {
-      await removeFCMToken(token, idToken).catch(() => {
-      });
+      await removeFCMToken(token, idToken).catch(() => {});
     }
   }
 

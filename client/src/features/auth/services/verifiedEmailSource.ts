@@ -56,8 +56,7 @@ function writeStoredPendingRegistrationEmail(value: string | null): void {
     } else {
       globalThis.localStorage?.setItem(PENDING_REGISTRATION_EMAIL_KEY, value);
     }
-  } catch {
-  }
+  } catch {}
 }
 
 export function rememberPendingRegistrationEmail(email: string): void {
@@ -106,8 +105,7 @@ function writeStoredPendingAuthLink(value: string | null): void {
     } else {
       globalThis.localStorage?.setItem(PENDING_AUTH_LINK_KEY, value);
     }
-  } catch {
-  }
+  } catch {}
 }
 
 export function rememberPendingAuthLink(linkUrl: string): void {
@@ -151,8 +149,7 @@ function writeStoredUnverifiedObservation(value: boolean): void {
     } else {
       globalThis.localStorage?.removeItem(UNVERIFIED_OBSERVATION_KEY);
     }
-  } catch {
-  }
+  } catch {}
 }
 
 export function markUnverifiedObservation(): void {

@@ -69,8 +69,7 @@ function writeCachedWebToken(token: string | null): void {
     } else {
       localStorage.removeItem(WEB_TOKEN_CACHE_KEY);
     }
-  } catch {
-  }
+  } catch {}
 }
 
 async function readWebFCMToken(
@@ -207,8 +206,7 @@ async function registerWebTokenCore(
       if (token && !isCancelled() && active) {
         await onToken(token, 'web');
       }
-    } catch {
-    }
+    } catch {}
   };
 
   await acquire();
@@ -274,8 +272,7 @@ async function registerAndroidToken(
       if (token && !isCancelled()) {
         await onToken(token, 'web');
       }
-    } catch {
-    }
+    } catch {}
   };
 
   await acquire();

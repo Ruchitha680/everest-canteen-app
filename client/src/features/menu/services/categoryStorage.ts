@@ -122,8 +122,7 @@ export async function saveCategories(
     const baseIds = new Set(BASE_CATEGORIES.map((category) => category.id));
     const custom = categories.filter((category) => !baseIds.has(category.id));
     await AsyncStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(custom));
-  } catch {
-  }
+  } catch {}
 }
 
 export async function syncCreatedCategory(

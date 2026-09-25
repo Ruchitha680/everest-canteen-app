@@ -50,7 +50,6 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const isChef = role === 'chef';
 
-<<<<<<< HEAD
   // Ref mirrors let async callbacks read the latest value even across awaits
   // (a request resolving after the form has already closed, or a realtime
   // snapshot arriving while a submission is in flight).
@@ -101,8 +100,6 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
 
   // Live list for the current viewer; no session or remote sync means an
   // intentionally empty collection (no static seed data).
-=======
->>>>>>> 0084cbd8 (Removed unwanted commits)
   useEffect(() => {
     if (!remoteSyncEnabled() || !uid) {
       return undefined;
@@ -149,8 +146,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
           }
         }
         applyTicketList(() => resolved);
-      } catch {
-      }
+      } catch {}
     };
     void fetchTickets(isChef)
       .then(async (remote) => {

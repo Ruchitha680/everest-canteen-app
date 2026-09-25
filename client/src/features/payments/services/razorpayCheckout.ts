@@ -49,6 +49,7 @@ export function isNativeRazorpayAvailable(): boolean {
     return nativeModuleAvailable;
   }
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require('react-native-razorpay') as {
       default: { open: (...args: unknown[]) => unknown } | null;
     };
@@ -109,10 +110,7 @@ async function openNativeCheckout(
   session: CheckoutSession,
 ): Promise<CheckoutResult> {
   try {
-<<<<<<< HEAD
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-=======
->>>>>>> 0084cbd8 (Removed unwanted commits)
     const RazorpayNative = require('react-native-razorpay') as {
       default: {
         open: (options: Record<string, unknown>) => Promise<unknown>;

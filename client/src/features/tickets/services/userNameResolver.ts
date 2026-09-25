@@ -106,8 +106,7 @@ export async function resolveNamesBatch(
       }
 
       return result;
-    } catch {
-    }
+    } catch {}
 
     return new Map();
   }
@@ -119,8 +118,7 @@ export async function resolveNamesBatch(
     if (authToken) {
       await resolveContactsViaApi(uncached, authToken);
     }
-  } catch {
-  }
+  } catch {}
 
   const result = new Map<string, string>();
 
@@ -184,8 +182,7 @@ export async function resolveContactsViaApi(
       cache.set(uid, entry);
       result.set(uid, entry);
     }
-  } catch {
-  }
+  } catch {}
 
   return result;
 }

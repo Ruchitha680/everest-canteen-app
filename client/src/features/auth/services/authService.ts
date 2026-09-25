@@ -242,6 +242,5 @@ export async function signOut(): Promise<void> {
 export async function signOutLocally(): Promise<void> {
   try {
     await firebaseSignOut(getFirebaseAuth());
-  } catch {
-  }
+  } catch {}
 }

@@ -163,16 +163,12 @@ describe('SessionContext', () => {
     mockMarkSessionInvalidated.mockReset();
     mockHasSignedOutSignal.mockReset();
     mockHasInvalidationSignal.mockReset();
-<<<<<<< HEAD
     mockReclaimSession.mockReset();
     // A genuine remote expiry (no sibling sentinel) stays 'expired'.
-=======
->>>>>>> 0084cbd8 (Removed unwanted commits)
     mockHasSignedOutSignal.mockReturnValue(false);
     mockHasInvalidationSignal.mockReturnValue(false);
     mockFirebaseSignOut.mockResolvedValue(undefined);
     mockGetDeviceFCMToken.mockResolvedValue(null);
-<<<<<<< HEAD
     mockLogoutSession.mockResolvedValue({ ok: true, sessionId: 'own-session' });
     mockReclaimSession.mockImplementation(
       async (uid: string, opts?: { fcmToken?: string }) => {
@@ -187,8 +183,6 @@ describe('SessionContext', () => {
     );
     // Default re-verification state: the server's active session is NOT this
     // tab's own, so the invalidation routine is allowed to sign out.
-=======
->>>>>>> 0084cbd8 (Removed unwanted commits)
     mockGetSessionStatus.mockResolvedValue({
       ok: true,
       status: 'active',

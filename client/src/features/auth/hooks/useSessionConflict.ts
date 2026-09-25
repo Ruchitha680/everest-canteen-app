@@ -140,8 +140,7 @@ export function useSessionConflict(): UseSessionConflictReturn {
           if (uid) {
             try {
               await auth.currentUser.getIdToken(true);
-            } catch {
-            }
+            } catch {}
           }
           result = await attempt();
         }

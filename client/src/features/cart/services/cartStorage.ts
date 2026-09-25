@@ -39,8 +39,7 @@ export async function saveCartQuantities(
 ): Promise<void> {
   try {
     await AsyncStorage.setItem(storageKey(userId), JSON.stringify(quantities));
-  } catch {
-  }
+  } catch {}
 }
 
 export async function clearCartQuantities(
@@ -48,8 +47,7 @@ export async function clearCartQuantities(
 ): Promise<void> {
   try {
     await AsyncStorage.removeItem(storageKey(userId));
-  } catch {
-  }
+  } catch {}
 }
 
 function sweepFlagKey(userId: string | null): string {
@@ -69,6 +67,5 @@ export async function hasSeededSweepRun(
 export async function markSeededSweepRun(userId: string | null): Promise<void> {
   try {
     await AsyncStorage.setItem(sweepFlagKey(userId), '1');
-  } catch {
-  }
+  } catch {}
 }
