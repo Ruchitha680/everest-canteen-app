@@ -29,7 +29,7 @@ export const createStyles = (
       ...shadow,
       paddingTop: spacing.xl,
       paddingHorizontal: spacing.xl,
-      paddingBottom: spacing.lg,
+      paddingBottom: spacing.xl,
     },
     closeButton: {
       position: 'absolute',
