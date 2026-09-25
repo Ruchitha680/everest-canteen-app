@@ -120,10 +120,7 @@ describe('OrderCard', () => {
   });
 
   it('labels same-day orders with Today · h:mm A', () => {
-    // Pin the reference to midday so the same-day assertion cannot straddle
-    // midnight when the suite runs late in the day.
     const now = new Date();
-    // Anchor away from midnight so +1h cannot roll into tomorrow.
     now.setHours(10, 30, 0, 0);
     const laterToday = new Date(now);
     laterToday.setHours(13, 0, 0, 0);
@@ -133,13 +130,41 @@ describe('OrderCard', () => {
     );
   });
 
-  it('labels older orders with their calendar date', () => {
-    expect(
-      formatOrderTimestamp(
-        '2026-08-23T12:32:00.000Z',
-        new Date('2026-08-24T03:00:00.000Z'),
-      ),
-    ).toBe('23 Aug 2026');
+  it('labels older orders with their calendar date and clock time', () => {
+    const now = new Date(2026, 7, 24, 10, 0, 0, 0);
+    const earlier = new Date(2026, 7, 23, 18, 42, 0, 0);
+
+    expect(formatOrderTimestamp(earlier.toISOString(), now)).toBe(
+      '23 Aug 2026 · 6:42 PM',
+    );
+  });
+
+  it('always includes the clock time across AM/PM and midnight boundaries', () => {
+    const now = new Date(2026, 7, 24, 10, 0, 0, 0);
+    const cases: Array<[Date, string]> = [
+      [new Date(2026, 7, 22, 0, 5, 0, 0), '22 Aug 2026 · 12:05 AM'],
+      [new Date(2026, 7, 22, 12, 5, 0, 0), '22 Aug 2026 · 12:05 PM'],
+      [new Date(2026, 7, 22, 23, 59, 0, 0), '22 Aug 2026 · 11:59 PM'],
+    ];
+
+    for (const [date, expected] of cases) {
+      expect(formatOrderTimestamp(date.toISOString(), now)).toBe(expected);
+    }
+  });
+
+  it('renders a past order timestamp with both date and time', async () => {
+    const placedAt = new Date();
+    placedAt.setDate(placedAt.getDate() - 2);
+    placedAt.setHours(18, 42, 0, 0);
+    placedAt.setMonth(5);
+    const expected = `${placedAt.getDate()} Jun ${placedAt.getFullYear()} · 6:42 PM`;
+
+    const tree = await renderCard({
+      ...ORDER,
+      createdAt: placedAt.toISOString(),
+    });
+
+    expect(tree.root.findByProps({ children: expected })).toBeDefined();
   });
 
   it('renders quantity-prefixed lines with rupee amounts', async () => {
