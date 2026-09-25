@@ -42,12 +42,10 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const fabRight = useMemo(() => {
     const { menuCardMaxWidth, avatarSize } = theme.dimensions;
     const gap = theme.spacing.xl;
-    // Centered content column; on narrow windows the column spans full width.
     const columnRight =
       windowWidth > menuCardMaxWidth
         ? (windowWidth + menuCardMaxWidth) / 2
         : windowWidth;
-    // Menu cards sit one padding step inside the column; gap keeps the + clear.
     const cardsRight = columnRight - gap;
     const fabLeft = cardsRight + gap + theme.spacing.sm + theme.spacing.md;
     const desiredInset = windowWidth - (fabLeft + avatarSize);
@@ -67,8 +65,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   const isChef = role === 'chef';
 
-  // Users get a floating View Cart button whenever their cart has items; it
-  // stays pinned while the menu scrolls. Chefs have no cart checkout flow.
   const showCartButton = !isChef && cart.hasItems;
 
   const viewCart = useViewCartButtonAnimation(showCartButton);
@@ -79,18 +75,10 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   const scrollRef = useRef<ScrollView>(null);
 
-  // Reset scroll position to the top whenever the user switches categories
-  // so the new category's items are always visible from the start.
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [selectedCategoryId]);
 
-  // Tabs keep inactive screens attached (detachInactiveScreens: false) so
-  // switching never re-layouts the item list. Dismiss modal overlays when the
-  // screen loses focus so a form or confirmation dialog can't linger over
-  // another tab. A blur listener (not useIsFocused) is used so tab switches
-  // don't force a re-render of the whole list: with the overlays already
-  // closed the dismiss setters are no-ops and React bails out.
   const navigation = useNavigation();
   const router = useRouter();
 
@@ -148,8 +136,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     (category) => category.id === selectedCategoryId,
   );
 
-  // Paused replaces the whole browsing area for users; the chef keeps full
-  // control so they can resume the service from the same screen.
   const showPaused = !isChef && status === ('paused' satisfies ServiceStatus);
 
   return (
@@ -164,9 +150,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         showsVerticalScrollIndicator={false}
         stickyHeaderIndices={showPaused ? undefined : [0]}
       >
-        {/* The filter bar must be a direct element child (never wrapped in
-            a Fragment) so stickyHeaderIndices can pin only it — the item
-            list below stays free to scroll. */}
         {showPaused ? (
           <PausedState />
         ) : (
