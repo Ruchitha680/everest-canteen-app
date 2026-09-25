@@ -648,4 +648,52 @@ describe('QuantityStepper', () => {
       jest.useRealTimers();
     }
   });
+
+  it('hides the tooltip automatically while the trigger is still held', async () => {
+    jest.useFakeTimers();
+    let tree!: renderer.ReactTestRenderer;
+    try {
+      await act(async () => {
+        tree = renderer.create(
+          <TooltipHostProvider>
+            <ThemeProvider>
+              <QuantityStepper
+                quantity={2}
+                min={2}
+                minTooltip="Minimum order is 2 units"
+                onIncrement={() => {}}
+                onDecrement={() => {}}
+              />
+            </ThemeProvider>
+          </TooltipHostProvider>,
+        );
+      });
+
+      const trigger = () =>
+        tree.root.findByProps({
+          testID: 'quantity-stepper-decrement-tooltip-trigger',
+        });
+      const bubbleVisible = () => {
+        try {
+          tree.root.findByProps({ children: 'Minimum order is 2 units' });
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      await act(async () => {
+        trigger().props.onPressIn();
+      });
+      expect(bubbleVisible()).toBe(true);
+
+      // The finger never lifts, so the tooltip must time itself out.
+      await act(async () => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(bubbleVisible()).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
