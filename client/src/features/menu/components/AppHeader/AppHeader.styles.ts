@@ -4,16 +4,17 @@ import type { Theme } from '../../../../theme/theme';
 interface AppHeaderStyleParams {
   compact: boolean;
   topInset: number;
+  hasSearchBar?: boolean;
 }
 
 export const createStyles = (
   { colors, radius, spacing, typography, fonts, dimensions }: Theme,
-  { compact, topInset }: AppHeaderStyleParams,
+  { compact, topInset, hasSearchBar = false }: AppHeaderStyleParams,
 ) =>
   StyleSheet.create({
     header: {
       paddingTop: (compact ? spacing.md : spacing.xl) + topInset,
-      paddingBottom: spacing.md,
+      paddingBottom: hasSearchBar ? 0 : spacing.md,
     },
     row: {
       flexDirection: 'row',
