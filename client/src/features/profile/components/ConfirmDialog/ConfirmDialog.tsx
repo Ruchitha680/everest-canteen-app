@@ -40,21 +40,25 @@ export function ConfirmDialog({
   return (
     <AppModal visible={visible} onClose={onCancel}>
       <View style={styles.content} testID="confirm-dialog">
-        <View style={styles.iconCircle}>
-          {loading ? (
-            <ActivityIndicator size="large" color={theme.colors.accent} />
-          ) : (
-            <Feather
-              name={icon as 'alert-circle'}
-              size={theme.typography.size.lg}
-              color={error ? theme.colors.delete : theme.colors.accent}
-            />
-          )}
+        <View style={styles.header}>
+          <View style={styles.iconCircle}>
+            {loading ? (
+              <ActivityIndicator size="large" color={theme.colors.accent} />
+            ) : (
+              <Feather
+                name={icon as 'alert-circle'}
+                size={theme.typography.size.lg}
+                color={error ? theme.colors.delete : theme.colors.accent}
+              />
+            )}
+          </View>
+          <View style={styles.textBlock}>
+            <Text style={styles.title}>
+              {error ? (errorTitle ?? title) : title}
+            </Text>
+            <Text style={styles.message}>{error ?? message}</Text>
+          </View>
         </View>
-        <Text style={styles.title}>
-          {error ? (errorTitle ?? title) : title}
-        </Text>
-        <Text style={styles.message}>{error ?? message}</Text>
         <View style={styles.actions}>
           {error ? (
             <Pressable
