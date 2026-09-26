@@ -360,29 +360,12 @@ describe('notificationService.sendOrderPlacedUserNotification', () => {
 
   it('omits the user message when the reporter has no deliverable token', async () => {
     const order = makeOrder();
-    const user = makeUser();
     mockGetTokenRecordsByUid.mockResolvedValue([]);
-    mockGetActiveSessionFcmToken.mockImplementation(async (uid: string) =>
-      uid === 'user-1' ? null : 'chef-token-a',
-    );
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
 
-    await sendOrderPlacedNotification(order, user);
+    await sendOrderPlacedUserNotification(order);
 
-    const messages = mockSendEach.mock.calls[0]![0] as Array<{ token: string }>;
-    expect(messages.map((m) => m.token)).toStrictEqual(['chef-token-a']);
-  });
-
-  it('omits the phone suffix when the order has no user phone', async () => {
-    const order = makeOrder({ userPhone: '' });
-    const user = makeUser({ username: 'Alice' });
-
-    await sendOrderPlacedNotification(order, user);
-
-    const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
-    const chefBody = messages.find((m) => m.data.title === 'New order placed')!
-      .data.body;
-    expect(chefBody).toBe('Alice ordered: Idli (₹60.00)');
-    expect(chefBody).not.toContain('| Phone:');
+    expect(mockSendEach).not.toHaveBeenCalled();
   });
 
   it('notifies only the active session token when no device token is present', async () => {
@@ -501,7 +484,7 @@ describe('notificationService.sendNewOrderToChefs', () => {
     const order = makeOrder();
     const user = makeUser({ username: undefined, userName: 'Alice' });
 
-    await sendOrderPlacedNotification(order, user);
+    await sendNewOrderToChefs(order, user);
 
     const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
     const chefMessages = messages.filter(
@@ -517,13 +500,26 @@ describe('notificationService.sendNewOrderToChefs', () => {
     const order = makeOrder();
     const user = makeUser({ fullName: '', username: undefined });
 
-    await sendOrderPlacedNotification(order, user);
+    await sendNewOrderToChefs(order, user);
 
     const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
     const chefMessages = messages.filter(
       (m) => m.data.title === 'New order placed',
     );
     expect(chefMessages[0]!.data.body).toBe('Customer ordered: Idli (₹60.00)');
+  });
+
+  it('omits the phone suffix when the order has no user phone', async () => {
+    const order = makeOrder({ userPhone: '' });
+    const user = makeUser({ username: 'Alice' });
+
+    await sendNewOrderToChefs(order, user);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+    const chefBody = messages.find((m) => m.data.title === 'New order placed')!
+      .data.body;
+    expect(chefBody).toBe('Alice ordered: Idli (₹60.00)');
+    expect(chefBody).not.toContain('| Phone:');
   });
 });
 

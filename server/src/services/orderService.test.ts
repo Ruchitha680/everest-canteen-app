@@ -607,7 +607,8 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     });
 
     expect(result.order.status).toBe('Confirmed');
-    expect(mockSendOrderPlacedNotification).not.toHaveBeenCalled();
+    expect(mockSendOrderPlacedUserNotification).not.toHaveBeenCalled();
+    expect(mockSendNewOrderToChefs).not.toHaveBeenCalled();
   });
 });
 
