@@ -256,6 +256,5 @@ export async function deleteUserProfile(uid: string): Promise<void> {
 
   try {
     await auth().deleteUser(uid);
-  } catch {
-  }
+  } catch {}
 }

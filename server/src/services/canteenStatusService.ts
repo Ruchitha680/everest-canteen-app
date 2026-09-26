@@ -5,7 +5,6 @@ import { emitCanteenStatusChange } from './canteenStatusEvents';
 import { resolveStoreMode, warnInMemoryOnce } from './storeMode';
 import { ValidationError, withFirestore } from './menuService';
 
-
 const STATUS_DOC_PATH = ['config', 'serviceStatus'] as const;
 
 let memoryStatus: CanteenStatus = 'open';

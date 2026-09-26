@@ -111,7 +111,7 @@ export async function createCategory(
       : '🍽️';
 
   const now = Date.now();
-  
+
   const id =
     typeof request.id === 'string' && request.id.trim().startsWith('custom-')
       ? request.id.trim()

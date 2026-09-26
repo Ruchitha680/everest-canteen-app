@@ -147,16 +147,14 @@ export async function getChefUserRecords(): Promise<
       return [];
     }
 
-    return (
-      snapshot.docs
-        .filter(
-          (doc) => (doc.data() as UserDocument).notificationsEnabled !== false,
-        )
-        .map((doc) => ({
-          uid: doc.id,
-          records: readTokenRecords(doc.data() as UserDocument),
-        }))
-    );
+    return snapshot.docs
+      .filter(
+        (doc) => (doc.data() as UserDocument).notificationsEnabled !== false,
+      )
+      .map((doc) => ({
+        uid: doc.id,
+        records: readTokenRecords(doc.data() as UserDocument),
+      }));
   } catch (err) {
     logger.error('[Notification] Chef token lookup failed:', err);
     return [];

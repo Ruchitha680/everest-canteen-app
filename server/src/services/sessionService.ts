@@ -114,7 +114,6 @@ export async function checkSession(params: CheckSessionParams): Promise<{
       };
     }
 
-
     tx.set(ref, {
       sessionId,
       createdAt: now,
@@ -223,8 +222,7 @@ export async function invalidateOnPasswordReset(
 
   try {
     await getAuth(app).revokeRefreshTokens(uid);
-  } catch {
-  }
+  } catch {}
 
   const existing = await getSession(uid);
   if (existing && !existing.invalidatedAt) {

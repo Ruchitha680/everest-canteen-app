@@ -146,8 +146,7 @@ export async function getUserContact(uid: string): Promise<UserContactInfo> {
       ) {
         name = authUser.email.trim().split('@')[0];
       }
-    } catch {
-    }
+    } catch {}
   }
 
   return {
