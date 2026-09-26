@@ -10,11 +10,11 @@ import {
 
 interface UsePaymentTrackingOptions {
   refreshOrders: () => void;
-  onSuccessPopup: () => void;
+  onPaidConfirmed: (razorpayOrderId: string) => void;
 }
 export function usePaymentTracking({
   refreshOrders,
-  onSuccessPopup,
+  onPaidConfirmed,
 }: UsePaymentTrackingOptions): {
   setPendingConfirmOrderId: (orderId: string | null) => void;
 } {
@@ -51,7 +51,7 @@ export function usePaymentTracking({
           cart.reset();
           refreshOrders();
           if (showSuccessPopup) {
-            onSuccessPopup();
+            onPaidConfirmed(razorpayOrderId);
           }
         }
       } catch {}
@@ -75,7 +75,7 @@ export function usePaymentTracking({
     return () => {
       cancelled = true;
     };
-  }, [session, cart, refreshOrders, onSuccessPopup]);
+  }, [session, cart, refreshOrders, onPaidConfirmed]);
 
   useEffect(() => {
     if (!pendingConfirmOrderId) {

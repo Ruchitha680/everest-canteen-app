@@ -97,6 +97,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     lines,
     totals,
     ownContact,
+    orders,
     refreshOrders,
   });
 
