@@ -450,7 +450,13 @@ describe('ProfileScreen', () => {
     describe('iOS notification hints (web)', () => {
       const originalOS = Platform.OS;
       const originalUserAgent = navigator.userAgent;
+      const originalMaxTouchPoints = navigator.maxTouchPoints;
+      const originalPlatform = navigator.platform;
       const originalMatchMedia = window.matchMedia;
+
+      // Real iPhone/iPad report 5 touch points; desktop reports 0 and emulated
+      // mobile sessions report 1.
+      const IOS_TOUCH_POINTS = 5;
 
       beforeEach(() => {
         (Platform as { OS: string }).OS = 'web';
@@ -460,6 +466,14 @@ describe('ProfileScreen', () => {
         (Platform as { OS: string }).OS = originalOS;
         Object.defineProperty(navigator, 'userAgent', {
           value: originalUserAgent,
+          configurable: true,
+        });
+        Object.defineProperty(navigator, 'maxTouchPoints', {
+          value: originalMaxTouchPoints,
+          configurable: true,
+        });
+        Object.defineProperty(navigator, 'platform', {
+          value: originalPlatform,
           configurable: true,
         });
         window.matchMedia = originalMatchMedia;
@@ -472,86 +486,94 @@ describe('ProfileScreen', () => {
         });
       }
 
+      function setDeviceHints({
+        maxTouchPoints,
+        platform,
+      }: {
+        maxTouchPoints: number;
+        platform?: string;
+      }): void {
+        Object.defineProperty(navigator, 'maxTouchPoints', {
+          value: maxTouchPoints,
+          configurable: true,
+        });
+        if (platform !== undefined) {
+          Object.defineProperty(navigator, 'platform', {
+            value: platform,
+            configurable: true,
+          });
+        }
+      }
+
       function hintCount(tree: renderer.ReactTestRenderer): number {
         return tree.root
           .findAllByProps({ testID: 'profile-notifications-ios-hint' })
           .filter((node) => typeof node.type === 'string').length;
       }
 
-      it('shows the switch-to-Safari hint on iOS Chrome', async () => {
-        setUserAgent(
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.0.0 Mobile/15E148 Safari/604.1',
-        );
-        const tree = await renderScreen();
+      const IOS_SAFARI_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+      const IOS_CHROME_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.0.0 Mobile/15E148 Safari/604.1';
+      const IOS_FIREFOX_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/124.0 Mobile/15E148 Safari/604.1';
+      const IOS_EDGE_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/124.0 Mobile/15E148 Safari/604.1';
+      const IOS_DDG_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 DuckDuckGo/7 Safari/604.1';
+      const IOS_IPADOS_DESKTOP_UA =
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+      const DESKTOP_CHROME_UA =
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+      const ANDROID_CHROME_UA =
+        'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
-        expect(hintCount(tree)).toBe(1);
-        expect(
-          tree.root.findByProps({
-            children: strings.profile.notificationIOSNonSafariHint,
-          }),
-        ).toBeTruthy();
-      });
-
-      it('shows the switch-to-Safari hint on iOS Firefox', async () => {
-        setUserAgent(
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/124.0 Mobile/15E148 Safari/604.1',
-        );
-        const tree = await renderScreen();
-
-        expect(hintCount(tree)).toBe(1);
-        expect(
-          tree.root.findByProps({
-            children: strings.profile.notificationIOSNonSafariHint,
-          }),
-        ).toBeTruthy();
-      });
-
-      it('shows the switch-to-Safari hint on iOS Edge', async () => {
-        setUserAgent(
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/124.0 Mobile/15E148 Safari/604.1',
-        );
-        const tree = await renderScreen();
-
-        expect(hintCount(tree)).toBe(1);
-        expect(
-          tree.root.findByProps({
-            children: strings.profile.notificationIOSNonSafariHint,
-          }),
-        ).toBeTruthy();
-      });
-
-      it('shows the switch-to-Safari hint on a Safari-like non-Safari iOS browser (DuckDuckGo)', async () => {
-        setUserAgent(
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 DuckDuckGo/7 Safari/604.1',
-        );
-        const tree = await renderScreen();
-
-        expect(hintCount(tree)).toBe(1);
-        expect(
-          tree.root.findByProps({
-            children: strings.profile.notificationIOSNonSafariHint,
-          }),
-        ).toBeTruthy();
-      });
-
-      it('shows the Home Screen hint on iOS Safari when not installed', async () => {
-        setUserAgent(
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-        );
-        const tree = await renderScreen();
-
-        expect(hintCount(tree)).toBe(1);
+      function expectHintToShow(tree: renderer.ReactTestRenderer): void {
         expect(
           tree.root.findByProps({
             children: strings.profile.notificationIOSSafariHint,
           }),
         ).toBeTruthy();
+      }
+
+      it.each([
+        ['Safari', IOS_SAFARI_UA],
+        ['Chrome', IOS_CHROME_UA],
+        ['Firefox', IOS_FIREFOX_UA],
+        ['Edge', IOS_EDGE_UA],
+        ['DuckDuckGo', IOS_DDG_UA],
+      ])('shows the Home Screen hint on iPhone %s', async (_name, ua) => {
+        setUserAgent(ua);
+        setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(1);
+        expectHintToShow(tree);
+      });
+
+      it('shows the Home Screen hint on an iPad reporting a macOS desktop user agent', async () => {
+        setUserAgent(IOS_IPADOS_DESKTOP_UA);
+        setDeviceHints({
+          maxTouchPoints: IOS_TOUCH_POINTS,
+          platform: 'MacIntel',
+        });
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(1);
+        expectHintToShow(tree);
+      });
+
+      it('shows no hint on a desktop browser emulating an iPhone user agent', async () => {
+        setUserAgent(IOS_SAFARI_UA);
+        setDeviceHints({ maxTouchPoints: 1, platform: 'MacIntel' });
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(0);
       });
 
       it('shows no hint on iOS Safari when running as an installed Home Screen app', async () => {
-        setUserAgent(
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-        );
+        setUserAgent(IOS_SAFARI_UA);
+        setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
         window.matchMedia = jest.fn().mockImplementation((query: string) => ({
           matches: query === '(display-mode: standalone)',
           media: query,
@@ -567,10 +589,20 @@ describe('ProfileScreen', () => {
         expect(hintCount(tree)).toBe(0);
       });
 
-      it('shows no hint on non-iOS web browsers', async () => {
-        setUserAgent(
-          'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
-        );
+      it('shows no hint on desktop web browsers', async () => {
+        setUserAgent(DESKTOP_CHROME_UA);
+        setDeviceHints({ maxTouchPoints: 0 });
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(0);
+      });
+
+      it('shows no hint on Android browsers despite having touch points', async () => {
+        setUserAgent(ANDROID_CHROME_UA);
+        setDeviceHints({
+          maxTouchPoints: IOS_TOUCH_POINTS,
+          platform: 'Linux armv8l',
+        });
         const tree = await renderScreen();
 
         expect(hintCount(tree)).toBe(0);
@@ -578,9 +610,8 @@ describe('ProfileScreen', () => {
 
       it('shows no hint when not running on the web', async () => {
         (Platform as { OS: string }).OS = 'android';
-        setUserAgent(
-          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-        );
+        setUserAgent(IOS_SAFARI_UA);
+        setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
         const tree = await renderScreen();
 
         expect(hintCount(tree)).toBe(0);
