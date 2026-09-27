@@ -454,8 +454,6 @@ describe('ProfileScreen', () => {
       const originalPlatform = navigator.platform;
       const originalMatchMedia = window.matchMedia;
 
-      // Real iPhone/iPad report 5 touch points; desktop reports 0 and emulated
-      // mobile sessions report 1.
       const IOS_TOUCH_POINTS = 5;
 
       beforeEach(() => {
@@ -777,7 +775,7 @@ describe('ProfileScreen', () => {
           !node.props.testID &&
           typeof node.props.onPress === 'function' &&
           node.findAllByProps({ children: strings.profile.errorRetry }).length >
-            0,
+          0,
       );
     if (!retryButton) {
       throw new Error('Retry button not found');
@@ -825,7 +823,7 @@ describe('sign out wiring (spec 010)', () => {
           !node.props.testID &&
           typeof node.props.onPress === 'function' &&
           node.findAllByProps({ children: strings.profile.signingOut }).length >
-            0,
+          0,
       );
     if (!signOutButton) {
       throw new Error('Signing-out button not found');

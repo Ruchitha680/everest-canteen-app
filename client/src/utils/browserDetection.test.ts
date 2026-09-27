@@ -60,8 +60,6 @@ afterAll(() => {
   window.matchMedia = realMatchMedia;
 });
 
-// Real iPhone/iPad report 5 touch points; desktop reports 0 and emulated
-// mobile sessions report 1.
 const IOS_TOUCH_POINTS = 5;
 
 const IOS_SAFARI_UA =
