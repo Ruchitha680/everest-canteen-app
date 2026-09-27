@@ -320,7 +320,6 @@ describe('razorpayCheckout.openCheckout', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      // No handler, no payment.failed, no modal.ondismiss: the silent-stall case.
       expect(jest.getTimerCount()).toBe(1);
       jest.advanceTimersByTime(120_000);
 
