@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+
+import strings from '../../../constants/strings.json';
+import { getAuthenticatedEmail } from '../../../services/firebase/firebase';
+import type { CompleteAccount, VerifiedEmailSource } from '../types';
+import { useSession } from '../context/SessionContext';
+import { useDeepLinkVerification } from './useDeepLinkVerification';
+import { useRegistrationForm } from './useRegistrationForm';
+import {
+  clearPendingRegistrationEmail,
+  clearVerifiedEmail,
+  deferredVerifiedEmailSource,
+} from '../services/verifiedEmailSource';
+
+const SUCCESS_TOAST_NAVIGATION_DELAY_MS = 1200;
+
+interface UseCompleteProfileHandoffOptions {
+  verifiedEmailSource?: VerifiedEmailSource;
+  complete?: CompleteAccount;
+}
+
+export function useCompleteProfileHandoff({
+  verifiedEmailSource = deferredVerifiedEmailSource,
+  complete,
+}: UseCompleteProfileHandoffOptions = {}) {
+  const router = useRouter();
+  const { isAuthenticated, setRole } = useSession();
+  const navigateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const { mode, oobCode, email } = useLocalSearchParams<{
+    mode?: string;
+    oobCode?: string;
+    email?: string;
+  }>();
+
+  const deepLink = useDeepLinkVerification({ mode, oobCode, email });
+  const hasDeepLinkParams = !!(mode && oobCode);
+
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
+  const [authenticatedEmail, setAuthenticatedEmail] = useState<string | null>(
+    null,
+  );
+  const [handoffMissing, setHandoffMissing] = useState(false);
+  const [pendingNavigate, setPendingNavigate] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (navigateTimerRef.current) {
+        clearTimeout(navigateTimerRef.current);
+        navigateTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pendingNavigate || !isAuthenticated) {
+      return;
+    }
+    setPendingNavigate(false);
+    router.replace('/menu?role=user');
+  }, [pendingNavigate, isAuthenticated, router]);
+
+  useEffect(() => {
+    if (hasDeepLinkParams) {
+      return;
+    }
+
+    let active = true;
+
+    verifiedEmailSource.getVerifiedEmail().then((email) => {
+      if (active) {
+        setVerifiedEmail(email);
+      }
+    });
+
+    try {
+      setAuthenticatedEmail(getAuthenticatedEmail());
+    } catch {
+      setAuthenticatedEmail(null);
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [hasDeepLinkParams, verifiedEmailSource]);
+
+  const effectiveVerifiedEmail = hasDeepLinkParams
+    ? deepLink.verifiedEmail
+    : verifiedEmail;
+
+  useEffect(() => {
+    if (hasDeepLinkParams && deepLink.verifiedEmail) {
+      setAuthenticatedEmail(getAuthenticatedEmail());
+    }
+  }, [hasDeepLinkParams, deepLink.verifiedEmail]);
+
+  const form = useRegistrationForm({
+    verifiedEmail: effectiveVerifiedEmail,
+    authenticatedEmail,
+    ...(complete ? { complete } : {}),
+    onComplete: () => {
+      clearVerifiedEmail();
+      clearPendingRegistrationEmail();
+
+      setToastMessage(strings.auth.registration.successToast);
+      navigateTimerRef.current = setTimeout(() => {
+        navigateTimerRef.current = null;
+        setRole('user');
+        setPendingNavigate(true);
+      }, SUCCESS_TOAST_NAVIGATION_DELAY_MS);
+    },
+  });
+
+  const handleSubmit = useCallback(() => {
+    if (!effectiveVerifiedEmail) {
+      setHandoffMissing(true);
+      router.replace('/screen/verify');
+      return;
+    }
+
+    void form.submit();
+  }, [form, router, effectiveVerifiedEmail]);
+
+  const canCreateAccount =
+    form.values.fullName.trim().length > 0 &&
+    form.values.phoneNumber.trim().length > 0 &&
+    form.values.password.length > 0 &&
+    form.values.confirmPassword.length > 0;
+
+  return {
+    form,
+    deepLink,
+    hasDeepLinkParams,
+    effectiveVerifiedEmail,
+    handleSubmit,
+    canCreateAccount,
+    handoffMissing,
+    toastMessage,
+    dismissToast: useCallback(() => setToastMessage(null), []),
+  };
+}

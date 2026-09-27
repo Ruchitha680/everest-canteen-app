@@ -1,0 +1,145 @@
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+
+import strings from '../../../../constants/strings.json';
+import { PasswordInputField } from '../../../../components/PasswordInputField/PasswordInputField';
+import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButton';
+import { TextInputField } from '../../../../components/TextInputField/TextInputField';
+import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
+import { EmailAddressField } from '../EmailAddressField/EmailAddressField';
+import { useCompleteProfileStyles } from '../../hooks/useCompleteProfileStyles';
+import { NAME_MAX_LENGTH } from '../../utils/registrationValidation';
+import { useRegistrationForm } from '../../hooks/useRegistrationForm';
+
+type RegistrationForm = ReturnType<typeof useRegistrationForm>;
+
+export function CompleteProfileForm({
+  form,
+  effectiveVerifiedEmail,
+  onSubmit,
+  canCreateAccount,
+  handoffMissing,
+}: {
+  form: RegistrationForm;
+  effectiveVerifiedEmail: string | null;
+  onSubmit: () => void;
+  canCreateAccount: boolean;
+  handoffMissing: boolean;
+}) {
+  const styles = useCompleteProfileStyles();
+  const router = useRouter();
+
+  return (
+    <>
+      <View style={styles.header}>
+        <Text style={styles.title}>{strings.auth.registration.title}</Text>
+
+        <Text style={styles.subtitle}>
+          {strings.auth.registration.subtitle}
+        </Text>
+      </View>
+
+      <KeyboardAvoidingContainer
+        style={styles.container}
+        behavior={
+          Platform.OS === 'web'
+            ? undefined
+            : Platform.OS === 'ios'
+              ? 'padding'
+              : 'height'
+        }
+      >
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Pressable
+            style={styles.backRow}
+            onPress={() => router.replace('/screen/verify')}
+            accessibilityRole="button"
+            accessibilityLabel={strings.auth.registration.back}
+          >
+            <Text style={styles.backChevron}>{'chevron_left'}</Text>
+
+            <Text style={styles.backText}>
+              {strings.auth.registration.back}
+            </Text>
+          </Pressable>
+
+          <TextInputField
+            label={strings.auth.registration.fullNameLabel}
+            value={form.values.fullName}
+            onChangeText={form.setFullName}
+            onBlur={form.blurFullName}
+            autoComplete="name"
+            maxLength={NAME_MAX_LENGTH}
+            error={form.errors.fullName}
+            returnKeyType="next"
+            selectTextOnFocus
+          />
+
+          <EmailAddressField
+            label={strings.auth.registration.emailLabel}
+            value={effectiveVerifiedEmail ?? ''}
+            error={form.errors.email}
+          />
+
+          <TextInputField
+            label={strings.auth.registration.phoneLabel}
+            value={form.values.phoneNumber}
+            onChangeText={form.setPhoneNumber}
+            keyboardType="phone-pad"
+            autoCapitalize="none"
+            autoComplete="tel"
+            onBlur={form.blurPhoneNumber}
+            error={form.errors.phoneNumber}
+            returnKeyType="next"
+            selectTextOnFocus
+          />
+
+          <PasswordInputField
+            label={strings.auth.registration.passwordLabel}
+            value={form.values.password}
+            onChangeText={form.setPassword}
+            onBlur={form.blurPassword}
+            error={form.errors.password}
+            returnKeyType="next"
+            selectTextOnFocus
+          />
+
+          <PasswordInputField
+            label={strings.auth.registration.confirmPasswordLabel}
+            value={form.values.confirmPassword}
+            onChangeText={form.setConfirmPassword}
+            onBlur={form.blurConfirmPassword}
+            error={form.errors.confirmPassword}
+            returnKeyType="done"
+            onSubmitEditing={onSubmit}
+            selectTextOnFocus
+          />
+
+          {handoffMissing || form.errorMessage ? (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorBannerText}>
+                {handoffMissing
+                  ? strings.auth.registration.verifiedEmailUnavailable
+                  : form.errorMessage}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.actions}>
+            <PrimaryButton
+              title={strings.auth.registration.createAccount}
+              onPress={onSubmit}
+              loading={form.isSubmitting}
+              disabled={!canCreateAccount}
+              titleStyle={{ fontSize: 18 }}
+            />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingContainer>
+    </>
+  );
+}
