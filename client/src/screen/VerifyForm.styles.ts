@@ -1,0 +1,118 @@
+import { StyleSheet } from 'react-native';
+import type { Theme } from '../theme/theme';
+import {
+  INTRO_SUBTITLE_LINE_HEIGHT,
+  INTRO_SUBTITLE_SIZE,
+  INTRO_TITLE_FONT,
+  INTRO_TITLE_LINE_HEIGHT_COMPACT,
+  INTRO_TITLE_LINE_HEIGHT_WIDE,
+  INTRO_TITLE_SIZE_COMPACT,
+  INTRO_TITLE_SIZE_WIDE,
+  FORM_MAX_WIDTH,
+  HEADER_BADGE_RADIUS,
+  HEADER_BADGE_SIZE,
+  HEADER_BOTTOM_PADDING,
+  HEADER_GAP,
+  HEADER_ICON_HEIGHT,
+  HEADER_ICON_WIDTH,
+  HEADER_PADDING_TOP,
+  HEADER_WORDMARK_SIZE,
+} from '../features/auth/components/LoginScreen/LoginScreen.styles';
+import { spacing } from '../theme/spacing';
+import { typography } from '../theme/typography';
+
+export const createStyles = (
+  theme: Theme,
+  isCompact: boolean,
+  topInset: number = 0,
+  scales?: (base: number) => number,
+) => {
+  const s = scales ?? ((base: number) => Math.round(base));
+  return StyleSheet.create({
+    header: {
+      backgroundColor: theme.colors.accent,
+      alignItems: 'center',
+      paddingTop: s(HEADER_PADDING_TOP) + topInset,
+      paddingBottom: s(HEADER_BOTTOM_PADDING),
+      gap: s(HEADER_GAP),
+    },
+    brandBadge: {
+      width: s(HEADER_BADGE_SIZE),
+      height: s(HEADER_BADGE_SIZE),
+      borderRadius: s(HEADER_BADGE_RADIUS),
+      backgroundColor: theme.colors.focusE,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    brandIcon: {
+      width: s(HEADER_ICON_WIDTH),
+      height: s(HEADER_ICON_HEIGHT),
+    },
+    brandName: {
+      fontFamily: typography.family.semibold,
+      fontSize: s(HEADER_WORDMARK_SIZE),
+      color: theme.colors.textOnAccent,
+    },
+    content: {
+      flex: 1,
+    },
+    contentScroll: {
+      alignItems: 'center',
+      paddingHorizontal: spacing.l,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.xxl,
+    },
+    form: {
+      width: '100%',
+      maxWidth: FORM_MAX_WIDTH,
+    },
+    backLink: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      color: theme.colors.textSecondary,
+      marginBottom: spacing.l,
+    },
+    title: {
+      fontFamily: INTRO_TITLE_FONT,
+      fontSize: s(isCompact ? INTRO_TITLE_SIZE_COMPACT : INTRO_TITLE_SIZE_WIDE),
+      lineHeight: s(
+        isCompact
+          ? INTRO_TITLE_LINE_HEIGHT_COMPACT
+          : INTRO_TITLE_LINE_HEIGHT_WIDE,
+      ),
+      color: theme.colors.introTitle,
+      textAlign: 'left',
+      marginBottom: spacing.s,
+    },
+    subtitle: {
+      fontFamily: typography.family.regular,
+      fontSize: s(INTRO_SUBTITLE_SIZE),
+      lineHeight: s(INTRO_SUBTITLE_LINE_HEIGHT),
+      color: theme.colors.introMuted,
+      textAlign: 'left',
+      marginBottom: spacing.l,
+    },
+    buttonContainer: {
+      marginTop: spacing.m,
+      paddingTop: 4,
+    },
+    hints: {
+      marginTop: spacing.m,
+    },
+    hint: {
+      fontFamily: typography.family.regular,
+      fontSize: 11,
+      lineHeight: 20,
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+      marginTop: spacing.s,
+    },
+    recheckLink: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      color: theme.colors.error,
+      textAlign: 'center',
+      marginTop: spacing.m,
+    },
+  });
+};

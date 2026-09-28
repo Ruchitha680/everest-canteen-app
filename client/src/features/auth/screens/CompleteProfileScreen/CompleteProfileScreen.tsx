@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { Toast } from '../../../toast/components/Toast/Toast';
@@ -5,7 +6,8 @@ import strings from '../../../../constants/strings.json';
 import { CompleteProfileForm } from '../../components/CompleteProfileScreen/CompleteProfileForm';
 import { CompleteProfileRedirect } from '../../components/CompleteProfileScreen/CompleteProfileRedirect';
 import { useCompleteProfileHandoff } from '../../hooks/useCompleteProfileHandoff';
-import { useCompleteProfileStyles } from '../../hooks/useCompleteProfileStyles';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { createStyles } from './CompleteProfileScreen.styles';
 import type { CompleteAccount, VerifiedEmailSource } from '../../types';
 
 interface CompleteProfileScreenProps {
@@ -17,7 +19,8 @@ export function CompleteProfileScreen({
   verifiedEmailSource,
   complete,
 }: CompleteProfileScreenProps) {
-  const styles = useCompleteProfileStyles();
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const {
     form,

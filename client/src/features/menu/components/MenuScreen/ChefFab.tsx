@@ -2,7 +2,7 @@ import { Pressable, Text } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { createStyles } from './MenuScreen.styles';
+import { createStyles } from './ChefFab.styles';
 
 export function ChefFab({
   compact,

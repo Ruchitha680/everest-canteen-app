@@ -20,7 +20,7 @@ import {
   sessionVerifiedEmailSource,
   setVerifiedEmail,
 } from '../../services/verifiedEmailSource';
-import { createStyles } from './CompleteProfileScreen.styles';
+import { createStyles } from '../../components/CompleteProfileScreen/CompleteProfileForm.styles';
 import { CompleteProfileScreen } from './CompleteProfileScreen';
 import {
   DEFAULT_TOAST_DURATION_MS,
@@ -222,6 +222,7 @@ describe('CompleteProfileScreen', () => {
   });
 
   it('makes exactly one completion request with a normalized payload for a valid tap', async () => {
+    jest.useFakeTimers();
     const complete = createCompleteMock();
     const root = await renderScreen({ complete });
     await fillValidForm(root);
@@ -250,6 +251,7 @@ describe('CompleteProfileScreen', () => {
     ).toHaveLength(1);
     const toast = root.findByProps({ testID: 'complete-profile-toast' });
     expect(toast.findByProps({ accessibilityRole: 'alert' })).toBeTruthy();
+    jest.useRealTimers();
   });
 
   it('shows the loading state and navigates to Menu after success', async () => {

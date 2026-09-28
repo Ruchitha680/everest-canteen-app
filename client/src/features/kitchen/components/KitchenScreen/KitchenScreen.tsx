@@ -7,21 +7,25 @@ import { SegmentedToggle } from '../../../../components/SegmentedToggle/Segmente
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
+import { useResponsive } from '../../../../utils/responsive';
 import {
   useKitchenQueueScreen,
   type QueueTab,
 } from '../../hooks/useKitchenQueueScreen';
-import { createSegmentOverrides } from './KitchenScreen.styles';
+import { createSegmentOverrides, createStyles } from './KitchenScreen.styles';
 import { KitchenNotice } from './KitchenNotice';
 import { KitchenOrderList } from './KitchenOrderList';
-import { useKitchenStyles } from './useKitchenStyles';
 
 const QUEUE_TABS: QueueTab[] = ['ongoing', 'delivered'];
 
 export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
   const theme = useTheme();
-  const styles = useKitchenStyles(isCompact);
+  const responsive = useResponsive();
+  const styles = useMemo(
+    () => createStyles(theme, isCompact, { scale: responsive.scale }),
+    [theme, isCompact, responsive.scale],
+  );
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
 
   useAndroidBackToMenu(session.role);

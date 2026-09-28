@@ -9,7 +9,7 @@ import { ToggleSwitch } from '../../../../components/ToggleSwitch/ToggleSwitch';
 import { iosNotificationHintKind } from '../../../../utils/browserDetection';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
-import { createStyles } from './ProfileScreen.styles';
+import { createStyles } from './ProfileNotificationsCard.styles';
 
 export function ProfileNotificationsCard({
   enabled,

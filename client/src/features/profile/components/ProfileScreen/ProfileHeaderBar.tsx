@@ -7,7 +7,7 @@ import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
-import { createStyles } from './ProfileScreen.styles';
+import { createStyles } from './ProfileHeaderBar.styles';
 
 export function ProfileHeaderBar({
   role,

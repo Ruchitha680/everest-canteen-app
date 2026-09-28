@@ -6,7 +6,7 @@ import type { Role } from '../../../auth/types';
 import { RESOLVED_TAB_ID, type Ticket } from '../../types';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import { TicketCard } from '../TicketCard/TicketCard';
-import { createStyles } from './TicketsScreen.styles';
+import { createStyles } from './TicketsList.styles';
 
 export function TicketsList({
   isCompact,

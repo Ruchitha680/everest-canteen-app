@@ -1,13 +1,16 @@
+import { useMemo } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
 import type { Role } from '../../types';
 import { Toast } from '../../../toast/components/Toast/Toast';
 import { SessionConflictPrompt } from '../SessionConflictPrompt/SessionConflictPrompt';
 import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
+import { useTheme } from '../../../../theme/ThemeProvider';
 import { useLoginForm } from '../../hooks/useLoginForm';
-import { useLoginStyles } from '../../hooks/useLoginStyles';
+import { createStyles } from './LoginScreen.styles';
 import { LoginFormCard } from './LoginFormCard';
 import { LoginHeader } from './LoginHeader';
 
@@ -22,7 +25,13 @@ export function LoginScreen({
   sessionExpired,
   onConflictChange,
 }: LoginScreenProps) {
-  const styles = useLoginStyles();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+
+  const styles = useMemo(
+    () => createStyles(theme, insets.bottom),
+    [theme, insets.bottom],
+  );
 
   const {
     email,

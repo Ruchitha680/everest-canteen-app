@@ -34,10 +34,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   const { signOut, isPending } = useSignOut();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const styles = useMemo(
-    () => createStyles(theme, insets.top),
-    [theme, insets.top],
-  );
+  const styles = useMemo(() => createStyles(theme), [theme, insets.top]);
   const router = useRouter();
   const { state, retry } = useProfile(role);
   const { getIdToken } = useSession();

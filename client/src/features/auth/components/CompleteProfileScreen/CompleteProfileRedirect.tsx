@@ -1,10 +1,11 @@
+import { useMemo } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
 import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButton';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { useCompleteProfileStyles } from '../../hooks/useCompleteProfileStyles';
+import { createStyles } from './CompleteProfileRedirect.styles';
 
 export function CompleteProfileRedirect({
   isProcessing,
@@ -13,8 +14,8 @@ export function CompleteProfileRedirect({
   isProcessing: boolean;
   error: string | null;
 }) {
-  const styles = useCompleteProfileStyles();
   const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
 
   if (isProcessing) {

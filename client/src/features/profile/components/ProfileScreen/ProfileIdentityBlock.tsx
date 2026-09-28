@@ -6,7 +6,7 @@ import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { ProfileView } from '../../types';
-import { createStyles } from './ProfileScreen.styles';
+import { createStyles } from './ProfileIdentityBlock.styles';
 
 interface ProfileIdentityBlockProps {
   profile: ProfileView;

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -8,7 +9,9 @@ import {
 import type { OrderSummary } from '../../../orders/types';
 import type { UserContact } from '../../../tickets/services/userNameResolver';
 import type { QueueTab } from '../../hooks/useKitchenQueueScreen';
-import { useKitchenStyles } from './useKitchenStyles';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
+import { createStyles } from './KitchenOrderList.styles';
 
 export function KitchenOrderList({
   isCompact,
@@ -35,7 +38,13 @@ export function KitchenOrderList({
   deliveredTestIds: Map<string, OrderCardTestIds>;
   onMarkDone: (order: OrderSummary) => void;
 }) {
-  const styles = useKitchenStyles(isCompact);
+  const theme = useTheme();
+  const responsive = useResponsive();
+
+  const styles = useMemo(
+    () => createStyles(theme, isCompact, { scale: responsive.scale }),
+    [theme, isCompact, responsive.scale],
+  );
 
   return (
     <ScrollView
