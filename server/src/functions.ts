@@ -9,6 +9,7 @@ import { claimTicketNotification } from './models/ticketModel';
 import { sendTicketRaisedNotification } from './services/notificationService';
 import { purgeExpiredDoneOrders } from './services/cleanupService';
 import { purgeResolvedTickets } from './services/ticketService';
+import { logger } from './utils/logger';
 import type { TicketDocument } from './types/ticket';
 
 const chefEmail = defineSecret('CHEF_EMAIL');
@@ -83,7 +84,7 @@ export const onTicketCreated = onDocumentCreated(
       }
       await sendTicketRaisedNotification(ticket);
     } catch (error) {
-      console.error(
+      logger.error(
         `onTicketCreated: failed to notify Chef for ${ticket.ticketId}`,
         error,
       );

@@ -16,6 +16,7 @@ import type {
   NotificationPayload,
   TicketResolvedNotificationData,
 } from '../types/notification';
+import { logger } from '../utils/logger';
 
 const MAX_RETRIES = 3;
 const RETRY_DELAYS = [1000, 2000, 4000];
@@ -69,12 +70,6 @@ async function resolveSingleTarget(
   return newest[0] ?? null;
 }
 
-/**
- * The raw Firestore `users/{uid}` document stores the display name as
- * `fullName` (the registration flow) while the `UserDocument` type and older
- * order snapshots use `username`/`userName`. Resolve whichever is present and
- * never return a non-string so the FCM `data` payload stays valid.
- */
 function resolveDisplayName(user: UserDocument): string {
   const record = user as UserDocument & {
     fullName?: unknown;
@@ -250,7 +245,7 @@ async function sendWithRetry(
           if (errorCode === 'messaging/registration-token-not-registered') {
             await removeTokenFromAllUsers(originalMessage.token).catch(
               (cleanupErr) => {
-                console.error(
+                logger.error(
                   '[Notification] Failed to remove stale token:',
                   cleanupErr,
                 );
@@ -279,13 +274,6 @@ interface ExpoPushMessage {
   channelId: string;
 }
 
-/**
- * Sends messages to Expo's push service for Android (expo-notifications →
- * Expo push). Best-effort: per-token failures are pruned (DeviceNotRegistered)
- * and counted, never thrown, so a delivery hiccup never affects the ticket or
- * order that triggered the notification. Shares the same failure-isolation
- * philosophy as the FCM sendWithRetry above.
- */
 async function sendExpoPush(
   messages: ExpoPushMessage[],
 ): Promise<{ successCount: number; failureCount: number }> {
@@ -351,7 +339,7 @@ async function sendExpoPush(
       }
     }
   } catch (err) {
-    console.error('[Notification] Expo push error:', err);
+    logger.error('[Notification] Expo push error:', err);
     totalFailures += pending.length;
   }
 
@@ -397,7 +385,7 @@ export async function sendOrderPlacedNotification(
       await sendWithRetry(fcmMessages);
     }
   } catch (err) {
-    console.error('[Notification] Error sending notification:', err);
+    logger.error('[Notification] Error sending notification:', err);
   }
 }
 
@@ -419,7 +407,7 @@ export async function sendOrderCompletedNotification(
       ),
     ]);
   } catch (err) {
-    console.error('[Notification] Error sending completion notification:', err);
+    logger.error('[Notification] Error sending completion notification:', err);
   }
 }
 
@@ -459,7 +447,7 @@ export async function sendTicketRaisedNotification(
       await sendExpoPush(expoMessages);
     }
   } catch (err) {
-    console.error('[Notification] Error sending ticket notification:', err);
+    logger.error('[Notification] Error sending ticket notification:', err);
   }
 }
 
@@ -489,7 +477,7 @@ export async function sendTicketResolvedNotification(
       ]);
     }
   } catch (err) {
-    console.error(
+    logger.error(
       '[Notification] Error sending ticket resolved notification:',
       err,
     );

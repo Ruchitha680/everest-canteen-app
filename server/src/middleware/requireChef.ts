@@ -15,11 +15,6 @@ function emailsMatch(configured: string, provided: string): boolean {
   return timingSafeEqual(expectedBytes, providedBytes);
 }
 
-/**
- * Chef-role predicate shared by the chef gate and the ticket controllers:
- * admits the request only when a verified ID-token email matches the
- * configured chef email. Fails closed on any missing identity/config.
- */
 export function isChefIdentity(req: Request): boolean {
   const { uid, email } = req as AuthenticatedRequest;
   if (!uid || !email) {
@@ -34,11 +29,6 @@ export function isChefIdentity(req: Request): boolean {
   return emailsMatch(configured, email.trim().toLowerCase());
 }
 
-/**
- * Chef-only gate (spec 009 FR-007): runs after requireAuth and admits the
- * request only when the verified ID-token email equals the configured chef
- * email. Any misconfiguration fails closed as FORBIDDEN.
- */
 export function requireChef(
   req: Request,
   res: Response,

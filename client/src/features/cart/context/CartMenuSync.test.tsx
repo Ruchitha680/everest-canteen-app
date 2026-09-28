@@ -278,10 +278,8 @@ describe('CartMenuSync', () => {
       await renderSync();
       await act(async () => {});
 
-      // First run strips the seeded entry and persists the flag.
       mockRemove.mockClear();
 
-      // Remount (fresh session): the flag now stops the sweep.
       setup({ 'item-min': 2 }, items);
       await renderSync();
       await act(async () => {});

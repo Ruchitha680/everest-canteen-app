@@ -5,7 +5,6 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './SessionInvalidatedNotice.styles';
 
 interface SessionInvalidatedNoticeProps {
-  /** Confirms the notice so the member can proceed to sign back in. */
   onDismiss: () => void;
 }
 

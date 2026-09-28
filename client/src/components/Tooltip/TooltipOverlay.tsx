@@ -5,7 +5,6 @@ import type { TooltipEntry } from './context/TooltipHost';
 import { computePlacement, type Placement, type Rect } from './positioning';
 import { TooltipBubble } from './TooltipBubble';
 
-/** Positions a bubble on native from the measured trigger and bubble size. */
 function NativeBubble({ entry }: { entry: TooltipEntry }) {
   const { width: vw, height: vh } = useWindowDimensions();
   const [trigger, setTrigger] = useState<Rect | null>(null);
@@ -29,7 +28,6 @@ function NativeBubble({ entry }: { entry: TooltipEntry }) {
 
   useEffect(() => {
     remeasure();
-    // Re-measure after a tick so layout is committed before we read it.
     const id = setTimeout(remeasure, 0);
     return () => clearTimeout(id);
   }, [remeasure]);
@@ -77,7 +75,6 @@ export function TooltipOverlay({ entries }: { entries: TooltipEntry[] }) {
         bottom: 0,
         zIndex: 10000,
         elevation: 10000,
-        // Pass touches through so the overlay never blocks the app beneath it.
         pointerEvents: 'box-none',
       }}
     >

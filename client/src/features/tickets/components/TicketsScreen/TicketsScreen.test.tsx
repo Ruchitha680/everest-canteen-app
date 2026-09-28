@@ -161,7 +161,6 @@ function makeTicket(overrides: Partial<Ticket> = {}): Ticket {
   };
 }
 
-/** Own electrician pair plus a plumber ticket; "other" stays empty. */
 const USER_LIST = [
   makeTicket({ id: 'TKT-100001' }),
   makeTicket({ id: 'TKT-100005', status: 'Resolved' }),

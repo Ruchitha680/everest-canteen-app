@@ -32,6 +32,7 @@ jest.mock('../../features/auth/context/SessionContext', () => ({
 
 async function renderSplash(colorScheme?: 'light' | 'dark' | null) {
   let tree: renderer.ReactTestRenderer | undefined;
+
   await act(async () => {
     tree = renderer.create(
       <SafeAreaProvider
@@ -46,7 +47,9 @@ async function renderSplash(colorScheme?: 'light' | 'dark' | null) {
       </SafeAreaProvider>,
     );
   });
+
   treeRoots = [tree!];
+
   return tree!;
 }
 
@@ -85,6 +88,7 @@ describe('SplashScreen', () => {
     const lightBackground = StyleSheet.flatten(
       lightRoot.root.findByType(View).props.style,
     ).backgroundColor;
+
     const darkBackground = StyleSheet.flatten(
       darkRoot.root.findByType(View).props.style,
     ).backgroundColor;
@@ -99,15 +103,19 @@ describe('SplashScreen', () => {
     const dark = getTheme('dark');
 
     const root = await renderSplash();
+
     const titleStyle = StyleSheet.flatten(
       root.root.findByProps({ children: strings.app.name }).props.style,
     );
+
     expect(titleStyle.color).toBe(light.colors.onSplash);
 
     const darkRoot = await renderSplash('dark');
+
     const darkTitleStyle = StyleSheet.flatten(
       darkRoot.root.findByProps({ children: strings.app.name }).props.style,
     );
+
     expect(darkTitleStyle.color).toBe(dark.colors.onSplash);
     expect(dark.colors.onSplash).not.toBe(light.colors.onSplash);
   });
@@ -117,14 +125,17 @@ describe('SplashScreen', () => {
     const root = await renderSplash();
 
     const images = root.root.findAllByType(Image);
+
     expect(images).toHaveLength(1);
 
     const logoStyle = StyleSheet.flatten(images[0]?.props.style);
+
     expect(logoStyle?.width).toBe(220);
     expect(logoStyle?.height).toBe(220);
     expect(logoStyle?.marginBottom).toBe(theme.spacing.xxl);
 
     const [firstText] = root.root.findAllByType(Text);
+
     expect(firstText?.props.children).not.toBe(strings.app.tagline);
   });
 
@@ -132,12 +143,19 @@ describe('SplashScreen', () => {
     const theme = getTheme('light');
     const root = await renderSplash();
 
-    const title = root.root.findByProps({ children: strings.app.name });
+    const title = root.root.findByProps({
+      children: strings.app.name,
+    });
+
     const titleStyle = StyleSheet.flatten(title.props.style);
+
     expect(titleStyle).toEqual(theme.typography.textStyles.appTitle);
     expect(String(titleStyle?.fontFamily)).toContain('Poppins');
 
-    const tagline = root.root.findByProps({ children: strings.app.tagline });
+    const tagline = root.root.findByProps({
+      children: strings.app.tagline,
+    });
+
     expect(StyleSheet.flatten(tagline.props.style)).toEqual(
       theme.typography.textStyles.appTagline,
     );
@@ -146,12 +164,12 @@ describe('SplashScreen', () => {
   it('keeps the brand visuals and navigates nowhere while loading', async () => {
     await renderSplash();
 
-    // Awaiting the render already flushed every microtask; even after the full
-    // minimum duration the splash must stay put while the session is loading.
     await act(async () => {
       jest.advanceTimersByTime(SPLASH_MIN_VISIBLE_MS);
     });
+
     expect(mockReplace).not.toHaveBeenCalled();
+
     expect(
       rootHasText(strings.app.name) && rootHasText(strings.app.tagline),
     ).toBe(true);
@@ -161,20 +179,24 @@ describe('SplashScreen', () => {
     mockSessionState.isLoading = false;
     mockSessionState.isAuthenticated = true;
     mockSessionState.role = 'chef';
-    mockSessionState.user = { uid: 'uid-9', email: 'm@everest.engineering' };
+    mockSessionState.user = {
+      uid: 'uid-9',
+      email: 'm@everest.engineering',
+    };
 
     await renderSplash();
 
-    // The session is already resolved, but the splash must not leave early.
     await act(async () => {
       jest.advanceTimersByTime(SPLASH_MIN_VISIBLE_MS - 1);
     });
+
     expect(mockReplace).not.toHaveBeenCalled();
     expect(rootHasText(strings.app.name)).toBe(true);
 
     await act(async () => {
       jest.advanceTimersByTime(1);
     });
+
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/menu?role=chef');
   });
@@ -183,7 +205,10 @@ describe('SplashScreen', () => {
     mockSessionState.isLoading = false;
     mockSessionState.isAuthenticated = true;
     mockSessionState.role = 'user';
-    mockSessionState.user = { uid: 'uid-9', email: 'm@everest.engineering' };
+    mockSessionState.user = {
+      uid: 'uid-9',
+      email: 'm@everest.engineering',
+    };
 
     await renderSplash();
 
@@ -210,9 +235,11 @@ describe('SplashScreen', () => {
 
   it('transitions from loading to sign-in exactly once with no premature flash', async () => {
     const first = await renderSplash();
+
     expect(mockReplace).not.toHaveBeenCalled();
 
     mockSessionState.isLoading = false;
+
     await act(async () => {
       first.update(
         <ThemeProvider>
@@ -221,7 +248,6 @@ describe('SplashScreen', () => {
       );
     });
 
-    // Session resolved but the minimum duration has not elapsed yet.
     expect(mockReplace).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -234,14 +260,13 @@ describe('SplashScreen', () => {
 
   it('repeated rapid remounts stay stable without duplicate navigation', async () => {
     const mounted: renderer.ReactTestRenderer[] = [];
+
     for (let i = 0; i < 3; i += 1) {
       mounted.push(await renderSplash());
     }
-    // Every mount is still unresolved: nothing navigates prematurely.
+
     expect(mockReplace).not.toHaveBeenCalled();
 
-    // Tear the earlier mounts down (clearing their min-visible timers) before
-    // the session resolves, as a real navigation away would.
     await act(async () => {
       for (const tree of mounted) {
         tree.unmount();
@@ -251,6 +276,7 @@ describe('SplashScreen', () => {
     mockSessionState.isLoading = false;
     mockSessionState.isAuthenticated = true;
     mockSessionState.role = 'chef';
+
     const last = await renderSplash();
 
     await act(async () => {
@@ -259,24 +285,31 @@ describe('SplashScreen', () => {
 
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/menu?role=chef');
+
     void last;
   });
 
   it('shows the restore error with retry when a user is stuck without a role', async () => {
     mockSessionState.isLoading = false;
-    mockSessionState.user = { uid: 'uid-9', email: 'm@everest.engineering' };
+    mockSessionState.user = {
+      uid: 'uid-9',
+      email: 'm@everest.engineering',
+    };
 
     await renderSplash();
 
     expect(mockReplace).not.toHaveBeenCalled();
     expect(rootHasText(strings.auth.restoreErrorTitle)).toBe(true);
     expect(rootHasText(strings.auth.restoreErrorMessage)).toBe(true);
+
     const retry = findPressableByText(strings.auth.retryAction);
+
     expect(retry).toBeDefined();
 
     await act(async () => {
       retry?.props.onPress?.();
     });
+
     expect(mockRetryRestore).toHaveBeenCalledTimes(1);
   });
 });
@@ -296,12 +329,15 @@ function findPressableByText(
     const candidates = root.root.findAll(
       (node) => typeof node.props.onPress === 'function',
     );
+
     for (const node of candidates) {
       const children = node.findAllByType(Text);
+
       if (children.some((child) => child.props.children === text)) {
         return node;
       }
     }
   }
+
   return undefined;
 }

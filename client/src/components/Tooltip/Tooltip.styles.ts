@@ -28,7 +28,6 @@ export function createStyles(theme: Theme) {
       ...theme.shadow,
       zIndex: 20,
     },
-    // Host-overlay variant: no `bottom: '100%'` anchor (the host sets top/left).
     bubblePlain: {
       position: 'absolute',
       minWidth: 120,

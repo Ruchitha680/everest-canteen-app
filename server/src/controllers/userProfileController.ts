@@ -12,11 +12,6 @@ import {
 } from '../services/userProfileService';
 import { created, failure, ok } from '../utils/responses';
 
-/**
- * Reads the caller's OWN profile. Identity comes exclusively from the
- * verified ID token (`requireAuth`); the `?email=` query parameter is
- * ignored so no caller can look up another member's account.
- */
 export async function getUserProfileHandler(
   req: Request,
   res: Response,
@@ -34,11 +29,6 @@ export async function getUserProfileHandler(
   }
 }
 
-/**
- * Applies profile edits to the CALLER's account only. The uid comes from the
- * verified ID token (`requireAuth`); any uid in the request body is ignored
- * so no caller can modify another member's profile.
- */
 export async function patchUserProfileHandler(
   req: Request,
   res: Response,
@@ -83,10 +73,6 @@ export async function patchUserProfileHandler(
   }
 }
 
-/**
- * Creates the member profile tied to the caller's verified Firebase account
- * (`requireAuth`), never to an arbitrary body uid.
- */
 export async function saveUserProfileHandler(
   req: Request,
   res: Response,

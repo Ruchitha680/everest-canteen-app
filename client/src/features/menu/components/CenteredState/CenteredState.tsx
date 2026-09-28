@@ -11,7 +11,6 @@ interface CenteredStateProps {
   messageStyle?: TextStyle;
 }
 
-/** Shared centered emoji + message block for empty and paused states. */
 export function CenteredState({
   emoji,
   message,

@@ -22,9 +22,7 @@ import { LoadingOverlay } from './LoadingOverlay';
 interface TicketDetailsModalProps {
   visible: boolean;
   ticketId: string | null;
-  /** Chefs see every ticket; users see own only. */
   isChef: boolean;
-  /** Viewer's uid for "Raised by you" distinction. */
   sessionUid?: string;
   onClose: () => void;
   onDelete?: (ticketId: string) => void;

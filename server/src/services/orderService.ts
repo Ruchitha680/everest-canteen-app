@@ -15,6 +15,7 @@ import {
   transitionOrderToDone,
 } from '../models/orderModel';
 import { normalizeIndianPhone } from '../utils/phone';
+import { logger } from '../utils/logger';
 import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
 import type {
   OrderDocument,
@@ -88,7 +89,7 @@ async function fetchRazorpayOrderPayments(
     );
 
     if (!response.ok) {
-      console.warn(
+      logger.warn(
         `[orderService] Razorpay payments fetch HTTP ${response.status} ` +
           `for order ${razorpayOrderId}`,
       );
@@ -100,7 +101,7 @@ async function fetchRazorpayOrderPayments(
       ? (payload.items as RazorpayOrderPayment[])
       : [];
   } catch (err) {
-    console.warn(
+    logger.warn(
       `[orderService] Razorpay payments fetch unreachable for order ` +
         `${razorpayOrderId}:`,
       err,
@@ -135,7 +136,7 @@ async function captureRazorpayPayment(
     );
 
     if (!response.ok) {
-      console.warn(
+      logger.warn(
         `[orderService] Razorpay capture HTTP ${response.status} ` +
           `for payment ${paymentId}`,
       );
@@ -144,13 +145,13 @@ async function captureRazorpayPayment(
 
     const payload = (await response.json()) as { status?: unknown };
     const captured = payload.status === 'captured';
-    console.log(
+    logger.info(
       `[orderService] Razorpay capture ${paymentId}: ` +
         `status=${payload.status}`,
     );
     return captured;
   } catch (err) {
-    console.warn(
+    logger.warn(
       `[orderService] Razorpay capture unreachable for payment ` +
         `${paymentId}:`,
       err,
@@ -185,7 +186,7 @@ async function getUserProfileForOrder(
     fullName = snapshot.get('fullName');
     phoneNumber = snapshot.get('phoneNumber');
   } catch (error) {
-    console.error(
+    logger.error(
       `[orderService] Failed to resolve profile for uid=${uid} at order time`,
       error,
     );
@@ -238,7 +239,7 @@ async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
     );
 
     if (!response.ok) {
-      console.warn(
+      logger.warn(
         `[orderService] Razorpay verification HTTP ${response.status} ` +
           `for ${razorpayPaymentId}; proceeding on signature authority`,
       );
@@ -251,13 +252,13 @@ async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
     };
 
     if (payload.status !== 'captured') {
-      console.warn(
+      logger.warn(
         `[orderService] Payment ${razorpayPaymentId} reports status ` +
           `${JSON.stringify(payload.status)}; proceeding on signature authority`,
       );
     }
   } catch (err) {
-    console.warn(
+    logger.warn(
       `[orderService] Razorpay verification unreachable for ` +
         `${razorpayPaymentId}; proceeding on signature authority`,
       err,
@@ -352,13 +353,13 @@ export async function createOrderForPaidIntent(input: {
           typeof input.fcmToken === 'string' ? input.fcmToken : undefined,
         );
       } else {
-        console.warn(
+        logger.warn(
           `[Order] User doc not found for uid ${intent.uid}, ` +
             `skipping notification`,
         );
       }
     } catch (err) {
-      console.error('[Order] Error triggering notification:', err);
+      logger.error('[Order] Error triggering notification:', err);
     }
   }
 
@@ -463,7 +464,7 @@ export async function resolvePaymentStatus(
   const payment = selectCaptureablePayment(payments);
 
   if (!payment) {
-    console.warn(
+    logger.warn(
       `[orderService] No captured or authorized Razorpay payment for ` +
         `${orderId}; resolving as not paid`,
     );
@@ -472,7 +473,7 @@ export async function resolvePaymentStatus(
 
   const paymentId = typeof payment.id === 'string' ? payment.id : '';
   if (!paymentId) {
-    console.warn(
+    logger.warn(
       `[orderService] Razorpay payment without an id for order ${orderId}; ` +
         'resolving as not paid',
     );
@@ -581,7 +582,7 @@ export async function markOrderDone(
     emitOrdersChange({ uid: found.data.uid });
     await sendOrderCompletedNotification(found.data);
   } catch (err) {
-    console.error('[Order] Error triggering completion notification:', err);
+    logger.error('[Order] Error triggering completion notification:', err);
   }
 
   return {

@@ -30,7 +30,6 @@ async function mountProbe(
         <Probe onState={onState} />
       </MenuDataProvider>,
     );
-    // Allow the storage restore effect to settle before the caller mutates.
     await Promise.resolve();
     await Promise.resolve();
   });
@@ -143,8 +142,6 @@ describe('MenuDataContext persistence', () => {
     const targetId = 'breakfast-aloo-paratha';
     expect(state.items.find((i) => i.id === targetId)?.isAvailable).toBe(true);
 
-    // Two taps back-to-back with no re-render in between: Hide then Show
-    // must land back in the available state (stale-closure regression).
     act(() => {
       state.toggleItemAvailability(targetId);
       state.toggleItemAvailability(targetId);
@@ -191,7 +188,6 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
       state = value;
     });
 
-    // Let the mount-time bootstrap calls settle before mutating.
     await act(async () => {
       await Promise.resolve();
     });
@@ -229,7 +225,6 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
       );
     });
 
-    // Flush the fire-and-forget pushes.
     await act(async () => {
       await Promise.resolve();
     });
@@ -272,7 +267,6 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
     )?.id;
     expect(createdId).toBeDefined();
 
-    // The chef removes it; the item must leave the local list at once.
     act(() => {
       state.deleteItem(createdId as string);
     });
@@ -282,8 +276,6 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
       await Promise.resolve();
     });
 
-    // ...and the DELETE is aimed at the same id used at creation, so the
-    // server removes the right document and users stop seeing the item.
     expect(callsTo('DELETE', `/api/v1/menu/items/${createdId}`)).toHaveLength(
       1,
     );
@@ -312,7 +304,6 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
     });
     jest.useRealTimers();
 
-    // Flush the fire-and-forget push.
     await act(async () => {
       await Promise.resolve();
     });
@@ -333,7 +324,6 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
       state = value;
     });
 
-    // Let the mount-time bootstrap calls settle before mutating.
     await act(async () => {
       await Promise.resolve();
     });
@@ -343,7 +333,6 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
       state.toggleItemAvailability('breakfast-aloo-paratha');
     });
 
-    // Flush the fire-and-forget pushes.
     await act(async () => {
       await Promise.resolve();
     });
@@ -635,7 +624,6 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
       state = value;
     });
 
-    // Let the mount-time bootstrap calls settle before mutating.
     await act(async () => {
       await Promise.resolve();
     });

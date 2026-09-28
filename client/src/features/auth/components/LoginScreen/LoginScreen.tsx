@@ -44,7 +44,9 @@ export function LoginScreen({
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
+
       <LoginHeader />
+
       <KeyboardAvoidingContainer
         style={styles.scroll}
         behavior={

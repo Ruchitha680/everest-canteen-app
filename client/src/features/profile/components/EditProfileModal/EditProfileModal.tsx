@@ -17,7 +17,6 @@ import {
   NAME_MAX_LENGTH,
 } from '../../../../utils/validation';
 
-/** Per-field copy shown directly beneath the offending input. */
 interface FieldErrors {
   fullName?: string;
   phoneNumber?: string;
@@ -43,12 +42,6 @@ interface EditProfileModalProps {
   onSaved: () => void;
 }
 
-/**
- * Single edit entry point for the Profile screen (round 4): opens from the
- * pencil beside the display name and updates Full Name and Phone via the
- * server API. Email is immutable and preserved server-side. `onSaved` lets
- * the screen refetch stored truth.
- */
 export function EditProfileModal({
   visible,
   profile,
@@ -113,8 +106,6 @@ export function EditProfileModal({
       return;
     }
 
-    // Validate every field independently so all problems surface at once,
-    // each directly beneath its own input (real-world form behaviour).
     const nextErrors: FieldErrors = {};
     const nameError = validateFullName(fullName);
     if (nameError) {

@@ -77,8 +77,6 @@ export function kitchenListController(
     return;
   }
 
-  // Optional filter: ?status=Done serves the completed history; the
-  // default stays the ascending pending queue.
   const wantsDone = req.query.status === 'Done';
   const readQueue = wantsDone ? listCompletedOrders : listPendingOrders;
   readQueue()

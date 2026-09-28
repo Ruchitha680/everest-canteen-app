@@ -36,11 +36,6 @@ export function AddCategoryModal({
   const [selectedIcon, setSelectedIcon] = useState(CATEGORY_ICONS[0] ?? '');
   const [submitted, setSubmitted] = useState(false);
   const submittingRef = useRef(false);
-
-  // A genuine open (mount starting open, or transitioning closed→open) starts
-  // from a clean slate. Live category/emoji updates while open never re-fire,
-  // and a failed validation (e.g. duplicate name) is preserved on the same
-  // open so the chef's typed label and chosen icon are not lost.
   const prevVisibleRef = useRef<boolean | null>(null);
   useEffect(() => {
     const previouslyVisible = prevVisibleRef.current;
@@ -55,8 +50,6 @@ export function AddCategoryModal({
   }, [visible]);
 
   const validLabel = label.trim();
-  // Must start with a letter — spaces, numbers and special characters are
-  // allowed after the first character.
   const labelStartsWithLetter = /^[A-Za-z]/.test(validLabel);
   const labelIsDuplicate = existingLabels.some(
     (existing) => existing.toLowerCase() === validLabel.toLowerCase(),

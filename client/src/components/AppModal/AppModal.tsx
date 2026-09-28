@@ -19,32 +19,12 @@ interface AppModalProps {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
-  /** Panel width cap; defaults to the app-wide sheet width. */
   maxWidth?: number;
-  /** Allow tapping the dimmed overlay to close. Defaults to true. */
   closeOnOutsidePress?: boolean;
 }
 
-/**
- * Time to wait after the keyboard is shown before recomputing the layout.
- * The Android resize/pan handling needs time to settle; acting too early can
- * base the math on a mid-animation frame.
- */
 const SETTLE_DELAY_MS = 300;
 
-/**
- * Shared modal wrapper used by every form/confirmation popup. Under the
- * app-wide mobile breakpoint it presents as a bottom sheet anchored to the
- * bottom edge (rounded top corners, safe-area aware); above it the same
- * content becomes a centered dialog card floating over the dimmed screen.
- *
- * Keyboard handling: the container below the content panel is measured with
- * onLayout so the math never depends on the (unreliable, activity-scoped)
- * `Dimensions` window height. When the keyboard appears we lift the panel so
- * its bottom edge meets the keyboard top. If the OS already resized the modal
- * window (classic `adjustResize`), the container ends there on its own and the
- * computed inset is zero — so we never double-shrink the form.
- */
 export function AppModal({
   visible,
   onClose,
@@ -56,16 +36,10 @@ export function AppModal({
   const { width } = useWindowDimensions();
   const styles = createStyles(theme, width);
   const insets = useSafeAreaInsets();
-
-  // Bottom padding (in dp) we must add under the panel so it ends above the
-  // keyboard. Computed from the measured container, so it is legitimately
-  // zero whenever the OS already resized the modal window to fit.
   const [keyboardInset, setKeyboardInset] = useState(0);
-  // Latest measured height of the keyboard-aware container (dp).
   const [avoidHeight, setAvoidHeight] = useState(0);
   const lastKeyboardHeightRef = useRef(0);
   const keyboardActiveRef = useRef(false);
-  // Layout of the keyboard-aware container, measured relative to the overlay.
   const avoidLayoutRef = useRef({ y: 0, height: 0 });
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -86,8 +60,6 @@ export function AppModal({
       const { y, height } = event.nativeEvent.layout;
       avoidLayoutRef.current = { y, height };
       setAvoidHeight(height);
-      // The settle timer may fire before the container has resized; as soon
-      // as the layout settles, recompute against the fresh measurement.
       if (
         keyboardActiveRef.current &&
         lastKeyboardHeightRef.current > 0 &&
@@ -133,8 +105,6 @@ export function AppModal({
     };
   }, [recomputeInset]);
 
-  // Refresh the inset each time the modal opens so a keyboard session left
-  // over from the screen behind it is measured against a fresh layout.
   const prevVisibleRef = useRef(false);
   useEffect(() => {
     const openedNow = visible && !prevVisibleRef.current;
@@ -148,11 +118,8 @@ export function AppModal({
       setKeyboardInset(0);
     }
   }, [visible, recomputeInset]);
-  // Web always presents as a centered dialog — a narrow browser window
-  // still gets the popup, never the mobile bottom sheet.
+
   const isDialog = Platform.OS === 'web' || width > dimensions.mobileMaxWidth;
-  // Layout rect of the content panel, measured relative to the overlay so a
-  // tap on the overlay can be judged as inside/outside the panel.
   const panelLayout = useRef({ x: 0, y: 0, width: 0, height: 0 });
 
   const panelMaxHeight = useMemo(() => {
@@ -178,8 +145,6 @@ export function AppModal({
           if (!closeOnOutsidePress) {
             return;
           }
-          // rnw and native both report the tap relative to the overlay;
-          // the panel is measured in the same coordinate space.
           const { locationX, locationY } = event?.nativeEvent ?? {};
           if (typeof locationX === 'number' && typeof locationY === 'number') {
             const { x, y, width, height } = panelLayout.current;

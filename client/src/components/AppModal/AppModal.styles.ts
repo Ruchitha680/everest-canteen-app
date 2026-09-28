@@ -3,7 +3,6 @@ import type { Theme } from '../../theme/theme';
 
 export const createStyles = (
   { colors, radius, spacing, shadow, dimensions }: Theme,
-  /** Viewport width, used to inset the mobile dialog from the screen edges. */
   viewportWidth: number,
 ) =>
   StyleSheet.create({
@@ -35,8 +34,6 @@ export const createStyles = (
       paddingHorizontal: spacing.xl,
     },
     dialog: {
-      // Keep an even inset from the screen edges on narrow/web viewports so
-      // the dialog reads as a centered card instead of stretching edge-to-edge.
       maxWidth: Math.min(
         dimensions.modalDialogMaxWidth,
         Math.max(0, viewportWidth - spacing.xl * 2),

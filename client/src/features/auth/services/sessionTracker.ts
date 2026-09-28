@@ -59,19 +59,13 @@ export function storeOwnSession(uid: string, sessionId: string): void {
   if (storage) {
     try {
       storage.setItem(ownSessionKey(uid), sessionId);
-    } catch {
-      // ignore
-    }
+    } catch {}
     try {
       storage.removeItem(storageKey(uid));
-    } catch {
-      // ignore
-    }
+    } catch {}
     try {
       storage.removeItem(sessionSignedOutKey(uid));
-    } catch {
-      // localStorage unavailable — ignore.
-    }
+    } catch {}
     return;
   }
   void AsyncStorage.setItem(ownSessionKey(uid), sessionId).catch(
@@ -100,14 +94,10 @@ export function clearOwnSession(uid: string): void {
   if (storage) {
     try {
       storage.removeItem(ownSessionKey(uid));
-    } catch {
-      // ignore
-    }
+    } catch {}
     return;
   }
-  void AsyncStorage.removeItem(ownSessionKey(uid)).catch(() => {
-    // ignore
-  });
+  void AsyncStorage.removeItem(ownSessionKey(uid)).catch(() => {});
 }
 
 export function markSessionInvalidated(): void {
@@ -120,9 +110,7 @@ export function markSessionInvalidated(): void {
   }
   try {
     localStorage.setItem(storageKey(uid), Date.now().toString());
-  } catch {
-    // ignore
-  }
+  } catch {}
 }
 
 export function subscribeToSessionInvalidation(
@@ -153,9 +141,7 @@ export function markSessionSignedOut(): void {
   }
   try {
     localStorage.setItem(sessionSignedOutKey(uid), Date.now().toString());
-  } catch {
-    // localStorage unavailable — ignore.
-  }
+  } catch {}
 }
 
 export function subscribeToSessionSignedOut(

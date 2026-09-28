@@ -9,18 +9,6 @@ import type { Theme } from '../../theme/theme';
 import logoSource from '../../../assets/images/e-canteen-logo.png';
 import { createStyles } from './SplashScreen.styles';
 
-/**
- * Startup surface (spec 010): renders brand visuals while the session is
- * being restored, then hands off exactly once — to the member's role home
- * when authenticated, otherwise to Sign-In. If a valid session exists but
- * the role could not be loaded, shows an error with Retry instead of
- * granting access to role-dependent screens (FR-014).
- *
- * The branded splash is always visible for at least SPLASH_MIN_VISIBLE_MS so
- * a fast session restore can't make it blink past unseen; if the restore
- * takes longer, the splash stays until it resolves (never less than the
- * minimum, never cut off mid-restore).
- */
 export const SPLASH_MIN_VISIBLE_MS = 2000;
 
 export function SplashScreen() {
@@ -28,10 +16,12 @@ export function SplashScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { isLoading, isAuthenticated, role, user, retryRestore } = useSession();
+
   const styles = useMemo(
     () => createStyles(theme, insets.top),
     [theme, insets.top],
   );
+
   const restoreFailed = !isLoading && user !== null && role === null;
 
   const [minimumVisibleReached, setMinimumVisibleReached] = useState(false);
@@ -41,6 +31,7 @@ export function SplashScreen() {
       () => setMinimumVisibleReached(true),
       SPLASH_MIN_VISIBLE_MS,
     );
+
     return () => clearTimeout(timer);
   }, []);
 
@@ -48,6 +39,7 @@ export function SplashScreen() {
     if (isLoading || restoreFailed || !minimumVisibleReached) {
       return;
     }
+
     router.replace(isAuthenticated && role ? `/menu?role=${role}` : '/sign-in');
   }, [
     isLoading,
@@ -61,16 +53,21 @@ export function SplashScreen() {
   return (
     <View style={styles.container}>
       <Image source={logoSource} style={styles.logo} resizeMode="contain" />
+
       <Text style={styles.title}>{strings.app.name}</Text>
+
       <Text style={styles.tagline}>{strings.app.tagline}</Text>
+
       {restoreFailed ? (
         <View style={styles.restoreError}>
           <Text style={styles.restoreTitle}>
             {strings.auth.restoreErrorTitle}
           </Text>
+
           <Text style={styles.restoreMessage}>
             {strings.auth.restoreErrorMessage}
           </Text>
+
           <Pressable
             style={styles.retryButton}
             onPress={retryRestore}

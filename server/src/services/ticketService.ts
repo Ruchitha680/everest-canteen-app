@@ -21,6 +21,7 @@ import {
   sendTicketResolvedNotification,
 } from './notificationService';
 import { emitTicketsChange } from './ticketsEvents';
+import { logger } from '../utils/logger';
 import type {
   TicketCategoryId,
   TicketDocument,
@@ -79,10 +80,6 @@ function readTrimmed(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/**
- * Shared create/update field validation: trims the inputs and enforces the
- * required fields plus the fixed category set. Returns the clean values.
- */
 function parseTicketFields(raw: unknown): {
   title: string;
   location: string;
@@ -155,7 +152,7 @@ export async function reportTicket(
         await sendTicketRaisedNotification(document);
       }
     } catch (error) {
-      console.error(
+      logger.error(
         `[Ticket] Failed to notify Chef for ${document.ticketId}`,
         error,
       );
@@ -290,7 +287,7 @@ export async function resolveTicketAsChef(
     try {
       await sendTicketResolvedNotification(resolved);
     } catch (error) {
-      console.error(
+      logger.error(
         `[Ticket] Failed to notify reporter for ${resolved.ticketId}`,
         error,
       );

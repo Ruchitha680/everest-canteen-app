@@ -35,7 +35,10 @@ interface MenuScreenProps {
 export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const theme = useTheme();
   const bottomInset = useSafeAreaInsets().bottom;
-  const styles = createStyles(theme, { compact: isCompact, bottomInset });
+  const styles = createStyles(theme, {
+    compact: isCompact,
+    bottomInset,
+  });
   const cart = useCart();
   const { width: windowWidth } = useWindowDimensions();
 
@@ -49,6 +52,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     const cardsRight = columnRight - gap;
     const fabLeft = cardsRight + gap + theme.spacing.sm + theme.spacing.md;
     const desiredInset = windowWidth - (fabLeft + avatarSize);
+
     return Math.max(gap, desiredInset);
   }, [theme, windowWidth]);
 
@@ -66,7 +70,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const isChef = role === 'chef';
 
   const showCartButton = !isChef && cart.hasItems;
-
   const viewCart = useViewCartButtonAnimation(showCartButton);
 
   const [selectedCategoryId, setSelectedCategoryId] = useState(

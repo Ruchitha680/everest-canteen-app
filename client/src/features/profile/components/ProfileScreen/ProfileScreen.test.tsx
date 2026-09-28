@@ -1078,7 +1078,6 @@ describe('delete account double confirmation (spec 010)', () => {
     expectNoDialogRemains(tree);
     expect(mockClearSession).not.toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalledWith('/sign-in');
-    // The profile action is available again for a later attempt.
     expect(actionInstance(tree, strings.profile.deleteAccount)).toBeTruthy();
   });
 

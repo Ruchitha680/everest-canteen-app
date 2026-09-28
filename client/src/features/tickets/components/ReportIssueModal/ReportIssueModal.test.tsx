@@ -108,14 +108,12 @@ describe('ReportIssueModal', () => {
     expect(labels).toContain(strings.tickets.descriptionLabel);
     expect(findOne(tree, 'report-title').props.placeholder).toBeUndefined();
     expect(findOne(tree, 'report-location').props.placeholder).toBeUndefined();
-    // Trigger shows the default category label (electrician).
     const trigger = findOne(tree, 'report-category');
     const triggerText = trigger.findAllByType(Text)[0]?.props.children;
     const defaultCategory = TICKET_CATEGORIES.find(
       (c) => c.id === 'electrician',
     );
     expect(triggerText).toContain(defaultCategory!.label);
-    // All four options exist when the select opens.
     await pressSelectTrigger(tree, 'report-category');
     for (const category of TICKET_CATEGORIES.filter((c) => c.id !== 'all')) {
       expect(exists(tree, `report-category-option-${category.id}`)).toBe(true);
@@ -266,10 +264,8 @@ describe('ReportIssueModal', () => {
 
   it('clears a cancelled draft so reopening starts a fresh blank Add form', async () => {
     const session = await makeReopenable();
-    // First session: type something, then the parent closes it (Cancel).
     await changeText(session.tree, 'report-title', 'Draft');
     await session.rerender(false);
-    // Parent reopens: the previously typed draft must not leak into the new form.
     const reopened = await session.rerender(true);
     expect(findOne(reopened, 'report-title').props.value).toBe('');
   });
@@ -302,7 +298,6 @@ describe('ReportIssueModal', () => {
 
   it('opens a fresh blank Add form after a previous Edit session, without leaking the edited values', async () => {
     const session = await makeReopenable();
-    // Open in edit mode so the form is populated with the ticket's values.
     await session.rerender(false);
     await session.rerender(true, {
       mode: 'edit',
@@ -314,7 +309,6 @@ describe('ReportIssueModal', () => {
       },
     });
     expect(findOne(session.tree, 'report-title').props.value).toBe('Fan noisy');
-    // Close, then reopen the same modal as a fresh report (Add) form.
     await session.rerender(false);
     const reopened = await session.rerender(true, { mode: 'report' });
     expect(findOne(reopened, 'report-title').props.value).toBe('');
@@ -322,7 +316,6 @@ describe('ReportIssueModal', () => {
     expect(findOne(reopened, 'report-description').props.value).toBe('');
   });
 
-  // Small harness to exercise the open effect through prop changes.
   async function makeReopenable() {
     let tree!: renderer.ReactTestRenderer;
     const onClose = jest.fn();

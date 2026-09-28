@@ -53,7 +53,6 @@ function readTicketId(req: Request): string {
   return typeof req.params.ticketId === 'string' ? req.params.ticketId : '';
 }
 
-/** Chef authority gates both the full list and resolve (identity-based). */
 function isChef(req: Request): boolean {
   return isChefIdentity(req);
 }

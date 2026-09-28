@@ -6,7 +6,6 @@ interface PausedStateProps {
   testID?: string;
 }
 
-/** Replaces the browsing area when the chef has paused the service. */
 export function PausedState({
   testID = 'service-paused-state',
 }: PausedStateProps) {

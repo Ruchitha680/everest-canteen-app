@@ -1,6 +1,5 @@
 import type { MenuCategory, MenuItem } from '../types';
 
-// Local dish photos (Wikimedia Commons, CC-licensed), one per seeded item.
 const FOOD_IMAGES: Record<string, string> = {
   'breakfast-aloo-paratha': '/images/food/breakfast-aloo-paratha.jpg',
   'breakfast-bread-omelette': '/images/food/breakfast-bread-omelette.jpg',
@@ -66,7 +65,6 @@ const FOOD_IMAGES: Record<string, string> = {
 
 export const ALL_CATEGORY_ID = 'all';
 
-/** Fallback emoji used when a chef adds a category without providing one. */
 export const DEFAULT_CATEGORY_EMOJI = '🍽️';
 
 export const MENU_CATEGORIES: MenuCategory[] = [
@@ -76,11 +74,9 @@ export const MENU_CATEGORIES: MenuCategory[] = [
   { id: 'snacks', label: 'Snacks', emoji: '🍪', isDefault: true },
   { id: 'veg-curries', label: 'Veg Curries', emoji: '🍛', isDefault: true },
   { id: 'drinks', label: 'Drinks', emoji: '🥤', isDefault: true },
-  // Intentionally empty so the zero-item state is reachable (see spec 006).
   { id: 'specials', label: 'Other', emoji: '🍱', isDefault: true },
 ];
 
-/** Default ceiling every seeded item gets unless overridden to null. */
 export const DEFAULT_MAX_QUANTITY = 20;
 
 function item(
@@ -107,9 +103,7 @@ function item(
   };
 }
 
-// Seed data transcribed from the provided canteen menu (Everest Engineering).
 export const MENU_ITEMS: MenuItem[] = [
-  // BREAKFAST
   item('breakfast', 'Aloo Paratha (1)', 20, 'Single piece, served with curd.'),
   item(
     'breakfast',
@@ -139,7 +133,6 @@ export const MENU_ITEMS: MenuItem[] = [
   item('breakfast', 'Vegetable Sandwich', 50, 'Grilled sandwich with veggies.'),
   item('breakfast', 'Egg Sandwich', 60, 'Grilled sandwich with egg filling.'),
 
-  // LUNCH
   item('lunch', 'Curd Rice', 45, 'Comforting rice mixed with creamy curd.'),
   item('lunch', 'Lemon Rice', 50, 'Tangy rice with mustard and curry leaves.'),
   item('lunch', 'Tomato Rice', 50, 'Spicy rice cooked with ripe tomatoes.'),
@@ -157,7 +150,6 @@ export const MENU_ITEMS: MenuItem[] = [
   item('lunch', 'Veg Biryani', 70, 'Aromatic biryani with garden vegetables.'),
   item('lunch', 'Pudina Rice', 50, 'Mint-flavoured rice with peas.'),
 
-  // SNACKS
   item('snacks', 'Onion Pakoda', 60, 'Crisp fritters with onion slices.'),
   item('snacks', 'Bread Pakoda', 60, 'Battered and fried stuffed bread.'),
   item('snacks', 'Chilli Bhaji', 60, 'Batter-fried chillies, fiery and crisp.'),
@@ -179,7 +171,6 @@ export const MENU_ITEMS: MenuItem[] = [
     'Sweet vermillion pudding, four or more.',
   ),
 
-  // VEG CURRIES
   item('veg-curries', 'Dal Tadka', 45, 'Yellow dal with ghee tempering.'),
   item('veg-curries', 'Mix Veg', 50, 'Garden vegetables in homestyle gravy.'),
   item('veg-curries', 'Paneer Matar', 60, 'Paneer and green peas curry.'),
@@ -195,7 +186,6 @@ export const MENU_ITEMS: MenuItem[] = [
   item('veg-curries', 'Egg Bhurji', 45, 'Scrambled eggs with onion and spice.'),
   item('veg-curries', 'Egg Curry', 45, 'Boiled eggs in spiced curry.'),
 
-  // DRINKS
   item('drinks', 'Lassi', 30, 'Thick sweet yoghurt drink.'),
   item('drinks', 'Butter Milk', 20, 'Cooling spiced buttermilk.'),
   item('drinks', 'Lemon Ice Tea', 30, 'Iced tea with a lemon twist.'),

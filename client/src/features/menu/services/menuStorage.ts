@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { MenuItem } from '../types';
+import { logger } from '../../../utils/logger';
 import {
   fetchRemoteMenuItems,
   pushMenuItemDelete,
@@ -20,13 +21,8 @@ import {
 const MENU_ITEMS_STORAGE_KEY = 'menu.items.v1';
 const SEED_PUSHED_STORAGE_KEY = 'menu.seedPushed.v1';
 
-/** How often a synced client polls the shared API for chef changes. */
 export const REMOTE_POLL_INTERVAL_MS = 2000;
 
-/**
- * Default ceiling applied to persisted items that predate the maxQuantity
- * field, so existing cached menus still cap orders at a sane limit.
- */
 const FALLBACK_MAX_QUANTITY = 20;
 
 function normalizeItems(items: MenuItem[]): MenuItem[] {
@@ -37,10 +33,6 @@ function normalizeItems(items: MenuItem[]): MenuItem[] {
   }));
 }
 
-/**
- * Loads the persisted menu item list. Returns null when nothing valid is
- * stored yet so callers can fall back to the seeded data.
- */
 export async function loadMenuItems(): Promise<MenuItem[] | null> {
   try {
     const raw = await AsyncStorage.getItem(MENU_ITEMS_STORAGE_KEY);
@@ -57,17 +49,10 @@ export async function loadMenuItems(): Promise<MenuItem[] | null> {
   }
 }
 
-/**
- * Persists the full menu item list under a single storage key.
- * Storage failures are swallowed: the in-memory list stays authoritative
- * for the running session and the next successful change re-persists it.
- */
 export async function saveMenuItems(items: MenuItem[]): Promise<void> {
   try {
     await AsyncStorage.setItem(MENU_ITEMS_STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    // Non-fatal: persistence is best-effort until a real backend exists.
-  }
+  } catch {}
 }
 
 let warnedRemoteUnavailable = false;
@@ -77,7 +62,7 @@ function warnRemoteUnavailableOnce(): void {
     return;
   }
   warnedRemoteUnavailable = true;
-  console.warn(
+  logger.warn(
     'Menu remote sync unavailable: the shared store is not accepting changes. ' +
       'The app will keep serving the local copy until the server recovers.',
   );
@@ -86,12 +71,12 @@ function warnRemoteUnavailableOnce(): void {
 function logUnsynced(operation: string, rejected: boolean): void {
   if (rejected) {
     warnRemoteUnavailableOnce();
-    console.warn(
+    logger.warn(
       `Menu remote sync: ${operation} could not be synced ` +
         '(the server rejected the write).',
     );
   } else {
-    console.info(`Menu remote sync disabled: ${operation} stays local only.`);
+    logger.info(`Menu remote sync disabled: ${operation} stays local only.`);
   }
 }
 
@@ -104,10 +89,6 @@ function warnSnapshotFailedOnce(): void {
   warnedSnapshotFailed = true;
 }
 
-/**
- * Pulls the shared list from the API and refreshes the local cache with it.
- * Returns null when remote sync is off or unreachable (offline tolerance).
- */
 export async function fetchAndCacheRemoteItems(): Promise<MenuItem[] | null> {
   const items = await fetchRemoteMenuItems();
   if (items === null) {
@@ -120,7 +101,6 @@ export async function fetchAndCacheRemoteItems(): Promise<MenuItem[] | null> {
   return items;
 }
 
-/** Fire-and-forget push of a newly created item to the shared store. */
 export async function syncCreatedItem(item: MenuItem): Promise<void> {
   const pushed = await pushNewMenuItem(item);
   if (!pushed) {
@@ -128,7 +108,6 @@ export async function syncCreatedItem(item: MenuItem): Promise<void> {
   }
 }
 
-/** Fire-and-forget push of an item edit or hide/show toggle. */
 export async function syncUpdatedItem(
   id: string,
   patch: Partial<Omit<MenuItem, 'id'>>,
@@ -139,7 +118,6 @@ export async function syncUpdatedItem(
   }
 }
 
-/** Fire-and-forget removal of an item from the shared store. */
 export async function syncDeletedItem(id: string): Promise<void> {
   const pushed = await pushMenuItemDelete(id);
   if (!pushed) {
@@ -147,11 +125,6 @@ export async function syncDeletedItem(id: string): Promise<void> {
   }
 }
 
-/**
- * One-time idempotent bootstrap of the shared store from the static seed
- * dataset (spec 007 FR-6). Safe to call on every launch: it only pushes
- * when remote sync is on, the flag was never set, and the server accepted.
- */
 export async function seedRemoteMenuIfFirstRun(
   seedItems: MenuItem[],
 ): Promise<void> {
@@ -168,9 +141,7 @@ export async function seedRemoteMenuIfFirstRun(
     if (result !== null) {
       await AsyncStorage.setItem(SEED_PUSHED_STORAGE_KEY, '1');
     }
-  } catch {
-    // Flag handling must never break app startup.
-  }
+  } catch {}
 }
 
 export function subscribeToMenuItems(handler: () => void): () => void {
@@ -217,16 +188,12 @@ export function subscribeToMenuItems(handler: () => void): () => void {
             (items) => {
               void saveMenuItems(items).then(handler);
             },
-            // Snapshot failed (network/rules): leave the last items on screen.
-            // Polling over HTTP on a timer would add steady load on web, so we
-            // avoid it; the screen refetches on focus/mount instead.
             () => {
               warnSnapshotFailedOnce();
             },
           ),
         );
       } catch {
-        // Firebase init can throw when the web config is incomplete.
         warnSnapshotFailedOnce();
       }
     } else if (realtimeMenuItemsSSESupported()) {

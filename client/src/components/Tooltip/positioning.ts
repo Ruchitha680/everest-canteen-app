@@ -15,11 +15,6 @@ export interface Placement {
   arrowShift: number;
 }
 
-/**
- * Places a bubble above the trigger by default (right-anchored so it never
- * spills past the stepper's right edge), flipping below and clamping to the
- * viewport when there isn't room.
- */
 export function computePlacement(
   trigger: Rect,
   bubble: Rect,
@@ -27,8 +22,6 @@ export function computePlacement(
 ): Placement {
   const bw = Math.min(bubble.width, BUBBLE_MAX_WIDTH);
   const bh = bubble.height;
-
-  // Vertical: prefer above, flip below when there isn't room.
   const preferredTop = trigger.y - bh - GAP;
   const fitsAbove = preferredTop >= EDGE_MARGIN;
   const top = fitsAbove
@@ -38,13 +31,9 @@ export function computePlacement(
         Math.max(EDGE_MARGIN, viewport.height - bh - EDGE_MARGIN),
       );
 
-  // Horizontal: right-anchor to the trigger, clamp within the viewport.
   const rightAlignedLeft = trigger.x + trigger.width - bw;
   const maxLeft = Math.max(EDGE_MARGIN, viewport.width - bw - EDGE_MARGIN);
   const left = Math.max(EDGE_MARGIN, Math.min(rightAlignedLeft, maxLeft));
-
-  // Keep the arrow pointing at the trigger's center even when the bubble is
-  // right-anchored rather than centered over it.
   const bubbleCenter = left + bw / 2;
   const triggerCenter = trigger.x + trigger.width / 2;
   const arrowShift = triggerCenter - bubbleCenter;

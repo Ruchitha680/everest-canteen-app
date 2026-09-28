@@ -24,10 +24,6 @@ const NAV_TABS: { id: MenuTab; label: string }[] = [
 
 const DUPLICATE_PRESS_WINDOW_MS = 800;
 
-/**
- * Pulsing opacity shared by both header skeleton shapes. Mirrors the timing in
- * SkeletonImage so the loading look is consistent app-wide.
- */
 function useSkeletonPulse() {
   const pulse = useRef(new Animated.Value(0.4)).current;
   useEffect(() => {
@@ -51,12 +47,6 @@ function useSkeletonPulse() {
   return pulse;
 }
 
-/**
- * Neutral pulsing placeholder for the header name + avatar shown only while
- * the real profile is still resolving and no cached name exists yet. Reuses
- * the same opacity-pulse animation as SkeletonImage so the loading shape never
- * shows a hardcoded "Hi, User"/"U".
- */
 function HeaderSkeleton({ compact }: { compact: boolean }) {
   const theme = useTheme();
   const styles = createStyles(theme, { compact, topInset: 0 });
@@ -67,8 +57,6 @@ function HeaderSkeleton({ compact }: { compact: boolean }) {
   );
 }
 
-/** Pulsing circular placeholder for the header avatar while the real initial
- * is still resolving. Remains fully tappable via its parent Pressable. */
 function HeaderAvatarSkeleton() {
   const theme = useTheme();
   const styles = createStyles(theme, { compact: false, topInset: 0 });
@@ -96,10 +84,6 @@ interface AppHeaderProps {
   disabled?: boolean;
 }
 
-/**
- * Shared role-aware header: greeting + subtitle, desktop nav pills, chef-only
- * status slot, amber avatar. Users never receive a status toggle (spec 006).
- */
 export function AppHeader({
   role,
   userEmail,
@@ -139,15 +123,10 @@ export function AppHeader({
     lastAvatarPressRef.current = now;
     router.push(`/profile?role=${role}`);
   }
-  // Header mirrors the Profile circle: first character of the signed-in
-  // name. The display cache makes edits made on the Profile screen reflect
-  // here instantly; the hook's own fetch covers a cold app start.
+
   const [cachedName, setCachedName] = useState(peekCachedDisplayName());
   useEffect(() => subscribeProfileDisplay(setCachedName), []);
-  // Only treat a name as real when it came from an actual identity. A
-  // placeholder profile ('User'/'Chef', email null) is used while the real
-  // identity resolves, and must never render a personalized greeting. On a
-  // page refresh the real name hydrates synchronously from the display cache.
+
   const profileName =
     state.status === 'ready' && state.profile.email !== null
       ? state.profile.displayName

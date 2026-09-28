@@ -5,12 +5,6 @@ import { failure, ok } from '../utils/responses';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/**
- * Unauthenticated password-reset hook: invalidates the account's active
- * session (and revokes its refresh token) the moment a reset is requested,
- * so the old session can never outlive the reset. Unknown accounts still get
- * a 200 so the endpoint never leaks which emails are registered.
- */
 export async function passwordResetInvalidateHandler(
   req: Request,
   res: Response,

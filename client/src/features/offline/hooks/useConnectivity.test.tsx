@@ -117,8 +117,6 @@ describe('useConnectivity (014-offline-screen)', () => {
     const harness = createHarness();
     await harness.render();
 
-    // No advanceSettle(): the very first reading (e.g. a fresh page load while
-    // the network is down) must block right away, not after the debounce.
     expect(harness.state.isOffline).toBe(true);
     expect(harness.state.isPending).toBe(false);
   });
