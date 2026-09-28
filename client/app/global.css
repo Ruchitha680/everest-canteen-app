@@ -39,6 +39,11 @@ body {
   }
 }
 
+.razorpay-container,
+.razorpay-container * {
+  color-scheme: light !important;
+}
+
 input:focus,
 input:focus-visible,
 input:focus-within {

@@ -26,7 +26,7 @@ type CapturedOptions = {
   amount?: number;
   currency?: string;
   name?: string;
-  theme?: { color?: string };
+  theme?: { color?: string; backdrop_color?: string };
   handler?: (response: {
     razorpay_order_id: string;
     razorpay_payment_id: string;
@@ -167,7 +167,10 @@ describe('razorpayCheckout.openCheckout', () => {
           currency: 'INR',
         }),
       );
-      expect(capturedWebOptions?.theme).toBeDefined();
+      expect(capturedWebOptions?.theme).toEqual({
+        color: '#E3A73B',
+        backdrop_color: 'rgba(0,0,0,0.4)',
+      });
 
       capturedWebOptions?.handler?.({
         razorpay_order_id: 'order_RB58MiP5SPFYyM',
