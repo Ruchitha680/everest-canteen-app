@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../../constants/strings.json';
 import { useSession } from '../../features/auth/context/SessionContext';
+import { consumeNotificationSettingsTrip } from '../../features/profile/services/notificationPreference';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { Theme } from '../../theme/theme';
 import logoSource from '../../../assets/images/e-canteen-logo.png';
@@ -25,6 +26,11 @@ export function SplashScreen() {
   const restoreFailed = !isLoading && user !== null && role === null;
 
   const [minimumVisibleReached, setMinimumVisibleReached] = useState(false);
+  const [
+    returningFromNotificationSettings,
+    setReturningFromNotificationSettings,
+  ] = useState(false);
+  const [destinationResolved, setDestinationResolved] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(
@@ -36,17 +42,51 @@ export function SplashScreen() {
   }, []);
 
   useEffect(() => {
-    if (isLoading || restoreFailed || !minimumVisibleReached) {
+    let active = true;
+    void consumeNotificationSettingsTrip()
+      .then((pending) => {
+        if (!active) {
+          return;
+        }
+        setReturningFromNotificationSettings(pending);
+        setDestinationResolved(true);
+      })
+      .catch(() => {
+        if (active) {
+          setDestinationResolved(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      isLoading ||
+      restoreFailed ||
+      !minimumVisibleReached ||
+      !destinationResolved
+    ) {
       return;
     }
-
-    router.replace(isAuthenticated && role ? `/menu?role=${role}` : '/sign-in');
+    if (!isAuthenticated || !role) {
+      router.replace('/sign-in');
+      return;
+    }
+    router.replace(
+      returningFromNotificationSettings
+        ? `/profile?role=${role}`
+        : `/menu?role=${role}`,
+    );
   }, [
     isLoading,
     isAuthenticated,
     role,
     restoreFailed,
     minimumVisibleReached,
+    destinationResolved,
+    returningFromNotificationSettings,
     router,
   ]);
 
