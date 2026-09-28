@@ -3,7 +3,7 @@ import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { createStyles } from './MenuScreen.styles';
+import { createStyles } from './ViewCartButton.styles';
 
 export function ViewCartButton({
   compact,

@@ -1,11 +1,20 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { useMemo } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { router } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
+import { dimensions } from '../../../../theme/dimensions';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { scale as scaleByWidth } from '../../../../utils/responsive';
 import { AuthField } from '../AuthField/AuthField';
-import { useLoginStyles } from '../../hooks/useLoginStyles';
 import type { FieldName } from '../../hooks/useLoginForm';
+import { createStyles } from './LoginFormCard.styles';
 
 export function LoginFormCard({
   sessionExpired,
@@ -27,7 +36,16 @@ export function LoginFormCard({
   onSubmit: () => void;
 }) {
   const theme = useTheme();
-  const styles = useLoginStyles();
+  const { width } = useWindowDimensions();
+  const isCompact = width <= dimensions.mobileMaxWidth;
+
+  const styles = useMemo(
+    () =>
+      createStyles(theme, isCompact, (base: number) =>
+        scaleByWidth(width, base),
+      ),
+    [theme, isCompact, width],
+  );
 
   return (
     <View style={styles.form} testID="login-form">

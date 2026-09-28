@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { createStyles } from './ProfileScreen.styles';
+import { createStyles } from './ProfileInfoRow.styles';
 
 interface ProfileInfoRowProps {
   label: string;

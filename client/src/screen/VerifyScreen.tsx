@@ -1,12 +1,16 @@
+import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { useVerifyScreenFlow } from '../features/auth/hooks/useVerifyScreenFlow';
-import { useVerifyStyles } from '../features/auth/hooks/useVerifyStyles';
+import { useTheme } from '../theme/ThemeProvider';
 import { CompletingInterstitial } from './CompletingInterstitial';
 import { VerifyForm } from './VerifyForm';
+import { createStyles } from './VerifyScreen.styles';
 
 export function VerifyScreen() {
-  const styles = useVerifyStyles();
+  const theme = useTheme();
+
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const {
     registration,

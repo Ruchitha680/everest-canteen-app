@@ -2,7 +2,7 @@ import { Pressable, Text } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { createStyles } from './TicketsScreen.styles';
+import { createStyles } from './TicketFab.styles';
 
 export function TicketFab({
   isCompact,

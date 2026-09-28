@@ -5,7 +5,7 @@ import type { ItemDraft } from '../components/ItemFormModal/ItemFormModal';
 import { useCart } from '../../cart/context/CartContext';
 import type { MenuCategory, MenuItem } from '../types';
 
-export interface MenuManagementOptions {
+interface MenuManagementOptions {
   items: MenuItem[];
   categories: MenuCategory[];
   toggleItemAvailability: (itemId: string) => void;

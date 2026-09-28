@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated } from 'react-native';
 
-export interface ViewCartButtonAnimation {
+interface ViewCartButtonAnimation {
   mounted: boolean;
   translateY: Animated.Value;
   opacity: Animated.Value;

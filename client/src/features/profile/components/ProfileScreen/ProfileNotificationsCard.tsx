@@ -12,7 +12,7 @@ import {
 } from '../../../../utils/browserDetection';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
-import { createStyles } from './ProfileScreen.styles';
+import { createStyles } from './ProfileNotificationsCard.styles';
 
 const NOTIFICATION_HINTS: Record<IOSNotificationHint, string> = {
   'open-in-safari': strings.profile.notificationIOSUseSafariHint,

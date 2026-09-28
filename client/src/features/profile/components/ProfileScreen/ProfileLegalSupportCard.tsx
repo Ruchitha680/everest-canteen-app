@@ -8,7 +8,7 @@ import { AppText } from '../../../../components/AppText/AppText';
 import { Card } from '../../../../components/Card/Card';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
-import { createStyles } from './ProfileScreen.styles';
+import { createStyles } from './ProfileLegalSupportCard.styles';
 
 interface LegalItem {
   title: string;

@@ -13,7 +13,7 @@ import { subscribeToVerifyReturn } from '../features/auth/services/emailLinkHand
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { getTheme } from '../theme/theme';
 import { FORM_MAX_WIDTH } from '../features/auth/components/LoginScreen/LoginScreen.styles';
-import { createStyles } from './VerifyScreen.styles';
+import { createStyles } from './VerifyForm.styles';
 import type { SubmitState } from '../types';
 import { VerifyScreen } from './VerifyScreen';
 
@@ -338,11 +338,9 @@ describe('VerifyScreen', () => {
       },
     );
 
-    // Blocked in place: no navigation fires automatically for a duplicate.
     expect(mockRouterReplace).not.toHaveBeenCalled();
     expect(mockRouterBack).not.toHaveBeenCalled();
 
-    // The user can choose to go sign in from the action button.
     const signInLink = root.findByProps({ testID: 'verify-go-signin' });
     await act(async () => {
       signInLink.props.onPress();

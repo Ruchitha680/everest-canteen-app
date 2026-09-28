@@ -1,6 +1,9 @@
+import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 
-import { useKitchenStyles } from './useKitchenStyles';
+import { useResponsive } from '../../../../utils/responsive';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { createStyles } from './KitchenNotice.styles';
 
 export function KitchenNotice({
   isCompact,
@@ -11,7 +14,13 @@ export function KitchenNotice({
   testID: string;
   message: string;
 }) {
-  const styles = useKitchenStyles(isCompact);
+  const theme = useTheme();
+  const responsive = useResponsive();
+
+  const styles = useMemo(
+    () => createStyles(theme, isCompact, { scale: responsive.scale }),
+    [theme, isCompact, responsive.scale],
+  );
 
   return (
     <View style={styles.screen} testID={testID}>

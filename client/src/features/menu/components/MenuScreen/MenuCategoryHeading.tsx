@@ -5,7 +5,7 @@ import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { ALL_CATEGORY_ID } from '../../data/menuData';
 import type { MenuCategory } from '../../types';
-import { createStyles } from './MenuScreen.styles';
+import { createStyles } from './MenuCategoryHeading.styles';
 
 export function MenuCategoryHeading({
   compact,

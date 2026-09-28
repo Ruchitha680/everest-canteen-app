@@ -14,7 +14,7 @@ import { unregisterPushTokens } from '../../notifications/services/fcmTokenServi
 import { clearUserOrders } from '../../orders/services/userOrdersStorage';
 import { deleteAccount } from '../services/profileService';
 
-export interface DeleteAccountFlow {
+interface DeleteAccountFlow {
   deleteModalVisible: boolean;
   deleteFinalVisible: boolean;
   deleteLoading: boolean;

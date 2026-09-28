@@ -1,10 +1,14 @@
+import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 
 import strings from '../constants/strings.json';
-import { useVerifyStyles } from '../features/auth/hooks/useVerifyStyles';
+import { useTheme } from '../theme/ThemeProvider';
+import { createStyles } from './CompletingInterstitial.styles';
 
 export function CompletingInterstitial() {
-  const styles = useVerifyStyles();
+  const theme = useTheme();
+
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.completingWrap} testID="verify-completing">
