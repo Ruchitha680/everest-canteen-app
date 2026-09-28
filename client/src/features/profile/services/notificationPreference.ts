@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
 
 const PREFERENCE_STORAGE_KEY = 'profile.notifications-enabled.v1';
+const CHOICE_STORAGE_KEY = 'profile.notifications-choice.v1';
 
 type Listener = (enabled: boolean) => void;
 
@@ -125,6 +126,20 @@ export function subscribeNotificationsEnabled(listener: Listener): () => void {
   return () => {
     listeners.delete(listener);
   };
+}
+
+export async function readNotificationChoice(): Promise<boolean | null> {
+  const raw = await AsyncStorage.getItem(CHOICE_STORAGE_KEY).catch(() => null);
+  if (raw === null) {
+    return null;
+  }
+  return raw === 'true';
+}
+
+export async function writeNotificationChoice(enabled: boolean): Promise<void> {
+  await AsyncStorage.setItem(CHOICE_STORAGE_KEY, String(enabled)).catch(
+    () => {},
+  );
 }
 
 void AsyncStorage.getItem(PREFERENCE_STORAGE_KEY)
