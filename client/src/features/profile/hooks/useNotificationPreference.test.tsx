@@ -4,11 +4,12 @@ import renderer from 'react-test-renderer';
 
 import {
   getNotificationsEnabledSync,
+  readNotificationChoice,
   readNotificationsEnabled,
-  refreshNotificationPreference,
   requestNotificationPermission,
   setNotificationPreference,
   subscribeNotificationsEnabled,
+  writeNotificationChoice,
 } from '../services/notificationPreference';
 import { setNotificationsEnabled as persistNotificationsEnabled } from '../services/profileService';
 import { useNotificationPreference } from './useNotificationPreference';
@@ -20,17 +21,20 @@ jest.mock('../services/profileService', () => ({
 jest.mock('../services/notificationPreference', () => {
   let enabled = false;
   const listeners = new Set();
+  const emit = (value: boolean) => {
+    enabled = value;
+    (listeners as Set<(value: boolean) => void>).forEach((listener) =>
+      listener(value),
+    );
+  };
   return {
     readNotificationPreference: jest.fn(async () => enabled),
     getNotificationsEnabledSync: jest.fn(() => enabled),
-    readNotificationsEnabled: jest.fn(async () => enabled),
-    refreshNotificationPreference: jest.fn(async () => undefined),
-    requestNotificationPermission: jest.fn(async () => false),
+    readNotificationsEnabled: jest.fn(async () => false),
+    readNotificationChoice: jest.fn(async () => null),
+    writeNotificationChoice: jest.fn(async () => undefined),
     setNotificationPreference: jest.fn(async (value: boolean) => {
-      enabled = value;
-      (listeners as Set<(value: boolean) => void>).forEach((listener) =>
-        listener(value),
-      );
+      emit(value);
     }),
     subscribeNotificationsEnabled: jest.fn(
       (listener: (value: boolean) => void) => {
@@ -40,6 +44,8 @@ jest.mock('../services/notificationPreference', () => {
         };
       },
     ),
+    requestNotificationPermission: jest.fn(async () => false),
+    refreshNotificationPreference: jest.fn(async () => undefined),
   };
 });
 
@@ -48,7 +54,8 @@ const mockSet = setNotificationPreference as unknown as jest.Mock;
 const mockSubscribe = subscribeNotificationsEnabled as jest.Mock;
 const mockPersist = persistNotificationsEnabled as unknown as jest.Mock;
 const mockReadNotificationsEnabled = readNotificationsEnabled as jest.Mock;
-const mockRefresh = refreshNotificationPreference as jest.Mock;
+const mockReadChoice = readNotificationChoice as jest.Mock;
+const mockWriteChoice = writeNotificationChoice as unknown as jest.Mock;
 let mockAppStateAddEventListener: jest.SpyInstance;
 let mockOpenSettings: jest.SpyInstance;
 
@@ -95,68 +102,125 @@ function HookProbe({ onValue }: { onValue: (enabled: boolean) => void }) {
   );
 }
 
+async function flush(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+let mounted: renderer.ReactTestRenderer | null = null;
+
+/** Renders the hook and lets the mount-time device sample settle. */
+async function renderProbe(
+  onValue: (enabled: boolean) => void = () => undefined,
+): Promise<renderer.ReactTestRenderer> {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(<HookProbe onValue={onValue} />);
+    await flush();
+  });
+  mounted = tree;
+  return tree;
+}
+
+async function unmountProbe(): Promise<void> {
+  if (!mounted) {
+    return;
+  }
+  const tree = mounted;
+  mounted = null;
+  await act(async () => {
+    tree.unmount();
+    await flush();
+  });
+}
+
+async function press(
+  tree: renderer.ReactTestRenderer,
+  testID: 'set-on' | 'set-off',
+): Promise<void> {
+  await act(async () => {
+    tree.root.findByProps({ testID }).props.onPress();
+    await flush();
+  });
+}
+
+/** Fires the AppState listener the hook registered for platform resumes. */
+async function resumeFromBackground(): Promise<void> {
+  const calls = mockAppStateAddEventListener.mock.calls;
+  const handler = calls[calls.length - 1]?.[1] as
+    ((state: string) => void) | undefined;
+  await act(async () => {
+    handler?.('active');
+    jest.advanceTimersByTime(300);
+    await flush();
+  });
+}
+
+function resetMocks(devicePermission: boolean, choice: boolean | null): void {
+  mockAppStateAndSettings();
+  mockRequest.mockClear().mockResolvedValue(true);
+  // Cleared, never reset: the store mocks keep the behaviour of the fake store
+  // they were built with.
+  mockSet.mockClear();
+  mockSubscribe.mockClear();
+  mockPersist.mockClear();
+  mockWriteChoice.mockClear();
+  mockReadNotificationsEnabled.mockClear().mockResolvedValue(devicePermission);
+  mockReadChoice.mockClear().mockResolvedValue(choice);
+  mockGetIdToken.mockClear().mockResolvedValue('token-1');
+  mockAppStateAddEventListener.mockReturnValue({ remove: jest.fn() });
+  mockOpenSettings.mockResolvedValue(undefined);
+  (getNotificationsEnabledSync as jest.Mock).mockClear();
+}
+
+/** Puts the fake preference store in a known state before a test renders. */
+async function primePreferenceStore(value: boolean): Promise<void> {
+  await setNotificationPreference(value);
+  mockSet.mockClear();
+  (getNotificationsEnabledSync as jest.Mock).mockClear();
+}
+
 describe('useNotificationPreference', () => {
-  beforeEach(() => {
-    mockAppStateAndSettings();
-    mockRequest.mockReset().mockResolvedValue(true);
-    mockSet.mockReset().mockResolvedValue(undefined);
-    mockSubscribe.mockClear();
-    mockPersist.mockReset().mockResolvedValue(undefined);
-    mockGetIdToken.mockReset().mockResolvedValue('token-1');
-    mockRefresh.mockReset().mockResolvedValue(undefined);
-    mockAppStateAddEventListener.mockReturnValue({ remove: jest.fn() });
-    mockOpenSettings.mockResolvedValue(undefined);
-    (getNotificationsEnabledSync as jest.Mock).mockClear();
+  beforeEach(async () => {
+    jest.useRealTimers();
+    resetMocks(false, null);
+    await primePreferenceStore(false);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await unmountProbe();
     restoreAppStateAndSettings();
   });
 
   it('starts from the cached preference so the toggle does not flip on mount', async () => {
-    (getNotificationsEnabledSync as jest.Mock).mockReturnValue(true);
+    mockReadNotificationsEnabled.mockResolvedValue(true);
+    await primePreferenceStore(true);
     const states: boolean[] = [];
-    let tree!: renderer.ReactTestRenderer;
 
-    await act(async () => {
-      tree = renderer.create(<HookProbe onValue={(v) => states.push(v)} />);
-    });
+    await renderProbe((value) => states.push(value));
 
-    expect(tree.root.findByProps({ testID: 'set-on' })).toBeTruthy();
     expect(states[0]).toBe(true);
+    expect(states[states.length - 1]).toBe(true);
   });
 
   it('requests permission and persists locally and server-side when toggled on', async () => {
-    const states: boolean[] = [];
-    let tree!: renderer.ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(<HookProbe onValue={(v) => states.push(v)} />);
-    });
+    const tree = await renderProbe();
 
-    await act(async () => {
-      tree.root.findByProps({ testID: 'set-on' }).props.onPress();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await press(tree, 'set-on');
 
     expect(mockRequest).toHaveBeenCalledTimes(1);
     expect(mockSet).toHaveBeenCalledWith(true);
+    expect(mockWriteChoice).toHaveBeenCalledWith(true);
     expect(mockPersist).toHaveBeenCalledWith(true, 'token-1');
   });
 
   it('does not enable when the permission request is denied', async () => {
     mockRequest.mockResolvedValue(false);
     const states: boolean[] = [];
-    let tree!: renderer.ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(<HookProbe onValue={(v) => states.push(v)} />);
-    });
+    const tree = await renderProbe((value) => states.push(value));
 
-    await act(async () => {
-      tree.root.findByProps({ testID: 'set-on' }).props.onPress();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await press(tree, 'set-on');
 
     expect(mockRequest).toHaveBeenCalledTimes(1);
     expect(mockSet).not.toHaveBeenCalled();
@@ -167,17 +231,9 @@ describe('useNotificationPreference', () => {
 
   it('skips the server call when no auth token is available', async () => {
     mockGetIdToken.mockResolvedValue(null);
-    const states: boolean[] = [];
-    let tree!: renderer.ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(<HookProbe onValue={(v) => states.push(v)} />);
-    });
+    const tree = await renderProbe();
 
-    await act(async () => {
-      tree.root.findByProps({ testID: 'set-on' }).props.onPress();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await press(tree, 'set-on');
 
     expect(mockSet).toHaveBeenCalledWith(true);
     expect(mockPersist).not.toHaveBeenCalled();
@@ -187,82 +243,119 @@ describe('useNotificationPreference', () => {
 describe('useNotificationPreference on Android (device settings sync)', () => {
   const originalOS = Platform.OS;
 
-  beforeEach(() => {
-    mockAppStateAndSettings();
+  beforeEach(async () => {
+    jest.useFakeTimers();
     (Platform as { OS: string }).OS = 'android';
-    mockRequest.mockReset().mockResolvedValue(true);
-    mockSet.mockReset().mockResolvedValue(undefined);
-    mockPersist.mockReset().mockResolvedValue(undefined);
-    mockRefresh.mockReset().mockResolvedValue(undefined);
-    mockAppStateAddEventListener.mockReturnValue({ remove: jest.fn() });
-    mockOpenSettings.mockResolvedValue(undefined);
-    mockGetIdToken.mockReset().mockResolvedValue('token-1');
-    (getNotificationsEnabledSync as jest.Mock).mockClear();
+    resetMocks(true, null);
+    await primePreferenceStore(false);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await unmountProbe();
+    jest.useRealTimers();
     (Platform as { OS: string }).OS = originalOS;
     restoreAppStateAndSettings();
   });
 
   it('opens device settings when the toggle is turned off', async () => {
-    let tree!: renderer.ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(<HookProbe onValue={() => undefined} />);
-    });
+    const tree = await renderProbe();
 
-    await act(async () => {
-      tree.root.findByProps({ testID: 'set-off' }).props.onPress();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await press(tree, 'set-off');
 
     expect(mockSet).toHaveBeenCalledWith(false);
+    expect(mockWriteChoice).toHaveBeenCalledWith(false);
     expect(mockPersist).toHaveBeenCalledWith(false, 'token-1');
     expect(mockOpenSettings).toHaveBeenCalledTimes(1);
   });
 
-  it('mirrors a device re-grant to the server delivery gate', async () => {
-    await act(async () => {
-      renderer.create(<HookProbe onValue={() => undefined} />);
-    });
-
-    const listener = mockSubscribe.mock.calls[0]?.[0] as (
-      value: boolean,
-    ) => void;
-    expect(listener).toBeDefined();
-
-    await act(async () => {
-      listener(true);
-      await Promise.resolve();
-    });
+  it('mirrors a granted permission to the server gate on mount', async () => {
+    await renderProbe();
 
     expect(mockPersist).toHaveBeenCalledWith(true, 'token-1');
   });
 
-  it('resamples the preference when the app returns to the foreground', async () => {
-    jest.useFakeTimers();
-    await act(async () => {
-      renderer.create(<HookProbe onValue={() => undefined} />);
-    });
+  it('keeps the toggle off after a resume when the user opted out in-app and the permission is unchanged', async () => {
+    const states: boolean[] = [];
+    const tree = await renderProbe((value) => states.push(value));
+    await press(tree, 'set-off');
+    mockSet.mockClear();
+    mockPersist.mockClear();
 
-    const onAppStateChange = mockAppStateAddEventListener.mock.calls[0]?.[1];
-    expect(onAppStateChange).toBeDefined();
+    await resumeFromBackground();
 
-    await act(async () => {
-      onAppStateChange('active');
-      await Promise.resolve();
-    });
+    expect(states[states.length - 1]).toBe(false);
+    expect(mockSet).not.toHaveBeenCalledWith(true);
+    expect(mockPersist).not.toHaveBeenCalled();
+  });
 
-    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  it('does not let a resume re-enable the account-wide gate the user turned off', async () => {
+    const tree = await renderProbe();
+    await press(tree, 'set-off');
+    mockPersist.mockClear();
 
-    await act(async () => {
-      jest.advanceTimersByTime(300);
-      await Promise.resolve();
-    });
+    await resumeFromBackground();
+    await resumeFromBackground();
 
-    expect(mockRefresh).toHaveBeenCalledTimes(2);
-    jest.useRealTimers();
+    expect(mockPersist).not.toHaveBeenCalledWith(true, 'token-1');
+  });
+
+  it('turns the toggle and the server gate off when the permission is revoked in device settings', async () => {
+    const states: boolean[] = [];
+    await renderProbe((value) => states.push(value));
+    mockSet.mockClear();
+    mockPersist.mockClear();
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+
+    await resumeFromBackground();
+
+    expect(states[states.length - 1]).toBe(false);
+    expect(mockSet).toHaveBeenCalledWith(false);
+    expect(mockPersist).toHaveBeenCalledWith(false, 'token-1');
+  });
+
+  it('turns the toggle back on when the permission is granted again in device settings', async () => {
+    const states: boolean[] = [];
+    await renderProbe((value) => states.push(value));
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+    await resumeFromBackground();
+    mockSet.mockClear();
+    mockPersist.mockClear();
+    mockReadNotificationsEnabled.mockResolvedValue(true);
+
+    await resumeFromBackground();
+
+    expect(states[states.length - 1]).toBe(true);
+    expect(mockSet).toHaveBeenCalledWith(true);
+    expect(mockWriteChoice).toHaveBeenCalledWith(true);
+    expect(mockPersist).toHaveBeenCalledWith(true, 'token-1');
+  });
+
+  it('restores a stored opt-in on a fresh launch once the permission is granted', async () => {
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+    mockReadChoice.mockResolvedValue(true);
+    const states: boolean[] = [];
+    await renderProbe((value) => states.push(value));
+    expect(states[states.length - 1]).toBe(false);
+    await unmountProbe();
+    mockSet.mockClear();
+    mockPersist.mockClear();
+    mockReadNotificationsEnabled.mockResolvedValue(true);
+
+    await renderProbe((value) => states.push(value));
+
+    expect(states[states.length - 1]).toBe(true);
+    expect(mockPersist).toHaveBeenCalledWith(true, 'token-1');
+  });
+
+  it('sends the user to device settings when the denied permission cannot be requested again', async () => {
+    mockRequest.mockResolvedValue(false);
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+    const tree = await renderProbe();
+
+    await press(tree, 'set-on');
+
+    expect(mockSet).not.toHaveBeenCalled();
+    expect(mockOpenSettings).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -300,7 +393,7 @@ describe('useNotificationPreference on web (browser permission sync)', () => {
   let fakeDocument: FakeEventTarget & { visibilityState: string };
   let fakeWindow: FakeEventTarget;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fakeDocument = {
       ...makeFakeEventTarget(),
       visibilityState: 'visible',
@@ -315,13 +408,12 @@ describe('useNotificationPreference on web (browser permission sync)', () => {
       value: fakeWindow,
       configurable: true,
     });
-    mockRequest.mockReset().mockResolvedValue(true);
-    mockSet.mockReset().mockResolvedValue(undefined);
-    mockPersist.mockReset().mockResolvedValue(undefined);
-    mockGetIdToken.mockReset().mockResolvedValue('token-1');
+    resetMocks(false, null);
+    await primePreferenceStore(false);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await unmountProbe();
     (Platform as { OS: string }).OS = originalOS;
     if (originalDocument) {
       Object.defineProperty(globalThis, 'document', originalDocument);
@@ -333,27 +425,19 @@ describe('useNotificationPreference on web (browser permission sync)', () => {
     } else {
       delete (globalThis as unknown as Record<string, unknown>).window;
     }
+    restoreAppStateAndSettings();
   });
-
-  async function renderWeb(): Promise<renderer.ReactTestRenderer> {
-    let tree!: renderer.ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(<HookProbe onValue={() => undefined} />);
-    });
-    return tree;
-  }
 
   async function flushMicrotasks(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
   it('enables the preference when the browser permission is granted on focus', async () => {
-    (getNotificationsEnabledSync as jest.Mock).mockReturnValue(false);
-    mockSet.mockClear().mockResolvedValue(undefined);
-    mockPersist.mockClear().mockResolvedValue(undefined);
+    mockSet.mockClear();
+    mockPersist.mockClear();
     mockReadNotificationsEnabled.mockResolvedValue(true);
 
-    await renderWeb();
+    await renderProbe();
 
     await act(async () => {
       fakeWindow.emit('focus');
@@ -365,12 +449,13 @@ describe('useNotificationPreference on web (browser permission sync)', () => {
   });
 
   it('disables the preference when the browser permission is revoked on visibility', async () => {
-    (getNotificationsEnabledSync as jest.Mock).mockReturnValue(true);
-    mockSet.mockClear().mockResolvedValue(undefined);
-    mockPersist.mockClear().mockResolvedValue(undefined);
-    mockReadNotificationsEnabled.mockResolvedValue(false);
+    mockReadNotificationsEnabled.mockResolvedValue(true);
+    await primePreferenceStore(true);
 
-    await renderWeb();
+    await renderProbe();
+    mockSet.mockClear();
+    mockPersist.mockClear();
+    mockReadNotificationsEnabled.mockResolvedValue(false);
 
     await act(async () => {
       fakeDocument.visibilityState = 'visible';
@@ -383,12 +468,14 @@ describe('useNotificationPreference on web (browser permission sync)', () => {
   });
 
   it('does nothing when the browser permission matches the current preference', async () => {
-    (getNotificationsEnabledSync as jest.Mock).mockReturnValue(false);
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+    await primePreferenceStore(false);
     mockSet.mockClear();
     mockPersist.mockClear();
-    mockReadNotificationsEnabled.mockResolvedValue(false);
 
-    await renderWeb();
+    await renderProbe();
+    mockSet.mockClear();
+    mockPersist.mockClear();
 
     await act(async () => {
       fakeWindow.emit('focus');
@@ -400,12 +487,12 @@ describe('useNotificationPreference on web (browser permission sync)', () => {
   });
 
   it('ignores visibility changes while the tab is hidden', async () => {
-    (getNotificationsEnabledSync as jest.Mock).mockReturnValue(false);
-    mockSet.mockClear();
-    mockPersist.mockClear();
     mockReadNotificationsEnabled.mockResolvedValue(true);
+    await primePreferenceStore(false);
+    mockSet.mockClear();
 
-    await renderWeb();
+    await renderProbe();
+    mockSet.mockClear();
 
     await act(async () => {
       fakeDocument.visibilityState = 'hidden';
