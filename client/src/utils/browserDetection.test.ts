@@ -1,4 +1,8 @@
-import { isIOSWeb, shouldShowIOSHomeScreenHint } from './browserDetection';
+import {
+  getIOSNotificationHint,
+  isIOSWeb,
+  isIOSSafariWeb,
+} from './browserDetection';
 
 const realMatchMedia = window.matchMedia;
 const originalUserAgent = navigator.userAgent;
@@ -139,48 +143,104 @@ describe('isIOSWeb', () => {
   });
 });
 
-describe('shouldShowIOSHomeScreenHint', () => {
-  beforeEach(() => {
-    setStandalone(false);
-  });
-
-  it('returns true in an iPhone Safari tab', () => {
-    setUserAgent(IOS_SAFARI_UA);
+describe('isIOSSafariWeb', () => {
+  it.each([
+    ['Safari', IOS_SAFARI_UA],
+    ['DuckDuckGo', IOS_DDG_UA],
+  ])('returns true on iOS %s', (_browser, ua) => {
+    setUserAgent(ua);
     setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
-    expect(shouldShowIOSHomeScreenHint()).toBe(true);
+    expect(isIOSSafariWeb()).toBe(true);
   });
 
-  it('returns true in an iPhone Chrome tab', () => {
-    setUserAgent(IOS_CHROME_UA);
+  it.each([
+    ['Chrome', IOS_CHROME_UA],
+    ['Firefox', IOS_FIREFOX_UA],
+    ['Edge', IOS_EDGE_UA],
+  ])('returns false on iOS %s', (_browser, ua) => {
+    setUserAgent(ua);
     setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
-    expect(shouldShowIOSHomeScreenHint()).toBe(true);
+    expect(isIOSSafariWeb()).toBe(false);
   });
 
-  it('returns true in an iPad tab reporting a macOS desktop user agent', () => {
+  it('returns true on an iPad reporting a macOS desktop user agent', () => {
     setUserAgent(IOS_IPADOS_DESKTOP_UA);
     setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS, platform: 'MacIntel' });
-    expect(shouldShowIOSHomeScreenHint()).toBe(true);
+    expect(isIOSSafariWeb()).toBe(true);
   });
 
-  it('returns false once running as an installed Home Screen app', () => {
-    setUserAgent(IOS_SAFARI_UA);
-    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
-    setStandalone(true);
-    expect(shouldShowIOSHomeScreenHint()).toBe(false);
-  });
-
-  it('returns false on desktop browsers', () => {
+  it('returns false on a desktop browser', () => {
     setUserAgent(DESKTOP_CHROME_UA);
     setDeviceHints({ maxTouchPoints: 0 });
-    expect(shouldShowIOSHomeScreenHint()).toBe(false);
+    expect(isIOSSafariWeb()).toBe(false);
   });
 
-  it('returns false on Android browsers', () => {
+  it('returns false on Android browsers despite having touch points', () => {
     setUserAgent(ANDROID_CHROME_UA);
     setDeviceHints({
       maxTouchPoints: IOS_TOUCH_POINTS,
       platform: 'Linux armv8l',
     });
-    expect(shouldShowIOSHomeScreenHint()).toBe(false);
+    expect(isIOSSafariWeb()).toBe(false);
+  });
+});
+
+describe('getIOSNotificationHint', () => {
+  beforeEach(() => {
+    setStandalone(false);
+  });
+
+  it.each([
+    ['Chrome', IOS_CHROME_UA],
+    ['Firefox', IOS_FIREFOX_UA],
+    ['Edge', IOS_EDGE_UA],
+  ])('asks iOS %s users to open the app in Safari', (_browser, ua) => {
+    setUserAgent(ua);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    expect(getIOSNotificationHint()).toBe('open-in-safari');
+  });
+
+  it.each([
+    ['Safari', IOS_SAFARI_UA],
+    ['DuckDuckGo', IOS_DDG_UA],
+  ])('asks iOS %s users to add the app to the Home Screen', (_browser, ua) => {
+    setUserAgent(ua);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    expect(getIOSNotificationHint()).toBe('add-to-home-screen');
+  });
+
+  it('asks an iPad reporting a macOS desktop user agent to add the app to the Home Screen', () => {
+    setUserAgent(IOS_IPADOS_DESKTOP_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS, platform: 'MacIntel' });
+    expect(getIOSNotificationHint()).toBe('add-to-home-screen');
+  });
+
+  it('returns null once running as an installed Home Screen app', () => {
+    setUserAgent(IOS_SAFARI_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    setStandalone(true);
+    expect(getIOSNotificationHint()).toBeNull();
+  });
+
+  it('returns null for an iOS third-party browser installed to the Home Screen', () => {
+    setUserAgent(IOS_CHROME_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    setStandalone(true);
+    expect(getIOSNotificationHint()).toBeNull();
+  });
+
+  it('returns null on desktop browsers', () => {
+    setUserAgent(DESKTOP_CHROME_UA);
+    setDeviceHints({ maxTouchPoints: 0 });
+    expect(getIOSNotificationHint()).toBeNull();
+  });
+
+  it('returns null on Android browsers', () => {
+    setUserAgent(ANDROID_CHROME_UA);
+    setDeviceHints({
+      maxTouchPoints: IOS_TOUCH_POINTS,
+      platform: 'Linux armv8l',
+    });
+    expect(getIOSNotificationHint()).toBeNull();
   });
 });
