@@ -6,10 +6,18 @@ import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { Card } from '../../../../components/Card/Card';
 import { ToggleSwitch } from '../../../../components/ToggleSwitch/ToggleSwitch';
-import { shouldShowIOSHomeScreenHint } from '../../../../utils/browserDetection';
+import {
+  getIOSNotificationHint,
+  type IOSNotificationHint,
+} from '../../../../utils/browserDetection';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
 import { createStyles } from './ProfileScreen.styles';
+
+const NOTIFICATION_HINTS: Record<IOSNotificationHint, string> = {
+  'open-in-safari': strings.profile.notificationIOSUseSafariHint,
+  'add-to-home-screen': strings.profile.notificationIOSAddToHomeScreenHint,
+};
 
 export function ProfileNotificationsCard({
   enabled,
@@ -21,7 +29,7 @@ export function ProfileNotificationsCard({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const showIOSHint = Platform.OS === 'web' && shouldShowIOSHomeScreenHint();
+  const hint = Platform.OS === 'web' ? getIOSNotificationHint() : null;
 
   return (
     <Card
@@ -52,13 +60,13 @@ export function ProfileNotificationsCard({
           />
         </View>
       </View>
-      {showIOSHint ? (
+      {hint ? (
         <View
           style={styles.notificationHintWrap}
           testID="profile-notifications-ios-hint"
         >
           <AppText variant="description" style={styles.notificationHintText}>
-            {strings.profile.notificationIOSSafariHint}
+            {NOTIFICATION_HINTS[hint]}
           </AppText>
         </View>
       ) : null}

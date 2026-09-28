@@ -49,7 +49,3 @@ export function getIOSNotificationHint(): IOSNotificationHint | null {
   }
   return isIOSSafariWeb() ? 'add-to-home-screen' : 'open-in-safari';
 }
-
-export function shouldShowIOSHomeScreenHint(): boolean {
-  return isIOSWeb() && !isStandalonePWA();
-}
