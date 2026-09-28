@@ -12,13 +12,11 @@ import { createStyles } from './AppButton.styles';
 interface AppButtonProps {
   label: string;
   onPress: () => void;
-  /** Optional test identifier for component/e2e tests. */
   testID?: string;
   disabled?: boolean;
   loading?: boolean;
   loadingLabel?: string;
   variant?: 'primary' | 'destructiveSoft' | 'destructiveOutline';
-  /** Optional label typography override (e.g. to match a page's primary CTA). */
   labelStyle?: StyleProp<TextStyle>;
 }
 

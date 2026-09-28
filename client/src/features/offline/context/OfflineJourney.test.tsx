@@ -12,6 +12,7 @@ const mockCheckReachability = jest.fn();
 
 jest.mock('../services/reachability', () => ({
   checkReachability: () => mockCheckReachability(),
+  configureReachability: jest.fn(),
 }));
 
 const mockSession = {

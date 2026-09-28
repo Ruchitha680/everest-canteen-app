@@ -20,12 +20,6 @@ interface FoodImageProps {
 
 const FALLBACK_ORIGIN = 'http://localhost:8081';
 
-/**
- * On web / in the Expo dev-server, repo-relative paths resolve fine via the
- * dev-server origin.  In a release APK there is no dev-server, so we try
- * the bundled local asset first; only fall back to a URL when no bundle
- * asset exists (e.g. absolute remote URLs).
- */
 function resolveLocalAsset(uri: string): ImageSourcePropType | null {
   if (Platform.OS === 'web' || !uri.startsWith('/')) {
     return null;
@@ -33,10 +27,6 @@ function resolveLocalAsset(uri: string): ImageSourcePropType | null {
   return localAssets[uri] ?? null;
 }
 
-/**
- * Build a network URL from a repo-relative path (used when no local asset
- * is available, or on web where the dev-server serves public/).
- */
 function resolveUri(uri: string): string {
   if (Platform.OS === 'web' || !uri.startsWith('/')) {
     return uri;
@@ -51,11 +41,6 @@ function resolveUri(uri: string): string {
   return `${origin}${uri}`;
 }
 
-/**
- * Renders an item photo once loaded, falling back to the pulsing
- * SkeletonImage placeholder while loading or when the URI fails.
- * Fills its positioned parent.
- */
 export function FoodImage({ uri, label, desaturated }: FoodImageProps) {
   const styles = createStyles();
   const [loaded, setLoaded] = useState(false);

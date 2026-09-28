@@ -35,7 +35,6 @@ export interface SegmentStyleOverrides {
   labelActive?: TextStyle;
 }
 
-/** Mirrors the customer orders tab bar so both screens share one look. */
 export function createSegmentOverrides({
   colors,
   shadow,

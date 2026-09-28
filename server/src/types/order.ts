@@ -20,6 +20,7 @@ export interface OrderDocument {
   completedAt?: string;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
+  userNotifiedAt?: string;
   expireAt?: Timestamp;
   items: OrderLineItem[];
   amountPaise: number;

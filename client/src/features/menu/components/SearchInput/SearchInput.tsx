@@ -14,7 +14,6 @@ interface SearchInputProps {
   placeholder?: string;
 }
 
-/** Shared case-insensitive search field above the category pills. */
 export function SearchInput({
   value,
   onChangeText,

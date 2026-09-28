@@ -1,10 +1,6 @@
 import { ALL_CATEGORY_ID, type Ticket, type TicketStatus } from '../types';
 import { resolveNamesBatch } from './userNameResolver';
 
-/**
- * Sorts tickets: Open first, then Resolved; within each group, newest first.
- * Returns a new array (never mutates the input).
- */
 export function sortTickets(tickets: Ticket[]): Ticket[] {
   return [...tickets].sort((a, b) => {
     const aOpen = a.status === 'Open' ? 0 : 1;
@@ -35,11 +31,6 @@ export function ticketsForStatus(
   return tickets.filter((ticket) => ticket.status === status);
 }
 
-/**
- * Pure merge of one server-confirmed ticket (from a mutation response or a
- * realtime snapshot): replaces by id, prepends when unseen. Idempotent, so
- * snapshot and mutation responses can arrive in any order.
- */
 export function applyTicketUpdate(
   tickets: Ticket[],
   updated: Ticket,
@@ -55,12 +46,6 @@ export function applyTicketUpdate(
 
 const UNKNOWN_MEMBER = 'Unknown member';
 
-/**
- * Replaces every "Unknown member" display name with the real name fetched
- * from the server.  The lookup is cached so repeated calls for the same uid
- * are instant.  Only touched tickets are re-rendered; the rest keep their
- * object identity so React skips them.
- */
 export async function resolveUnknownNames(
   tickets: Ticket[],
   token?: string,

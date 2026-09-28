@@ -8,12 +8,6 @@ interface LoadingOverlayProps {
   onRequestClose?: () => void;
 }
 
-/**
- * Full-screen loader shown while ticket details are fetched. Rendered in a
- * transparent native Modal so it dims the entire screen (header and tab bar
- * included) on every platform; the details card mounts only once content is
- * ready, so the loader and the card never overlap.
- */
 export function LoadingOverlay({
   a11yLabel,
   onRequestClose,

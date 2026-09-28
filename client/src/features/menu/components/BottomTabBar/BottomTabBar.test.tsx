@@ -70,9 +70,6 @@ describe('BottomTabBar', () => {
       tree.root.findByProps({ testID: 'tab-tickets' }).props.onPress();
     });
     expect(selected).toBe('tickets');
-
-    // Pressing the already-active tab is a no-op because the bar highlights
-    // it but leaves routing to the onSelect callback of the caller.
     selected = null;
     await act(async () => {
       tree.root.findByProps({ testID: 'tab-menu' }).props.onPress();

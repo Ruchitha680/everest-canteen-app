@@ -1,11 +1,5 @@
 export type Role = 'user' | 'chef';
 
-/**
- * Why the last signed-in session ended. Drives the Sign-In screen notice:
- * `'expired'` shows the generic expiry notice, `'invalidated'` shows the
- * device-conflict notice (the session was ended by a login elsewhere),
- * `'signedOut'` lands silently, `null` means no session end observed yet.
- */
 export type SessionEndReason = 'expired' | 'invalidated' | 'signedOut' | null;
 
 export type ValidationError =

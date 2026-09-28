@@ -1,13 +1,38 @@
-import { iosNotificationHintKind } from './browserDetection';
+import {
+  getIOSNotificationHint,
+  isIOSWeb,
+  isIOSSafariWeb,
+} from './browserDetection';
 
 const realMatchMedia = window.matchMedia;
 const originalUserAgent = navigator.userAgent;
+const originalMaxTouchPoints = navigator.maxTouchPoints;
+const originalPlatform = navigator.platform;
 
 function setUserAgent(userAgent: string): void {
   Object.defineProperty(navigator, 'userAgent', {
     value: userAgent,
     configurable: true,
   });
+}
+
+function setDeviceHints({
+  maxTouchPoints,
+  platform,
+}: {
+  maxTouchPoints: number;
+  platform?: string;
+}): void {
+  Object.defineProperty(navigator, 'maxTouchPoints', {
+    value: maxTouchPoints,
+    configurable: true,
+  });
+  if (platform !== undefined) {
+    Object.defineProperty(navigator, 'platform', {
+      value: platform,
+      configurable: true,
+    });
+  }
 }
 
 function setStandalone(matches: boolean): void {
@@ -28,64 +53,194 @@ afterAll(() => {
     value: originalUserAgent,
     configurable: true,
   });
+  Object.defineProperty(navigator, 'maxTouchPoints', {
+    value: originalMaxTouchPoints,
+    configurable: true,
+  });
+  Object.defineProperty(navigator, 'platform', {
+    value: originalPlatform,
+    configurable: true,
+  });
   window.matchMedia = realMatchMedia;
 });
 
-describe('iosNotificationHintKind', () => {
+const IOS_TOUCH_POINTS = 5;
+
+const IOS_SAFARI_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+const IOS_CHROME_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.0.0 Mobile/15E148 Safari/604.1';
+const IOS_FIREFOX_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/124.0 Mobile/15E148 Safari/604.1';
+const IOS_EDGE_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/124.0 Mobile/15E148 Safari/604.1';
+const IOS_DDG_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 DuckDuckGo/7 Safari/604.1';
+const IOS_LEGACY_IPAD_UA =
+  'Mozilla/5.0 (iPad; CPU OS 12_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.0 Mobile/15E148 Safari/604.1';
+const IOS_IPADOS_DESKTOP_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+const DESKTOP_CHROME_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const ANDROID_CHROME_UA =
+  'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+
+describe('isIOSWeb', () => {
+  it('returns true on iOS Safari with real touch points', () => {
+    setUserAgent(IOS_SAFARI_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    expect(isIOSWeb()).toBe(true);
+  });
+
+  it.each([
+    ['Chrome', IOS_CHROME_UA],
+    ['Firefox', IOS_FIREFOX_UA],
+    ['Edge', IOS_EDGE_UA],
+    ['DuckDuckGo', IOS_DDG_UA],
+  ])('returns true on iOS %s with real touch points', (_browser, ua) => {
+    setUserAgent(ua);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    expect(isIOSWeb()).toBe(true);
+  });
+
+  it('returns true on a legacy iPad user agent', () => {
+    setUserAgent(IOS_LEGACY_IPAD_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    expect(isIOSWeb()).toBe(true);
+  });
+
+  it('returns true on an iPad reporting a macOS desktop user agent', () => {
+    setUserAgent(IOS_IPADOS_DESKTOP_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS, platform: 'MacIntel' });
+    expect(isIOSWeb()).toBe(true);
+  });
+
+  it('returns false on an iPhone user agent with no touch points', () => {
+    setUserAgent(IOS_SAFARI_UA);
+    setDeviceHints({ maxTouchPoints: 0, platform: 'iPhone' });
+    expect(isIOSWeb()).toBe(false);
+  });
+
+  it('returns false on an iPhone user agent emulated by a desktop browser', () => {
+    setUserAgent(IOS_SAFARI_UA);
+    setDeviceHints({ maxTouchPoints: 1, platform: 'MacIntel' });
+    expect(isIOSWeb()).toBe(false);
+  });
+
+  it('returns false on desktop browsers', () => {
+    setUserAgent(DESKTOP_CHROME_UA);
+    setDeviceHints({ maxTouchPoints: 0 });
+    expect(isIOSWeb()).toBe(false);
+  });
+
+  it('returns false on Android browsers despite having touch points', () => {
+    setUserAgent(ANDROID_CHROME_UA);
+    setDeviceHints({
+      maxTouchPoints: IOS_TOUCH_POINTS,
+      platform: 'Linux armv8l',
+    });
+    expect(isIOSWeb()).toBe(false);
+  });
+});
+
+describe('isIOSSafariWeb', () => {
+  it.each([
+    ['Safari', IOS_SAFARI_UA],
+    ['DuckDuckGo', IOS_DDG_UA],
+  ])('returns true on iOS %s', (_browser, ua) => {
+    setUserAgent(ua);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    expect(isIOSSafariWeb()).toBe(true);
+  });
+
+  it.each([
+    ['Chrome', IOS_CHROME_UA],
+    ['Firefox', IOS_FIREFOX_UA],
+    ['Edge', IOS_EDGE_UA],
+  ])('returns false on iOS %s', (_browser, ua) => {
+    setUserAgent(ua);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    expect(isIOSSafariWeb()).toBe(false);
+  });
+
+  it('returns true on an iPad reporting a macOS desktop user agent', () => {
+    setUserAgent(IOS_IPADOS_DESKTOP_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS, platform: 'MacIntel' });
+    expect(isIOSSafariWeb()).toBe(true);
+  });
+
+  it('returns false on a desktop browser', () => {
+    setUserAgent(DESKTOP_CHROME_UA);
+    setDeviceHints({ maxTouchPoints: 0 });
+    expect(isIOSSafariWeb()).toBe(false);
+  });
+
+  it('returns false on Android browsers despite having touch points', () => {
+    setUserAgent(ANDROID_CHROME_UA);
+    setDeviceHints({
+      maxTouchPoints: IOS_TOUCH_POINTS,
+      platform: 'Linux armv8l',
+    });
+    expect(isIOSSafariWeb()).toBe(false);
+  });
+});
+
+describe('getIOSNotificationHint', () => {
   beforeEach(() => {
     setStandalone(false);
   });
 
-  const iOS_Safari_UA =
-    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
-  const iOS_Chrome_UA =
-    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.0.0 Mobile/15E148 Safari/604.1';
-  const iOS_Firefox_UA =
-    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/124.0 Mobile/15E148 Safari/604.1';
-  const iOS_Edge_UA =
-    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/124.0 Mobile/15E148 Safari/604.1';
-  const iOS_DDG_UA =
-    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 DuckDuckGo/7 Safari/604.1';
-  const desktop_Chrome_UA =
-    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-  const android_Chrome_UA =
-    'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
-
-  it('returns safari on iOS Safari not installed', () => {
-    setUserAgent(iOS_Safari_UA);
-    expect(iosNotificationHintKind()).toBe('safari');
+  it.each([
+    ['Chrome', IOS_CHROME_UA],
+    ['Firefox', IOS_FIREFOX_UA],
+    ['Edge', IOS_EDGE_UA],
+  ])('asks iOS %s users to open the app in Safari', (_browser, ua) => {
+    setUserAgent(ua);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    expect(getIOSNotificationHint()).toBe('open-in-safari');
   });
 
   it.each([
-    ['Chrome', iOS_Chrome_UA],
-    ['Firefox', iOS_Firefox_UA],
-    ['Edge', iOS_Edge_UA],
-    ['DuckDuckGo', iOS_DDG_UA],
-  ])('returns nonSafari on iOS %s', (_browser, ua) => {
+    ['Safari', IOS_SAFARI_UA],
+    ['DuckDuckGo', IOS_DDG_UA],
+  ])('asks iOS %s users to add the app to the Home Screen', (_browser, ua) => {
     setUserAgent(ua);
-    expect(iosNotificationHintKind()).toBe('nonSafari');
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    expect(getIOSNotificationHint()).toBe('add-to-home-screen');
   });
 
-  it('returns null on iOS Safari when installed as a standalone app', () => {
-    setUserAgent(iOS_Safari_UA);
+  it('asks an iPad reporting a macOS desktop user agent to add the app to the Home Screen', () => {
+    setUserAgent(IOS_IPADOS_DESKTOP_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS, platform: 'MacIntel' });
+    expect(getIOSNotificationHint()).toBe('add-to-home-screen');
+  });
+
+  it('returns null once running as an installed Home Screen app', () => {
+    setUserAgent(IOS_SAFARI_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
     setStandalone(true);
-    expect(iosNotificationHintKind()).toBeNull();
+    expect(getIOSNotificationHint()).toBeNull();
+  });
+
+  it('returns null for an iOS third-party browser installed to the Home Screen', () => {
+    setUserAgent(IOS_CHROME_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    setStandalone(true);
+    expect(getIOSNotificationHint()).toBeNull();
   });
 
   it('returns null on desktop browsers', () => {
-    setUserAgent(desktop_Chrome_UA);
-    expect(iosNotificationHintKind()).toBeNull();
+    setUserAgent(DESKTOP_CHROME_UA);
+    setDeviceHints({ maxTouchPoints: 0 });
+    expect(getIOSNotificationHint()).toBeNull();
   });
 
   it('returns null on Android browsers', () => {
-    setUserAgent(android_Chrome_UA);
-    expect(iosNotificationHintKind()).toBeNull();
-  });
-
-  it('returns null for a non-iOS Safari-like user agent', () => {
-    setUserAgent(
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
-    );
-    expect(iosNotificationHintKind()).toBeNull();
+    setUserAgent(ANDROID_CHROME_UA);
+    setDeviceHints({
+      maxTouchPoints: IOS_TOUCH_POINTS,
+      platform: 'Linux armv8l',
+    });
+    expect(getIOSNotificationHint()).toBeNull();
   });
 });

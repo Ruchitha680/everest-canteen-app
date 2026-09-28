@@ -18,8 +18,6 @@ const FAILURE_COPY: Record<ForgotPasswordFailureKind, string> = {
   transient: strings.auth.passwordReset.requestFailed,
 };
 
-// Password reset only ever surfaces format/domain issues; the duplicate-email
-// key belongs exclusively to the registration flow.
 const FIELD_ERROR_COPY: Record<
   Exclude<ValidationMessageKey, 'errorEmailAlreadyRegistered'>,
   string
@@ -40,7 +38,6 @@ export function ForgotPasswordScreen() {
     useForgotPassword();
 
   if (state.kind === 'sent') {
-    // FR-019: stay on this confirmed view until the user chooses to leave.
     return (
       <View style={styles.screen}>
         <ScrollView

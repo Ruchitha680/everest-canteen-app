@@ -1,5 +1,6 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import { emitNetworkRequestFailed } from '../../../services/api/networkEvents';
 import { useConnectivity } from './useConnectivity';
@@ -61,14 +62,38 @@ const DISCONNECTED: NetInfoState = netInfoState(false, false);
 const UNKNOWN: NetInfoState = netInfoState(null, null);
 
 describe('useConnectivity (014-offline-screen)', () => {
+  const originalOS = Platform.OS;
+  const originalDocument = Object.getOwnPropertyDescriptor(
+    globalThis,
+    'document',
+  );
+
   beforeEach(() => {
     jest.useFakeTimers();
     (NetInfo.fetch as jest.Mock).mockClear();
     (NetInfo.addEventListener as jest.Mock).mockClear();
+    (NetInfo.refresh as jest.Mock).mockClear();
+    (NetInfo.configure as jest.Mock).mockClear();
     (NetInfo.fetch as jest.Mock).mockResolvedValue(
       netInfoState(true, true) as unknown as NetInfoState,
     );
+    (NetInfo.refresh as jest.Mock).mockResolvedValue(
+      netInfoState(true, true) as unknown as NetInfoState,
+    );
     (NetInfo.addEventListener as jest.Mock).mockImplementation(() => jest.fn());
+    (AppState.addEventListener as jest.Mock).mockClear();
+    (AppState.addEventListener as jest.Mock).mockImplementation(
+      () => undefined,
+    );
+  });
+
+  afterEach(() => {
+    (Platform as { OS: string }).OS = originalOS;
+    if (originalDocument) {
+      Object.defineProperty(globalThis, 'document', originalDocument);
+    } else {
+      delete (globalThis as unknown as Record<string, unknown>).document;
+    }
   });
 
   const advanceSettle = async () => {
@@ -117,8 +142,6 @@ describe('useConnectivity (014-offline-screen)', () => {
     const harness = createHarness();
     await harness.render();
 
-    // No advanceSettle(): the very first reading (e.g. a fresh page load while
-    // the network is down) must block right away, not after the debounce.
     expect(harness.state.isOffline).toBe(true);
     expect(harness.state.isPending).toBe(false);
   });
@@ -167,28 +190,110 @@ describe('useConnectivity (014-offline-screen)', () => {
     expect(harness.state.isOffline).toBe(true);
   });
 
-  it('goes offline immediately on a network request failure', async () => {
+  it('ignores a single request failure while NetInfo still reads online', async () => {
     const harness = createHarness();
     await harness.render();
+    (NetInfo.refresh as jest.Mock).mockResolvedValue(
+      ONLINE as unknown as NetInfoState,
+    );
 
     await act(async () => {
       emitNetworkRequestFailed();
     });
+    await advanceSettle();
 
+    expect(harness.state.isOffline).toBe(false);
+  });
+
+  it('goes offline after the settle window when a request failure is confirmed by NetInfo', async () => {
+    const harness = createHarness();
+    await harness.render();
+    (NetInfo.refresh as jest.Mock).mockResolvedValue(
+      DISCONNECTED as unknown as NetInfoState,
+    );
+
+    await act(async () => {
+      emitNetworkRequestFailed();
+    });
+    expect(harness.state.isOffline).toBe(false);
+
+    await advanceSettle();
     expect(harness.state.isOffline).toBe(true);
   });
 
-  it('clears the request-failure signal on the next positive reading', async () => {
+  it('clears an offline decision on the next positive reading', async () => {
     const harness = createHarness();
     await harness.render();
+    (NetInfo.refresh as jest.Mock).mockResolvedValue(
+      DISCONNECTED as unknown as NetInfoState,
+    );
 
     await act(async () => {
       emitNetworkRequestFailed();
     });
+    await advanceSettle();
     expect(harness.state.isOffline).toBe(true);
 
     await emitSnapshot(ONLINE);
     expect(harness.state.isOffline).toBe(false);
+  });
+
+  it('stays optimistic on a fresh offline signal right after returning to the app', async () => {
+    let appStateHandler: (status: AppStateStatus) => void = () => undefined;
+    (AppState.addEventListener as jest.Mock).mockImplementation(
+      (type: string, handler: (status: AppStateStatus) => void) => {
+        appStateHandler = handler;
+        return { remove: jest.fn() };
+      },
+    );
+
+    const harness = createHarness();
+    await harness.render();
+
+    await emitSnapshot(DISCONNECTED);
+    await advanceSettle();
+    expect(harness.state.isOffline).toBe(true);
+
+    await act(async () => {
+      appStateHandler('active');
+    });
+    expect(harness.state.isOffline).toBe(false);
+
+    await emitSnapshot(DISCONNECTED);
+    await advanceSettle();
+    expect(harness.state.isOffline).toBe(false);
+
+    await harness.unmount();
+  });
+
+  it('locks offline after the resume grace window when connectivity is still down', async () => {
+    let appStateHandler: (status: AppStateStatus) => void = () => undefined;
+    (AppState.addEventListener as jest.Mock).mockImplementation(
+      (type: string, handler: (status: AppStateStatus) => void) => {
+        appStateHandler = handler;
+        return { remove: jest.fn() };
+      },
+    );
+    (NetInfo.refresh as jest.Mock).mockResolvedValue(
+      DISCONNECTED as unknown as NetInfoState,
+    );
+
+    const harness = createHarness();
+    await harness.render();
+    expect(harness.state.isOffline).toBe(false);
+
+    await act(async () => {
+      appStateHandler('active');
+    });
+    expect(harness.state.isOffline).toBe(false);
+
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+    await advanceSettle();
+    expect(harness.state.isOffline).toBe(true);
+
+    await harness.unmount();
   });
 
   it('unsubscribes from NetInfo and network-failure events on unmount', async () => {
@@ -206,5 +311,50 @@ describe('useConnectivity (014-offline-screen)', () => {
       emitNetworkRequestFailed();
     });
     expect(harness.state.isOffline).toBe(false);
+  });
+
+  describe('useConnectivity on web (tab visibility)', () => {
+    const listeners = new Map<string, () => void>();
+    const fakeDocument = {
+      visibilityState: 'hidden',
+      addEventListener: (type: string, handler: () => void) => {
+        listeners.set(type, handler);
+      },
+      removeEventListener: (type: string) => {
+        listeners.delete(type);
+      },
+    };
+
+    beforeEach(() => {
+      listeners.clear();
+      (Platform as { OS: string }).OS = 'web';
+      Object.defineProperty(globalThis, 'document', {
+        value: fakeDocument,
+        configurable: true,
+      });
+    });
+
+    it('ignores a transient offline reading when the tab becomes visible again', async () => {
+      const harness = createHarness();
+      await harness.render();
+      expect(listeners.has('visibilitychange')).toBe(true);
+
+      await emitSnapshot(DISCONNECTED);
+      await advanceSettle();
+      expect(harness.state.isOffline).toBe(true);
+
+      await act(async () => {
+        fakeDocument.visibilityState = 'visible';
+        listeners.get('visibilitychange')?.();
+      });
+      expect(harness.state.isOffline).toBe(false);
+
+      await emitSnapshot(DISCONNECTED);
+      await advanceSettle();
+      expect(harness.state.isOffline).toBe(false);
+
+      await harness.unmount();
+      expect(listeners.has('visibilitychange')).toBe(false);
+    });
   });
 });

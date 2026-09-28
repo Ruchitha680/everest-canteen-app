@@ -2,12 +2,6 @@ import type { MenuCategory } from '../types';
 import { apiBaseUrl } from '../../../services/registrationApi';
 import { remoteSyncEnabled, writeHeaders } from './menuApi';
 
-/**
- * Remote menu category sync over the Express API. Mirrors the item helpers in
- * menuApi.ts: failures are non-fatal and remote traffic is gated behind
- * EXPO_PUBLIC_MENU_REMOTE_SYNC=on.
- */
-
 function parseCategories(payload: unknown): MenuCategory[] | null {
   if (
     payload === null ||

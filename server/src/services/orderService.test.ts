@@ -14,8 +14,9 @@ import {
 import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
 import { getCanteenFirestore } from '../config/firebase';
 import {
+  sendNewOrderToChefs,
   sendOrderCompletedNotification,
-  sendOrderPlacedNotification,
+  sendOrderPlacedUserNotification,
 } from './notificationService';
 jest.mock('../models/paymentIntentModel', () => ({
   claimPaymentIntentAndCreateOrder: jest.fn(),
@@ -53,8 +54,9 @@ jest.mock('../config/firebase', () => ({
 }));
 
 jest.mock('./notificationService', () => ({
-  sendOrderPlacedNotification: jest.fn(),
+  sendNewOrderToChefs: jest.fn(),
   sendOrderCompletedNotification: jest.fn(),
+  sendOrderPlacedUserNotification: jest.fn(),
 }));
 
 import {
@@ -79,9 +81,10 @@ const mockListOrdersByUid = jest.mocked(listOrdersByUid);
 const mockGetKeyId = jest.mocked(getRazorpayKeyId);
 const mockGetKeySecret = jest.mocked(getRazorpayKeySecret);
 const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
-const mockSendOrderPlacedNotification = jest.mocked(
-  sendOrderPlacedNotification,
+const mockSendOrderPlacedUserNotification = jest.mocked(
+  sendOrderPlacedUserNotification,
 );
+const mockSendNewOrderToChefs = jest.mocked(sendNewOrderToChefs);
 const mockSendOrderCompletedNotification = jest.mocked(
   sendOrderCompletedNotification,
 );
@@ -134,7 +137,8 @@ function setupHappyPath(): void {
     },
   );
 
-  mockSendOrderPlacedNotification.mockResolvedValue(undefined);
+  mockSendOrderPlacedUserNotification.mockResolvedValue(undefined);
+  mockSendNewOrderToChefs.mockResolvedValue(undefined);
 
   mockGetCanteenFirestore.mockReturnValue({
     doc: () => ({
@@ -151,6 +155,7 @@ function setupHappyPath(): void {
             username: 'Chef',
           }),
         }),
+        update: jest.fn().mockResolvedValue(undefined),
       }),
     }),
   } as unknown as ReturnType<typeof getCanteenFirestore>);
@@ -206,7 +211,8 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     mockGetKeyId.mockReset();
     mockGetKeySecret.mockReset();
     mockGetCanteenFirestore.mockReset();
-    mockSendOrderPlacedNotification.mockReset();
+    mockSendOrderPlacedUserNotification.mockReset();
+    mockSendNewOrderToChefs.mockReset();
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ status: 'captured', id: 'pay_29QQoUBi66xm2f' }),
@@ -263,7 +269,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     );
   });
 
-  it('awaits and fires the order-placed notification once after the intent claim', async () => {
+  it('awaits and fires the order-placed user notification once after the intent claim', async () => {
     setupHappyPath();
 
     await confirmPaymentAndCreateOrder('user-1', {
@@ -275,22 +281,30 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     });
 
     expect(mockClaimIntent).toHaveBeenCalledTimes(1);
-    expect(mockSendOrderPlacedNotification).toHaveBeenCalledTimes(1);
-    expect(mockSendOrderPlacedNotification).toHaveBeenCalledWith(
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledTimes(1);
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'ORD-1234',
+      }),
+      undefined,
+    );
+    expect(mockSendNewOrderToChefs).toHaveBeenCalledTimes(1);
+    expect(mockSendNewOrderToChefs).toHaveBeenCalledWith(
       expect.objectContaining({
         orderId: 'ORD-1234',
       }),
       expect.objectContaining({
         uid: 'user-1',
       }),
-      undefined,
     );
   });
 
   it('keeps the order successful when notification sending throws (FR-008)', async () => {
     setupHappyPath();
 
-    mockSendOrderPlacedNotification.mockRejectedValue(new Error('fcm down'));
+    mockSendOrderPlacedUserNotification.mockRejectedValue(
+      new Error('fcm down'),
+    );
 
     const result = await confirmPaymentAndCreateOrder('user-1', {
       ...CONFIRMATION,
@@ -409,7 +423,14 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     });
 
     expect(result.order.orderId).toBe('ORD-1234');
-    expect(mockSendOrderPlacedNotification).not.toHaveBeenCalled();
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledTimes(1);
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'ORD-1234',
+      }),
+      undefined,
+    );
+    expect(mockSendNewOrderToChefs).not.toHaveBeenCalled();
   });
 
   it('rejects a signature whose length differs from the expected one', async () => {
@@ -586,7 +607,8 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     });
 
     expect(result.order.status).toBe('Confirmed');
-    expect(mockSendOrderPlacedNotification).not.toHaveBeenCalled();
+    expect(mockSendOrderPlacedUserNotification).not.toHaveBeenCalled();
+    expect(mockSendNewOrderToChefs).not.toHaveBeenCalled();
   });
 });
 
@@ -597,7 +619,8 @@ describe('orderService.resolvePaymentStatus', () => {
     mockGetKeyId.mockReset();
     mockGetKeySecret.mockReset();
     mockGetCanteenFirestore.mockReset();
-    mockSendOrderPlacedNotification.mockReset();
+    mockSendOrderPlacedUserNotification.mockReset();
+    mockSendNewOrderToChefs.mockReset();
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ items: [] }),
@@ -617,7 +640,8 @@ describe('orderService.resolvePaymentStatus', () => {
         return { kind: 'created', order, orderDocId: 'doc-1' };
       },
     );
-    mockSendOrderPlacedNotification.mockResolvedValue(undefined);
+    mockSendOrderPlacedUserNotification.mockResolvedValue(undefined);
+    mockSendNewOrderToChefs.mockResolvedValue(undefined);
     mockGetCanteenFirestore.mockReturnValue({
       doc: () => ({
         get: async () => ({
@@ -633,6 +657,7 @@ describe('orderService.resolvePaymentStatus', () => {
               username: 'Chef',
             }),
           }),
+          update: jest.fn().mockResolvedValue(undefined),
         }),
       }),
     } as unknown as ReturnType<typeof getCanteenFirestore>);
@@ -660,6 +685,13 @@ describe('orderService.resolvePaymentStatus', () => {
       'order_RB58MiP5SPFYyM',
       'pay_29QQoUBi66xm2f',
       expect.any(Function),
+    );
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledTimes(1);
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'ORD-1234',
+      }),
+      undefined,
     );
   });
 
@@ -689,6 +721,13 @@ describe('orderService.resolvePaymentStatus', () => {
       'order_RB58MiP5SPFYyM',
       'pay_29QQoUBi66xm2f',
       expect.any(Function),
+    );
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledTimes(1);
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'ORD-1234',
+      }),
+      undefined,
     );
   });
 
@@ -726,7 +765,32 @@ describe('orderService.resolvePaymentStatus', () => {
     expect(mockClaimIntent).not.toHaveBeenCalled();
   });
 
-  it('resolves as paid without a Razorpay call when the intent is already fulfilled', async () => {
+  it('resolves as paid on an already-fulfilled intent and delivers the order-placed notification once', async () => {
+    const existing: OrderDocument = {
+      orderId: 'ORD-1234',
+      uid: 'user-1',
+      status: 'Confirmed',
+      createdAt: '2026-08-24T03:00:00.000Z',
+      items: [
+        {
+          itemId: 'breakfast-aloo-paratha',
+          name: 'Aloo Paratha',
+          unitPriceRupees: 20,
+          quantity: 2,
+          lineAmountPaise: 4000,
+        },
+      ],
+      amountPaise: 4000,
+      currency: 'INR',
+      razorpayOrderId: 'order_RB58MiP5SPFYyM',
+      razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+    };
+
+    mockClaimIntent.mockResolvedValueOnce({
+      kind: 'existing',
+      order: existing,
+      orderDocId: 'doc-1',
+    });
     setupResolve('fulfilled');
 
     await expect(
@@ -736,7 +800,54 @@ describe('orderService.resolvePaymentStatus', () => {
       orderId: 'order_RB58MiP5SPFYyM',
     });
 
-    expect(mockClaimIntent).not.toHaveBeenCalled();
+    expect(mockClaimIntent).toHaveBeenCalledTimes(1);
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledTimes(1);
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'ORD-1234',
+      }),
+      undefined,
+    );
+    expect(mockSendNewOrderToChefs).not.toHaveBeenCalled();
+  });
+
+  it('does not re-notify a user whose order already carried a delivered marker', async () => {
+    const existing: OrderDocument = {
+      orderId: 'ORD-1234',
+      uid: 'user-1',
+      status: 'Confirmed',
+      createdAt: '2026-08-24T03:00:00.000Z',
+      userNotifiedAt: '2026-08-24T03:05:00.000Z',
+      items: [
+        {
+          itemId: 'breakfast-aloo-paratha',
+          name: 'Aloo Paratha',
+          unitPriceRupees: 20,
+          quantity: 2,
+          lineAmountPaise: 4000,
+        },
+      ],
+      amountPaise: 4000,
+      currency: 'INR',
+      razorpayOrderId: 'order_RB58MiP5SPFYyM',
+      razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+    };
+
+    mockClaimIntent.mockResolvedValueOnce({
+      kind: 'existing',
+      order: existing,
+      orderDocId: 'doc-1',
+    });
+    setupResolve('fulfilled');
+
+    await expect(
+      resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
+    ).resolves.toStrictEqual({
+      paid: true,
+      orderId: 'order_RB58MiP5SPFYyM',
+    });
+
+    expect(mockSendOrderPlacedUserNotification).not.toHaveBeenCalled();
   });
 
   it('resolves as not paid when the intent was marked failed', async () => {

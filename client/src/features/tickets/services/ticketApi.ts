@@ -35,12 +35,6 @@ interface ServerTicket {
   raisedByName?: unknown;
 }
 
-/**
- * REST access to the tickets API (spec 010). Like cartApi, every call carries
- * the Firebase ID token; chef-scoped calls additionally send the shared
- * x-menu-write-token guard. Traffic stays gated behind the same remote-sync
- * env flag as menu/cart so plain dev runs never hit the network.
- */
 export async function currentTokenOrNull(): Promise<string | null> {
   try {
     const user = getFirebaseAuth().currentUser;
@@ -54,7 +48,6 @@ export async function currentTokenOrNull(): Promise<string | null> {
 }
 
 function chefHeader(isChef: boolean): Record<string, string> {
-  // TEMPORARY pre-auth stub until spec 003 tokens land (menuApi parity).
   const token = process.env.EXPO_PUBLIC_MENU_WRITE_TOKEN?.trim();
   if (!isChef || !token) {
     return {};
@@ -62,7 +55,6 @@ function chefHeader(isChef: boolean): Record<string, string> {
   return { 'x-menu-write-token': token };
 }
 
-/** Maps one server document onto the UI ticket; null when unusable. */
 export function toTicket(doc: ServerTicket): Ticket | null {
   const id = typeof doc.ticketId === 'string' ? doc.ticketId : '';
   const title = typeof doc.title === 'string' ? doc.title : '';
@@ -129,7 +121,6 @@ async function request<T>(
   }
 }
 
-/** Full list for the viewer (own tickets as user, all with chef authority). */
 export function fetchTickets(isChef: boolean): Promise<Ticket[] | null> {
   return request(async (token) =>
     parseTickets(
@@ -195,7 +186,6 @@ export function resolveTicketRequest(
   );
 }
 
-/** Permanently deletes the caller's own ticket server-side. */
 export function deleteTicketRequest(
   ticketId: string,
 ): Promise<{ deleted: true } | null> {

@@ -23,7 +23,6 @@ export function useKitchenQueue(getAuthToken: () => Promise<string | null>): {
 
   const refresh = useCallback(() => {
     void loadKitchenQueue().then((queue) => {
-      // Newest first regardless of which channel last wrote the cache.
       setOrders(queue ? [...queue].sort(compareNewestFirst) : []);
     });
   }, []);

@@ -53,6 +53,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
       />
     );
   }
+
   const role = session.role;
 
   if (role !== 'chef') {
@@ -80,6 +81,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
             testIDPrefix="kitchen-tab"
           />
         </View>
+
         <KitchenOrderList
           isCompact={isCompact}
           queueTab={queueTab}

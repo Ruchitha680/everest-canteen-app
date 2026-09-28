@@ -15,21 +15,26 @@ import { NotificationPermissionModal } from '../../../../components/Notification
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
+
 import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
 import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
-import { doneOrderWithinRetention } from '../../services/orderHistory';
+
 import type { StatusTab } from '../../types';
+import { doneOrderWithinRetention } from '../../services/orderHistory';
+
 import { CartOrderCard } from '../CartOrderCard/CartOrderCard';
 import { DeliveredOrdersList } from '../DeliveredOrdersList/DeliveredOrdersList';
 import { PlacedOrdersList } from '../PlacedOrdersList/PlacedOrdersList';
 import { ProcessingOverlay } from '../ProcessingOverlay/ProcessingOverlay';
+
 import { useCartLines } from '../../hooks/useCartLines';
 import { useCheckout } from '../../hooks/useCheckout';
 import { useNotificationBanner } from '../../hooks/useNotificationBanner';
 import { useOrderRemovalToast } from '../../hooks/useOrderRemovalToast';
 import { useOrdersHistory } from '../../hooks/useOrdersHistory';
 import { useOrdersStatusTab } from '../../hooks/useOrdersStatusTab';
+
 import { createSegmentOverrides, createStyles } from './OrdersScreen.styles';
 
 const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
@@ -38,7 +43,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
   const theme = useTheme();
   const responsive = useResponsive();
+
   const styles = createStyles(theme, { scale: responsive.scale });
+
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
 
   useAndroidBackToMenu(session.role);
@@ -46,14 +53,19 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const cart = useCart();
 
   const profileRole = isRole(session.role) ? session.role : 'user';
+
   const { state: profileState } = useProfile(profileRole);
 
   const { items, status: canteenStatus } = useMenuData();
+
   const validation = useCartValidation();
 
   const { statusTab, setStatusTab } = useOrdersStatusTab();
 
-  useOrderRemovalToast({ items, statusTab });
+  useOrderRemovalToast({
+    items,
+    statusTab,
+  });
 
   const { lines, totals } = useCartLines();
 
@@ -62,12 +74,15 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       ? {
           name: profileState.profile.displayName,
           ...(profileState.profile.phoneNumber
-            ? { phone: profileState.profile.phoneNumber }
+            ? {
+                phone: profileState.profile.phoneNumber,
+              }
             : {}),
         }
       : undefined;
 
   const settleProcessingRef = useRef<() => void>(() => undefined);
+
   const onProcessingSettled = useCallback(
     () => settleProcessingRef.current(),
     [],
@@ -82,6 +97,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     lines,
     totals,
     ownContact,
+    orders,
     refreshOrders,
   });
 
@@ -149,7 +165,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                 options={STATUS_TABS.map((tab) => ({
                   key: tab,
                   label: strings.orders[tab],
-                  ...(tab === 'ongoing' ? { badge: ongoingOrders.length } : {}),
+                  ...(tab === 'ongoing'
+                    ? {
+                        badge: ongoingOrders.length,
+                      }
+                    : {}),
                 }))}
                 activeKey={statusTab}
                 onChange={(key) => setStatusTab(key as StatusTab)}

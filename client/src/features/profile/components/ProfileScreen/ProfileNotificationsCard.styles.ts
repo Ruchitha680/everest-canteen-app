@@ -29,7 +29,6 @@ export function createStyles(theme: Theme) {
       justifyContent: 'center',
     },
     switchControl: {
-      // Android's native Switch has a fixed footprint; scale shrinks it.
       transform: [{ scale: 0.8 }],
     },
     notificationHintWrap: {

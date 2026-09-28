@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-import { palette } from '../../../theme/colors';
+import { lightColors, palette } from '../../../theme/colors';
 import type {
   CheckoutConfirmation,
   CheckoutResult,
@@ -9,8 +9,11 @@ import type {
 
 const CHECKOUT_JS_URL =
   'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
+const WEB_CHECKOUT_BACKDROP_COLOR = lightColors.overlay;
 
 const ONDISMISS_GRACE_MS = 10_000;
+
+const CHECKOUT_SETTLE_TIMEOUT_MS = 180_000;
 
 export interface OpenCheckoutOptions {
   onDismiss?: () => void;
@@ -26,7 +29,7 @@ type WebRazorpayOptions = {
   amount: number;
   currency: string;
   name: string;
-  theme: { color: string };
+  theme: { color: string; backdrop_color: string };
   handler: (response: CheckoutConfirmation) => void;
   modal: { ondismiss: () => void };
 };
@@ -188,6 +191,7 @@ async function openWebCheckout(
 
     let settled = false;
     let dismissTimer: ReturnType<typeof setTimeout> | null = null;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
     const settle = (result: CheckoutResult) => {
       if (settled) {
         return;
@@ -196,6 +200,10 @@ async function openWebCheckout(
       if (dismissTimer !== null) {
         clearTimeout(dismissTimer);
         dismissTimer = null;
+      }
+      if (settleTimer !== null) {
+        clearTimeout(settleTimer);
+        settleTimer = null;
       }
       resolve(result);
     };
@@ -206,7 +214,10 @@ async function openWebCheckout(
       amount: session.amountPaise,
       currency: session.currency,
       name: 'E-Canteen',
-      theme: { color: palette.brandYellow },
+      theme: {
+        color: palette.brandYellow,
+        backdrop_color: WEB_CHECKOUT_BACKDROP_COLOR,
+      },
       handler: (response) =>
         settle({ kind: 'success', confirmation: toConfirmation(response) }),
       modal: {
@@ -234,6 +245,14 @@ async function openWebCheckout(
       });
     });
     checkout.open();
+    settleTimer = setTimeout(
+      () =>
+        settle({
+          kind: 'unconfirmed',
+          message: 'Payment status is being confirmed.',
+        }),
+      CHECKOUT_SETTLE_TIMEOUT_MS,
+    );
   });
 }
 

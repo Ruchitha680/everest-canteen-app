@@ -261,7 +261,6 @@ describe('LoginScreen', () => {
       'chaitanya@everest.engineering',
       'whatever-non-empty',
     );
-    // Still not authenticated: must NOT navigate to the menu (would bounce).
     await act(async () => {
       tree.update(
         <SafeAreaProvider
@@ -278,7 +277,6 @@ describe('LoginScreen', () => {
     });
     expect(mockReplace).not.toHaveBeenCalled();
 
-    // Session role resolves → navigate with the user role.
     mockSession.isAuthenticated = true;
     mockSession.role = 'user';
     await act(async () => {
@@ -384,13 +382,11 @@ describe('LoginScreen session-conflict continue-here', () => {
     await act(async () => {
       continueBtn.props.onPress();
     });
-    // Still not authenticated: must NOT bounce to the menu or sign-in.
     await act(async () => {
       tree.update(element());
     });
     expect(mockReplace).not.toHaveBeenCalled();
 
-    // Session role resolves → navigate.
     mockSession.isAuthenticated = true;
     mockSession.role = role;
     await act(async () => {
@@ -419,8 +415,6 @@ describe('LoginScreen session-conflict continue-here', () => {
       goBackBtn.props.onPress();
     });
 
-    // Closes the prompt, clears the login attempt on this device, and revokes
-    // the local Firebase sign-in without touching the other active session.
     expect(mockConflict.goBack).toHaveBeenCalled();
     expect(mockSession.clearSession).toHaveBeenCalled();
     expect(mockSignOutLocally).toHaveBeenCalled();
@@ -670,7 +664,6 @@ describe('LoginScreen validation UX', () => {
       submit.props.onPress();
     });
 
-    // Session resolves → navigate only once authenticated.
     mockSession.isAuthenticated = true;
     mockSession.role = 'user';
     await act(async () => {
@@ -827,7 +820,6 @@ describe('LoginScreen submission trust', () => {
       });
     });
 
-    // Session resolves → navigate only once authenticated.
     mockSession.isAuthenticated = true;
     mockSession.role = 'user';
     await act(async () => {

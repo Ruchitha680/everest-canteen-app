@@ -97,15 +97,12 @@ describe('AppSelect', () => {
     const { tree, onSelect } = await renderSelect();
 
     await pressSelectTrigger(tree, 'select');
-    // Trailing dispatch of the opening press landing on the backdrop is
-    // swallowed — the list must not blink shut.
     await act(async () => {
       findOne(tree, 'select-backdrop').props.onPress();
     });
     expect(findOne(tree, 'select-option-lunch')).toBeDefined();
     expect(onSelect).not.toHaveBeenCalled();
 
-    // A genuine later backdrop tap closes…
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 320));
     });
@@ -113,12 +110,9 @@ describe('AppSelect', () => {
       findOne(tree, 'select-backdrop').props.onPress();
     });
     expect(() => findOne(tree, 'select-option-lunch')).toThrow();
-
-    // …and an immediate reopen is never blocked by a dead window.
     await pressSelectTrigger(tree, 'select');
     expect(findOne(tree, 'select-option-lunch')).toBeDefined();
 
-    // Trigger toggle closes again once the duplicate window has passed.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 320));
     });
@@ -147,10 +141,6 @@ describe('AppSelect', () => {
       );
     });
 
-    // The jest preset gives every View the SAME measureInWindow mock, so a
-    // single rect shapes all measured calls. Report the host card and press
-    // the trigger — the whole card (400x600 at wrap origin) must become the
-    // press-catcher and dismiss the list on any touch.
     await act(async () => {
       const trigger = tree.root.findAll(
         (n) => n.props.testID === 'select',
@@ -181,7 +171,6 @@ describe('AppSelect', () => {
       height: 600,
     });
 
-    // A touch anywhere on the card closes the list instantly.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 320));
     });
@@ -217,7 +206,6 @@ describe('AppSelect', () => {
   it('renders the open list inline (not in a detached Modal layer)', async () => {
     const { tree } = await renderSelect();
 
-    // Closed: no option rows and no backdrop.
     expect(tree.root.findAllByType(Modal)).toHaveLength(0);
     expect(() => findOne(tree, 'select-backdrop')).toThrow();
 
@@ -225,8 +213,7 @@ describe('AppSelect', () => {
     for (const option of OPTIONS) {
       expect(findOne(tree, `select-option-${option.id}`)).toBeDefined();
     }
-    // The dropdown must NOT spawn its own native Modal on top of the host —
-    // it renders inline so it stays visually inside the form card on mobile.
+
     expect(tree.root.findAllByType(Modal)).toHaveLength(0);
     expect(findOne(tree, 'select-backdrop')).toBeDefined();
 
@@ -249,8 +236,6 @@ describe('resolvePlacement', () => {
   });
 
   it('prefers dropping down with a clamped height while that side stays useful', () => {
-    // ~140px below, plenty above: reference design keeps the list anchored
-    // under the field and scrolls internally instead of flipping up.
     const placement = resolvePlacement(410, 44, 0, 600, 4);
 
     expect(placement.dropUp).toBe(false);

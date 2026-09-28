@@ -10,14 +10,9 @@ interface CardProps {
   children: ReactNode;
   testID?: string;
   padding?: CardPadding;
-  /** Overrides the default surface corner (e.g. Menu-style 18pt cards). */
   radius?: number;
 }
 
-/**
- * Shared themed surface container. Styles derive exclusively from theme
- * tokens so light/dark switching works without extra wiring.
- */
 export function Card({
   children,
   testID,

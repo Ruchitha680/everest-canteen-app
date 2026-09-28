@@ -32,17 +32,22 @@ interface ProfileScreenProps {
 
 export function ProfileScreen({ role }: ProfileScreenProps) {
   const { signOut, isPending } = useSignOut();
+
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const styles = useMemo(() => createStyles(theme), [theme, insets.top]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const { state, retry } = useProfile(role);
   const { getIdToken } = useSession();
+
   const { enabled: notificationsEnabled, setEnabled: setNotificationEnabled } =
     useNotificationPreference(getIdToken);
+
   const [editVisible, setEditVisible] = useState(false);
+
   const [disableNotificationPopupVisible, setDisableNotificationPopupVisible] =
     useState(false);
+
   const [enableNotificationPopupVisible, setEnableNotificationPopupVisible] =
     useState(false);
 
@@ -54,6 +59,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
     state.status === 'ready' || state.status === 'refreshing'
       ? state.profile.uid
       : null;
+
   const {
     deleteModalVisible,
     deleteFinalVisible,
@@ -64,24 +70,31 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
     resetDeleteFlow,
     confirmFirstStep,
     confirmFinalStep,
-  } = useDeleteAccountFlow({ profileUid, onDeleted: handleDeleted });
+  } = useDeleteAccountFlow({
+    profileUid,
+    onDeleted: handleDeleted,
+  });
 
   const handleToggleNotification = async (value: boolean) => {
     if (Platform.OS === 'web') {
       const browserAllows = await readNotificationsEnabled().catch(() => false);
+
       if (!value && browserAllows) {
         setDisableNotificationPopupVisible(true);
         return;
       }
+
       if (value && !browserAllows) {
         setEnableNotificationPopupVisible(true);
         return;
       }
     }
+
     await setNotificationEnabled(value);
   };
 
   let content: ReactNode;
+
   if (state.status === 'ready' || state.status === 'refreshing') {
     content = (
       <>
@@ -91,13 +104,16 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
             state.profile.uid ? () => setEditVisible(true) : undefined
           }
         />
+
         <ProfileAccountCard profile={state.profile} />
+
         <ProfileNotificationsCard
           enabled={notificationsEnabled}
           onToggle={(value) => {
             void handleToggleNotification(value);
           }}
         />
+
         <ProfileLegalSupportCard />
       </>
     );
@@ -107,11 +123,13 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
         <AppText variant="subtitle" style={styles.errorTitle}>
           {strings.profile.errorTitle}
         </AppText>
+
         {__DEV__ && state.message ? (
           <AppText variant="description" style={styles.errorDetail}>
             {state.message}
           </AppText>
         ) : null}
+
         <AppButton label={strings.profile.errorRetry} onPress={retry} />
       </Card>
     );
@@ -134,8 +152,10 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
       testID="profile-screen"
     >
       <ProfileHeaderBar role={role} topInset={insets.top} />
+
       <View style={styles.content}>
         {content}
+
         {state.status === 'ready' || state.status === 'refreshing' ? (
           <View style={styles.actions}>
             <AppButton
@@ -147,6 +167,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
               }}
               variant="destructiveSoft"
             />
+
             <AppButton
               label={strings.profile.deleteAccount}
               onPress={openDeleteFlow}
@@ -155,6 +176,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           </View>
         ) : null}
       </View>
+
       {state.status === 'ready' || state.status === 'refreshing' ? (
         <EditProfileModal
           visible={editVisible}
@@ -166,6 +188,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           }}
         />
       ) : null}
+
       {Platform.OS === 'web' ? (
         <NotificationPermissionModal
           visible={enableNotificationPopupVisible}
@@ -174,6 +197,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           body={strings.profile.notificationEnablePopupBody}
         />
       ) : null}
+
       {Platform.OS === 'web' ? (
         <NotificationPermissionModal
           visible={disableNotificationPopupVisible}
@@ -182,6 +206,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           body={strings.profile.notificationDisablePopupBody}
         />
       ) : null}
+
       <ConfirmDialog
         visible={deleteModalVisible}
         title={strings.profile.deleteConfirmTitle}
@@ -195,6 +220,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
         onCancel={resetDeleteFlow}
         onOk={resetDeleteFlow}
       />
+
       <ConfirmDialog
         visible={deleteFinalVisible}
         title={strings.profile.deleteFinalConfirmTitle}

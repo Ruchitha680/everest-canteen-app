@@ -109,10 +109,6 @@ export async function completeAccount(
     );
   }
 
-  // Setting the password revokes every token issued before it, so the ID
-  // token minted above can no longer pass requireAuth (which checks for
-  // revocation). Re-establish the session with a fresh custom token so the
-  // profile save uses a token issued AFTER the password change.
   const reestablished = await establishRegistrationSession(email);
   if (!reestablished.ok) {
     throw new ProfileCompletionError(
@@ -151,8 +147,6 @@ export async function completeAccount(
     }
   } catch (error) {
     void error;
-    // Auth account + password are already in place; keep the user signed in
-    // on this screen so they can simply retry the profile save.
     throw new ProfileCompletionError(
       'save',
       rejectedAsDuplicate

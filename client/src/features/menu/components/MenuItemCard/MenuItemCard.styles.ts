@@ -23,8 +23,6 @@ export const createStyles = (
       flexDirection: 'row',
       gap: spacing.sm,
     },
-    // Flush against the card's top, left and bottom edges; the card's
-    // overflow clipping supplies the matching corner radii.
     thumb: {
       width: s(116),
     },
@@ -34,8 +32,6 @@ export const createStyles = (
       paddingRight: spacing.xs + 2,
       paddingLeft: 0,
     },
-    /* Right-hand column: copy on top, actions pinned to the bottom,
-       letting the photo span the card's full height. */
     side: {
       flex: 1,
     },

@@ -11,13 +11,6 @@ export interface UserContact {
 
 const cache = new Map<string, UserContact>();
 
-/**
- * Resolves a user's display name and phone through the authenticated server
- * endpoint (`/api/v1/users/resolve-names`). The server reads profiles with the
- * Admin SDK, which bypasses Firestore client rules — so this works even when
- * the client's direct Firestore read of `users/{uid}` is blocked or not
- * governed by the deployed rules.
- */
 async function resolveViaApi(uid: string): Promise<UserContact> {
   const currentUser = getFirebaseAuth().currentUser;
   const authToken = currentUser ? await currentUser.getIdToken() : null;
@@ -30,16 +23,6 @@ async function resolveViaApi(uid: string): Promise<UserContact> {
   return map.get(uid) ?? {};
 }
 
-/**
- * Resolves a user's display name and phone.
- *
- * When an auth token is supplied the lookup goes through the authenticated
- * server endpoint (`/api/v1/users/resolve-names`), which reads profiles with
- * the Admin SDK and therefore works even when the client's direct Firestore
- * read of `users/{uid}` is blocked by the deployed security rules.
- *
- * Without a token it falls back to the authenticated Firebase user token.
- */
 export async function resolveUserContact(
   uid: string,
   token?: string,
@@ -67,7 +50,6 @@ export async function resolveUserContact(
 
     return entry;
   } catch {
-    // Lookup failed — keep graceful fallback.
     cache.set(uid, {});
     return {};
   }
@@ -124,15 +106,11 @@ export async function resolveNamesBatch(
       }
 
       return result;
-    } catch {
-      // Server lookup failed — fall back to cached names above.
-    }
+    } catch {}
 
     return new Map();
   }
 
-  // No caller-provided token. Resolve using the currently
-  // authenticated Firebase user's ID token.
   try {
     const currentUser = getFirebaseAuth().currentUser;
     const authToken = currentUser ? await currentUser.getIdToken() : null;
@@ -140,9 +118,7 @@ export async function resolveNamesBatch(
     if (authToken) {
       await resolveContactsViaApi(uncached, authToken);
     }
-  } catch {
-    // Server lookup failed — fall back to cached names below.
-  }
+  } catch {}
 
   const result = new Map<string, string>();
 
@@ -170,13 +146,6 @@ interface ResolveUserNamesResponse {
   phones?: Record<string, string>;
 }
 
-/**
- * Resolves display names AND phones for a batch of uids by calling the
- * authenticated server endpoint (`/api/v1/users/resolve-names`). The server
- * reads profiles with the Admin SDK, which bypasses Firestore client rules —
- * so this works even when the client's direct Firestore read of `users/{uid}`
- * is blocked or not governed by the deployed rules.
- */
 export async function resolveContactsViaApi(
   uids: string[],
   authToken: string,
@@ -213,9 +182,7 @@ export async function resolveContactsViaApi(
       cache.set(uid, entry);
       result.set(uid, entry);
     }
-  } catch {
-    // Server lookup failed — return whatever was cached.
-  }
+  } catch {}
 
   return result;
 }

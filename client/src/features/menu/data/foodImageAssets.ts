@@ -1,12 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- static asset mapping: require() is the only way to bundle native images at build time */
 import type { ImageSourcePropType } from 'react-native';
 
-/**
- * Static mapping from repo-relative image paths (used in seed data and
- * server responses) to bundled native assets.  On web these are unused —
- * the Metro dev-server still serves public/images/food/ — but in a
- * release APK the images ship inside the bundle via these require() calls.
- */
 const foodImageAssets: Record<string, ImageSourcePropType> = {
   '/images/food/breakfast-aloo-paratha.jpg': require('../../../../assets/images/food/breakfast-aloo-paratha.jpg'),
   '/images/food/breakfast-bread-omelette.jpg': require('../../../../assets/images/food/breakfast-bread-omelette.jpg'),

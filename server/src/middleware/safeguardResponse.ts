@@ -47,12 +47,6 @@ function sanitize(value: unknown, seen: Set<unknown>): void {
   }
 }
 
-/**
- * Strips sensitive fields from a payload in place (recursively, including
- * arrays). Shared by the `safeguardResponse` `res.json` wrapper and the SSE
- * stream writer (`writeSseStream`) so streaming and JSON responses get the
- * same data-leak guarantee.
- */
 export function sanitizePayload(payload: unknown): void {
   sanitize(payload, new Set());
 }

@@ -28,10 +28,6 @@ import type { Ticket, TicketDraft, TicketEditDraft } from '../types';
 
 interface TicketsDataContextValue {
   tickets: Ticket[];
-  /**
-   * Mutations return whether they persisted; false keeps the caller's form
-   * open with an error while the stored data stays untouched (spec 010).
-   */
   reportTicket: (draft: TicketDraft) => Promise<boolean>;
   /**
    * Tracks whether the report (Add/Edit) form is open. While it is open the
@@ -45,15 +41,6 @@ interface TicketsDataContextValue {
   deleteTicket: (ticketId: string) => Promise<boolean>;
 }
 
-/**
- * Shared ticket collection for both roles. State is fully server-driven
- * (spec 010): the initial list loads from the API and stays live through the
- * snapshot/poll subscription in ticketsRealtime; mutation responses merge in
- * immediately so the actor sees their own change without waiting for sync.
- *
- * Any new tickets are surfaced through OS-level push notifications
- * (browser/Android) instead of an in-app banner (spec 012).
- */
 const TicketsDataContext = createContext<TicketsDataContextValue | undefined>(
   undefined,
 );
@@ -159,9 +146,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
           }
         }
         applyTicketList(() => resolved);
-      } catch {
-        // Keep the previous ticket list when name resolution fails.
-      }
+      } catch {}
     };
     void fetchTickets(isChef)
       .then(async (remote) => {

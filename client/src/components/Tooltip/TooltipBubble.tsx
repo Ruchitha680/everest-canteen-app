@@ -8,7 +8,6 @@ type WebBubbleHandlers = {
   onMouseLeave?: (event: MouseEvent) => void;
 };
 
-/** Shared bubble body with a bottom arrow that tracks the trigger horizontally. */
 export function TooltipBubble({
   styles,
   content,

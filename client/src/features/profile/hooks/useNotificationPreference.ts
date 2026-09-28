@@ -11,24 +11,12 @@ import {
   subscribeNotificationsEnabled,
 } from '../services/notificationPreference';
 
-/**
- * React binding to the user's notification toggle preference.
- * - `enabled` is the stored toggle (falling back to device permission on first
- *   read) so the displayed status always matches the actual setting.
- * - `setEnabled(true)` requests the OS/browser permission before persisting,
- *   so an ON toggle implies notifications will really be delivered. A denied
- *   prompt leaves the preference OFF.
- * - The preference is also persisted server-side so the backend stops sending
- *   to the user when disabled — gating delivery in every app state, not just
- *   the foreground.
- */
 export function useNotificationPreference(
   getIdToken: () => Promise<string | null>,
 ): {
   enabled: boolean;
   setEnabled: (value: boolean) => Promise<void>;
 } {
-  // Start from the in-memory preference so remounting never flips the toggle.
   const [enabled, setEnabledState] = useState(getNotificationsEnabledSync);
 
   useEffect(() => {
@@ -54,18 +42,13 @@ export function useNotificationPreference(
         if (!granted) {
           return;
         }
-        // On mobile browsers the prompt is only honored from this user gesture
-        // (a tap). Register the browser's FCM token now so a granted permission
-        // actually delivers pushes instead of waiting for a hook re-register.
         if (Platform.OS === 'web') {
           await enableWebNotifications(getIdToken).catch(() => undefined);
         }
       }
-      // Local first so the UI updates instantly, then mirror to the server.
       await setNotificationPreference(value);
       const idToken = await getIdToken().catch(() => null);
       if (idToken) {
-        // Best-effort: server gating is important but must not block the UI.
         await persistNotificationsEnabled(value, idToken).catch(
           () => undefined,
         );

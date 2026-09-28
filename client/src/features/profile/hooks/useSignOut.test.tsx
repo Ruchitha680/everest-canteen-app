@@ -70,15 +70,9 @@ describe('useSignOut (spec 010)', () => {
       triggerOf(probe).props.onPress();
     });
 
-    // Eager local clear precedes the network revoke…
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockServiceSignOut).toHaveBeenCalledTimes(1);
-    // Sibling tabs are told about the deliberate sign-out before the shared
-    // Firebase session is revoked.
     expect(mockMarkSessionSignedOut).toHaveBeenCalledTimes(1);
-    // clearSession already flips isAuthenticated to false, which lets
-    // AuthGuard redirect to /sign-in. The hook must not navigate itself,
-    // otherwise the Sign-In page renders twice (the blink).
     expect(triggerOf(probe).props.children).toBe('pending');
 
     await act(async () => {

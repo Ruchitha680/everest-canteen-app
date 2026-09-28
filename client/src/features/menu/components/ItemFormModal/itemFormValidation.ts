@@ -12,11 +12,8 @@ export type ItemFormErrors = {
   [K in ItemFormField]?: string | null;
 };
 
-/** Digits with one decimal point — blocks letters, signs and junk.
- *  Decimal-length is validated separately so pastes get a specific error. */
 const PRICE_PATTERN = /^\d*(\.\d+)?$/;
 
-/** A name must carry at least one real letter in any language. */
 const HAS_LETTER_PATTERN = /\p{L}/u;
 
 export interface DraftFields {
@@ -82,7 +79,6 @@ export function validatePrice(raw: string): string | null {
   if (value > 500) {
     return strings.menu.priceTooHigh;
   }
-  // "1.234" style inputs sneak past the pattern's length cap when pasted.
   const decimals = trimmed.split('.')[1];
   if (decimals !== undefined && decimals.length > 2) {
     return strings.menu.pricePrecision;
@@ -127,10 +123,6 @@ export function validateMaxQty(
   return null;
 }
 
-/**
- * True when another item (excluding the one being edited) already uses the
- * same case-insensitive, trimmed name inside the same category.
- */
 export function isDuplicateName(
   items: Pick<MenuItem, 'id' | 'name' | 'categoryId'>[],
   rawName: string,
@@ -146,7 +138,6 @@ export function isDuplicateName(
   );
 }
 
-/** Single entry point shared by the Add and Edit forms. */
 export function validateDraft(
   fields: DraftFields,
   items: Pick<MenuItem, 'id' | 'name' | 'categoryId'>[] = [],

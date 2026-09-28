@@ -19,17 +19,6 @@ export class SessionNotFoundError extends Error {
   }
 }
 
-/**
- * A session is considered truly "active" (and thus a genuine single-session
- * conflict) only if this device has reported a heartbeat within this window.
- * Active devices ping every 60s, so a 5-minute cutoff cleanly separates a live
- * session from one that was abandoned without an explicit logout (crashed app,
- * force-closed tab, cleared browser). 2 minutes was too aggressive: mobile OSes
- * suspend the app's timers during backgrounding, so a genuinely live handset
- * could fall outside the window and be evicted (and then signed out) on return.
- * Without this, a dead-but-not-invalidated session would still trigger the
- * "Continue Here" popup on the next login.
- */
 export const SESSION_STALE_MS = 5 * 60 * 1000;
 
 interface CheckSessionParams {
@@ -57,11 +46,6 @@ export async function checkSession(params: CheckSessionParams): Promise<{
 }> {
   const { uid, email, sessionId, takeover, deviceInfo, fcmToken } = params;
 
-  // A takeover ("Continue here") atomically claims this device as the active
-  // session regardless of any prior active session. The previously-active
-  // device detects the replacement by comparing its own stored sessionId with
-  // the current one, so no prior exact-match is required. Run in a transaction
-  // so concurrent takeovers never corrupt the session document.
   if (takeover) {
     const db = getCanteenFirestore();
     const ref = db.doc(`sessions/${uid}`);
@@ -89,9 +73,6 @@ export async function checkSession(params: CheckSessionParams): Promise<{
       return priorActiveFcmToken;
     });
 
-    // The previously-active device no longer owns this session. Drop its FCM
-    // token from the user's notification pool so it can never receive pushes
-    // again, even if it is never gracefully signed out.
     if (priorFcmToken && priorFcmToken !== fcmToken) {
       await removeToken(uid, priorFcmToken).catch(() => undefined);
     }
@@ -103,10 +84,6 @@ export async function checkSession(params: CheckSessionParams): Promise<{
   const ref = db.doc(`sessions/${uid}`);
   const now = new Date().toISOString();
 
-  // Read + write in one transaction so two concurrent first-time logins can
-  // never both claim to be the single active session (the same atomicity the
-  // takeover path uses). Returning the prior session's identity lets this
-  // device detect being replaced without a separate read afterwards.
   const outcome = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.exists ? (snap.data() ?? {}) : {};
@@ -115,13 +92,6 @@ export async function checkSession(params: CheckSessionParams): Promise<{
       typeof data.lastActiveAt === 'string' ? data.lastActiveAt : null;
     const lastActiveMs =
       lastActiveAt === null ? Number.NaN : Date.parse(lastActiveAt);
-    // A prior session counts as an active conflict only if it has not been
-    // invalidated AND is still heartbeating. A stale session (no heartbeat for
-    // longer than SESSION_STALE_MS) belonged to a device that was abandoned
-    // without an explicit logout, so it is treated as expired and the new login
-    // proceeds normally (no "Continue Here" popup). An unparseable/invalid
-    // timestamp is also treated as stale so a corrupt record cannot resurrect
-    // a phantom active session.
     const isStale =
       !Number.isFinite(lastActiveMs) ||
       Date.now() - lastActiveMs >= SESSION_STALE_MS;
@@ -144,8 +114,6 @@ export async function checkSession(params: CheckSessionParams): Promise<{
       };
     }
 
-    // Whether the prior session was invalidated or merely stale, this device
-    // claims the session document atomically with the current sessionId.
     tx.set(ref, {
       sessionId,
       createdAt: now,
@@ -173,8 +141,6 @@ export async function checkSession(params: CheckSessionParams): Promise<{
     };
   }
 
-  // A new login has claimed the session: the superseded device's token must
-  // leave the notification pool so it can never receive pushes again.
   if (outcome.priorActiveFcmToken && outcome.priorActiveFcmToken !== fcmToken) {
     await removeToken(uid, outcome.priorActiveFcmToken).catch(() => undefined);
   }
@@ -205,8 +171,6 @@ export async function invalidateExistingSession(
     throw new SessionNotFoundError('Session not found');
   }
 
-  // The invalidated device must stop receiving pushes: remove its active FCM
-  // token from the user's notification pool.
   if (existing.activeFcmToken) {
     await removeToken(uid, existing.activeFcmToken).catch(() => undefined);
   }
@@ -230,9 +194,6 @@ export async function logoutSession(
 
   await deleteSession(uid);
 
-  // The logging-out device must stop receiving pushes. Even though the client
-  // also best-effort unregisters its token, doing this server-side guarantees
-  // the token leaves the notification pool regardless of client state.
   if (existing.activeFcmToken) {
     await removeToken(uid, existing.activeFcmToken).catch(() => undefined);
   }
@@ -247,15 +208,6 @@ export interface PasswordResetInvalidationResult {
   invalidated: boolean;
 }
 
-/**
- * Password-reset flow: once a reset is requested every previously-issued
- * credential is suspect, so the account's active session is invalidated and
- * its refresh token revoked. The session record goes `invalidatedAt` (the
- * active device's status poll signs it out) while `revokeRefreshTokens`
- * makes any token issued before the reset fail `requireAuth` immediately.
- * Unknown accounts resolve silently to `{ invalidated: false }` so callers
- * cannot enumerate registered emails.
- */
 export async function invalidateOnPasswordReset(
   email: string,
 ): Promise<PasswordResetInvalidationResult> {
@@ -270,16 +222,12 @@ export async function invalidateOnPasswordReset(
 
   try {
     await getAuth(app).revokeRefreshTokens(uid);
-  } catch {
-    // Refresh-token revocation is best-effort: the session record below is
-    // still invalidated, which is what the active device polls on.
-  }
+  } catch {}
 
   const existing = await getSession(uid);
   if (existing && !existing.invalidatedAt) {
     await invalidateSession(uid);
-    // The invalidated device must stop receiving pushes after a password
-    // reset drops the account's existing session.
+
     if (existing.activeFcmToken) {
       await removeToken(uid, existing.activeFcmToken).catch(() => undefined);
     }
@@ -324,12 +272,6 @@ export async function updateActiveFcmToken(
   return updateSessionFcmToken(uid, fcmToken);
 }
 
-/**
- * Returns the FCM token of the currently active device for a user, or null if
- * no active session exists or no token was registered. Used by the notification
- * service to target only the latest device instead of broadcasting to all
- * registered tokens.
- */
 export async function getActiveSessionFcmToken(
   uid: string,
 ): Promise<string | null> {

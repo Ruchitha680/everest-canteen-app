@@ -33,14 +33,6 @@ export async function establishRegistrationSession(
   }
 }
 
-// The emailed SIGN-IN link landing in the app proves inbox ownership, but
-// per the deferred-registration flow nothing is provisioned yet: the raw
-// link is stashed so Create Account can authenticate + create the account
-// with the chosen password later.
-//
-// On native deep links window.location.href is meaningless, so when an
-// oobCode is available we reconstruct the Firebase auth-action URL that
-// signInWithEmailLink expects.
 export async function stashEmailLinkForDeferredAuthentication(
   oobCode?: string,
 ): Promise<void> {

@@ -10,10 +10,6 @@ const PADDING_SCALE = {
   tight: 'md',
 } as const;
 
-/**
- * `radius` lets dense feature cards adopt the Menu card's 18pt corner
- * (`radius.field`) instead of the shared 28pt surface corner.
- */
 export function createStyles(
   theme: Theme,
   padding: CardPadding = 'default',
