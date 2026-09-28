@@ -474,22 +474,14 @@ export async function resolvePaymentStatus(
 
   if (intent.status !== 'pending') {
     if (intent.status === 'fulfilled') {
-      try {
-        await createOrderForPaidIntent({
-          intent,
-          razorpayPaymentId:
-            typeof intent.razorpayPaymentId === 'string'
-              ? intent.razorpayPaymentId
-              : '',
-          notifyUser: true,
-        });
-      } catch (err) {
-        console.warn(
-          `[orderService] Reconcile user notification for fulfilled intent ` +
-            `${orderId} failed, continuing as paid:`,
-          err,
-        );
-      }
+      await createOrderForPaidIntent({
+        intent,
+        razorpayPaymentId:
+          typeof intent.razorpayPaymentId === 'string'
+            ? intent.razorpayPaymentId
+            : '',
+        notifyUser: true,
+      }).catch(() => undefined);
       return { paid: true, orderId };
     }
     return { paid: false };
