@@ -4,6 +4,7 @@ import { enableWebNotifications } from '../../notifications/hooks/useFCMToken';
 import { setNotificationsEnabled as persistNotificationsEnabled } from '../services/profileService';
 import {
   getNotificationsEnabledSync,
+  markNotificationSettingsTrip,
   readNotificationChoice,
   readNotificationsEnabled,
   requestNotificationPermission,
@@ -16,13 +17,22 @@ export function useNotificationPreference(
   getIdToken: () => Promise<string | null>,
 ): {
   enabled: boolean;
+  optedOut: boolean;
   setEnabled: (value: boolean) => Promise<void>;
 } {
   const [enabled, setEnabledState] = useState(getNotificationsEnabledSync);
+  const [optedOut, setOptedOut] = useState(false);
   const resampleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlight = useRef<Promise<void> | null>(null);
   const userChoiceRef = useRef<boolean | null>(null);
   const lastDeviceRef = useRef<boolean | null>(null);
   const lastPersistedRef = useRef<boolean | null>(null);
+
+  const recordChoice = useCallback(async (value: boolean) => {
+    userChoiceRef.current = value;
+    setOptedOut(!value);
+    await writeNotificationChoice(value).catch(() => undefined);
+  }, []);
 
   const persistToServer = useCallback(
     async (value: boolean) => {
@@ -43,8 +53,7 @@ export function useNotificationPreference(
       lastDeviceRef.current = device;
 
       if (previousDevice === false && device === true) {
-        userChoiceRef.current = true;
-        await writeNotificationChoice(true).catch(() => undefined);
+        await recordChoice(true);
         await setNotificationPreference(true);
         if (persist) {
           await persistToServer(true);
@@ -58,8 +67,7 @@ export function useNotificationPreference(
         await setNotificationPreference(effective);
       }
       if (!device && choice !== false) {
-        userChoiceRef.current = false;
-        await writeNotificationChoice(false).catch(() => undefined);
+        await recordChoice(false);
       }
       if (persist) {
         if (effective) {
@@ -71,7 +79,7 @@ export function useNotificationPreference(
         }
       }
     },
-    [persistToServer],
+    [persistToServer, recordChoice],
   );
 
   useEffect(() => {
@@ -79,6 +87,7 @@ export function useNotificationPreference(
     void readNotificationChoice()
       .then((choice) => {
         userChoiceRef.current = choice;
+        setOptedOut(choice === false);
         return active ? applyDeviceSample(true) : undefined;
       })
       .catch(() => undefined);
@@ -113,36 +122,49 @@ export function useNotificationPreference(
 
   const setEnabled = useCallback(
     async (value: boolean) => {
-      if (Platform.OS === 'android' && !value) {
-        Linking.openSettings().catch(() => undefined);
-        return;
+      if (inFlight.current) {
+        return inFlight.current;
       }
-      if (value) {
-        const granted = await requestNotificationPermission();
-        if (!granted) {
-          if (
-            Platform.OS === 'android' &&
-            !(await readNotificationsEnabled().catch(() => false))
-          ) {
-            Linking.openSettings().catch(() => undefined);
-          }
+      const run = async () => {
+        if (Platform.OS === 'android' && !value) {
+          await markNotificationSettingsTrip();
+          Linking.openSettings().catch(() => undefined);
           return;
         }
-        if (Platform.OS === 'web') {
-          await enableWebNotifications(getIdToken).catch(() => undefined);
+        if (value) {
+          const granted = await requestNotificationPermission();
+          if (!granted) {
+            if (
+              Platform.OS === 'android' &&
+              !(await readNotificationsEnabled().catch(() => false))
+            ) {
+              Linking.openSettings().catch(() => undefined);
+            }
+            return;
+          }
+          // On mobile browsers the prompt is only honored from this user gesture
+          // (a tap). Register the browser's FCM token now so a granted permission
+          // actually delivers pushes instead of waiting for a hook re-register.
+          if (Platform.OS === 'web') {
+            await enableWebNotifications(getIdToken).catch(() => undefined);
+          }
         }
-      }
-      userChoiceRef.current = value;
-      if (Platform.OS !== 'web') {
-        lastDeviceRef.current = await readNotificationsEnabled().catch(
-          () => lastDeviceRef.current,
-        );
-      }
-      await writeNotificationChoice(value).catch(() => undefined);
-      await setNotificationPreference(value);
-      await persistToServer(value);
+        await recordChoice(value);
+        if (Platform.OS !== 'web') {
+          lastDeviceRef.current = await readNotificationsEnabled().catch(
+            () => lastDeviceRef.current,
+          );
+        }
+        await setNotificationPreference(value);
+        await persistToServer(value);
+      };
+      const pending = run().finally(() => {
+        inFlight.current = null;
+      });
+      inFlight.current = pending;
+      await pending;
     },
-    [getIdToken, persistToServer],
+    [getIdToken, persistToServer, recordChoice],
   );
 
   useEffect(() => {
@@ -186,5 +208,5 @@ export function useNotificationPreference(
     };
   }, [setEnabled]);
 
-  return { enabled, setEnabled };
+  return { enabled, optedOut, setEnabled };
 }
