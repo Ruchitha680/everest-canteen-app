@@ -5,6 +5,7 @@ import renderer from 'react-test-renderer';
 import {
   getNotificationsEnabledSync,
   markNotificationSettingsTrip,
+  openNotificationSettings,
   readNotificationChoice,
   readNotificationsEnabled,
   requestNotificationPermission,
@@ -35,6 +36,7 @@ jest.mock('../services/notificationPreference', () => {
     readNotificationChoice: jest.fn(async () => null),
     writeNotificationChoice: jest.fn(async () => undefined),
     markNotificationSettingsTrip: jest.fn(async () => undefined),
+    openNotificationSettings: jest.fn(async () => undefined),
     consumeNotificationSettingsTrip: jest.fn(async () => false),
     setNotificationPreference: jest.fn(async (value: boolean) => {
       emit(value);
@@ -60,6 +62,7 @@ const mockReadNotificationsEnabled = readNotificationsEnabled as jest.Mock;
 const mockReadChoice = readNotificationChoice as jest.Mock;
 const mockWriteChoice = writeNotificationChoice as unknown as jest.Mock;
 const mockMarkSettingsTrip = markNotificationSettingsTrip as jest.Mock;
+const mockOpenNotificationSettings = openNotificationSettings as jest.Mock;
 let mockAppStateAddEventListener: jest.SpyInstance;
 let mockOpenSettings: jest.SpyInstance;
 
@@ -74,6 +77,9 @@ function mockAppStateAndSettings(): void {
   mockOpenSettings = jest
     .spyOn(Linking, 'openSettings')
     .mockResolvedValue(undefined);
+  mockOpenNotificationSettings.mockImplementation(async () => {
+    await Linking.openSettings();
+  });
 }
 
 function restoreAppStateAndSettings(): void {
@@ -187,6 +193,7 @@ function resetMocks(devicePermission: boolean, choice: boolean | null): void {
   mockGetIdToken.mockClear().mockResolvedValue('token-1');
   mockAppStateAddEventListener.mockReturnValue({ remove: jest.fn() });
   mockOpenSettings.mockResolvedValue(undefined);
+  mockOpenNotificationSettings.mockClear();
   (getNotificationsEnabledSync as jest.Mock).mockClear();
 }
 
@@ -279,7 +286,7 @@ describe('useNotificationPreference on Android (device settings sync)', () => {
 
     await press(tree, 'set-off');
 
-    expect(mockOpenSettings).toHaveBeenCalledTimes(1);
+    expect(mockOpenNotificationSettings).toHaveBeenCalledTimes(1);
     expect(states[states.length - 1]).toBe(true);
     expect(mockSet).not.toHaveBeenCalledWith(false);
     expect(mockWriteChoice).not.toHaveBeenCalledWith(false);
@@ -399,7 +406,7 @@ describe('useNotificationPreference on Android (device settings sync)', () => {
     await press(tree, 'set-on');
 
     expect(mockSet).not.toHaveBeenCalled();
-    expect(mockOpenSettings).toHaveBeenCalledTimes(1);
+    expect(mockOpenNotificationSettings).toHaveBeenCalledTimes(1);
   });
 
   it('never asks the OS for permission again while turning notifications off', async () => {
