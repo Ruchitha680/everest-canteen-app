@@ -3,12 +3,14 @@ import { Platform } from 'react-native';
 
 import {
   ensureNotificationsForAction,
+  readNotificationChoice,
   readNotificationPreference,
   readNotificationsEnabled,
   refreshNotificationPreference,
   setNotificationPreference,
   subscribeNotificationsEnabled,
   watchWebNotificationPermissionChanges,
+  writeNotificationChoice,
 } from './notificationPreference';
 import type { DevicePermissionReader } from './notificationPreference';
 
@@ -160,6 +162,45 @@ describe('notificationPreference', () => {
       expect(listener).toHaveBeenCalledWith(false);
 
       unsubscribe();
+    });
+  });
+
+  describe('explicit toggle choice storage', () => {
+    beforeEach(() => {
+      Platform.OS = 'android';
+    });
+
+    afterEach(async () => {
+      await AsyncStorage.clear();
+    });
+
+    it('reports no choice until the user toggles', async () => {
+      await expect(readNotificationChoice()).resolves.toBeNull();
+    });
+
+    it('round-trips an opt-out so a live permission cannot mask it', async () => {
+      await writeNotificationChoice(false);
+
+      await expect(readNotificationChoice()).resolves.toBe(false);
+      await expect(
+        AsyncStorage.getItem('profile.notifications-choice.v1'),
+      ).resolves.toBe('false');
+    });
+
+    it('round-trips an opt-in', async () => {
+      await writeNotificationChoice(true);
+
+      await expect(readNotificationChoice()).resolves.toBe(true);
+    });
+
+    it('keeps the choice separate from the effective preference', async () => {
+      await setNotificationPreference(false);
+      await writeNotificationChoice(true);
+
+      await expect(readNotificationChoice()).resolves.toBe(true);
+      await expect(
+        AsyncStorage.getItem('profile.notifications-enabled.v1'),
+      ).resolves.toBe('false');
     });
   });
 
