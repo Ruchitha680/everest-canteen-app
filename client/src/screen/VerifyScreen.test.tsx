@@ -338,11 +338,9 @@ describe('VerifyScreen', () => {
       },
     );
 
-    // Blocked in place: no navigation fires automatically for a duplicate.
     expect(mockRouterReplace).not.toHaveBeenCalled();
     expect(mockRouterBack).not.toHaveBeenCalled();
 
-    // The user can choose to go sign in from the action button.
     const signInLink = root.findByProps({ testID: 'verify-go-signin' });
     await act(async () => {
       signInLink.props.onPress();
