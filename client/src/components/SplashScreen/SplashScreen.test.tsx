@@ -30,6 +30,13 @@ jest.mock('../../features/auth/context/SessionContext', () => ({
   }),
 }));
 
+let mockPendingSettingsTrip = false;
+const mockConsumeSettingsTrip = jest.fn(async () => mockPendingSettingsTrip);
+
+jest.mock('../../features/profile/services/notificationPreference', () => ({
+  consumeNotificationSettingsTrip: () => mockConsumeSettingsTrip(),
+}));
+
 async function renderSplash(colorScheme?: 'light' | 'dark' | null) {
   let tree: renderer.ReactTestRenderer | undefined;
 
@@ -61,6 +68,8 @@ describe('SplashScreen', () => {
     mockSessionState.isAuthenticated = false;
     mockSessionState.role = null;
     mockSessionState.user = null;
+    mockPendingSettingsTrip = false;
+    mockConsumeSettingsTrip.mockClear();
     jest.useFakeTimers();
   });
 
@@ -218,6 +227,52 @@ describe('SplashScreen', () => {
 
     expect(mockReplace).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/menu?role=user');
+  });
+
+  it('returns straight to the profile screen after a notification settings trip', async () => {
+    mockSessionState.isLoading = false;
+    mockSessionState.isAuthenticated = true;
+    mockSessionState.role = 'user';
+    mockSessionState.user = { uid: 'uid-9', email: 'm@everest.engineering' };
+    mockPendingSettingsTrip = true;
+
+    await renderSplash();
+
+    await act(async () => {
+      jest.advanceTimersByTime(SPLASH_MIN_VISIBLE_MS);
+    });
+
+    expect(mockConsumeSettingsTrip).toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/profile?role=user');
+  });
+
+  it('consumes the settings trip so the next launch starts at the role home', async () => {
+    mockSessionState.isLoading = false;
+    mockSessionState.isAuthenticated = true;
+    mockSessionState.role = 'user';
+    mockSessionState.user = { uid: 'uid-9', email: 'm@everest.engineering' };
+
+    await renderSplash();
+    await act(async () => {
+      jest.advanceTimersByTime(SPLASH_MIN_VISIBLE_MS);
+    });
+
+    expect(mockConsumeSettingsTrip).toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/menu?role=user');
+  });
+
+  it('never sends a signed-out member to the profile screen', async () => {
+    mockSessionState.isLoading = false;
+    mockPendingSettingsTrip = true;
+
+    await renderSplash();
+    await act(async () => {
+      jest.advanceTimersByTime(SPLASH_MIN_VISIBLE_MS);
+    });
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/sign-in');
   });
 
   it('exits to sign-in when there is no valid session', async () => {
