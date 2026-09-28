@@ -42,16 +42,23 @@ export function createStyles(theme: Theme) {
     },
     arrow: {
       position: 'absolute',
-      bottom: -arrowSize,
       alignSelf: 'center',
       width: 0,
       height: 0,
       borderLeftWidth: arrowSize,
       borderRightWidth: arrowSize,
-      borderTopWidth: arrowSize,
       borderLeftColor: 'transparent',
       borderRightColor: 'transparent',
+    },
+    arrowAbove: {
+      bottom: -arrowSize,
+      borderTopWidth: arrowSize,
       borderTopColor: bubbleBg,
+    },
+    arrowBelow: {
+      top: -arrowSize,
+      borderBottomWidth: arrowSize,
+      borderBottomColor: bubbleBg,
     },
     text: {
       color: bubbleText,

@@ -2,6 +2,8 @@ import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
 
+export const MAX_TOOLTIP_WIDTH = 150;
+
 export const createStyles = (
   { colors, radius, spacing, typography, fonts }: Theme,
   sizes: { scale: (base: number) => number } = {
@@ -37,6 +39,7 @@ export const createStyles = (
       fontSize: s(typography.size.sm),
       lineHeight: s(typography.size.sm + 4),
       color: colors.heading,
+      ...typography.wrap,
     },
     nameStrikethrough: {
       textDecorationLine: 'line-through',
@@ -47,6 +50,9 @@ export const createStyles = (
       alignItems: 'center',
       gap: spacing.sm,
       flexShrink: 1,
+    },
+    nameGutter: {
+      width: MAX_TOOLTIP_WIDTH,
     },
     unavailableBadge: {
       backgroundColor: colors.lightDelete,

@@ -202,8 +202,8 @@
     "maxQtyNotWhole": "Max Qty must be a whole number",
     "maxQtyAtLeastOne": "Max Qty must be at least 1",
     "maxQtyTooLow": "Max Qty must be at least the Min Qty",
-    "minQuantityTooltip": "Minimum order is {minQty} units",
-    "maxQuantityTooltip": "Maximum order is {maxQty} units"
+    "minQuantityTooltip": "Min order is {minQty} units",
+    "maxQuantityTooltip": "Max order is {maxQty} units"
   },
 
   "tickets": {

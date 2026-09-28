@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   Pressable,
   Text,
@@ -17,15 +18,17 @@ export interface QuantityStepperStyleOverrides {
   count?: StyleProp<TextStyle>;
 }
 
-interface QuantityStepperProps {
+export interface QuantityStepperProps {
   quantity: number;
   onIncrement: () => void;
   onDecrement: () => void;
   disabled?: boolean;
   min?: number;
+  allowEmpty?: boolean;
   max?: number;
   minTooltip?: string;
   maxTooltip?: string;
+  tooltipMaxWidth?: number;
   testID?: string;
   styleOverrides?: QuantityStepperStyleOverrides;
 }
@@ -36,16 +39,23 @@ export function QuantityStepper({
   onDecrement,
   disabled = false,
   min,
+  allowEmpty = false,
   max,
   minTooltip,
   maxTooltip,
+  tooltipMaxWidth,
   testID = 'quantity-stepper',
   styleOverrides,
 }: QuantityStepperProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
-  const atMin = min !== undefined && quantity <= min;
+
+  const enforcedMin = min !== undefined && min > 1;
+  const effectiveMin = allowEmpty ? (enforcedMin ? (min as number) : 0) : min;
+
+  const atMin = effectiveMin !== undefined && quantity <= effectiveMin;
   const atMax = max !== undefined && quantity >= max;
+  const sharedAnchorRef = useRef<React.ElementRef<typeof Pressable>>(null);
 
   return (
     <View
@@ -57,7 +67,9 @@ export function QuantityStepper({
       ]}
     >
       <Tooltip
-        content={atMin ? (minTooltip ?? '') : ''}
+        content={enforcedMin && atMin ? (minTooltip ?? '') : ''}
+        maxWidth={tooltipMaxWidth}
+        anchorRef={sharedAnchorRef}
         testID={`${testID}-decrement-tooltip`}
       >
         <Pressable
@@ -80,6 +92,7 @@ export function QuantityStepper({
           </Text>
         </Pressable>
       </Tooltip>
+
       <Text
         testID={`${testID}-count`}
         style={[
@@ -90,12 +103,16 @@ export function QuantityStepper({
       >
         {quantity}
       </Text>
+
       <Tooltip
         content={atMax ? (maxTooltip ?? '') : ''}
+        maxWidth={tooltipMaxWidth}
+        anchorRef={sharedAnchorRef}
         testID={`${testID}-increment-tooltip`}
       >
         <Pressable
           testID={`${testID}-increment`}
+          ref={sharedAnchorRef}
           accessibilityRole="button"
           accessibilityLabel="Increase quantity"
           accessibilityState={{ disabled: disabled || atMax }}

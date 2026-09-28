@@ -9,7 +9,7 @@ import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
 import type { CartLine } from '../../types';
-import { createStyles } from './CartLineRow.styles';
+import { createStyles, MAX_TOOLTIP_WIDTH } from './CartLineRow.styles';
 
 interface CartLineRowProps {
   item: CartLine;
@@ -54,6 +54,8 @@ export function CartLineRow({ item, showDivider }: CartLineRowProps) {
               </Text>
             </View>
           ) : null}
+
+          {item.maxQuantity ? <View style={styles.nameGutter} /> : null}
         </View>
 
         <View style={styles.metaRow}>
@@ -74,6 +76,7 @@ export function CartLineRow({ item, showDivider }: CartLineRowProps) {
                   cart.decrement(item.id, item.minQuantity ?? undefined)
                 }
                 min={item.minQuantity ?? undefined}
+                allowEmpty
                 minTooltip={
                   item.minQuantity
                     ? strings.menu.minQuantityTooltip.replace(
@@ -91,6 +94,7 @@ export function CartLineRow({ item, showDivider }: CartLineRowProps) {
                       )
                     : undefined
                 }
+                tooltipMaxWidth={MAX_TOOLTIP_WIDTH}
                 testID={`cart-stepper-${item.id}`}
                 disabled={item.isUnavailable}
               />

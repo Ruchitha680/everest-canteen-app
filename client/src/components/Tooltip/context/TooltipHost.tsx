@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import type { StyleProp, TextStyle } from 'react-native';
 
 import type { TooltipStyles } from '../Tooltip.styles';
+import type { VerticalSide } from '../positioning';
 import { TooltipOverlay } from '../TooltipOverlay';
 
 export interface TooltipEntry {
@@ -17,6 +18,8 @@ export interface TooltipEntry {
   content: string;
   styles: TooltipStyles;
   textStyle?: StyleProp<TextStyle> | undefined;
+  placement: VerticalSide;
+  maxWidth?: number;
   triggerRef: React.RefObject<unknown> | React.MutableRefObject<unknown>;
 }
 
@@ -63,6 +66,7 @@ export function TooltipHostProvider({ children }: { children: ReactNode }) {
       const changed = hovered
         ? bubbleHoveredRef.current.add(id)
         : bubbleHoveredRef.current.delete(id);
+
       if (changed) {
         commit();
       }
@@ -71,7 +75,12 @@ export function TooltipHostProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<TooltipHostContextValue>(
-    () => ({ register, unregister, isBubbleHovered, setBubbleHovered }),
+    () => ({
+      register,
+      unregister,
+      isBubbleHovered,
+      setBubbleHovered,
+    }),
     [register, unregister, isBubbleHovered, setBubbleHovered],
   );
 
@@ -85,6 +94,7 @@ export function TooltipHostProvider({ children }: { children: ReactNode }) {
 
 export function useTooltipHost(): TooltipHostContextValue {
   const ctx = useContext(TooltipHostContext);
+
   if (ctx) {
     return ctx;
   }
