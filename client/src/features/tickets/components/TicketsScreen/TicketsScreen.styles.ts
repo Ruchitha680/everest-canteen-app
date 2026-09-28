@@ -6,9 +6,6 @@ interface TicketsScreenStyleParams {
   compact: boolean;
 }
 
-// The tab bar footer already absorbs the safe-area inset, so a fixed offset
-// keeps the gap between the floating button and the footer identical across
-// every device (vs. adding the device-specific inset here).
 const FLOAT_BOTTOM_OFFSET = 20;
 
 export const createStyles = (

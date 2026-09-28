@@ -29,8 +29,6 @@ export const HEADER_WORDMARK_SIZE = wordmarkSize;
 const INTRO_TOP_PADDING = 16;
 const INTRO_SUBTITLE_GAP = 11;
 
-/** Shared auth intro heading typography, reused by every auth screen so a
- * given screen's title/subtitle always match the Sign-In page. */
 export const INTRO_TITLE_FONT = fonts.bold;
 export const INTRO_TITLE_SIZE_COMPACT = 26;
 export const INTRO_TITLE_SIZE_WIDE = 34;
@@ -41,7 +39,6 @@ export const INTRO_SUBTITLE_LINE_HEIGHT = 24;
 
 const SUBMIT_HEIGHT = 64;
 
-/** Primary CTA label size, shared by every auth screen's primary button. */
 export const SUBMIT_LABEL_SIZE = 18;
 
 export const createStyles = (

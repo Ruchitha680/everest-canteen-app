@@ -31,9 +31,6 @@ export async function userExistsHandler(
       );
       return;
     }
-
-    // Profiles store lowercased emails (see userProfileService), so the
-    // lookup value is normalized the same way.
     ok(res, { exists: await userDocumentExists(email.toLowerCase()) });
   } catch (error) {
     next(error);

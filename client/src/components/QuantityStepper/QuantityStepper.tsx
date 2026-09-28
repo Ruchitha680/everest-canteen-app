@@ -22,27 +22,14 @@ interface QuantityStepperProps {
   onIncrement: () => void;
   onDecrement: () => void;
   disabled?: boolean;
-  /** Hard floor: "−" no-ops (and renders disabled) at this count. */
   min?: number;
-  /** Hard ceiling: "+" no-ops (and renders disabled) at this count. */
   max?: number;
-  /** Optional explanation shown on the "−" button when it is disabled at the
-   *  minimum bound. */
   minTooltip?: string;
-  /** Optional explanation shown on the "+" button when it is disabled at the
-   *  maximum bound. */
   maxTooltip?: string;
   testID?: string;
   styleOverrides?: QuantityStepperStyleOverrides;
 }
 
-/**
- * Compact − / count / + pill anchored to the bottom-right of an item card,
- * feeding the shared cart. Quantity is clamped at zero by the cart context,
- * so rapid taps can never go negative (spec 006). Optional min/max bounds
- * disable the corresponding button at the edges (e.g. the Min Qty field's
- * 1–20 range) without changing any other behavior.
- */
 export function QuantityStepper({
   quantity,
   onIncrement,

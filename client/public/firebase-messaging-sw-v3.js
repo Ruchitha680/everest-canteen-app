@@ -133,11 +133,9 @@ self.addEventListener('message', function (event) {
 });
 
 self.addEventListener('install', function () {
-  console.log('[FCM SW] Installing...');
   self.skipWaiting();
 });
 
 self.addEventListener('activate', function (event) {
-  console.log('[FCM SW] Activating...');
   event.waitUntil(self.clients.claim());
 });

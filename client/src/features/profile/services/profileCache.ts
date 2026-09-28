@@ -11,7 +11,6 @@ interface CacheEntry {
 
 let cachedEntry: CacheEntry | null = null;
 
-// Hydrate from storage on module load so a revisit paints the last profile.
 void AsyncStorage.getItem(PROFILE_STORAGE_KEY)
   .then((raw) => {
     if (!raw) {

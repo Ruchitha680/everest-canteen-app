@@ -22,13 +22,6 @@ function warnSnapshotFailedOnce(): void {
   warnedSnapshotFailed = true;
 }
 
-/**
- * Persistence + sync for the chef's pending queue, mirroring the shared
- * machinery in canteenStatusStorage.ts: an AsyncStorage cache for instant
- * paint and offline tolerance, a Firestore snapshot channel on web, and an
- * authenticated API poll fallback everywhere else.
- */
-
 function isOrderSummary(value: unknown): value is OrderSummary {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -45,7 +38,6 @@ function isOrderSummary(value: unknown): value is OrderSummary {
   );
 }
 
-/** Loads the cached queue; null when nothing valid is stored yet. */
 export async function loadKitchenQueue(): Promise<OrderSummary[] | null> {
   try {
     const raw = await AsyncStorage.getItem(KITCHEN_QUEUE_STORAGE_KEY);
@@ -63,7 +55,6 @@ export async function loadKitchenQueue(): Promise<OrderSummary[] | null> {
   }
 }
 
-/** Persists the queue; failures are non-fatal like the other caches. */
 export async function saveKitchenQueue(orders: OrderSummary[]): Promise<void> {
   try {
     await AsyncStorage.setItem(
@@ -163,9 +154,6 @@ export function subscribeToKitchenQueue(
             (orders) => {
               void saveKitchenQueue(orders).then(handler);
             },
-            // Snapshot failed (network/rules): keep the known queue on screen.
-            // A timer HTTP poll here would flood the web network tab, so we
-            // rely on focus/mount refetches instead.
             () => {
               warnSnapshotFailedOnce();
             },

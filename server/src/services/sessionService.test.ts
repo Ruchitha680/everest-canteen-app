@@ -126,7 +126,6 @@ describe('sessionService', () => {
           invalidatedAt: null,
         }),
       );
-      // The non-takeover model path must not run.
       expect(mockGetSession).not.toHaveBeenCalled();
     });
 

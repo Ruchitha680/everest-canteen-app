@@ -15,8 +15,6 @@ import { sendRegistrationLink } from './authService';
 const mockSendSignInLinkToEmail = jest.mocked(sendSignInLinkToEmail);
 
 describe('sendRegistrationLink', () => {
-  // EXPO_PUBLIC_VERIFICATION_CONTINUE_URL is inlined by the Expo babel
-  // pipeline, so its override path cannot be exercised at test runtime.
   beforeEach(() => {
     mockSendSignInLinkToEmail.mockReset();
     (Platform as { OS: string }).OS = 'ios';

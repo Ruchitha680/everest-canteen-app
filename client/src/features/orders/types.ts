@@ -37,6 +37,7 @@ export interface OrderSummary {
   status: OrderStatus;
   createdAt: string;
   completedAt?: string;
+  razorpayOrderId?: string;
   items: OrderLineItem[];
   amountPaise: number;
   currency: 'INR';

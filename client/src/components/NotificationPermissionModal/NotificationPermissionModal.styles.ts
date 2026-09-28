@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
-const MODAL_WIDTH = 420;
+const MODAL_WIDTH = 560;
 const MODAL_RADIUS = 28;
 const HEADING_BODY_GAP = 10;
 const MOBILE_SIDE_MARGIN = 40;
@@ -29,7 +29,7 @@ export const createStyles = (
       ...shadow,
       paddingTop: spacing.xl,
       paddingHorizontal: spacing.xl,
-      paddingBottom: spacing.lg,
+      paddingBottom: spacing.xl,
     },
     closeButton: {
       position: 'absolute',

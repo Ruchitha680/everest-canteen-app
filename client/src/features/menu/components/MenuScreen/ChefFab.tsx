@@ -1,0 +1,32 @@
+import { Pressable, Text } from 'react-native';
+
+import strings from '../../../../constants/strings.json';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { createStyles } from './MenuScreen.styles';
+
+export function ChefFab({
+  compact,
+  bottomInset,
+  right,
+  onPress,
+}: {
+  compact: boolean;
+  bottomInset: number;
+  right: number;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const styles = createStyles(theme, { compact, bottomInset });
+
+  return (
+    <Pressable
+      testID="fab-add-item"
+      accessibilityRole="button"
+      accessibilityLabel={strings.menu.addItem}
+      style={[styles.fab, { right }]}
+      onPress={onPress}
+    >
+      <Text style={styles.fabIcon}>+</Text>
+    </Pressable>
+  );
+}

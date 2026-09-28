@@ -11,7 +11,6 @@ interface CategoryFilterBarProps {
   categories: MenuCategory[];
   selectedId: string;
   onSelect: (categoryId: string) => void;
-  /** Chef-only: shows an inline "add category" affordance. */
   isChef?: boolean;
   onAddCategory?: () => void;
 }

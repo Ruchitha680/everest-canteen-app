@@ -15,6 +15,7 @@ import {
   transitionOrderToDone,
 } from '../models/orderModel';
 import { normalizeIndianPhone } from '../utils/phone';
+import { logger } from '../utils/logger';
 import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
 import type {
   OrderDocument,
@@ -24,8 +25,9 @@ import type {
 } from '../types/order';
 import type { UserDocument } from '../types/user';
 import {
+  sendNewOrderToChefs,
   sendOrderCompletedNotification,
-  sendOrderPlacedNotification,
+  sendOrderPlacedUserNotification,
 } from './notificationService';
 import { emitOrdersChange } from './ordersEvents';
 
@@ -88,7 +90,7 @@ async function fetchRazorpayOrderPayments(
     );
 
     if (!response.ok) {
-      console.warn(
+      logger.warn(
         `[orderService] Razorpay payments fetch HTTP ${response.status} ` +
           `for order ${razorpayOrderId}`,
       );
@@ -100,7 +102,7 @@ async function fetchRazorpayOrderPayments(
       ? (payload.items as RazorpayOrderPayment[])
       : [];
   } catch (err) {
-    console.warn(
+    logger.warn(
       `[orderService] Razorpay payments fetch unreachable for order ` +
         `${razorpayOrderId}:`,
       err,
@@ -135,7 +137,7 @@ async function captureRazorpayPayment(
     );
 
     if (!response.ok) {
-      console.warn(
+      logger.warn(
         `[orderService] Razorpay capture HTTP ${response.status} ` +
           `for payment ${paymentId}`,
       );
@@ -144,13 +146,13 @@ async function captureRazorpayPayment(
 
     const payload = (await response.json()) as { status?: unknown };
     const captured = payload.status === 'captured';
-    console.log(
+    logger.info(
       `[orderService] Razorpay capture ${paymentId}: ` +
         `status=${payload.status}`,
     );
     return captured;
   } catch (err) {
-    console.warn(
+    logger.warn(
       `[orderService] Razorpay capture unreachable for payment ` +
         `${paymentId}:`,
       err,
@@ -185,7 +187,7 @@ async function getUserProfileForOrder(
     fullName = snapshot.get('fullName');
     phoneNumber = snapshot.get('phoneNumber');
   } catch (error) {
-    console.error(
+    logger.error(
       `[orderService] Failed to resolve profile for uid=${uid} at order time`,
       error,
     );
@@ -238,7 +240,7 @@ async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
     );
 
     if (!response.ok) {
-      console.warn(
+      logger.warn(
         `[orderService] Razorpay verification HTTP ${response.status} ` +
           `for ${razorpayPaymentId}; proceeding on signature authority`,
       );
@@ -251,13 +253,13 @@ async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
     };
 
     if (payload.status !== 'captured') {
-      console.warn(
+      logger.warn(
         `[orderService] Payment ${razorpayPaymentId} reports status ` +
           `${JSON.stringify(payload.status)}; proceeding on signature authority`,
       );
     }
   } catch (err) {
-    console.warn(
+    logger.warn(
       `[orderService] Razorpay verification unreachable for ` +
         `${razorpayPaymentId}; proceeding on signature authority`,
       err,
@@ -272,6 +274,7 @@ export async function createOrderForPaidIntent(input: {
   customerName?: string;
   customerPhone?: string;
   fcmToken?: string;
+  notifyUser?: boolean;
 }): Promise<{
   order: OrderDocument;
   created: boolean;
@@ -334,9 +337,13 @@ export async function createOrderForPaidIntent(input: {
     buildOrder,
   );
 
-  if (claim.kind === 'created') {
-    emitOrdersChange({ uid: intent.uid });
+  const created = claim.kind === 'created';
 
+  if (created) {
+    emitOrdersChange({ uid: intent.uid });
+  }
+
+  if (created || input.notifyUser) {
     try {
       const userDoc = await getCanteenFirestore()
         .collection('users')
@@ -346,25 +353,36 @@ export async function createOrderForPaidIntent(input: {
       if (userDoc.exists) {
         const user = userDoc.data() as UserDocument;
 
-        await sendOrderPlacedNotification(
-          claim.order,
-          user,
-          typeof input.fcmToken === 'string' ? input.fcmToken : undefined,
-        );
+        if (created) {
+          await sendNewOrderToChefs(claim.order, user);
+        }
+
+        if (input.notifyUser && !claim.order.userNotifiedAt) {
+          await sendOrderPlacedUserNotification(
+            claim.order,
+            typeof input.fcmToken === 'string' ? input.fcmToken : undefined,
+          );
+          if (claim.orderDocId) {
+            await getCanteenFirestore()
+              .collection('orders')
+              .doc(claim.orderDocId)
+              .update({ userNotifiedAt: new Date().toISOString() });
+          }
+        }
       } else {
-        console.warn(
+        logger.warn(
           `[Order] User doc not found for uid ${intent.uid}, ` +
             `skipping notification`,
         );
       }
     } catch (err) {
-      console.error('[Order] Error triggering notification:', err);
+      logger.error('[Order] Error triggering notification:', err);
     }
   }
 
   return {
     order: claim.order,
-    created: claim.kind === 'created',
+    created,
   };
 }
 
@@ -425,6 +443,7 @@ export async function confirmPaymentAndCreateOrder(
     customerName: body.customerName,
     customerPhone: body.customerPhone,
     fcmToken: body.fcmToken,
+    notifyUser: true,
   });
 
   return { order };
@@ -454,16 +473,33 @@ export async function resolvePaymentStatus(
   }
 
   if (intent.status !== 'pending') {
-    return intent.status === 'fulfilled'
-      ? { paid: true, orderId }
-      : { paid: false };
+    if (intent.status === 'fulfilled') {
+      try {
+        await createOrderForPaidIntent({
+          intent,
+          razorpayPaymentId:
+            typeof intent.razorpayPaymentId === 'string'
+              ? intent.razorpayPaymentId
+              : '',
+          notifyUser: true,
+        });
+      } catch (err) {
+        console.warn(
+          `[orderService] Reconcile user notification for fulfilled intent ` +
+            `${orderId} failed, continuing as paid:`,
+          err,
+        );
+      }
+      return { paid: true, orderId };
+    }
+    return { paid: false };
   }
 
   const payments = await fetchRazorpayOrderPayments(orderId);
   const payment = selectCaptureablePayment(payments);
 
   if (!payment) {
-    console.warn(
+    logger.warn(
       `[orderService] No captured or authorized Razorpay payment for ` +
         `${orderId}; resolving as not paid`,
     );
@@ -472,7 +508,7 @@ export async function resolvePaymentStatus(
 
   const paymentId = typeof payment.id === 'string' ? payment.id : '';
   if (!paymentId) {
-    console.warn(
+    logger.warn(
       `[orderService] Razorpay payment without an id for order ${orderId}; ` +
         'resolving as not paid',
     );
@@ -494,6 +530,7 @@ export async function resolvePaymentStatus(
     razorpayPaymentId: paymentId,
     email: options?.email,
     fcmToken: options?.fcmToken,
+    notifyUser: true,
   });
 
   return { paid: true, orderId };
@@ -581,7 +618,7 @@ export async function markOrderDone(
     emitOrdersChange({ uid: found.data.uid });
     await sendOrderCompletedNotification(found.data);
   } catch (err) {
-    console.error('[Order] Error triggering completion notification:', err);
+    logger.error('[Order] Error triggering completion notification:', err);
   }
 
   return {

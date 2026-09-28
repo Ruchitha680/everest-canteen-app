@@ -57,8 +57,6 @@ export function useRegistrationForm({
     [],
   );
 
-  // Removes the error for a single field only, so editing one field can
-  // never clear (or show) an error on an unrelated field.
   const clearFieldError = useCallback(
     (field: keyof Omit<RegistrationFormValues, 'email'>) => {
       setErrors((previous) => {

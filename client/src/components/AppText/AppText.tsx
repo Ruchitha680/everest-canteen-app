@@ -16,10 +16,6 @@ interface AppTextProps {
   testID?: string;
 }
 
-/**
- * Shared themed text primitive. Picks a typography text-style token and lets
- * callers layer extra style on top for one-off tweaks.
- */
 export function AppText({
   variant = 'description',
   children,

@@ -61,7 +61,6 @@ describe('requestPasswordReset', () => {
     expect(email).toBe('alice@everest.engineering');
     expect(settings).toStrictEqual({
       url: CONTINUE_URL,
-      // Firebase's hosted page handles the reset (single password prompt).
       handleCodeInApp: false,
     });
   });
@@ -152,7 +151,6 @@ describe('requestPasswordReset', () => {
         body: JSON.stringify({ email: 'alice@everest.engineering' }),
       },
     );
-    // The SDK call still runs after the invalidation handshake.
     expect(mockSendPasswordResetEmail).toHaveBeenCalledTimes(1);
   });
 

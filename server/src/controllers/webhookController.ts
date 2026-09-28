@@ -8,12 +8,8 @@ import {
   verifyRazorpayWebhookSignature,
 } from '../services/webhookService';
 import { failure, ok } from '../utils/responses';
+import { logger } from '../utils/logger';
 
-/**
- * The exact bytes Razorpay signed may live in the captured raw stream, an
- * express-buffered body, or an already-parsed JSON object. Razorpay sends
- * minified JSON, so re-serialising the parsed object reproduces those bytes.
- */
 function rawBodyCandidates(req: Request): string[] {
   const candidates: string[] = [];
 
@@ -34,10 +30,6 @@ function rawBodyCandidates(req: Request): string[] {
   return candidates;
 }
 
-/**
- * Razorpay webhook endpoint. Always returns 200 for valid signatures
- * (idempotent by design); invalid signatures get 403.
- */
 export async function razorpayWebhookController(
   req: Request,
   res: Response,
@@ -61,14 +53,14 @@ export async function razorpayWebhookController(
       if (err instanceof WebhookSignatureError) {
         continue;
       }
-      console.error('[Webhook] Error processing event:', err);
+      logger.error('[Webhook] Error processing event:', err);
       failure(res, 500, 'INTERNAL', 'Webhook processing failed');
       return;
     }
   }
 
   const firstBody = candidates[0] ?? '';
-  console.warn(
+  logger.warn(
     `[Webhook] signature-verify fail sig=${signature} bodyHash=${createHash('sha256').update(firstBody).digest('hex').slice(0, 16)} secretLen=${getRazorpayWebhookSecret().length}`,
   );
 

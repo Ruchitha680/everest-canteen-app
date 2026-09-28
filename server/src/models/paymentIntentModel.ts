@@ -4,11 +4,6 @@ import type { PaymentIntent } from '../types/payments';
 import type { OrderDocument } from '../types/order';
 import { mintOrderId } from './orderModel';
 
-/**
- * Abandoned payment intents self-delete via Firestore TTL. There is no hard
- * upper bound on how long a razorpay order can be paid, but a 72h window far
- * exceeds any real checkout/confirm gap while keeping orphans bounded.
- */
 export const PAYMENT_INTENT_TTL_HOURS = 72;
 
 export class PaymentIntentMissingError extends Error {
@@ -75,13 +70,6 @@ export type PaymentIntentClaim =
   | { kind: 'created'; order: OrderDocument; orderDocId: string }
   | { kind: 'existing'; order: OrderDocument; orderDocId: string };
 
-/**
- * Atomically creates exactly one order for a paid checkout intent and flips
- * the intent to `fulfilled` in the same Firestore transaction. Concurrent
- * claims (Razorpay webhook vs the client's confirm request) are serialized by
- * the transaction, so at most one caller ever observes `kind: 'created'`; the
- * loser reads back the winner's order via the stored `orderDocId`.
- */
 export async function claimPaymentIntentAndCreateOrder(
   razorpayOrderId: string,
   paymentId: string,
@@ -90,9 +78,6 @@ export async function claimPaymentIntentAndCreateOrder(
   const db = getCanteenFirestore();
   const intentRef = db.collection('paymentIntents').doc(razorpayOrderId);
 
-  // Minted outside the transaction because the ORD-#### existence check is a
-  // whole-collection query, which Firestore transactions disallow. The minted
-  // reference is only ever persisted once by the winning claim transaction.
   const orderId = await mintOrderId();
 
   return db.runTransaction(async (tx) => {

@@ -31,11 +31,6 @@ function withTimeout<T>(
   ]);
 }
 
-/**
- * Best-effort FCM token read for conflict handling. On the web this performs a
- * service-worker registration plus a push-service getToken() call that can
- * stall for many seconds; the conflict/takeover flow must never wait on it.
- */
 function getFcmTokenBounded(): Promise<string | null> {
   return withTimeout(
     getDeviceFCMToken().catch(() => null),
@@ -75,7 +70,6 @@ export function useSessionConflict(): UseSessionConflictReturn {
       pendingSessionIdRef.current = sessionId;
 
       try {
-        // Best-effort: a token failure must never prevent conflict detection.
         const fcmToken = await getFcmTokenBounded();
         const result = await checkSession({
           sessionId,
@@ -140,19 +134,13 @@ export function useSessionConflict(): UseSessionConflictReturn {
           );
         let result = await attempt();
 
-        // A stale or expired Firebase ID token is the most common cause of a
-        // failed takeover. Force-refresh the token once and retry before giving
-        // up — the second attempt carries a fresh credential.
         if (!result.ok) {
           const auth = getFirebaseAuth();
           const uid = auth.currentUser?.uid;
           if (uid) {
             try {
               await auth.currentUser.getIdToken(true);
-            } catch {
-              // Token refresh itself failed — fall through to the retry; the
-              // server will reject it again but the error is now accurate.
-            }
+            } catch {}
           }
           result = await attempt();
         }
@@ -163,7 +151,6 @@ export function useSessionConflict(): UseSessionConflictReturn {
           if (uid) {
             storeOwnSession(uid, sessionId);
           }
-          // Notify any other tab of this same browser that its session ended.
           markSessionInvalidated();
           setConflictInfoState(null);
           return { ok: true, sessionId };

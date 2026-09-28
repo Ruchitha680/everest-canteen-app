@@ -11,10 +11,6 @@ interface StatusToggleProps {
   onToggle: () => void;
 }
 
-/**
- * Chef-only Open/Paused service pill. While a save is in flight the pill
- * dims, disables, and swaps its dot+label for a spinner (spec 006).
- */
 export function StatusToggle({
   status,
   isSaving = false,

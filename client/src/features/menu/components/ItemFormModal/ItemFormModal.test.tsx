@@ -140,8 +140,6 @@ describe('ItemFormModal', () => {
   });
 
   it('omits the All pseudo-category from the dropdown and falls back off the All tab', async () => {
-    // Opened while the browsing tab is "All": the form must not offer it as
-    // a real bucket to file an item under, and defaults to a real category.
     const { tree } = await renderModal({ defaultCategoryId: 'all' });
 
     await pressSelectTrigger(tree, 'form-category');
@@ -183,7 +181,6 @@ describe('ItemFormModal', () => {
     const increment = () => findOne(tree, 'form-item-min-qty-increment');
     const decrement = () => findOne(tree, 'form-item-min-qty-decrement');
 
-    // "−" is disabled at the floor of 1.
     expect(decrement().props.accessibilityState.disabled).toBe(true);
     for (
       let i = 0;
@@ -195,7 +192,6 @@ describe('ItemFormModal', () => {
       });
     }
     expect(findOne(tree, 'form-item-min-qty-count').props.children).toBe(20);
-    // "+" is disabled at the ceiling of 20.
     expect(increment().props.accessibilityState.disabled).toBe(true);
 
     await act(async () => {
@@ -262,7 +258,6 @@ describe('ItemFormModal', () => {
       strings.menu.priceTooLow,
     );
 
-    // The sanitizer strips letters, leaving "" — error cleared on edit.
     await act(async () => {
       findOne(tree, 'form-item-price').props.onChangeText('abc');
     });
@@ -339,7 +334,6 @@ describe('ItemFormModal', () => {
     );
     expect(drafts).toHaveLength(0);
 
-    // Moving the item to another category clears the duplicate and saves.
     await pressSelectTrigger(tree, 'form-category');
     await act(async () => {
       findOne(tree, 'form-category-option-drinks').props.onPress();
@@ -461,9 +455,6 @@ describe('ItemFormModal', () => {
       session.tree.root.findByProps({ children: strings.menu.saveItem }),
     ).toBeDefined();
 
-    // Simulate the moment Cancel/Save is pressed: the parent resets its
-    // mode state while the sheet is still animating out. The open-time
-    // snapshot must keep the labels on "Edit Item"/"Save" until it unmounts.
     await act(async () => {
       session.tree.update(
         <SafeAreaProvider
@@ -498,8 +489,6 @@ describe('ItemFormModal', () => {
       findOne(session.tree, 'form-item-price').props.onChangeText('45');
     });
 
-    // A realtime snapshot delivers a fresh array reference with identical
-    // content — it must not clear the chef's typed draft.
     const categoriesCopy = CATEGORIES.map((category) => ({ ...category }));
     const itemsCopy: NonNullable<ModalProps['items']> = [];
     await act(async () => {

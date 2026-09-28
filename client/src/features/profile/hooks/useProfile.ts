@@ -15,12 +15,6 @@ interface UseProfileResult {
   retry: () => void;
 }
 
-/**
- * Load-state machine for the Profile screen: idle → loading → ready | error.
- * Revisits paint a cached profile immediately (background revalidation in a
- * `refreshing` state) so the screen never flashes a loading spinner; `retry`
- * re-runs the load after a failure (spec FR-011).
- */
 export function useProfile(
   role: Role,
   identityEmail?: string | null,
@@ -54,9 +48,6 @@ export function useProfile(
           ? await fetchProfileByEmail(email, role)
           : buildPlaceholderProfile(role);
         if (!cancelled) {
-          // Only cache a real profile for the header. A placeholder
-          // ('User'/'Chef') must never be persisted, otherwise refreshing
-          // would keep showing 'Hi, User' until the real identity resolves.
           if (email) {
             setCachedDisplayName(profile.displayName);
             setCachedProfile(email, profile);

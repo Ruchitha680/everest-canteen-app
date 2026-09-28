@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-import { palette } from '../../../theme/colors';
+import { lightColors, palette } from '../../../theme/colors';
 import type {
   CheckoutConfirmation,
   CheckoutResult,
@@ -9,6 +9,7 @@ import type {
 
 const CHECKOUT_JS_URL =
   'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
+const WEB_CHECKOUT_BACKDROP_COLOR = lightColors.overlay;
 
 const ONDISMISS_GRACE_MS = 10_000;
 
@@ -28,7 +29,7 @@ type WebRazorpayOptions = {
   amount: number;
   currency: string;
   name: string;
-  theme: { color: string };
+  theme: { color: string; backdrop_color: string };
   handler: (response: CheckoutConfirmation) => void;
   modal: { ondismiss: () => void };
 };
@@ -213,7 +214,10 @@ async function openWebCheckout(
       amount: session.amountPaise,
       currency: session.currency,
       name: 'E-Canteen',
-      theme: { color: palette.brandYellow },
+      theme: {
+        color: palette.brandYellow,
+        backdrop_color: WEB_CHECKOUT_BACKDROP_COLOR,
+      },
       handler: (response) =>
         settle({ kind: 'success', confirmation: toConfirmation(response) }),
       modal: {

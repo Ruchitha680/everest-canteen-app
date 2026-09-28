@@ -6,7 +6,6 @@ import { createStyles } from './ErrorBoundary.styles';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
-  /** Optional label for the retry button; defaults to a general string. */
   retryLabel?: string;
 }
 
@@ -14,13 +13,6 @@ interface ErrorBoundaryState {
   error: Error | null;
 }
 
-/**
- * Catches render/lifecycle errors from its subtree so a single failing
- * screen can never take down the whole app (release APKs red-boxless). When
- * an error is caught it renders the message plus a retry button that resets
- * the subtree — useful both as a safety net and to surface the actual error
- * text on-device while debugging.
- */
 export class ErrorBoundary extends Component<
   ErrorBoundaryProps,
   ErrorBoundaryState

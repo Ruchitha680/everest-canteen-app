@@ -25,18 +25,10 @@ function warnSnapshotFailedOnce(): void {
   warnedSnapshotFailed = true;
 }
 
-/**
- * Persistence + sync for the canteen Open/Paused toggle, mirroring the
- * menu item machinery in menuStorage.ts: an AsyncStorage cache for
- * instant paint and offline tolerance, a Firestore snapshot channel on
- * web, and an API poll fallback everywhere else.
- */
-
 function isServiceStatus(value: unknown): value is ServiceStatus {
   return value === 'open' || value === 'paused';
 }
 
-/** Loads the cached status; null when nothing valid is stored yet. */
 export async function loadCanteenStatus(): Promise<ServiceStatus | null> {
   try {
     const raw = await AsyncStorage.getItem(CANTEEN_STATUS_STORAGE_KEY);
@@ -50,22 +42,15 @@ export async function loadCanteenStatus(): Promise<ServiceStatus | null> {
   }
 }
 
-/** Persists the status; failures are non-fatal like the item cache. */
 export async function saveCanteenStatus(status: ServiceStatus): Promise<void> {
   try {
     await AsyncStorage.setItem(
       CANTEEN_STATUS_STORAGE_KEY,
       JSON.stringify(status),
     );
-  } catch {
-    // Non-fatal: the in-memory state stays authoritative this session.
-  }
+  } catch {}
 }
 
-/**
- * Adopts the shared status into the local cache. Returns null when remote
- * sync is off or unreachable; the caller keeps its current state then.
- */
 export async function fetchAndCacheRemoteCanteenStatus(): Promise<ServiceStatus | null> {
   const status = await fetchRemoteCanteenStatus();
   if (status === null) {
@@ -75,18 +60,12 @@ export async function fetchAndCacheRemoteCanteenStatus(): Promise<ServiceStatus 
   return status;
 }
 
-/** Fire-and-forget push of a chef toggle to the shared store. */
 export async function syncCanteenStatusChange(
   status: ServiceStatus,
 ): Promise<void> {
   await pushRemoteCanteenStatus(status);
 }
 
-/**
- * Notifies the handler when the shared status changes underneath this
- * client: another tab wrote it, the snapshot channel pushed, or the poll
- * fallback found a different value. Returns an unsubscribe function.
- */
 export function subscribeToCanteenStatus(handler: () => void): () => void {
   const unsubscribers: Array<() => void> = [];
 
@@ -127,9 +106,6 @@ export function subscribeToCanteenStatus(handler: () => void): () => void {
             (status) => {
               void saveCanteenStatus(status).then(handler);
             },
-            // Snapshot failed (network/rules): leave the known status on screen.
-            // A 2s HTTP poll here would flood the web network tab, so we rely
-            // on focus/mount refetches instead.
             () => {
               warnSnapshotFailedOnce();
             },
@@ -145,7 +121,6 @@ export function subscribeToCanteenStatus(handler: () => void): () => void {
             (status) => {
               void saveCanteenStatus(status).then(handler);
             },
-            // SSE failed: degrade to polling.
             () => {
               stopPolling = stopPolling ?? startPolling();
             },

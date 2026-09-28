@@ -41,20 +41,12 @@ import {
   syncCanteenStatusChange,
 } from '../services/canteenStatusStorage';
 
-/**
- * Simulated backend latency for status saves so the pill shows its SAVING
- * moment; the real persistence (cache + shared store) happens right after.
- */
 export const STATUS_SAVE_LATENCY_MS = 500;
 
 export interface MenuDataContextValue {
   items: MenuItem[];
   categories: MenuCategory[];
   status: ServiceStatus;
-  /**
-   * True once the persisted cache has been restored AND the first remote sync
-   * pass has completed, so `items` reflects the live shared menu.
-   */
   isMenuReady: boolean;
   isSavingStatus: boolean;
   toggleStatus: () => void;
@@ -62,10 +54,6 @@ export interface MenuDataContextValue {
   saveItem: (draft: ItemDraft, existingItemId?: string) => void;
   deleteItem: (itemId: string) => void;
   addCategory: (label: string, emoji?: string) => void;
-  /**
-   * Removes a custom category. Default categories and categories that still
-   * contain items are left untouched and return false.
-   */
   deleteCategory: (categoryId: string) => boolean;
 }
 
@@ -80,10 +68,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [hasRestored, setHasRestored] = useState(false);
   const [isMenuReady, setIsMenuReady] = useState(false);
-  /** Set once the chef edits anything locally; blocks stale remote overwrites. */
   const dirtyRef = useRef(false);
-  // Latest-committed snapshots so rapid taps read fresh state instead of a
-  // stale render closure (see toggleItemAvailability / toggleStatus).
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const categoriesRef = useRef(categories);
@@ -91,9 +76,6 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   const statusRef = useRef(status);
   statusRef.current = status;
 
-  // Restore persisted state once on mount: local cache first for instant
-  // paint, then the shared store (spec 007). Until restore resolves, saves
-  // are held back so the seed never overwrites the stored copy.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -111,30 +93,23 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
         setStatus(storedStatus);
       }
 
-      // Restore custom categories so a refreshed session keeps the chef's
-      // added buckets (the built-in defaults are implicit).
       const storedCategories = await loadCategories();
       if (!cancelled && storedCategories && storedCategories.length > 0) {
         categoriesRef.current = storedCategories;
         setCategories(storedCategories);
       }
 
-      // Bootstrap the shared store from the seed on its very first run,
-      // then adopt the shared list as authoritative (unless the chef
-      // already changed something during this launch).
       await seedRemoteMenuIfFirstRun(MENU_ITEMS);
       const remote = await fetchAndCacheRemoteItems();
       if (!cancelled && remote !== null && !dirtyRef.current) {
         setItems(remote.length > 0 ? remote : MENU_ITEMS);
       }
 
-      // The shared Open/Paused decision wins once it is reachable.
       const remoteStatus = await fetchAndCacheRemoteCanteenStatus();
       if (!cancelled && remoteStatus) {
         setStatus(remoteStatus);
       }
 
-      // Adopt the shared category list (defaults + any chef-created customs).
       const remoteCategories = await fetchAndCacheRemoteCategories();
       if (!cancelled && remoteCategories && !dirtyRef.current) {
         categoriesRef.current = remoteCategories;
@@ -164,15 +139,9 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     void saveCategories(categories);
   }, [categories, hasRestored]);
 
-  // Live-follow writes made elsewhere: another web tab (storage events) or
-  // the shared API poll — every open view shows the same list without a
-  // manual reload.
   useEffect(() => {
     const unsubscribe = subscribeToMenuItems(() => {
       void loadMenuItems().then((stored) => {
-        // A local chef change makes this session authoritative: ignore stale
-        // remote snapshots so an in-flight Firestore read can't revert an
-        // optimistic hide/show toggle.
         if (stored && !dirtyRef.current) {
           itemsRef.current = stored;
           setItems(stored);
@@ -182,8 +151,6 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // Same live-follow for the chef's Open/Paused decision, so users land on
-  // the paused screen without reloading.
   useEffect(() => {
     const unsubscribe = subscribeToCanteenStatus(() => {
       void loadCanteenStatus().then((stored) => {
@@ -196,16 +163,11 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // Live-follow the shared category list so chef-created categories reach
-  // open screens without a reload. The subscribed list holds only custom
-  // categories (defaults live in constants), so merge them back on.
   useEffect(() => {
     const unsubscribe = subscribeToCategories(() => {
       void loadCategories().then((stored) => {
         if (stored && !dirtyRef.current) {
           const merged = mergeCategories(BASE_CATEGORIES, stored);
-          // Skip when identical: realtime snapshots deliver the same data over
-          // and over, and a fresh reference would churn consumers for nothing.
           if (!sameCategories(merged, categoriesRef.current)) {
             categoriesRef.current = merged;
             setCategories(merged);
@@ -217,8 +179,6 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   function toggleItemAvailability(itemId: string): void {
-    // Read from itemsRef, not the render closure: rapid Hide/Show taps must
-    // each see the previous tap's outcome even before React re-renders.
     const target = itemsRef.current.find((item) => item.id === itemId);
     if (!target) {
       return;
@@ -289,8 +249,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     if (!category || category.isDefault || category.id === ALL_CATEGORY_ID) {
       return false;
     }
-    // A category that still contains items must not be deleted; the caller
-    // shows a targeted notice instead.
+
     if (itemsRef.current.some((item) => item.categoryId === categoryId)) {
       return false;
     }
@@ -302,8 +261,6 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     return true;
   }
 
-  // Short SAVING beat for the pill, then persist the flip: local cache
-  // immediately, shared store fire-and-forget (offline tolerance SC-004).
   function toggleStatus(): void {
     if (isSavingStatus) {
       return;

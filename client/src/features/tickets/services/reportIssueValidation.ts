@@ -21,18 +21,12 @@ export const MAX_LOCATION_LENGTH = 50;
 const TITLE_REGEX = /^[a-zA-Z\s]+$/;
 const LOCATION_REGEX = /^[a-zA-Z0-9\s,\/.#]+$/;
 
-/** Replaces {max} / {count} placeholders in a length-limit message template. */
 function tooLongMessage(template: string, max: number, count: number): string {
   return template
     .replace('{max}', String(max))
     .replace('{count}', String(count));
 }
 
-/**
- * Report-an-Issue field validation (spec 007 FR-009): all fields are
- * required after trimming; title/location allow letters and common
- * punctuation; description has a minimum length.
- */
 export function validateReportIssue(
   draft: ReportIssueDraft,
 ): ReportIssueErrors {

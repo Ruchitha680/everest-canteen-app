@@ -15,7 +15,6 @@ interface ConfirmDialogProps {
   variant?: 'delete' | 'resolve' | 'info';
   confirmLabel?: string;
   loading?: boolean;
-  /** Hides the cancel button, leaving a single confirmation/dismiss action. */
   hideCancel?: boolean;
 }
 

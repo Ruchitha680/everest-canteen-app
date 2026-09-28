@@ -4,14 +4,6 @@ import type {
   NotificationTokenResponse,
 } from '../types';
 
-/**
- * Push-token client for the signed-in user's profile (also used by the order
- * notification flow). One endpoint stores both kinds of token:
- * - web = FCM token (browser, or Android via native Firebase Messaging)
- * - expo = legacy Expo push service token from older Android builds
- * `kind` is sent in the body so the unified server store
- * (`users/{uid}.notificationTokens`) can fan out to either backend.
- */
 export function registerFCMToken(
   token: string,
   kind: NotificationTokenKind,
@@ -34,11 +26,6 @@ export function removeFCMToken(
   );
 }
 
-/**
- * In-memory record of the push token(s) registered during the current sign-in,
- * kept so a later sign-out can unregister exactly those destinations (Bug 3:
- * a logged-out Chef must not keep receiving pushes).
- */
 const activeSessionTokens = new Map<NotificationTokenKind, string>();
 
 export function rememberPushToken(
@@ -52,13 +39,6 @@ export function rememberPushToken(
   activeSessionTokens.set(kind, token);
 }
 
-/**
- * Unregisters every token registered during this session on sign-out:
- * - 'web': calls firebase deleteToken() so the subscription stops at Firebase
- *   too, then removes the stored token from the profile in the database.
- * - 'expo': removes the stored token from the database.
- * Best-effort and never throws; sign-out proceeds regardless.
- */
 export async function unregisterPushTokens(
   getIdToken: () => Promise<string | null>,
 ): Promise<void> {
@@ -71,8 +51,6 @@ export async function unregisterPushTokens(
   for (const [kind, token] of activeSessionTokens) {
     if (kind === 'web') {
       try {
-        // The web messaging SDK throws `messaging/unsupported-browser`
-        // without Service Worker support, so only use it in a real browser.
         const canUseWebMessaging =
           typeof window !== 'undefined' &&
           typeof navigator !== 'undefined' &&
@@ -86,16 +64,11 @@ export async function unregisterPushTokens(
             await deleteToken(getMessaging(app));
           }
         }
-      } catch {
-        // Best-effort: the stored copy is still removed below, so a failed
-        // deleteToken() never blocks sign-out.
-      }
+      } catch {}
     }
 
     if (idToken) {
-      await removeFCMToken(token, idToken).catch(() => {
-        // Best-effort: sign-out proceeds even if the server copy lingers.
-      });
+      await removeFCMToken(token, idToken).catch(() => {});
     }
   }
 

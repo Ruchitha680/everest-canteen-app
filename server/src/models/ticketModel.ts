@@ -51,20 +51,11 @@ export async function updateTicketFields(
     .update({ ...fields, updatedAt: new Date().toISOString() });
 }
 
-/**
- * Resolve outcome of the transactional status guards shared by resolve and
- * cleanup so callers can map results onto domain errors without re-reading.
- */
 export type AtomicTicketOutcome =
   | { kind: 'missing' }
   | { kind: 'wrong-status'; status: TicketStatus }
   | { kind: 'applied'; document?: TicketDocument };
 
-/**
- * Flips an Open ticket to Resolved inside a transaction — the stored status is
- * re-checked in the same unit of work as the write, so concurrent resolves or
- * edits can never double-apply.
- */
 export async function resolveOpenTicketAtomically(
   ticketId: string,
 ): Promise<AtomicTicketOutcome> {
@@ -88,11 +79,6 @@ export async function resolveOpenTicketAtomically(
   });
 }
 
-/**
- * Removes one ticket only while its stored status is still `Resolved`,
- * verified inside the delete's transaction. Returns false when the ticket is
- * gone or no longer Resolved, so the daily job never deletes live reports.
- */
 export async function deleteResolvedTicketAtomically(
   ticketId: string,
 ): Promise<boolean> {
@@ -112,16 +98,10 @@ export async function deleteResolvedTicketAtomically(
   });
 }
 
-/**
- * Permanently removes a single ticket document. Ownership/state checks are the
- * caller's responsibility; the delete itself is idempotent (deleting an
- * already-deleted id is a Firestore no-op).
- */
 export async function deleteTicketById(ticketId: string): Promise<void> {
   await tickets().doc(ticketId).delete();
 }
 
-/** Ids of every ticket currently marked Resolved (cleanup candidates). */
 export async function listTicketIdsByStatus(
   status: TicketStatus,
 ): Promise<string[]> {
@@ -134,17 +114,11 @@ export interface UserContactInfo {
   phone?: string;
 }
 
-/** Display name for the "Raised by" field; falls back when profile missing. */
 export async function getUserDisplayName(uid: string): Promise<string> {
   const contact = await getUserContact(uid);
   return contact.name ?? 'Unknown member';
 }
 
-/**
- * Resolves a user's display name and phone number from their profile in a
- * single Firestore read, so order cards and tickets can show contact details
- * without issuing a separate lookup per field.
- */
 export async function getUserContact(uid: string): Promise<UserContactInfo> {
   const snapshot = await getCanteenFirestore().doc(`users/${uid}`).get();
   const fullName: unknown = snapshot.get('fullName');
@@ -172,9 +146,7 @@ export async function getUserContact(uid: string): Promise<UserContactInfo> {
       ) {
         name = authUser.email.trim().split('@')[0];
       }
-    } catch {
-      // Auth lookup failed — name stays undefined (falls back to Unknown).
-    }
+    } catch {}
   }
 
   return {
@@ -185,7 +157,6 @@ export async function getUserContact(uid: string): Promise<UserContactInfo> {
   };
 }
 
-/** Backfill raisedByName on a ticket so onSnapshot readers see the real name. */
 export async function patchTicketRaisedByName(
   ticketId: string,
   raisedByName: string,
@@ -193,13 +164,6 @@ export async function patchTicketRaisedByName(
   await tickets().doc(ticketId).update({ raisedByName });
 }
 
-/**
- * Idempotency claim for the Chef "ticket raised" push (spec 012). Inside a
- * transaction it re-checks `notificationSent` and, only when still unset, marks
- * the ticket notified and returns true. Returns false when the ticket is gone
- * or already notified, so duplicate at-least-once trigger invocations can never
- * re-notify the Chef.
- */
 export async function claimTicketNotification(
   ticketId: string,
 ): Promise<boolean> {

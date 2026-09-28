@@ -14,7 +14,6 @@ const swCode = `/**
  * rendering that would double-show notifications carrying a payload
  * notification (desktop Chrome).
  */
-console.log('[FCM SW] Active');
 
 // The banner is rendered from the raw push event - the one delivery point every
 // browser fires in BOTH the foreground and the background (unlike the page's
@@ -71,8 +70,6 @@ self.addEventListener('push', function (event) {
     }
   }
 
-  console.log('[PUSH-DEBUG] SW raw push event received:', raw);
-
   event.waitUntil(relayToClients('PUSH_SEEN', raw));
 
   if (!payload) {
@@ -95,8 +92,6 @@ self.addEventListener('push', function (event) {
     silent: false,
     renotify: true,
   };
-
-  console.log('[PUSH-DEBUG] SW showing notification:', title, body);
 
   event.waitUntil(
     self.registration.showNotification(title, options),
@@ -176,12 +171,10 @@ self.addEventListener('message', function (event) {
 });
 
 self.addEventListener('install', function () {
-  console.log('[FCM SW] Installing...');
   self.skipWaiting();
 });
 
 self.addEventListener('activate', function (event) {
-  console.log('[FCM SW] Activating...');
   event.waitUntil(self.clients.claim());
 });
 `;

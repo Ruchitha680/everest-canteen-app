@@ -44,7 +44,6 @@ interface CartValue {
   quantities: CartQuantities;
   quantityOf: (itemId: string) => number;
   hasItems: boolean;
-  /** True once the on-device cart has been restored from storage/server. */
   hydrated: boolean;
   increment: (
     itemId: string,
@@ -63,10 +62,6 @@ const CartContext = createContext<CartValue | null>(null);
 
 export const CART_SYNC_DEBOUNCE_MS = 300;
 
-/**
- * Hard ceiling for end-user orders. Regardless of any per-item max the chef
- * configures, a single item can never be ordered past this count.
- */
 export const USER_MAX_QUANTITY = 20;
 
 function quantitiesFromServerCart(
@@ -96,53 +91,32 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const pendingAdds = useRef(0);
   const lastRemoved = useRef<{ itemId: string; qty: number } | null>(null);
   const lastPersistedRef = useRef<string | null>(null);
-
-  // Mirror the authoritative local cart to the server (debounced) so payment
-  // confirmation can snapshot exactly what the user sees. lastSyncedRef holds
-  // the JSON snapshot already mirrored to the server; mirror-skip it so a
-  // fresh mount can't push an accidentally-empty cart over the server copy.
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSyncedRef = useRef<string>('{}');
-
-  // Hydrate from local storage on mount (silent — font gate masks timing).
-  // Track the uid that was last hydrated so we re-load when auth resolves
-  // (uid goes from null → real value after Firebase init).
   const hydratedUidRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (hydratedUidRef.current === uid) {
       return;
     }
     hydratedUidRef.current = uid;
-    // A fresh reconciliation pass must not inherit a stale snapshot from the
-    // previous session (which would let the empty-cart wipe corrupt the
-    // server copy before the restore below resolves).
     lastSyncedRef.current = '{}';
     loadCartQuantities(uid).then((loaded) => {
       const localSnapshot = JSON.stringify(loaded);
       lastPersistedRef.current = localSnapshot;
       if (uid === null) {
-        // Guest session — the on-device guest cart is authoritative here.
         setQuantities(loaded);
         setHydrated(true);
         return;
       }
-      // Authenticated session — restore the previous device's server cart
-      // exactly; when the server has no cart at all (or is unreachable) keep
-      // the device-local cart so the pre-login (guest) items carry over.
       getCart()
         .then((serverCart) => {
           if (serverCart) {
-            // Server has a cart document (possibly empty). Adopt it exactly so
-            // removals — including "remove all → empty" — propagate across
-            // devices regardless of any stale device-local leftovers.
             const adopted = quantitiesFromServerCart(serverCart.items);
             lastSyncedRef.current = JSON.stringify(adopted);
             setQuantities(adopted);
             setHydrated(true);
             return;
           }
-          // Server has no cart document at all (first login / never synced).
-          // Keep the device-local guest cart so first-time sign-in carries over.
           if (Object.keys(loaded).length > 0) {
             setQuantities(loaded);
           }
@@ -157,7 +131,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, [uid]);
 
-  // Persist to local storage on every mutation (debounced).
   const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestQuantitiesRef = useRef(quantities);
   latestQuantitiesRef.current = quantities;
@@ -183,9 +156,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     };
   }, [quantities, uid]);
 
-  // Browser page unload (refresh / close) fires beforeunload, NOT React
-  // cleanup. Save synchronously via AsyncStorage (which maps to localStorage
-  // on web and is synchronous under the hood).
   useEffect(() => {
     if (Platform.OS !== 'web') {
       return undefined;
@@ -243,8 +213,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const increment = useCallback(
     (itemId: string, minQuantity?: number, maxQuantity?: number) => {
       const currentQty = quantitiesRef.current[itemId] ?? 0;
-      // The chef-configured max is the sole ceiling; when an item has none
-      // (null/legacy) we fall back to a sane default so "+" stays bounded.
       const effectiveMax =
         typeof maxQuantity === 'number' && maxQuantity > 0
           ? maxQuantity
@@ -318,8 +286,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [quantities],
   );
 
-  // Mirror the authoritative local cart to the server (debounced) so payment
-  // confirmation can snapshot exactly what the user sees.
   useEffect(() => {
     const snapshot = JSON.stringify(quantities);
     if (snapshot === lastSyncedRef.current) {

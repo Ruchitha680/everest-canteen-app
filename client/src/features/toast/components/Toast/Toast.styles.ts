@@ -33,9 +33,6 @@ export function createStyles(theme: Theme, topInset: number) {
       right: isWeb ? theme.spacing.lg : theme.spacing.sm,
       width: isWeb ? 360 : undefined,
       maxWidth: isWeb ? '100%' : undefined,
-      // Fixed height so every toast renders as the same box regardless of
-      // content length (header line + 2 message lines + padding). Single-line
-      // content is vertically centered by `alignItems`.
       height: 88,
       zIndex: 9999,
       elevation: 6,

@@ -36,10 +36,6 @@ export function useRegistration() {
 
     try {
       setSubmitState('sending');
-
-      // Duplicate guard: an email that already owns a completed account can
-      // never start registration. Blocked BEFORE any link is sent or account
-      // is provisioned, with a clear inline error and no navigation.
       const availability = await checkEmailAvailability(
         email.trim().toLowerCase(),
       );

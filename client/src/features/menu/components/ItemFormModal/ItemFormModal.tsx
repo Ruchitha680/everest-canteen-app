@@ -31,12 +31,6 @@ interface ItemFormModalProps {
   items?: MenuItem[];
   defaultCategoryId?: string;
   item?: MenuItem | null;
-  /**
-   * Whether the sheet is editing an existing item as opposed to creating a
-   * new one. Drives the title/save-button labels independently of `item`,
-   * which a realtime data sync may briefly drop out from under an open
-   * edit (in that case we still must say Save, never Add Item).
-   */
   isEdit?: boolean;
   onSave: (draft: ItemDraft) => void;
   onClose: () => void;
@@ -44,14 +38,11 @@ interface ItemFormModalProps {
 
 const DEFAULT_MIN_QUANTITY = 1;
 const DEFAULT_MAX_QUANTITY = 20;
-/** Stepper bounds for Min Qty — same floor the validator enforces. */
 const MIN_QTY_FLOOR = 1;
 const MIN_QTY_CEILING = 20;
-/** Stepper bounds for Max Qty — must stay at or above the minimum. */
 const MAX_QTY_FLOOR = 1;
 const MAX_QTY_CEILING = 50;
 
-/** Chef create/edit modal over local static data (spec 006, US1). */
 export function ItemFormModal({
   visible,
   categories,
@@ -65,14 +56,10 @@ export function ItemFormModal({
   const theme = useTheme();
   const styles = createStyles(theme);
 
-  // The "All" pseudo-category is a browsing filter, never a real bucket to
-  // file an item under — keep it out of the add/edit dropdown.
   const selectableCategories = categories.filter(
     (category) => category.id !== ALL_CATEGORY_ID,
   );
 
-  // Resolve a valid selectable category, falling back to the first real one
-  // (e.g. when the current tab is "All").
   function resolveCategoryId(preferred?: string | null): string {
     const candidate = preferred ?? defaultCategoryId;
     const matched = selectableCategories.find((c) => c.id === candidate);
@@ -87,34 +74,19 @@ export function ItemFormModal({
   const [categoryId, setCategoryId] = useState(
     resolveCategoryId(item?.categoryId),
   );
-  // Owns the category dropdown's open state so it can be dismissed the moment
-  // the chef focuses or types in any other field, keeping the option list from
-  // overlapping its neighbors.
+
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [errors, setErrors] = useState<ItemFormErrors>({});
   const submittingRef = useRef(false);
-  // Bounds the category dropdown so its list stays inside this modal card.
   const sheetRef = useRef<View>(null);
-  // Edit/add mode snapshot from the latest OPEN. The props flip back to
-  // add-mode the instant the chef hits Cancel/Save, but the modal stays
-  // mounted while it animates out — re-deriving the labels live would show
-  // "Add Item" during the whole close transition. Locking the mode at open
-  // keeps the sheet reading "Save"/"Edit Item" until it fully closes.
+
   const [openedMode, setOpenedMode] = useState(isEdit);
 
-  // Every open starts from a clean slate; closing discards any draft. This
-  // resets only on the open/close transition so live category or item updates
-  // (e.g. the realtime Firestore/poll channel) never clear the draft the chef
-  // is typing. The first render counts as an open when initially visible (e.g.
-  // the modal mounts straight into Edit mode).
   const prevVisibleRef = useRef<boolean | null>(null);
   useEffect(() => {
     const previouslyVisible = prevVisibleRef.current;
     prevVisibleRef.current = visible;
-    // Reset on the open transition and on the first render when the modal
-    // starts open (e.g. it mounts straight into Edit). Live category or item
-    // updates while open never re-fire this, so a typed draft survives the
-    // realtime Firestore/poll channel.
+
     if (!visible || previouslyVisible) {
       return;
     }
@@ -140,7 +112,6 @@ export function ItemFormModal({
 
   function chooseCategory(id: string): void {
     setCategoryId(id);
-    // Uniqueness depends on the category, so a duplicate error must go.
     setErrors((current) =>
       current.name === strings.menu.nameDuplicate
         ? { ...current, name: undefined }
@@ -178,8 +149,7 @@ export function ItemFormModal({
       setErrors(nextErrors);
       return;
     }
-    // Latch against rapid double-taps adding the item twice; the reset
-    // effect clears the latch when the sheet reopens.
+
     submittingRef.current = true;
     onSave({
       name: name.trim(),

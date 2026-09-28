@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { logger } from '../utils/logger';
 import { failure } from '../utils/responses';
 
 export function notFoundHandler(_req: Request, res: Response): void {
@@ -11,6 +12,6 @@ export function errorHandler(
   res: Response,
   _next: NextFunction,
 ): void {
-  console.error('[api] unhandled error:', err);
+  logger.error('[api] unhandled error:', err);
   failure(res, 500, 'INTERNAL', 'Internal server error');
 }

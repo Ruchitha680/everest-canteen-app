@@ -24,8 +24,6 @@ const mockSubscribeMenuCategories = jest.fn(function (
   this: unknown,
   ...args: unknown[]
 ) {
-  // Args are (onCategories, onError); capture the error hook so a test can
-  // simulate a failed snapshot.
   errorCapture = args[1] as (() => void) | undefined;
   return jest.fn();
 });
@@ -119,7 +117,6 @@ describe('categoryStorage ordering', () => {
     const merged = mergeCategories(MENU_CATEGORIES, [
       DESSERTS,
       GRILLS,
-      // Duplicate of a base id is ignored.
       { id: 'breakfast', label: 'Breakfast Dup', emoji: '🍳', isDefault: true },
     ]);
 
@@ -265,13 +262,10 @@ describe('subscribeToCategories (web)', () => {
     const handler = jest.fn();
     subscribeToCategories(handler);
 
-    // The realtime subscription's onError hook fires when the snapshot fails.
     expect(errorCapture).toBeDefined();
     errorCapture?.();
     errorCapture?.();
 
-    // Advance well past a 2s poll interval. On web a failed snapshot must not
-    // spawn a polling timer, so no interval watches should be scheduled.
     jest.advanceTimersByTime(100_000);
     expect(handler).not.toHaveBeenCalled();
     setIntervalSpy.mockRestore();

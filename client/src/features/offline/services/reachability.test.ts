@@ -1,5 +1,5 @@
 import NetInfo from '@react-native-community/netinfo';
-import { checkReachability } from './reachability';
+import { checkReachability, configureReachability } from './reachability';
 
 const ORIGINAL_FETCH = global.fetch;
 const ORIGINAL_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
@@ -29,6 +29,34 @@ afterEach(() => {
   } else {
     process.env.EXPO_PUBLIC_API_BASE_URL = ORIGINAL_BASE_URL;
   }
+});
+
+describe('configureReachability (014-offline-screen)', () => {
+  it('configures tuned timeouts and a lenient reachability test', () => {
+    configureReachability();
+
+    expect(NetInfo.configure).toHaveBeenCalledWith({
+      reachabilityRequestTimeout: 4000,
+      reachabilityShortTimeout: 5000,
+      reachabilityLongTimeout: 60000,
+      reachabilityTest: expect.any(Function) as () => Promise<boolean>,
+    });
+  });
+
+  it('treats any HTTP response as reachable, not just 200s', async () => {
+    configureReachability();
+
+    const options = (NetInfo.configure as jest.Mock).mock.calls[0][0] as {
+      reachabilityTest: (response: Response) => Promise<boolean>;
+    };
+
+    await expect(
+      options.reachabilityTest({ status: 204 } as unknown as Response),
+    ).resolves.toBe(true);
+    await expect(
+      options.reachabilityTest({ status: 500 } as unknown as Response),
+    ).resolves.toBe(true);
+  });
 });
 
 describe('checkReachability (014-offline-screen)', () => {

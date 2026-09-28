@@ -69,9 +69,7 @@ function writeCachedWebToken(token: string | null): void {
     } else {
       localStorage.removeItem(WEB_TOKEN_CACHE_KEY);
     }
-  } catch {
-    // localStorage unavailable (private mode / blocked) — non-fatal.
-  }
+  } catch {}
 }
 
 async function readWebFCMToken(
@@ -124,12 +122,6 @@ export async function getWebFCMToken(): Promise<string | null> {
 
     return readWebFCMToken(app, vapidKey, swRegistration);
   } catch {
-    // getToken() can abort when Chrome races concurrent registrations
-    // across rapid tab reloads with:
-    // "AbortError: Registration failed - push service error".
-    //
-    // Fall back to the last known-good token so this session can still
-    // be registered and continue receiving notifications.
     return readCachedWebToken();
   }
 }
@@ -214,10 +206,7 @@ async function registerWebTokenCore(
       if (token && !isCancelled() && active) {
         await onToken(token, 'web');
       }
-    } catch {
-      // Transient getToken() failures (e.g. Chrome abort racing a fresh
-      // service worker) are retried via the controllerchange listener.
-    }
+    } catch {}
   };
 
   await acquire();
@@ -283,10 +272,7 @@ async function registerAndroidToken(
       if (token && !isCancelled()) {
         await onToken(token, 'web');
       }
-    } catch {
-      // Best-effort: a token read failure at this moment is non-fatal and
-      // the refresh listener will retry whenever Firebase issues a token.
-    }
+    } catch {}
   };
 
   await acquire();
