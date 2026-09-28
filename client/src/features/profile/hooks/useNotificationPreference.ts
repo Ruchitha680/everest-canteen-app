@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { enableWebNotifications } from '../../notifications/hooks/useFCMToken';
 import { setNotificationsEnabled as persistNotificationsEnabled } from '../services/profileService';
 import {
   getNotificationsEnabledSync,
   markNotificationSettingsTrip,
+  openNotificationSettings,
   readNotificationChoice,
   readNotificationsEnabled,
   requestNotificationPermission,
@@ -128,7 +129,7 @@ export function useNotificationPreference(
       const run = async () => {
         if (Platform.OS === 'android' && !value) {
           await markNotificationSettingsTrip();
-          Linking.openSettings().catch(() => undefined);
+          await openNotificationSettings();
           return;
         }
         if (value) {
@@ -138,7 +139,7 @@ export function useNotificationPreference(
               Platform.OS === 'android' &&
               !(await readNotificationsEnabled().catch(() => false))
             ) {
-              Linking.openSettings().catch(() => undefined);
+              await openNotificationSettings();
             }
             return;
           }
