@@ -43,18 +43,12 @@ function verticalPlacement(
     side = fitsBelow ? 'below' : 'above';
   }
 
-  // If neither side fits, keep the preferred side but clamp inside the viewport.
   const rawTop = side === 'above' ? above : below;
   const top = Math.max(EDGE_MARGIN, Math.min(rawTop, maxTop));
 
   return { top, side };
 }
 
-/**
- * Places a bubble on the requested `preferred` side when it fits, on the
- * opposite side otherwise, right-anchored to the trigger so it never spills
- * past the stepper's right edge, and clamped to the viewport either way.
- */
 export function computePlacement(
   trigger: Rect,
   bubble: Rect,
