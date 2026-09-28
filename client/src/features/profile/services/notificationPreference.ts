@@ -4,8 +4,18 @@ import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase'
 
 const PREFERENCE_STORAGE_KEY = 'profile.notifications-enabled.v1';
 const CHOICE_STORAGE_KEY = 'profile.notifications-choice.v1';
+const SETTINGS_TRIP_STORAGE_KEY = 'profile.notification-settings-trip.v1';
+const SETTINGS_TRIP_TTL_MS = 10 * 60 * 1000;
+
+const NOTIFICATION_NOT_DETERMINED = -1;
+const NOTIFICATION_DENIED = 0;
+const NOTIFICATION_AUTHORIZED = 1;
+const NOTIFICATION_PROVISIONAL = 2;
+const NOTIFICATION_EPHEMERAL = 3;
 
 type Listener = (enabled: boolean) => void;
+
+let devicePermissionRequested = false;
 
 let cachedPreference: boolean | null =
   typeof Notification !== 'undefined' && Notification.permission === 'granted'
@@ -14,6 +24,13 @@ let cachedPreference: boolean | null =
 const listeners = new Set<Listener>();
 
 export type DevicePermissionReader = () => Promise<number | null>;
+
+export async function readDeviceNotificationStatus(): Promise<number | null> {
+  if (Platform.OS !== 'android') {
+    return null;
+  }
+  return readFCMAndroidPermission();
+}
 
 async function readFCMAndroidPermission(): Promise<number | null> {
   if (!hasNativeFirebaseMessaging()) {
@@ -24,12 +41,9 @@ async function readFCMAndroidPermission(): Promise<number | null> {
 }
 
 async function readWebNotificationPermission(): Promise<boolean> {
-  if (typeof globalThis.Notification !== 'undefined') {
-    const current = globalThis.Notification.permission;
-    if (current === 'granted' || current === 'denied') {
-      const probe = await globalThis.Notification.requestPermission();
-      return probe === 'granted';
-    }
+  const permission: string = globalThis.Notification?.permission ?? 'default';
+  if (permission === 'granted' || permission === 'denied') {
+    return permission === 'granted';
   }
   const navigator = globalThis.navigator as
     | {
@@ -46,10 +60,7 @@ async function readWebNotificationPermission(): Promise<boolean> {
       return status.state === 'granted';
     } catch {}
   }
-  if (typeof globalThis.Notification !== 'undefined') {
-    return globalThis.Notification.permission === 'granted';
-  }
-  return true;
+  return permission === 'granted';
 }
 
 export async function readNotificationsEnabled(
@@ -71,7 +82,7 @@ export async function readNotificationsEnabled(
     return true;
   }
 
-  if (status === 1) {
+  if (status === NOTIFICATION_AUTHORIZED) {
     return true;
   }
 
@@ -142,6 +153,28 @@ export async function writeNotificationChoice(enabled: boolean): Promise<void> {
   );
 }
 
+export async function markNotificationSettingsTrip(): Promise<void> {
+  await AsyncStorage.setItem(
+    SETTINGS_TRIP_STORAGE_KEY,
+    String(Date.now()),
+  ).catch(() => {});
+}
+
+export async function consumeNotificationSettingsTrip(): Promise<boolean> {
+  const raw = await AsyncStorage.getItem(SETTINGS_TRIP_STORAGE_KEY).catch(
+    () => null,
+  );
+  if (raw === null) {
+    return false;
+  }
+  await AsyncStorage.removeItem(SETTINGS_TRIP_STORAGE_KEY).catch(() => {});
+  const startedAt = Number(raw);
+  if (!Number.isFinite(startedAt)) {
+    return false;
+  }
+  return Date.now() - startedAt < SETTINGS_TRIP_TTL_MS;
+}
+
 void AsyncStorage.getItem(PREFERENCE_STORAGE_KEY)
   .then((raw) => {
     if (raw !== null) {
@@ -150,25 +183,90 @@ void AsyncStorage.getItem(PREFERENCE_STORAGE_KEY)
   })
   .catch(() => {});
 
+export type AndroidPermissionRequester = () => Promise<
+  'granted' | 'denied' | 'never_ask_again' | null
+>;
+
+export function isNotificationStatusGranted(status: number): boolean {
+  return (
+    status === NOTIFICATION_AUTHORIZED ||
+    status === NOTIFICATION_PROVISIONAL ||
+    status === NOTIFICATION_EPHEMERAL
+  );
+}
+
+export function isNotificationStatusDenied(status: number): boolean {
+  return status === NOTIFICATION_DENIED;
+}
+
+export function isNotificationStatusUndecided(status: number): boolean {
+  return status === NOTIFICATION_NOT_DETERMINED;
+}
+
+export function isDeviceTokenRegistrationAllowed(
+  choice: boolean | null,
+  status: number | null,
+): boolean {
+  if (choice === false) {
+    return false;
+  }
+  if (status === null) {
+    return true;
+  }
+  return isNotificationStatusGranted(status);
+}
+
+export async function resolveAndroidNotificationRequest(
+  readStatus: (() => Promise<number>) | null,
+  request: AndroidPermissionRequester,
+  resolveCurrent: () => Promise<boolean>,
+): Promise<boolean> {
+  if (readStatus) {
+    try {
+      const status = await readStatus();
+      if (isNotificationStatusGranted(status)) {
+        return true;
+      }
+      if (isNotificationStatusDenied(status)) {
+        return false;
+      }
+      if (!isNotificationStatusUndecided(status)) {
+        return false;
+      }
+    } catch {}
+  }
+  if (devicePermissionRequested) {
+    return resolveCurrent();
+  }
+  devicePermissionRequested = true;
+  const result = await request();
+  if (result === 'granted') {
+    return true;
+  }
+  return resolveCurrent();
+}
+
 export async function requestNotificationPermission(): Promise<boolean> {
   if (Platform.OS === 'android') {
-    if (hasNativeFirebaseMessaging()) {
-      try {
-        const { getMessaging } =
-          await import('@react-native-firebase/messaging');
-        const status = await getMessaging().hasPermission();
-        if (status === 1) {
-          return true;
-        }
-        if (status !== -1 && status !== 0) {
-          return false;
-        }
-      } catch {}
+    if (!hasNativeFirebaseMessaging()) {
+      return resolveAndroidNotificationRequest(
+        null,
+        async () => {
+          const { requestDeviceNotificationPermission } =
+            await import('../../../features/notifications/hooks/useFCMToken');
+          return requestDeviceNotificationPermission();
+        },
+        () => readNotificationsEnabled(),
+      );
     }
+    const { getMessaging } = await import('@react-native-firebase/messaging');
     const { requestDeviceNotificationPermission } =
       await import('../../../features/notifications/hooks/useFCMToken');
-    const result = await requestDeviceNotificationPermission();
-    return result === 'granted';
+    return resolveAndroidNotificationRequest(
+      () => getMessaging().hasPermission(),
+      requestDeviceNotificationPermission,
+      () => readNotificationsEnabled(),
+    );
   }
   if (Platform.OS === 'web' && typeof globalThis.Notification !== 'undefined') {
     const permission = globalThis.Notification.permission;
@@ -185,6 +283,10 @@ export async function requestNotificationPermission(): Promise<boolean> {
 }
 
 export type ActionNotificationState = 'granted' | 'denied';
+
+export function resetNotificationPermissionLatch(): void {
+  devicePermissionRequested = false;
+}
 
 export async function ensureNotificationsForAction(): Promise<ActionNotificationState> {
   const granted = await requestNotificationPermission();
