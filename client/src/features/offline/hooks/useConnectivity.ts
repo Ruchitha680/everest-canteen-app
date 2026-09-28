@@ -76,8 +76,6 @@ export function useConnectivity() {
       }
 
       if (Date.now() < graceUntilRef.current) {
-        // Transient reading right after resuming the app: stay optimistic and
-        // let the post-grace re-check decide.
         return;
       }
 
