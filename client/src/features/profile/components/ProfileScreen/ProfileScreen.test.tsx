@@ -526,19 +526,19 @@ describe('ProfileScreen', () => {
       const ANDROID_CHROME_UA =
         'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
-      function expectHintToShow(tree: renderer.ReactTestRenderer): void {
-        expect(
-          tree.root.findByProps({
-            children: strings.profile.notificationIOSSafariHint,
-          }),
-        ).toBeTruthy();
+      function expectHintToShow(
+        tree: renderer.ReactTestRenderer,
+        copy: string,
+      ): void {
+        expect(tree.root.findByProps({ children: copy })).toBeTruthy();
       }
+
+      const ADD_TO_HOME_SCREEN_COPY =
+        strings.profile.notificationIOSAddToHomeScreenHint;
+      const USE_SAFARI_COPY = strings.profile.notificationIOSUseSafariHint;
 
       it.each([
         ['Safari', IOS_SAFARI_UA],
-        ['Chrome', IOS_CHROME_UA],
-        ['Firefox', IOS_FIREFOX_UA],
-        ['Edge', IOS_EDGE_UA],
         ['DuckDuckGo', IOS_DDG_UA],
       ])('shows the Home Screen hint on iPhone %s', async (_name, ua) => {
         setUserAgent(ua);
@@ -546,8 +546,24 @@ describe('ProfileScreen', () => {
         const tree = await renderScreen();
 
         expect(hintCount(tree)).toBe(1);
-        expectHintToShow(tree);
+        expectHintToShow(tree, ADD_TO_HOME_SCREEN_COPY);
       });
+
+      it.each([
+        ['Chrome', IOS_CHROME_UA],
+        ['Firefox', IOS_FIREFOX_UA],
+        ['Edge', IOS_EDGE_UA],
+      ])(
+        'asks iPhone %s users to open the app in Safari',
+        async (_name, ua) => {
+          setUserAgent(ua);
+          setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+          const tree = await renderScreen();
+
+          expect(hintCount(tree)).toBe(1);
+          expectHintToShow(tree, USE_SAFARI_COPY);
+        },
+      );
 
       it('shows the Home Screen hint on an iPad reporting a macOS desktop user agent', async () => {
         setUserAgent(IOS_IPADOS_DESKTOP_UA);
@@ -558,7 +574,7 @@ describe('ProfileScreen', () => {
         const tree = await renderScreen();
 
         expect(hintCount(tree)).toBe(1);
-        expectHintToShow(tree);
+        expectHintToShow(tree, ADD_TO_HOME_SCREEN_COPY);
       });
 
       it('shows no hint on a desktop browser emulating an iPhone user agent', async () => {
@@ -775,7 +791,7 @@ describe('ProfileScreen', () => {
           !node.props.testID &&
           typeof node.props.onPress === 'function' &&
           node.findAllByProps({ children: strings.profile.errorRetry }).length >
-          0,
+            0,
       );
     if (!retryButton) {
       throw new Error('Retry button not found');
@@ -823,7 +839,7 @@ describe('sign out wiring (spec 010)', () => {
           !node.props.testID &&
           typeof node.props.onPress === 'function' &&
           node.findAllByProps({ children: strings.profile.signingOut }).length >
-          0,
+            0,
       );
     if (!signOutButton) {
       throw new Error('Signing-out button not found');
@@ -850,9 +866,6 @@ describe('sign out wiring (spec 010)', () => {
 
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockAuthSignOut).toHaveBeenCalledTimes(1);
-    // Navigation is reactively handled by AuthGuard once clearSession flips
-    // isAuthenticated to false — the hook no longer navigates itself, which
-    // prevents the Sign-In page from rendering twice (the blink).
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
@@ -864,7 +877,6 @@ describe('sign out wiring (spec 010)', () => {
       await Promise.resolve();
     });
 
-    // FR-017 guard: only the button behavior changed.
     expect(
       tree.root.findAllByProps({
         accessibilityRole: 'button',
@@ -980,8 +992,6 @@ describe('delete account double confirmation (spec 010)', () => {
     await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     const confirm = confirmAction(tree);
-    // The full button element (the whole action pill) carries the press
-    // handler, so a tap anywhere on it triggers the confirmation.
     expect(typeof confirm.props.onPress).toBe('function');
     expect(
       confirm.findAllByProps({
