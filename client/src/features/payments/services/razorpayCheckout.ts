@@ -13,6 +13,8 @@ const WEB_CHECKOUT_BACKDROP_COLOR = lightColors.overlay;
 
 const ONDISMISS_GRACE_MS = 10_000;
 
+const CHECKOUT_SETTLE_TIMEOUT_MS = 180_000;
+
 export interface OpenCheckoutOptions {
   onDismiss?: () => void;
 }
@@ -189,6 +191,7 @@ async function openWebCheckout(
 
     let settled = false;
     let dismissTimer: ReturnType<typeof setTimeout> | null = null;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
     const settle = (result: CheckoutResult) => {
       if (settled) {
         return;
@@ -197,6 +200,10 @@ async function openWebCheckout(
       if (dismissTimer !== null) {
         clearTimeout(dismissTimer);
         dismissTimer = null;
+      }
+      if (settleTimer !== null) {
+        clearTimeout(settleTimer);
+        settleTimer = null;
       }
       resolve(result);
     };
@@ -238,6 +245,14 @@ async function openWebCheckout(
       });
     });
     checkout.open();
+    settleTimer = setTimeout(
+      () =>
+        settle({
+          kind: 'unconfirmed',
+          message: 'Payment status is being confirmed.',
+        }),
+      CHECKOUT_SETTLE_TIMEOUT_MS,
+    );
   });
 }
 
