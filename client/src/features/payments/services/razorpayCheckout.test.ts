@@ -293,19 +293,17 @@ describe('razorpayCheckout.openCheckout', () => {
       jest.useRealTimers();
     });
 
-    it('hides the UPI method so the browser sheet only offers card and netbanking', async () => {
+    it('sends no display config so UPI stays visible on web', async () => {
       setWindowRazorpay(FakeWebRazorpay);
 
       const pending = openCheckout(SESSION);
       await flushMicrotasks();
 
-      expect(capturedWebOptions?.config).toEqual({
-        display: { hide: [{ method: 'upi' }] },
-      });
+      expect(capturedWebOptions?.config).toBeUndefined();
 
       capturedWebOptions?.handler?.({
         razorpay_order_id: 'order_RB58MiP5SPFYyM',
-        razorpay_payment_id: 'pay_web_card',
+        razorpay_payment_id: 'pay_web_upi',
         razorpay_signature: 'sig_web',
       });
       await pending;
@@ -321,7 +319,7 @@ describe('razorpayCheckout.openCheckout', () => {
       await Promise.resolve();
 
       expect(jest.getTimerCount()).toBe(1);
-      jest.advanceTimersByTime(120_000);
+      jest.advanceTimersByTime(180_000);
 
       await expect(pending).resolves.toMatchObject({
         kind: 'unconfirmed',
@@ -329,7 +327,7 @@ describe('razorpayCheckout.openCheckout', () => {
       jest.useRealTimers();
     });
 
-    it('clears the settle cap once a card payment succeeds', async () => {
+    it('clears the settle cap once a payment succeeds', async () => {
       jest.useFakeTimers();
       setWindowRazorpay(FakeWebRazorpay);
 
@@ -340,17 +338,17 @@ describe('razorpayCheckout.openCheckout', () => {
 
       capturedWebOptions?.handler?.({
         razorpay_order_id: 'order_RB58MiP5SPFYyM',
-        razorpay_payment_id: 'pay_web_card',
+        razorpay_payment_id: 'pay_web_upi',
         razorpay_signature: 'sig_web',
       });
       expect(jest.getTimerCount()).toBe(0);
 
-      jest.advanceTimersByTime(120_000);
+      jest.advanceTimersByTime(180_000);
 
       await expect(pending).resolves.toMatchObject({
         kind: 'success',
         confirmation: {
-          razorpayPaymentId: 'pay_web_card',
+          razorpayPaymentId: 'pay_web_upi',
         },
       });
       jest.useRealTimers();
