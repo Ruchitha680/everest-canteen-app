@@ -44,9 +44,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const theme = useTheme();
   const responsive = useResponsive();
 
-  const styles = createStyles(theme, {
-    scale: responsive.scale,
-  });
+  const styles = createStyles(theme, { scale: responsive.scale });
 
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
 
@@ -99,6 +97,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     lines,
     totals,
     ownContact,
+    orders,
     refreshOrders,
   });
 

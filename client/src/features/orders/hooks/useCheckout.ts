@@ -1,10 +1,16 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { useSession } from '../../auth/context/SessionContext';
 import { useCart } from '../../cart/context/CartContext';
 import { setCart } from '../../cart/services/cartApi';
-import type { CartLine, CartTotals, PaymentPopup } from '../types';
+import { listOrders } from '../services/ordersApi';
+import type {
+  CartLine,
+  CartTotals,
+  OrderSummary,
+  PaymentPopup,
+} from '../types';
 import {
   confirmAndCreateOrder,
   createCheckoutSession,
@@ -28,6 +34,7 @@ interface UseCheckoutOptions {
   lines: CartLine[];
   totals: CartTotals;
   ownContact?: { name: string; phone?: string };
+  orders: OrderSummary[];
   refreshOrders: () => void;
 }
 
@@ -47,6 +54,7 @@ export function useCheckout({
   lines,
   totals,
   ownContact,
+  orders,
   refreshOrders,
 }: UseCheckoutOptions): {
   placing: boolean;
@@ -86,9 +94,55 @@ export function useCheckout({
     });
   }, []);
 
+  const [pendingSuccessOrderId, setPendingSuccessOrderId] = useState<
+    string | null
+  >(null);
+
+  const armSuccessPopup = useCallback((razorpayOrderId: string) => {
+    setPendingSuccessOrderId(razorpayOrderId);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingSuccessOrderId) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const hasOrder = (list: OrderSummary[] | undefined) =>
+      !!list?.some((order) => order.razorpayOrderId === pendingSuccessOrderId);
+
+    const reveal = () => {
+      if (cancelled) {
+        return;
+      }
+      setPendingSuccessOrderId(null);
+      openSuccessPopup();
+    };
+
+    if (hasOrder(orders)) {
+      reveal();
+      return;
+    }
+
+    void session
+      .getIdToken()
+      .then((token) => (token ? listOrders(token) : null))
+      .then((response) => {
+        if (hasOrder(response?.orders)) {
+          reveal();
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [openSuccessPopup, orders, pendingSuccessOrderId, session]);
+
   const { setPendingConfirmOrderId } = usePaymentTracking({
     refreshOrders,
-    onSuccessPopup: openSuccessPopup,
+    onPaidConfirmed: armSuccessPopup,
   });
 
   const handleWebViewResult = useCallback((result: CheckoutResult) => {
@@ -112,7 +166,7 @@ export function useCheckout({
       await clearPendingPayment();
       cart.reset();
       refreshOrders();
-      openSuccessPopup();
+      armSuccessPopup(checkoutSession.razorpayOrderId);
       return;
     }
 
@@ -240,7 +294,7 @@ export function useCheckout({
         setProcessingOrder(false);
         setPendingConfirmOrderId(checkoutSession.razorpayOrderId);
         refreshOrders();
-        openSuccessPopup();
+        armSuccessPopup(checkoutSession.razorpayOrderId);
         cart.reset();
         return;
       }

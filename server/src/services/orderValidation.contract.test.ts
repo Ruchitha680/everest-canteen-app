@@ -7,7 +7,10 @@ import {
 import { getMenuItem } from '../models/menuModel';
 import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
 import { getCanteenFirestore } from '../config/firebase';
-import { sendOrderPlacedNotification } from './notificationService';
+import {
+  sendNewOrderToChefs,
+  sendOrderPlacedUserNotification,
+} from './notificationService';
 
 jest.mock('../models/paymentIntentModel', () => ({
   claimPaymentIntentAndCreateOrder: jest.fn(),
@@ -30,7 +33,8 @@ jest.mock('../config/firebase', () => ({
 }));
 
 jest.mock('./notificationService', () => ({
-  sendOrderPlacedNotification: jest.fn(),
+  sendNewOrderToChefs: jest.fn(),
+  sendOrderPlacedUserNotification: jest.fn(),
 }));
 
 import {
@@ -44,9 +48,10 @@ const mockGetMenuItem = jest.mocked(getMenuItem);
 const mockGetKeyId = jest.mocked(getRazorpayKeyId);
 const mockGetKeySecret = jest.mocked(getRazorpayKeySecret);
 const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
-const mockSendOrderPlacedNotification = jest.mocked(
-  sendOrderPlacedNotification,
+const mockSendOrderPlacedUserNotification = jest.mocked(
+  sendOrderPlacedUserNotification,
 );
+const mockSendNewOrderToChefs = jest.mocked(sendNewOrderToChefs);
 
 const SECRET = 'rzp_secret_test';
 
@@ -86,7 +91,8 @@ const INTENT = {
 };
 
 function mockUserNotificationPath(): void {
-  mockSendOrderPlacedNotification.mockResolvedValue(undefined);
+  mockSendOrderPlacedUserNotification.mockResolvedValue(undefined);
+  mockSendNewOrderToChefs.mockResolvedValue(undefined);
 
   mockGetCanteenFirestore.mockReturnValue({
     collection: () => ({
@@ -95,6 +101,7 @@ function mockUserNotificationPath(): void {
           exists: true,
           data: () => ({ uid: 'user-1', username: 'Chef' }),
         }),
+        update: jest.fn().mockResolvedValue(undefined),
       }),
     }),
   } as unknown as ReturnType<typeof getCanteenFirestore>);
@@ -107,7 +114,8 @@ beforeEach(() => {
   mockGetKeyId.mockReset();
   mockGetKeySecret.mockReset();
   mockGetCanteenFirestore.mockReset();
-  mockSendOrderPlacedNotification.mockReset();
+  mockSendOrderPlacedUserNotification.mockReset();
+  mockSendNewOrderToChefs.mockReset();
 
   mockGetKeySecret.mockReturnValue(SECRET);
   mockGetKeyId.mockReturnValue('rzp_test_key1234');
@@ -189,7 +197,7 @@ describe('orderService — intent snapshot is authoritative for the order', () =
     expect(mockClaimIntent).toHaveBeenCalledTimes(1);
   });
 
-  it('returns the existing order without re-notifying when a webhook already claimed the intent', async () => {
+  it('sends the user order-placed notification but not the chef alert when a webhook already claimed the intent', async () => {
     mockClaimIntent.mockResolvedValueOnce({
       kind: 'existing',
       order: {
@@ -220,6 +228,13 @@ describe('orderService — intent snapshot is authoritative for the order', () =
     });
 
     expect(result.order.orderId).toBe('ORD-1234');
-    expect(mockSendOrderPlacedNotification).not.toHaveBeenCalled();
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledTimes(1);
+    expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'ORD-1234',
+      }),
+      undefined,
+    );
+    expect(mockSendNewOrderToChefs).not.toHaveBeenCalled();
   });
 });
