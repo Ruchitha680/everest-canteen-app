@@ -4,12 +4,12 @@ import { enableWebNotifications } from '../../notifications/hooks/useFCMToken';
 import { setNotificationsEnabled as persistNotificationsEnabled } from '../services/profileService';
 import {
   getNotificationsEnabledSync,
-  readNotificationPreference,
+  readNotificationChoice,
   readNotificationsEnabled,
-  refreshNotificationPreference,
   requestNotificationPermission,
   setNotificationPreference,
   subscribeNotificationsEnabled,
+  writeNotificationChoice,
 } from '../services/notificationPreference';
 
 export function useNotificationPreference(
@@ -20,41 +20,80 @@ export function useNotificationPreference(
 } {
   const [enabled, setEnabledState] = useState(getNotificationsEnabledSync);
   const resampleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const userChoiceRef = useRef<boolean | null>(null);
+  const lastDeviceRef = useRef<boolean | null>(null);
+  const lastPersistedRef = useRef<boolean | null>(null);
 
-  const scheduleResample = useCallback(() => {
-    if (resampleTimer.current !== null) {
-      clearTimeout(resampleTimer.current);
-    }
-    resampleTimer.current = setTimeout(() => {
-      resampleTimer.current = null;
-      void refreshNotificationPreference();
-    }, 300);
-  }, []);
+  const persistToServer = useCallback(
+    async (value: boolean) => {
+      const idToken = await getIdToken().catch(() => null);
+      if (!idToken) {
+        return;
+      }
+      await persistNotificationsEnabled(value, idToken).catch(() => undefined);
+      lastPersistedRef.current = value;
+    },
+    [getIdToken],
+  );
+
+  const applyDeviceSample = useCallback(
+    async (persist: boolean) => {
+      const device = await readNotificationsEnabled();
+      const previousDevice = lastDeviceRef.current;
+      lastDeviceRef.current = device;
+
+      if (previousDevice === false && device === true) {
+        userChoiceRef.current = true;
+        await writeNotificationChoice(true).catch(() => undefined);
+        await setNotificationPreference(true);
+        if (persist) {
+          await persistToServer(true);
+        }
+        return;
+      }
+
+      const choice = userChoiceRef.current;
+      const effective = choice === null ? device : choice && device;
+      if (effective !== getNotificationsEnabledSync()) {
+        await setNotificationPreference(effective);
+      }
+      if (persist) {
+        if (effective) {
+          if (lastPersistedRef.current !== true) {
+            await persistToServer(true);
+          }
+        } else if (lastPersistedRef.current === true) {
+          await persistToServer(false);
+        }
+      }
+    },
+    [persistToServer],
+  );
 
   useEffect(() => {
     let active = true;
-    void readNotificationPreference().then((value) => {
-      if (active) {
-        setEnabledState(value);
-      }
-    });
+    void readNotificationChoice()
+      .then((choice) => {
+        userChoiceRef.current = choice;
+        return active ? applyDeviceSample(true) : undefined;
+      })
+      .catch(() => undefined);
     const unsubscribe = subscribeNotificationsEnabled((value) => {
       setEnabledState(value);
-      if (Platform.OS === 'android' && value) {
-        void getIdToken()
-          .then((idToken) => {
-            if (idToken) {
-              return persistNotificationsEnabled(true, idToken);
-            }
-          })
-          .catch(() => undefined);
-      }
     });
     let appStateSubscription: { remove: () => void } | null = null;
     if (Platform.OS !== 'web') {
       appStateSubscription = AppState.addEventListener('change', () => {
-        void refreshNotificationPreference();
-        scheduleResample();
+        if (!active) {
+          return;
+        }
+        if (resampleTimer.current !== null) {
+          clearTimeout(resampleTimer.current);
+        }
+        resampleTimer.current = setTimeout(() => {
+          resampleTimer.current = null;
+          void applyDeviceSample(true);
+        }, 300);
       });
     }
     return () => {
@@ -66,31 +105,39 @@ export function useNotificationPreference(
         resampleTimer.current = null;
       }
     };
-  }, [getIdToken, scheduleResample]);
+  }, [applyDeviceSample]);
 
   const setEnabled = useCallback(
     async (value: boolean) => {
       if (value) {
         const granted = await requestNotificationPermission();
         if (!granted) {
+          if (
+            Platform.OS === 'android' &&
+            !(await readNotificationsEnabled().catch(() => false))
+          ) {
+            Linking.openSettings().catch(() => undefined);
+          }
           return;
         }
         if (Platform.OS === 'web') {
           await enableWebNotifications(getIdToken).catch(() => undefined);
         }
       }
-      await setNotificationPreference(value);
-      const idToken = await getIdToken().catch(() => null);
-      if (idToken) {
-        await persistNotificationsEnabled(value, idToken).catch(
-          () => undefined,
+      userChoiceRef.current = value;
+      if (Platform.OS !== 'web') {
+        lastDeviceRef.current = await readNotificationsEnabled().catch(
+          () => lastDeviceRef.current,
         );
       }
+      await writeNotificationChoice(value).catch(() => undefined);
+      await setNotificationPreference(value);
+      await persistToServer(value);
       if (Platform.OS === 'android' && !value) {
         Linking.openSettings().catch(() => undefined);
       }
     },
-    [getIdToken],
+    [getIdToken, persistToServer],
   );
 
   useEffect(() => {
