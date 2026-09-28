@@ -1,11 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { Linking, NativeModules, Platform } from 'react-native';
 
 import {
   consumeNotificationSettingsTrip,
   ensureNotificationsForAction,
   isDeviceTokenRegistrationAllowed,
   markNotificationSettingsTrip,
+  openNotificationSettings,
   readNotificationChoice,
   readNotificationPreference,
   readNotificationsEnabled,
@@ -376,6 +377,86 @@ describe('notificationPreference', () => {
       );
 
       await expect(consumeNotificationSettingsTrip()).resolves.toBe(false);
+    });
+  });
+
+  describe('openNotificationSettings', () => {
+    let openSettings: jest.SpyInstance;
+
+    beforeEach(() => {
+      openSettings = jest
+        .spyOn(Linking, 'openSettings')
+        .mockResolvedValue(undefined);
+      delete (NativeModules as { AppNotificationSettings?: unknown })
+        .AppNotificationSettings;
+    });
+
+    afterEach(() => {
+      delete (NativeModules as { AppNotificationSettings?: unknown })
+        .AppNotificationSettings;
+      openSettings.mockRestore();
+      Platform.OS = originalOS;
+    });
+
+    it('uses the bundled native module on android so back returns to the app', async () => {
+      Platform.OS = 'android';
+      const openAppNotificationSettings = jest.fn().mockResolvedValue(true);
+      (
+        NativeModules as { AppNotificationSettings?: unknown }
+      ).AppNotificationSettings = { openAppNotificationSettings };
+
+      await openNotificationSettings();
+
+      expect(openAppNotificationSettings).toHaveBeenCalledTimes(1);
+      expect(openSettings).not.toHaveBeenCalled();
+    });
+
+    it('falls back to Linking when the native module is absent', async () => {
+      Platform.OS = 'android';
+
+      await openNotificationSettings();
+
+      expect(openSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to Linking when the native module reports no activity', async () => {
+      Platform.OS = 'android';
+      (
+        NativeModules as { AppNotificationSettings?: unknown }
+      ).AppNotificationSettings = {
+        openAppNotificationSettings: jest.fn().mockResolvedValue(false),
+      };
+
+      await openNotificationSettings();
+
+      expect(openSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to Linking when the native module throws', async () => {
+      Platform.OS = 'android';
+      (
+        NativeModules as { AppNotificationSettings?: unknown }
+      ).AppNotificationSettings = {
+        openAppNotificationSettings: jest
+          .fn()
+          .mockRejectedValue(new Error('no activity')),
+      };
+
+      await expect(openNotificationSettings()).resolves.toBeUndefined();
+      expect(openSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('never calls the android-only native module on other platforms', async () => {
+      Platform.OS = 'web';
+      const openAppNotificationSettings = jest.fn().mockResolvedValue(true);
+      (
+        NativeModules as { AppNotificationSettings?: unknown }
+      ).AppNotificationSettings = { openAppNotificationSettings };
+
+      await openNotificationSettings();
+
+      expect(openAppNotificationSettings).not.toHaveBeenCalled();
+      expect(openSettings).toHaveBeenCalledTimes(1);
     });
   });
 
