@@ -19,7 +19,7 @@ export const dimensions = {
   /** Max width of a modal when presented as a bottom sheet. */
   modalSheetMaxWidth: 420,
   /** Max width of a modal when presented as a centered dialog. */
-  modalDialogMaxWidth: 520,
+  modalDialogMaxWidth: 560,
   /** Min and max rows of the Add Category icon grid. */
   categoryIconMinPerRow: 4,
   categoryIconMaxPerRow: 6,
