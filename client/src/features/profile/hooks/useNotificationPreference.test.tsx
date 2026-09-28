@@ -257,15 +257,33 @@ describe('useNotificationPreference on Android (device settings sync)', () => {
     restoreAppStateAndSettings();
   });
 
-  it('opens device settings when the toggle is turned off', async () => {
-    const tree = await renderProbe();
+  it('opens device settings without turning the toggle off when tapped', async () => {
+    const states: boolean[] = [];
+    const tree = await renderProbe((value) => states.push(value));
 
     await press(tree, 'set-off');
 
+    expect(mockOpenSettings).toHaveBeenCalledTimes(1);
+    expect(states[states.length - 1]).toBe(true);
+    expect(mockSet).not.toHaveBeenCalledWith(false);
+    expect(mockWriteChoice).not.toHaveBeenCalledWith(false);
+    expect(mockPersist).not.toHaveBeenCalledWith(false, 'token-1');
+  });
+
+  it('syncs the toggle off only after the user revokes the permission in device settings', async () => {
+    const states: boolean[] = [];
+    const tree = await renderProbe((value) => states.push(value));
+    await press(tree, 'set-off');
+    mockSet.mockClear();
+    mockPersist.mockClear();
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+
+    await resumeFromBackground();
+
+    expect(states[states.length - 1]).toBe(false);
     expect(mockSet).toHaveBeenCalledWith(false);
     expect(mockWriteChoice).toHaveBeenCalledWith(false);
     expect(mockPersist).toHaveBeenCalledWith(false, 'token-1');
-    expect(mockOpenSettings).toHaveBeenCalledTimes(1);
   });
 
   it('mirrors a granted permission to the server gate on mount', async () => {
@@ -274,23 +292,25 @@ describe('useNotificationPreference on Android (device settings sync)', () => {
     expect(mockPersist).toHaveBeenCalledWith(true, 'token-1');
   });
 
-  it('keeps the toggle off after a resume when the user opted out in-app and the permission is unchanged', async () => {
+  it('keeps the toggle off across later resumes once the permission is revoked', async () => {
     const states: boolean[] = [];
-    const tree = await renderProbe((value) => states.push(value));
-    await press(tree, 'set-off');
+    await renderProbe((value) => states.push(value));
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+    await resumeFromBackground();
     mockSet.mockClear();
     mockPersist.mockClear();
 
     await resumeFromBackground();
 
     expect(states[states.length - 1]).toBe(false);
-    expect(mockSet).not.toHaveBeenCalledWith(true);
+    expect(mockSet).not.toHaveBeenCalled();
     expect(mockPersist).not.toHaveBeenCalled();
   });
 
-  it('does not let a resume re-enable the account-wide gate the user turned off', async () => {
-    const tree = await renderProbe();
-    await press(tree, 'set-off');
+  it('does not let a later resume re-enable the account-wide gate turned off by a revoke', async () => {
+    await renderProbe();
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+    await resumeFromBackground();
     mockPersist.mockClear();
 
     await resumeFromBackground();
