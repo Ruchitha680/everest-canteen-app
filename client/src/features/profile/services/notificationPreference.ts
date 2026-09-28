@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { Linking, NativeModules, Platform } from 'react-native';
 import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
 
 const PREFERENCE_STORAGE_KEY = 'profile.notifications-enabled.v1';
@@ -158,6 +158,34 @@ export async function markNotificationSettingsTrip(): Promise<void> {
     SETTINGS_TRIP_STORAGE_KEY,
     String(Date.now()),
   ).catch(() => {});
+}
+
+/**
+ * React Native's `Linking.openSettings()` opens the settings screen as a
+ * throw-away task: it is started with `FLAG_ACTIVITY_NEW_TASK`,
+ * `FLAG_ACTIVITY_NO_HISTORY` and `FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS`, so
+ * leaving it drops the member on the launcher instead of back into the app.
+ * The bundled native module opens the same screen inside the current task,
+ * which is what makes the return journey work.
+ */
+export async function openNotificationSettings(): Promise<void> {
+  if (Platform.OS === 'android') {
+    const native = (
+      NativeModules as {
+        AppNotificationSettings?: {
+          openAppNotificationSettings?: () => Promise<boolean>;
+        };
+      }
+    ).AppNotificationSettings;
+    if (typeof native?.openAppNotificationSettings === 'function') {
+      try {
+        if (await native.openAppNotificationSettings()) {
+          return;
+        }
+      } catch {}
+    }
+  }
+  await Linking.openSettings().catch(() => undefined);
 }
 
 export async function consumeNotificationSettingsTrip(): Promise<boolean> {
