@@ -3,11 +3,13 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
 }));
 
 let mockNotificationsEnabled = true;
+let mockNotificationsOptedOut = false;
 const mockSetNotificationsEnabled = jest.fn().mockResolvedValue(undefined);
 
 jest.mock('../../../profile/hooks/useNotificationPreference', () => ({
   useNotificationPreference: () => ({
     enabled: mockNotificationsEnabled,
+    optedOut: mockNotificationsOptedOut,
     setEnabled: mockSetNotificationsEnabled,
   }),
 }));
@@ -220,6 +222,7 @@ function switchTab(
 describe('OrdersScreen notification-off banner', () => {
   beforeEach(() => {
     mockNotificationsEnabled = false;
+    mockNotificationsOptedOut = false;
     mockSetNotificationsEnabled.mockClear();
     mockStoredUserOrders = null;
     mockPushUserOrders = undefined;
@@ -233,6 +236,15 @@ describe('OrdersScreen notification-off banner', () => {
 
   it('is hidden while the cart is empty', async () => {
     const tree = await renderOrdersScreen();
+    expect(bannerCount(tree)).toBe(0);
+  });
+
+  it('stays hidden after the user turns notifications off in app settings', async () => {
+    mockNotificationsOptedOut = true;
+    const tree = await renderOrdersScreen();
+
+    addItem(tree);
+
     expect(bannerCount(tree)).toBe(0);
   });
 
