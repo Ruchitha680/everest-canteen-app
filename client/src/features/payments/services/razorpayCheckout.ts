@@ -12,13 +12,7 @@ const CHECKOUT_JS_URL =
 
 const ONDISMISS_GRACE_MS = 10_000;
 
-const CHECKOUT_SETTLE_TIMEOUT_MS = 120_000;
-
-const WEB_CHECKOUT_CONFIG = {
-  display: {
-    hide: [{ method: 'upi' }],
-  },
-};
+const CHECKOUT_SETTLE_TIMEOUT_MS = 180_000;
 
 export interface OpenCheckoutOptions {
   onDismiss?: () => void;
@@ -28,9 +22,6 @@ type WebRazorpayInstance = {
   open: () => void;
   on: (event: string, handler: (response: unknown) => void) => void;
 };
-type WebCheckoutConfig = {
-  display: { hide: Array<{ method: string }> };
-};
 type WebRazorpayOptions = {
   key: string;
   order_id: string;
@@ -38,7 +29,6 @@ type WebRazorpayOptions = {
   currency: string;
   name: string;
   theme: { color: string };
-  config: WebCheckoutConfig;
   handler: (response: CheckoutConfirmation) => void;
   modal: { ondismiss: () => void };
 };
@@ -224,7 +214,6 @@ async function openWebCheckout(
       currency: session.currency,
       name: 'E-Canteen',
       theme: { color: palette.brandYellow },
-      config: WEB_CHECKOUT_CONFIG,
       handler: (response) =>
         settle({ kind: 'success', confirmation: toConfirmation(response) }),
       modal: {
