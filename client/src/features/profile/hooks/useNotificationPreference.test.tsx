@@ -4,6 +4,7 @@ import renderer from 'react-test-renderer';
 
 import {
   getNotificationsEnabledSync,
+  markNotificationSettingsTrip,
   readNotificationChoice,
   readNotificationsEnabled,
   requestNotificationPermission,
@@ -33,6 +34,8 @@ jest.mock('../services/notificationPreference', () => {
     readNotificationsEnabled: jest.fn(async () => false),
     readNotificationChoice: jest.fn(async () => null),
     writeNotificationChoice: jest.fn(async () => undefined),
+    markNotificationSettingsTrip: jest.fn(async () => undefined),
+    consumeNotificationSettingsTrip: jest.fn(async () => false),
     setNotificationPreference: jest.fn(async (value: boolean) => {
       emit(value);
     }),
@@ -56,6 +59,7 @@ const mockPersist = persistNotificationsEnabled as unknown as jest.Mock;
 const mockReadNotificationsEnabled = readNotificationsEnabled as jest.Mock;
 const mockReadChoice = readNotificationChoice as jest.Mock;
 const mockWriteChoice = writeNotificationChoice as unknown as jest.Mock;
+const mockMarkSettingsTrip = markNotificationSettingsTrip as jest.Mock;
 let mockAppStateAddEventListener: jest.SpyInstance;
 let mockOpenSettings: jest.SpyInstance;
 
@@ -77,9 +81,17 @@ function restoreAppStateAndSettings(): void {
   mockOpenSettings?.mockRestore();
 }
 
-function HookProbe({ onValue }: { onValue: (enabled: boolean) => void }) {
-  const { enabled, setEnabled } = useNotificationPreference(mockGetIdToken);
+function HookProbe({
+  onValue,
+  onOptedOut,
+}: {
+  onValue: (enabled: boolean) => void;
+  onOptedOut?: (optedOut: boolean) => void;
+}) {
+  const { enabled, optedOut, setEnabled } =
+    useNotificationPreference(mockGetIdToken);
   onValue(enabled);
+  onOptedOut?.(optedOut);
   return (
     <>
       <Pressable
@@ -113,10 +125,13 @@ let mounted: renderer.ReactTestRenderer | null = null;
 /** Renders the hook and lets the mount-time device sample settle. */
 async function renderProbe(
   onValue: (enabled: boolean) => void = () => undefined,
+  onOptedOut?: (optedOut: boolean) => void,
 ): Promise<renderer.ReactTestRenderer> {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
-    tree = renderer.create(<HookProbe onValue={onValue} />);
+    tree = renderer.create(
+      <HookProbe onValue={onValue} onOptedOut={onOptedOut} />,
+    );
     await flush();
   });
   mounted = tree;
@@ -166,6 +181,7 @@ function resetMocks(devicePermission: boolean, choice: boolean | null): void {
   mockSubscribe.mockClear();
   mockPersist.mockClear();
   mockWriteChoice.mockClear();
+  mockMarkSettingsTrip.mockClear();
   mockReadNotificationsEnabled.mockClear().mockResolvedValue(devicePermission);
   mockReadChoice.mockClear().mockResolvedValue(choice);
   mockGetIdToken.mockClear().mockResolvedValue('token-1');
@@ -268,6 +284,14 @@ describe('useNotificationPreference on Android (device settings sync)', () => {
     expect(mockSet).not.toHaveBeenCalledWith(false);
     expect(mockWriteChoice).not.toHaveBeenCalledWith(false);
     expect(mockPersist).not.toHaveBeenCalledWith(false, 'token-1');
+  });
+
+  it('marks the settings trip so a return lands on the profile screen', async () => {
+    const tree = await renderProbe();
+
+    await press(tree, 'set-off');
+
+    expect(mockMarkSettingsTrip).toHaveBeenCalledTimes(1);
   });
 
   it('syncs the toggle off only after the user revokes the permission in device settings', async () => {
@@ -376,6 +400,86 @@ describe('useNotificationPreference on Android (device settings sync)', () => {
 
     expect(mockSet).not.toHaveBeenCalled();
     expect(mockOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('never asks the OS for permission again while turning notifications off', async () => {
+    const tree = await renderProbe();
+
+    await press(tree, 'set-off');
+    await resumeFromBackground();
+
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('collapses repeated enable taps into a single permission request', async () => {
+    const holder: { resolve?: (value: boolean) => void } = {};
+    mockRequest.mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          holder.resolve = resolve;
+        }),
+    );
+    const tree = await renderProbe();
+
+    await act(async () => {
+      const press = tree.root.findByProps({ testID: 'set-on' }).props
+        .onPress as () => void;
+      press();
+      press();
+      press();
+      await Promise.resolve();
+    });
+
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      holder.resolve?.(true);
+      await flush();
+    });
+
+    expect(mockSet).toHaveBeenCalledWith(true);
+  });
+
+  it('reports the explicit opt-out so the enable nag stays hidden', async () => {
+    const optOuts: boolean[] = [];
+    await renderProbe(
+      () => undefined,
+      (optedOut) => optOuts.push(optedOut),
+    );
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+
+    await resumeFromBackground();
+
+    expect(optOuts[optOuts.length - 1]).toBe(true);
+  });
+
+  it('starts opted out when the stored choice is a revocation', async () => {
+    mockReadChoice.mockResolvedValue(false);
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+    const optOuts: boolean[] = [];
+
+    await renderProbe(
+      () => undefined,
+      (optedOut) => optOuts.push(optedOut),
+    );
+
+    expect(optOuts[optOuts.length - 1]).toBe(true);
+  });
+
+  it('clears the opt-out once the permission is granted again', async () => {
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+    const optOuts: boolean[] = [];
+    await renderProbe(
+      () => undefined,
+      (optedOut) => optOuts.push(optedOut),
+    );
+    await resumeFromBackground();
+    expect(optOuts[optOuts.length - 1]).toBe(true);
+    mockReadNotificationsEnabled.mockResolvedValue(true);
+
+    await resumeFromBackground();
+
+    expect(optOuts[optOuts.length - 1]).toBe(false);
   });
 });
 
