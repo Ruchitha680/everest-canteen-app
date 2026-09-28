@@ -57,6 +57,10 @@ export function useNotificationPreference(
       if (effective !== getNotificationsEnabledSync()) {
         await setNotificationPreference(effective);
       }
+      if (!device && choice !== false) {
+        userChoiceRef.current = false;
+        await writeNotificationChoice(false).catch(() => undefined);
+      }
       if (persist) {
         if (effective) {
           if (lastPersistedRef.current !== true) {
@@ -109,6 +113,10 @@ export function useNotificationPreference(
 
   const setEnabled = useCallback(
     async (value: boolean) => {
+      if (Platform.OS === 'android' && !value) {
+        Linking.openSettings().catch(() => undefined);
+        return;
+      }
       if (value) {
         const granted = await requestNotificationPermission();
         if (!granted) {
@@ -133,9 +141,6 @@ export function useNotificationPreference(
       await writeNotificationChoice(value).catch(() => undefined);
       await setNotificationPreference(value);
       await persistToServer(value);
-      if (Platform.OS === 'android' && !value) {
-        Linking.openSettings().catch(() => undefined);
-      }
     },
     [getIdToken, persistToServer],
   );
