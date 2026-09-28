@@ -10,6 +10,7 @@ const config: ExpoConfig = {
   ...appConfig,
   plugins: [
     ...(appConfig.plugins ?? []),
+    './plugins/withAppNotificationSettings',
     [
       'expo-build-properties',
       {
