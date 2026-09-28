@@ -26,7 +26,7 @@ const ERROR_FIELD: Record<
   unexpectedError: 'password',
 };
 
-export interface LoginForm {
+interface LoginForm {
   email: string;
   password: string;
   fieldErrors: FieldErrors;

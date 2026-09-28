@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   Image,
   Platform,
@@ -5,7 +6,9 @@ import {
   ScrollView,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
 import strings from '../constants/strings.json';
@@ -13,7 +16,11 @@ import { AppTextInput } from '../components/AppTextInput/AppTextInput';
 import { AppButton } from '../components/AppButton/AppButton';
 import { KeyboardAvoidingContainer } from '../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { SUBMIT_LABEL_SIZE } from '../features/auth/components/LoginScreen/LoginScreen.styles';
-import { useVerifyStyles } from '../features/auth/hooks/useVerifyStyles';
+import type { DetectionState } from '../features/auth/types';
+import { dimensions } from '../theme/dimensions';
+import { useTheme } from '../theme/ThemeProvider';
+import { scale as scaleByWidth } from '../utils/responsive';
+import { createStyles } from './VerifyForm.styles';
 import logoSource from '../../assets/images/e-canteen-logo.png';
 
 export function VerifyForm({
@@ -33,11 +40,22 @@ export function VerifyForm({
   onSubmit: () => void;
   submitDisabled: boolean;
   busy: boolean;
-  detectionState: string;
+  detectionState: DetectionState;
   onRecheck: () => void;
   blockedAsAlreadyRegistered: boolean;
 }) {
-  const styles = useVerifyStyles();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isCompact = width <= dimensions.mobileMaxWidth;
+
+  const styles = useMemo(
+    () =>
+      createStyles(theme, isCompact, insets.top, (base: number) =>
+        scaleByWidth(width, base),
+      ),
+    [theme, isCompact, insets.top, width],
+  );
 
   return (
     <>

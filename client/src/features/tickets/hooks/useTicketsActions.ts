@@ -7,7 +7,7 @@ import type { useTicketsData } from '../context/TicketsDataContext';
 
 type TicketsData = ReturnType<typeof useTicketsData>;
 
-export interface TicketsActionsOptions {
+interface TicketsActionsOptions {
   tickets: Ticket[];
   reportTicket: TicketsData['reportTicket'];
   updateTicket: TicketsData['updateTicket'];

@@ -9,7 +9,7 @@ interface NavigationLike {
   addListener: (event: 'focus' | 'blur', callback: () => void) => () => void;
 }
 
-export interface TicketsScreenEffectsOptions {
+interface TicketsScreenEffectsOptions {
   navigation: NavigationLike;
   scrollRef: RefObject<ScrollView | null>;
   setQuery: (value: string) => void;
