@@ -3,6 +3,17 @@ import { Platform } from 'react-native';
 import { apiBaseUrl } from '../../../services/registrationApi';
 
 const REACHABILITY_TIMEOUT_MS = 4000;
+const REACHABILITY_RETRY_MS = 5000;
+const REACHABILITY_STABLE_MS = 60000;
+
+export function configureReachability(): void {
+  NetInfo.configure({
+    reachabilityRequestTimeout: REACHABILITY_TIMEOUT_MS,
+    reachabilityShortTimeout: REACHABILITY_RETRY_MS,
+    reachabilityLongTimeout: REACHABILITY_STABLE_MS,
+    reachabilityTest: async () => true,
+  });
+}
 
 function isDefinitivelyOffline(state: NetInfoState): boolean {
   return state.isConnected === false || state.isInternetReachable === false;
