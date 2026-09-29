@@ -70,6 +70,24 @@ export const createStyles = ({
     badgeDone: {
       color: colors.green,
     },
+    badgeRowAccepted: {
+      backgroundColor: colors.accentSoft,
+    },
+    badgeDotAccepted: {
+      backgroundColor: colors.accent,
+    },
+    badgeAccepted: {
+      color: colors.warningText,
+    },
+    badgeRowCancelled: {
+      backgroundColor: colors.lightDelete,
+    },
+    badgeDotCancelled: {
+      backgroundColor: colors.delete,
+    },
+    badgeCancelled: {
+      color: colors.delete,
+    },
     headerDivider: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.cardBorderWarm,

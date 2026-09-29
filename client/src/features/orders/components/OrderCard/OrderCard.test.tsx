@@ -119,6 +119,35 @@ describe('OrderCard', () => {
     expect(doneBadge.props.style[1].color).toBe(colors.green);
   });
 
+  it('maps the Accepted status to the Preparing badge with its own tone', async () => {
+    const tree = await renderCard({ ...ORDER, status: 'Accepted' });
+
+    expect(
+      tree.root.findByProps({ children: strings.orders.accepted }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ children: strings.orders.confirmed }),
+    ).toThrow();
+
+    const badgeRow = tree.root.findByProps({ testID: 'order-status-badge' });
+    expect(badgeRow.props.style[1].backgroundColor).toBe(colors.accentSoft);
+    const badge = tree.root.findByProps({ children: strings.orders.accepted });
+    expect(badge.props.style[1].color).toBe(colors.warningText);
+  });
+
+  it('maps the Cancelled status to a red Cancelled badge', async () => {
+    const tree = await renderCard({ ...ORDER, status: 'Cancelled' });
+
+    expect(
+      tree.root.findByProps({ children: strings.orders.cancelled }),
+    ).toBeDefined();
+
+    const badgeRow = tree.root.findByProps({ testID: 'order-status-badge' });
+    expect(badgeRow.props.style[1].backgroundColor).toBe(colors.lightDelete);
+    const badge = tree.root.findByProps({ children: strings.orders.cancelled });
+    expect(badge.props.style[1].color).toBe(colors.delete);
+  });
+
   it('labels same-day orders with Today · h:mm A', () => {
     const now = new Date();
     now.setHours(10, 30, 0, 0);

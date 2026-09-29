@@ -11,6 +11,7 @@ import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './OrderCard.styles';
 import { formatOrderTimestamp } from './formatOrderTimestamp';
+import { resolveOrderStatusView } from './orderStatusView';
 
 export interface OrderCardTestIds {
   root?: string;
@@ -38,7 +39,26 @@ export const OrderCard = memo(function OrderCard({
 }: OrderCardProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
-  const isDone = order.status === 'Done';
+  const statusView = resolveOrderStatusView(order.status);
+
+  const toneStyles = {
+    placed: {},
+    preparing: {
+      row: styles.badgeRowAccepted,
+      dot: styles.badgeDotAccepted,
+      text: styles.badgeAccepted,
+    },
+    delivered: {
+      row: styles.badgeRowDone,
+      dot: styles.badgeDotDone,
+      text: styles.badgeDone,
+    },
+    cancelled: {
+      row: styles.badgeRowCancelled,
+      dot: styles.badgeDotCancelled,
+      text: styles.badgeCancelled,
+    },
+  }[statusView.tone];
   const { getIdToken } = useSession();
 
   const [resolved, setResolved] = useState<UserContact>({});
@@ -86,12 +106,12 @@ export const OrderCard = memo(function OrderCard({
           </Text>
         </View>
         <View
-          style={[styles.badgeRow, isDone && styles.badgeRowDone]}
+          style={[styles.badgeRow, toneStyles.row]}
           testID={testIDs?.status ?? 'order-status-badge'}
         >
-          <View style={[styles.badgeDot, isDone && styles.badgeDotDone]} />
-          <Text style={[styles.badge, isDone && styles.badgeDone]}>
-            {strings.orders[isDone ? 'done' : 'confirmed']}
+          <View style={[styles.badgeDot, toneStyles.dot]} />
+          <Text style={[styles.badge, toneStyles.text]}>
+            {statusView.label}
           </Text>
         </View>
       </View>

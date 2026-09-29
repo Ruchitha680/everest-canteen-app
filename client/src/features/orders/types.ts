@@ -27,7 +27,7 @@ export interface OrderLineItem {
   lineAmountPaise: number;
 }
 
-export type OrderStatus = 'Confirmed' | 'Done';
+export type OrderStatus = 'Confirmed' | 'Accepted' | 'Done' | 'Cancelled';
 
 export interface OrderSummary {
   orderId: string;

@@ -14,6 +14,7 @@ import { SegmentedToggle } from '../../../../components/SegmentedToggle/Segmente
 import { NotificationPermissionModal } from '../../../../components/NotificationPermissionModal/NotificationPermissionModal';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useFeatureFlags } from '../../../../services/featureFlags/FeatureFlagsContext';
 import { useResponsive } from '../../../../utils/responsive';
 
 import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
@@ -62,6 +63,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   const { statusTab, setStatusTab } = useOrdersStatusTab();
 
+  const { flags } = useFeatureFlags();
+
   useOrderRemovalToast({
     items,
     statusTab,
@@ -103,9 +106,21 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   settleProcessingRef.current = checkout.clearProcessing;
 
+  // With the refund feature off the customer still sees only `Confirmed` here,
+  // exactly as before. When on, `Accepted` and `Cancelled` also belong in On
+  // going so the customer can track the order after the chef accepts it.
   const ongoingOrders = useMemo(
-    () => orders.filter((order) => order.status === 'Confirmed'),
-    [orders],
+    () =>
+      orders.filter((order) => {
+        if (order.status === 'Confirmed') {
+          return true;
+        }
+        if (!flags.refundFeature) {
+          return false;
+        }
+        return order.status === 'Accepted' || order.status === 'Cancelled';
+      }),
+    [orders, flags.refundFeature],
   );
 
   const ongoingOrderIds = useMemo(

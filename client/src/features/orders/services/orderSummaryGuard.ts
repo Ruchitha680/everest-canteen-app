@@ -1,6 +1,11 @@
 import type { OrderStatus, OrderSummary } from '../types';
 
-export const ORDER_STATUSES: readonly OrderStatus[] = ['Confirmed', 'Done'];
+export const ORDER_STATUSES: readonly OrderStatus[] = [
+  'Confirmed',
+  'Accepted',
+  'Done',
+  'Cancelled',
+];
 
 function isOrderStatus(value: unknown): value is OrderStatus {
   return (

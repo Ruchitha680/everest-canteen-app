@@ -11,9 +11,12 @@ const BASE = {
 };
 
 describe('isOrderSummary', () => {
-  it.each(['Confirmed', 'Done'])('accepts the %s status', (status) => {
-    expect(isOrderSummary({ ...BASE, status })).toBe(true);
-  });
+  it.each(['Confirmed', 'Accepted', 'Done', 'Cancelled'])(
+    'accepts the %s status',
+    (status) => {
+      expect(isOrderSummary({ ...BASE, status })).toBe(true);
+    },
+  );
 
   it('rejects an unknown status', () => {
     expect(isOrderSummary({ ...BASE, status: 'Refunded' })).toBe(false);
@@ -44,7 +47,9 @@ describe('isOrderSummary', () => {
   it('keeps a mixed-status array intact so the whole cache is not discarded', () => {
     const cache = [
       { ...BASE, orderId: 'ORD-1', status: 'Confirmed' },
-      { ...BASE, orderId: 'ORD-2', status: 'Done' },
+      { ...BASE, orderId: 'ORD-2', status: 'Accepted' },
+      { ...BASE, orderId: 'ORD-3', status: 'Cancelled' },
+      { ...BASE, orderId: 'ORD-4', status: 'Done' },
     ];
 
     expect(cache.every(isOrderSummary)).toBe(true);
