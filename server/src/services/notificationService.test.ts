@@ -8,6 +8,7 @@ import {
 import { getActiveSessionFcmToken } from './sessionService';
 import {
   sendNewOrderToChefs,
+  sendOrderAcceptedNotification,
   sendOrderCompletedNotification,
   sendOrderPlacedUserNotification,
   sendTicketRaisedNotification,
@@ -95,6 +96,64 @@ interface SentMessage {
   data: Record<string, string>;
   android: { notification: { tag: string } };
 }
+
+describe('notificationService.sendOrderAcceptedNotification', () => {
+  let mockSendEach: jest.Mock;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSendEach = jest.fn().mockResolvedValue({
+      responses: [{ success: true }],
+    });
+    mockGetMessaging.mockReturnValue({
+      sendEach: mockSendEach,
+    } as never);
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
+  });
+
+  it('tells the user the kitchen accepted the order', async () => {
+    const order = makeOrder();
+    mockGetTokenRecordsByUid.mockResolvedValue([webToken('token-a')]);
+
+    await sendOrderAcceptedNotification(order);
+
+    expect(mockGetTokenRecordsByUid).toHaveBeenCalledWith('user-1');
+    expect(mockSendEach).toHaveBeenCalledTimes(1);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.data.title).toBe('Order accepted 👨‍🍳');
+    expect(messages[0]!.data.body).toBe("We're preparing your order now.");
+    expect(messages[0]!.data.orderId).toBe('ORD-1234');
+    expect(messages[0]!.data.total).toBe('6000');
+  });
+
+  it('tags the push separately from the placed and done notifications', async () => {
+    const order = makeOrder();
+    mockGetTokenRecordsByUid.mockResolvedValue([webToken('token-a')]);
+
+    await sendOrderAcceptedNotification(order);
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+    expect(messages[0]!.data.tag).toBe('order-ORD-1234-accepted');
+  });
+
+  it('sends nothing when the user has no tokens', async () => {
+    mockGetTokenRecordsByUid.mockResolvedValue([]);
+
+    await sendOrderAcceptedNotification(makeOrder());
+
+    expect(mockSendEach).not.toHaveBeenCalled();
+  });
+
+  it('never throws to the caller on delivery failure', async () => {
+    const order = makeOrder();
+    mockGetTokenRecordsByUid.mockResolvedValue([webToken('token-a')]);
+    mockSendEach.mockRejectedValue(new Error('fcm unavailable'));
+
+    await expect(sendOrderAcceptedNotification(order)).resolves.toBeUndefined();
+  });
+});
 
 describe('notificationService.sendOrderCompletedNotification', () => {
   let mockSendEach: jest.Mock;
