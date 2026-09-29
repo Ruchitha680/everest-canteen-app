@@ -65,6 +65,21 @@ export async function fetchAndCacheRemoteUserOrders(
   }
 }
 
+export async function optimisticallySetUserOrderStatus(
+  orderId: string,
+  status: OrderSummary['status'],
+): Promise<void> {
+  const orders = await loadUserOrders();
+  if (!orders || !orders.some((order) => order.orderId === orderId)) {
+    return;
+  }
+  await saveUserOrders(
+    orders.map((order) =>
+      order.orderId === orderId ? { ...order, status } : order,
+    ),
+  );
+}
+
 export function subscribeToUserOrders(
   handler: () => void,
   getAuthToken: () => Promise<string | null>,

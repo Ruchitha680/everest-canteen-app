@@ -12,6 +12,7 @@ import { useMenuData } from '../../../menu/context/MenuDataContext';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
 import { NotificationPermissionModal } from '../../../../components/NotificationPermissionModal/NotificationPermissionModal';
+import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useFeatureFlags } from '../../../../services/featureFlags/FeatureFlagsContext';
@@ -31,6 +32,7 @@ import { ProcessingOverlay } from '../ProcessingOverlay/ProcessingOverlay';
 
 import { useCartLines } from '../../hooks/useCartLines';
 import { useCheckout } from '../../hooks/useCheckout';
+import { useCustomerCancel } from '../../hooks/useCustomerCancel';
 import { useNotificationBanner } from '../../hooks/useNotificationBanner';
 import { useOrderRemovalToast } from '../../hooks/useOrderRemovalToast';
 import { useOrdersHistory } from '../../hooks/useOrdersHistory';
@@ -96,6 +98,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     onProcessingSettled,
   });
 
+  const customerCancel = useCustomerCancel({ refreshOrders });
+  const { cancelEnabled, cancellingOrderId } = customerCancel;
+
   const checkout = useCheckout({
     lines,
     totals,
@@ -106,9 +111,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   settleProcessingRef.current = checkout.clearProcessing;
 
-  // With the refund feature off the customer still sees only `Confirmed` here,
-  // exactly as before. When on, `Accepted` and `Cancelled` also belong in On
-  // going so the customer can track the order after the chef accepts it.
   const ongoingOrders = useMemo(
     () =>
       orders.filter((order) => {
@@ -261,7 +263,22 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                     </Text>
                   ) : null}
 
-                  <PlacedOrdersList orders={ongoingOrders} />
+                  {customerCancel.notice ? (
+                    <Text
+                      style={styles.cancelNotice}
+                      testID="orders-cancel-notice"
+                    >
+                      {customerCancel.notice}
+                    </Text>
+                  ) : null}
+
+                  <PlacedOrdersList
+                    orders={ongoingOrders}
+                    onCancelOrder={
+                      cancelEnabled ? customerCancel.requestCancel : undefined
+                    }
+                    cancellingOrderId={cancellingOrderId}
+                  />
                 </>
               )}
             </ScrollView>
@@ -273,6 +290,18 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
               onResult={checkout.handleWebViewResult}
             />
           ) : null}
+
+          <ConfirmDialog
+            visible={customerCancel.pendingCancelOrder !== null}
+            title={strings.orders.cancelDialogTitle}
+            body={strings.orders.cancelDialogBody}
+            confirmLabel={strings.kitchen.cancel}
+            loading={cancellingOrderId !== null}
+            onCancel={customerCancel.dismissCancel}
+            onConfirm={() => {
+              void customerCancel.confirmCancel();
+            }}
+          />
 
           <PaymentResultPopup
             popup={checkout.paymentPopup}

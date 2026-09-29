@@ -151,6 +151,7 @@ jest.mock('../../services/userOrdersStorage', () => ({
     mockStoredUserOrders = orders;
     return Promise.resolve();
   },
+  optimisticallySetUserOrderStatus: jest.fn().mockResolvedValue(undefined),
   fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
   subscribeToUserOrders: (
     handler: () => void,

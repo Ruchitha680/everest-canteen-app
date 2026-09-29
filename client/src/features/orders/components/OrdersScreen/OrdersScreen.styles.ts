@@ -65,6 +65,15 @@ export const createStyles = (
       color: colors.delete,
       marginTop: spacing.sm,
     },
+    cancelNotice: {
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+      textAlign: 'center',
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.sm,
+      color: colors.textSecondary,
+      marginTop: spacing.sm,
+    },
   });
 };
 
