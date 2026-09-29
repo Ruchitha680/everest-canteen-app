@@ -127,6 +127,20 @@ function buildChefNotificationPayload(
   };
 }
 
+function buildOrderAcceptedNotificationPayload(
+  order: OrderDocument,
+): NotificationPayload {
+  return {
+    title: 'Order accepted 👨‍🍳',
+    body: "We're preparing your order now.",
+    data: {
+      orderId: order.orderId,
+      items: JSON.stringify(order.items),
+      total: String(order.amountPaise),
+    },
+  };
+}
+
 function buildOrderCompletedNotificationPayload(
   order: OrderDocument,
 ): NotificationPayload {
@@ -438,6 +452,29 @@ export async function sendNewOrderToChefs(
     }
   } catch (err) {
     logger.error('[Notification] Error sending notification:', err);
+  }
+}
+
+export async function sendOrderAcceptedNotification(
+  order: OrderDocument,
+): Promise<void> {
+  try {
+    const records = await getTokenRecordsByUid(order.uid);
+    const target = await resolveSingleTarget(order.uid, records);
+
+    if (!target || !isFcmDeliverable(target)) {
+      return;
+    }
+
+    await sendWithRetry([
+      buildFcmMessage(
+        target.token,
+        buildOrderAcceptedNotificationPayload(order),
+        `order-${order.orderId}-accepted`,
+      ),
+    ]);
+  } catch (err) {
+    logger.error('[Notification] Error sending accept notification:', err);
   }
 }
 
