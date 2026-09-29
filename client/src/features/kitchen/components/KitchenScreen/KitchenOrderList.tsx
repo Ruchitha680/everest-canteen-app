@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, Text } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import strings from '../../../../constants/strings.json';
 import { motion } from '../../../../theme/motion';
+import { EmptyOrdersCard } from '../../../orders/components/EmptyOrdersCard/EmptyOrdersCard';
 import {
   OrderCard,
   type OrderCardTestIds,
@@ -22,6 +23,7 @@ export function KitchenOrderList({
   queue,
   doneOrders,
   deliveredList,
+  cancelledList,
   contacts,
   markingInProgress,
   acceptingInProgress,
@@ -30,6 +32,7 @@ export function KitchenOrderList({
   notice,
   queueTestIds,
   deliveredTestIds,
+  cancelledTestIds,
   onMarkDone,
   onAccept,
   onCancel,
@@ -39,6 +42,7 @@ export function KitchenOrderList({
   queue: OrderSummary[];
   doneOrders: OrderSummary[];
   deliveredList: OrderSummary[];
+  cancelledList: OrderSummary[];
   contacts: Map<string, UserContact>;
   markingInProgress: Set<string>;
   acceptingInProgress: Set<string>;
@@ -47,6 +51,7 @@ export function KitchenOrderList({
   notice: string | null;
   queueTestIds: Map<string, OrderCardTestIds>;
   deliveredTestIds: Map<string, OrderCardTestIds>;
+  cancelledTestIds: Map<string, OrderCardTestIds>;
   onMarkDone: (order: OrderSummary) => void;
   onAccept: (order: OrderSummary) => void;
   onCancel: (order: OrderSummary) => void;
@@ -68,12 +73,32 @@ export function KitchenOrderList({
       testID={
         queueTab === 'delivered'
           ? 'kitchen-delivered-list'
-          : 'kitchen-queue-list'
+          : queueTab === 'cancelled'
+            ? 'kitchen-cancelled-list'
+            : 'kitchen-queue-list'
       }
-      data={queueTab === 'delivered' ? deliveredList : queue}
+      data={
+        queueTab === 'delivered'
+          ? deliveredList
+          : queueTab === 'cancelled'
+            ? cancelledList
+            : queue
+      }
       keyExtractor={(item) => item.orderId}
       renderItem={({ item: order }) =>
-        queueTab === 'delivered' ? (
+        queueTab === 'cancelled' ? (
+          <Animated.View
+            entering={FadeIn.duration(motion.transition.crossFade.enter)}
+            exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+          >
+            <OrderCard
+              order={order}
+              contact={contacts.get(order.uid)}
+              testIDs={cancelledTestIds.get(order.orderId)}
+              idToken={session.idToken}
+            />
+          </Animated.View>
+        ) : queueTab === 'delivered' ? (
           <Animated.View
             entering={FadeIn.duration(motion.transition.crossFade.enter)}
             exiting={FadeOut.duration(motion.transition.crossFade.exit)}
@@ -111,20 +136,28 @@ export function KitchenOrderList({
         )
       }
       ListHeaderComponent={
-        queueTab === 'delivered' ? (
+        queueTab === 'cancelled' ? (
+          <>
+            <Text style={styles.heading} testID="kitchen-cancelled-heading">
+              {strings.orders.cancelled}
+            </Text>
+            {cancelledList.length === 0 ? (
+              <EmptyOrdersCard
+                message={strings.orders.cancelledEmpty}
+                testID="kitchen-cancelled-empty"
+              />
+            ) : null}
+          </>
+        ) : queueTab === 'delivered' ? (
           <>
             <Text style={styles.heading} testID="kitchen-delivered-heading">
               {strings.orders.delivered}
             </Text>
             {doneOrders.length === 0 && deliveredList.length === 0 ? (
-              <View
-                style={[styles.emptyShell, styles.emptyCard]}
+              <EmptyOrdersCard
+                message={strings.orders.deliveredEmpty}
                 testID="kitchen-delivered-empty"
-              >
-                <Text style={styles.emptyText}>
-                  {strings.orders.deliveredEmpty}
-                </Text>
-              </View>
+              />
             ) : null}
           </>
         ) : (
@@ -136,12 +169,10 @@ export function KitchenOrderList({
               </Text>
             ) : null}
             {queue.length === 0 ? (
-              <View
-                style={[styles.emptyShell, styles.emptyCard]}
+              <EmptyOrdersCard
+                message={strings.kitchen.empty}
                 testID="kitchen-empty"
-              >
-                <Text style={styles.emptyText}>{strings.kitchen.empty}</Text>
-              </View>
+              />
             ) : null}
           </>
         )
