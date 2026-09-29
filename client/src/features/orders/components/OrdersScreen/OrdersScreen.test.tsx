@@ -19,7 +19,7 @@ jest.mock('firebase/auth', () => ({
 }));
 
 import { act } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
 const mockPendingRazorpayOrderId: string[] = [];
@@ -139,6 +139,7 @@ jest.mock('../../../toast/context/ToastContext', () => ({
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+import { EmptyOrdersCard } from '../EmptyOrdersCard/EmptyOrdersCard';
 import type { OrderSummary } from '../../types';
 
 let mockStoredUserOrders: OrderSummary[] | null;
@@ -1548,5 +1549,248 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     ).toBeDefined();
     expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
     expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
+  });
+});
+
+describe('OrdersScreen cancelled status tab', () => {
+  const HOUR_MS = 60 * 60 * 1000;
+  const FOUR_DAYS_MS = 4 * 24 * HOUR_MS;
+
+  const CONFIRMED_ORDER: OrderSummary = {
+    orderId: 'ORD-1111',
+    uid: 'user-1',
+    status: 'Confirmed',
+    createdAt: '2026-08-24T03:00:00.000Z',
+    items: [],
+    amountPaise: 2000,
+    currency: 'INR',
+  };
+
+  const cancelledOrder = (
+    orderId: string,
+    ageMs: number,
+    createdAt: string,
+  ): OrderSummary => ({
+    ...CONFIRMED_ORDER,
+    orderId,
+    status: 'Cancelled',
+    createdAt,
+    cancelledAt: new Date(Date.now() - ageMs).toISOString(),
+  });
+
+  async function renderWithHistory(orders: OrderSummary[]) {
+    mockListOrders.mockResolvedValue({ orders });
+    const tree = await renderOrders();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+    return tree;
+  }
+
+  function openCancelledTab(tree: renderer.ReactTestRenderer): void {
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-cancelled' }).props.onPress();
+    });
+  }
+
+  function renderedOrderIds(tree: renderer.ReactTestRenderer): string[] {
+    return [
+      ...new Set(
+        tree.root
+          .findAll(
+            (node) =>
+              typeof node.props.testID === 'string' &&
+              node.props.testID.startsWith('order-card-'),
+          )
+          .map((node) => node.props.testID.replace('order-card-', '')),
+      ),
+    ];
+  }
+
+  it('offers three status tabs', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER]);
+
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-ongoing' }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-delivered' }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'status-tab-cancelled' }),
+    ).toBeDefined();
+  });
+
+  it('shows the cancelled empty state when nothing is Cancelled', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER]);
+
+    openCancelledTab(tree);
+
+    expect(
+      tree.root.findByProps({ testID: 'orders-cancelled-heading' }).props
+        .children,
+    ).toBe(strings.orders.cancelled);
+    expect(
+      tree.root.findByProps({ testID: 'orders-cancelled-empty' }),
+    ).toBeDefined();
+  });
+
+  it('lets the cancelled empty card stretch to the full content width', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER]);
+
+    openCancelledTab(tree);
+
+    const card = tree.root.findByProps({ testID: 'orders-cancelled-empty' });
+    const wrapper = StyleSheet.flatten(card.parent?.props.style);
+
+    expect(wrapper).toBeDefined();
+    expect(wrapper.alignItems).not.toBe('center');
+    expect(wrapper.alignSelf).not.toBe('center');
+    expect(wrapper.width).toBeUndefined();
+    expect(wrapper.justifyContent).toBe('center');
+  });
+
+  it('reuses one shared empty card across Ongoing, Delivered and Cancelled', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER]);
+
+    expect(tree.root.findAllByType(EmptyOrdersCard)).toHaveLength(1);
+    expect(
+      tree.root.findByProps({ testID: 'orders-empty' }).props.message,
+    ).toBe(strings.orders.empty);
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+    expect(tree.root.findAllByType(EmptyOrdersCard)).toHaveLength(1);
+    expect(
+      tree.root.findByProps({ testID: 'orders-delivered-empty' }).props.message,
+    ).toBe(strings.orders.deliveredEmpty);
+
+    openCancelledTab(tree);
+    expect(tree.root.findAllByType(EmptyOrdersCard)).toHaveLength(1);
+    expect(
+      tree.root.findByProps({ testID: 'orders-cancelled-empty' }).props.message,
+    ).toBe(strings.orders.cancelledEmpty);
+  });
+
+  it('lists only Cancelled orders, newest-first', async () => {
+    const tree = await renderWithHistory([
+      CONFIRMED_ORDER,
+      { ...CONFIRMED_ORDER, orderId: 'ORD-9999', status: 'Done' },
+      cancelledOrder('ORD-4001', HOUR_MS, '2026-08-24T02:00:00.000Z'),
+      cancelledOrder('ORD-4002', HOUR_MS, '2026-08-24T06:00:00.000Z'),
+    ]);
+
+    openCancelledTab(tree);
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-cancelled-empty' }),
+    ).toThrow();
+    expect(renderedOrderIds(tree)).toStrictEqual(['ORD-4002', 'ORD-4001']);
+  });
+
+  it('breaks a createdAt tie by order id so ordering is stable', async () => {
+    const sameStamp = '2026-08-24T05:00:00.000Z';
+    const tree = await renderWithHistory([
+      cancelledOrder('ORD-4001', HOUR_MS, sameStamp),
+      cancelledOrder('ORD-4002', HOUR_MS, sameStamp),
+    ]);
+
+    openCancelledTab(tree);
+
+    expect(renderedOrderIds(tree)).toStrictEqual(['ORD-4002', 'ORD-4001']);
+  });
+
+  it('keeps cancelled orders past 72h on the tab (72h window removed)', async () => {
+    const tree = await renderWithHistory([
+      cancelledOrder('ORD-4001', FOUR_DAYS_MS, '2026-08-20T05:00:00.000Z'),
+      cancelledOrder('ORD-4002', HOUR_MS, '2026-08-24T05:00:00.000Z'),
+    ]);
+
+    openCancelledTab(tree);
+
+    expect(renderedOrderIds(tree)).toStrictEqual(['ORD-4002', 'ORD-4001']);
+  });
+
+  it('keeps a Cancelled order with no cancelledAt rather than dropping it', async () => {
+    const noTimestamp: OrderSummary = {
+      ...CONFIRMED_ORDER,
+      orderId: 'ORD-4003',
+      status: 'Cancelled',
+      createdAt: '2026-08-24T05:00:00.000Z',
+    };
+    const tree = await renderWithHistory([noTimestamp]);
+
+    openCancelledTab(tree);
+
+    expect(renderedOrderIds(tree)).toStrictEqual(['ORD-4003']);
+  });
+
+  it('badges a cancelled order as Cancelled, not Confirmed', async () => {
+    const tree = await renderWithHistory([
+      cancelledOrder('ORD-4001', HOUR_MS, '2026-08-24T05:00:00.000Z'),
+    ]);
+
+    openCancelledTab(tree);
+
+    const badge = tree.root
+      .findByProps({ testID: 'order-card-ORD-4001' })
+      .findByProps({ testID: 'order-status-badge' });
+    expect(
+      badge.findByProps({ children: strings.orders.cancelledBadge }),
+    ).toBeDefined();
+    expect(() =>
+      badge.findByProps({ children: strings.orders.confirmed }),
+    ).toThrow();
+  });
+
+  it('keeps a Cancelled order off the Ongoing tab', async () => {
+    const tree = await renderWithHistory([
+      cancelledOrder('ORD-4001', HOUR_MS, '2026-08-24T05:00:00.000Z'),
+      CONFIRMED_ORDER,
+    ]);
+
+    expect(renderedOrderIds(tree)).toStrictEqual(['ORD-1111']);
+  });
+
+  it('keeps a Done order off the Cancelled tab', async () => {
+    const tree = await renderWithHistory([
+      { ...CONFIRMED_ORDER, orderId: 'ORD-9999', status: 'Done' },
+    ]);
+
+    openCancelledTab(tree);
+
+    expect(
+      tree.root.findByProps({ testID: 'orders-cancelled-empty' }),
+    ).toBeDefined();
+  });
+
+  it('refetches from the API when the Cancelled tab opens, not just from cache', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER]);
+    mockListOrders.mockClear();
+
+    openCancelledTab(tree);
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockListOrders).toHaveBeenCalled();
+  });
+
+  it('refetches from the API when the Delivered tab opens', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER]);
+    mockListOrders.mockClear();
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(mockListOrders).toHaveBeenCalled();
   });
 });
