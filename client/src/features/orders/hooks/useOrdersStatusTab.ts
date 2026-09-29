@@ -1,23 +1,25 @@
-import { useCallback, useState } from 'react';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import type { ScrollView } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 
 import type { StatusTab } from '../types';
 
 export function useOrdersStatusTab(): {
   statusTab: StatusTab;
   setStatusTab: (tab: StatusTab) => void;
+  listRef: RefObject<ScrollView | null>;
 } {
   const [statusTab, setStatusTab] = useState<StatusTab>('ongoing');
 
-  const { tab: viewCartTab } = useLocalSearchParams<{ tab?: string }>();
+  const listRef = useRef<ScrollView>(null);
 
   useFocusEffect(
     useCallback(() => {
-      if (viewCartTab === 'ongoing') {
-        setStatusTab('ongoing');
-      }
-    }, [viewCartTab]),
+      setStatusTab('ongoing');
+      listRef.current?.scrollTo({ y: 0, animated: false });
+    }, []),
   );
 
-  return { statusTab, setStatusTab };
+  return { statusTab, setStatusTab, listRef };
 }
