@@ -11,6 +11,7 @@ import { getFirebaseFirestore } from '../../../services/firebase/firebase';
 import { subscribeToSseStream } from '../../../services/api/sseClient';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import type { OrderSummary } from '../../orders/types';
+import { isOrderSummary } from '../../orders/services/orderSummaryGuard';
 
 export function realtimeKitchenSupported(): boolean {
   return Platform.OS === 'web' && remoteSyncEnabled();
@@ -18,22 +19,6 @@ export function realtimeKitchenSupported(): boolean {
 
 export function realtimeKitchenSSESupported(): boolean {
   return Platform.OS !== 'web' && remoteSyncEnabled();
-}
-
-function isOrderSummary(value: unknown): value is OrderSummary {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const record = value as Record<string, unknown>;
-  return (
-    typeof record.orderId === 'string' &&
-    typeof record.uid === 'string' &&
-    (record.status === 'Confirmed' || record.status === 'Done') &&
-    typeof record.createdAt === 'string' &&
-    Array.isArray(record.items) &&
-    typeof record.amountPaise === 'number' &&
-    record.currency === 'INR'
-  );
 }
 
 function toOrderSummary(data: unknown): OrderSummary | null {

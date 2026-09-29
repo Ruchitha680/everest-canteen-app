@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { OrderSummary } from '../types';
+import { isOrderSummary } from './orderSummaryGuard';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
@@ -21,22 +22,6 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
-}
-
-function isOrderSummary(value: unknown): value is OrderSummary {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const record = value as Record<string, unknown>;
-  return (
-    typeof record.orderId === 'string' &&
-    typeof record.uid === 'string' &&
-    (record.status === 'Confirmed' || record.status === 'Done') &&
-    typeof record.createdAt === 'string' &&
-    Array.isArray(record.items) &&
-    typeof record.amountPaise === 'number' &&
-    record.currency === 'INR'
-  );
 }
 
 export async function loadUserOrders(): Promise<OrderSummary[] | null> {
