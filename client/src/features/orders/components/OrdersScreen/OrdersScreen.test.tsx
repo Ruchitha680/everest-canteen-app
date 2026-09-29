@@ -1740,7 +1740,7 @@ describe('OrdersScreen cancelled status tab', () => {
       .findByProps({ testID: 'order-card-ORD-4001' })
       .findByProps({ testID: 'order-status-badge' });
     expect(
-      badge.findByProps({ children: strings.orders.cancelledBadge }),
+      badge.findByProps({ children: strings.orders.cancelled }),
     ).toBeDefined();
     expect(() =>
       badge.findByProps({ children: strings.orders.confirmed }),

@@ -379,7 +379,7 @@ describe('KitchenScreen (009 chef queue)', () => {
       testID: 'kitchen-status-ORD-2222',
     });
     expect(
-      statusBadge.findByProps({ children: strings.orders.cancelledBadge }),
+      statusBadge.findByProps({ children: strings.orders.cancelled }),
     ).toBeDefined();
     expect(() =>
       tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),

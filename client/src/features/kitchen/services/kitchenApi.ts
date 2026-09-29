@@ -20,13 +20,10 @@ export function fetchCompletedKitchenQueue(
 
 export function fetchCancelledKitchenQueue(
   authToken: string,
-): Promise<KitchenQueueResponse> {
-  return apiGet<KitchenQueueResponse>(
-    '/api/v1/kitchen/orders?status=Cancelled',
-    {
-      authToken,
-    },
-  );
+): Promise<OrderListResponse> {
+  return apiGet<OrderListResponse>('/api/v1/kitchen/orders?status=Cancelled', {
+    authToken,
+  });
 }
 
 export function markOrderDone(
