@@ -1,13 +1,13 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = (
-  { colors, dimensions, spacing, typography, fonts }: Theme,
-  sizes: { scale: (base: number) => number } = {
-    scale: (base: number) => Math.round(base),
-  },
-) => {
-  const s = sizes.scale;
+export const createStyles = ({
+  colors,
+  dimensions,
+  spacing,
+  typography,
+  fonts,
+}: Theme) => {
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -27,28 +27,6 @@ export const createStyles = (
     },
     list: {
       flex: 1,
-    },
-    bigCard: {
-      backgroundColor: colors.card,
-      borderRadius: s(30),
-      borderWidth: 1,
-      borderColor: colors.cardBorderWarm,
-      overflow: 'hidden',
-    },
-    emptyCard: {
-      flexGrow: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: spacing.xxl * 2,
-      gap: spacing.md,
-    },
-    emptyText: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.md,
-      color: colors.muted,
-    },
-    emptyCartIcon: {
-      opacity: 0.5,
     },
     heading: {
       fontFamily: fonts.extrabold,
