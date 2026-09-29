@@ -8,6 +8,7 @@ import {
 } from '../models/paymentIntentModel';
 import {
   findOrderByOrderId,
+  listCancelledOrdersDescending,
   listDoneOrdersDescending,
   listKitchenOrdersNewestFirst,
   listOrdersByUid,
@@ -25,6 +26,7 @@ import type {
   OrderLineItem,
   OrderResponse,
   OrdersListResponse,
+  OrderSummaryResponse,
 } from '../types/order';
 import type { UserDocument } from '../types/user';
 import {
@@ -500,24 +502,50 @@ export async function resolvePaymentStatus(
   return { paid: true, orderId };
 }
 
+function toOrderSummary(order: OrderDocument): OrderSummaryResponse {
+  return {
+    orderId: order.orderId,
+    uid: order.uid,
+    userName: order.userName,
+    userPhone: order.userPhone,
+    status: order.status,
+    createdAt: order.createdAt,
+    completedAt: order.completedAt,
+    cancelledAt: order.cancelledAt,
+    items: order.items,
+    amountPaise: order.amountPaise,
+    currency: order.currency,
+  };
+}
+
 export async function listOrders(uid: string): Promise<OrdersListResponse> {
   const orders = await listOrdersByUid(uid);
 
   orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  return { orders };
+  return { orders: orders.map(toOrderSummary) };
 }
 
 export async function listPendingOrders(): Promise<OrdersListResponse> {
   const orders = await listKitchenOrdersNewestFirst();
 
-  return { orders };
+  return { orders: orders.map(toOrderSummary) };
 }
 
 export async function listCompletedOrders(): Promise<OrdersListResponse> {
   const orders = await listDoneOrdersDescending();
 
-  return { orders: orders.filter((order) => orderWithinRetention(order)) };
+  return {
+    orders: orders
+      .filter((order) => orderWithinRetention(order))
+      .map(toOrderSummary),
+  };
+}
+
+export async function listCancelledOrders(): Promise<OrdersListResponse> {
+  const orders = await listCancelledOrdersDescending();
+
+  return { orders: orders.map(toOrderSummary) };
 }
 
 export type OrderStatusUpdateResult =
