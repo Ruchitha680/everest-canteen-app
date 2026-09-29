@@ -133,12 +133,34 @@ export async function getDeviceFCMToken(): Promise<string | null> {
   if (Platform.OS !== 'android' || !hasNativeFirebaseMessaging()) {
     return null;
   }
+  if (!(await shouldRegisterDeviceToken())) {
+    return null;
+  }
   try {
     const { getMessaging } = await import('@react-native-firebase/messaging');
     const token = await getMessaging().getToken();
     return token || null;
   } catch {
     return null;
+  }
+}
+
+async function shouldRegisterDeviceToken(): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return true;
+  }
+  try {
+    const {
+      isDeviceTokenRegistrationAllowed,
+      readDeviceNotificationStatus,
+      readNotificationChoice,
+    } = await import('../../profile/services/notificationPreference');
+    return isDeviceTokenRegistrationAllowed(
+      await readNotificationChoice(),
+      await readDeviceNotificationStatus(),
+    );
+  } catch {
+    return true;
   }
 }
 
@@ -267,6 +289,9 @@ async function registerAndroidToken(
   const messaging = getMessaging();
 
   const acquire = async (): Promise<void> => {
+    if (!(await shouldRegisterDeviceToken())) {
+      return;
+    }
     try {
       const token = await messaging.getToken();
       if (token && !isCancelled()) {

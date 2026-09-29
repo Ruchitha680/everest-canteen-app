@@ -1,14 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { Linking, NativeModules, Platform } from 'react-native';
 
 import {
+  consumeNotificationSettingsTrip,
   ensureNotificationsForAction,
+  isDeviceTokenRegistrationAllowed,
+  markNotificationSettingsTrip,
+  openNotificationSettings,
+  readNotificationChoice,
   readNotificationPreference,
   readNotificationsEnabled,
   refreshNotificationPreference,
   setNotificationPreference,
   subscribeNotificationsEnabled,
   watchWebNotificationPermissionChanges,
+  writeNotificationChoice,
 } from './notificationPreference';
 import type { DevicePermissionReader } from './notificationPreference';
 
@@ -76,15 +82,30 @@ describe('notificationPreference', () => {
       await expect(readNotificationsEnabled()).resolves.toBe(false);
     });
 
-    it('uses the fresh-read probe to catch a changed but not-yet-cached verdict', async () => {
+    it('never prompts while reading an undecided browser permission', async () => {
       Platform.OS = 'web';
 
+      const requestPermission = jest.fn(async () => 'granted');
       (globalThis as { Notification?: unknown }).Notification = {
-        permission: 'granted',
-        requestPermission: jest.fn(async () => 'denied'),
+        permission: 'default',
+        requestPermission,
       };
 
       await expect(readNotificationsEnabled()).resolves.toBe(false);
+      expect(requestPermission).not.toHaveBeenCalled();
+    });
+
+    it('reads the browser permission without prompting', async () => {
+      Platform.OS = 'web';
+
+      const requestPermission = jest.fn(async () => 'granted');
+      (globalThis as { Notification?: unknown }).Notification = {
+        permission: 'granted',
+        requestPermission,
+      };
+
+      await expect(readNotificationsEnabled()).resolves.toBe(true);
+      expect(requestPermission).not.toHaveBeenCalled();
     });
 
     it('defaults to enabled when every lookup is unavailable', async () => {
@@ -160,6 +181,45 @@ describe('notificationPreference', () => {
       expect(listener).toHaveBeenCalledWith(false);
 
       unsubscribe();
+    });
+  });
+
+  describe('explicit toggle choice storage', () => {
+    beforeEach(() => {
+      Platform.OS = 'android';
+    });
+
+    afterEach(async () => {
+      await AsyncStorage.clear();
+    });
+
+    it('reports no choice until the user toggles', async () => {
+      await expect(readNotificationChoice()).resolves.toBeNull();
+    });
+
+    it('round-trips an opt-out so a live permission cannot mask it', async () => {
+      await writeNotificationChoice(false);
+
+      await expect(readNotificationChoice()).resolves.toBe(false);
+      await expect(
+        AsyncStorage.getItem('profile.notifications-choice.v1'),
+      ).resolves.toBe('false');
+    });
+
+    it('round-trips an opt-in', async () => {
+      await writeNotificationChoice(true);
+
+      await expect(readNotificationChoice()).resolves.toBe(true);
+    });
+
+    it('keeps the choice separate from the effective preference', async () => {
+      await setNotificationPreference(false);
+      await writeNotificationChoice(true);
+
+      await expect(readNotificationChoice()).resolves.toBe(true);
+      await expect(
+        AsyncStorage.getItem('profile.notifications-enabled.v1'),
+      ).resolves.toBe('false');
     });
   });
 
@@ -281,6 +341,152 @@ describe('notificationPreference', () => {
 
       stop();
       expect(changeListeners.length).toBe(0);
+    });
+  });
+
+  describe('notification settings trip marker', () => {
+    afterEach(async () => {
+      await AsyncStorage.clear();
+    });
+
+    it('reports no trip when nothing was marked', async () => {
+      await expect(consumeNotificationSettingsTrip()).resolves.toBe(false);
+    });
+
+    it('reports a freshly marked trip and consumes it exactly once', async () => {
+      await markNotificationSettingsTrip();
+
+      await expect(consumeNotificationSettingsTrip()).resolves.toBe(true);
+      await expect(consumeNotificationSettingsTrip()).resolves.toBe(false);
+    });
+
+    it('ignores a trip older than the return window', async () => {
+      const nowSpy = jest.spyOn(Date, 'now');
+      nowSpy.mockReturnValue(1_000);
+      await markNotificationSettingsTrip();
+      nowSpy.mockReturnValue(1_000 + 11 * 60 * 1000);
+
+      await expect(consumeNotificationSettingsTrip()).resolves.toBe(false);
+      nowSpy.mockRestore();
+    });
+
+    it('ignores a corrupt marker', async () => {
+      await AsyncStorage.setItem(
+        'profile.notification-settings-trip.v1',
+        'not-a-timestamp',
+      );
+
+      await expect(consumeNotificationSettingsTrip()).resolves.toBe(false);
+    });
+  });
+
+  describe('openNotificationSettings', () => {
+    let openSettings: jest.SpyInstance;
+
+    beforeEach(() => {
+      openSettings = jest
+        .spyOn(Linking, 'openSettings')
+        .mockResolvedValue(undefined);
+      delete (NativeModules as { AppNotificationSettings?: unknown })
+        .AppNotificationSettings;
+    });
+
+    afterEach(() => {
+      delete (NativeModules as { AppNotificationSettings?: unknown })
+        .AppNotificationSettings;
+      openSettings.mockRestore();
+      Platform.OS = originalOS;
+    });
+
+    it('uses the bundled native module on android so back returns to the app', async () => {
+      Platform.OS = 'android';
+      const openAppNotificationSettings = jest.fn().mockResolvedValue(true);
+      (
+        NativeModules as { AppNotificationSettings?: unknown }
+      ).AppNotificationSettings = { openAppNotificationSettings };
+
+      await openNotificationSettings();
+
+      expect(openAppNotificationSettings).toHaveBeenCalledTimes(1);
+      expect(openSettings).not.toHaveBeenCalled();
+    });
+
+    it('falls back to Linking when the native module is absent', async () => {
+      Platform.OS = 'android';
+
+      await openNotificationSettings();
+
+      expect(openSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to Linking when the native module reports no activity', async () => {
+      Platform.OS = 'android';
+      (
+        NativeModules as { AppNotificationSettings?: unknown }
+      ).AppNotificationSettings = {
+        openAppNotificationSettings: jest.fn().mockResolvedValue(false),
+      };
+
+      await openNotificationSettings();
+
+      expect(openSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to Linking when the native module throws', async () => {
+      Platform.OS = 'android';
+      (
+        NativeModules as { AppNotificationSettings?: unknown }
+      ).AppNotificationSettings = {
+        openAppNotificationSettings: jest
+          .fn()
+          .mockRejectedValue(new Error('no activity')),
+      };
+
+      await expect(openNotificationSettings()).resolves.toBeUndefined();
+      expect(openSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('never calls the android-only native module on other platforms', async () => {
+      Platform.OS = 'web';
+      const openAppNotificationSettings = jest.fn().mockResolvedValue(true);
+      (
+        NativeModules as { AppNotificationSettings?: unknown }
+      ).AppNotificationSettings = { openAppNotificationSettings };
+
+      await openNotificationSettings();
+
+      expect(openAppNotificationSettings).not.toHaveBeenCalled();
+      expect(openSettings).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('device token registration policy', () => {
+    const AUTHORIZED = 1;
+    const NOT_DETERMINED = -1;
+    const DENIED = 0;
+
+    it('skips registration after an explicit opt-out', () => {
+      expect(isDeviceTokenRegistrationAllowed(false, AUTHORIZED)).toBe(false);
+      expect(isDeviceTokenRegistrationAllowed(false, NOT_DETERMINED)).toBe(
+        false,
+      );
+    });
+
+    it('skips registration unless the device permission is granted', () => {
+      expect(isDeviceTokenRegistrationAllowed(null, DENIED)).toBe(false);
+      expect(isDeviceTokenRegistrationAllowed(null, NOT_DETERMINED)).toBe(
+        false,
+      );
+      expect(isDeviceTokenRegistrationAllowed(true, DENIED)).toBe(false);
+    });
+
+    it('registers only once the device permission is granted', () => {
+      expect(isDeviceTokenRegistrationAllowed(null, AUTHORIZED)).toBe(true);
+      expect(isDeviceTokenRegistrationAllowed(true, AUTHORIZED)).toBe(true);
+    });
+
+    it('registers when the native status cannot be read', () => {
+      expect(isDeviceTokenRegistrationAllowed(null, null)).toBe(true);
     });
   });
 

@@ -27,8 +27,11 @@ export function useNotificationBanner({
 } {
   const session = useSession();
 
-  const { enabled: notificationsEnabled, setEnabled: setNotificationEnabled } =
-    useNotificationPreference(session.getIdToken);
+  const {
+    enabled: notificationsEnabled,
+    optedOut: notificationsOptedOut,
+    setEnabled: setNotificationEnabled,
+  } = useNotificationPreference(session.getIdToken);
   const [suppressedOrderIds, setSuppressedOrderIds] = useState<string[] | null>(
     null,
   );
@@ -53,6 +56,7 @@ export function useNotificationBanner({
     statusTab === 'ongoing' &&
     cartHasItems &&
     !notificationsEnabled &&
+    !notificationsOptedOut &&
     suppressedOrderIds === null;
 
   const handleDismissNotificationBanner = useCallback(() => {

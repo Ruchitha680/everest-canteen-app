@@ -1,60 +1,168 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Platform } from 'react-native';
 import { enableWebNotifications } from '../../notifications/hooks/useFCMToken';
 import { setNotificationsEnabled as persistNotificationsEnabled } from '../services/profileService';
 import {
   getNotificationsEnabledSync,
-  readNotificationPreference,
+  markNotificationSettingsTrip,
+  openNotificationSettings,
+  readNotificationChoice,
   readNotificationsEnabled,
   requestNotificationPermission,
   setNotificationPreference,
   subscribeNotificationsEnabled,
+  writeNotificationChoice,
 } from '../services/notificationPreference';
 
 export function useNotificationPreference(
   getIdToken: () => Promise<string | null>,
 ): {
   enabled: boolean;
+  optedOut: boolean;
   setEnabled: (value: boolean) => Promise<void>;
 } {
   const [enabled, setEnabledState] = useState(getNotificationsEnabledSync);
+  const [optedOut, setOptedOut] = useState(false);
+  const resampleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlight = useRef<Promise<void> | null>(null);
+  const userChoiceRef = useRef<boolean | null>(null);
+  const lastDeviceRef = useRef<boolean | null>(null);
+  const lastPersistedRef = useRef<boolean | null>(null);
+
+  const recordChoice = useCallback(async (value: boolean) => {
+    userChoiceRef.current = value;
+    setOptedOut(!value);
+    await writeNotificationChoice(value).catch(() => undefined);
+  }, []);
+
+  const persistToServer = useCallback(
+    async (value: boolean) => {
+      const idToken = await getIdToken().catch(() => null);
+      if (!idToken) {
+        return;
+      }
+      await persistNotificationsEnabled(value, idToken).catch(() => undefined);
+      lastPersistedRef.current = value;
+    },
+    [getIdToken],
+  );
+
+  const applyDeviceSample = useCallback(
+    async (persist: boolean) => {
+      const device = await readNotificationsEnabled();
+      const previousDevice = lastDeviceRef.current;
+      lastDeviceRef.current = device;
+
+      if (previousDevice === false && device === true) {
+        await recordChoice(true);
+        await setNotificationPreference(true);
+        if (persist) {
+          await persistToServer(true);
+        }
+        return;
+      }
+
+      const choice = userChoiceRef.current;
+      const effective = choice === null ? device : choice && device;
+      if (effective !== getNotificationsEnabledSync()) {
+        await setNotificationPreference(effective);
+      }
+      if (!device && choice !== false) {
+        await recordChoice(false);
+      }
+      if (persist) {
+        if (effective) {
+          if (lastPersistedRef.current !== true) {
+            await persistToServer(true);
+          }
+        } else if (lastPersistedRef.current === true) {
+          await persistToServer(false);
+        }
+      }
+    },
+    [persistToServer, recordChoice],
+  );
 
   useEffect(() => {
     let active = true;
-    void readNotificationPreference().then((value) => {
-      if (active) {
-        setEnabledState(value);
-      }
-    });
+    void readNotificationChoice()
+      .then((choice) => {
+        userChoiceRef.current = choice;
+        setOptedOut(choice === false);
+        return active ? applyDeviceSample(true) : undefined;
+      })
+      .catch(() => undefined);
     const unsubscribe = subscribeNotificationsEnabled((value) => {
       setEnabledState(value);
     });
+    let appStateSubscription: { remove: () => void } | null = null;
+    if (Platform.OS !== 'web') {
+      appStateSubscription = AppState.addEventListener('change', () => {
+        if (!active) {
+          return;
+        }
+        if (resampleTimer.current !== null) {
+          clearTimeout(resampleTimer.current);
+        }
+        resampleTimer.current = setTimeout(() => {
+          resampleTimer.current = null;
+          void applyDeviceSample(true);
+        }, 300);
+      });
+    }
     return () => {
       active = false;
       unsubscribe();
+      appStateSubscription?.remove();
+      if (resampleTimer.current !== null) {
+        clearTimeout(resampleTimer.current);
+        resampleTimer.current = null;
+      }
     };
-  }, []);
+  }, [applyDeviceSample]);
 
   const setEnabled = useCallback(
     async (value: boolean) => {
-      if (value) {
-        const granted = await requestNotificationPermission();
-        if (!granted) {
+      if (inFlight.current) {
+        return inFlight.current;
+      }
+      const run = async () => {
+        if (Platform.OS === 'android' && !value) {
+          await markNotificationSettingsTrip();
+          await openNotificationSettings();
           return;
         }
-        if (Platform.OS === 'web') {
-          await enableWebNotifications(getIdToken).catch(() => undefined);
+        if (value) {
+          const granted = await requestNotificationPermission();
+          if (!granted) {
+            if (
+              Platform.OS === 'android' &&
+              !(await readNotificationsEnabled().catch(() => false))
+            ) {
+              await openNotificationSettings();
+            }
+            return;
+          }
+          if (Platform.OS === 'web') {
+            await enableWebNotifications(getIdToken).catch(() => undefined);
+          }
         }
-      }
-      await setNotificationPreference(value);
-      const idToken = await getIdToken().catch(() => null);
-      if (idToken) {
-        await persistNotificationsEnabled(value, idToken).catch(
-          () => undefined,
-        );
-      }
+        await recordChoice(value);
+        if (Platform.OS !== 'web') {
+          lastDeviceRef.current = await readNotificationsEnabled().catch(
+            () => lastDeviceRef.current,
+          );
+        }
+        await setNotificationPreference(value);
+        await persistToServer(value);
+      };
+      const pending = run().finally(() => {
+        inFlight.current = null;
+      });
+      inFlight.current = pending;
+      await pending;
     },
-    [getIdToken],
+    [getIdToken, persistToServer, recordChoice],
   );
 
   useEffect(() => {
@@ -98,5 +206,5 @@ export function useNotificationPreference(
     };
   }, [setEnabled]);
 
-  return { enabled, setEnabled };
+  return { enabled, optedOut, setEnabled };
 }
