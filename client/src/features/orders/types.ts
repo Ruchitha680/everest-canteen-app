@@ -1,4 +1,4 @@
-export type StatusTab = 'ongoing' | 'delivered';
+export type StatusTab = 'ongoing' | 'delivered' | 'cancelled';
 
 export interface CartLine {
   id: string;
@@ -42,6 +42,7 @@ export interface OrderSummary {
   status: OrderStatus;
   createdAt: string;
   completedAt?: string;
+  cancelledAt?: string;
   razorpayOrderId?: string;
   items: OrderLineItem[];
   amountPaise: number;
