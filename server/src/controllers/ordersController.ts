@@ -11,6 +11,7 @@ import {
   listCompletedOrders,
   listOrders,
   listPendingOrders,
+  markOrderAccepted,
   markOrderDone,
 } from '../services/orderService';
 import { created, failure, ok } from '../utils/responses';
@@ -102,7 +103,16 @@ export function orderStatusUpdateController(
     return;
   }
 
-  markOrderDone(orderId, req.body)
+  const targetStatus = (req.body as { status?: unknown } | null | undefined)
+    ?.status;
+
+  const handler =
+    targetStatus === 'Accepted'
+      ? { run: markOrderAccepted, conflict: 'already accepted' }
+      : { run: markOrderDone, conflict: 'already done' };
+
+  handler
+    .run(orderId, req.body)
     .then((result) => {
       if (result.kind === 'ok') {
         ok(res, { order: result.order });
@@ -112,7 +122,7 @@ export function orderStatusUpdateController(
         failure(res, 404, 'NOT_FOUND', `Order ${orderId} not found`);
         return;
       }
-      failure(res, 409, 'CONFLICT', `Order ${orderId} is already done`);
+      failure(res, 409, 'CONFLICT', `Order ${orderId} is ${handler.conflict}`);
     })
     .catch((err: unknown) => {
       if (err instanceof OrderValidationError) {
