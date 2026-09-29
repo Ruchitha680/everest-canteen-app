@@ -14,6 +14,7 @@ import {
   deleteUserProfileHandler,
 } from '../controllers/userProfileController';
 import { userExistsHandler } from '../controllers/userExistsController';
+import { featureFlagsController } from '../controllers/configController';
 import {
   cartController,
   cartGetController,
@@ -127,6 +128,8 @@ export function createRouter(): Router {
 
   router.post('/api/v1/orders', requireAuth, ordersCreateController);
   router.get('/api/v1/orders', requireAuth, ordersListController);
+
+  router.get('/api/v1/config/features', requireAuth, featureFlagsController);
 
   router.get(
     '/api/v1/kitchen/orders',
