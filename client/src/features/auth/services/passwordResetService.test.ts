@@ -8,14 +8,10 @@ jest.mock('../../../services/firebase', () => ({
 
 jest.mock('../../../services/registrationApi', () => ({
   fetchResetEligibility: jest.fn(),
-  apiBaseUrl: jest.fn(() => 'http://api.test'),
 }));
 
 import { sendPasswordResetEmail } from 'firebase/auth';
-import {
-  apiBaseUrl,
-  fetchResetEligibility,
-} from '../../../services/registrationApi';
+import { fetchResetEligibility } from '../../../services/registrationApi';
 import { requestPasswordReset } from './passwordResetService';
 
 const mockSendPasswordResetEmail = jest.mocked(sendPasswordResetEmail);
@@ -23,9 +19,6 @@ const mockFetchResetEligibility = jest.mocked(fetchResetEligibility);
 
 const CONTINUE_URL =
   'https://everest-canteen-71e5a.web.app/screen/reset-password';
-
-const mockFetch = jest.fn();
-global.fetch = mockFetch;
 
 describe('requestPasswordReset', () => {
   const originalContinueUrl =
@@ -37,12 +30,6 @@ describe('requestPasswordReset', () => {
     mockFetchResetEligibility.mockResolvedValue('registered');
     mockSendPasswordResetEmail.mockResolvedValue(undefined as never);
     process.env.EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL = CONTINUE_URL;
-
-    mockFetch.mockReset();
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({}),
-    });
   });
 
   afterEach(() => {
@@ -140,34 +127,9 @@ describe('requestPasswordReset', () => {
     );
   });
 
-  it('invalidates the active session via the server before sending the email', async () => {
+  it('sends the reset email without any server-side invalidation call', async () => {
     await requestPasswordReset('alice@everest.engineering');
 
-    expect(mockFetch).toHaveBeenCalledWith(
-      `${apiBaseUrl()}/api/v1/auth/password-reset-invalidate`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'alice@everest.engineering' }),
-      },
-    );
     expect(mockSendPasswordResetEmail).toHaveBeenCalledTimes(1);
-  });
-
-  it('still sends the reset email when the invalidation call fails', async () => {
-    mockFetch.mockRejectedValue(new Error('network'));
-
-    await expect(
-      requestPasswordReset('alice@everest.engineering'),
-    ).resolves.toStrictEqual({ ok: true });
-    expect(mockSendPasswordResetEmail).toHaveBeenCalledTimes(1);
-  });
-
-  it('skips the invalidation call for unknown accounts', async () => {
-    mockFetchResetEligibility.mockResolvedValue('unknown');
-
-    await requestPasswordReset('ghost@everest.engineering');
-
-    expect(mockFetch).not.toHaveBeenCalled();
   });
 });
