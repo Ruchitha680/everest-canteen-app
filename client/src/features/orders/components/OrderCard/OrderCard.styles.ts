@@ -72,6 +72,15 @@ export const createStyles = ({
     badgeDone: {
       color: colors.green,
     },
+    badgeRowCancelled: {
+      backgroundColor: colors.lightDelete,
+    },
+    badgeDotCancelled: {
+      backgroundColor: colors.delete,
+    },
+    badgeCancelled: {
+      color: colors.delete,
+    },
     headerDivider: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.cardBorderWarm,
