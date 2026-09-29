@@ -16,6 +16,7 @@ import {
   listCompletedOrders,
   listOrders,
   listPendingOrders,
+  markOrderAccepted,
   markOrderDone,
 } from './services/orderService';
 
@@ -35,6 +36,7 @@ jest.mock('./services/orderService', () => ({
   listCompletedOrders: jest.fn(),
   listOrders: jest.fn(),
   listPendingOrders: jest.fn(),
+  markOrderAccepted: jest.fn(),
   markOrderDone: jest.fn(),
   OrderValidationError: class OrderValidationError extends Error {},
 }));
@@ -47,6 +49,7 @@ const mockListOrders = jest.mocked(listOrders);
 const mockListPendingOrders = jest.mocked(listPendingOrders);
 const mockListCompletedOrders = jest.mocked(listCompletedOrders);
 const mockMarkOrderDone = jest.mocked(markOrderDone);
+const mockMarkOrderAccepted = jest.mocked(markOrderAccepted);
 
 const AUTH_HEADER = { Authorization: 'Bearer good-token' };
 
@@ -380,6 +383,28 @@ describe('payments & orders contract', () => {
       expect(res.status).toBe(200);
       expect(res.body.order.status).toBe('Done');
       expect(mockMarkOrderDone).toHaveBeenCalledWith('ORD-2633', DONE_BODY);
+    });
+
+    it('accepts an order and returns it for the chef', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'chef-1',
+        email: 'chef@everest.engineering',
+      });
+      mockMarkOrderAccepted.mockResolvedValue({
+        kind: 'ok',
+        order: { ...ORDER_RESPONSE.order, status: 'Accepted' },
+      });
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-2633/status')
+        .set(CHEF_TOKEN)
+        .send({ status: 'Accepted' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.order.status).toBe('Accepted');
+      expect(mockMarkOrderAccepted).toHaveBeenCalledWith('ORD-2633', {
+        status: 'Accepted',
+      });
     });
 
     it('returns 400 VALIDATION for a malformed body', async () => {
