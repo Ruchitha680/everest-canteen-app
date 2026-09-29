@@ -19,7 +19,7 @@ import { createStyles } from './KitchenScreen.styles';
 import { KitchenNotice } from './KitchenNotice';
 import { KitchenOrderList } from './KitchenOrderList';
 
-const QUEUE_TABS: QueueTab[] = ['ongoing', 'delivered'];
+const QUEUE_TABS: QueueTab[] = ['ongoing', 'delivered', 'cancelled'];
 
 export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
@@ -39,6 +39,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
     queue,
     doneOrders,
     deliveredList,
+    cancelledList,
     contacts,
     markingInProgress,
     acceptingInProgress,
@@ -48,6 +49,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
     notice,
     queueTestIds,
     deliveredTestIds,
+    cancelledTestIds,
     handleMarkDone,
     handleAccept,
     requestCancel,
@@ -99,6 +101,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
           queue={queue}
           doneOrders={doneOrders}
           deliveredList={deliveredList}
+          cancelledList={cancelledList}
           contacts={contacts}
           markingInProgress={markingInProgress}
           acceptingInProgress={acceptingInProgress}
@@ -107,6 +110,7 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
           notice={notice}
           queueTestIds={queueTestIds}
           deliveredTestIds={deliveredTestIds}
+          cancelledTestIds={cancelledTestIds}
           onMarkDone={(order) => {
             void handleMarkDone(order);
           }}
