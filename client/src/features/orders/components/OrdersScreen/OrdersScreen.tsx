@@ -60,7 +60,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   const validation = useCartValidation();
 
-  const { statusTab, setStatusTab } = useOrdersStatusTab();
+  const { statusTab, setStatusTab, listRef } = useOrdersStatusTab();
 
   useOrderRemovalToast({
     items,
@@ -189,6 +189,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
             <ScrollView
               key={statusTab}
+              ref={listRef}
               style={styles.list}
               showsVerticalScrollIndicator={false}
               testID={

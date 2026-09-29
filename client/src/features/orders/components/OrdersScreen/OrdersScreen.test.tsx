@@ -22,14 +22,13 @@ import { act } from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
-let mockViewCartTab: string | undefined;
 const mockPendingRazorpayOrderId: string[] = [];
 
 jest.mock('expo-router', () => ({
   Redirect: () => null,
   useRouter: () => ({ push: mockRouterPush }),
   useIsFocused: () => true,
-  useLocalSearchParams: () => ({ tab: mockViewCartTab }),
+  useLocalSearchParams: () => ({}),
   useFocusEffect: (effect: () => void | (() => void)) => {
     mockFocusCallback.current = effect as () => void;
   },
@@ -211,7 +210,6 @@ beforeEach(() => {
     uid: 'user-1',
     getIdToken: async () => 'tok-1',
   };
-  mockViewCartTab = undefined;
   mockFocusCallback.current = null;
   mockPendingRazorpayOrderId.length = 0;
 
@@ -424,8 +422,7 @@ describe('OrdersScreen', () => {
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
   });
 
-  it('forces the Ongoing tab when the View Cart tab param is present on focus', async () => {
-    mockViewCartTab = 'ongoing';
+  it('resets to the Ongoing tab when the screen regains focus', async () => {
     const tree = await renderOrders();
 
     act(() => {
@@ -454,8 +451,7 @@ describe('OrdersScreen', () => {
     ).toBe(false);
   });
 
-  it('retains the active tab on refocus without the View Cart tab param', async () => {
-    mockViewCartTab = undefined;
+  it('resets to the Ongoing tab and the top of the list on refocus', async () => {
     const tree = await renderOrders();
 
     act(() => {
@@ -471,9 +467,12 @@ describe('OrdersScreen', () => {
     });
 
     expect(
-      tree.root.findByProps({ testID: 'status-tab-delivered' }).props
+      tree.root.findByProps({ testID: 'status-tab-ongoing' }).props
         .accessibilityState.selected,
     ).toBe(true);
+    expect(
+      tree.root.findByProps({ testID: 'orders-history-list' }),
+    ).toBeDefined();
   });
 
   it('sums quantities across products for the total item count', async () => {
