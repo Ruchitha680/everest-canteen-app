@@ -224,6 +224,26 @@ async function runOrderTransition(
   });
 }
 
+export async function listCancelledOrdersDescending(): Promise<
+  OrderDocument[]
+> {
+  const db = getCanteenFirestore();
+  const snapshot = await db
+    .collection('orders')
+    .where('status', '==', 'Cancelled')
+    .get();
+  return snapshot.docs
+    .map((entry) => entry.data() as OrderDocument)
+    .filter((order) => order.status === 'Cancelled')
+    .sort((a, b) => {
+      if ((a.cancelledAt ?? a.createdAt) !== (b.cancelledAt ?? b.createdAt)) {
+        return (a.cancelledAt ?? a.createdAt) < (b.cancelledAt ?? b.createdAt)
+          ? 1
+          : -1;
+      }
+      return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
+    });
+}
 export async function transitionOrderToDone(
   orderId: string,
 ): Promise<OrderDoneOutcome> {
