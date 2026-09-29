@@ -28,10 +28,16 @@ function toOrderSummary(data: unknown): OrderSummary | null {
 export function subscribeRemotePendingOrders(
   onOrders: (orders: OrderSummary[]) => void,
   onError?: () => void,
+  includeRefundStatuses = false,
 ): () => void {
+  const ordersRef = collection(getFirebaseFirestore(), 'orders');
+  const statusFilter = includeRefundStatuses
+    ? where('status', 'in', ['Confirmed', 'Accepted', 'Cancelled'] as const)
+    : where('status', '==', 'Confirmed');
+
   const pendingQuery = query(
-    collection(getFirebaseFirestore(), 'orders'),
-    where('status', '==', 'Confirmed'),
+    ordersRef,
+    statusFilter,
     orderBy('createdAt', 'desc'),
     orderBy('orderId', 'desc'),
   );

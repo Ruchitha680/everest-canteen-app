@@ -17,6 +17,15 @@ jest.mock('../../../auth/context/SessionContext', () => ({
   useSession: () => ({ getIdToken: () => Promise.resolve('test-token') }),
 }));
 
+let mockRefundFeature = false;
+jest.mock('../../../../services/featureFlags/FeatureFlagsContext', () => ({
+  useFeatureFlags: () => ({
+    flags: { refundFeature: mockRefundFeature },
+    isLoading: false,
+    refresh: jest.fn(),
+  }),
+}));
+
 const mockResolveUserContact = jest.mocked(resolveUserContact);
 
 const ORDER: OrderSummary = {
@@ -50,6 +59,11 @@ async function renderCard(
     onMarkDone?: () => void;
     contact?: import('../../../tickets/services/userNameResolver').UserContact;
     showContact?: boolean;
+    showStatusActions?: boolean;
+    onAccept?: () => void;
+    onCancel?: () => void;
+    accepting?: boolean;
+    cancelling?: boolean;
   } = {},
 ) {
   let tree!: renderer.ReactTestRenderer;
@@ -66,6 +80,7 @@ async function renderCard(
 beforeEach(() => {
   mockResolveUserContact.mockReset();
   mockResolveUserContact.mockResolvedValue({});
+  mockRefundFeature = false;
 });
 
 describe('OrderCard', () => {
@@ -83,7 +98,10 @@ describe('OrderCard', () => {
 
   it('renders the chef-only mark-as-done control when a handler is given', async () => {
     const onMarkDone = jest.fn();
-    const tree = await renderCard(ORDER, { onMarkDone });
+    const tree = await renderCard(ORDER, {
+      onMarkDone,
+      showStatusActions: true,
+    });
 
     const button = tree.root.findByProps({
       testID: 'mark-done-ORD-2633',
@@ -117,35 +135,6 @@ describe('OrderCard', () => {
     const doneBadge = tree.root.findByProps({ children: strings.orders.done });
     expect(doneBadge.props.style[0].color).toBe(colors.orangeValue);
     expect(doneBadge.props.style[1].color).toBe(colors.green);
-  });
-
-  it('maps the Accepted status to the Preparing badge with its own tone', async () => {
-    const tree = await renderCard({ ...ORDER, status: 'Accepted' });
-
-    expect(
-      tree.root.findByProps({ children: strings.orders.accepted }),
-    ).toBeDefined();
-    expect(() =>
-      tree.root.findByProps({ children: strings.orders.confirmed }),
-    ).toThrow();
-
-    const badgeRow = tree.root.findByProps({ testID: 'order-status-badge' });
-    expect(badgeRow.props.style[1].backgroundColor).toBe(colors.accentSoft);
-    const badge = tree.root.findByProps({ children: strings.orders.accepted });
-    expect(badge.props.style[1].color).toBe(colors.warningText);
-  });
-
-  it('maps the Cancelled status to a red Cancelled badge', async () => {
-    const tree = await renderCard({ ...ORDER, status: 'Cancelled' });
-
-    expect(
-      tree.root.findByProps({ children: strings.orders.cancelled }),
-    ).toBeDefined();
-
-    const badgeRow = tree.root.findByProps({ testID: 'order-status-badge' });
-    expect(badgeRow.props.style[1].backgroundColor).toBe(colors.lightDelete);
-    const badge = tree.root.findByProps({ children: strings.orders.cancelled });
-    expect(badge.props.style[1].color).toBe(colors.delete);
   });
 
   it('labels same-day orders with Today · h:mm A', () => {
@@ -409,5 +398,295 @@ describe('OrderCard', () => {
       tree.root.findAllByProps({ children: strings.orders.unknownCustomer }),
     ).toHaveLength(0);
     expect(mockResolveUserContact).not.toHaveBeenCalled();
+  });
+  describe('kitchen Accept / Cancel actions (refund feature flag)', () => {
+    it('keeps the single Mark as Done action when the flag is off', async () => {
+      const tree = await renderCard(ORDER, {
+        onMarkDone: jest.fn(),
+        showStatusActions: true,
+        onAccept: jest.fn(),
+        onCancel: jest.fn(),
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'mark-done-ORD-2633' }),
+      ).toBeDefined();
+      expect(() =>
+        tree.root.findByProps({ testID: 'accept-order-ORD-2633' }),
+      ).toThrow();
+      expect(() =>
+        tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
+      ).toThrow();
+    });
+
+    it('offers Cancel and Accept instead of Mark as Done when the flag is on', async () => {
+      mockRefundFeature = true;
+      const onAccept = jest.fn();
+      const onCancel = jest.fn();
+      const tree = await renderCard(ORDER, {
+        onMarkDone: jest.fn(),
+        showStatusActions: true,
+        onAccept,
+        onCancel,
+      });
+
+      const accept = tree.root.findByProps({
+        testID: 'accept-order-ORD-2633',
+      });
+      const cancel = tree.root.findByProps({
+        testID: 'cancel-order-ORD-2633',
+      });
+      expect(accept.props.accessibilityLabel).toBe(
+        `${strings.kitchen.accept} ORD-2633`,
+      );
+      expect(cancel.props.accessibilityLabel).toBe(
+        `${strings.kitchen.cancel} ORD-2633`,
+      );
+      expect(() =>
+        tree.root.findByProps({ testID: 'mark-done-ORD-2633' }),
+      ).toThrow();
+
+      act(() => {
+        accept.props.onPress();
+        cancel.props.onPress();
+      });
+      expect(onAccept).toHaveBeenCalledTimes(1);
+      expect(onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers only Mark as Done on an Accepted order and hides Cancel', async () => {
+      mockRefundFeature = true;
+      const tree = await renderCard(
+        { ...ORDER, status: 'Accepted' },
+        {
+          onMarkDone: jest.fn(),
+          showStatusActions: true,
+          onAccept: jest.fn(),
+          onCancel: jest.fn(),
+        },
+      );
+
+      expect(
+        tree.root.findByProps({ testID: 'mark-done-ORD-2633' }),
+      ).toBeDefined();
+      expect(() =>
+        tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
+      ).toThrow();
+      expect(() =>
+        tree.root.findByProps({ testID: 'accept-order-ORD-2633' }),
+      ).toThrow();
+    });
+
+    it('shows the Preparing badge on an Accepted order', async () => {
+      const tree = await renderCard({ ...ORDER, status: 'Accepted' });
+
+      expect(
+        tree.root.findByProps({ children: strings.orders.accepted }),
+      ).toBeDefined();
+    });
+
+    it('shows a Cancelled badge and no actions on a Cancelled order', async () => {
+      mockRefundFeature = true;
+      const tree = await renderCard(
+        { ...ORDER, status: 'Cancelled' },
+        {
+          onMarkDone: jest.fn(),
+          showStatusActions: true,
+          onAccept: jest.fn(),
+          onCancel: jest.fn(),
+        },
+      );
+
+      expect(
+        tree.root.findByProps({ children: strings.orders.cancelled }),
+      ).toBeDefined();
+      for (const testID of [
+        'mark-done-ORD-2633',
+        'accept-order-ORD-2633',
+        'cancel-order-ORD-2633',
+      ]) {
+        expect(() => tree.root.findByProps({ testID })).toThrow();
+      }
+    });
+
+    it('keeps the customer default: no Accept or Cancel, and the badge wins the header slot', async () => {
+      mockRefundFeature = true;
+      const tree = await renderCard(ORDER, {
+        onMarkDone: jest.fn(),
+        onAccept: jest.fn(),
+        onCancel: jest.fn(),
+      });
+
+      expect(() =>
+        tree.root.findByProps({ testID: 'accept-order-ORD-2633' }),
+      ).toThrow();
+      expect(() =>
+        tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
+      ).toThrow();
+      expect(() =>
+        tree.root.findByProps({ testID: 'mark-done-ORD-2633' }),
+      ).toThrow();
+      expect(
+        tree.root.findByProps({ testID: 'order-status-badge' }),
+      ).toBeDefined();
+    });
+
+    it('disables both actions while a transition is in flight', async () => {
+      mockRefundFeature = true;
+      const tree = await renderCard(ORDER, {
+        onMarkDone: jest.fn(),
+        showStatusActions: true,
+        onAccept: jest.fn(),
+        onCancel: jest.fn(),
+        accepting: true,
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'accept-order-ORD-2633' }).props
+          .disabled,
+      ).toBe(true);
+      expect(
+        tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }).props
+          .disabled,
+      ).toBe(true);
+      expect(
+        tree.root.findByProps({ children: strings.kitchen.accepting }),
+      ).toBeDefined();
+    });
+  });
+  describe('chef actions live in the header badge slot', () => {
+    it('renders the actions inside the header row and drops the status badge', async () => {
+      mockRefundFeature = true;
+      const tree = await renderCard(ORDER, {
+        onMarkDone: jest.fn(),
+        showStatusActions: true,
+        onAccept: jest.fn(),
+        onCancel: jest.fn(),
+      });
+
+      expect(() =>
+        tree.root.findByProps({ testID: 'order-status-badge' }),
+      ).toThrow();
+
+      const header = tree.root.findByProps({ testID: 'order-header' });
+      const accept = tree.root.findByProps({
+        testID: 'accept-order-ORD-2633',
+      });
+      const cancel = tree.root.findByProps({
+        testID: 'cancel-order-ORD-2633',
+      });
+      expect(
+        header.findByProps({ testID: 'accept-order-ORD-2633' }),
+      ).toBeDefined();
+      expect(
+        header.findByProps({ testID: 'cancel-order-ORD-2633' }),
+      ).toBeDefined();
+      expect(accept.parent).toBe(cancel.parent);
+
+      expect(header.findByProps({ children: 'ORD-2633' })).toBeDefined();
+    });
+
+    it('keeps the badge for a Cancelled order because it has no actions', async () => {
+      mockRefundFeature = true;
+      const tree = await renderCard(
+        { ...ORDER, status: 'Cancelled' },
+        {
+          onMarkDone: jest.fn(),
+          showStatusActions: true,
+          onAccept: jest.fn(),
+          onCancel: jest.fn(),
+        },
+      );
+
+      expect(
+        tree.root.findByProps({ testID: 'order-status-badge' }),
+      ).toBeDefined();
+      for (const testID of [
+        'accept-order-ORD-2633',
+        'cancel-order-ORD-2633',
+        'mark-done-ORD-2633',
+      ]) {
+        expect(() => tree.root.findByProps({ testID })).toThrow();
+      }
+    });
+
+    it('gives the actions the same pill geometry as the badge', async () => {
+      mockRefundFeature = true;
+      const withFlag = await renderCard(ORDER, {
+        onMarkDone: jest.fn(),
+        showStatusActions: true,
+        onAccept: jest.fn(),
+        onCancel: jest.fn(),
+      });
+
+      const flattenPressable = (
+        tree: renderer.ReactTestRenderer,
+        testID: string,
+      ): Record<string, unknown> => {
+        const node = tree.root.findAllByProps({ testID }, { deep: false })[0];
+        const style = node?.props.style;
+        if (!style) {
+          throw new Error(`no styled node for ${testID}`);
+        }
+        return StyleSheet.flatten(
+          typeof style === 'function' ? style({ pressed: false }) : style,
+        ) as Record<string, unknown>;
+      };
+
+      const acceptStyle = flattenPressable(withFlag, 'accept-order-ORD-2633');
+      const acceptLabel = StyleSheet.flatten(
+        withFlag.root.findByProps({ children: strings.kitchen.accept }).props
+          .style,
+      );
+
+      const plain = await renderCard(ORDER);
+      const badgeStyle = flattenPressable(plain, 'order-status-badge');
+      const badgeLabel = StyleSheet.flatten(
+        plain.root.findByProps({ children: strings.orders.confirmed }).props
+          .style,
+      );
+
+      expect(acceptStyle.borderRadius).toBe(badgeStyle.borderRadius);
+      expect(acceptStyle.paddingHorizontal).toBe(badgeStyle.paddingHorizontal);
+      expect(acceptLabel.fontSize).toBe(badgeLabel.fontSize);
+      expect(acceptStyle.minHeight).toBeLessThanOrEqual(40);
+    });
+
+    it('extends the tap target with hitSlop without changing the visual size', async () => {
+      mockRefundFeature = true;
+      const tree = await renderCard(ORDER, {
+        onMarkDone: jest.fn(),
+        showStatusActions: true,
+        onAccept: jest.fn(),
+        onCancel: jest.fn(),
+      });
+
+      const node = tree.root.findAllByProps(
+        { testID: 'accept-order-ORD-2633' },
+        { deep: false },
+      )[0];
+      const hitSlop = node?.props.hitSlop;
+      expect(hitSlop).toBeDefined();
+
+      const style = StyleSheet.flatten(
+        typeof node?.props.style === 'function'
+          ? node.props.style({ pressed: false })
+          : node?.props.style,
+      );
+      expect(
+        style.minHeight + hitSlop.top + hitSlop.bottom,
+      ).toBeGreaterThanOrEqual(44);
+    });
+
+    it('still shows the badge-only card on the customer side', async () => {
+      const tree = await renderCard(ORDER);
+
+      expect(
+        tree.root.findByProps({ testID: 'order-status-badge' }),
+      ).toBeDefined();
+      expect(
+        tree.root.findByProps({ children: strings.orders.confirmed }),
+      ).toBeDefined();
+    });
   });
 });

@@ -92,9 +92,28 @@ export async function restoreOrder(order: OrderSummary): Promise<void> {
   );
 }
 
+export async function optimisticallySetOrderStatus(
+  orderId: string,
+  status: OrderSummary['status'],
+): Promise<void> {
+  const queue = await loadKitchenQueue();
+  if (!queue) {
+    return;
+  }
+  if (!queue.some((order) => order.orderId === orderId)) {
+    return;
+  }
+  await saveKitchenQueue(
+    queue.map((order) =>
+      order.orderId === orderId ? { ...order, status } : order,
+    ),
+  );
+}
+
 export function subscribeToKitchenQueue(
   handler: () => void,
   getAuthToken: () => Promise<string | null>,
+  includeRefundStatuses = false,
 ): () => void {
   const unsubscribers: Array<() => void> = [];
 
@@ -142,6 +161,7 @@ export function subscribeToKitchenQueue(
             () => {
               warnSnapshotFailedOnce();
             },
+            includeRefundStatuses,
           ),
         );
       } catch {

@@ -87,6 +87,8 @@ jest.mock('../../services/kitchenQueueStorage', () => ({
 }));
 
 const mockMarkOrderDone = jest.fn();
+const mockAcceptOrder = jest.fn();
+const mockCancelOrder = jest.fn();
 const mockFetchCompleted = jest.fn();
 
 jest.mock('../../services/kitchenApi', () => ({
@@ -94,6 +96,17 @@ jest.mock('../../services/kitchenApi', () => ({
   fetchCompletedKitchenQueue: (...args: unknown[]) =>
     mockFetchCompleted(...args),
   markOrderDone: (...args: unknown[]) => mockMarkOrderDone(...args),
+  acceptOrder: (...args: unknown[]) => mockAcceptOrder(...args),
+  cancelOrder: (...args: unknown[]) => mockCancelOrder(...args),
+}));
+
+let mockRefundFeature = false;
+jest.mock('../../../../services/featureFlags/FeatureFlagsContext', () => ({
+  useFeatureFlags: () => ({
+    flags: { refundFeature: mockRefundFeature },
+    isLoading: false,
+    refresh: jest.fn(),
+  }),
 }));
 
 const ORDER_A: OrderSummary = {
@@ -169,6 +182,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockStoredQueue = null;
   mockPushOrders = undefined;
+  mockRefundFeature = false;
   mockFetchCompleted.mockResolvedValue({ orders: [] });
   mockSessionUserRef.current = {
     uid: 'user-1',
@@ -223,12 +237,18 @@ describe('KitchenScreen (009 chef queue)', () => {
       tree.root.findByProps({ testID: `kitchen-amount-ORD-1111` }).props
         .children,
     ).toBe('₹20.00');
-    const statusBadge = tree.root.findByProps({
-      testID: 'kitchen-status-ORD-1111',
-    });
+    expect(() =>
+      tree.root.findByProps({ testID: 'kitchen-status-ORD-1111' }),
+    ).toThrow();
     expect(
-      statusBadge.findByProps({ children: strings.orders.confirmed }),
+      tree.root.findByProps({ testID: 'mark-done-ORD-1111' }),
     ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'accept-order-ORD-1111' }),
+    ).toThrow();
+    expect(() =>
+      tree.root.findByProps({ testID: 'cancel-order-ORD-1111' }),
+    ).toThrow();
     expect(() => tree.root.findByProps({ children: 'user-b' })).toThrow();
     expect(() =>
       tree.root.findByProps({ testID: 'place-order-button' }),
@@ -527,5 +547,109 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
     await act(async () => {});
 
     expect(mockMarkOrderDone).toHaveBeenCalledTimes(1);
+  });
+  describe('refund feature flag on', () => {
+    beforeEach(() => {
+      mockRefundFeature = true;
+    });
+
+    it('renders Cancel and Accept in the header slot and hides the Placed badge', async () => {
+      const tree = await renderKitchen();
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        mockPushOrders?.([ORDER_A, ORDER_B]);
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'accept-order-ORD-2222' }),
+      ).toBeDefined();
+      expect(
+        tree.root.findByProps({ testID: 'cancel-order-ORD-2222' }),
+      ).toBeDefined();
+      expect(() =>
+        tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),
+      ).toThrow();
+      expect(() =>
+        tree.root.findByProps({ testID: 'kitchen-status-ORD-2222' }),
+      ).toThrow();
+    });
+
+    it('confirms before cancelling and only then calls the API', async () => {
+      mockCancelOrder.mockResolvedValue({
+        order: { ...ORDER_A, status: 'Cancelled' },
+      });
+      const tree = await renderKitchen();
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .props.onPress();
+      });
+      expect(mockCancelOrder).not.toHaveBeenCalled();
+      expect(tree.root.findByProps({ testID: 'confirm-dialog' })).toBeDefined();
+
+      await act(async () => {
+        tree.root
+          .findByProps({ testID: 'confirm-delete-accept' })
+          .props.onPress();
+      });
+      expect(mockCancelOrder).toHaveBeenCalledWith('tok-1', 'ORD-2222');
+    });
+
+    it('accepts without a confirmation dialog', async () => {
+      mockAcceptOrder.mockResolvedValue({
+        order: { ...ORDER_A, status: 'Accepted' },
+      });
+      const tree = await renderKitchen();
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'accept-order-ORD-2222' })
+          .props.onPress();
+      });
+      await act(async () => {});
+
+      expect(() =>
+        tree.root.findByProps({ testID: 'confirm-dialog' }),
+      ).toThrow();
+      expect(mockAcceptOrder).toHaveBeenCalledWith('tok-1', 'ORD-2222');
+    });
+
+    it('surfaces an inline notice when accept fails', async () => {
+      mockAcceptOrder.mockRejectedValue(
+        new ApiError(400, 'VALIDATION', 'bad status'),
+      );
+      const tree = await renderKitchen();
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      await act(async () => {
+        tree.root
+          .findByProps({ testID: 'accept-order-ORD-2222' })
+          .props.onPress();
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'kitchen-notice' }).props.children,
+      ).toBe(strings.kitchen.acceptFailed);
+    });
   });
 });
