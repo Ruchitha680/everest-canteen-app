@@ -128,6 +128,14 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     [navigation, dismissOverlays],
   );
 
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+      }),
+    [navigation, scrollRef],
+  );
+
   const visibleItems = useMemo(
     () => itemsForCategory(items, selectedCategoryId, role),
     [items, selectedCategoryId, role],
