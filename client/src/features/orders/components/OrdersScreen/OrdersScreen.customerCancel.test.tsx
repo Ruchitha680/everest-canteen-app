@@ -502,8 +502,8 @@ describe('customer cancel on the Orders screen', () => {
       tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
     ).toThrow();
     expect(
-      tree.root.findByProps({ children: strings.orders.cancelled }),
-    ).toBeDefined();
+      tree.root.findAllByProps({ children: strings.orders.cancelled }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('offers no cancel for an order already being prepared', async () => {

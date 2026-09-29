@@ -291,9 +291,6 @@ describe('OrdersScreen', () => {
     ).toBeDefined();
     expect(tree.root.findByProps({ testID: 'orders-empty' })).toBeDefined();
     expect(
-      tree.root.findByProps({ testID: 'orders-empty-icon' }),
-    ).toBeDefined();
-    expect(
       tree.root.findByProps({ children: strings.orders.empty }),
     ).toBeDefined();
   });

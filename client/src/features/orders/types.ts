@@ -48,7 +48,6 @@ export interface OrderSummary {
   amountPaise: number;
   currency: 'INR';
   razorpayPaymentId?: string;
-  cancelledAt?: string;
   cancelledBy?: OrderCancelledBy;
   refundStatus?: RefundStatus;
   refundId?: string;

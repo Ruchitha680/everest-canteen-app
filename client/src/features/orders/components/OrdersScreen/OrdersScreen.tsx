@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { FlatList, Platform, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { isRole } from '../../../auth/types';
@@ -20,16 +19,18 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { useFeatureFlags } from '../../../../services/featureFlags/FeatureFlagsContext';
 import { useResponsive } from '../../../../utils/responsive';
 
+import { EmptyOrdersCard } from '../EmptyOrdersCard/EmptyOrdersCard';
 import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
 import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 
-import type { StatusTab } from '../../types';
+import type { OrderSummary, StatusTab } from '../../types';
 import { doneOrderWithinRetention } from '../../services/orderHistory';
 import { compareNewestFirst } from '../../services/compareNewestFirst';
 import { interpolateOrderAmount } from '../../services/formatOrderAmount';
 
 import { CartOrderCard } from '../CartOrderCard/CartOrderCard';
+import { CancelledOrdersList } from '../CancelledOrdersList/CancelledOrdersList';
 import { DeliveredOrdersList } from '../DeliveredOrdersList/DeliveredOrdersList';
 import { PlacedOrdersList } from '../PlacedOrdersList/PlacedOrdersList';
 import { ProcessingOverlay } from '../ProcessingOverlay/ProcessingOverlay';
@@ -45,11 +46,12 @@ import { useOrdersStatusTab } from '../../hooks/useOrdersStatusTab';
 import { createSegmentOverrides } from '../../../../components/SegmentedToggle/SegmentedToggle.styles';
 import { createStyles } from './OrdersScreen.styles';
 
-const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
+const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered', 'cancelled'];
 
 export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const session = useSession();
   const theme = useTheme();
+
   const responsive = useResponsive();
 
   const styles = useMemo(
@@ -149,6 +151,12 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     return completed.sort(compareNewestFirst);
   }, [orders]);
 
+  const cancelledOrders = useMemo(() => {
+    const cancelled = orders.filter((order) => order.status === 'Cancelled');
+
+    return cancelled.sort(compareNewestFirst);
+  }, [orders]);
+
   const banner = useNotificationBanner({
     statusTab,
     cartHasItems: cart.hasItems,
@@ -232,36 +240,20 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       loaded={ordersLoaded}
                       idToken={session.idToken}
                     />
+                  ) : statusTab === 'cancelled' ? (
+                    <CancelledOrdersList
+                      orders={cancelledOrders}
+                      loaded={ordersLoaded}
+                    />
                   ) : (
                     <>
                       <Text style={styles.heading}>{strings.orders.title}</Text>
 
                       {lines.length === 0 ? (
-                        <Animated.View
-                          entering={FadeIn.duration(
-                            motion.transition.crossFade.enter,
-                          )}
-                          exiting={FadeOut.duration(
-                            motion.transition.crossFade.exit,
-                          )}
-                        >
-                          <View
-                            style={[styles.bigCard, styles.emptyCard]}
-                            testID="orders-empty"
-                          >
-                            <MaterialIcons
-                              name="shopping-cart"
-                              size={48}
-                              color={theme.colors.muted}
-                              style={styles.emptyCartIcon}
-                              testID="orders-empty-icon"
-                            />
-
-                            <Text style={styles.emptyText}>
-                              {strings.orders.empty}
-                            </Text>
-                          </View>
-                        </Animated.View>
+                        <EmptyOrdersCard
+                          message={strings.orders.empty}
+                          testID="orders-empty"
+                        />
                       ) : (
                         <Animated.View
                           entering={FadeIn.duration(
