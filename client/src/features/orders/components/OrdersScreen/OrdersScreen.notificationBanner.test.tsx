@@ -282,7 +282,6 @@ describe('OrdersScreen notification-off banner', () => {
 
       expect(mockSetNotificationsEnabled).toHaveBeenCalledWith(true);
 
-      // Flush the 2s loader so no real timer lingers past the test.
       await act(async () => {
         jest.advanceTimersByTime(2000);
       });

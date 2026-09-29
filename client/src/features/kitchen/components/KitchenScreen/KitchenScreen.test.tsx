@@ -430,7 +430,6 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
 
     await act(async () => {
       tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
-      // The "Marking…" feedback stays visible briefly before the card leaves.
       await jest.advanceTimersByTimeAsync(500);
     });
 
@@ -439,7 +438,6 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
     ).toThrow();
 
-    // The completed order is immediately visible under Delivered.
     act(() => {
       tree.root
         .findByProps({ testID: 'kitchen-tab-delivered' })
