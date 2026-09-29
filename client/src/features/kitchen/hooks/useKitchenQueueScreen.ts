@@ -15,6 +15,7 @@ import { useKitchenQueue } from './useKitchenQueue';
 import {
   acceptOrder,
   cancelOrder,
+  fetchCancelledKitchenQueue,
   fetchCompletedKitchenQueue,
   markOrderDone,
 } from '../services/kitchenApi';
@@ -27,7 +28,7 @@ const CONVERGED_CODES = new Set(['CONFLICT', 'NOT_FOUND']);
 
 const MIN_MARK_DONE_VISIBLE_MS = 500;
 
-export type QueueTab = 'ongoing' | 'delivered';
+export type QueueTab = 'ongoing' | 'delivered' | 'cancelled';
 
 function useInFlightIds() {
   const [ids, setIds] = useState<Set<string>>(() => new Set());
@@ -56,6 +57,7 @@ export function useKitchenQueueScreen() {
   const [queueTab, setQueueTab] = useState<QueueTab>('ongoing');
   const [doneOrders, setDoneOrders] = useState<OrderSummary[]>([]);
   const [localDone, setLocalDone] = useState<OrderSummary[]>([]);
+  const [cancelledOrders, setCancelledOrders] = useState<OrderSummary[]>([]);
   const [doneRefresh, setDoneRefresh] = useState(0);
   const [pendingCancelOrder, setPendingCancelOrder] =
     useState<OrderSummary | null>(null);
@@ -108,6 +110,25 @@ export function useKitchenQueueScreen() {
       cancelled = true;
     };
   }, [queueTab, session.user?.uid, doneRefresh]);
+
+  useEffect(() => {
+    if (queueTab !== 'cancelled') {
+      return;
+    }
+    let cancelled = false;
+    session
+      .getIdToken()
+      .then((token) => (token ? fetchCancelledKitchenQueue(token) : null))
+      .then((response) => {
+        if (!cancelled && response) {
+          setCancelledOrders(response.orders);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [queueTab, session.user?.uid]);
 
   const deliveredList = useMemo(() => {
     const completed = [...doneOrders, ...localDone].filter(
@@ -185,6 +206,41 @@ export function useKitchenQueueScreen() {
         ]),
       ),
     [deliveredList],
+  );
+
+  const cancelledList = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: OrderSummary[] = [];
+    for (const entry of cancelledOrders) {
+      if (entry.status !== 'Cancelled') {
+        continue;
+      }
+      if (!seen.has(entry.orderId)) {
+        seen.add(entry.orderId);
+        merged.push(entry);
+      }
+    }
+    return merged.sort((a, b) => {
+      if (a.createdAt !== b.createdAt) {
+        return a.createdAt < b.createdAt ? 1 : -1;
+      }
+      return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
+    });
+  }, [cancelledOrders]);
+
+  const cancelledTestIds = useMemo(
+    () =>
+      new Map(
+        cancelledList.map((order) => [
+          order.orderId,
+          {
+            root: `kitchen-order-${order.orderId}`,
+            status: `kitchen-status-${order.orderId}`,
+            amount: `kitchen-amount-${order.orderId}`,
+          } satisfies OrderCardTestIds,
+        ]),
+      ),
+    [cancelledList],
   );
 
   async function handleMarkDone(order: OrderSummary): Promise<void> {
@@ -348,6 +404,7 @@ export function useKitchenQueueScreen() {
     queue,
     doneOrders,
     deliveredList,
+    cancelledList,
     contacts,
     markingInProgress,
     acceptingInProgress,
@@ -357,6 +414,7 @@ export function useKitchenQueueScreen() {
     notice,
     queueTestIds,
     deliveredTestIds,
+    cancelledTestIds,
     handleMarkDone,
     handleAccept,
     requestCancel,
