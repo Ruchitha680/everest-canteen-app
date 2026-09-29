@@ -14,6 +14,7 @@ import {
   deleteUserProfileHandler,
 } from '../controllers/userProfileController';
 import { userExistsHandler } from '../controllers/userExistsController';
+import { featureFlagsController } from '../controllers/configController';
 import {
   cartController,
   cartGetController,
@@ -82,8 +83,6 @@ import {
 export function createRouter(): Router {
   const router = Router();
 
-  // Data-leak guard for every API registered below: strips internal/sensitive
-  // fields from every `res.json` payload before it leaves the server.
   router.use(safeguardResponse);
 
   const noIdentityCache: RequestHandler = (_req, res, next) => {
@@ -103,9 +102,6 @@ export function createRouter(): Router {
   );
   router.post('/api/v1/auth/login', loginHandler);
   router.post('/api/v1/auth/password', requireAuth, setPasswordHandler);
-  // Profile reads/writes are self-scoped: the handlers derive the identity
-  // from the verified ID token (requireAuth) and ignore any uid/email in the
-  // request, so no caller can read or modify another member's account.
   router.get('/api/v1/users/profile', requireAuth, getUserProfileHandler);
   router.post('/api/v1/users/profile', requireAuth, saveUserProfileHandler);
   router.patch('/api/v1/users/profile', requireAuth, patchUserProfileHandler);
@@ -127,6 +123,8 @@ export function createRouter(): Router {
 
   router.post('/api/v1/orders', requireAuth, ordersCreateController);
   router.get('/api/v1/orders', requireAuth, ordersListController);
+
+  router.get('/api/v1/config/features', requireAuth, featureFlagsController);
 
   router.get(
     '/api/v1/kitchen/orders',

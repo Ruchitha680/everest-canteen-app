@@ -33,6 +33,7 @@ import { CartMenuSync } from '../src/features/cart/context/CartMenuSync';
 import { PaymentLockProvider } from '../src/features/orders/context/PaymentLockContext';
 import { MenuDataProvider } from '../src/features/menu/context/MenuDataContext';
 import { TicketsDataProvider } from '../src/features/tickets/context/TicketsDataContext';
+import { FeatureFlagsProvider } from '../src/services/featureFlags/FeatureFlagsContext';
 import { OfflineProvider } from '../src/features/offline/context/OfflineContext';
 import { OfflineGate } from '../src/features/offline/components/OfflineGate/OfflineGate';
 import { useFCMToken } from '../src/features/notifications/hooks/useFCMToken';
@@ -114,10 +115,14 @@ function RootLayoutInner(): React.ReactElement {
                 <CartMenuSync />
                 <TicketsDataProvider>
                   <NotificationBootstrap />
-                  <OfflineGate>
-                    <StatusBar style="light" />
-                    <Stack screenOptions={{ headerShown: false }} />
-                  </OfflineGate>
+                  {/* Must sit inside SessionProvider (declared further up the
+                      tree) so the flag request can carry an auth token. */}
+                  <FeatureFlagsProvider>
+                    <OfflineGate>
+                      <StatusBar style="light" />
+                      <Stack screenOptions={{ headerShown: false }} />
+                    </OfflineGate>
+                  </FeatureFlagsProvider>
                 </TicketsDataProvider>
               </PaymentLockProvider>
             </CartWarningProvider>

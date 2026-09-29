@@ -29,6 +29,8 @@ export const createStyles = ({
     },
     orderIdBlock: {
       gap: 3,
+      flex: 1,
+      minWidth: 0,
     },
     orderId: {
       fontFamily: fonts.bold,
@@ -125,23 +127,62 @@ export const createStyles = ({
       fontSize: typography.size.md,
       color: colors.orangeValue,
     },
-    markDoneButton: {
-      alignSelf: 'stretch',
-      backgroundColor: palette.brandYellow,
-      borderRadius: radius.field,
-      minHeight: 52,
-      paddingHorizontal: spacing.lg,
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      flexShrink: 0,
+    },
+    headerAction: {
+      borderRadius: radius.statusPill,
+      minHeight: 32,
+      paddingHorizontal: 16,
+      paddingVertical: 6,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: spacing.sm,
+      gap: spacing.xs + 2,
     },
-    markDonePressed: {
+    headerActionSolid: {
+      backgroundColor: palette.brandYellow,
+    },
+    headerActionSolidPressed: {
       opacity: 0.85,
     },
-    markDoneLabel: {
+    headerActionSolidLabel: {
       fontFamily: fonts.semibold,
-      fontSize: typography.size.md,
+      fontSize: typography.size.sm,
       color: colors.textOnAccent,
+    },
+    headerActionOutline: {
+      backgroundColor: 'transparent',
+      borderWidth: 1,
+      borderColor: colors.deleteBorder,
+    },
+    headerActionOutlinePressed: {
+      opacity: 0.7,
+    },
+    headerActionOutlineLabel: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.sm,
+      color: colors.delete,
+    },
+    badgeRowAccepted: {
+      backgroundColor: colors.accentSoft,
+    },
+    badgeDotAccepted: {
+      backgroundColor: colors.accent,
+    },
+    badgeAccepted: {
+      color: colors.warningText,
+    },
+    badgeRowCancelled: {
+      backgroundColor: colors.lightDelete,
+    },
+    badgeDotCancelled: {
+      backgroundColor: colors.delete,
+    },
+    badgeCancelled: {
+      color: colors.delete,
     },
   });

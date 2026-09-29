@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, View, Text } from 'react-native';
 
 import type { OrderSummary } from '../../types';
 import { useSession } from '../../../auth/context/SessionContext';
+import { useFeatureFlags } from '../../../../services/featureFlags/FeatureFlagsContext';
 import {
   resolveUserContact,
   type UserContact,
@@ -11,12 +12,15 @@ import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './OrderCard.styles';
 import { formatOrderTimestamp } from './formatOrderTimestamp';
+import { resolveOrderActions, resolveOrderStatusView } from './orderStatusView';
 
 export interface OrderCardTestIds {
   root?: string;
   amount?: string;
   status?: string;
   markDone?: string;
+  accept?: string;
+  cancel?: string;
 }
 
 interface OrderCardProps {
@@ -25,6 +29,11 @@ interface OrderCardProps {
   showContact?: boolean;
   onMarkDone?: () => void;
   markingDone?: boolean;
+  showStatusActions?: boolean;
+  onAccept?: () => void;
+  onCancel?: () => void;
+  accepting?: boolean;
+  cancelling?: boolean;
   testIDs?: OrderCardTestIds;
 }
 
@@ -34,11 +43,22 @@ export const OrderCard = memo(function OrderCard({
   showContact = true,
   onMarkDone,
   markingDone = false,
+  showStatusActions = false,
+  onAccept,
+  onCancel,
+  accepting = false,
+  cancelling = false,
   testIDs,
 }: OrderCardProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
-  const isDone = order.status === 'Done';
+  const { flags } = useFeatureFlags();
+  const statusView = resolveOrderStatusView(order.status);
+  const actions = resolveOrderActions({
+    status: order.status,
+    refundFeatureEnabled: showStatusActions && flags.refundFeature,
+    hasMarkDoneHandler: Boolean(onMarkDone),
+  });
   const { getIdToken } = useSession();
 
   const [resolved, setResolved] = useState<UserContact>({});
@@ -73,27 +93,157 @@ export const OrderCard = memo(function OrderCard({
   const displayName = resolvedName || strings.orders.unknownCustomer;
   const displayPhone = resolvedPhone || strings.orders.noPhoneOnFile;
 
+  const toneStyles = {
+    placed: {},
+    preparing: {
+      row: styles.badgeRowAccepted,
+      dot: styles.badgeDotAccepted,
+      text: styles.badgeAccepted,
+    },
+    delivered: {
+      row: styles.badgeRowDone,
+      dot: styles.badgeDotDone,
+      text: styles.badgeDone,
+    },
+    cancelled: {
+      row: styles.badgeRowCancelled,
+      dot: styles.badgeDotCancelled,
+      text: styles.badgeCancelled,
+    },
+  }[statusView.tone];
+  const actionBusy = accepting || cancelling;
+
+  const hasActions =
+    actions.showAccept || actions.showCancel || actions.showMarkDone;
+  const showBadge = !showStatusActions || !hasActions;
+
+  const HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
+
+  const actionButtons = showBadge ? null : (
+    <View style={styles.headerActions}>
+      {actions.showCancel && onCancel ? (
+        <Pressable
+          onPress={onCancel}
+          disabled={actionBusy}
+          hitSlop={HIT_SLOP}
+          accessibilityRole="button"
+          accessibilityState={{ busy: cancelling, disabled: actionBusy }}
+          accessibilityLabel={`${strings.kitchen.cancel} ${order.orderId}`}
+          style={({ pressed }) => [
+            styles.headerAction,
+            styles.headerActionOutline,
+            pressed && styles.headerActionOutlinePressed,
+          ]}
+          testID={testIDs?.cancel ?? `cancel-order-${order.orderId}`}
+        >
+          {cancelling ? (
+            <>
+              <ActivityIndicator size="small" color={theme.colors.delete} />
+              <Text style={styles.headerActionOutlineLabel}>
+                {strings.kitchen.cancelling}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.headerActionOutlineLabel}>
+              {strings.kitchen.cancel}
+            </Text>
+          )}
+        </Pressable>
+      ) : null}
+      {actions.showAccept && onAccept ? (
+        <Pressable
+          onPress={onAccept}
+          disabled={actionBusy}
+          hitSlop={HIT_SLOP}
+          accessibilityRole="button"
+          accessibilityState={{ busy: accepting, disabled: actionBusy }}
+          accessibilityLabel={`${strings.kitchen.accept} ${order.orderId}`}
+          style={({ pressed }) => [
+            styles.headerAction,
+            styles.headerActionSolid,
+            pressed && styles.headerActionSolidPressed,
+          ]}
+          testID={testIDs?.accept ?? `accept-order-${order.orderId}`}
+        >
+          {accepting ? (
+            <>
+              <ActivityIndicator
+                size="small"
+                color={theme.colors.textOnAccent}
+              />
+              <Text style={styles.headerActionSolidLabel}>
+                {strings.kitchen.accepting}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.headerActionSolidLabel}>
+              {strings.kitchen.accept}
+            </Text>
+          )}
+        </Pressable>
+      ) : null}
+      {actions.showMarkDone && onMarkDone ? (
+        <Pressable
+          onPress={onMarkDone}
+          disabled={markingDone}
+          hitSlop={HIT_SLOP}
+          accessibilityRole="button"
+          accessibilityState={{ busy: markingDone }}
+          accessibilityLabel={`${strings.kitchen.markAsDone} ${order.orderId}`}
+          style={({ pressed }) => [
+            styles.headerAction,
+            styles.headerActionSolid,
+            (pressed || markingDone) && styles.headerActionSolidPressed,
+          ]}
+          testID={testIDs?.markDone ?? `mark-done-${order.orderId}`}
+        >
+          {markingDone ? (
+            <>
+              <ActivityIndicator
+                size="small"
+                color={theme.colors.textOnAccent}
+              />
+              <Text style={styles.headerActionSolidLabel}>
+                {strings.kitchen.marking}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.headerActionSolidLabel}>
+              {strings.kitchen.markAsDone}
+            </Text>
+          )}
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
   return (
     <View
       style={styles.card}
       testID={testIDs?.root ?? `order-card-${order.orderId}`}
     >
-      <View style={styles.headerRow}>
+      <View style={styles.headerRow} testID="order-header">
         <View style={styles.orderIdBlock}>
-          <Text style={styles.orderId}>{order.orderId}</Text>
-          <Text style={styles.timestamp}>
+          <Text style={styles.orderId} numberOfLines={1}>
+            {order.orderId}
+          </Text>
+          <Text style={styles.timestamp} numberOfLines={1}>
             {formatOrderTimestamp(order.createdAt)}
           </Text>
         </View>
-        <View
-          style={[styles.badgeRow, isDone && styles.badgeRowDone]}
-          testID={testIDs?.status ?? 'order-status-badge'}
-        >
-          <View style={[styles.badgeDot, isDone && styles.badgeDotDone]} />
-          <Text style={[styles.badge, isDone && styles.badgeDone]}>
-            {strings.orders[isDone ? 'done' : 'confirmed']}
-          </Text>
-        </View>
+        {showBadge ? (
+          <View
+            style={[styles.badgeRow, toneStyles.row]}
+            testID={testIDs?.status ?? 'order-status-badge'}
+          >
+            <View style={[styles.badgeDot, toneStyles.dot]} />
+            <Text style={[styles.badge, toneStyles.text]}>
+              {statusView.label}
+            </Text>
+          </View>
+        ) : (
+          actionButtons
+        )}
       </View>
       <View style={styles.headerDivider} />
       {showContact ? (
@@ -121,36 +271,6 @@ export const OrderCard = memo(function OrderCard({
           testID={testIDs?.amount ?? 'order-total'}
         >{`₹${(order.amountPaise / 100).toFixed(2)}`}</Text>
       </View>
-      {onMarkDone ? (
-        <Pressable
-          onPress={onMarkDone}
-          disabled={markingDone}
-          accessibilityRole="button"
-          accessibilityState={{ busy: markingDone }}
-          accessibilityLabel={`${strings.kitchen.markAsDone} ${order.orderId}`}
-          style={({ pressed }) => [
-            styles.markDoneButton,
-            (pressed || markingDone) && styles.markDonePressed,
-          ]}
-          testID={testIDs?.markDone ?? `mark-done-${order.orderId}`}
-        >
-          {markingDone ? (
-            <>
-              <ActivityIndicator
-                size="small"
-                color={theme.colors.textOnAccent}
-              />
-              <Text style={styles.markDoneLabel}>
-                {strings.kitchen.marking}
-              </Text>
-            </>
-          ) : (
-            <Text style={styles.markDoneLabel}>
-              {strings.kitchen.markAsDone}
-            </Text>
-          )}
-        </Pressable>
-      ) : null}
     </View>
   );
 });

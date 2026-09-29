@@ -3,7 +3,7 @@
 Guidance for AI coding agents working in this repository.
 
 <!-- SPECKIT START -->
-- Active feature plan: specs/014-offline-screen/plan.md
+- Active feature plan: specs/015-order-accept-cancel-refund/plan.md
 <!-- SPECKIT END -->
 
 ## Project Conventions

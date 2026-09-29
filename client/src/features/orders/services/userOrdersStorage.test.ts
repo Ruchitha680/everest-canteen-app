@@ -5,6 +5,7 @@ import {
   USER_ORDERS_STORAGE_KEY,
   fetchAndCacheRemoteUserOrders,
   loadUserOrders,
+  optimisticallySetUserOrderStatus,
   saveUserOrders,
   subscribeToUserOrders,
 } from './userOrdersStorage';
@@ -59,6 +60,41 @@ const ORDER_DONE: OrderSummary = {
   orderId: 'ORD-2222',
   status: 'Done',
 };
+
+describe('optimisticallySetUserOrderStatus', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('rewrites only the matching order and leaves the rest untouched', async () => {
+    const other = { ...ORDER_CONFIRMED, orderId: 'ORD-9999' };
+    mockGetItem.mockResolvedValue(JSON.stringify([ORDER_CONFIRMED, other]));
+    mockSetItem.mockResolvedValue(undefined);
+
+    await optimisticallySetUserOrderStatus('ORD-1111', 'Cancelled');
+
+    expect(mockSetItem).toHaveBeenCalledWith(
+      USER_ORDERS_STORAGE_KEY,
+      JSON.stringify([{ ...ORDER_CONFIRMED, status: 'Cancelled' }, other]),
+    );
+  });
+
+  it('no-ops when the order is not cached, leaving the server authoritative', async () => {
+    mockGetItem.mockResolvedValue(JSON.stringify([ORDER_CONFIRMED]));
+
+    await optimisticallySetUserOrderStatus('ORD-404', 'Cancelled');
+
+    expect(mockSetItem).not.toHaveBeenCalled();
+  });
+
+  it('no-ops when nothing is cached', async () => {
+    mockGetItem.mockResolvedValue(null);
+
+    await optimisticallySetUserOrderStatus('ORD-1111', 'Cancelled');
+
+    expect(mockSetItem).not.toHaveBeenCalled();
+  });
+});
 
 describe('loadUserOrders / saveUserOrders', () => {
   beforeEach(() => {

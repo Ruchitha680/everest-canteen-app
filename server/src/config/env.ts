@@ -95,10 +95,6 @@ export function getRazorpayKeySecret(): string {
 }
 
 export function getRazorpayWebhookSecret(): string {
-  // A dedicated webhook secret is preferred, but falling back to the key
-  // secret keeps webhook signature verification working even when the
-  // dashboard webhook secret is unset (RAZORPAY_KEY_SECRET is already injected
-  // into the api function).
   return process.env.RAZORPAY_WEBHOOK_SECRET?.trim() ?? getRazorpayKeySecret();
 }
 
@@ -131,4 +127,13 @@ export function getLoginPrivateKey(): string {
     );
   }
   return value;
+}
+
+export const REFUND_FEATURE_VAR = 'REFUND_FEATURE';
+
+const TRUTHY_FLAG_VALUES = new Set(['on', 'true', '1', 'yes']);
+
+export function refundFeatureEnabled(): boolean {
+  const value = process.env[REFUND_FEATURE_VAR]?.trim().toLowerCase() ?? '';
+  return TRUTHY_FLAG_VALUES.has(value);
 }

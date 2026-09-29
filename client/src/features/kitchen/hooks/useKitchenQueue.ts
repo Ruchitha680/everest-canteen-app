@@ -13,7 +13,10 @@ function compareNewestFirst(a: OrderSummary, b: OrderSummary): number {
   return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
 }
 
-export function useKitchenQueue(getAuthToken: () => Promise<string | null>): {
+export function useKitchenQueue(
+  getAuthToken: () => Promise<string | null>,
+  includeRefundStatuses = false,
+): {
   orders: OrderSummary[];
   refresh: () => void;
 } {
@@ -29,8 +32,12 @@ export function useKitchenQueue(getAuthToken: () => Promise<string | null>): {
 
   useEffect(() => {
     refresh();
-    return subscribeToKitchenQueue(refresh, () => getTokenRef.current());
-  }, [refresh]);
+    return subscribeToKitchenQueue(
+      refresh,
+      () => getTokenRef.current(),
+      includeRefundStatuses,
+    );
+  }, [refresh, includeRefundStatuses]);
 
   return { orders, refresh };
 }

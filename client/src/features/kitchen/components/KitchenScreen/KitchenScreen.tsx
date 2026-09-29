@@ -12,6 +12,7 @@ import {
   useKitchenQueueScreen,
   type QueueTab,
 } from '../../hooks/useKitchenQueueScreen';
+import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
 import { createSegmentOverrides, createStyles } from './KitchenScreen.styles';
 import { KitchenNotice } from './KitchenNotice';
 import { KitchenOrderList } from './KitchenOrderList';
@@ -38,10 +39,18 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
     deliveredList,
     contacts,
     markingInProgress,
+    acceptingInProgress,
+    cancellingInProgress,
+    refundFeatureEnabled,
+    pendingCancelOrder,
     notice,
     queueTestIds,
     deliveredTestIds,
     handleMarkDone,
+    handleAccept,
+    requestCancel,
+    dismissCancel,
+    confirmCancel,
   } = useKitchenQueueScreen();
 
   if (!session.uid || !isRole(session.role)) {
@@ -90,14 +99,36 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
           deliveredList={deliveredList}
           contacts={contacts}
           markingInProgress={markingInProgress}
+          acceptingInProgress={acceptingInProgress}
+          cancellingInProgress={cancellingInProgress}
+          refundFeatureEnabled={refundFeatureEnabled}
           notice={notice}
           queueTestIds={queueTestIds}
           deliveredTestIds={deliveredTestIds}
           onMarkDone={(order) => {
             void handleMarkDone(order);
           }}
+          onAccept={(order) => {
+            void handleAccept(order);
+          }}
+          onCancel={requestCancel}
         />
       </View>
+      <ConfirmDialog
+        visible={pendingCancelOrder !== null}
+        title={strings.kitchen.cancelDialogTitle}
+        body={strings.kitchen.cancelDialogBody}
+        confirmLabel={strings.kitchen.cancel}
+        loading={
+          pendingCancelOrder !== null &&
+          cancellingInProgress.has(pendingCancelOrder.orderId)
+        }
+        variant="delete"
+        onConfirm={() => {
+          void confirmCancel();
+        }}
+        onCancel={dismissCancel}
+      />
     </View>
   );
 }

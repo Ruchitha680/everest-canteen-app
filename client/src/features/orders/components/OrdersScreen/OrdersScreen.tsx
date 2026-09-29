@@ -12,8 +12,10 @@ import { useMenuData } from '../../../menu/context/MenuDataContext';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
 import { NotificationPermissionModal } from '../../../../components/NotificationPermissionModal/NotificationPermissionModal';
+import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useFeatureFlags } from '../../../../services/featureFlags/FeatureFlagsContext';
 import { useResponsive } from '../../../../utils/responsive';
 
 import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
@@ -30,6 +32,7 @@ import { ProcessingOverlay } from '../ProcessingOverlay/ProcessingOverlay';
 
 import { useCartLines } from '../../hooks/useCartLines';
 import { useCheckout } from '../../hooks/useCheckout';
+import { useCustomerCancel } from '../../hooks/useCustomerCancel';
 import { useNotificationBanner } from '../../hooks/useNotificationBanner';
 import { useOrderRemovalToast } from '../../hooks/useOrderRemovalToast';
 import { useOrdersHistory } from '../../hooks/useOrdersHistory';
@@ -62,6 +65,8 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   const { statusTab, setStatusTab, listRef } = useOrdersStatusTab();
 
+  const { flags } = useFeatureFlags();
+
   useOrderRemovalToast({
     items,
     statusTab,
@@ -93,6 +98,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     onProcessingSettled,
   });
 
+  const customerCancel = useCustomerCancel({ refreshOrders });
+  const { cancelEnabled, cancellingOrderId } = customerCancel;
+
   const checkout = useCheckout({
     lines,
     totals,
@@ -104,8 +112,17 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   settleProcessingRef.current = checkout.clearProcessing;
 
   const ongoingOrders = useMemo(
-    () => orders.filter((order) => order.status === 'Confirmed'),
-    [orders],
+    () =>
+      orders.filter((order) => {
+        if (order.status === 'Confirmed') {
+          return true;
+        }
+        if (!flags.refundFeature) {
+          return false;
+        }
+        return order.status === 'Accepted' || order.status === 'Cancelled';
+      }),
+    [orders, flags.refundFeature],
   );
 
   const ongoingOrderIds = useMemo(
@@ -247,7 +264,22 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                     </Text>
                   ) : null}
 
-                  <PlacedOrdersList orders={ongoingOrders} />
+                  {customerCancel.notice ? (
+                    <Text
+                      style={styles.cancelNotice}
+                      testID="orders-cancel-notice"
+                    >
+                      {customerCancel.notice}
+                    </Text>
+                  ) : null}
+
+                  <PlacedOrdersList
+                    orders={ongoingOrders}
+                    onCancelOrder={
+                      cancelEnabled ? customerCancel.requestCancel : undefined
+                    }
+                    cancellingOrderId={cancellingOrderId}
+                  />
                 </>
               )}
             </ScrollView>
@@ -259,6 +291,18 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
               onResult={checkout.handleWebViewResult}
             />
           ) : null}
+
+          <ConfirmDialog
+            visible={customerCancel.pendingCancelOrder !== null}
+            title={strings.orders.cancelDialogTitle}
+            body={strings.orders.cancelDialogBody}
+            confirmLabel={strings.kitchen.cancel}
+            loading={cancellingOrderId !== null}
+            onCancel={customerCancel.dismissCancel}
+            onConfirm={() => {
+              void customerCancel.confirmCancel();
+            }}
+          />
 
           <PaymentResultPopup
             popup={checkout.paymentPopup}

@@ -79,6 +79,7 @@ jest.mock('../../services/userOrdersStorage', () => ({
   USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
   loadUserOrders: () => Promise.resolve(mockStoredUserOrders),
   saveUserOrders: () => Promise.resolve(),
+  optimisticallySetUserOrderStatus: jest.fn().mockResolvedValue(undefined),
   fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
   subscribeToUserOrders: (handler: () => void) => {
     mockPushUserOrders = handler;
@@ -281,7 +282,6 @@ describe('OrdersScreen notification-off banner', () => {
 
       expect(mockSetNotificationsEnabled).toHaveBeenCalledWith(true);
 
-      // Flush the 2s loader so no real timer lingers past the test.
       await act(async () => {
         jest.advanceTimersByTime(2000);
       });

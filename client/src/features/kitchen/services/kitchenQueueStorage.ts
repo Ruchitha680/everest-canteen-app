@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { OrderSummary } from '../../orders/types';
+import { isOrderSummary } from '../../orders/services/orderSummaryGuard';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
 import { fetchPendingKitchenQueue } from './kitchenApi';
@@ -20,22 +21,6 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
-}
-
-function isOrderSummary(value: unknown): value is OrderSummary {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const record = value as Record<string, unknown>;
-  return (
-    typeof record.orderId === 'string' &&
-    typeof record.uid === 'string' &&
-    (record.status === 'Confirmed' || record.status === 'Done') &&
-    typeof record.createdAt === 'string' &&
-    Array.isArray(record.items) &&
-    typeof record.amountPaise === 'number' &&
-    record.currency === 'INR'
-  );
 }
 
 export async function loadKitchenQueue(): Promise<OrderSummary[] | null> {
@@ -107,9 +92,28 @@ export async function restoreOrder(order: OrderSummary): Promise<void> {
   );
 }
 
+export async function optimisticallySetOrderStatus(
+  orderId: string,
+  status: OrderSummary['status'],
+): Promise<void> {
+  const queue = await loadKitchenQueue();
+  if (!queue) {
+    return;
+  }
+  if (!queue.some((order) => order.orderId === orderId)) {
+    return;
+  }
+  await saveKitchenQueue(
+    queue.map((order) =>
+      order.orderId === orderId ? { ...order, status } : order,
+    ),
+  );
+}
+
 export function subscribeToKitchenQueue(
   handler: () => void,
   getAuthToken: () => Promise<string | null>,
+  includeRefundStatuses = false,
 ): () => void {
   const unsubscribers: Array<() => void> = [];
 
@@ -157,6 +161,7 @@ export function subscribeToKitchenQueue(
             () => {
               warnSnapshotFailedOnce();
             },
+            includeRefundStatuses,
           ),
         );
       } catch {

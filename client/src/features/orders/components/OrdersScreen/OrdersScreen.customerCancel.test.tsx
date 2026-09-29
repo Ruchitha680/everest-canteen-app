@@ -1,0 +1,350 @@
+jest.mock('../../../profile/hooks/useProfile', () => ({
+  useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
+}));
+
+jest.mock('../../../profile/hooks/useNotificationPreference', () => ({
+  useNotificationPreference: () => ({
+    enabled: true,
+    setEnabled: jest.fn(),
+  }),
+}));
+
+jest.mock('react-native-webview', () => ({
+  WebView: 'WebView',
+}));
+
+jest.mock('firebase/auth', () => ({
+  onAuthStateChanged: jest.fn(() => jest.fn()),
+  signOut: jest.fn(),
+}));
+
+import { act } from 'react';
+import { Text } from 'react-native';
+import renderer from 'react-test-renderer';
+
+jest.mock('expo-router', () => ({
+  Redirect: () => null,
+  useRouter: () => ({ push: jest.fn() }),
+  useIsFocused: () => true,
+  useLocalSearchParams: () => ({}),
+  useFocusEffect: () => undefined,
+}));
+
+jest.mock('../../../cart/services/cartApi', () => ({
+  addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+  getCart: jest.fn().mockResolvedValue(null),
+  removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+}));
+
+jest.mock('../../../cart/services/cartStorage', () => ({
+  loadCartQuantities: jest.fn().mockResolvedValue({}),
+  saveCartQuantities: jest.fn().mockResolvedValue(undefined),
+  clearCartQuantities: jest.fn().mockResolvedValue(undefined),
+}));
+
+import strings from '../../../../constants/strings.json';
+import {
+  SessionProvider,
+  useSession,
+} from '../../../auth/context/SessionContext';
+import { CartProvider } from '../../../cart/context/CartContext';
+import { MenuDataProvider } from '../../../menu/context/MenuDataContext';
+import { PaymentLockProvider } from '../../context/PaymentLockContext';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { OrdersScreen } from './OrdersScreen';
+import { ApiError } from '../../../../services/api/apiClient';
+import type { OrderSummary } from '../../types';
+
+const mockSessionUserRef: {
+  current: { uid: string; getIdToken: () => Promise<string> } | null;
+} = {
+  current: {
+    uid: 'user-1',
+    getIdToken: async () => 'tok-1',
+  },
+};
+
+jest.mock('../../../../services/firebase/firebase', () => ({
+  getFirebaseAuth: () => ({ currentUser: mockSessionUserRef.current }),
+}));
+
+jest.mock('../../../payments/services/paymentsApi', () => ({
+  createCheckoutSession: jest.fn(),
+  confirmAndCreateOrder: jest.fn(),
+  resolvePaymentStatus: jest.fn(),
+}));
+
+jest.mock('../../../payments/services/pendingPaymentStorage', () => ({
+  storePendingPayment: jest.fn().mockResolvedValue(undefined),
+  clearPendingPayment: jest.fn().mockResolvedValue(undefined),
+  readPendingPayment: jest.fn().mockResolvedValue(null),
+}));
+
+jest.mock('../../../payments/services/razorpayCheckout', () => ({
+  openCheckout: jest.fn(),
+  isNativeRazorpayAvailable: jest.fn(() => false),
+}));
+
+const mockListOrders = jest.fn();
+const mockCancelOwnOrder = jest.fn();
+
+jest.mock('../../services/ordersApi', () => ({
+  listOrders: (...args: unknown[]) => mockListOrders(...args),
+  cancelOwnOrder: (...args: unknown[]) => mockCancelOwnOrder(...args),
+}));
+
+jest.mock('../../../cart/hooks/useCartValidation', () => ({
+  useCartValidation: () => ({
+    hasUnavailableItems: false,
+    hasQuantityViolations: false,
+    canPlaceOrder: true,
+    itemValidations: [],
+  }),
+}));
+
+jest.mock('../../../cart/hooks/useHasUnavailableInCart', () => ({
+  useHasUnavailableInCart: () => false,
+}));
+
+jest.mock('../../../cart/context/CartWarningContext', () => ({
+  CartWarningProvider: ({ children }: { children: React.ReactNode }) =>
+    children,
+  useCartWarning: () => ({
+    pendingRemovals: [],
+    recordRemoval: jest.fn(),
+    consumeRemovals: jest.fn(() => []),
+  }),
+}));
+
+jest.mock('../../../toast/context/ToastContext', () => ({
+  useToast: () => ({
+    show: jest.fn(),
+    dismiss: jest.fn(),
+    isActive: () => false,
+  }),
+  ToastProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+let mockStoredUserOrders: OrderSummary[] | null = null;
+const mockOptimistic = jest.fn();
+
+jest.mock('../../services/userOrdersStorage', () => ({
+  USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
+  loadUserOrders: () => Promise.resolve(mockStoredUserOrders),
+  saveUserOrders: jest.fn().mockResolvedValue(undefined),
+  optimisticallySetUserOrderStatus: (...args: unknown[]) =>
+    mockOptimistic(...args),
+  fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
+  subscribeToUserOrders: () => () => undefined,
+}));
+
+let mockRefundFeature = true;
+
+jest.mock('../../../../services/featureFlags/FeatureFlagsContext', () => ({
+  useFeatureFlags: () => ({
+    flags: { refundFeature: mockRefundFeature },
+    isLoading: false,
+    refresh: jest.fn(),
+  }),
+}));
+
+const PLACED: OrderSummary = {
+  orderId: 'ORD-2633',
+  uid: 'user-1',
+  status: 'Confirmed',
+  createdAt: '2026-08-24T03:00:00.000Z',
+  items: [
+    {
+      itemId: 'snacks-samosa',
+      name: 'Samosa',
+      unitPriceRupees: 20,
+      quantity: 2,
+      lineAmountPaise: 4000,
+    },
+  ],
+  amountPaise: 4000,
+  currency: 'INR',
+};
+
+function SessionRoleSetter() {
+  const session = useSession();
+  return (
+    <Text
+      onPress={() => {
+        session.setRole('user');
+      }}
+    >
+      role
+    </Text>
+  );
+}
+
+async function flushMicrotasks(): Promise<void> {
+  for (let tick = 0; tick < 6; tick += 1) {
+    await Promise.resolve();
+  }
+}
+
+async function renderScreen(): Promise<renderer.ReactTestRenderer> {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <ThemeProvider>
+        <SessionProvider>
+          <MenuDataProvider>
+            <CartProvider>
+              <PaymentLockProvider>
+                <SessionRoleSetter />
+                <OrdersScreen />
+              </PaymentLockProvider>
+            </CartProvider>
+          </MenuDataProvider>
+        </SessionProvider>
+      </ThemeProvider>,
+    );
+  });
+  await act(async () => {
+    await flushMicrotasks();
+  });
+  act(() => {
+    tree.root.findByProps({ children: 'role' }).props.onPress();
+  });
+  await act(async () => {
+    await flushMicrotasks();
+  });
+  return tree;
+}
+
+describe('customer cancel on the Orders screen', () => {
+  beforeEach(() => {
+    mockRefundFeature = true;
+    mockStoredUserOrders = [PLACED];
+    mockOptimistic.mockReset();
+    mockOptimistic.mockResolvedValue(undefined);
+    mockCancelOwnOrder.mockReset();
+    mockListOrders.mockReset();
+    mockListOrders.mockResolvedValue({ orders: [PLACED] });
+  });
+
+  it('shows a Cancel pill in the header slot for a placed order', async () => {
+    const tree = await renderScreen();
+
+    expect(
+      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'accept-order-ORD-2633' }),
+    ).toThrow();
+    expect(() =>
+      tree.root.findByProps({ testID: 'mark-done-ORD-2633' }),
+    ).toThrow();
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-status-badge' }),
+    ).toThrow();
+  });
+
+  it('hides the cancel pill entirely when the feature flag is off', async () => {
+    mockRefundFeature = false;
+    const tree = await renderScreen();
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
+    ).toThrow();
+    expect(
+      tree.root.findByProps({ testID: 'order-status-badge' }),
+    ).toBeDefined();
+  });
+
+  it('asks for confirmation before sending the request', async () => {
+    const tree = await renderScreen();
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'cancel-order-ORD-2633' })
+        .props.onPress();
+    });
+
+    expect(mockCancelOwnOrder).not.toHaveBeenCalled();
+    expect(tree.root.findByProps({ testID: 'confirm-dialog' })).toBeDefined();
+  });
+
+  it('cancels the order once confirmed', async () => {
+    mockCancelOwnOrder.mockResolvedValue({
+      order: { ...PLACED, status: 'Cancelled' },
+    });
+    const tree = await renderScreen();
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'cancel-order-ORD-2633' })
+        .props.onPress();
+    });
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'confirm-delete-accept' })
+        .props.onPress();
+      await flushMicrotasks();
+    });
+
+    expect(mockCancelOwnOrder).toHaveBeenCalledWith('tok-1', 'ORD-2633');
+    expect(mockOptimistic).toHaveBeenCalledWith('ORD-2633', 'Cancelled');
+    expect(
+      tree.root.findByProps({ testID: 'orders-cancel-notice' }).props.children,
+    ).toBe(strings.orders.cancelRequested);
+  });
+
+  it('explains the refusal when the server forbids the cancel', async () => {
+    mockCancelOwnOrder.mockRejectedValue(
+      new ApiError(403, 'FORBIDDEN', 'chef only'),
+    );
+    const tree = await renderScreen();
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'cancel-order-ORD-2633' })
+        .props.onPress();
+    });
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'confirm-delete-accept' })
+        .props.onPress();
+      await flushMicrotasks();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'orders-cancel-notice' }).props.children,
+    ).toBe(strings.orders.cancelNotAllowed);
+    expect(mockOptimistic).not.toHaveBeenCalled();
+  });
+
+  it('keeps the cancelled badge with no actions once the status flips', async () => {
+    mockStoredUserOrders = [{ ...PLACED, status: 'Cancelled' }];
+    mockListOrders.mockResolvedValue({
+      orders: [{ ...PLACED, status: 'Cancelled' }],
+    });
+    const tree = await renderScreen();
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
+    ).toThrow();
+    expect(
+      tree.root.findByProps({ children: strings.orders.cancelled }),
+    ).toBeDefined();
+  });
+
+  it('offers no cancel for an order already being prepared', async () => {
+    mockStoredUserOrders = [{ ...PLACED, status: 'Accepted' }];
+    mockListOrders.mockResolvedValue({
+      orders: [{ ...PLACED, status: 'Accepted' }],
+    });
+    const tree = await renderScreen();
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
+    ).toThrow();
+    expect(
+      tree.root.findByProps({ children: strings.orders.accepted }),
+    ).toBeDefined();
+  });
+});

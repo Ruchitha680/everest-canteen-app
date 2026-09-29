@@ -3,6 +3,7 @@ import { LayoutAnimation, Platform } from 'react-native';
 
 import strings from '../../../constants/strings.json';
 import { ApiError } from '../../../services/api/apiClient';
+import { useFeatureFlags } from '../../../services/featureFlags/FeatureFlagsContext';
 import { useSession } from '../../auth/context/SessionContext';
 import type { OrderCardTestIds } from '../../orders/components/OrderCard/OrderCard';
 import type { OrderSummary } from '../../orders/types';
@@ -12,10 +13,15 @@ import {
 } from '../../tickets/services/userNameResolver';
 import { useKitchenQueue } from './useKitchenQueue';
 import {
+  acceptOrder,
+  cancelOrder,
   fetchCompletedKitchenQueue,
   markOrderDone,
 } from '../services/kitchenApi';
-import { optimisticallyRemoveOrder } from '../services/kitchenQueueStorage';
+import {
+  optimisticallyRemoveOrder,
+  optimisticallySetOrderStatus,
+} from '../services/kitchenQueueStorage';
 
 const CONVERGED_CODES = new Set(['CONFLICT', 'NOT_FOUND']);
 
@@ -23,8 +29,27 @@ const MIN_MARK_DONE_VISIBLE_MS = 500;
 
 export type QueueTab = 'ongoing' | 'delivered';
 
+function useInFlightIds() {
+  const [ids, setIds] = useState<Set<string>>(() => new Set());
+  return {
+    ids,
+    begin: (id: string) => setIds((prev) => new Set(prev).add(id)),
+    end: (id: string) =>
+      setIds((prev) => {
+        if (!prev.has(id)) {
+          return prev;
+        }
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      }),
+  };
+}
+
 export function useKitchenQueueScreen() {
   const session = useSession();
+  const { flags } = useFeatureFlags();
+  const refundFeatureEnabled = flags.refundFeature;
   const inFlightRef = useRef<Set<string>>(new Set());
 
   const [notice, setNotice] = useState<string | null>(null);
@@ -32,9 +57,14 @@ export function useKitchenQueueScreen() {
   const [doneOrders, setDoneOrders] = useState<OrderSummary[]>([]);
   const [localDone, setLocalDone] = useState<OrderSummary[]>([]);
   const [doneRefresh, setDoneRefresh] = useState(0);
-  const [markingInProgress, setMarkingInProgress] = useState<Set<string>>(
-    () => new Set(),
-  );
+  const [pendingCancelOrder, setPendingCancelOrder] =
+    useState<OrderSummary | null>(null);
+  const marking = useInFlightIds();
+  const accepting = useInFlightIds();
+  const cancelling = useInFlightIds();
+  const markingInProgress = marking.ids;
+  const acceptingInProgress = accepting.ids;
+  const cancellingInProgress = cancelling.ids;
 
   function animateListChange(): void {
     if (Platform.OS === 'android') {
@@ -43,18 +73,11 @@ export function useKitchenQueueScreen() {
   }
 
   function beginMarking(orderId: string): void {
-    setMarkingInProgress((prev) => new Set(prev).add(orderId));
+    marking.begin(orderId);
   }
 
   function endMarking(orderId: string): void {
-    setMarkingInProgress((prev) => {
-      if (!prev.has(orderId)) {
-        return prev;
-      }
-      const next = new Set(prev);
-      next.delete(orderId);
-      return next;
-    });
+    marking.end(orderId);
   }
 
   function markDoneLocally(completed: OrderSummary): void {
@@ -112,8 +135,9 @@ export function useKitchenQueueScreen() {
     });
   }, [doneOrders, localDone]);
 
-  const { orders: queue, refresh } = useKitchenQueue(() =>
-    session.getIdToken(),
+  const { orders: queue, refresh } = useKitchenQueue(
+    () => session.getIdToken(),
+    refundFeatureEnabled,
   );
 
   const [contacts, setContacts] = useState<Map<string, UserContact>>(
@@ -151,6 +175,8 @@ export function useKitchenQueueScreen() {
             status: `kitchen-status-${order.orderId}`,
             amount: `kitchen-amount-${order.orderId}`,
             markDone: `mark-done-${order.orderId}`,
+            accept: `accept-order-${order.orderId}`,
+            cancel: `cancel-order-${order.orderId}`,
           } satisfies OrderCardTestIds,
         ]),
       ),
@@ -228,6 +254,105 @@ export function useKitchenQueueScreen() {
     }
   }
 
+  function noticeForError(code: string, fallback: string): string {
+    if (code === 'UNAUTHORIZED') {
+      return strings.kitchen.signInRequired;
+    }
+    if (code === 'FORBIDDEN') {
+      return strings.kitchen.accessDenied;
+    }
+    return fallback;
+  }
+
+  async function handleAccept(order: OrderSummary): Promise<void> {
+    if (!refundFeatureEnabled) {
+      return;
+    }
+    if (order.status !== 'Confirmed') {
+      return;
+    }
+    if (!session.uid || inFlightRef.current.has(order.orderId)) {
+      return;
+    }
+    inFlightRef.current.add(order.orderId);
+    setNotice(null);
+    accepting.begin(order.orderId);
+    try {
+      const token = await session.getIdToken();
+      if (!token) {
+        setNotice(strings.kitchen.signInRequired);
+        return;
+      }
+      try {
+        await acceptOrder(token, order.orderId);
+        animateListChange();
+        await optimisticallySetOrderStatus(order.orderId, 'Accepted');
+      } catch (err) {
+        const code = err instanceof ApiError ? err.code : ('NETWORK' as const);
+        if (CONVERGED_CODES.has(code)) {
+          await optimisticallySetOrderStatus(order.orderId, 'Accepted');
+        } else {
+          setNotice(noticeForError(code, strings.kitchen.acceptFailed));
+        }
+      } finally {
+        refresh();
+      }
+    } finally {
+      inFlightRef.current.delete(order.orderId);
+      accepting.end(order.orderId);
+    }
+  }
+
+  function requestCancel(order: OrderSummary): void {
+    if (!refundFeatureEnabled || order.status !== 'Confirmed') {
+      return;
+    }
+    setNotice(null);
+    setPendingCancelOrder(order);
+  }
+
+  function dismissCancel(): void {
+    setPendingCancelOrder(null);
+  }
+
+  async function confirmCancel(): Promise<void> {
+    const order = pendingCancelOrder;
+    if (!order) {
+      return;
+    }
+    setPendingCancelOrder(null);
+    if (!session.uid || inFlightRef.current.has(order.orderId)) {
+      return;
+    }
+    inFlightRef.current.add(order.orderId);
+    setNotice(null);
+    cancelling.begin(order.orderId);
+    try {
+      const token = await session.getIdToken();
+      if (!token) {
+        setNotice(strings.kitchen.signInRequired);
+        return;
+      }
+      try {
+        await cancelOrder(token, order.orderId);
+        animateListChange();
+        await optimisticallySetOrderStatus(order.orderId, 'Cancelled');
+      } catch (err) {
+        const code = err instanceof ApiError ? err.code : ('NETWORK' as const);
+        if (CONVERGED_CODES.has(code)) {
+          await optimisticallySetOrderStatus(order.orderId, 'Cancelled');
+        } else {
+          setNotice(noticeForError(code, strings.kitchen.cancelFailed));
+        }
+      } finally {
+        refresh();
+      }
+    } finally {
+      inFlightRef.current.delete(order.orderId);
+      cancelling.end(order.orderId);
+    }
+  }
+
   return {
     queueTab,
     setQueueTab,
@@ -236,9 +361,17 @@ export function useKitchenQueueScreen() {
     deliveredList,
     contacts,
     markingInProgress,
+    acceptingInProgress,
+    cancellingInProgress,
+    refundFeatureEnabled,
+    pendingCancelOrder,
     notice,
     queueTestIds,
     deliveredTestIds,
     handleMarkDone,
+    handleAccept,
+    requestCancel,
+    dismissCancel,
+    confirmCancel,
   };
 }

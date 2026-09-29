@@ -9,9 +9,15 @@ import { createStyles } from './PlacedOrdersList.styles';
 
 interface PlacedOrdersListProps {
   orders: OrderSummary[];
+  onCancelOrder?: (order: OrderSummary) => void;
+  cancellingOrderId?: string | null;
 }
 
-export function PlacedOrdersList({ orders }: PlacedOrdersListProps) {
+export function PlacedOrdersList({
+  orders,
+  onCancelOrder,
+  cancellingOrderId,
+}: PlacedOrdersListProps) {
   const theme = useTheme();
   const styles = createStyles(theme);
 
@@ -30,7 +36,14 @@ export function PlacedOrdersList({ orders }: PlacedOrdersListProps) {
       ) : (
         <View style={styles.activeOrders}>
           {orders.map((order) => (
-            <OrderCard key={order.orderId} order={order} showContact={false} />
+            <OrderCard
+              key={order.orderId}
+              order={order}
+              showContact={false}
+              showStatusActions={onCancelOrder !== undefined}
+              onCancel={onCancelOrder ? () => onCancelOrder(order) : undefined}
+              cancelling={order.orderId === cancellingOrderId}
+            />
           ))}
         </View>
       )}

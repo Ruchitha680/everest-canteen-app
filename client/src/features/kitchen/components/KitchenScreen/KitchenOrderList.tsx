@@ -21,10 +21,15 @@ export function KitchenOrderList({
   deliveredList,
   contacts,
   markingInProgress,
+  acceptingInProgress,
+  cancellingInProgress,
+  refundFeatureEnabled,
   notice,
   queueTestIds,
   deliveredTestIds,
   onMarkDone,
+  onAccept,
+  onCancel,
 }: {
   isCompact: boolean;
   queueTab: QueueTab;
@@ -33,10 +38,15 @@ export function KitchenOrderList({
   deliveredList: OrderSummary[];
   contacts: Map<string, UserContact>;
   markingInProgress: Set<string>;
+  acceptingInProgress: Set<string>;
+  cancellingInProgress: Set<string>;
+  refundFeatureEnabled: boolean;
   notice: string | null;
   queueTestIds: Map<string, OrderCardTestIds>;
   deliveredTestIds: Map<string, OrderCardTestIds>;
   onMarkDone: (order: OrderSummary) => void;
+  onAccept: (order: OrderSummary) => void;
+  onCancel: (order: OrderSummary) => void;
 }) {
   const theme = useTheme();
   const responsive = useResponsive();
@@ -105,6 +115,15 @@ export function KitchenOrderList({
                 contact={contacts.get(order.uid)}
                 onMarkDone={() => onMarkDone(order)}
                 markingDone={markingInProgress.has(order.orderId)}
+                showStatusActions
+                onAccept={
+                  refundFeatureEnabled ? () => onAccept(order) : undefined
+                }
+                onCancel={
+                  refundFeatureEnabled ? () => onCancel(order) : undefined
+                }
+                accepting={acceptingInProgress.has(order.orderId)}
+                cancelling={cancellingInProgress.has(order.orderId)}
                 testIDs={queueTestIds.get(order.orderId)}
               />
             ))

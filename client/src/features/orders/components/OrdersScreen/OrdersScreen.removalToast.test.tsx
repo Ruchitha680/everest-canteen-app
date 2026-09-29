@@ -64,6 +64,7 @@ jest.mock('../../services/userOrdersStorage', () => ({
   USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
   loadUserOrders: () => Promise.resolve(null),
   saveUserOrders: () => Promise.resolve(),
+  optimisticallySetUserOrderStatus: jest.fn().mockResolvedValue(undefined),
   fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
   subscribeToUserOrders: () => jest.fn(),
 }));

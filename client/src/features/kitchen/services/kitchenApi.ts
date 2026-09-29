@@ -33,3 +33,25 @@ export function markOrderDone(
     { authToken },
   );
 }
+
+export function acceptOrder(
+  authToken: string,
+  orderId: string,
+): Promise<OrderStatusUpdateResponse> {
+  return apiPatch<OrderStatusUpdateResponse>(
+    `/api/v1/orders/${orderId}/status`,
+    { status: 'Accepted' },
+    { authToken },
+  );
+}
+
+export function cancelOrder(
+  authToken: string,
+  orderId: string,
+): Promise<OrderStatusUpdateResponse> {
+  return apiPatch<OrderStatusUpdateResponse>(
+    `/api/v1/orders/${orderId}/status`,
+    { status: 'Cancelled' },
+    { authToken },
+  );
+}
