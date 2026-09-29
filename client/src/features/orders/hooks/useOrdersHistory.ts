@@ -53,10 +53,6 @@ export function useOrdersHistory({
   }, [session.user?.uid]);
 
   useEffect(() => {
-    if (statusTab !== 'ongoing') {
-      return;
-    }
-
     let cancelled = false;
 
     session
@@ -66,7 +62,7 @@ export function useOrdersHistory({
         if (!cancelled && response) {
           setOrders(response.orders);
 
-          if (response.orders.length > 0) {
+          if (statusTab === 'ongoing' && response.orders.length > 0) {
             onProcessingSettled?.();
           }
         }
@@ -76,7 +72,9 @@ export function useOrdersHistory({
       })
       .catch(() => {
         if (!cancelled) {
-          onProcessingSettled?.();
+          if (statusTab === 'ongoing') {
+            onProcessingSettled?.();
+          }
           setOrdersLoaded(true);
         }
       });
