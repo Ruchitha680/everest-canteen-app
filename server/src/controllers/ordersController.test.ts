@@ -9,6 +9,7 @@ import {
   listCompletedOrders,
   listOrders,
   listPendingOrders,
+  markOrderAccepted,
   markOrderDone,
 } from '../services/orderService';
 import {
@@ -31,6 +32,7 @@ jest.mock('../services/orderService', () => ({
   listOrders: jest.fn(),
   listPendingOrders: jest.fn(),
   listCompletedOrders: jest.fn(),
+  markOrderAccepted: jest.fn(),
   markOrderDone: jest.fn(),
   OrderValidationError: class OrderValidationError extends Error {},
 }));
@@ -47,6 +49,7 @@ const mockListOrders = jest.mocked(listOrders);
 const mockListPendingOrders = jest.mocked(listPendingOrders);
 const mockListCompletedOrders = jest.mocked(listCompletedOrders);
 const mockMarkOrderDone = jest.mocked(markOrderDone);
+const mockMarkOrderAccepted = jest.mocked(markOrderAccepted);
 const mockWriteSseStream = jest.mocked(writeSseStream);
 
 const ORDER_RESPONSE: OrderResponse = {
@@ -177,6 +180,51 @@ describe('ordersController', () => {
 
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('CONFLICT');
+    });
+
+    it('routes {status:"Accepted"} to the accept service', async () => {
+      mockMarkOrderAccepted.mockResolvedValue({
+        kind: 'ok',
+        order: { ...ORDER_RESPONSE.order, status: 'Accepted' },
+      });
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-2633/status')
+        .send({ status: 'Accepted' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.order.status).toBe('Accepted');
+      expect(mockMarkOrderAccepted).toHaveBeenCalledWith('ORD-2633', {
+        status: 'Accepted',
+      });
+      expect(mockMarkOrderDone).not.toHaveBeenCalled();
+    });
+
+    it('reports an accept conflict with an accept-specific message', async () => {
+      mockMarkOrderAccepted.mockResolvedValue({ kind: 'conflict' });
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-1234/status')
+        .send({ status: 'Accepted' });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('CONFLICT');
+      expect(res.body.error.message).toContain('already accepted');
+    });
+
+    it('routes an unknown status to the Done service so it 400s there', async () => {
+      mockMarkOrderDone.mockRejectedValue(
+        new OrderValidationError('body must be {"status":"Done"}'),
+      );
+
+      const res = await request(app)
+        .patch('/api/v1/orders/ORD-2633/status')
+        .send({ status: 'Shipped' });
+
+      expect(res.status).toBe(400);
+      expect(mockMarkOrderDone).toHaveBeenCalledWith('ORD-2633', {
+        status: 'Shipped',
+      });
     });
 
     it('rejects a missing orderId with 400 VALIDATION', async () => {
