@@ -2,12 +2,6 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 import type { SegmentedToggleStyleOverrides } from './SegmentedToggle';
 
-/**
- * Themed style overrides for the segment track and labels, shared by every
- * screen that renders a `SegmentedToggle`. Callers pass these through
- * `styleOverrides` so a screen can restyle the control without forking the
- * component.
- */
 export function createSegmentOverrides({
   colors,
   shadow,

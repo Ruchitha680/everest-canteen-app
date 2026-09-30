@@ -18,11 +18,6 @@ export type RefundAttemptResult =
   | { kind: 'failed'; reason: string }
   | { kind: 'skipped'; reason: string };
 
-/**
- * Shape of a Razorpay refund as returned by the refund API: the list endpoint
- * yields one of these per item. Distinct from the webhook `refund.entity`
- * shape, which carries `payment_id` instead of `status`.
- */
 interface RazorpayRefundRecord {
   id?: unknown;
   status?: unknown;
@@ -98,11 +93,6 @@ export type PaymentCaptureLookup =
   | { kind: 'uncaptured' }
   | { kind: 'unknown'; reason: string };
 
-/**
- * Razorpay cannot refund a payment that was authorized but never captured.
- * We must distinguish that case from a transient failure so an uncaptured
- * payment is recorded as `skipped` instead of burning the retry budget.
- */
 export async function lookupPaymentCaptureState(
   razorpayPaymentId: string,
 ): Promise<PaymentCaptureLookup> {
@@ -217,14 +207,6 @@ function unrefundableReason(order: OrderDocument): string | null {
   return null;
 }
 
-/**
- * Marks an order's refund as permanently skipped when the order can never be
- * refunded, and returns the skip result. Returns `null` when the order is
- * refundable, in which case the caller carries on.
- *
- * Deliberately does not claim a retry attempt: an unrefundable order must not
- * consume any of its refund retry budget.
- */
 async function skipUnrefundableOrder(
   order: OrderDocument,
 ): Promise<RefundAttemptResult | null> {
@@ -239,11 +221,6 @@ async function skipUnrefundableOrder(
   return { kind: 'skipped', reason: unrefundable };
 }
 
-/**
- * Claims one refund retry attempt for an order, logging when the retry budget is
- * exhausted. Callers decide what a non-claim means for them: the user-initiated
- * path returns a skip result, the batch sweep simply moves on to the next order.
- */
 async function claimRefundAttempt(
   orderId: string,
   maxAttempts: number,
@@ -289,8 +266,6 @@ async function attemptRefundForOrder(
     return { kind: 'processed', refundId: existing.refundId };
   }
   if (existing.kind === 'unknown') {
-    // We could not prove a refund does not already exist, so creating one now
-    // could double-refund the customer. Fail this attempt and retry later.
     logger.warn(
       `[refundService] order ${order.orderId}: not creating a refund — ` +
         `${existing.reason}`,

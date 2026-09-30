@@ -16,11 +16,6 @@ export const USER_ORDERS_STORAGE_KEY = 'orders.user.v1';
 
 let warnedSnapshotFailed = false;
 
-/**
- * The signed-in user's uid, or `null` when Firebase is unavailable or nobody is
- * signed in. A null uid means the Firestore snapshot cannot be scoped, so the
- * subscription falls back to polling rather than subscribing unfiltered.
- */
 function readUid(): string | null {
   try {
     return getFirebaseAuth().currentUser?.uid ?? null;

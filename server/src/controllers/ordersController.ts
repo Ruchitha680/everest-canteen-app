@@ -86,10 +86,6 @@ export function kitchenListController(
     .catch(next);
 }
 
-/**
- * Resolves the authenticated uid and the `:orderId` path parameter, writing the
- * matching 401/400 failure and returning `null` when either is missing.
- */
 function requireOrderId(
   req: Request,
   res: Response,

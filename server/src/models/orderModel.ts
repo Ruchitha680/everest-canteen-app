@@ -39,12 +39,6 @@ function byNewestFirst(a: OrderDocument, b: OrderDocument): number {
   return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
 }
 
-/**
- * Reads a query snapshot into order documents, keeps those matching `keep`, and
- * sorts them newest-first. The `keep` predicate re-checks conditions the
- * Firestore query already applied, so a stale or wrong index can never widen the
- * result set.
- */
 function toMatchingOrders(
   docs: Array<{ data: () => unknown }>,
   keep: (order: OrderDocument) => boolean,

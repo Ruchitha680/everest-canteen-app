@@ -16,11 +16,6 @@ function parsePort(rawPort: string | undefined): number {
   return parseIntEnv(rawPort, 'PORT', { min: 1, max: 65535 });
 }
 
-/**
- * Parses a raw environment value as an integer within an optional inclusive
- * range, failing with a message that names the variable so a misconfigured
- * deployment is diagnosable from the logs.
- */
 function parseIntEnv(
   raw: string,
   variableName: string,

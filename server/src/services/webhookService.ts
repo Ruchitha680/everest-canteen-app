@@ -56,11 +56,6 @@ interface RazorpayWebhookPayload {
   };
 }
 
-/**
- * Shape of a refund as it appears in a webhook `refund.entity`. Carries
- * `payment_id` rather than `status`; the refund API's own response shape is
- * `RazorpayRefundRecord` in refundService.
- */
 interface RazorpayRefundWebhookEntity {
   id?: unknown;
   payment_id?: unknown;
@@ -71,7 +66,9 @@ function paymentEntity(payload: RazorpayWebhookPayload): RazorpayPaymentEntity {
   return inner ? { ...inner } : {};
 }
 
-function refundEntity(payload: RazorpayWebhookPayload): RazorpayRefundWebhookEntity {
+function refundEntity(
+  payload: RazorpayWebhookPayload,
+): RazorpayRefundWebhookEntity {
   const inner = payload?.payload?.refund?.entity;
   return inner ? { ...inner } : {};
 }
@@ -147,7 +144,8 @@ export async function handleRazorpayWebhook(
 
   if (event === REFUND_PROCESSED_EVENT || event === REFUND_FAILED_EVENT) {
     const refund = refundEntity(payload);
-    const refundPaymentId = asNonEmptyString(refund.payment_id) ?? razorpayPaymentId;
+    const refundPaymentId =
+      asNonEmptyString(refund.payment_id) ?? razorpayPaymentId;
     const refundId = asNonEmptyString(refund.id);
 
     if (!refundPaymentId) {
