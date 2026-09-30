@@ -13,7 +13,10 @@ export function createSegmentOverrides({
   shadow,
   fonts,
   radius,
-}: Pick<Theme, 'colors' | 'shadow' | 'fonts' | 'radius'>): SegmentedToggleStyleOverrides {
+}: Pick<
+  Theme,
+  'colors' | 'shadow' | 'fonts' | 'radius'
+>): SegmentedToggleStyleOverrides {
   return {
     track: {
       height: 48,
@@ -37,7 +40,7 @@ export function createSegmentOverrides({
     label: {
       fontFamily: fonts.semibold,
       fontSize: 15,
-      color: colors.inactiveTab,
+      color: colors.muted,
     },
     labelActive: {
       color: colors.text,

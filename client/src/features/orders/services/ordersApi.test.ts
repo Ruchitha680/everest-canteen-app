@@ -1,19 +1,19 @@
-import { apiGet, apiPatch } from '../../../services/api/apiClient';
+import { apiGet, apiPost } from '../../../services/api/apiClient';
 
 jest.mock('../../../services/api/apiClient', () => ({
   apiGet: jest.fn(),
-  apiPatch: jest.fn(),
+  apiPost: jest.fn(),
 }));
 
 import { cancelOwnOrder, listOrders } from './ordersApi';
 
 const mockApiGet = jest.mocked(apiGet);
-const mockApiPatch = jest.mocked(apiPatch);
+const mockApiPost = jest.mocked(apiPost);
 
 describe('ordersApi', () => {
   beforeEach(() => {
     mockApiGet.mockReset();
-    mockApiPatch.mockReset();
+    mockApiPost.mockReset();
   });
 
   it('fetches the order history with the auth token', async () => {
@@ -40,7 +40,7 @@ describe('ordersApi', () => {
     expect(result).toStrictEqual(response);
   });
 
-  it('cancels the order by patching the status to Cancelled', async () => {
+  it('cancels the order through the refund cancellation endpoint', async () => {
     const response = {
       order: {
         orderId: 'ORD-2633',
@@ -50,15 +50,17 @@ describe('ordersApi', () => {
         items: [],
         amountPaise: 2000,
         currency: 'INR' as const,
+        refundStatus: 'processed' as const,
+        refundAmountPaise: 2000,
       },
     };
-    mockApiPatch.mockResolvedValue(response);
+    mockApiPost.mockResolvedValue(response);
 
     const result = await cancelOwnOrder('token-1', 'ORD-2633');
 
-    expect(mockApiPatch).toHaveBeenCalledWith(
-      '/api/v1/orders/ORD-2633/status',
-      { status: 'Cancelled' },
+    expect(mockApiPost).toHaveBeenCalledWith(
+      '/api/v1/orders/ORD-2633/cancel',
+      undefined,
       { authToken: 'token-1' },
     );
     expect(result).toStrictEqual(response);

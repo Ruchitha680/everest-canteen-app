@@ -1,25 +1,19 @@
-import { apiGet, apiPatch } from '../../../services/api/apiClient';
-import type { OrderSummary } from '../types';
+import { apiGet, apiPost } from '../../../services/api/apiClient';
+import type { OrderListResponse, OrderStatusUpdateResponse } from '../types';
 
-export interface OrdersListResponse {
-  orders: OrderSummary[];
-}
+export type { OrderListResponse, OrderStatusUpdateResponse };
 
-export interface OrderStatusUpdateResponse {
-  order: OrderSummary;
-}
-
-export function listOrders(authToken: string): Promise<OrdersListResponse> {
-  return apiGet<OrdersListResponse>('/api/v1/orders', { authToken });
+export function listOrders(authToken: string): Promise<OrderListResponse> {
+  return apiGet<OrderListResponse>('/api/v1/orders', { authToken });
 }
 
 export function cancelOwnOrder(
   authToken: string,
   orderId: string,
 ): Promise<OrderStatusUpdateResponse> {
-  return apiPatch<OrderStatusUpdateResponse>(
-    `/api/v1/orders/${orderId}/status`,
-    { status: 'Cancelled' },
+  return apiPost<OrderStatusUpdateResponse>(
+    `/api/v1/orders/${orderId}/cancel`,
+    undefined,
     { authToken },
   );
 }

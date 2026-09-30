@@ -4,6 +4,7 @@ import strings from '../../../constants/strings.json';
 import { ApiError } from '../../../services/api/apiClient';
 import { useFeatureFlags } from '../../../services/featureFlags/FeatureFlagsContext';
 import { useSession } from '../../auth/context/SessionContext';
+import { interpolateOrderAmount } from '../services/formatOrderAmount';
 import { cancelOwnOrder } from '../services/ordersApi';
 import { optimisticallySetUserOrderStatus } from '../services/userOrdersStorage';
 import type { OrderSummary } from '../types';
@@ -65,15 +66,28 @@ export function useCustomerCancel({
         return;
       }
       try {
-        await cancelOwnOrder(token, order.orderId);
-        setNotice(strings.orders.cancelRequested);
+        const result = await cancelOwnOrder(token, order.orderId);
+        const refundAmountPaise =
+          result.order.refundAmountPaise ?? order.amountPaise;
+        setNotice(
+          result.order.refundStatus === 'pending'
+            ? interpolateOrderAmount(
+                strings.orders.cancelRefundUnconfirmed,
+                refundAmountPaise,
+              )
+            : interpolateOrderAmount(strings.orders.cancelRequested, refundAmountPaise),
+        );
         await optimisticallySetUserOrderStatus(order.orderId, 'Cancelled');
       } catch (err) {
         if (err instanceof ApiError) {
-          if (err.code === 'CONFLICT' || err.code === 'NOT_FOUND') {
+          if (err.code === 'NOT_FOUND') {
             await optimisticallySetUserOrderStatus(order.orderId, 'Cancelled');
-          } else if (err.code === 'FORBIDDEN') {
+          } else if (err.code === 'CONFLICT' || err.code === 'FORBIDDEN') {
             setNotice(strings.orders.cancelNotAllowed);
+          } else if (err.code === 'UNPROCESSABLE') {
+            setNotice(
+              interpolateOrderAmount(strings.orders.cancelUnrefundable, order.amountPaise),
+            );
           } else {
             setNotice(strings.orders.cancelFailed);
           }

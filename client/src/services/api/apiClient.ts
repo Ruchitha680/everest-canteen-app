@@ -7,8 +7,7 @@ export type ApiErrorCode =
   | 'FORBIDDEN'
   | 'CONFLICT'
   | 'NOT_FOUND'
-  | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
+  | 'UNPROCESSABLE'
   | 'INTERNAL'
   | 'NETWORK'
   | 'UNKNOWN';
