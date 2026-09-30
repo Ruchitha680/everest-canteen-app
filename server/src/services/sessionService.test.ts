@@ -1,7 +1,6 @@
 import {
   checkSession,
   invalidateExistingSession,
-  invalidateOnPasswordReset,
   logoutSession,
   getSessionStatus,
   getActiveSessionFcmToken,
@@ -25,19 +24,8 @@ jest.mock('../config/firebase', () => {
   const doc = jest.fn();
   return {
     getCanteenFirestore: () => ({ runTransaction, doc }),
-    ensureFirebaseAdminApp: jest.fn(),
   };
 });
-
-const mockGetUserByEmail = jest.fn();
-const mockRevokeRefreshTokens = jest.fn();
-
-jest.mock('firebase-admin/auth', () => ({
-  getAuth: () => ({
-    getUserByEmail: mockGetUserByEmail,
-    revokeRefreshTokens: mockRevokeRefreshTokens,
-  }),
-}));
 
 import { getCanteenFirestore } from '../config/firebase';
 
@@ -710,93 +698,6 @@ describe('sessionService', () => {
       await expect(logoutSession('user-uid-1')).rejects.toThrow(
         SessionNotFoundError,
       );
-    });
-  });
-
-  describe('invalidateOnPasswordReset', () => {
-    it('revokes refresh tokens and invalidates the active session', async () => {
-      mockGetUserByEmail.mockResolvedValue({ uid: 'user-uid-1' });
-      mockGetSession.mockResolvedValue(
-        createSessionDoc({ activeFcmToken: 'fcm-token-to-drop' }),
-      );
-      mockInvalidateSession.mockResolvedValue({
-        invalidatedAt: '2026-08-26T10:10:00.000Z',
-      });
-
-      const result = await invalidateOnPasswordReset(
-        'User@Everest.Engineering',
-      );
-
-      expect(result).toEqual({ invalidated: true });
-      expect(mockGetUserByEmail).toHaveBeenCalledWith(
-        'user@everest.engineering',
-      );
-      expect(mockRevokeRefreshTokens).toHaveBeenCalledWith('user-uid-1');
-      expect(mockInvalidateSession).toHaveBeenCalledWith('user-uid-1');
-      expect(mockRemoveToken).toHaveBeenCalledWith(
-        'user-uid-1',
-        'fcm-token-to-drop',
-      );
-    });
-
-    it('swallows a failing token withdrawal during password-reset invalidation', async () => {
-      mockGetUserByEmail.mockResolvedValue({ uid: 'user-uid-1' });
-      mockGetSession.mockResolvedValue(
-        createSessionDoc({ activeFcmToken: 'fcm-token-to-drop' }),
-      );
-      mockInvalidateSession.mockResolvedValue({
-        invalidatedAt: '2026-08-26T10:10:00.000Z',
-      });
-      mockRemoveToken.mockRejectedValueOnce(new Error('fcm down'));
-
-      const result = await invalidateOnPasswordReset(
-        'user@everest.engineering',
-      );
-
-      expect(result).toEqual({ invalidated: true });
-    });
-
-    it('stays silent when no account exists (no enumeration)', async () => {
-      mockGetUserByEmail.mockRejectedValue(new Error('auth/user-not-found'));
-
-      const result = await invalidateOnPasswordReset(
-        'ghost@everest.engineering',
-      );
-
-      expect(result).toEqual({ invalidated: false });
-      expect(mockRevokeRefreshTokens).not.toHaveBeenCalled();
-      expect(mockGetSession).not.toHaveBeenCalled();
-    });
-
-    it('still revokes refresh tokens when the session is already invalidated', async () => {
-      mockGetUserByEmail.mockResolvedValue({ uid: 'user-uid-1' });
-      mockGetSession.mockResolvedValue(
-        createSessionDoc({ invalidatedAt: '2026-08-26T09:00:00.000Z' }),
-      );
-
-      const result = await invalidateOnPasswordReset(
-        'user@everest.engineering',
-      );
-
-      expect(result).toEqual({ invalidated: true });
-      expect(mockRevokeRefreshTokens).toHaveBeenCalledWith('user-uid-1');
-      expect(mockInvalidateSession).not.toHaveBeenCalled();
-    });
-
-    it('still invalidates the session when revocation fails (best-effort)', async () => {
-      mockGetUserByEmail.mockResolvedValue({ uid: 'user-uid-1' });
-      mockRevokeRefreshTokens.mockRejectedValue(new Error('network'));
-      mockGetSession.mockResolvedValue(createSessionDoc());
-      mockInvalidateSession.mockResolvedValue({
-        invalidatedAt: '2026-08-26T10:10:00.000Z',
-      });
-
-      const result = await invalidateOnPasswordReset(
-        'user@everest.engineering',
-      );
-
-      expect(result).toEqual({ invalidated: true });
-      expect(mockInvalidateSession).toHaveBeenCalledWith('user-uid-1');
     });
   });
 

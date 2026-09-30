@@ -1,9 +1,4 @@
-import { getAuth } from 'firebase-admin/auth';
-
-import {
-  ensureFirebaseAdminApp,
-  getCanteenFirestore,
-} from '../config/firebase';
+import { getCanteenFirestore } from '../config/firebase';
 import {
   getSession,
   invalidateSession,
@@ -202,38 +197,6 @@ export async function logoutSession(
     sessionId: existing.sessionId,
     invalidatedAt: new Date().toISOString(),
   };
-}
-
-export interface PasswordResetInvalidationResult {
-  invalidated: boolean;
-}
-
-export async function invalidateOnPasswordReset(
-  email: string,
-): Promise<PasswordResetInvalidationResult> {
-  const app = ensureFirebaseAdminApp();
-
-  let uid: string;
-  try {
-    uid = (await getAuth(app).getUserByEmail(email.trim().toLowerCase())).uid;
-  } catch {
-    return { invalidated: false };
-  }
-
-  try {
-    await getAuth(app).revokeRefreshTokens(uid);
-  } catch {}
-
-  const existing = await getSession(uid);
-  if (existing && !existing.invalidatedAt) {
-    await invalidateSession(uid);
-
-    if (existing.activeFcmToken) {
-      await removeToken(uid, existing.activeFcmToken).catch(() => undefined);
-    }
-  }
-
-  return { invalidated: true };
 }
 
 export async function getSessionStatus(uid: string): Promise<{

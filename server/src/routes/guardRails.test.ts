@@ -1,11 +1,13 @@
 import express from 'express';
 import request from 'supertest';
+import { notFoundHandler } from '../middleware/errorHandler';
 import { createRouter } from './index';
 
 function buildApp(): express.Express {
   const app = express();
   app.use(express.json());
   app.use(createRouter());
+  app.use(notFoundHandler);
   return app;
 }
 
@@ -93,13 +95,15 @@ describe('route safeguard rails', () => {
       },
     );
 
-    it('still permits the pre-auth password-reset hook (no 401 firewall)', async () => {
+    it('no longer exposes an unauthenticated force-logout hook', async () => {
       const res = await request(app)
         .post('/api/v1/auth/password-reset-invalidate')
-        .send({ email: 'not-an-email' });
+        .send({ email: 'victim@everest.engineering' });
 
-      expect(res.status).toBe(400);
-      expect(res.body.error.code).toBe('VALIDATION');
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({
+        error: { code: 'NOT_FOUND', message: expect.any(String) },
+      });
     });
 
     it.each([

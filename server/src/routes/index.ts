@@ -6,7 +6,6 @@ import {
 } from '../controllers/authController';
 import { registrationStatusHandler } from '../controllers/registrationStatusController';
 import { registrationSessionHandler } from '../controllers/registrationSessionController';
-import { passwordResetInvalidateHandler } from '../controllers/passwordResetController';
 import {
   getUserProfileHandler,
   patchUserProfileHandler,
@@ -96,10 +95,6 @@ export function createRouter(): Router {
   router.get('/api/status', statusHandler);
   router.get('/api/v1/auth/registration-status', registrationStatusHandler);
   router.post('/api/v1/auth/registration-session', registrationSessionHandler);
-  router.post(
-    '/api/v1/auth/password-reset-invalidate',
-    passwordResetInvalidateHandler,
-  );
   router.post('/api/v1/auth/login', loginHandler);
   router.post('/api/v1/auth/password', requireAuth, setPasswordHandler);
   router.get('/api/v1/users/profile', requireAuth, getUserProfileHandler);
