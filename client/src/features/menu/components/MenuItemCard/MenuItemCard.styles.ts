@@ -57,7 +57,7 @@ export const createStyles = (
     price: {
       fontFamily: fonts.bold,
       fontSize: s(typography.size.md),
-      color: colors.price,
+      color: colors.accent,
     },
     minNote: {
       fontFamily: typography.family.regular,
