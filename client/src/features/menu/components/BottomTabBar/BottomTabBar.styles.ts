@@ -10,7 +10,7 @@ export const createStyles = (
       flexDirection: 'row',
       backgroundColor: colors.card,
       borderTopWidth: 1,
-      borderTopColor: colors.tabBorder,
+      borderTopColor: colors.border,
       paddingTop: spacing.sm + 2,
       paddingBottom: spacing.sm + 2 + bottomInset,
       paddingHorizontal: spacing.md,
