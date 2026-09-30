@@ -7,6 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { LoadingScreen } from '../../../../components/LoadingScreen/LoadingScreen';
 import { useOffline } from '../../context/OfflineContext';
 import { OfflineScreen } from '../OfflineScreen/OfflineScreen';
 import { createStyles } from './OfflineGate.styles';
@@ -38,7 +39,7 @@ export function OfflineGate({
 
   return (
     <View style={[styles.container, style]}>
-      {isPending ? null : children}
+      {isPending ? <LoadingScreen /> : children}
       {gateOffline ? (
         <View style={styles.overlay}>
           <OfflineScreen />
