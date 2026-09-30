@@ -107,7 +107,7 @@ export const createStyles = (
       gap: spacing.xs,
       backgroundColor: colors.actionBg,
       borderWidth: 1,
-      borderColor: colors.actionBorder,
+      borderColor: colors.border,
       borderRadius: radius.statusPill,
       paddingVertical: spacing.xs + 1,
       paddingHorizontal: spacing.xs + 2,
