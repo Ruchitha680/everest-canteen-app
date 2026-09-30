@@ -67,7 +67,7 @@ export const createStyles = (
       width: 8,
       height: 8,
       borderRadius: 4,
-      backgroundColor: colors.splashBackground,
+      backgroundColor: colors.accent,
     },
     ordersDotWarning: {
       backgroundColor: colors.danger,
