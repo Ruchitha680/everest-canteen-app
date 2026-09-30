@@ -20,7 +20,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       borderRadius: radius.field,
     },
     segmentActive: {
-      backgroundColor: colors.splashBackground,
+      backgroundColor: colors.accent,
     },
     labelRow: {
       flexDirection: 'row',
