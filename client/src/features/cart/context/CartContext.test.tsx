@@ -530,6 +530,30 @@ describe('CartContext minQuantity', () => {
     expect(latest.hasItems).toBe(false);
   });
 
+  it('removes item entirely when decrementing below minQuantity', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 2 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.decrement('item-1', 5);
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(0);
+    expect(latest.hasItems).toBe(false);
+  });
+
   it('decrements normally when above minQuantity', async () => {
     mockLoadCart.mockResolvedValue({ 'item-1': 5 });
 
