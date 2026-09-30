@@ -24,24 +24,28 @@ export const createStyles = (
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      gap: spacing.md,
     },
     pausedContent: {
-      flexGrow: 1,
+      flex: 1,
       justifyContent: 'center',
     },
-    menuColumn: {
-      gap: spacing.md,
-      paddingTop: spacing.xs,
+    filterBarShell: {
+      paddingHorizontal: spacing.xl,
+      paddingBottom: spacing.md,
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
     },
-    filterBarSticky: {
-      backgroundColor: colors.surface,
+    filterBar: {
       gap: spacing.md,
       paddingTop: 0,
       paddingBottom: spacing.sm,
     },
-    cardList: {
-      alignItems: 'flex-start',
-      gap: spacing.md + 2,
+    listHeader: {
+      paddingTop: spacing.xs,
+      paddingBottom: spacing.md,
+    },
+    listItem: {
+      paddingBottom: spacing.md + 2,
     },
   });
