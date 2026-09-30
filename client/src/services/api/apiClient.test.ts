@@ -124,6 +124,51 @@ describe('apiClient auth support (008-razorpay-place-order)', () => {
     unsubscribe();
   });
 
+  it('does not emit networkRequestFailed when the request was aborted', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onNetworkRequestFailed(listener);
+    const abortError = Object.assign(new Error('Aborted'), {
+      name: 'AbortError',
+    });
+    mockFetchOnce(async () => {
+      throw abortError;
+    });
+
+    await expect(apiGet('/api/v1/orders')).rejects.toMatchObject({
+      code: 'NETWORK',
+      status: 0,
+    });
+
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('does not emit networkRequestFailed for abort rejections phrased as messages', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onNetworkRequestFailed(listener);
+    mockFetchOnce(async () => {
+      throw new Error('The operation was aborted');
+    });
+
+    await expect(apiGet('/api/v1/orders')).rejects.toBeInstanceOf(ApiError);
+
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('still emits for errors that are not aborts', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onNetworkRequestFailed(listener);
+    mockFetchOnce(async () => {
+      throw new TypeError('Network request failed');
+    });
+
+    await expect(apiGet('/api/v1/orders')).rejects.toBeInstanceOf(ApiError);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
   it('does not emit networkRequestFailed on successful responses', async () => {
     const listener = jest.fn();
     const unsubscribe = onNetworkRequestFailed(listener);
