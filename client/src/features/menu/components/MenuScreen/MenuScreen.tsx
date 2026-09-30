@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { FlatList, useWindowDimensions, View } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
-import type { ServiceStatus } from '../../types';
+import type { MenuItem, ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
 import { useCart } from '../../../cart/context/CartContext';
 import { useMenuData } from '../../context/MenuDataContext';
@@ -31,6 +31,8 @@ interface MenuScreenProps {
   role: Role;
   isCompact: boolean;
 }
+
+const keyExtractor = (item: MenuItem) => item.id;
 
 export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const theme = useTheme();
@@ -76,10 +78,10 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     categories[0]?.id ?? '',
   );
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<FlatList<MenuItem>>(null);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [selectedCategoryId]);
 
   const navigation = useNavigation();
@@ -131,7 +133,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   useEffect(
     () =>
       navigation.addListener('focus', () => {
-        scrollRef.current?.scrollTo({ y: 0, animated: false });
+        scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
       }),
     [navigation, scrollRef],
   );
@@ -149,72 +151,80 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   const showPaused = !isChef && status === ('paused' satisfies ServiceStatus);
 
+  const renderItem = ({ item }: { item: MenuItem }) => (
+    <View style={styles.listItem}>
+      <MenuItemCard
+        item={item}
+        role={role}
+        quantity={cart.quantityOf(item.id)}
+        onIncrement={handleIncrement}
+        onDecrement={handleDecrement}
+        onEdit={handleEdit}
+        onHideToggle={handleHideToggle}
+        onDelete={handleDelete}
+      />
+    </View>
+  );
+
+  const listHeader = (
+    <View style={styles.listHeader}>
+      <MenuCategoryHeading
+        compact={isCompact}
+        bottomInset={bottomInset}
+        selectedCategory={selectedCategory}
+        isChef={isChef}
+        onRequestDelete={requestDeleteCategory}
+      />
+    </View>
+  );
+
+  const listEmpty =
+    visibleItems.length === 0 ? (
+      <EmptyCategoryState category={selectedCategory} />
+    ) : (
+      <CenteredState
+        emoji="🔍"
+        message={strings.menu.searchNoResults}
+        testID="search-empty-state"
+      />
+    );
+
   return (
     <View style={styles.screen}>
-      <ScrollView
-        ref={scrollRef}
-        style={styles.scroll}
-        contentContainerStyle={
-          showPaused ? styles.pausedContent : styles.content
-        }
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        stickyHeaderIndices={showPaused ? undefined : [0]}
-      >
-        {showPaused ? (
+      {showPaused ? (
+        <View style={styles.pausedContent}>
           <PausedState />
-        ) : (
-          <View style={styles.filterBarSticky}>
-            <SearchInput value={query} onChangeText={setQuery} />
+        </View>
+      ) : (
+        <>
+          <View style={styles.filterBarShell}>
+            <View style={styles.filterBar}>
+              <SearchInput value={query} onChangeText={setQuery} />
 
-            <CategoryFilterBar
-              categories={categories}
-              selectedId={selectedCategoryId}
-              onSelect={setSelectedCategoryId}
-              isChef={isChef}
-              onAddCategory={openAddCategory}
-            />
-          </View>
-        )}
-
-        {!showPaused ? (
-          <View style={styles.menuColumn}>
-            <MenuCategoryHeading
-              compact={isCompact}
-              bottomInset={bottomInset}
-              selectedCategory={selectedCategory}
-              isChef={isChef}
-              onRequestDelete={requestDeleteCategory}
-            />
-
-            {visibleItems.length === 0 ? (
-              <EmptyCategoryState category={selectedCategory} />
-            ) : results.length === 0 ? (
-              <CenteredState
-                emoji="🔍"
-                message={strings.menu.searchNoResults}
-                testID="search-empty-state"
+              <CategoryFilterBar
+                categories={categories}
+                selectedId={selectedCategoryId}
+                onSelect={setSelectedCategoryId}
+                isChef={isChef}
+                onAddCategory={openAddCategory}
               />
-            ) : (
-              <View style={styles.cardList}>
-                {results.map((item) => (
-                  <MenuItemCard
-                    key={item.id}
-                    item={item}
-                    role={role}
-                    quantity={cart.quantityOf(item.id)}
-                    onIncrement={handleIncrement}
-                    onDecrement={handleDecrement}
-                    onEdit={handleEdit}
-                    onHideToggle={handleHideToggle}
-                    onDelete={handleDelete}
-                  />
-                ))}
-              </View>
-            )}
+            </View>
           </View>
-        ) : null}
-      </ScrollView>
+
+          <FlatList
+            ref={scrollRef}
+            style={styles.scroll}
+            contentContainerStyle={styles.content}
+            data={results}
+            keyExtractor={keyExtractor}
+            renderItem={renderItem}
+            ListHeaderComponent={listHeader}
+            ListEmptyComponent={listEmpty}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          />
+        </>
+      )}
 
       {isChef ? (
         <ChefFab
