@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
@@ -14,6 +15,7 @@ interface ConfirmDialogProps {
   body: string;
   variant?: 'delete' | 'resolve' | 'info';
   confirmLabel?: string;
+  cancelLabel?: string;
   loading?: boolean;
   hideCancel?: boolean;
 }
@@ -26,6 +28,7 @@ export function ConfirmDialog({
   body,
   variant = 'delete',
   confirmLabel,
+  cancelLabel = strings.menu.cancel,
   loading = false,
   hideCancel = false,
 }: ConfirmDialogProps) {
@@ -42,28 +45,38 @@ export function ConfirmDialog({
     confirmLabel ??
     (isResolve ? strings.menu.confirm : strings.menu.deleteItem);
 
+  const lastBodyRef = useRef(body);
+  if (body) {
+    lastBodyRef.current = body;
+  }
+  const shownBody = body || lastBodyRef.current;
+
   return (
-    <AppModal visible={visible} onClose={onCancel}>
+    <AppModal
+      visible={visible}
+      onClose={onCancel}
+      maxWidth={theme.dimensions.modalConfirmMaxWidth}
+    >
       <View style={styles.content} testID="confirm-dialog">
         <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
           <Feather
             name={iconName}
-            size={theme.typography.size.lg}
+            size={theme.typography.size.md}
             color={iconColor}
           />
         </View>
         <Text style={styles.title}>{title}</Text>
-        <Text style={styles.body}>{body}</Text>
+        <Text style={styles.body}>{shownBody}</Text>
         <View style={styles.actions}>
           {!hideCancel ? (
             <Pressable
               testID="confirm-delete-cancel"
               accessibilityRole="button"
-              accessibilityLabel={strings.menu.cancel}
+              accessibilityLabel={cancelLabel}
               style={[styles.button, styles.cancelButton]}
               onPress={onCancel}
             >
-              <Text style={styles.cancelLabel}>{strings.menu.cancel}</Text>
+              <Text style={styles.cancelLabel}>{cancelLabel}</Text>
             </Pressable>
           ) : null}
           <Pressable

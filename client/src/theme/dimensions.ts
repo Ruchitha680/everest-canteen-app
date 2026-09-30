@@ -16,6 +16,7 @@ export const dimensions = {
   dropdownListMaxHeight: 240,
   modalSheetMaxWidth: 420,
   modalDialogMaxWidth: 520,
+  modalConfirmMaxWidth: 420,
   categoryIconMinPerRow: 4,
   categoryIconMaxPerRow: 6,
 } as const;
