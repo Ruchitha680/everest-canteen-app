@@ -145,7 +145,7 @@ export const createStyles = (
       justifyContent: 'center',
       height: actionPillHeight,
       borderWidth: 1,
-      borderColor: colors.greenBorder,
+      borderColor: colors.green,
       backgroundColor: colors.lightGreen,
       borderRadius: radius.button,
       paddingHorizontal: spacing.md,
