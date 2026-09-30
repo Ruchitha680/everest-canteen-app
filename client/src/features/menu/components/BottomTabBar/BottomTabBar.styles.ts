@@ -52,7 +52,7 @@ export const createStyles = (
     label: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
-      color: colors.inactiveTab,
+      color: colors.muted,
     },
     labelActive: {
       fontFamily: fonts.bold,
