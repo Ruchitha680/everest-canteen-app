@@ -38,12 +38,12 @@ export const createStyles = (
     label: {
       fontFamily: fonts.semibold,
       fontSize: 16,
-      color: colors.textPrimary,
+      color: colors.textOnAccent,
     },
     amount: {
       fontFamily: typography.family.medium,
       fontSize: 14,
-      color: colors.textPrimary,
+      color: colors.textOnAccent,
     },
     content: {
       flexDirection: 'row',

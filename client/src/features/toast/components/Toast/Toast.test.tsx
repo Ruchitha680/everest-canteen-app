@@ -64,10 +64,10 @@ describe('Toast component', () => {
     const tree = renderToast({ type: 'success' });
 
     const header = tree.root.findByProps({ children: 'Test header' });
-    expect(textStyle(header).color).toBe(theme.colors.textPrimary);
+    expect(textStyle(header).color).toBe(theme.colors.textOnAccent);
 
     const message = tree.root.findByProps({ children: 'Test message' });
-    expect(textStyle(message).color).toBe(theme.colors.textPrimary);
+    expect(textStyle(message).color).toBe(theme.colors.textOnAccent);
   });
 
   it('has accessibility role of alert', () => {
@@ -108,7 +108,7 @@ describe('Toast component', () => {
     const style = hostStyle(
       tree.root.findByProps({ accessibilityRole: 'alert' }),
     );
-    expect(style.backgroundColor).toBe(theme.colors.warning);
+    expect(style.backgroundColor).toBe(theme.colors.accent);
   });
 
   it('leaves equal space on both sides and keeps a fixed height', () => {

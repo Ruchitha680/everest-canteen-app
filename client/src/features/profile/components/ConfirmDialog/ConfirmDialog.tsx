@@ -87,7 +87,7 @@ export function ConfirmDialog({
                 hitSlop={8}
               >
                 {loading ? (
-                  <ActivityIndicator color={theme.colors.textPrimary} />
+                  <ActivityIndicator color={theme.colors.textOnAccent} />
                 ) : (
                   <Text style={styles.confirmLabel}>{confirmLabel}</Text>
                 )}

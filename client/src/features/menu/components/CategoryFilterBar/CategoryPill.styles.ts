@@ -15,7 +15,7 @@ export const createStyles = ({
       gap: spacing.sm,
       backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: colors.inactiveCategoryBorder,
+      borderColor: colors.border,
       borderRadius: radius.category,
       paddingVertical: spacing.sm + 2,
       paddingHorizontal: spacing.lg,

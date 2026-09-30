@@ -27,7 +27,7 @@ export const createStyles = (
       borderRadius: radius.field,
       backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: colors.cardBorder,
+      borderColor: colors.border,
       paddingHorizontal: spacing.lg,
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,

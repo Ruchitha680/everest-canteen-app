@@ -3,11 +3,11 @@ import { getTheme } from './theme';
 const HEX = /^#[0-9A-F]{6}$/i;
 
 const HERO_TOKENS = [
-  'background',
-  'textPrimary',
   'accent',
-  'price',
-  'activeTab',
+  'textOnAccent',
+  'brandHeader',
+  'delete',
+  'error',
 ] as const;
 
 describe('theme', () => {
@@ -29,7 +29,7 @@ describe('theme', () => {
 
   it('keeps brand yellow in both modes and light gray in the light map', () => {
     [getTheme('light'), getTheme('dark')].forEach((theme) => {
-      expect(theme.colors.background).toBe('#E3A73B');
+      expect(theme.colors.accent).toBe('#E3A73B');
     });
     expect(Object.values(getTheme('light').colors)).toContain('#F7F7F7');
   });
@@ -56,8 +56,8 @@ describe('theme', () => {
     HERO_TOKENS.forEach((token) => {
       expect(dark[token]).toBe(light[token]);
     });
-    expect(light.background).toBe('#E3A73B');
-    expect(light.textPrimary).toBe('#FFFFFF');
+    expect(light.accent).toBe('#E3A73B');
+    expect(light.textOnAccent).toBe('#FFFFFF');
   });
 
   it('keeps text sitting on accent surfaces white in both modes', () => {
@@ -68,13 +68,13 @@ describe('theme', () => {
     expect(dark.textOnAccent).toBe('#FFFFFF');
   });
 
-  it('keeps the splash background as the same brand yellow in both modes', () => {
+  it('keeps the splash surface on the brand yellow in both modes', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 
-    expect(light.splashBackground).toBe('#E3A73B');
-    expect(dark.splashBackground).toBe('#E3A73B');
-    expect(dark.splashBackground).toBe(light.splashBackground);
+    expect(light.accent).toBe('#E3A73B');
+    expect(dark.accent).toBe('#E3A73B');
+    expect(dark.accent).toBe(light.accent);
   });
 
   it('matches the loader background to each mode', () => {

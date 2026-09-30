@@ -10,7 +10,7 @@ export function createStyles(theme: Theme) {
       gap: theme.spacing.xs,
       paddingVertical: theme.spacing.xs,
       paddingHorizontal: theme.spacing.sm,
-      backgroundColor: theme.colors.warningBackground,
+      backgroundColor: theme.colors.pillCream,
       borderRadius: theme.radius.control,
     },
     message: {

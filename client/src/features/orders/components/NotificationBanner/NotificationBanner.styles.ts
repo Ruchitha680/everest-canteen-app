@@ -21,7 +21,7 @@ export const createStyles = ({
     },
     strip: {
       width: 8,
-      backgroundColor: colors.activeTab,
+      backgroundColor: colors.accent,
       alignSelf: 'stretch',
     },
     content: {

@@ -23,7 +23,7 @@ export function createStyles(
       backgroundColor: colors.card,
       borderRadius: borderRadius ?? radius.card,
       borderWidth: 1,
-      borderColor: colors.cardBorder,
+      borderColor: colors.border,
       padding: spacing[PADDING_SCALE[padding]],
     },
   });

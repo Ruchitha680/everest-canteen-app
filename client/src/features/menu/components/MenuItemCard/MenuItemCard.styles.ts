@@ -14,7 +14,7 @@ export const createStyles = (
       maxWidth: dimensions.menuCardMaxWidth,
       backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: colors.cardBorder,
+      borderColor: colors.border,
       borderRadius: radius.field,
       overflow: 'hidden',
       ...shadow,
@@ -57,7 +57,7 @@ export const createStyles = (
     price: {
       fontFamily: fonts.bold,
       fontSize: s(typography.size.md),
-      color: colors.price,
+      color: colors.accent,
     },
     minNote: {
       fontFamily: typography.family.regular,
@@ -74,7 +74,7 @@ export const createStyles = (
     unavailableBadge: {
       backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: colors.cardBorder,
+      borderColor: colors.border,
       borderRadius: radius.statusPill,
       paddingVertical: 2,
       paddingHorizontal: spacing.sm,
@@ -107,7 +107,7 @@ export const createStyles = (
       gap: spacing.xs,
       backgroundColor: colors.actionBg,
       borderWidth: 1,
-      borderColor: colors.actionBorder,
+      borderColor: colors.border,
       borderRadius: radius.statusPill,
       paddingVertical: spacing.xs + 1,
       paddingHorizontal: spacing.xs + 2,

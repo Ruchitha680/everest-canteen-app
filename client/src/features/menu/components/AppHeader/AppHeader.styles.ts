@@ -58,7 +58,7 @@ export const createStyles = (
     navLabel: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
-      color: colors.inactiveTab,
+      color: colors.muted,
     },
     ordersDot: {
       position: 'absolute',
@@ -67,7 +67,7 @@ export const createStyles = (
       width: 8,
       height: 8,
       borderRadius: 4,
-      backgroundColor: colors.splashBackground,
+      backgroundColor: colors.accent,
     },
     ordersDotWarning: {
       backgroundColor: colors.danger,
@@ -90,7 +90,7 @@ export const createStyles = (
     avatarInitial: {
       fontFamily: fonts.bold,
       fontSize: typography.size.md,
-      color: colors.textPrimary,
+      color: colors.textOnAccent,
     },
     skeletonNameShape: {
       alignSelf: 'flex-start',

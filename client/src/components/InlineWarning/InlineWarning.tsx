@@ -15,7 +15,7 @@ export function InlineWarning({ message, testID }: InlineWarningProps) {
 
   return (
     <View style={styles.container} testID={testID} accessibilityRole="alert">
-      <MaterialIcons name="warning" size={14} color={theme.colors.warning} />
+      <MaterialIcons name="warning" size={14} color={theme.colors.accent} />
       <Text style={styles.message} numberOfLines={3}>
         {message}
       </Text>

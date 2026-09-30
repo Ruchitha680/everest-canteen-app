@@ -10,7 +10,7 @@ export const createStyles = (
       flexDirection: 'row',
       backgroundColor: colors.card,
       borderTopWidth: 1,
-      borderTopColor: colors.tabBorder,
+      borderTopColor: colors.border,
       paddingTop: spacing.sm + 2,
       paddingBottom: spacing.sm + 2 + bottomInset,
       paddingHorizontal: spacing.md,
@@ -44,7 +44,7 @@ export const createStyles = (
       width: 8,
       height: 8,
       borderRadius: 4,
-      backgroundColor: colors.splashBackground,
+      backgroundColor: colors.accent,
     },
     ordersDotWarning: {
       backgroundColor: colors.danger,
@@ -52,7 +52,7 @@ export const createStyles = (
     label: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
-      color: colors.inactiveTab,
+      color: colors.muted,
     },
     labelActive: {
       fontFamily: fonts.bold,

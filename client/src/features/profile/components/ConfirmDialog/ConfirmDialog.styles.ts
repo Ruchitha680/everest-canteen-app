@@ -69,6 +69,6 @@ export const createStyles = ({
     confirmLabel: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
-      color: colors.textPrimary,
+      color: colors.textOnAccent,
     },
   });

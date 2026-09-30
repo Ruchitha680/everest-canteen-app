@@ -18,6 +18,6 @@ export const createStyles = ({ colors, spacing, radius, typography }: Theme) =>
     title: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
-      color: colors.textPrimary,
+      color: colors.textOnAccent,
     },
   });

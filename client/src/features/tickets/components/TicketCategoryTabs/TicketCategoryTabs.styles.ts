@@ -24,7 +24,7 @@ export const createStyles = ({
       paddingHorizontal: spacing.lg,
       backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: colors.inactiveCategoryBorder,
+      borderColor: colors.border,
     },
     pillActive: {
       backgroundColor: colors.accent,

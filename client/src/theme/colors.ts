@@ -15,7 +15,6 @@ export const palette = {
   disabledGray: '#C9C9C9',
   greenDark: '#065F46',
   greenLight: '#D1FAE5',
-  greenText: '#6EE7B7',
   successGreen: '#12B886',
   redDelete: '#DE615D',
   redBorder: '#EFA7A6',
@@ -39,7 +38,6 @@ export const palette = {
   focusDeep: '#8A5F06',
   focusTint: '#e3ba62',
   inkOnYellow: '#2B2106',
-  placeholderOnYellow: '#8A6A1C',
   placeholderLight: '#9A9A9A',
   actionInkOnYellow: '#6B4A03',
   disabledOnYellow: '#EBD9AC',
@@ -58,24 +56,6 @@ export const palette = {
   ordersOrangeValueLight: '#E99D00',
   ordersTrackBgLight: '#FAFAFA',
 
-  legalBlueBg: '#EBF5FF',
-  legalBlueIcon: '#4A90D9',
-  legalGreenBg: '#E8F8F0',
-  legalGreenIcon: '#2E9E6A',
-  legalOrangeBg: '#FFF3E6',
-  legalOrangeIcon: '#D4883A',
-  legalPurpleBg: '#F0EBF8',
-  legalPurpleIcon: '#7B5EA7',
-
-  darkLegalBlueBg: '#1A2A3D',
-  darkLegalBlueIcon: '#6AADE4',
-  darkLegalGreenBg: '#152E24',
-  darkLegalGreenIcon: '#4DBF8A',
-  darkLegalOrangeBg: '#332818',
-  darkLegalOrangeIcon: '#E8A85C',
-  darkLegalPurpleBg: '#262038',
-  darkLegalPurpleIcon: '#9B7EC7',
-
   autofillBlueLight: '#E8F0FE',
   autofillBlueDark: '#2E3A52',
   inputBorderLight: '#000000',
@@ -85,17 +65,12 @@ export const palette = {
 } as const;
 
 export const lightColors = {
-  background: palette.brandYellow,
-  splashBackground: palette.brandYellow,
   loadingBackground: palette.brandYellow,
-  textPrimary: palette.white,
 
   surface: palette.grayBackground,
   card: palette.white,
 
   accent: palette.brandYellow,
-  price: palette.brandYellow,
-  activeTab: palette.brandYellow,
   accentSoft: palette.accentSoft,
   textOnAccent: palette.white,
   onSplash: palette.textOnAccentInk,
@@ -109,21 +84,13 @@ export const lightColors = {
   text: palette.textGray,
   textSecondary: palette.textSecondaryGray,
   muted: palette.mutedGray,
-  navMuted: palette.mutedGray,
-  inactiveTab: palette.mutedGray,
 
   border: palette.borderCream,
-  cardBorder: palette.borderCream,
-  inactiveCategoryBorder: palette.borderCream,
-  tabBorder: palette.borderCream,
-  actionBorder: palette.borderCream,
 
   actionBg: palette.grayBackground,
 
   green: palette.greenDark,
-  greenBorder: palette.greenDark,
   lightGreen: palette.greenLight,
-  greenText: palette.greenText,
   success: palette.successGreen,
 
   delete: palette.redDelete,
@@ -151,36 +118,21 @@ export const lightColors = {
   orangeValue: palette.ordersOrangeValueLight,
   trackBg: palette.ordersTrackBgLight,
 
-  warning: palette.brandYellow,
-  warningBackground: palette.ordersPillCreamLight,
   warningText: palette.focusDeep,
 
   overlay: 'rgba(0,0,0,0.4)',
-  legalBlueBg: palette.legalBlueBg,
-  legalBlueIcon: palette.legalBlueIcon,
-  legalGreenBg: palette.legalGreenBg,
-  legalGreenIcon: palette.legalGreenIcon,
-  legalOrangeBg: palette.legalOrangeBg,
-  legalOrangeIcon: palette.legalOrangeIcon,
-  legalPurpleBg: palette.legalPurpleBg,
-  legalPurpleIcon: palette.legalPurpleIcon,
   inputBorder: palette.inputBorderLight,
   inputFocus: palette.inputFocusLight,
   toastInfo: palette.toastInfoNeutral,
 } as const;
 
 export const darkColors = {
-  background: palette.brandYellow,
-  splashBackground: palette.brandYellow,
   loadingBackground: palette.darkSurface,
-  textPrimary: palette.white,
 
   surface: palette.darkSurface,
   card: palette.darkCard,
 
   accent: palette.brandYellow,
-  price: palette.brandYellow,
-  activeTab: palette.brandYellow,
   accentSoft: palette.darkAccentSoft,
   textOnAccent: palette.white,
   onSplash: palette.white,
@@ -194,21 +146,13 @@ export const darkColors = {
   text: palette.darkText,
   textSecondary: palette.darkTextSecondary,
   muted: palette.darkMuted,
-  navMuted: palette.darkMuted,
-  inactiveTab: palette.darkMuted,
 
   border: palette.darkBorder,
-  cardBorder: palette.darkBorder,
-  inactiveCategoryBorder: palette.darkBorder,
-  tabBorder: palette.darkBorder,
-  actionBorder: palette.darkBorder,
 
   actionBg: palette.darkActionBg,
 
   green: palette.darkGreen,
-  greenBorder: palette.darkGreen,
   lightGreen: palette.darkGreenBg,
-  greenText: palette.greenText,
   success: palette.darkGreen,
 
   delete: palette.redDelete,
@@ -236,19 +180,9 @@ export const darkColors = {
   orangeValue: palette.focusTintDark,
   trackBg: palette.darkCard,
 
-  warning: palette.brandYellow,
-  warningBackground: palette.darkAccentSoft,
   warningText: palette.focusTintDark,
 
   overlay: 'rgba(0,0,0,0.6)',
-  legalBlueBg: palette.darkLegalBlueBg,
-  legalBlueIcon: palette.darkLegalBlueIcon,
-  legalGreenBg: palette.darkLegalGreenBg,
-  legalGreenIcon: palette.darkLegalGreenIcon,
-  legalOrangeBg: palette.darkLegalOrangeBg,
-  legalOrangeIcon: palette.darkLegalOrangeIcon,
-  legalPurpleBg: palette.darkLegalPurpleBg,
-  legalPurpleIcon: palette.darkLegalPurpleIcon,
   inputBorder: palette.white,
   inputFocus: palette.inputFocusDark,
   toastInfo: palette.toastInfoNeutral,
