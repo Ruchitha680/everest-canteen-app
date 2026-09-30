@@ -42,6 +42,31 @@ import {
   addNotificationListeners,
 } from '../src/features/notifications/services/notificationHandler';
 
+const WEB_FONT_FAMILIES = [
+  'Poppins_400Regular',
+  'Poppins_500Medium',
+  'Poppins_600SemiBold',
+  'Poppins_700Bold',
+  'Poppins_800ExtraBold',
+  'MaterialSymbols_400Regular',
+] as const;
+
+const WEB_FONT_WEIGHTS = [400, 500, 600, 700, 800] as const;
+
+function loadWebFontFamilies(fonts: FontFaceSet): void {
+  for (const family of WEB_FONT_FAMILIES) {
+    for (const weight of WEB_FONT_WEIGHTS) {
+      void fonts.load(`${weight} 16px "${family}"`).catch(() => undefined);
+    }
+  }
+}
+
+function areWebFontsReady(fonts: FontFaceSet): boolean {
+  return WEB_FONT_FAMILIES.every((family) =>
+    fonts.check(`400 16px "${family}"`),
+  );
+}
+
 function NotificationBootstrap(): React.ReactElement {
   useEffect(() => {
     void configureNotificationHandler();
@@ -115,8 +140,7 @@ function RootLayoutInner(): React.ReactElement {
                 <CartMenuSync />
                 <TicketsDataProvider>
                   <NotificationBootstrap />
-                  {/* Must sit inside SessionProvider (declared further up the
-                      tree) so the flag request can carry an auth token. */}
+
                   <FeatureFlagsProvider>
                     <OfflineGate>
                       <StatusBar style="light" />
@@ -209,15 +233,8 @@ export default function RootLayout() {
       }
     };
 
-    const families = [
-      'Poppins_400Regular',
-      'Poppins_500Medium',
-      'Poppins_600SemiBold',
-      'Poppins_700Bold',
-      'Poppins_800ExtraBold',
-      'MaterialSymbols_400Regular',
-    ];
-    const familyNames = new Set(families);
+    const families = WEB_FONT_FAMILIES;
+    const familyNames = new Set<string>(families);
 
     const fonts = typeof document !== 'undefined' ? document.fonts : null;
     if (!fonts) {
@@ -252,37 +269,27 @@ export default function RootLayout() {
 
     forceBlockDisplay();
 
-    const allReady = (): boolean =>
-      families.every((family) => {
-        for (const fontFace of fonts) {
-          if (
-            fontFace.family.replace(/['"]/g, '') === family &&
-            fontFace.status === 'loaded'
-          ) {
-            return true;
-          }
-        }
-        return false;
-      });
+    const allReady = (): boolean => areWebFontsReady(fonts);
 
     if (allReady()) {
       release();
       return;
     }
 
-    const specs = families.map((family) => `16px "${family}"`);
-
-    void Promise.all(specs.map((spec) => fonts.load(spec)))
-      .then(() => {
-        if (isMounted) {
-          setWebFontsReady(true);
-        }
-      })
-      .catch(() => undefined);
+    loadWebFontFamilies(fonts);
 
     const timer = setInterval(() => {
       attempts += 1;
-      if (allReady() || attempts >= 200) {
+      if (allReady()) {
+        clearInterval(timer);
+        release();
+        return;
+      }
+
+      if (attempts % 20 === 0) {
+        loadWebFontFamilies(fonts);
+      }
+      if (attempts >= 400) {
         clearInterval(timer);
         release();
       }
@@ -291,6 +298,32 @@ export default function RootLayout() {
     return () => {
       isMounted = false;
       clearInterval(timer);
+    };
+  }, [fontsLoaded, webFontsReady]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !fontsLoaded || !webFontsReady) {
+      return undefined;
+    }
+    const fonts = typeof document !== 'undefined' ? document.fonts : null;
+    if (!fonts) {
+      return undefined;
+    }
+
+    const repair = (): void => {
+      if (!areWebFontsReady(fonts)) {
+        loadWebFontFamilies(fonts);
+      }
+    };
+
+    fonts.addEventListener('loadingdone', repair);
+    fonts.addEventListener('loadingerror', repair);
+    const heartbeat = setInterval(repair, 1500);
+
+    return () => {
+      fonts.removeEventListener('loadingdone', repair);
+      fonts.removeEventListener('loadingerror', repair);
+      clearInterval(heartbeat);
     };
   }, [fontsLoaded, webFontsReady]);
 
