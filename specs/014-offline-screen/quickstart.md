@@ -63,10 +63,14 @@ Covered behaviors (tests written first, per constitution TDD):
 
 ## Verified during implementation
 
-- Automated: all offline suites green — 38 tests across `types`, `networkEvents`, `apiClient` emission, `reachability`, `useConnectivity`, `OfflineContext`, `OfflineScreen` (base + US2 subtext/checking + US3 theme/responsive + T025 a11y), `OfflineGate` (mechanics + US2 journeys), and `OfflineJourney` (real NetInfo listener end-to-end). Full repo gates `npm run test:client`, `npm run typecheck`, `npm run lint:client` pass; `npm run format:check:client` clean.
-- Manual: **pending** — run the Web and Android flows above on the target branch and check them off (T028).
+- Automated: all offline suites green — 68 tests across `types`, `networkEvents`, `apiClient` emission, `reachability`, `useConnectivity`, `OfflineContext`, `OfflineScreen` (base + US2 subtext/checking + US3 theme/responsive + T025 a11y), `OfflineGate` (mechanics + US2 journeys), and `OfflineJourney` (real NetInfo listener end-to-end). Full repo gates `npm run test:client`, `npm run test:server`, `npm run typecheck`, `npm run typecheck:server`, `npm run lint:client`, `npm run format:check:client` pass.
+- Manual: **pending** — run the Web and Android flows above on the target branch and check them off (T028, T036).
 
 ## Known caveats
 
-- Android's `isInternetReachable` can transiently read `false` while actually online (upstream react-native-netinfo issue). Mitigated by the ~1.5 s debounce + optimistic `null` handling + Try Again and the request-failure signal.
+- Android's `isInternetReachable` can transiently read `false` while actually online (upstream react-native-netinfo issue). Since T031 this no longer implies offline: `classifyNetInfoState` maps `isConnected === false` alone to `offline`, and every other negative reading is confirmed against the backend before the gate appears. The ~1.5 s debounce still prevents flicker.
+- The gate now depends on the backend being reachable, so a backend outage with working internet also presents the Offline screen. This matches the pre-existing **Try Again** behaviour and is intentional — the app is unusable in that state.
+- If `EXPO_PUBLIC_API_BASE_URL` is unset in a given build, verification cannot probe and falls back to a NetInfo-only verdict (T030). Confirm the variable is present in the deployed environments.
+- Captive portals that answer every request with a success response will pass verification and show the app rather than the Offline screen.
+
 - Web `navigator.onLine` is link-level only; genuine internet reachability is confirmed via request failures and the Try Again reachability ping to the app's own API origin.
