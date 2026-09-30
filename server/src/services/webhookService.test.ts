@@ -7,6 +7,7 @@ import {
   markPaymentIntentFailed,
 } from '../models/paymentIntentModel';
 import { createOrderForPaidIntent } from './orderService';
+import { markOrderRefundByPaymentId } from '../models/orderModel';
 
 jest.mock('../config/env', () => ({
   getRazorpayWebhookSecret: jest.fn(),
@@ -14,6 +15,9 @@ jest.mock('../config/env', () => ({
 jest.mock('../models/paymentIntentModel', () => ({
   getPaymentIntent: jest.fn(),
   markPaymentIntentFailed: jest.fn(),
+}));
+jest.mock('../models/orderModel', () => ({
+  markOrderRefundByPaymentId: jest.fn(),
 }));
 jest.mock('./orderService', () => ({
   createOrderForPaidIntent: jest.fn(),
@@ -23,6 +27,7 @@ const mockGetSecret = jest.mocked(getRazorpayWebhookSecret);
 const mockGetPaymentIntent = jest.mocked(getPaymentIntent);
 const mockMarkFailed = jest.mocked(markPaymentIntentFailed);
 const mockCreateOrderForPaidIntent = jest.mocked(createOrderForPaidIntent);
+const mockMarkRefundByPaymentId = jest.mocked(markOrderRefundByPaymentId);
 
 const SECRET = 'rzp_webhook_secret_test';
 
@@ -295,6 +300,71 @@ describe('webhookService.handleRazorpayWebhook', () => {
       'webhook payment.failed',
     );
     expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+  });
+
+  describe('016 refund events', () => {
+    function refundBody(event: string, refund: Record<string, unknown>) {
+      return JSON.stringify({
+        event,
+        payload: { refund: { entity: refund } },
+      });
+    }
+
+    it('reconciles refund.processed against the payment id', async () => {
+      const body = refundBody('refund.processed', {
+        id: 'rfnd_123',
+        payment_id: 'pay_29QQoUBi66xm2f',
+        status: 'processed',
+      });
+
+      await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+      expect(mockMarkRefundByPaymentId).toHaveBeenCalledWith(
+        'pay_29QQoUBi66xm2f',
+        'processed',
+        'rfnd_123',
+      );
+      expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it('reconciles refund.failed against the payment id', async () => {
+      const body = refundBody('refund.failed', {
+        id: 'rfnd_123',
+        payment_id: 'pay_29QQoUBi66xm2f',
+        status: 'failed',
+      });
+
+      await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+      expect(mockMarkRefundByPaymentId).toHaveBeenCalledWith(
+        'pay_29QQoUBi66xm2f',
+        'failed',
+        'rfnd_123',
+      );
+    });
+
+    it('still reconciles when the refund entity carries no id', async () => {
+      const body = refundBody('refund.processed', {
+        payment_id: 'pay_29QQoUBi66xm2f',
+      });
+
+      await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+      expect(mockMarkRefundByPaymentId).toHaveBeenCalledWith(
+        'pay_29QQoUBi66xm2f',
+        'processed',
+        undefined,
+      );
+    });
+
+    it('ignores a refund event with no resolvable payment id', async () => {
+      const body = refundBody('refund.processed', { id: 'rfnd_123' });
+
+      await expect(
+        handleRazorpayWebhook(body, `sha256=${sign(body)}`),
+      ).resolves.toBeUndefined();
+      expect(mockMarkRefundByPaymentId).not.toHaveBeenCalled();
+    });
   });
 
   it('creates the order immediately for an authorized UPI payment (funds debited at authorize)', async () => {

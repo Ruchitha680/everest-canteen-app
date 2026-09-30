@@ -9,8 +9,7 @@ import {
   listCompletedOrders,
   listOrders,
   listPendingOrders,
-  markOrderAccepted,
-  markOrderDone,
+  updateOrderStatus,
 } from '../services/orderService';
 import {
   PaymentIntentMissingError,
@@ -32,8 +31,7 @@ jest.mock('../services/orderService', () => ({
   listOrders: jest.fn(),
   listPendingOrders: jest.fn(),
   listCompletedOrders: jest.fn(),
-  markOrderAccepted: jest.fn(),
-  markOrderDone: jest.fn(),
+  updateOrderStatus: jest.fn(),
   OrderValidationError: class OrderValidationError extends Error {},
 }));
 jest.mock('../models/paymentIntentModel', () => ({
@@ -48,8 +46,7 @@ const mockConfirmPayment = jest.mocked(confirmPaymentAndCreateOrder);
 const mockListOrders = jest.mocked(listOrders);
 const mockListPendingOrders = jest.mocked(listPendingOrders);
 const mockListCompletedOrders = jest.mocked(listCompletedOrders);
-const mockMarkOrderDone = jest.mocked(markOrderDone);
-const mockMarkOrderAccepted = jest.mocked(markOrderAccepted);
+const mockUpdateOrderStatus = jest.mocked(updateOrderStatus);
 const mockWriteSseStream = jest.mocked(writeSseStream);
 
 const ORDER_RESPONSE: OrderResponse = {
@@ -126,12 +123,12 @@ describe('ordersController', () => {
     mockConfirmPayment.mockReset();
     mockListOrders.mockReset();
     mockListPendingOrders.mockReset();
-    mockMarkOrderDone.mockReset();
+    mockUpdateOrderStatus.mockReset();
   });
 
   describe('status update (009)', () => {
     it('returns 200 with the completed order payload', async () => {
-      mockMarkOrderDone.mockResolvedValue({
+      mockUpdateOrderStatus.mockResolvedValue({
         kind: 'ok',
         order: ORDER_RESPONSE.order,
       });
@@ -142,13 +139,13 @@ describe('ordersController', () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toStrictEqual({ order: ORDER_RESPONSE.order });
-      expect(mockMarkOrderDone).toHaveBeenCalledWith('ORD-2633', {
+      expect(mockUpdateOrderStatus).toHaveBeenCalledWith('ORD-2633', {
         status: 'Done',
       });
     });
 
     it('maps a service validation error to 400 VALIDATION', async () => {
-      mockMarkOrderDone.mockRejectedValue(
+      mockUpdateOrderStatus.mockRejectedValue(
         new OrderValidationError('body must be {"status":"Done"}'),
       );
 
@@ -161,7 +158,7 @@ describe('ordersController', () => {
     });
 
     it('maps the not-found outcome to 404 NOT_FOUND', async () => {
-      mockMarkOrderDone.mockResolvedValue({ kind: 'not-found' });
+      mockUpdateOrderStatus.mockResolvedValue({ kind: 'not-found' });
 
       const res = await request(app)
         .patch('/api/v1/orders/ORD-9999/status')
@@ -172,7 +169,7 @@ describe('ordersController', () => {
     });
 
     it('maps the conflict outcome to 409 CONFLICT', async () => {
-      mockMarkOrderDone.mockResolvedValue({ kind: 'conflict' });
+      mockUpdateOrderStatus.mockResolvedValue({ kind: 'conflict' });
 
       const res = await request(app)
         .patch('/api/v1/orders/ORD-1234/status')
@@ -182,8 +179,8 @@ describe('ordersController', () => {
       expect(res.body.error.code).toBe('CONFLICT');
     });
 
-    it('routes {status:"Accepted"} to the accept service', async () => {
-      mockMarkOrderAccepted.mockResolvedValue({
+    it('forwards {status:"Accepted"} to the status service', async () => {
+      mockUpdateOrderStatus.mockResolvedValue({
         kind: 'ok',
         order: { ...ORDER_RESPONSE.order, status: 'Accepted' },
       });
@@ -194,14 +191,13 @@ describe('ordersController', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.order.status).toBe('Accepted');
-      expect(mockMarkOrderAccepted).toHaveBeenCalledWith('ORD-2633', {
+      expect(mockUpdateOrderStatus).toHaveBeenCalledWith('ORD-2633', {
         status: 'Accepted',
       });
-      expect(mockMarkOrderDone).not.toHaveBeenCalled();
     });
 
-    it('reports an accept conflict with an accept-specific message', async () => {
-      mockMarkOrderAccepted.mockResolvedValue({ kind: 'conflict' });
+    it('reports an accept conflict with a status-specific message', async () => {
+      mockUpdateOrderStatus.mockResolvedValue({ kind: 'conflict' });
 
       const res = await request(app)
         .patch('/api/v1/orders/ORD-1234/status')
@@ -209,12 +205,14 @@ describe('ordersController', () => {
 
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('CONFLICT');
-      expect(res.body.error.message).toContain('already accepted');
+      expect(res.body.error.message).toContain('not eligible for Accepted');
     });
 
-    it('routes an unknown status to the Done service so it 400s there', async () => {
-      mockMarkOrderDone.mockRejectedValue(
-        new OrderValidationError('body must be {"status":"Done"}'),
+    it('lets the service reject an unknown status with 400 VALIDATION', async () => {
+      mockUpdateOrderStatus.mockRejectedValue(
+        new OrderValidationError(
+          'body must be {"status":"Accepted"} or {"status":"Done"}',
+        ),
       );
 
       const res = await request(app)
@@ -222,7 +220,7 @@ describe('ordersController', () => {
         .send({ status: 'Shipped' });
 
       expect(res.status).toBe(400);
-      expect(mockMarkOrderDone).toHaveBeenCalledWith('ORD-2633', {
+      expect(mockUpdateOrderStatus).toHaveBeenCalledWith('ORD-2633', {
         status: 'Shipped',
       });
     });
@@ -242,11 +240,11 @@ describe('ordersController', () => {
       orderStatusUpdateController(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(mockMarkOrderDone).not.toHaveBeenCalled();
+      expect(mockUpdateOrderStatus).not.toHaveBeenCalled();
     });
 
     it('lets unexpected failures reach the global handler as 500', async () => {
-      mockMarkOrderDone.mockRejectedValue(new Error('firestore down'));
+      mockUpdateOrderStatus.mockRejectedValue(new Error('firestore down'));
 
       const res = await request(app)
         .patch('/api/v1/orders/ORD-1/status')
@@ -265,7 +263,7 @@ describe('ordersController', () => {
 
       expect(res.status).toBe(401);
       expect(res.body.error.code).toBe('UNAUTHORIZED');
-      expect(mockMarkOrderDone).not.toHaveBeenCalled();
+      expect(mockUpdateOrderStatus).not.toHaveBeenCalled();
     });
   });
 

@@ -1,21 +1,23 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 
 import { getCanteenFirestore } from '../config/firebase';
-import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
+import { getRazorpayKeySecret } from '../config/env';
 import {
   claimPaymentIntentAndCreateOrder,
   getPaymentIntent,
 } from '../models/paymentIntentModel';
 import {
   findOrderByOrderId,
-  listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
+  listKitchenOrdersNewestFirst,
   listOrdersByUid,
   orderWithinRetention,
   transitionOrderToAccepted,
+  transitionOrderToCancelled,
   transitionOrderToDone,
 } from '../models/orderModel';
 import { normalizeIndianPhone } from '../utils/phone';
+import { timingSafeEquals } from '../utils/timingSafeEquals';
 import { logger } from '../utils/logger';
 import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
 import type {
@@ -32,45 +34,19 @@ import {
   sendOrderPlacedUserNotification,
 } from './notificationService';
 import { emitOrdersChange } from './ordersEvents';
+import {
+  RAZORPAY_ORDERS_URL,
+  RAZORPAY_PAYMENTS_URL,
+  razorpayAuthHeader,
+} from './razorpayClient';
+import type { RazorpayOrderPayment } from './razorpayClient';
+import { requestRefundForOrder } from './refundService';
 
 export class OrderValidationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'OrderValidationError';
   }
-}
-
-const RAZORPAY_PAYMENTS_URL = 'https://api.razorpay.com/v1/payments';
-const RAZORPAY_ORDERS_URL = 'https://api.razorpay.com/v1/orders';
-
-function signaturesMatch(expected: string, provided: string): boolean {
-  const expectedBytes = Buffer.from(expected, 'utf8');
-  const providedBytes = Buffer.from(provided, 'utf8');
-
-  if (expectedBytes.length !== providedBytes.length) {
-    return false;
-  }
-
-  return timingSafeEqual(expectedBytes, providedBytes);
-}
-
-async function razorpayAuthHeader(): Promise<string | null> {
-  let keyId: string;
-  let keySecret: string;
-
-  try {
-    keyId = getRazorpayKeyId();
-    keySecret = getRazorpayKeySecret();
-  } catch {
-    return null;
-  }
-
-  return `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
-}
-
-interface RazorpayOrderPayment {
-  id?: unknown;
-  status?: unknown;
 }
 
 async function fetchRazorpayOrderPayments(
@@ -219,24 +195,17 @@ async function getUserProfileForOrder(
 }
 
 async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
-  let keyId: string;
-  let keySecret: string;
-
-  try {
-    keyId = getRazorpayKeyId();
-    keySecret = getRazorpayKeySecret();
-  } catch {
+  const auth = await razorpayAuthHeader();
+  if (!auth) {
     return;
   }
-
-  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
 
   try {
     const response = await fetch(
       `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(razorpayPaymentId)}`,
       {
         headers: {
-          Authorization: `Basic ${auth}`,
+          Authorization: auth,
         },
       },
     );
@@ -418,7 +387,7 @@ export async function confirmPaymentAndCreateOrder(
     .update(`${razorpayOrderId}|${razorpayPaymentId}`)
     .digest('hex');
 
-  if (!signaturesMatch(expectedSignature, razorpaySignature)) {
+  if (!timingSafeEquals(expectedSignature, razorpaySignature)) {
     throw new OrderValidationError('Invalid payment signature');
   }
 
@@ -539,7 +508,7 @@ export async function listOrders(uid: string): Promise<OrdersListResponse> {
 }
 
 export async function listPendingOrders(): Promise<OrdersListResponse> {
-  const orders = await listConfirmedOrdersNewestFirst();
+  const orders = await listKitchenOrdersNewestFirst();
 
   return { orders };
 }
@@ -562,44 +531,52 @@ export type OrderStatusUpdateResult =
       kind: 'conflict';
     };
 
-export type OrderDoneResult = OrderStatusUpdateResult;
-
-export type OrderAcceptedResult = OrderStatusUpdateResult;
-
-function hasExactStatusBody(rawBody: unknown, expected: string): boolean {
+function requestedStatus(rawBody: unknown): 'Accepted' | 'Done' | null {
   const body = rawBody as { status?: unknown } | null | undefined;
-  return (
-    body !== null &&
-    typeof body === 'object' &&
-    Object.keys(body).length === 1 &&
-    body.status === expected
-  );
+
+  if (
+    body === null ||
+    typeof body !== 'object' ||
+    Object.keys(body).length !== 1
+  ) {
+    return null;
+  }
+
+  if (body.status === 'Accepted' || body.status === 'Done') {
+    return body.status;
+  }
+  return null;
 }
 
-export async function markOrderAccepted(
+export async function updateOrderStatus(
   orderId: string,
   rawBody: unknown,
-): Promise<OrderAcceptedResult> {
-  if (!hasExactStatusBody(rawBody, 'Accepted')) {
-    throw new OrderValidationError('body must be {"status":"Accepted"}');
+): Promise<OrderStatusUpdateResult> {
+  const status = requestedStatus(rawBody);
+
+  if (status === null) {
+    throw new OrderValidationError(
+      'body must be {"status":"Accepted"} or {"status":"Done"}',
+    );
+  }
+
+  if (status === 'Done') {
+    const done = await markOrderDone(orderId);
+    if (done.kind === 'ok' && done.order) {
+      return { kind: 'ok', order: done.order };
+    }
+    return { kind: done.kind === 'ok' ? 'not-found' : done.kind };
   }
 
   const outcome = await transitionOrderToAccepted(orderId);
-
   if (outcome === 'missing') {
-    return {
-      kind: 'not-found',
-    };
+    return { kind: 'not-found' };
   }
-
-  if (outcome === 'already-accepted') {
-    return {
-      kind: 'conflict',
-    };
+  if (outcome === 'conflict') {
+    return { kind: 'conflict' };
   }
 
   const found = await findOrderByOrderId(orderId);
-
   if (!found) {
     return {
       kind: 'ok',
@@ -617,32 +594,21 @@ export async function markOrderAccepted(
     logger.error('[Order] Error triggering accept notification:', err);
   }
 
-  return {
-    kind: 'ok',
-    order: found.data,
-  };
+  return { kind: 'ok', order: found.data };
 }
 
-export async function markOrderDone(
-  orderId: string,
-  rawBody: unknown,
-): Promise<OrderDoneResult> {
-  if (!hasExactStatusBody(rawBody, 'Done')) {
-    throw new OrderValidationError('body must be {"status":"Done"}');
-  }
-
+async function markOrderDone(orderId: string): Promise<{
+  kind: 'ok' | 'not-found' | 'conflict';
+  order?: OrderDocument;
+}> {
   const outcome = await transitionOrderToDone(orderId);
 
   if (outcome === 'missing') {
-    return {
-      kind: 'not-found',
-    };
+    return { kind: 'not-found' };
   }
 
-  if (outcome === 'already-done') {
-    return {
-      kind: 'conflict',
-    };
+  if (outcome === 'already-done' || outcome === 'conflict') {
+    return { kind: 'conflict' };
   }
 
   const found = await findOrderByOrderId(orderId);
@@ -664,8 +630,83 @@ export async function markOrderDone(
     logger.error('[Order] Error triggering completion notification:', err);
   }
 
+  return { kind: 'ok', order: found.data };
+}
+
+export type OrderCancelResult =
+  | {
+      kind: 'ok';
+      order: OrderDocument;
+    }
+  | {
+      kind: 'not-found';
+    }
+  | {
+      kind: 'forbidden';
+    }
+  | {
+      kind: 'conflict';
+    }
+  | {
+      kind: 'unrefundable';
+    };
+
+export async function cancelOrder(
+  orderId: string,
+  callerUid: string,
+  isChef: boolean,
+): Promise<OrderCancelResult> {
+  const found = await findOrderByOrderId(orderId);
+  if (!found) {
+    return { kind: 'not-found' };
+  }
+
+  const order = found.data;
+  if (!isChef && order.uid !== callerUid) {
+    return { kind: 'forbidden' };
+  }
+
+  if (order.status === 'Cancelled') {
+    return { kind: 'conflict' };
+  }
+  if (order.status !== 'Confirmed') {
+    return { kind: 'conflict' };
+  }
+
+  if (!order.razorpayPaymentId) {
+    return { kind: 'unrefundable' };
+  }
+
+  const outcome = await transitionOrderToCancelled(
+    orderId,
+    isChef ? 'chef' : 'user',
+  );
+
+  if (outcome === 'missing') {
+    return { kind: 'not-found' };
+  }
+  if (outcome === 'already-cancelled' || outcome === 'conflict') {
+    return { kind: 'conflict' };
+  }
+
+  try {
+    emitOrdersChange({ uid: order.uid });
+  } catch (err) {
+    logger.error('[Order] Error emitting cancel change:', err);
+  }
+
+  try {
+    await requestRefundForOrder(orderId);
+  } catch (err) {
+    logger.error(
+      `[Order] Refund request threw for ${orderId}; it stays queued:`,
+      err,
+    );
+  }
+
+  const cancelled = await findOrderByOrderId(orderId);
   return {
     kind: 'ok',
-    order: found.data,
+    order: cancelled?.data ?? { ...order, status: 'Cancelled' },
   };
 }

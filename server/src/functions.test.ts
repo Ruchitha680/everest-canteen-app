@@ -12,15 +12,12 @@ jest.mock('firebase-functions/v2/https', () => {
   };
 });
 jest.mock('firebase-functions/v2/scheduler', () => {
-  const configs: unknown[] = [];
   const handlers: unknown[] = [];
   return {
     onSchedule: jest.fn((config: unknown, handler: unknown) => {
-      configs.push(config);
       handlers.push(handler);
       return { config, handler };
     }),
-    getCapturedConfigs: () => configs,
     getCapturedHandlers: () => handlers,
   };
 });
@@ -58,6 +55,9 @@ jest.mock('./services/ticketService', () => ({
 jest.mock('./services/cleanupService', () => ({
   purgeExpiredDoneOrders: jest.fn().mockResolvedValue(0),
 }));
+jest.mock('./services/refundService', () => ({
+  retryPendingRefunds: jest.fn().mockResolvedValue(0),
+}));
 jest.mock('./app', () => ({ createApp: jest.fn() }));
 jest.mock('./models/ticketModel', () => ({
   claimTicketNotification: jest.fn(),
@@ -67,15 +67,17 @@ jest.mock('./services/notificationService', () => ({
 }));
 
 import { claimTicketNotification } from './models/ticketModel';
+import { purgeExpiredDoneOrders } from './services/cleanupService';
+import { retryPendingRefunds as runRefundSweep } from './services/refundService';
 import {
   API_SECRET_NAMES,
   api,
   cleanupExpiredDoneOrders,
   cleanupResolvedTickets,
   onTicketCreated,
+  retryPendingRefunds,
 } from './functions';
 import { sendTicketRaisedNotification } from './services/notificationService';
-import { purgeExpiredDoneOrders } from './services/cleanupService';
 import { purgeResolvedTickets } from './services/ticketService';
 import { createApp } from './app';
 import { FIREBASE_WEB_API_KEY_VAR, LOGIN_PRIVATE_KEY_VAR } from './config/env';
@@ -90,6 +92,7 @@ const httpsMock = require('firebase-functions/v2/https');
 const mockClaim = jest.mocked(claimTicketNotification);
 const mockSendTicketNotification = jest.mocked(sendTicketRaisedNotification);
 const mockPurgeExpiredDoneOrders = jest.mocked(purgeExpiredDoneOrders);
+const mockRetryPendingRefunds = jest.mocked(runRefundSweep);
 const mockPurgeResolvedTickets = jest.mocked(purgeResolvedTickets);
 const mockCreateApp = jest.mocked(createApp);
 
@@ -215,10 +218,11 @@ describe('functions exports', () => {
 
   describe('cleanupExpiredDoneOrders (nightly order purge)', () => {
     function triggerHandler(): () => Promise<void> {
-      const handlers = schedulerMock.getCapturedHandlers() as Array<
-        () => Promise<void>
-      >;
-      return handlers[handlers.length - 1]!;
+      return (
+        cleanupExpiredDoneOrders as unknown as {
+          handler: () => Promise<void>;
+        }
+      ).handler;
     }
 
     it('is registered as a scheduler trigger', () => {
@@ -226,21 +230,48 @@ describe('functions exports', () => {
     });
 
     it('runs nightly at 10:00 PM IST', () => {
-      const configs = schedulerMock.getCapturedConfigs() as Array<{
-        schedule: string;
-        timeZone: string;
-      }>;
-      const last = configs[configs.length - 1]!;
-      expect(last.schedule).toBe('0 22 * * *');
-      expect(last.timeZone).toBe('Asia/Kolkata');
+      expect(cleanupExpiredDoneOrders).toMatchObject({
+        config: { schedule: '0 22 * * *', timeZone: 'Asia/Kolkata' },
+      });
     });
 
     it('purges the expired Done orders when it runs', async () => {
+      mockPurgeExpiredDoneOrders.mockReset();
       mockPurgeExpiredDoneOrders.mockResolvedValue(3);
 
       await triggerHandler()();
 
       expect(mockPurgeExpiredDoneOrders).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('retryPendingRefunds (016 refund sweep)', () => {
+    function refundHandler(): () => Promise<void> {
+      return (
+        retryPendingRefunds as unknown as { handler: () => Promise<void> }
+      ).handler;
+    }
+
+    it('is registered as a scheduler trigger', () => {
+      expect(retryPendingRefunds).toBeDefined();
+    });
+
+    it('runs every 15 minutes in IST with the Razorpay secrets bound', () => {
+      expect(retryPendingRefunds).toMatchObject({
+        config: {
+          schedule: 'every 15 minutes',
+          timeZone: 'Asia/Kolkata',
+          secrets: [{ key: 'RAZORPAY_KEY_ID' }, { key: 'RAZORPAY_KEY_SECRET' }],
+        },
+      });
+    });
+
+    it('sweeps the queued refunds when it runs', async () => {
+      mockRetryPendingRefunds.mockReset();
+
+      await refundHandler()();
+
+      expect(mockRetryPendingRefunds).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -272,24 +303,24 @@ describe('functions exports', () => {
 
   describe('cleanupResolvedTickets (nightly ticket purge)', () => {
     it('purges the resolved tickets when it runs', async () => {
+      mockPurgeResolvedTickets.mockClear();
+      mockPurgeExpiredDoneOrders.mockClear();
       const handlers = schedulerMock.getCapturedHandlers() as Array<
         () => Promise<void>
       >;
-      const handler = handlers[0]!;
-
+      const handler = (
+        cleanupResolvedTickets as unknown as { handler: () => Promise<void> }
+      ).handler;
+      expect(handlers).toContain(handler);
       expect(cleanupResolvedTickets).toBeDefined();
-      const configs = schedulerMock.getCapturedConfigs() as Array<{
-        schedule: string;
-        timeZone: string;
-      }>;
-      expect(configs[0]).toEqual({
-        schedule: '0 22 * * *',
-        timeZone: 'Asia/Kolkata',
+      expect(cleanupResolvedTickets).toMatchObject({
+        config: { schedule: '0 22 * * *', timeZone: 'Asia/Kolkata' },
       });
 
       await handler();
 
       expect(mockPurgeResolvedTickets).toHaveBeenCalledTimes(1);
+      expect(mockPurgeExpiredDoneOrders).not.toHaveBeenCalled();
     });
   });
 });

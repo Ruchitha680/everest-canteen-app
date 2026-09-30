@@ -14,7 +14,6 @@ jest.mock('./services/orderService', () => ({
   listOrders: jest.fn(),
   listPendingOrders: jest.fn(),
   listCompletedOrders: jest.fn(),
-  markOrderDone: jest.fn(),
   OrderValidationError: class OrderValidationError extends Error {},
 }));
 

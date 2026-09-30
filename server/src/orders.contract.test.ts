@@ -12,12 +12,12 @@ import {
 } from './services/paymentsService';
 import {
   OrderValidationError,
+  cancelOrder,
   confirmPaymentAndCreateOrder,
   listCompletedOrders,
   listOrders,
   listPendingOrders,
-  markOrderAccepted,
-  markOrderDone,
+  updateOrderStatus,
 } from './services/orderService';
 
 jest.mock('firebase-admin/auth', () => ({
@@ -32,12 +32,12 @@ jest.mock('./services/paymentsService', () => ({
   PaymentProviderError: class PaymentProviderError extends Error {},
 }));
 jest.mock('./services/orderService', () => ({
+  cancelOrder: jest.fn(),
   confirmPaymentAndCreateOrder: jest.fn(),
   listCompletedOrders: jest.fn(),
   listOrders: jest.fn(),
   listPendingOrders: jest.fn(),
-  markOrderAccepted: jest.fn(),
-  markOrderDone: jest.fn(),
+  updateOrderStatus: jest.fn(),
   OrderValidationError: class OrderValidationError extends Error {},
 }));
 
@@ -48,8 +48,8 @@ const mockConfirmPayment = jest.mocked(confirmPaymentAndCreateOrder);
 const mockListOrders = jest.mocked(listOrders);
 const mockListPendingOrders = jest.mocked(listPendingOrders);
 const mockListCompletedOrders = jest.mocked(listCompletedOrders);
-const mockMarkOrderDone = jest.mocked(markOrderDone);
-const mockMarkOrderAccepted = jest.mocked(markOrderAccepted);
+const mockUpdateOrderStatus = jest.mocked(updateOrderStatus);
+const mockCancelOrder = jest.mocked(cancelOrder);
 
 const AUTH_HEADER = { Authorization: 'Bearer good-token' };
 
@@ -101,7 +101,8 @@ describe('payments & orders contract', () => {
     mockListOrders.mockReset();
     mockListPendingOrders.mockReset();
     mockListCompletedOrders.mockReset();
-    mockMarkOrderDone.mockReset();
+    mockUpdateOrderStatus.mockReset();
+    mockCancelOrder.mockReset();
     mockVerifyIdToken.mockReset().mockResolvedValue({ uid: 'user-1' });
   });
 
@@ -370,7 +371,7 @@ describe('payments & orders contract', () => {
         uid: 'chef-1',
         email: 'chef@everest.engineering',
       });
-      mockMarkOrderDone.mockResolvedValue({
+      mockUpdateOrderStatus.mockResolvedValue({
         kind: 'ok',
         order: { ...ORDER_RESPONSE.order, status: 'Done' },
       });
@@ -382,7 +383,7 @@ describe('payments & orders contract', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.order.status).toBe('Done');
-      expect(mockMarkOrderDone).toHaveBeenCalledWith('ORD-2633', DONE_BODY);
+      expect(mockUpdateOrderStatus).toHaveBeenCalledWith('ORD-2633', DONE_BODY);
     });
 
     it('accepts an order and returns it for the chef', async () => {
@@ -390,7 +391,7 @@ describe('payments & orders contract', () => {
         uid: 'chef-1',
         email: 'chef@everest.engineering',
       });
-      mockMarkOrderAccepted.mockResolvedValue({
+      mockUpdateOrderStatus.mockResolvedValue({
         kind: 'ok',
         order: { ...ORDER_RESPONSE.order, status: 'Accepted' },
       });
@@ -402,7 +403,7 @@ describe('payments & orders contract', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.order.status).toBe('Accepted');
-      expect(mockMarkOrderAccepted).toHaveBeenCalledWith('ORD-2633', {
+      expect(mockUpdateOrderStatus).toHaveBeenCalledWith('ORD-2633', {
         status: 'Accepted',
       });
     });
@@ -412,7 +413,7 @@ describe('payments & orders contract', () => {
         uid: 'chef-1',
         email: 'chef@everest.engineering',
       });
-      mockMarkOrderDone.mockRejectedValue(
+      mockUpdateOrderStatus.mockRejectedValue(
         new OrderValidationError('body must be {"status":"Done"}'),
       );
 
@@ -430,7 +431,7 @@ describe('payments & orders contract', () => {
         uid: 'chef-1',
         email: 'chef@everest.engineering',
       });
-      mockMarkOrderDone.mockResolvedValue({ kind: 'not-found' });
+      mockUpdateOrderStatus.mockResolvedValue({ kind: 'not-found' });
 
       const res = await request(app)
         .patch('/api/v1/orders/ORD-9999/status')
@@ -446,7 +447,7 @@ describe('payments & orders contract', () => {
         uid: 'chef-1',
         email: 'chef@everest.engineering',
       });
-      mockMarkOrderDone.mockResolvedValue({ kind: 'conflict' });
+      mockUpdateOrderStatus.mockResolvedValue({ kind: 'conflict' });
 
       const res = await request(app)
         .patch('/api/v1/orders/ORD-2633/status')
@@ -464,7 +465,7 @@ describe('payments & orders contract', () => {
 
       expect(res.status).toBe(401);
       expect(res.body.error.code).toBe('UNAUTHORIZED');
-      expect(mockMarkOrderDone).not.toHaveBeenCalled();
+      expect(mockUpdateOrderStatus).not.toHaveBeenCalled();
     });
 
     it('returns 403 FORBIDDEN for an authenticated non-chef user', async () => {
@@ -480,7 +481,111 @@ describe('payments & orders contract', () => {
 
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('FORBIDDEN');
-      expect(mockMarkOrderDone).not.toHaveBeenCalled();
+      expect(mockUpdateOrderStatus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('POST /api/v1/orders/:orderId/cancel (016 refund cancellation)', () => {
+    const CHEF_TOKEN = { Authorization: 'Bearer chef-token' };
+    const CANCELLED = {
+      ...ORDER_RESPONSE.order,
+      status: 'Cancelled' as const,
+      razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+      cancelledBy: 'user' as const,
+      refundStatus: 'pending' as const,
+    };
+
+    it('lets the order owner cancel and returns the cancelled order', async () => {
+      mockCancelOrder.mockResolvedValue({ kind: 'ok', order: CANCELLED });
+
+      const res = await request(app)
+        .post('/api/v1/orders/ORD-2633/cancel')
+        .set(AUTH_HEADER);
+
+      expect(res.status).toBe(200);
+      expect(res.body.order.status).toBe('Cancelled');
+      expect(mockCancelOrder).toHaveBeenCalledWith('ORD-2633', 'user-1', false);
+    });
+
+    it('lets an allow-listed chef cancel and flags the chef actor', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'chef-1',
+        email: 'chef@everest.engineering',
+      });
+      mockCancelOrder.mockResolvedValue({
+        kind: 'ok',
+        order: { ...CANCELLED, cancelledBy: 'chef' },
+      });
+
+      const res = await request(app)
+        .post('/api/v1/orders/ORD-2633/cancel')
+        .set(CHEF_TOKEN);
+
+      expect(res.status).toBe(200);
+      expect(mockCancelOrder).toHaveBeenCalledWith('ORD-2633', 'chef-1', true);
+    });
+
+    it('returns 401 UNAUTHORIZED without a bearer token', async () => {
+      const res = await request(app).post('/api/v1/orders/ORD-2633/cancel');
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockCancelOrder).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 NOT_FOUND for an unknown order id', async () => {
+      mockCancelOrder.mockResolvedValue({ kind: 'not-found' });
+
+      const res = await request(app)
+        .post('/api/v1/orders/ORD-9999/cancel')
+        .set(AUTH_HEADER);
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('returns 403 FORBIDDEN when the caller does not own the order', async () => {
+      mockCancelOrder.mockResolvedValue({ kind: 'forbidden' });
+
+      const res = await request(app)
+        .post('/api/v1/orders/ORD-2633/cancel')
+        .set(AUTH_HEADER);
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('returns 409 CONFLICT once the order is no longer cancellable', async () => {
+      mockCancelOrder.mockResolvedValue({ kind: 'conflict' });
+
+      const res = await request(app)
+        .post('/api/v1/orders/ORD-2633/cancel')
+        .set(AUTH_HEADER);
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('CONFLICT');
+    });
+
+    it('returns 422 UNPROCESSABLE when the order has no payment to refund', async () => {
+      mockCancelOrder.mockResolvedValue({ kind: 'unrefundable' });
+
+      const res = await request(app)
+        .post('/api/v1/orders/ORD-2633/cancel')
+        .set(AUTH_HEADER);
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('UNPROCESSABLE');
+    });
+
+    it('surfaces unexpected failures as 500 INTERNAL via errorHandler', async () => {
+      mockCancelOrder.mockRejectedValue(new Error('firestore down'));
+
+      const res = await request(app)
+        .post('/api/v1/orders/ORD-2633/cancel')
+        .set(AUTH_HEADER);
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL');
     });
   });
 });

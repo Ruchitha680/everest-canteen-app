@@ -7,13 +7,14 @@ import {
 } from '../models/paymentIntentModel';
 import {
   OrderValidationError,
+  cancelOrder,
   confirmPaymentAndCreateOrder,
   listCompletedOrders,
   listOrders,
   listPendingOrders,
-  markOrderAccepted,
-  markOrderDone,
+  updateOrderStatus,
 } from '../services/orderService';
+import { isChefIdentity } from '../middleware/requireChef';
 import { created, failure, ok } from '../utils/responses';
 import { writeSseStream } from '../utils/sse';
 import { onOrdersChange } from '../services/ordersEvents';
@@ -85,34 +86,42 @@ export function kitchenListController(
     .catch(next);
 }
 
-export function orderStatusUpdateController(
+/**
+ * Resolves the authenticated uid and the `:orderId` path parameter, writing the
+ * matching 401/400 failure and returning `null` when either is missing.
+ */
+function requireOrderId(
   req: Request,
   res: Response,
-  next: NextFunction,
-): void {
+): { uid: string; orderId: string } | null {
   const { uid } = req as AuthenticatedRequest;
 
   if (!uid) {
     failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
-    return;
+    return null;
   }
 
   const { orderId } = req.params as { orderId?: string };
   if (!orderId) {
     failure(res, 400, 'VALIDATION', 'orderId is required');
-    return;
+    return null;
   }
 
-  const targetStatus = (req.body as { status?: unknown } | null | undefined)
-    ?.status;
+  return { uid, orderId };
+}
 
-  const handler =
-    targetStatus === 'Accepted'
-      ? { run: markOrderAccepted, conflict: 'already accepted' }
-      : { run: markOrderDone, conflict: 'already done' };
+export function orderStatusUpdateController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const context = requireOrderId(req, res);
+  if (context === null) {
+    return;
+  }
+  const { orderId } = context;
 
-  handler
-    .run(orderId, req.body)
+  updateOrderStatus(orderId, req.body)
     .then((result) => {
       if (result.kind === 'ok') {
         ok(res, { order: result.order });
@@ -122,7 +131,12 @@ export function orderStatusUpdateController(
         failure(res, 404, 'NOT_FOUND', `Order ${orderId} not found`);
         return;
       }
-      failure(res, 409, 'CONFLICT', `Order ${orderId} is ${handler.conflict}`);
+      failure(
+        res,
+        409,
+        'CONFLICT',
+        `Order ${orderId} is not eligible for ${String(req.body?.status ?? 'this status')}`,
+      );
     })
     .catch((err: unknown) => {
       if (err instanceof OrderValidationError) {
@@ -131,6 +145,50 @@ export function orderStatusUpdateController(
       }
       next(err);
     });
+}
+
+export function orderCancelController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const context = requireOrderId(req, res);
+  if (context === null) {
+    return;
+  }
+  const { uid, orderId } = context;
+
+  cancelOrder(orderId, uid, isChefIdentity(req))
+    .then((result) => {
+      if (result.kind === 'ok') {
+        ok(res, { order: result.order });
+        return;
+      }
+      if (result.kind === 'not-found') {
+        failure(res, 404, 'NOT_FOUND', `Order ${orderId} not found`);
+        return;
+      }
+      if (result.kind === 'forbidden') {
+        failure(res, 403, 'FORBIDDEN', 'You cannot cancel this order');
+        return;
+      }
+      if (result.kind === 'unrefundable') {
+        failure(
+          res,
+          422,
+          'UNPROCESSABLE',
+          `Order ${orderId} cannot be refunded because it has no payment record`,
+        );
+        return;
+      }
+      failure(
+        res,
+        409,
+        'CONFLICT',
+        `Order ${orderId} can no longer be cancelled`,
+      );
+    })
+    .catch(next);
 }
 
 export function ordersStreamHandler(req: Request, res: Response): void {

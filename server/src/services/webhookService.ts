@@ -1,11 +1,14 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 
 import { getRazorpayWebhookSecret } from '../config/env';
 import {
   getPaymentIntent,
   markPaymentIntentFailed,
 } from '../models/paymentIntentModel';
+import { markOrderRefundByPaymentId } from '../models/orderModel';
 import { createOrderForPaidIntent } from './orderService';
+import { asNonEmptyString, asRoundedAmount } from '../utils/coercion';
+import { timingSafeEquals } from '../utils/timingSafeEquals';
 import { logger } from '../utils/logger';
 
 export class WebhookSignatureError extends Error {
@@ -18,6 +21,8 @@ export class WebhookSignatureError extends Error {
 const PAYMENT_AUTHORIZED_EVENT = 'payment.authorized';
 const PAYMENT_CAPTURED_EVENT = 'payment.captured';
 const PAYMENT_FAILED_EVENT = 'payment.failed';
+const REFUND_PROCESSED_EVENT = 'refund.processed';
+const REFUND_FAILED_EVENT = 'refund.failed';
 
 const AMOUNT_DELTA_TOLERANCE_PAISE = 100;
 
@@ -28,14 +33,7 @@ function signaturesMatch(expected: string, provided: string): boolean {
     .map((part) =>
       part.startsWith('sha256=') ? part.slice('sha256='.length) : part,
     );
-  return candidates.some((candidate) => {
-    const expectedBytes = Buffer.from(expected, 'utf8');
-    const providedBytes = Buffer.from(candidate, 'utf8');
-    if (expectedBytes.length !== providedBytes.length) {
-      return false;
-    }
-    return timingSafeEqual(expectedBytes, providedBytes);
-  });
+  return candidates.some((candidate) => timingSafeEquals(expected, candidate));
 }
 
 interface RazorpayPaymentEntity {
@@ -52,7 +50,20 @@ interface RazorpayWebhookPayload {
     payment?: {
       entity?: RazorpayPaymentEntity;
     };
+    refund?: {
+      entity?: RazorpayRefundWebhookEntity;
+    };
   };
+}
+
+/**
+ * Shape of a refund as it appears in a webhook `refund.entity`. Carries
+ * `payment_id` rather than `status`; the refund API's own response shape is
+ * `RazorpayRefundRecord` in refundService.
+ */
+interface RazorpayRefundWebhookEntity {
+  id?: unknown;
+  payment_id?: unknown;
 }
 
 function paymentEntity(payload: RazorpayWebhookPayload): RazorpayPaymentEntity {
@@ -60,16 +71,9 @@ function paymentEntity(payload: RazorpayWebhookPayload): RazorpayPaymentEntity {
   return inner ? { ...inner } : {};
 }
 
-function asString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim().length > 0
-    ? value.trim()
-    : undefined;
-}
-
-function asAmount(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.round(value)
-    : undefined;
+function refundEntity(payload: RazorpayWebhookPayload): RazorpayRefundWebhookEntity {
+  const inner = payload?.payload?.refund?.entity;
+  return inner ? { ...inner } : {};
 }
 
 export function verifyRazorpayWebhookSignature(
@@ -100,8 +104,8 @@ export async function handleRazorpayWebhook(
 
   const event = typeof payload.event === 'string' ? payload.event : 'unknown';
   const entity = paymentEntity(payload);
-  const razorpayPaymentId = asString(entity.id);
-  const razorpayOrderId = asString(entity.order_id);
+  const razorpayPaymentId = asNonEmptyString(entity.id);
+  const razorpayOrderId = asNonEmptyString(entity.order_id);
 
   if (event === PAYMENT_CAPTURED_EVENT) {
     if (!razorpayOrderId || !razorpayPaymentId) {
@@ -141,7 +145,39 @@ export async function handleRazorpayWebhook(
     return;
   }
 
+  if (event === REFUND_PROCESSED_EVENT || event === REFUND_FAILED_EVENT) {
+    const refund = refundEntity(payload);
+    const refundPaymentId = asNonEmptyString(refund.payment_id) ?? razorpayPaymentId;
+    const refundId = asNonEmptyString(refund.id);
+
+    if (!refundPaymentId) {
+      logger.warn(
+        `[Webhook] ${event} without a payment id; ignoring (event=${event})`,
+      );
+      return;
+    }
+
+    await handleRefundSettled(
+      refundPaymentId,
+      event === REFUND_PROCESSED_EVENT ? 'processed' : 'failed',
+      refundId,
+    );
+    return;
+  }
+
   logger.info(`[Webhook] Ignoring unsupported event=${event}`);
+}
+
+async function handleRefundSettled(
+  razorpayPaymentId: string,
+  refundStatus: 'processed' | 'failed',
+  refundId?: string,
+): Promise<void> {
+  await markOrderRefundByPaymentId(razorpayPaymentId, refundStatus, refundId);
+  logger.info(
+    `[Webhook] refund.${refundStatus} for payment ${razorpayPaymentId} ` +
+      `(refund ${refundId ?? 'unknown'}) reconciled`,
+  );
 }
 
 async function handlePaidPayment(
@@ -163,7 +199,7 @@ async function handlePaidPayment(
     return;
   }
 
-  const paidAmount = asAmount(entity.amount);
+  const paidAmount = asRoundedAmount(entity.amount);
   if (
     paidAmount !== undefined &&
     Math.abs(paidAmount - intent.amountPaise) > AMOUNT_DELTA_TOLERANCE_PAISE

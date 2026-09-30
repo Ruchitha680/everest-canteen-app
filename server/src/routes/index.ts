@@ -27,6 +27,7 @@ import { razorpayWebhookController } from '../controllers/webhookController';
 import {
   kitchenListController,
   kitchenStreamHandler,
+  orderCancelController,
   orderStatusUpdateController,
   ordersCreateController,
   ordersListController,
@@ -133,6 +134,12 @@ export function createRouter(): Router {
     requireAuth,
     requireChef,
     orderStatusUpdateController,
+  );
+
+  router.post(
+    '/api/v1/orders/:orderId/cancel',
+    requireAuth,
+    orderCancelController,
   );
 
   router.get('/api/v1/menu/items', listMenuHandler);
