@@ -102,8 +102,8 @@ describe('SplashScreen', () => {
       darkRoot.root.findByType(View).props.style,
     ).backgroundColor;
 
-    expect(lightBackground).toBe(light.colors.splashBackground);
-    expect(darkBackground).toBe(dark.colors.splashBackground);
+    expect(lightBackground).toBe(light.colors.accent);
+    expect(darkBackground).toBe(dark.colors.accent);
     expect(darkBackground).toBe(lightBackground);
   });
 
