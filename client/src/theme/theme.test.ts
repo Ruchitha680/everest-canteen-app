@@ -4,7 +4,7 @@ const HEX = /^#[0-9A-F]{6}$/i;
 
 const HERO_TOKENS = [
   'background',
-  'textPrimary',
+  'textOnAccent',
   'accent',
   'price',
   'activeTab',
@@ -57,7 +57,7 @@ describe('theme', () => {
       expect(dark[token]).toBe(light[token]);
     });
     expect(light.background).toBe('#E3A73B');
-    expect(light.textPrimary).toBe('#FFFFFF');
+    expect(light.textOnAccent).toBe('#FFFFFF');
   });
 
   it('keeps text sitting on accent surfaces white in both modes', () => {
