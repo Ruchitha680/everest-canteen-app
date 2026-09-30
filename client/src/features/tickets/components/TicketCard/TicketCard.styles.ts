@@ -15,7 +15,7 @@ export const createStyles = (
     card: {
       flexDirection: 'row',
       backgroundColor: colors.card,
-      borderColor: colors.cardBorder,
+      borderColor: colors.border,
       borderRadius: radius.ticketCard,
       borderWidth: 1,
       padding: s(spacing.lg + 6),
