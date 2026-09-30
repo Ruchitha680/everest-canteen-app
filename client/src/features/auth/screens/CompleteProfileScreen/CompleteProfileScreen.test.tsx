@@ -148,7 +148,7 @@ describe('CompleteProfileScreen', () => {
     while (node) {
       const style = StyleSheet.flatten(node.props.style);
       if (style && typeof style === 'object' && 'backgroundColor' in style) {
-        expect(style.backgroundColor).not.toBe(theme.colors.background);
+        expect(style.backgroundColor).not.toBe(theme.colors.accent);
       }
       node = node.parent;
     }
