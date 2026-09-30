@@ -297,8 +297,6 @@
     "cancelDialogBody": "{amount} will be refunded to your Bank account within 2-10 working days.",
     "cancelAndRefundAction": "Cancel & Refund",
     "keepOrderAction": "Keep order",
-    "cancelRequested": "Your order was cancelled. {amount} will be refunded to your original payment method, usually within 5-7 working days.",
-    "cancelRefundUnconfirmed": "Your order was cancelled. The refund of {amount} is being processed and may take a few minutes to appear.",
     "cancelFailed": "Couldn't cancel this order. Please try again.",
     "cancelNotAllowed": "You can't cancel this order right now. Please contact the canteen.",
     "cancelUnrefundable": "This order can't be refunded, so it was left as it is. Please contact the canteen.",

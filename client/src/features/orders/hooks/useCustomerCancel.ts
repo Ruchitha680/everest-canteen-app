@@ -66,17 +66,7 @@ export function useCustomerCancel({
         return;
       }
       try {
-        const result = await cancelOwnOrder(token, order.orderId);
-        const refundAmountPaise =
-          result.order.refundAmountPaise ?? order.amountPaise;
-        setNotice(
-          result.order.refundStatus === 'pending'
-            ? interpolateOrderAmount(
-                strings.orders.cancelRefundUnconfirmed,
-                refundAmountPaise,
-              )
-            : interpolateOrderAmount(strings.orders.cancelRequested, refundAmountPaise),
-        );
+        await cancelOwnOrder(token, order.orderId);
         await optimisticallySetUserOrderStatus(order.orderId, 'Cancelled');
       } catch (err) {
         if (err instanceof ApiError) {
@@ -86,7 +76,10 @@ export function useCustomerCancel({
             setNotice(strings.orders.cancelNotAllowed);
           } else if (err.code === 'UNPROCESSABLE') {
             setNotice(
-              interpolateOrderAmount(strings.orders.cancelUnrefundable, order.amountPaise),
+              interpolateOrderAmount(
+                strings.orders.cancelUnrefundable,
+                order.amountPaise,
+              ),
             );
           } else {
             setNotice(strings.orders.cancelFailed);

@@ -369,13 +369,8 @@ describe('customer cancel on the Orders screen', () => {
     expect(mockCancelOwnOrder).toHaveBeenCalledWith('tok-1', 'ORD-2633');
     expect(mockOptimistic).toHaveBeenCalledWith('ORD-2633', 'Cancelled');
     expect(
-      tree.root.findByProps({ testID: 'orders-cancel-notice' }).props.children,
-    ).toBe(
-      strings.orders.cancelRequested.replace(
-        '{amount}',
-        formatOrderAmount(PLACED.amountPaise),
-      ),
-    );
+      tree.root.findAllByProps({ testID: 'orders-cancel-notice' }),
+    ).toHaveLength(0);
   });
 
   it('names the exact refund amount in the confirmation dialog', async () => {

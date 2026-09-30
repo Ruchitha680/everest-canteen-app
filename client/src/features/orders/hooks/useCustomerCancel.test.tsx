@@ -117,10 +117,7 @@ describe('useCustomerCancel', () => {
     expect(mockCancelOwnOrder).toHaveBeenCalledWith('tok-1', 'ORD-2633');
     expect(mockOptimistic).toHaveBeenCalledWith('ORD-2633', 'Cancelled');
     expect(refreshOrders).toHaveBeenCalled();
-    expect(result().notice).toBe(
-      'Your order was cancelled. \u20b920.00 will be refunded to your original ' +
-        'payment method, usually within 5-7 working days.',
-    );
+    expect(result().notice).toBeNull();
     expect(result().pendingCancelOrder).toBeNull();
     expect(result().cancellingOrderId).toBeNull();
   });
@@ -171,7 +168,7 @@ describe('useCustomerCancel', () => {
     );
   });
 
-  it('tells the customer the refund is still being processed', async () => {
+  it('shows no refund notice while the refund is still processing', async () => {
     const { result } = await renderHook();
     mockCancelOwnOrder.mockResolvedValue({
       order: {
@@ -187,13 +184,11 @@ describe('useCustomerCancel', () => {
       await result().confirmCancel();
     });
 
-    expect(result().notice).toBe(
-      'Your order was cancelled. The refund of \u20b920.00 is being processed ' +
-        'and may take a few minutes to appear.',
-    );
+    expect(result().notice).toBeNull();
+    expect(mockOptimistic).toHaveBeenCalledWith('ORD-2633', 'Cancelled');
   });
 
-  it('falls back to the order total when the response omits the refund amount', async () => {
+  it('shows no notice when the response omits the refund fields', async () => {
     const { result } = await renderHook();
     mockCancelOwnOrder.mockResolvedValue({
       order: { ...PLACED, status: 'Cancelled' },
@@ -204,7 +199,7 @@ describe('useCustomerCancel', () => {
       await result().confirmCancel();
     });
 
-    expect(result().notice).toContain('\u20b920.00');
+    expect(result().notice).toBeNull();
   });
 
   it('explains an unrefundable order when the server rejects with 422', async () => {
