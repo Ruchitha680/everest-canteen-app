@@ -119,6 +119,17 @@ description: "Task list for implementing the Offline Screen feature"
 - [X] T027 Run full quality gates from repo root: `npm run test:client`, `npm run typecheck`, `npm run lint:client`, `npm run format:check:client` — all green; no unrelated files changed; no iOS-specific code introduced (Definition of Done)
 - [ ] T028 [MANUAL]  Manual regression on Web and Android: normal online app flows (login, menu, cart, orders) unchanged (FR-008) and verify quickstart steps end-to-end
 
+### Bugfix follow-up — Offline screen on reload with a working connection
+
+- [X] T029 `reachability.ts`: add `classifyNetInfoState` (`online` / `offline` / `unknown`) so a failed reachability probe is treated as unproven rather than as proof of no internet, and add `verifyOnline()` (refresh + probe) for the gate
+- [X] T030 `reachability.ts`: stop probing the empty base URL — `apiBaseUrl()` returns `''` when `EXPO_PUBLIC_API_BASE_URL` is unset, and `fetch('')` resolves the current page on Web (so a genuinely offline device would "recover") while rejecting on native (so recovery never works)
+- [X] T031 `useConnectivity.ts`: remove the unconditional first-reading branch that latched the gate on NetInfo's cached pre-reload value; the gate now latches only after the debounce **and** a backend verification confirms the outage
+- [X] T032 `useConnectivity.ts`: coalesce request-failure broadcasts into a single refresh per window, discard stale verification results, and clear the resume-grace timer in `forceOnline`
+- [X] T033 `apiClient.ts`: do not broadcast `networkRequestFailed` for aborted requests (a cancelled startup request is not an outage). The thrown `ApiError` contract is unchanged
+- [X] T034 `OfflineGate.tsx`: render `LoadingScreen` while `isPending` instead of a blank surface
+- [X] T035 Invert `useConnectivity.test.tsx` "first offline reading decides immediately without the settle window" — it asserted the defect. Add regression coverage for stale first readings, Wi-Fi-without-internet, coalescing, stale/unmounted verification results, `classifyNetInfoState`, the empty-base-URL guard, and abort suppression
+- [ ] T036 [MANUAL] Reload the Web app and the Android build ~10x on a working connection and confirm the Offline screen never appears; then confirm Airplane Mode still shows it and **Try Again** restores access (this is the only proof the reported symptom is gone)
+
 ---
 
 ## Dependencies & Execution Order
