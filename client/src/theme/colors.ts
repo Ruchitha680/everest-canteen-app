@@ -91,10 +91,6 @@ export const lightColors = {
   inactiveTab: palette.mutedGray,
 
   border: palette.borderCream,
-  cardBorder: palette.borderCream,
-  inactiveCategoryBorder: palette.borderCream,
-  tabBorder: palette.borderCream,
-  actionBorder: palette.borderCream,
 
   actionBg: palette.grayBackground,
 
@@ -165,10 +161,6 @@ export const darkColors = {
   inactiveTab: palette.darkMuted,
 
   border: palette.darkBorder,
-  cardBorder: palette.darkBorder,
-  inactiveCategoryBorder: palette.darkBorder,
-  tabBorder: palette.darkBorder,
-  actionBorder: palette.darkBorder,
 
   actionBg: palette.darkActionBg,
 
