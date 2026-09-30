@@ -220,6 +220,16 @@ function distinctCardIds(tree: renderer.ReactTestRenderer): string[] {
   return [...new Set(ids)];
 }
 
+const RENDER_WINDOW = 10;
+
+function expectedWindow(categoryId: string): Set<string> {
+  return new Set(
+    MENU_ITEMS.filter((item) => item.categoryId === categoryId)
+      .map((item) => `menu-item-${item.id}`)
+      .slice(0, RENDER_WINDOW),
+  );
+}
+
 function cardsById(tree: renderer.ReactTestRenderer, id: string) {
   return tree.root.findAll((node) => node.props.testID === `menu-item-${id}`);
 }
@@ -347,10 +357,12 @@ describe('MenuScreen', () => {
     await act(async () => {
       findOne(tree, 'category-pill-breakfast').props.onPress('breakfast');
     });
+    await act(async () => {
+      findOne(tree, 'menu-search-input').props.onChangeText('Honey Tea');
+    });
     const breakfastIds = distinctCardIds(tree);
-    expect(breakfastIds.some((id) => id.startsWith('menu-item-custom-'))).toBe(
-      true,
-    );
+    expect(breakfastIds).toHaveLength(1);
+    expect(breakfastIds[0]).toMatch(/^menu-item-custom-/);
   });
 
   it('shows Save button when opening the edit modal via the card pill', async () => {
@@ -467,7 +479,8 @@ describe('MenuScreen', () => {
     const breakfastCount = MENU_ITEMS.filter(
       (item) => item.categoryId === 'breakfast',
     ).length;
-    expect(distinctCardIds(tree)).toHaveLength(breakfastCount);
+    expect(breakfastCount).toBeGreaterThan(RENDER_WINDOW);
+    expect(new Set(distinctCardIds(tree))).toEqual(expectedWindow('breakfast'));
 
     await act(async () => {
       findOne(tree, 'category-pill-lunch').props.onPress('lunch');
@@ -479,6 +492,20 @@ describe('MenuScreen', () => {
       ),
     );
     expect(new Set(distinctCardIds(tree))).toEqual(lunchIds);
+  });
+
+  it('mounts only the first window of cards and keeps the chrome mounted', async () => {
+    const tree = await renderMenu('chef');
+
+    const ordered = MENU_ITEMS.map((item) => `menu-item-${item.id}`);
+    expect(ordered.length).toBeGreaterThan(RENDER_WINDOW);
+    expect(distinctCardIds(tree)).toEqual(ordered.slice(0, RENDER_WINDOW));
+    expect(exists(tree, `menu-item-${ordered[ordered.length - 1]}`)).toBe(
+      false,
+    );
+
+    expect(exists(tree, 'category-filter-bar')).toBe(true);
+    expect(exists(tree, 'category-heading')).toBe(true);
   });
 
   it('renders the empty state for a category with zero items', async () => {
@@ -512,10 +539,7 @@ describe('MenuScreen', () => {
     await act(async () => {
       findOne(tree, 'menu-search-input').props.onChangeText('   ');
     });
-    const breakfastCount = MENU_ITEMS.filter(
-      (entry) => entry.categoryId === 'breakfast',
-    ).length;
-    expect(distinctCardIds(tree)).toHaveLength(breakfastCount);
+    expect(new Set(distinctCardIds(tree))).toEqual(expectedWindow('breakfast'));
   });
 
   it('shows a dedicated state when no item matches the search', async () => {
@@ -593,17 +617,23 @@ describe('MenuScreen', () => {
     });
 
     const drinks = MENU_ITEMS.filter((item) => item.categoryId === 'drinks');
+    const lastDrink = drinks[drinks.length - 1]!;
+    expect(drinks.length).toBeGreaterThan(RENDER_WINDOW);
 
-    for (const drink of [...drinks].reverse()) {
-      await act(async () => {
-        findOne(tree, `delete-${drink.id}`).props.onPress();
-      });
-      await act(async () => {
-        findOne(tree, 'confirm-delete-accept').props.onPress();
-      });
-    }
+    await act(async () => {
+      findOne(tree, 'menu-search-input').props.onChangeText(lastDrink.name);
+    });
+    expect(distinctCardIds(tree)).toEqual([`menu-item-${lastDrink.id}`]);
 
-    expect(exists(tree, 'empty-category-state')).toBe(true);
+    await act(async () => {
+      findOne(tree, `delete-${lastDrink.id}`).props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'confirm-delete-accept').props.onPress();
+    });
+
+    expect(exists(tree, `menu-item-${lastDrink.id}`)).toBe(false);
+    expect(exists(tree, 'search-empty-state')).toBe(true);
   });
 
   it('hides an item into the unavailable treatment and reflects it for users', async () => {
