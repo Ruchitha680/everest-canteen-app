@@ -90,7 +90,7 @@ export const createStyles = (
     avatarInitial: {
       fontFamily: fonts.bold,
       fontSize: typography.size.md,
-      color: colors.textPrimary,
+      color: colors.textOnAccent,
     },
     skeletonNameShape: {
       alignSelf: 'flex-start',
