@@ -88,7 +88,6 @@ export const lightColors = {
   text: palette.textGray,
   textSecondary: palette.textSecondaryGray,
   muted: palette.mutedGray,
-  inactiveTab: palette.mutedGray,
 
   border: palette.borderCream,
 
@@ -158,7 +157,6 @@ export const darkColors = {
   text: palette.darkText,
   textSecondary: palette.darkTextSecondary,
   muted: palette.darkMuted,
-  inactiveTab: palette.darkMuted,
 
   border: palette.darkBorder,
 
