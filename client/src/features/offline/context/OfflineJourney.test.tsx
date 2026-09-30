@@ -9,11 +9,16 @@ jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 import { OfflineGate } from '../components/OfflineGate/OfflineGate';
 
 const mockCheckReachability = jest.fn();
+const mockVerifyOnline = jest.fn();
 
-jest.mock('../services/reachability', () => ({
-  checkReachability: () => mockCheckReachability(),
-  configureReachability: jest.fn(),
-}));
+jest.mock('../services/reachability', () => {
+  const actual = jest.requireActual('../services/reachability');
+  return {
+    ...actual,
+    checkReachability: () => mockCheckReachability(),
+    verifyOnline: () => mockVerifyOnline(),
+  };
+});
 
 const mockSession = {
   isLoading: false,
@@ -53,6 +58,8 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
   beforeEach(() => {
     jest.useFakeTimers();
     mockCheckReachability.mockReset();
+    mockVerifyOnline.mockReset();
+    mockVerifyOnline.mockResolvedValue(true);
     mockSession.role = 'user';
     mockSession.isLoading = false;
     mockSession.user = { uid: 'uid-1', email: 'member@everest.engineering' };
@@ -60,6 +67,7 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
     (NetInfo.fetch as jest.Mock).mockResolvedValue(
       netInfoState(true, true) as unknown as NetInfoState,
     );
+    (NetInfo.refresh as jest.Mock).mockClear();
     (NetInfo.addEventListener as jest.Mock).mockClear();
     (NetInfo.addEventListener as jest.Mock).mockImplementation(() => jest.fn());
   });
@@ -80,7 +88,8 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
     return tree;
   }
 
-  const enterOffline = async () => {
+  const enterOffline = async (verificationSaysOnline = false) => {
+    mockVerifyOnline.mockResolvedValue(verificationSaysOnline);
     await act(async () => {
       netInfoListener()(netInfoState(false, false));
     });
@@ -88,6 +97,48 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
       jest.advanceTimersByTime(2000);
     });
   };
+
+  it('does not block a reload whose first offline reading is stale — verification says online', async () => {
+    const tree = await renderApp();
+
+    await enterOffline(true);
+
+    expect(mockVerifyOnline).toHaveBeenCalled();
+    expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
+      0,
+    );
+    expect(
+      tree.root
+        .findAllByType(Text)
+        .some((node) => String(node.props.children).includes('CONTENT')),
+    ).toBe(true);
+  });
+
+  it('regression: reloading with no connectivity never renders the app behind the Offline screen', async () => {
+    (NetInfo.fetch as jest.Mock).mockResolvedValue(
+      netInfoState(false, false) as unknown as NetInfoState,
+    );
+    mockVerifyOnline.mockResolvedValue(false);
+    const tree = await renderApp();
+
+    const appIsRendered = () =>
+      tree.root
+        .findAllByType(Text)
+        .some((node) => String(node.props.children).includes('CONTENT'));
+
+    expect(appIsRendered()).toBe(false);
+    expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
+      0,
+    );
+
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+
+    expect(
+      tree.root.findAllByProps({ testID: 'offline-screen' }).length,
+    ).toBeGreaterThan(0);
+  });
 
   it('shows the overlay on a real offline reading and hides it on auto-recovery (no retry)', async () => {
     const tree = await renderApp();
