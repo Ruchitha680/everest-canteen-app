@@ -3,8 +3,13 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { randomInt } from 'node:crypto';
 
 import type { OrderDocument } from '../types/order';
+import { ONGOING_ORDER_STATUSES } from '../types/order';
 
 export const ORDER_TTL_HOURS = 72;
+
+export function isOngoingOrderStatus(status: OrderDocument['status']): boolean {
+  return (ONGOING_ORDER_STATUSES as readonly string[]).includes(status);
+}
 
 const MAX_ORDER_ID_ATTEMPTS = 5;
 
@@ -111,7 +116,7 @@ export async function hasOngoingOrders(uid: string): Promise<boolean> {
   const snapshot = await db
     .collection('orders')
     .where('uid', '==', uid)
-    .where('status', '==', 'Confirmed')
+    .where('status', 'in', [...ONGOING_ORDER_STATUSES])
     .limit(1)
     .get();
   return !snapshot.empty;
@@ -123,11 +128,11 @@ export async function listConfirmedOrdersNewestFirst(): Promise<
   const db = getCanteenFirestore();
   const snapshot = await db
     .collection('orders')
-    .where('status', '==', 'Confirmed')
+    .where('status', 'in', [...ONGOING_ORDER_STATUSES])
     .get();
   return snapshot.docs
     .map((entry) => entry.data() as OrderDocument)
-    .filter((order) => order.status === 'Confirmed')
+    .filter((order) => isOngoingOrderStatus(order.status))
     .sort((a, b) => {
       if (a.createdAt !== b.createdAt) {
         return a.createdAt < b.createdAt ? 1 : -1;
@@ -151,6 +156,35 @@ export async function listDoneOrdersDescending(): Promise<OrderDocument[]> {
       }
       return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
     });
+}
+
+export type OrderAcceptedOutcome = 'updated' | 'missing' | 'already-accepted';
+
+export async function transitionOrderToAccepted(
+  orderId: string,
+): Promise<OrderAcceptedOutcome> {
+  const found = await findOrderByOrderId(orderId);
+  if (!found) {
+    return 'missing';
+  }
+
+  const db = getCanteenFirestore();
+  return db.runTransaction(async (tx) => {
+    const ref = db.collection('orders').doc(found.id);
+    const snapshot = await tx.get(ref);
+    if (!snapshot.exists) {
+      return 'missing';
+    }
+    const current = snapshot.data() as OrderDocument | undefined;
+    if (!current || current.orderId !== orderId) {
+      return 'missing';
+    }
+    if (current.status !== 'Confirmed') {
+      return 'already-accepted';
+    }
+    tx.update(ref, { status: 'Accepted' });
+    return 'updated';
+  });
 }
 
 export type OrderDoneOutcome = 'updated' | 'missing' | 'already-done';

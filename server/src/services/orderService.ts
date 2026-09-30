@@ -12,6 +12,7 @@ import {
   listDoneOrdersDescending,
   listOrdersByUid,
   orderWithinRetention,
+  transitionOrderToAccepted,
   transitionOrderToDone,
 } from '../models/orderModel';
 import { normalizeIndianPhone } from '../utils/phone';
@@ -26,6 +27,7 @@ import type {
 import type { UserDocument } from '../types/user';
 import {
   sendNewOrderToChefs,
+  sendOrderAcceptedNotification,
   sendOrderCompletedNotification,
   sendOrderPlacedUserNotification,
 } from './notificationService';
@@ -548,7 +550,7 @@ export async function listCompletedOrders(): Promise<OrdersListResponse> {
   return { orders: orders.filter((order) => orderWithinRetention(order)) };
 }
 
-export type OrderDoneResult =
+export type OrderStatusUpdateResult =
   | {
       kind: 'ok';
       order: OrderDocument;
@@ -560,23 +562,72 @@ export type OrderDoneResult =
       kind: 'conflict';
     };
 
+export type OrderDoneResult = OrderStatusUpdateResult;
+
+export type OrderAcceptedResult = OrderStatusUpdateResult;
+
+function hasExactStatusBody(rawBody: unknown, expected: string): boolean {
+  const body = rawBody as { status?: unknown } | null | undefined;
+  return (
+    body !== null &&
+    typeof body === 'object' &&
+    Object.keys(body).length === 1 &&
+    body.status === expected
+  );
+}
+
+export async function markOrderAccepted(
+  orderId: string,
+  rawBody: unknown,
+): Promise<OrderAcceptedResult> {
+  if (!hasExactStatusBody(rawBody, 'Accepted')) {
+    throw new OrderValidationError('body must be {"status":"Accepted"}');
+  }
+
+  const outcome = await transitionOrderToAccepted(orderId);
+
+  if (outcome === 'missing') {
+    return {
+      kind: 'not-found',
+    };
+  }
+
+  if (outcome === 'already-accepted') {
+    return {
+      kind: 'conflict',
+    };
+  }
+
+  const found = await findOrderByOrderId(orderId);
+
+  if (!found) {
+    return {
+      kind: 'ok',
+      order: {
+        orderId,
+        status: 'Accepted',
+      } as OrderDocument,
+    };
+  }
+
+  try {
+    emitOrdersChange({ uid: found.data.uid });
+    await sendOrderAcceptedNotification(found.data);
+  } catch (err) {
+    logger.error('[Order] Error triggering accept notification:', err);
+  }
+
+  return {
+    kind: 'ok',
+    order: found.data,
+  };
+}
+
 export async function markOrderDone(
   orderId: string,
   rawBody: unknown,
 ): Promise<OrderDoneResult> {
-  const body = rawBody as
-    | {
-        status?: unknown;
-      }
-    | null
-    | undefined;
-
-  if (
-    body === null ||
-    typeof body !== 'object' ||
-    Object.keys(body).length !== 1 ||
-    body.status !== 'Done'
-  ) {
+  if (!hasExactStatusBody(rawBody, 'Done')) {
     throw new OrderValidationError('body must be {"status":"Done"}');
   }
 

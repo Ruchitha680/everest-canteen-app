@@ -10,6 +10,7 @@ import {
   ORDER_TTL_HOURS,
   orderExpireAt,
   orderWithinRetention,
+  transitionOrderToAccepted,
   transitionOrderToDone,
 } from './orderModel';
 import type { OrderDocument } from '../types/order';
@@ -188,7 +189,30 @@ describe('orderModel', () => {
         tieOlderRef,
         tieEarlierRef,
       ]);
-      expect(query.where).toHaveBeenCalledWith('status', '==', 'Confirmed');
+      expect(query.where).toHaveBeenCalledWith('status', 'in', [
+        'Confirmed',
+        'Accepted',
+      ]);
+    });
+
+    it('keeps Accepted orders in the queue so a preparing order survives a refetch', async () => {
+      const preparing: OrderDocument = {
+        ...ORDER,
+        orderId: 'ORD-4444',
+        status: 'Accepted',
+        createdAt: '2026-08-24T09:00:00.000Z',
+      };
+      const later: OrderDocument = {
+        ...ORDER,
+        orderId: 'ORD-2222',
+        createdAt: '2026-08-24T05:00:00.000Z',
+      };
+      setupStatusQuery([later, preparing]);
+
+      expect(await listConfirmedOrdersNewestFirst()).toStrictEqual([
+        preparing,
+        later,
+      ]);
     });
 
     it('returns an empty queue when nothing is pending', async () => {
@@ -335,7 +359,7 @@ describe('orderModel', () => {
     });
   });
 
-  describe('transitionOrderToDone (009 mark as done)', () => {
+  describe('order status transitions', () => {
     interface TxHarness {
       where: jest.Mock;
       limit: jest.Mock;
@@ -512,6 +536,81 @@ describe('orderModel', () => {
 
       const outcomes = [first, second].sort();
       expect(outcomes).toStrictEqual(['already-done', 'updated']);
+      expect(harness.txUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('still completes an Accepted order so the chef can mark a prepared order Done', async () => {
+      const harness = setupTransaction({ ...ORDER, status: 'Accepted' });
+
+      await expect(transitionOrderToDone('ORD-1234')).resolves.toBe('updated');
+
+      expect(harness.state()?.status).toBe('Done');
+      expect(harness.state()?.completedAt).toEqual(expect.any(String));
+    });
+
+    it('flips a Confirmed order to Accepted exactly once inside a transaction', async () => {
+      const harness = setupTransaction(ORDER);
+
+      await expect(transitionOrderToAccepted('ORD-1234')).resolves.toBe(
+        'updated',
+      );
+
+      expect(harness.where).toHaveBeenCalledWith('orderId', '==', 'ORD-1234');
+      expect(harness.state()?.status).toBe('Accepted');
+    });
+
+    it('writes only the status so the 013 TTL fields stay Done-only', async () => {
+      const harness = setupTransaction(ORDER);
+
+      await transitionOrderToAccepted('ORD-1234');
+
+      expect(harness.txUpdate.mock.calls[0]![1]).toStrictEqual({
+        status: 'Accepted',
+      });
+      expect(harness.state()?.completedAt).toBeUndefined();
+      expect(harness.state()?.expireAt).toBeUndefined();
+    });
+
+    it('reports missing when the order id does not exist and skips the transaction', async () => {
+      const harness = setupTransaction(null);
+
+      await expect(transitionOrderToAccepted('ORD-9999')).resolves.toBe(
+        'missing',
+      );
+      expect(mockRunTransaction).not.toHaveBeenCalled();
+      expect(harness.state()).toBeNull();
+    });
+
+    it('reports already-accepted without rewriting on a repeat accept', async () => {
+      const harness = setupTransaction({ ...ORDER, status: 'Accepted' });
+
+      await expect(transitionOrderToAccepted('ORD-1234')).resolves.toBe(
+        'already-accepted',
+      );
+      expect(harness.txUpdate).not.toHaveBeenCalled();
+    });
+
+    it('refuses to accept an order that is already Done', async () => {
+      const harness = setupTransaction({ ...ORDER, status: 'Done' });
+
+      await expect(transitionOrderToAccepted('ORD-1234')).resolves.toBe(
+        'already-accepted',
+      );
+      expect(harness.txUpdate).not.toHaveBeenCalled();
+    });
+
+    it('yields exactly one updated outcome for a concurrent double-accept', async () => {
+      const harness = setupTransaction(ORDER);
+
+      const [first, second] = [
+        await transitionOrderToAccepted('ORD-1234'),
+        await transitionOrderToAccepted('ORD-1234'),
+      ];
+
+      expect([first, second].sort()).toStrictEqual([
+        'already-accepted',
+        'updated',
+      ]);
       expect(harness.txUpdate).toHaveBeenCalledTimes(1);
     });
   });

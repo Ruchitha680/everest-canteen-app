@@ -127,6 +127,7 @@ jest.mock('../../../toast/context/ToastContext', () => ({
 }));
 
 let mockStoredUserOrders: OrderSummary[] | null = null;
+let mockPushUserOrders: (() => void) | undefined;
 const mockOptimistic = jest.fn();
 
 jest.mock('../../services/userOrdersStorage', () => ({
@@ -136,7 +137,10 @@ jest.mock('../../services/userOrdersStorage', () => ({
   optimisticallySetUserOrderStatus: (...args: unknown[]) =>
     mockOptimistic(...args),
   fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
-  subscribeToUserOrders: () => () => undefined,
+  subscribeToUserOrders: (handler: () => void) => {
+    mockPushUserOrders = handler;
+    return () => undefined;
+  },
 }));
 
 let mockRefundFeature = true;
@@ -225,6 +229,7 @@ describe('customer cancel on the Orders screen', () => {
     mockCancelOwnOrder.mockReset();
     mockListOrders.mockReset();
     mockListOrders.mockResolvedValue({ orders: [PLACED] });
+    mockPushUserOrders = undefined;
   });
 
   it('shows a Cancel pill in the header slot for a placed order', async () => {
@@ -346,5 +351,28 @@ describe('customer cancel on the Orders screen', () => {
     expect(
       tree.root.findByProps({ children: strings.orders.accepted }),
     ).toBeDefined();
+  });
+
+  it('flips to Preparing and drops the cancel pill when the chef accepts in real time', async () => {
+    const tree = await renderScreen();
+
+    expect(
+      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
+    ).toBeDefined();
+
+    await act(async () => {
+      mockStoredUserOrders = [{ ...PLACED, status: 'Accepted' }];
+      mockPushUserOrders?.();
+      await flushMicrotasks();
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.orders.accepted }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
+    ).toThrow();
+    expect(mockCancelOwnOrder).not.toHaveBeenCalled();
+    expect(mockListOrders).toHaveBeenCalledTimes(1);
   });
 });

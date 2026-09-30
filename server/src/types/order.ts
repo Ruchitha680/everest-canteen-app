@@ -1,6 +1,11 @@
 import type { Timestamp } from 'firebase-admin/firestore';
 
-export type OrderStatus = 'Confirmed' | 'Done';
+export type OrderStatus = 'Confirmed' | 'Accepted' | 'Done';
+
+export const ONGOING_ORDER_STATUSES: readonly OrderStatus[] = [
+  'Confirmed',
+  'Accepted',
+];
 
 export interface OrderLineItem {
   itemId: string;
