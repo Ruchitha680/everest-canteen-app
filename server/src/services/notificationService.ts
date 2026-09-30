@@ -144,14 +144,12 @@ function buildOrderAcceptedNotificationPayload(
 function buildOrderCancelledNotificationPayload(
   order: OrderDocument,
 ): NotificationPayload {
-  const refunded = order.refundStatus === 'refunded';
   return {
     title: 'Order cancelled 🚫',
-    body: refunded
-      ? 'Your refund of ₹' +
-        (order.amountPaise / 100).toFixed(2) +
-        ' has been initiated.'
-      : 'Your refund is being processed and will reach you shortly.',
+    body:
+      'Your refund of ₹' +
+      (order.amountPaise / 100).toFixed(2) +
+      ' has been initiated.',
     data: {
       orderId: order.orderId,
       items: JSON.stringify(order.items),
@@ -228,8 +226,6 @@ async function sendWithRetry(
   const app = ensureFirebaseAdminApp();
   const messaging = getMessaging(app);
 
-  // One push per destination token: stale/multiple registrations for the same
-  // browser must never result in stacked duplicate notifications.
   let currentMessages = messages.filter(
     (msg, index, all) =>
       all.findIndex((candidate) => candidate.token === msg.token) === index,
