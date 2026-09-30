@@ -94,7 +94,6 @@ export const lightColors = {
   actionBg: palette.grayBackground,
 
   green: palette.greenDark,
-  greenBorder: palette.greenDark,
   lightGreen: palette.greenLight,
   success: palette.successGreen,
 
@@ -163,7 +162,6 @@ export const darkColors = {
   actionBg: palette.darkActionBg,
 
   green: palette.darkGreen,
-  greenBorder: palette.darkGreen,
   lightGreen: palette.darkGreenBg,
   success: palette.darkGreen,
 
