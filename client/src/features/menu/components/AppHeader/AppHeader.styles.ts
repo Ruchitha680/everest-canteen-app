@@ -58,7 +58,7 @@ export const createStyles = (
     navLabel: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
-      color: colors.inactiveTab,
+      color: colors.muted,
     },
     ordersDot: {
       position: 'absolute',
