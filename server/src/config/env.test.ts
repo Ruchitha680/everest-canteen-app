@@ -1,5 +1,10 @@
 import { loadEnv } from './env';
-import { getChefEmail, getRazorpayKeyId, getRazorpayKeySecret } from './env';
+import {
+  getChefEmail,
+  getRazorpayKeyId,
+  getRazorpayKeySecret,
+  getRefundRetryMaxAttempts,
+} from './env';
 
 const ORIGINAL_ENV = { ...process.env };
 const VALID_ENV = { EXPO_PUBLIC_USER_DOMAIN: 'everest.engineering' };
@@ -137,5 +142,63 @@ describe('Chef email accessor (009-realtime-order-sync)', () => {
     Object.assign(process.env, { CHEF_EMAIL: '   ' });
 
     expect(() => getChefEmail()).toThrow(/CHEF_EMAIL/);
+  });
+});
+
+describe('getRefundRetryMaxAttempts (016-order-cancellation-refund)', () => {
+  beforeEach(() => {
+    delete process.env.REFUND_RETRY_MAX_ATTEMPTS;
+  });
+
+  it('falls back to 12 when the variable is unset', () => {
+    expect(getRefundRetryMaxAttempts()).toBe(12);
+  });
+
+  it('falls back to 12 when the variable is blank or whitespace only', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '' });
+    expect(getRefundRetryMaxAttempts()).toBe(12);
+
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '   ' });
+    expect(getRefundRetryMaxAttempts()).toBe(12);
+  });
+
+  it('returns a trimmed positive integer', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '  5  ' });
+
+    expect(getRefundRetryMaxAttempts()).toBe(5);
+  });
+
+  it('allows a single attempt', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '1' });
+
+    expect(getRefundRetryMaxAttempts()).toBe(1);
+  });
+
+  it('throws naming the variable when it is not an integer', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: 'many' });
+
+    expect(() => getRefundRetryMaxAttempts()).toThrow(
+      /Invalid environment variable REFUND_RETRY_MAX_ATTEMPTS: "many"/,
+    );
+  });
+
+  it('throws naming the variable when it is zero or negative', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '0' });
+    expect(() => getRefundRetryMaxAttempts()).toThrow(
+      /REFUND_RETRY_MAX_ATTEMPTS: "0" \(expected a positive integer\)/,
+    );
+
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '-3' });
+    expect(() => getRefundRetryMaxAttempts()).toThrow(
+      /REFUND_RETRY_MAX_ATTEMPTS: "-3" \(expected a positive integer\)/,
+    );
+  });
+
+  it('throws when it is a fractional number', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '2.5' });
+
+    expect(() => getRefundRetryMaxAttempts()).toThrow(
+      /REFUND_RETRY_MAX_ATTEMPTS: "2.5"/,
+    );
   });
 });

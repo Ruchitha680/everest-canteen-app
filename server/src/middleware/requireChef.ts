@@ -1,19 +1,9 @@
-import { timingSafeEqual } from 'node:crypto';
-
 import type { NextFunction, Request, Response } from 'express';
 
 import type { AuthenticatedRequest } from '../types/http';
 import { getChefEmail } from '../config/env';
 import { failure } from '../utils/responses';
-
-function emailsMatch(configured: string, provided: string): boolean {
-  const expectedBytes = Buffer.from(configured, 'utf8');
-  const providedBytes = Buffer.from(provided, 'utf8');
-  if (expectedBytes.length !== providedBytes.length) {
-    return false;
-  }
-  return timingSafeEqual(expectedBytes, providedBytes);
-}
+import { timingSafeEquals } from '../utils/timingSafeEquals';
 
 export function isChefIdentity(req: Request): boolean {
   const { uid, email } = req as AuthenticatedRequest;
@@ -26,7 +16,7 @@ export function isChefIdentity(req: Request): boolean {
   } catch {
     return false;
   }
-  return emailsMatch(configured, email.trim().toLowerCase());
+  return timingSafeEquals(configured, email.trim().toLowerCase());
 }
 
 export function requireChef(
