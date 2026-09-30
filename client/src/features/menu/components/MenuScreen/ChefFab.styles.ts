@@ -30,7 +30,7 @@ export const createStyles = (
     fabIcon: {
       fontFamily: fonts.regular,
       fontSize: typography.size.lg,
-      color: colors.textPrimary,
+      color: colors.textOnAccent,
       lineHeight: 20,
     },
   });
