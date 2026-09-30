@@ -147,6 +147,67 @@ describe('QuantityStepper', () => {
     expect(dec.props.onPress).toBeUndefined();
   });
 
+  it('keeps decrement live at the minimum when collapseAtMin is set', async () => {
+    let decrements = 0;
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <QuantityStepper
+            quantity={5}
+            min={5}
+            allowEmpty
+            collapseAtMin
+            onIncrement={() => {}}
+            onDecrement={() => {
+              decrements += 1;
+            }}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    const dec = tree.root.findByProps({
+      testID: 'quantity-stepper-decrement',
+    });
+
+    expect(dec.props.accessibilityState.disabled).toBe(false);
+    expect(typeof dec.props.onPress).toBe('function');
+
+    await act(async () => {
+      dec.props.onPress();
+    });
+
+    expect(decrements).toBe(1);
+  });
+
+  it('still blocks decrement at zero when collapseAtMin is set', async () => {
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <QuantityStepper
+            quantity={0}
+            min={5}
+            allowEmpty
+            collapseAtMin
+            onIncrement={() => {}}
+            onDecrement={() => {}}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    const dec = tree.root.findByProps({
+      testID: 'quantity-stepper-decrement',
+    });
+
+    expect(dec.props.accessibilityState.disabled).toBe(true);
+    expect(dec.props.onPress).toBeUndefined();
+  });
+
   it('blocks decrement at a minimum above one', async () => {
     let tree!: renderer.ReactTestRenderer;
 
