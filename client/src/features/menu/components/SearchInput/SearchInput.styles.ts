@@ -9,7 +9,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       gap: spacing.sm,
       backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: colors.cardBorder,
+      borderColor: colors.border,
       borderRadius: radius.field,
       paddingVertical: spacing.sm + 2,
       paddingHorizontal: spacing.md,
