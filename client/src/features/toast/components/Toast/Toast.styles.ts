@@ -17,7 +17,7 @@ export function getToastPalette(
       background: theme.colors.toastInfo,
     },
     warning: {
-      background: theme.colors.warning,
+      background: theme.colors.accent,
     },
   };
 }
