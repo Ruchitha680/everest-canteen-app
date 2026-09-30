@@ -5,8 +5,9 @@ const HEX = /^#[0-9A-F]{6}$/i;
 const HERO_TOKENS = [
   'accent',
   'textOnAccent',
-  'price',
-  'activeTab',
+  'brandHeader',
+  'delete',
+  'error',
 ] as const;
 
 describe('theme', () => {
