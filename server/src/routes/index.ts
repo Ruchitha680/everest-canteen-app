@@ -35,6 +35,8 @@ import {
 } from '../controllers/ordersController';
 import { requireAuth } from '../middleware/requireAuth';
 import { requireChef } from '../middleware/requireChef';
+import { requireOrderOwnership } from '../middleware/requireOrderOwnership';
+import { requireRefundFeature } from '../middleware/requireRefundFeature';
 import { safeguardResponse } from '../middleware/safeguardResponse';
 import {
   createMenuItemHandler,
