@@ -92,7 +92,7 @@ export const createStyles = (
     price: {
       fontFamily: fonts.bold,
       fontSize: s(18),
-      color: colors.price,
+      color: colors.accent,
     },
   });
 };
