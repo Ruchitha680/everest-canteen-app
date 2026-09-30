@@ -25,6 +25,7 @@ export interface QuantityStepperProps {
   disabled?: boolean;
   min?: number;
   allowEmpty?: boolean;
+  collapseAtMin?: boolean;
   max?: number;
   minTooltip?: string;
   maxTooltip?: string;
@@ -40,6 +41,7 @@ export function QuantityStepper({
   disabled = false,
   min,
   allowEmpty = false,
+  collapseAtMin = false,
   max,
   minTooltip,
   maxTooltip,
@@ -52,8 +54,9 @@ export function QuantityStepper({
 
   const enforcedMin = min !== undefined && min > 1;
   const effectiveMin = allowEmpty ? (enforcedMin ? (min as number) : 0) : min;
+  const decrementFloor = collapseAtMin && allowEmpty ? 0 : effectiveMin;
 
-  const atMin = effectiveMin !== undefined && quantity <= effectiveMin;
+  const atMin = decrementFloor !== undefined && quantity <= decrementFloor;
   const atMax = max !== undefined && quantity >= max;
   const sharedAnchorRef = useRef<React.ElementRef<typeof Pressable>>(null);
 
