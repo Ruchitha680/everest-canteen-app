@@ -13,7 +13,9 @@ import {
   type QueueTab,
 } from '../../hooks/useKitchenQueueScreen';
 import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
-import { createSegmentOverrides, createStyles } from './KitchenScreen.styles';
+import { interpolateOrderAmount } from '../../../orders/services/formatOrderAmount';
+import { createSegmentOverrides } from '../../../../components/SegmentedToggle/SegmentedToggle.styles';
+import { createStyles } from './KitchenScreen.styles';
 import { KitchenNotice } from './KitchenNotice';
 import { KitchenOrderList } from './KitchenOrderList';
 
@@ -117,8 +119,16 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
       <ConfirmDialog
         visible={pendingCancelOrder !== null}
         title={strings.kitchen.cancelDialogTitle}
-        body={strings.kitchen.cancelDialogBody}
-        confirmLabel={strings.kitchen.cancel}
+        body={
+          pendingCancelOrder
+            ? interpolateOrderAmount(
+                strings.kitchen.cancelDialogBody,
+                pendingCancelOrder.amountPaise,
+              )
+            : ''
+        }
+        confirmLabel={strings.kitchen.cancelAndRefundAction}
+        cancelLabel={strings.kitchen.keepOrderAction}
         loading={
           pendingCancelOrder !== null &&
           cancellingInProgress.has(pendingCancelOrder.orderId)

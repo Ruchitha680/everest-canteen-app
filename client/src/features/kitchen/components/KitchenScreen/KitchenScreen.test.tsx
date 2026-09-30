@@ -12,6 +12,7 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { ApiError } from '../../../../services/api/apiClient';
 import { KitchenScreen } from './KitchenScreen';
 import type { OrderSummary } from '../../../orders/types';
+import { formatOrderAmount } from '../../../orders/services/formatOrderAmount';
 import { TicketsDataProvider } from '../../../tickets/context/TicketsDataContext';
 
 jest.mock('expo-router', () => ({
@@ -59,6 +60,16 @@ jest.mock('../../services/kitchenQueueStorage', () => ({
     return Promise.resolve();
   },
   fetchAndCacheRemoteKitchenQueue: jest.fn().mockResolvedValue(null),
+  optimisticallySetOrderStatus: (
+    orderId: string,
+    status: OrderSummary['status'],
+  ) => {
+    const queue = mockStoredQueue ?? [];
+    mockStoredQueue = queue.map((order) =>
+      order.orderId === orderId ? { ...order, status } : order,
+    );
+    return Promise.resolve();
+  },
   optimisticallyRemoveOrder: (orderId: string) => {
     const queue = mockStoredQueue ?? [];
     const removed = queue.find((o) => o.orderId === orderId) ?? null;
@@ -66,13 +77,6 @@ jest.mock('../../services/kitchenQueueStorage', () => ({
       mockStoredQueue = queue.filter((o) => o.orderId !== orderId);
     }
     return Promise.resolve(removed);
-  },
-  restoreOrder: (order: OrderSummary) => {
-    const queue = mockStoredQueue ?? [];
-    if (!queue.some((o) => o.orderId === order.orderId)) {
-      mockStoredQueue = [...queue, order];
-    }
-    return Promise.resolve();
   },
   subscribeToKitchenQueue: (
     handler: () => void,
@@ -144,6 +148,18 @@ const ORDER_B: OrderSummary = {
   amountPaise: 2000,
   currency: 'INR',
 };
+
+function dialogTexts(tree: renderer.ReactTestRenderer): string[] {
+  return tree.root
+    .findByProps({ testID: 'confirm-dialog' })
+    .findAllByType(Text)
+    .flatMap((node) =>
+      Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children],
+    )
+    .filter((child): child is string => typeof child === 'string');
+}
 
 function SessionRoleSetter({ role }: { role: 'user' | 'chef' }) {
   const session = useSession();
@@ -576,7 +592,12 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
 
     it('confirms before cancelling and only then calls the API', async () => {
       mockCancelOrder.mockResolvedValue({
-        order: { ...ORDER_A, status: 'Cancelled' },
+        order: {
+          ...ORDER_A,
+          status: 'Cancelled',
+          refundStatus: 'processed',
+          refundAmountPaise: ORDER_A.amountPaise,
+        },
       });
       const tree = await renderKitchen();
       act(() => {
@@ -602,6 +623,68 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       expect(mockCancelOrder).toHaveBeenCalledWith('tok-1', 'ORD-2222');
     });
 
+    it('closes the dialog without calling the API when "Keep order" is pressed', async () => {
+      const tree = await renderKitchen();
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .props.onPress();
+      });
+      await act(async () => {});
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'confirm-delete-cancel' })
+          .props.onPress();
+      });
+      await act(async () => {});
+
+      expect(() =>
+        tree.root.findByProps({ testID: 'confirm-dialog' }),
+      ).toThrow();
+      expect(mockCancelOrder).not.toHaveBeenCalled();
+    });
+
+    it('never renders the uninterpolated "{amount}" template after dismissing', async () => {
+      const tree = await renderKitchen();
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .props.onPress();
+      });
+      await act(async () => {});
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'confirm-delete-cancel' })
+          .props.onPress();
+      });
+      await act(async () => {});
+
+      // The modal keeps its children mounted through the exit animation, so
+      // the body prop is still readable after the order is cleared.
+      const dialogs = tree.root.findAllByProps({
+        title: strings.kitchen.cancelDialogTitle,
+      });
+      for (const dialog of dialogs) {
+        expect(String(dialog.props.body)).not.toContain('{amount}');
+      }
+    });
+
     it('accepts without a confirmation dialog', async () => {
       mockAcceptOrder.mockResolvedValue({
         order: { ...ORDER_A, status: 'Accepted' },
@@ -625,6 +708,155 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
         tree.root.findByProps({ testID: 'confirm-dialog' }),
       ).toThrow();
       expect(mockAcceptOrder).toHaveBeenCalledWith('tok-1', 'ORD-2222');
+    });
+
+    it('names the exact refund amount in the chef dialog', async () => {
+      const tree = await renderKitchen();
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .props.onPress();
+      });
+      await act(async () => {});
+
+      const texts = dialogTexts(tree);
+      expect(texts).toContain(strings.kitchen.cancelDialogTitle);
+      expect(texts).toContain(
+        strings.kitchen.cancelDialogBody.replace(
+          '{amount}',
+          formatOrderAmount(ORDER_A.amountPaise),
+        ),
+      );
+      expect(texts).not.toContain('{amount}');
+    });
+
+    it('labels the chef confirm action "Cancel & Refund"', async () => {
+      const tree = await renderKitchen();
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .props.onPress();
+      });
+      await act(async () => {});
+
+      const confirmButton = tree.root.findByProps({
+        testID: 'confirm-delete-accept',
+      });
+      expect(confirmButton.props.accessibilityLabel).toBe(
+        strings.kitchen.cancelAndRefundAction,
+      );
+      expect(confirmButton.props.accessibilityLabel).toBe('Cancel & Refund');
+    });
+
+    it('tells the chef the customer is refunded after a cancel', async () => {
+      mockCancelOrder.mockResolvedValue({
+        order: {
+          ...ORDER_A,
+          status: 'Cancelled',
+          refundStatus: 'processed',
+          refundAmountPaise: ORDER_A.amountPaise,
+        },
+      });
+      const tree = await renderKitchen();
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .props.onPress();
+      });
+      await act(async () => {
+        tree.root
+          .findByProps({ testID: 'confirm-delete-accept' })
+          .props.onPress();
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'kitchen-notice' }).props.children,
+      ).toBe(
+        strings.kitchen.cancelRequested.replace(
+          '{amount}',
+          formatOrderAmount(ORDER_A.amountPaise),
+        ),
+      );
+    });
+
+    it('does not mark the order cancelled when the server refuses with 409', async () => {
+      mockCancelOrder.mockRejectedValue(
+        new ApiError(409, 'CONFLICT', 'already accepted'),
+      );
+      const tree = await renderKitchen();
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .props.onPress();
+      });
+      await act(async () => {
+        tree.root
+          .findByProps({ testID: 'confirm-delete-accept' })
+          .props.onPress();
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'kitchen-notice' }).props.children,
+      ).toBe(strings.kitchen.cancelNotAllowed);
+      expect(
+        tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      ).toBeDefined();
+    });
+
+    it('explains an unrefundable order when the server rejects with 422', async () => {
+      mockCancelOrder.mockRejectedValue(
+        new ApiError(422, 'UNPROCESSABLE', 'no payment record'),
+      );
+      const tree = await renderKitchen();
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .props.onPress();
+      });
+      await act(async () => {
+        tree.root
+          .findByProps({ testID: 'confirm-delete-accept' })
+          .props.onPress();
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'kitchen-notice' }).props.children,
+      ).toBe(strings.kitchen.cancelUnrefundable);
     });
 
     it('surfaces an inline notice when accept fails', async () => {
