@@ -68,7 +68,6 @@ export const lightColors = {
   background: palette.brandYellow,
   splashBackground: palette.brandYellow,
   loadingBackground: palette.brandYellow,
-  textPrimary: palette.white,
 
   surface: palette.grayBackground,
   card: palette.white,
@@ -143,7 +142,6 @@ export const darkColors = {
   background: palette.brandYellow,
   splashBackground: palette.brandYellow,
   loadingBackground: palette.darkSurface,
-  textPrimary: palette.white,
 
   surface: palette.darkSurface,
   card: palette.darkCard,
