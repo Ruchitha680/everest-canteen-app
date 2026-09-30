@@ -37,7 +37,7 @@ export function AppButton({
   const isOutlineDestructive = variant === 'destructiveOutline';
   const loadingColor =
     isSoftDestructive || isOutlineDestructive
-      ? theme.colors.warning
+      ? theme.colors.accent
       : theme.colors.textOnAccent;
 
   const handlePress = () => {
