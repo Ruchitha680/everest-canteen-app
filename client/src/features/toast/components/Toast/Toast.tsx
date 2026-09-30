@@ -80,13 +80,13 @@ export function Toast({
     >
       <View style={styles.textWrap}>
         <Text
-          style={[styles.header, { color: theme.colors.textPrimary }]}
+          style={[styles.header, { color: theme.colors.textOnAccent }]}
           numberOfLines={1}
         >
           {header}
         </Text>
         <Text
-          style={[styles.message, { color: theme.colors.textPrimary }]}
+          style={[styles.message, { color: theme.colors.textOnAccent }]}
           numberOfLines={2}
         >
           {message}
