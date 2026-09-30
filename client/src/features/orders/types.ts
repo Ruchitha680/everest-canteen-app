@@ -29,6 +29,11 @@ export interface OrderLineItem {
 
 export type OrderStatus = 'Confirmed' | 'Accepted' | 'Done' | 'Cancelled';
 
+export type RefundStatus =
+  'none' | 'pending' | 'processed' | 'failed' | 'skipped';
+
+export type OrderCancelledBy = 'user' | 'chef';
+
 export interface OrderSummary {
   orderId: string;
   uid: string;
@@ -41,6 +46,15 @@ export interface OrderSummary {
   items: OrderLineItem[];
   amountPaise: number;
   currency: 'INR';
+  razorpayPaymentId?: string;
+  cancelledAt?: string;
+  cancelledBy?: OrderCancelledBy;
+  refundStatus?: RefundStatus;
+  refundId?: string;
+  refundAmountPaise?: number;
+  refundAttempts?: number;
+  refundProcessedAt?: string;
+  refundRequestedAt?: string;
 }
 
 export type PaymentPopupVariant = 'success' | 'error';
@@ -49,4 +63,12 @@ export interface PaymentPopup {
   variant: PaymentPopupVariant;
   title: string;
   message: string;
+}
+
+export interface OrderListResponse {
+  orders: OrderSummary[];
+}
+
+export interface OrderStatusUpdateResponse {
+  order: OrderSummary;
 }

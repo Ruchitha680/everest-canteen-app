@@ -24,7 +24,7 @@ import { useTicketsScreenEffects } from '../../hooks/useTicketsScreenEffects';
 import { SearchInput } from '../../../menu/components/SearchInput/SearchInput';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
-import { createSegmentOverrides } from '../../../orders/components/OrdersScreen/OrdersScreen.styles';
+import { createSegmentOverrides } from '../../../../components/SegmentedToggle/SegmentedToggle.styles';
 import { TicketCategoryTabs } from '../TicketCategoryTabs/TicketCategoryTabs';
 import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
 import { ReportIssueModal } from '../ReportIssueModal/ReportIssueModal';

@@ -1,17 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { OrderSummary } from '../../orders/types';
+import { compareNewestFirst } from '../../orders/services/compareNewestFirst';
 import {
   loadKitchenQueue,
   subscribeToKitchenQueue,
 } from '../services/kitchenQueueStorage';
-
-function compareNewestFirst(a: OrderSummary, b: OrderSummary): number {
-  if (a.createdAt !== b.createdAt) {
-    return a.createdAt < b.createdAt ? 1 : -1;
-  }
-  return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
-}
 
 export function useKitchenQueue(
   getAuthToken: () => Promise<string | null>,

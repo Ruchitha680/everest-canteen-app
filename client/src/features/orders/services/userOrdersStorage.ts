@@ -1,10 +1,9 @@
-import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { OrderSummary } from '../types';
+import { setCachedOrderStatus } from './cachedOrderStatus';
+import { subscribeToOrderList } from './orderListSubscription';
 import { isOrderSummary } from './orderSummaryGuard';
-import { remoteSyncEnabled } from '../../menu/services/menuApi';
-import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { listOrders } from './ordersApi';
 import {
@@ -16,6 +15,27 @@ import {
 export const USER_ORDERS_STORAGE_KEY = 'orders.user.v1';
 
 let warnedSnapshotFailed = false;
+
+/**
+ * The signed-in user's uid, or `null` when Firebase is unavailable or nobody is
+ * signed in. A null uid means the Firestore snapshot cannot be scoped, so the
+ * subscription falls back to polling rather than subscribing unfiltered.
+ */
+function readUid(): string | null {
+  try {
+    return getFirebaseAuth().currentUser?.uid ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function readUidOrThrow(): string {
+  const uid = readUid();
+  if (uid === null) {
+    throw new Error('Cannot scope the user orders snapshot without a uid');
+  }
+  return uid;
+}
 
 function warnSnapshotFailedOnce(): void {
   if (warnedSnapshotFailed) {
@@ -69,110 +89,25 @@ export async function optimisticallySetUserOrderStatus(
   orderId: string,
   status: OrderSummary['status'],
 ): Promise<void> {
-  const orders = await loadUserOrders();
-  if (!orders || !orders.some((order) => order.orderId === orderId)) {
-    return;
-  }
-  await saveUserOrders(
-    orders.map((order) =>
-      order.orderId === orderId ? { ...order, status } : order,
-    ),
-  );
+  await setCachedOrderStatus(loadUserOrders, saveUserOrders, orderId, status);
 }
 
 export function subscribeToUserOrders(
   handler: () => void,
   getAuthToken: () => Promise<string | null>,
 ): () => void {
-  const unsubscribers: Array<() => void> = [];
-
-  if (Platform.OS === 'web') {
-    const listener = (event: StorageEvent) => {
-      if (event.key === USER_ORDERS_STORAGE_KEY || event.key === null) {
-        handler();
-      }
-    };
-    window.addEventListener('storage', listener);
-    unsubscribers.push(() => window.removeEventListener('storage', listener));
-  }
-
-  function startPolling(): () => void {
-    let stopped = false;
-    const timer = setInterval(() => {
-      void (async () => {
-        const authToken = await getAuthToken();
-        if (!authToken) {
-          return;
-        }
-        const previous = await loadUserOrders();
-        const remote = await fetchAndCacheRemoteUserOrders(authToken);
-        if (!stopped && remote !== null && remote !== previous) {
-          handler();
-        }
-      })();
-    }, REMOTE_POLL_INTERVAL_MS);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }
-
-  let stopPolling: (() => void) | null = null;
-
-  function readUid(): string | null {
-    try {
-      return getFirebaseAuth().currentUser?.uid ?? null;
-    } catch {
-      return null;
-    }
-  }
-
-  if (remoteSyncEnabled()) {
-    const uid = Platform.OS === 'web' ? readUid() : null;
-    if (Platform.OS === 'web' && uid) {
-      try {
-        unsubscribers.push(
-          subscribeRemoteUserOrders(
-            uid,
-            (orders) => {
-              void saveUserOrders(orders).then(handler);
-            },
-            () => {
-              warnSnapshotFailedOnce();
-            },
-          ),
-        );
-      } catch {
-        warnSnapshotFailedOnce();
-      }
-    } else if (realtimeUserOrdersSSESupported()) {
-      let fellBack = false;
-      const startFallbackPolling = () => {
-        if (!fellBack) {
-          fellBack = true;
-          stopPolling = startPolling();
-        }
-      };
-      try {
-        unsubscribers.push(
-          subscribeRemoteUserOrdersSSE(
-            (orders) => {
-              void saveUserOrders(orders).then(handler);
-            },
-            startFallbackPolling,
-            getAuthToken,
-          ),
-        );
-      } catch {
-        startFallbackPolling();
-      }
-    } else {
-      stopPolling = startPolling();
-    }
-  }
-
-  return () => {
-    stopPolling?.();
-    unsubscribers.forEach((unsubscribe) => unsubscribe());
-  };
+  return subscribeToOrderList({
+    handler,
+    getAuthToken,
+    storageKey: USER_ORDERS_STORAGE_KEY,
+    load: loadUserOrders,
+    save: saveUserOrders,
+    fetchAndCache: fetchAndCacheRemoteUserOrders,
+    warnSnapshotFailedOnce,
+    sseSupported: realtimeUserOrdersSSESupported,
+    requireUid: readUid,
+    subscribeSnapshot: (onOrders, onError) =>
+      subscribeRemoteUserOrders(readUidOrThrow(), onOrders, onError),
+    subscribeSse: subscribeRemoteUserOrdersSSE,
+  });
 }

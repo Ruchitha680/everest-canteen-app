@@ -13,10 +13,6 @@ import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import type { OrderSummary } from '../types';
 import { isOrderSummary } from './orderSummaryGuard';
 
-export function realtimeOrdersSupported(): boolean {
-  return Platform.OS === 'web' && remoteSyncEnabled();
-}
-
 export function realtimeUserOrdersSSESupported(): boolean {
   return Platform.OS !== 'web' && remoteSyncEnabled();
 }

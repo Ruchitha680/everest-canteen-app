@@ -13,10 +13,6 @@ import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import type { OrderSummary } from '../../orders/types';
 import { isOrderSummary } from '../../orders/services/orderSummaryGuard';
 
-export function realtimeKitchenSupported(): boolean {
-  return Platform.OS === 'web' && remoteSyncEnabled();
-}
-
 export function realtimeKitchenSSESupported(): boolean {
   return Platform.OS !== 'web' && remoteSyncEnabled();
 }

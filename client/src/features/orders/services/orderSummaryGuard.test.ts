@@ -38,6 +38,32 @@ describe('isOrderSummary', () => {
     expect(isOrderSummary({ ...BASE, ...override })).toBe(false);
   });
 
+  it('accepts the optional refund fields', () => {
+    expect(
+      isOrderSummary({
+        ...BASE,
+        status: 'Cancelled',
+        cancelledAt: '2026-08-24T04:00:00.000Z',
+        cancelledBy: 'user',
+        refundStatus: 'pending',
+        refundAmountPaise: 2000,
+        refundId: 'rfnd_123',
+        refundAttempts: 1,
+        refundLastError: 'provider unreachable',
+        refundNextRetryAt: '2026-08-24T04:15:00.000Z',
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['refundStatus', { refundStatus: 'refunded' }],
+    ['refundStatus null', { refundStatus: null }],
+    ['refundAmountPaise', { refundAmountPaise: '2000' }],
+    ['refundId', { refundId: 7 }],
+  ])('rejects a bad %s', (_field, override) => {
+    expect(isOrderSummary({ ...BASE, ...override })).toBe(false);
+  });
+
   it('rejects non-objects', () => {
     expect(isOrderSummary(null)).toBe(false);
     expect(isOrderSummary('ORD-2633')).toBe(false);
