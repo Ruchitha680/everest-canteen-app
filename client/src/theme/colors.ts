@@ -65,16 +65,12 @@ export const palette = {
 } as const;
 
 export const lightColors = {
-  background: palette.brandYellow,
-  splashBackground: palette.brandYellow,
   loadingBackground: palette.brandYellow,
 
   surface: palette.grayBackground,
   card: palette.white,
 
   accent: palette.brandYellow,
-  price: palette.brandYellow,
-  activeTab: palette.brandYellow,
   accentSoft: palette.accentSoft,
   textOnAccent: palette.white,
   onSplash: palette.textOnAccentInk,
@@ -122,7 +118,6 @@ export const lightColors = {
   orangeValue: palette.ordersOrangeValueLight,
   trackBg: palette.ordersTrackBgLight,
 
-  warning: palette.brandYellow,
   warningText: palette.focusDeep,
 
   overlay: 'rgba(0,0,0,0.4)',
@@ -132,16 +127,12 @@ export const lightColors = {
 } as const;
 
 export const darkColors = {
-  background: palette.brandYellow,
-  splashBackground: palette.brandYellow,
   loadingBackground: palette.darkSurface,
 
   surface: palette.darkSurface,
   card: palette.darkCard,
 
   accent: palette.brandYellow,
-  price: palette.brandYellow,
-  activeTab: palette.brandYellow,
   accentSoft: palette.darkAccentSoft,
   textOnAccent: palette.white,
   onSplash: palette.white,
@@ -189,7 +180,6 @@ export const darkColors = {
   orangeValue: palette.focusTintDark,
   trackBg: palette.darkCard,
 
-  warning: palette.brandYellow,
   warningText: palette.focusTintDark,
 
   overlay: 'rgba(0,0,0,0.6)',
