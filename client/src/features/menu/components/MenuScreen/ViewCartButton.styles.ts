@@ -29,11 +29,11 @@ export const createStyles = (
       elevation: 6,
     },
     cartButtonIcon: {
-      color: colors.textPrimary,
+      color: colors.textOnAccent,
     },
     cartButtonLabel: {
       fontFamily: fonts.extrabold,
       fontSize: typography.size.sm,
-      color: colors.textPrimary,
+      color: colors.textOnAccent,
     },
   });
