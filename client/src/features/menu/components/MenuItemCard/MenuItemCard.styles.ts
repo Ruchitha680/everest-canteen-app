@@ -14,7 +14,7 @@ export const createStyles = (
       maxWidth: dimensions.menuCardMaxWidth,
       backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: colors.cardBorder,
+      borderColor: colors.border,
       borderRadius: radius.field,
       overflow: 'hidden',
       ...shadow,
@@ -74,7 +74,7 @@ export const createStyles = (
     unavailableBadge: {
       backgroundColor: colors.card,
       borderWidth: 1,
-      borderColor: colors.cardBorder,
+      borderColor: colors.border,
       borderRadius: radius.statusPill,
       paddingVertical: 2,
       paddingHorizontal: spacing.sm,
