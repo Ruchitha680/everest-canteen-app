@@ -123,7 +123,6 @@ export const lightColors = {
   trackBg: palette.ordersTrackBgLight,
 
   warning: palette.brandYellow,
-  warningBackground: palette.ordersPillCreamLight,
   warningText: palette.focusDeep,
 
   overlay: 'rgba(0,0,0,0.4)',
@@ -191,7 +190,6 @@ export const darkColors = {
   trackBg: palette.darkCard,
 
   warning: palette.brandYellow,
-  warningBackground: palette.darkAccentSoft,
   warningText: palette.focusTintDark,
 
   overlay: 'rgba(0,0,0,0.6)',
