@@ -108,7 +108,7 @@ describe('Toast component', () => {
     const style = hostStyle(
       tree.root.findByProps({ accessibilityRole: 'alert' }),
     );
-    expect(style.backgroundColor).toBe(theme.colors.warning);
+    expect(style.backgroundColor).toBe(theme.colors.accent);
   });
 
   it('leaves equal space on both sides and keeps a fixed height', () => {
