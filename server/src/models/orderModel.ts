@@ -244,6 +244,7 @@ export async function listCancelledOrdersDescending(): Promise<
       return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
     });
 }
+
 export async function transitionOrderToDone(
   orderId: string,
 ): Promise<OrderDoneOutcome> {

@@ -20,10 +20,6 @@ export interface OrderLineItem {
   lineAmountPaise: number;
 }
 
-export type OrderCancelledBy = 'customer' | 'chef';
-
-export type RefundStatus = 'not-required' | 'pending' | 'refunded' | 'failed';
-
 export interface OrderDocument {
   orderId: string;
   uid: string;
@@ -33,12 +29,6 @@ export interface OrderDocument {
   createdAt: string;
   completedAt?: string;
   cancelledAt?: string;
-  cancelledBy?: OrderCancelledBy;
-  cancelReason?: string;
-  refundStatus?: RefundStatus;
-  refundId?: string;
-  refundedAt?: string;
-  refundFailureReason?: string;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   userNotifiedAt?: string;
