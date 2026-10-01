@@ -24,7 +24,7 @@ import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
 import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 
-import type { OrderSummary, StatusTab } from '../../types';
+import type { StatusTab } from '../../types';
 import { doneOrderWithinRetention } from '../../services/orderHistory';
 import { compareNewestFirst } from '../../services/compareNewestFirst';
 import { interpolateOrderAmount } from '../../services/formatOrderAmount';
