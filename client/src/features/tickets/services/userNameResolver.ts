@@ -2,8 +2,6 @@ import { apiPost } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 
-const UNKNOWN_MEMBER = 'Unknown member';
-
 export interface UserContact {
   name?: string;
   phone?: string;
@@ -53,18 +51,6 @@ export async function resolveUserContact(
     cache.set(uid, {});
     return {};
   }
-}
-
-export async function resolveUserName(uid: string): Promise<string> {
-  if (!uid) {
-    return UNKNOWN_MEMBER;
-  }
-
-  const contact = await resolveUserContact(uid);
-
-  return contact.name && contact.name !== UNKNOWN_MEMBER
-    ? contact.name
-    : UNKNOWN_MEMBER;
 }
 
 export async function resolveNamesBatch(

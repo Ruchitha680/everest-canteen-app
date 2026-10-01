@@ -31,7 +31,7 @@ interface ErrorEnvelope {
   };
 }
 
-export function getApiBaseUrl(): string {
+function getApiBaseUrl(): string {
   return apiBaseUrl();
 }
 
