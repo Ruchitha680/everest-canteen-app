@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Text, View } from 'react-native';
+import { Animated, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { ToastProps } from '../../types';
 import {
@@ -33,7 +34,7 @@ export function Toast({
     Animated.timing(progress, {
       toValue: 1,
       duration: TOAST_ENTER_DURATION_MS,
-      easing: Easing.out(Easing.cubic),
+      easing: motion.easing.standardDecelerate,
       useNativeDriver: true,
     }).start();
 
@@ -42,7 +43,7 @@ export function Toast({
       Animated.timing(progress, {
         toValue: 0,
         duration: TOAST_EXIT_DURATION_MS,
-        easing: Easing.in(Easing.cubic),
+        easing: motion.easing.standardAccelerate,
         useNativeDriver: true,
       }).start();
       exitTimer = setTimeout(() => {
