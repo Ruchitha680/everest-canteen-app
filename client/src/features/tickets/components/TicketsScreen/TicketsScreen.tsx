@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Text, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
@@ -12,6 +12,7 @@ import {
   RESOLVED_TAB_ID,
   STATUS_TABS,
   TICKET_CATEGORIES,
+  type Ticket,
 } from '../../types';
 import { useTicketsData } from '../../context/TicketsDataContext';
 import {
@@ -27,10 +28,11 @@ import { SegmentedToggle } from '../../../../components/SegmentedToggle/Segmente
 import { createSegmentOverrides } from '../../../orders/components/OrdersScreen/OrdersScreen.styles';
 import { TicketCategoryTabs } from '../TicketCategoryTabs/TicketCategoryTabs';
 import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
+import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import { ReportIssueModal } from '../ReportIssueModal/ReportIssueModal';
 import { TicketDetailsModal } from '../TicketDetailsModal/TicketDetailsModal';
+import { TicketCard } from '../TicketCard/TicketCard';
 import { TicketFab } from './TicketFab';
-import { TicketsList } from './TicketsList';
 import { createStyles } from './TicketsScreen.styles';
 
 interface TicketsScreenProps {
@@ -38,10 +40,15 @@ interface TicketsScreenProps {
   isCompact: boolean;
 }
 
+const keyExtractor = (ticket: Ticket) => ticket.id;
+
 export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
 
-  const styles = createStyles(theme, { compact: isCompact });
+  const styles = useMemo(
+    () => createStyles(theme, { compact: isCompact }),
+    [theme, isCompact],
+  );
 
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
 
@@ -94,7 +101,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const navigation = useNavigation();
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<FlatList<Ticket>>(null);
 
   const {
     isFormModalVisible,
@@ -165,68 +172,113 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     dismissOverlays,
   });
 
-  return (
-    <View style={styles.screen}>
-      <ScrollView
-        ref={scrollRef}
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        stickyHeaderIndices={[0]}
-      >
-        {/* The filter bar must be a direct element child (never wrapped
-            in a Fragment) so stickyHeaderIndices can pin only it.
-            The ticket list below stays free to scroll. */}
-        <View style={styles.filterBarSticky}>
-          <View style={styles.filterItem}>
-            <SearchInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder={strings.tickets.searchPlaceholder}
-            />
-          </View>
+  const renderItem = useCallback(
+    ({ item }: { item: Ticket }) => (
+      <TicketCard
+        ticket={item}
+        role={role}
+        sessionUid={sessionUidOpt}
+        onResolve={
+          isChef && item.status === 'Open' ? setResolvingTicketId : undefined
+        }
+        onShowDetails={setDetailsTicketId}
+        onEdit={
+          item.status === 'Open' &&
+          item.raisedByUid.length > 0 &&
+          item.raisedByUid === sessionUid
+            ? openEditForm
+            : undefined
+        }
+        onDelete={
+          item.raisedByUid.length > 0 && item.raisedByUid === sessionUid
+            ? openDeleteForm
+            : undefined
+        }
+      />
+    ),
+    [role, isChef, sessionUid, sessionUidOpt],
+  );
 
-          <View style={styles.filterItem}>
-            <SegmentedToggle
-              options={STATUS_TABS.map((tab) => ({
-                key: tab.id,
-                label:
-                  tab.id === RESOLVED_TAB_ID
-                    ? strings.tickets.resolvedTabLabel
-                    : strings.tickets.openTabLabel,
-              }))}
-              activeKey={selectedStatusId}
-              onChange={setSelectedStatusId}
-              testIDPrefix="status-tab"
-              styleOverrides={segmentStyles}
-            />
-          </View>
+  const renderSeparator = useCallback(
+    () => <View style={styles.cardSeparator} />,
+    [styles.cardSeparator],
+  );
 
-          <TicketCategoryTabs
-            categories={TICKET_CATEGORIES.filter(
-              (category) => category.id !== ALL_CATEGORY_ID,
-            )}
-            selectedId={selectedCategoryId}
-            onSelect={setSelectedCategoryId}
-            isCompact={isCompact}
+  const listHeader = (
+    <View style={styles.listHeader}>
+      <View style={styles.filterBarSticky}>
+        <View style={styles.filterItem}>
+          <SearchInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={strings.tickets.searchPlaceholder}
           />
         </View>
 
-        <TicketsList
+        <View style={styles.filterItem}>
+          <SegmentedToggle
+            options={STATUS_TABS.map((tab) => ({
+              key: tab.id,
+              label:
+                tab.id === RESOLVED_TAB_ID
+                  ? strings.tickets.resolvedTabLabel
+                  : strings.tickets.openTabLabel,
+            }))}
+            activeKey={selectedStatusId}
+            onChange={setSelectedStatusId}
+            testIDPrefix="status-tab"
+            styleOverrides={segmentStyles}
+          />
+        </View>
+
+        <TicketCategoryTabs
+          categories={TICKET_CATEGORIES.filter(
+            (category) => category.id !== ALL_CATEGORY_ID,
+          )}
+          selectedId={selectedCategoryId}
+          onSelect={setSelectedCategoryId}
           isCompact={isCompact}
-          role={role}
-          sessionUid={sessionUid}
-          actionError={actionError}
-          visibleTickets={visibleTickets}
-          query={query}
-          selectedStatusId={selectedStatusId}
-          onResolve={setResolvingTicketId}
-          onShowDetails={setDetailsTicketId}
-          onEdit={openEditForm}
-          onDelete={openDeleteForm}
         />
-      </ScrollView>
+      </View>
+
+      {actionError ? (
+        <Text style={styles.actionError} testID="tickets-action-error">
+          {actionError}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  const listEmpty = (
+    <CenteredState
+      emoji={query.length > 0 ? '🔍' : strings.tickets.emptyEmoji}
+      message={
+        query.length > 0
+          ? strings.tickets.searchNoResults
+          : selectedStatusId === RESOLVED_TAB_ID
+            ? strings.tickets.emptyResolvedMessage
+            : strings.tickets.emptyOpenMessage
+      }
+      testID={query.length > 0 ? 'search-empty-state' : 'empty-category-state'}
+    />
+  );
+
+  return (
+    <View style={styles.screen}>
+      <FlatList
+        ref={scrollRef}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        data={visibleTickets}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        ItemSeparatorComponent={renderSeparator}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={listEmpty}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        stickyHeaderIndices={[0]}
+      />
 
       <TicketFab
         isCompact={isCompact}
