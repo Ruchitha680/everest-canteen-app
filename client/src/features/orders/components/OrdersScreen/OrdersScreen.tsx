@@ -24,6 +24,8 @@ import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWe
 
 import type { StatusTab } from '../../types';
 import { doneOrderWithinRetention } from '../../services/orderHistory';
+import { compareNewestFirst } from '../../services/compareNewestFirst';
+import { interpolateOrderAmount } from '../../services/formatOrderAmount';
 
 import { CartOrderCard } from '../CartOrderCard/CartOrderCard';
 import { DeliveredOrdersList } from '../DeliveredOrdersList/DeliveredOrdersList';
@@ -38,7 +40,8 @@ import { useOrderRemovalToast } from '../../hooks/useOrderRemovalToast';
 import { useOrdersHistory } from '../../hooks/useOrdersHistory';
 import { useOrdersStatusTab } from '../../hooks/useOrdersStatusTab';
 
-import { createSegmentOverrides, createStyles } from './OrdersScreen.styles';
+import { createSegmentOverrides } from '../../../../components/SegmentedToggle/SegmentedToggle.styles';
+import { createStyles } from './OrdersScreen.styles';
 
 const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered'];
 
@@ -135,17 +138,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       (order) => order.status === 'Done' && doneOrderWithinRetention(order),
     );
 
-    return completed.sort((a, b) =>
-      a.createdAt !== b.createdAt
-        ? a.createdAt < b.createdAt
-          ? 1
-          : -1
-        : a.orderId < b.orderId
-          ? 1
-          : a.orderId > b.orderId
-            ? -1
-            : 0,
-    );
+    return completed.sort(compareNewestFirst);
   }, [orders]);
 
   const banner = useNotificationBanner({
@@ -295,8 +288,16 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           <ConfirmDialog
             visible={customerCancel.pendingCancelOrder !== null}
             title={strings.orders.cancelDialogTitle}
-            body={strings.orders.cancelDialogBody}
-            confirmLabel={strings.kitchen.cancel}
+            body={
+              customerCancel.pendingCancelOrder
+                ? interpolateOrderAmount(
+                    strings.orders.cancelDialogBody,
+                    customerCancel.pendingCancelOrder.amountPaise,
+                  )
+                : ''
+            }
+            confirmLabel={strings.orders.cancelAndRefundAction}
+            cancelLabel={strings.orders.keepOrderAction}
             loading={cancellingOrderId !== null}
             onCancel={customerCancel.dismissCancel}
             onConfirm={() => {

@@ -1,5 +1,7 @@
 import { act } from 'react';
+import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
+import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -8,6 +10,7 @@ async function renderDialog(
     variant: 'delete' | 'resolve' | 'info';
     hideCancel: boolean;
     confirmLabel: string;
+    cancelLabel: string;
   }> = {},
 ) {
   let tree!: renderer.ReactTestRenderer;
@@ -26,6 +29,18 @@ async function renderDialog(
     );
   });
   return tree;
+}
+
+function dismissLabelTexts(tree: renderer.ReactTestRenderer): string[] {
+  return tree.root
+    .findByProps({ testID: 'confirm-delete-cancel' })
+    .findAllByType(Text)
+    .flatMap((node) =>
+      Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children],
+    )
+    .filter((child): child is string => typeof child === 'string');
 }
 
 describe('ConfirmDialog', () => {
@@ -67,5 +82,25 @@ describe('ConfirmDialog', () => {
 
     const icons = tree.root.findAllByProps({ name: 'trash-2' });
     expect(icons.length).toBeGreaterThan(0);
+  });
+
+  it('uses the cancelLabel prop for the dismiss button when provided', async () => {
+    const tree = await renderDialog({ cancelLabel: 'Keep order' });
+
+    expect(
+      tree.root.findByProps({ testID: 'confirm-delete-cancel' }).props
+        .accessibilityLabel,
+    ).toBe('Keep order');
+    expect(dismissLabelTexts(tree)).toContain('Keep order');
+  });
+
+  it('falls back to the shared cancel label when cancelLabel is omitted', async () => {
+    const tree = await renderDialog();
+
+    expect(
+      tree.root.findByProps({ testID: 'confirm-delete-cancel' }).props
+        .accessibilityLabel,
+    ).toBe(strings.menu.cancel);
+    expect(dismissLabelTexts(tree)).toContain(strings.menu.cancel);
   });
 });

@@ -1,4 +1,3 @@
-import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
 import { createPaymentIntent } from '../models/paymentIntentModel';
 import { getMenuItem } from '../models/menuModel';
 import type {
@@ -7,6 +6,7 @@ import type {
   PaymentIntentItem,
 } from '../types/payments';
 import { MenuItemNotFoundError, MenuItemUnavailableError } from './cartService';
+import { RAZORPAY_ORDERS_URL, razorpayCredentials } from './razorpayClient';
 
 export class CheckoutValidationError extends Error {
   constructor(message: string) {
@@ -23,8 +23,6 @@ export class PaymentProviderError extends Error {
 }
 
 export { MenuItemNotFoundError, MenuItemUnavailableError };
-
-const RAZORPAY_ORDERS_URL = 'https://api.razorpay.com/v1/orders';
 
 function mergeAndValidateItems(rawItems: unknown): Map<string, number> {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
@@ -85,23 +83,18 @@ export async function createCheckoutSession(
     amountPaise += Math.round(item.price * 100) * quantity;
   }
 
-  let keyId: string;
-  let keySecret: string;
-  try {
-    keyId = getRazorpayKeyId();
-    keySecret = getRazorpayKeySecret();
-  } catch {
+  const credentials = await razorpayCredentials();
+  if (credentials === null) {
     throw new PaymentProviderError('payment provider not configured');
   }
 
-  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
   let providerResponse: Response;
   try {
     providerResponse = await fetch(RAZORPAY_ORDERS_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Basic ${auth}`,
+        Authorization: credentials.authHeader,
       },
       body: JSON.stringify({
         amount: amountPaise,
@@ -140,7 +133,7 @@ export async function createCheckoutSession(
 
   return {
     razorpayOrderId: payload.id,
-    keyId,
+    keyId: credentials.keyId,
     amountPaise,
     currency: 'INR',
     displayTotal: `₹${(amountPaise / 100).toFixed(2)}`,

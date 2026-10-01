@@ -44,6 +44,7 @@ jest.mock('../../../cart/services/cartStorage', () => ({
 }));
 
 import strings from '../../../../constants/strings.json';
+import { formatOrderAmount } from '../../services/formatOrderAmount';
 import {
   SessionProvider,
   useSession,
@@ -220,6 +221,18 @@ async function renderScreen(): Promise<renderer.ReactTestRenderer> {
   return tree;
 }
 
+function dialogTexts(tree: renderer.ReactTestRenderer): string[] {
+  return tree.root
+    .findByProps({ testID: 'confirm-dialog' })
+    .findAllByType(Text)
+    .flatMap((node) =>
+      Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children],
+    )
+    .filter((child): child is string => typeof child === 'string');
+}
+
 describe('customer cancel on the Orders screen', () => {
   beforeEach(() => {
     mockRefundFeature = true;
@@ -274,9 +287,70 @@ describe('customer cancel on the Orders screen', () => {
     expect(tree.root.findByProps({ testID: 'confirm-dialog' })).toBeDefined();
   });
 
+  it('closes the dialog without sending the request when "Keep order" is pressed', async () => {
+    const tree = await renderScreen();
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'cancel-order-ORD-2633' })
+        .props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'confirm-delete-cancel' })
+        .props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(() => tree.root.findByProps({ testID: 'confirm-dialog' })).toThrow();
+    expect(mockCancelOwnOrder).not.toHaveBeenCalled();
+  });
+
+  it('never renders the uninterpolated "{amount}" template after dismissing', async () => {
+    const tree = await renderScreen();
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'cancel-order-ORD-2633' })
+        .props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'confirm-delete-cancel' })
+        .props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    // The modal keeps its children mounted through the 250ms exit animation,
+    // so the body prop is still readable after the order is cleared.
+    const dialogs = tree.root.findAllByProps({
+      title: strings.orders.cancelDialogTitle,
+    });
+    for (const dialog of dialogs) {
+      expect(String(dialog.props.body)).not.toContain('{amount}');
+    }
+  });
+
   it('cancels the order once confirmed', async () => {
     mockCancelOwnOrder.mockResolvedValue({
-      order: { ...PLACED, status: 'Cancelled' },
+      order: {
+        ...PLACED,
+        status: 'Cancelled',
+        refundStatus: 'processed',
+        refundAmountPaise: PLACED.amountPaise,
+      },
     });
     const tree = await renderScreen();
 
@@ -295,13 +369,105 @@ describe('customer cancel on the Orders screen', () => {
     expect(mockCancelOwnOrder).toHaveBeenCalledWith('tok-1', 'ORD-2633');
     expect(mockOptimistic).toHaveBeenCalledWith('ORD-2633', 'Cancelled');
     expect(
+      tree.root.findAllByProps({ testID: 'orders-cancel-notice' }),
+    ).toHaveLength(0);
+  });
+
+  it('names the exact refund amount in the confirmation dialog', async () => {
+    const tree = await renderScreen();
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'cancel-order-ORD-2633' })
+        .props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    const texts = dialogTexts(tree);
+    expect(texts).toContain(strings.orders.cancelDialogTitle);
+    expect(texts).toContain(
+      strings.orders.cancelDialogBody.replace(
+        '{amount}',
+        formatOrderAmount(PLACED.amountPaise),
+      ),
+    );
+    expect(texts).not.toContain('{amount}');
+  });
+
+  it('labels the confirm action "Cancel & Refund"', async () => {
+    const tree = await renderScreen();
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'cancel-order-ORD-2633' })
+        .props.onPress();
+    });
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    const confirmButton = tree.root.findByProps({
+      testID: 'confirm-delete-accept',
+    });
+    expect(confirmButton.props.accessibilityLabel).toBe(
+      strings.orders.cancelAndRefundAction,
+    );
+    expect(confirmButton.props.accessibilityLabel).toBe('Cancel & Refund');
+  });
+
+  it('explains an unrefundable order when the server rejects with 422', async () => {
+    mockCancelOwnOrder.mockRejectedValue(
+      new ApiError(422, 'UNPROCESSABLE', 'no payment record'),
+    );
+    const tree = await renderScreen();
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'cancel-order-ORD-2633' })
+        .props.onPress();
+    });
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'confirm-delete-accept' })
+        .props.onPress();
+      await flushMicrotasks();
+    });
+
+    expect(
       tree.root.findByProps({ testID: 'orders-cancel-notice' }).props.children,
-    ).toBe(strings.orders.cancelRequested);
+    ).toBe(strings.orders.cancelUnrefundable);
+    expect(mockOptimistic).not.toHaveBeenCalled();
   });
 
   it('explains the refusal when the server forbids the cancel', async () => {
     mockCancelOwnOrder.mockRejectedValue(
       new ApiError(403, 'FORBIDDEN', 'chef only'),
+    );
+    const tree = await renderScreen();
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'cancel-order-ORD-2633' })
+        .props.onPress();
+    });
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'confirm-delete-accept' })
+        .props.onPress();
+      await flushMicrotasks();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'orders-cancel-notice' }).props.children,
+    ).toBe(strings.orders.cancelNotAllowed);
+    expect(mockOptimistic).not.toHaveBeenCalled();
+  });
+
+  it('does not mark the order cancelled when the server refuses with 409', async () => {
+    mockCancelOwnOrder.mockRejectedValue(
+      new ApiError(409, 'CONFLICT', 'already accepted'),
     );
     const tree = await renderScreen();
 

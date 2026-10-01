@@ -13,9 +13,22 @@ function parsePort(rawPort: string | undefined): number {
   if (rawPort === undefined || rawPort === '') {
     return DEFAULT_PORT;
   }
-  const parsed = Number(rawPort);
-  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65535) {
-    throw new Error(`Invalid environment variable PORT: "${rawPort}"`);
+  return parseIntEnv(rawPort, 'PORT', { min: 1, max: 65535 });
+}
+
+function parseIntEnv(
+  raw: string,
+  variableName: string,
+  bounds: { min?: number; max?: number; hint?: string } = {},
+): number {
+  const parsed = Number(raw);
+  const min = bounds.min ?? Number.MIN_SAFE_INTEGER;
+  const max = bounds.max ?? Number.MAX_SAFE_INTEGER;
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(
+      `Invalid environment variable ${variableName}: "${raw}"` +
+        (bounds.hint === undefined ? '' : ` ${bounds.hint}`),
+    );
   }
   return parsed;
 }
@@ -136,4 +149,17 @@ const TRUTHY_FLAG_VALUES = new Set(['on', 'true', '1', 'yes']);
 export function refundFeatureEnabled(): boolean {
   const value = process.env[REFUND_FEATURE_VAR]?.trim().toLowerCase() ?? '';
   return TRUTHY_FLAG_VALUES.has(value);
+}
+
+const DEFAULT_REFUND_RETRY_MAX_ATTEMPTS = 12;
+
+export function getRefundRetryMaxAttempts(): number {
+  const raw = process.env.REFUND_RETRY_MAX_ATTEMPTS?.trim();
+  if (!raw) {
+    return DEFAULT_REFUND_RETRY_MAX_ATTEMPTS;
+  }
+  return parseIntEnv(raw, 'REFUND_RETRY_MAX_ATTEMPTS', {
+    min: 1,
+    hint: '(expected a positive integer)',
+  });
 }

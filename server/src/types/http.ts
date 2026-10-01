@@ -32,7 +32,8 @@ export type ApiErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'INVALID_ENCRYPTED_PASSWORD'
   | 'ACCOUNT_DISABLED'
-  | 'WEAK_PASSWORD';
+  | 'WEAK_PASSWORD'
+  | 'UNPROCESSABLE';
 
 export interface ApiErrorResponse {
   error: {

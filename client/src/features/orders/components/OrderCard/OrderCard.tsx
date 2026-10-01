@@ -62,16 +62,13 @@ export const OrderCard = memo(function OrderCard({
   const { getIdToken } = useSession();
 
   const [resolved, setResolved] = useState<UserContact>({});
-  const [, setResolutionDone] = useState(false);
 
   useEffect(() => {
     if (!showContact) {
-      setResolutionDone(true);
       return;
     }
     const hasPhone = order.userPhone || contact?.phone;
     if (!order.uid || hasPhone) {
-      setResolutionDone(true);
       return;
     }
     let cancelled = false;
@@ -79,7 +76,6 @@ export const OrderCard = memo(function OrderCard({
       resolveUserContact(order.uid, token ?? undefined).then((entry) => {
         if (!cancelled) {
           setResolved(entry);
-          setResolutionDone(true);
         }
       }),
     );

@@ -1,16 +1,24 @@
 import {
+  claimOrderRefundAttempt,
   deleteOrderById,
   findOrderByOrderId,
-  listConfirmedOrdersNewestFirst,
   listDoneOrdersDescending,
   listDoneOrdersPastRetention,
+  listKitchenOrdersNewestFirst,
+  listOrdersAwaitingRefund,
   listOrdersByUid,
+  hasOngoingOrders,
+  markOrderRefundByPaymentId,
+  markOrderRefundFailed,
+  markOrderRefundProcessed,
+  markOrderRefundSkipped,
   mintOrderId,
   orderIdExists,
   ORDER_TTL_HOURS,
   orderExpireAt,
   orderWithinRetention,
   transitionOrderToAccepted,
+  transitionOrderToCancelled,
   transitionOrderToDone,
 } from './orderModel';
 import type { OrderDocument } from '../types/order';
@@ -144,82 +152,6 @@ describe('orderModel', () => {
 
     expect(await listOrdersByUid('user-1')).toStrictEqual([ORDER, other]);
     expect(query.where).toHaveBeenCalledWith('uid', '==', 'user-1');
-  });
-
-  describe('listConfirmedOrdersNewestFirst (kitchen queue)', () => {
-    function setupStatusQuery(docs: OrderDocument[]) {
-      const where = jest.fn().mockReturnThis();
-      const get = jest.fn().mockResolvedValue({
-        docs: docs.map((data) => ({ data: () => data })),
-      });
-      mockCollection.mockReturnValue({ where, get } as never);
-      return { where, get };
-    }
-
-    it('queries only Confirmed orders and sorts newest-first', async () => {
-      const later: OrderDocument = {
-        ...ORDER,
-        orderId: 'ORD-2222',
-        createdAt: '2026-08-24T05:00:00.000Z',
-      };
-      const tieOlderRef: OrderDocument = {
-        ...ORDER,
-        orderId: 'ORD-1112',
-        createdAt: '2026-08-24T04:00:00.000Z',
-      };
-      const tieEarlierRef: OrderDocument = {
-        ...ORDER,
-        orderId: 'ORD-1111',
-        createdAt: '2026-08-24T04:00:00.000Z',
-      };
-      const completed: OrderDocument = {
-        ...ORDER,
-        orderId: 'ORD-3333',
-        status: 'Done',
-      };
-      const query = setupStatusQuery([
-        tieEarlierRef,
-        completed,
-        later,
-        tieOlderRef,
-      ]);
-
-      expect(await listConfirmedOrdersNewestFirst()).toStrictEqual([
-        later,
-        tieOlderRef,
-        tieEarlierRef,
-      ]);
-      expect(query.where).toHaveBeenCalledWith('status', 'in', [
-        'Confirmed',
-        'Accepted',
-      ]);
-    });
-
-    it('keeps Accepted orders in the queue so a preparing order survives a refetch', async () => {
-      const preparing: OrderDocument = {
-        ...ORDER,
-        orderId: 'ORD-4444',
-        status: 'Accepted',
-        createdAt: '2026-08-24T09:00:00.000Z',
-      };
-      const later: OrderDocument = {
-        ...ORDER,
-        orderId: 'ORD-2222',
-        createdAt: '2026-08-24T05:00:00.000Z',
-      };
-      setupStatusQuery([later, preparing]);
-
-      expect(await listConfirmedOrdersNewestFirst()).toStrictEqual([
-        preparing,
-        later,
-      ]);
-    });
-
-    it('returns an empty queue when nothing is pending', async () => {
-      setupStatusQuery([]);
-
-      expect(await listConfirmedOrdersNewestFirst()).toStrictEqual([]);
-    });
   });
 
   describe('listDoneOrdersDescending (kitchen delivered history)', () => {
@@ -412,8 +344,8 @@ describe('orderModel', () => {
       };
     }
 
-    it('flips a Confirmed order to Done exactly once inside a transaction', async () => {
-      const harness = setupTransaction(ORDER);
+    it('flips an Accepted order to Done exactly once inside a transaction', async () => {
+      const harness = setupTransaction({ ...ORDER, status: 'Accepted' });
 
       await expect(transitionOrderToDone('ORD-1234')).resolves.toBe('updated');
 
@@ -422,8 +354,21 @@ describe('orderModel', () => {
       expect(harness.state()?.status).toBe('Done');
     });
 
+    it.each(['Confirmed', 'Cancelled'] as const)(
+      'refuses to complete a %s order (016: only Accepted may be completed)',
+      async (status) => {
+        const harness = setupTransaction({ ...ORDER, status });
+
+        await expect(transitionOrderToDone('ORD-1234')).resolves.toBe(
+          'conflict',
+        );
+        expect(harness.txUpdate).not.toHaveBeenCalled();
+        expect(harness.state()?.status).toBe(status);
+      },
+    );
+
     it('writes completedAt and expireAt (+72h) when marking Done (013 TTL)', async () => {
-      const harness = setupTransaction(ORDER);
+      const harness = setupTransaction({ ...ORDER, status: 'Accepted' });
       const before = Date.now();
 
       await expect(transitionOrderToDone('ORD-1234')).resolves.toBe('updated');
@@ -527,7 +472,7 @@ describe('orderModel', () => {
     });
 
     it('yields exactly one updated outcome for concurrent double-completion', async () => {
-      const harness = setupTransaction(ORDER);
+      const harness = setupTransaction({ ...ORDER, status: 'Accepted' });
 
       const [first, second] = [
         await transitionOrderToDone('ORD-1234'),
@@ -581,24 +526,6 @@ describe('orderModel', () => {
       expect(harness.state()).toBeNull();
     });
 
-    it('reports already-accepted without rewriting on a repeat accept', async () => {
-      const harness = setupTransaction({ ...ORDER, status: 'Accepted' });
-
-      await expect(transitionOrderToAccepted('ORD-1234')).resolves.toBe(
-        'already-accepted',
-      );
-      expect(harness.txUpdate).not.toHaveBeenCalled();
-    });
-
-    it('refuses to accept an order that is already Done', async () => {
-      const harness = setupTransaction({ ...ORDER, status: 'Done' });
-
-      await expect(transitionOrderToAccepted('ORD-1234')).resolves.toBe(
-        'already-accepted',
-      );
-      expect(harness.txUpdate).not.toHaveBeenCalled();
-    });
-
     it('yields exactly one updated outcome for a concurrent double-accept', async () => {
       const harness = setupTransaction(ORDER);
 
@@ -607,10 +534,7 @@ describe('orderModel', () => {
         await transitionOrderToAccepted('ORD-1234'),
       ];
 
-      expect([first, second].sort()).toStrictEqual([
-        'already-accepted',
-        'updated',
-      ]);
+      expect([first, second].sort()).toStrictEqual(['conflict', 'updated']);
       expect(harness.txUpdate).toHaveBeenCalledTimes(1);
     });
   });
@@ -622,6 +546,528 @@ describe('orderModel', () => {
       expect(ttl.seconds).toBe(
         Math.floor(Date.UTC(2026, 7, 28, 10, 0, 0) / 1000),
       );
+    });
+  });
+
+  describe('016 refund-aware order transitions', () => {
+    interface TxHarness {
+      where: jest.Mock;
+      limit: jest.Mock;
+      get: jest.Mock;
+      doc: jest.Mock;
+      update: jest.Mock;
+      txGet: jest.Mock;
+      txUpdate: jest.Mock;
+      state: () => OrderDocument | null;
+    }
+
+    function setupTransaction(
+      initial: OrderDocument | null,
+    ): TxHarness & { state: () => OrderDocument | null } {
+      let current: OrderDocument | null = initial;
+      const where = jest.fn().mockReturnThis();
+      const limit = jest.fn().mockReturnThis();
+      const get = jest.fn().mockResolvedValue({
+        empty: current === null,
+        docs: current !== null ? [{ id: 'doc-1', data: () => current }] : [],
+      });
+      const update = jest.fn((patch: Record<string, unknown>) => {
+        if (current !== null) {
+          current = { ...current, ...patch } as OrderDocument;
+        }
+      });
+      const doc = jest.fn(() => ({ id: 'doc-1', update }));
+      const txGet = jest.fn(async () => ({
+        exists: current !== null,
+        data: () => current,
+      }));
+      const txUpdate = jest.fn(
+        (_ref: unknown, patch: Record<string, unknown>) => {
+          if (current !== null) {
+            current = { ...current, ...patch } as OrderDocument;
+          }
+        },
+      );
+      mockRunTransaction.mockImplementation(
+        async (fn: (tx: unknown) => unknown) =>
+          fn({ get: txGet, update: txUpdate }),
+      );
+      mockCollection.mockReturnValue({
+        where,
+        limit,
+        get,
+        doc,
+      } as never);
+      return {
+        where,
+        limit,
+        get,
+        doc,
+        update,
+        txGet,
+        txUpdate,
+        state: () => current,
+      };
+    }
+
+    function setupDocUpdate(order: OrderDocument | null): {
+      update: jest.Mock;
+      doc: jest.Mock;
+    } {
+      const update = jest.fn().mockResolvedValue(undefined);
+      const doc = jest.fn(() => ({ id: 'doc-1', update }));
+      const where = jest.fn().mockReturnThis();
+      const limit = jest.fn().mockReturnThis();
+      const get = jest.fn().mockResolvedValue({
+        empty: order === null,
+        docs: order !== null ? [{ id: 'doc-1', data: () => order }] : [],
+      });
+      mockCollection.mockReturnValue({ where, limit, get, doc } as never);
+      return { update, doc };
+    }
+
+    describe('transitionOrderToAccepted', () => {
+      it('moves a Confirmed order to Accepted', async () => {
+        const harness = setupTransaction(ORDER);
+
+        await expect(transitionOrderToAccepted('ORD-1234')).resolves.toBe(
+          'updated',
+        );
+        expect(harness.state()?.status).toBe('Accepted');
+      });
+
+      it('reports conflict for an order that is not Confirmed', async () => {
+        for (const status of ['Done', 'Cancelled', 'Accepted'] as const) {
+          const harness = setupTransaction({ ...ORDER, status });
+          await expect(transitionOrderToAccepted('ORD-1234')).resolves.toBe(
+            'conflict',
+          );
+          expect(harness.txUpdate).not.toHaveBeenCalled();
+        }
+      });
+
+      it('reports missing for an unknown order', async () => {
+        setupTransaction(null);
+        await expect(transitionOrderToAccepted('ORD-9999')).resolves.toBe(
+          'missing',
+        );
+      });
+    });
+
+    describe('transitionOrderToCancelled (the refund gate)', () => {
+      it('cancels a Confirmed order and queues the full refund atomically', async () => {
+        const harness = setupTransaction({
+          ...ORDER,
+          razorpayPaymentId: 'pay_1',
+        });
+
+        await expect(
+          transitionOrderToCancelled('ORD-1234', 'user'),
+        ).resolves.toBe('updated');
+
+        const patch = harness.txUpdate.mock.calls[0]![1] as Record<
+          string,
+          unknown
+        >;
+        expect(patch).toMatchObject({
+          status: 'Cancelled',
+          cancelledBy: 'user',
+          refundStatus: 'pending',
+          refundAmountPaise: ORDER.amountPaise,
+          refundAttempts: 0,
+        });
+        expect(typeof patch.cancelledAt).toBe('string');
+        expect(patch.refundRequestedAt).toBe(patch.cancelledAt);
+      });
+
+      it('records the chef as the cancelling actor', async () => {
+        const harness = setupTransaction(ORDER);
+
+        await expect(
+          transitionOrderToCancelled('ORD-1234', 'chef'),
+        ).resolves.toBe('updated');
+
+        const patch = harness.txUpdate.mock.calls[0]![1] as Record<
+          string,
+          unknown
+        >;
+        expect(patch.cancelledBy).toBe('chef');
+      });
+
+      it('refuses to cancel an Accepted, Done, or already Cancelled order', async () => {
+        for (const status of ['Accepted', 'Done'] as const) {
+          const harness = setupTransaction({ ...ORDER, status });
+          await expect(
+            transitionOrderToCancelled('ORD-1234', 'user'),
+          ).resolves.toBe('conflict');
+          expect(harness.txUpdate).not.toHaveBeenCalled();
+        }
+
+        const cancelled = setupTransaction({ ...ORDER, status: 'Cancelled' });
+        await expect(
+          transitionOrderToCancelled('ORD-1234', 'user'),
+        ).resolves.toBe('already-cancelled');
+        expect(cancelled.txUpdate).not.toHaveBeenCalled();
+      });
+
+      it('issues a refund for exactly one of two concurrent cancels', async () => {
+        const harness = setupTransaction(ORDER);
+
+        const outcomes = [
+          await transitionOrderToCancelled('ORD-1234', 'user'),
+          await transitionOrderToCancelled('ORD-1234', 'chef'),
+        ].sort();
+
+        expect(outcomes).toStrictEqual(['already-cancelled', 'updated']);
+        expect(harness.txUpdate).toHaveBeenCalledTimes(1);
+      });
+
+      it('reports missing for an unknown order', async () => {
+        setupTransaction(null);
+        await expect(
+          transitionOrderToCancelled('ORD-9999', 'user'),
+        ).resolves.toBe('missing');
+      });
+    });
+
+    describe('refund state persistence', () => {
+      it('markOrderRefundProcessed stamps the refund id and processed time', async () => {
+        const { update } = setupDocUpdate(ORDER);
+
+        await markOrderRefundProcessed('ORD-1234', 'rfnd_1');
+
+        expect(update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            refundStatus: 'processed',
+            refundId: 'rfnd_1',
+          }),
+        );
+      });
+
+      it('markOrderRefundProcessed omits the refund id when unknown', async () => {
+        const { update } = setupDocUpdate(ORDER);
+
+        await markOrderRefundProcessed('ORD-1234');
+
+        const patch = update.mock.calls[0]![0] as Record<string, unknown>;
+        expect(patch).not.toHaveProperty('refundId');
+      });
+
+      it('markOrderRefundFailed truncates a long provider error', async () => {
+        const { update } = setupDocUpdate(ORDER);
+
+        await markOrderRefundFailed('ORD-1234', 'x'.repeat(500));
+
+        const patch = update.mock.calls[0]![0] as Record<string, unknown>;
+        expect(patch.refundStatus).toBe('failed');
+        expect((patch.refundLastError as string).length).toBe(300);
+      });
+
+      it('markOrderRefundSkipped marks an unrefundable order as skipped', async () => {
+        const { update } = setupDocUpdate(ORDER);
+
+        await markOrderRefundSkipped('ORD-1234');
+
+        expect(update).toHaveBeenCalledWith({ refundStatus: 'skipped' });
+      });
+
+      it('no-ops when the order to annotate does not exist', async () => {
+        const { update } = setupDocUpdate(null);
+
+        await markOrderRefundProcessed('ORD-9999', 'rfnd_1');
+        await markOrderRefundFailed('ORD-9999', 'boom');
+        await markOrderRefundSkipped('ORD-9999');
+
+        expect(update).not.toHaveBeenCalled();
+      });
+
+      it('markOrderRefundByPaymentId reconciles a processed refund', async () => {
+        const update = jest.fn();
+        const entryRef = { update };
+        const snapshot = {
+          empty: false,
+          docs: [
+            {
+              ref: entryRef,
+              data: () => ({ ...ORDER, refundStatus: 'pending' }),
+            },
+          ],
+        };
+        const where = jest.fn().mockReturnThis();
+        const limit = jest.fn().mockReturnThis();
+        const get = jest.fn().mockResolvedValue(snapshot);
+        mockCollection.mockReturnValue({ where, limit, get } as never);
+
+        await markOrderRefundByPaymentId('pay_1', 'processed', 'rfnd_9');
+
+        expect(where).toHaveBeenCalledWith('razorpayPaymentId', '==', 'pay_1');
+        expect(update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            refundStatus: 'processed',
+            refundId: 'rfnd_9',
+          }),
+        );
+      });
+
+      it('markOrderRefundByPaymentId records a failed refund', async () => {
+        const update = jest.fn();
+        const where = jest.fn().mockReturnThis();
+        const limit = jest.fn().mockReturnThis();
+        const get = jest.fn().mockResolvedValue({
+          empty: false,
+          docs: [
+            {
+              ref: { update },
+              data: () => ({ ...ORDER, refundStatus: 'pending' }),
+            },
+          ],
+        });
+        mockCollection.mockReturnValue({ where, limit, get } as never);
+
+        await markOrderRefundByPaymentId('pay_1', 'failed');
+
+        expect(update).toHaveBeenCalledWith(
+          expect.objectContaining({ refundStatus: 'failed' }),
+        );
+      });
+
+      it('markOrderRefundByPaymentId ignores an unknown payment and a repeat event', async () => {
+        const update = jest.fn();
+        setupQuery([]);
+        await markOrderRefundByPaymentId('pay_unknown', 'processed');
+        expect(update).not.toHaveBeenCalled();
+
+        const where = jest.fn().mockReturnThis();
+        const limit = jest.fn().mockReturnThis();
+        const get = jest.fn().mockResolvedValue({
+          empty: false,
+          docs: [
+            {
+              ref: { update },
+              data: () => ({ ...ORDER, refundStatus: 'processed' }),
+            },
+          ],
+        });
+        mockCollection.mockReturnValue({ where, limit, get } as never);
+
+        await markOrderRefundByPaymentId('pay_1', 'processed');
+        expect(update).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('claimOrderRefundAttempt', () => {
+      const CANCELLED: OrderDocument = {
+        ...ORDER,
+        status: 'Cancelled',
+        refundStatus: 'pending',
+        refundAttempts: 0,
+      };
+
+      it('claims the next attempt for a pending refund', async () => {
+        const harness = setupTransaction(CANCELLED);
+
+        await expect(claimOrderRefundAttempt('ORD-1234', 12)).resolves.toBe(
+          'claimed',
+        );
+        expect(harness.state()?.refundAttempts).toBe(1);
+        expect(harness.state()?.refundStatus).toBe('pending');
+      });
+
+      it('re-claims a previously failed refund', async () => {
+        const harness = setupTransaction({
+          ...CANCELLED,
+          refundStatus: 'failed',
+          refundAttempts: 3,
+        });
+
+        await expect(claimOrderRefundAttempt('ORD-1234', 12)).resolves.toBe(
+          'claimed',
+        );
+        expect(harness.state()?.refundAttempts).toBe(4);
+        expect(harness.state()?.refundStatus).toBe('pending');
+      });
+
+      it('stops claiming once the attempt cap is reached', async () => {
+        const harness = setupTransaction({
+          ...CANCELLED,
+          refundAttempts: 12,
+        });
+
+        await expect(claimOrderRefundAttempt('ORD-1234', 12)).resolves.toBe(
+          'exhausted',
+        );
+        expect(harness.txUpdate).not.toHaveBeenCalled();
+      });
+
+      it('refuses to claim a refund that is already processed or skipped', async () => {
+        for (const refundStatus of ['processed', 'skipped'] as const) {
+          const harness = setupTransaction({
+            ...CANCELLED,
+            refundStatus,
+          });
+          await expect(claimOrderRefundAttempt('ORD-1234', 12)).resolves.toBe(
+            'not-eligible',
+          );
+          expect(harness.txUpdate).not.toHaveBeenCalled();
+        }
+      });
+
+      it('refuses to claim an order that is not Cancelled', async () => {
+        setupTransaction(ORDER);
+        await expect(claimOrderRefundAttempt('ORD-1234', 12)).resolves.toBe(
+          'not-eligible',
+        );
+      });
+
+      it('reports missing for an unknown order', async () => {
+        setupTransaction(null);
+        await expect(claimOrderRefundAttempt('ORD-9999', 12)).resolves.toBe(
+          'missing',
+        );
+      });
+    });
+
+    describe('listOrdersAwaitingRefund', () => {
+      it('returns only cancelled orders under the attempt cap, newest first', async () => {
+        const query = setupQuery([
+          {
+            ...ORDER,
+            orderId: 'ORD-6',
+            status: 'Cancelled',
+            refundStatus: 'pending',
+            refundAttempts: 1,
+          },
+          {
+            ...ORDER,
+            orderId: 'ORD-5',
+            status: 'Cancelled',
+            refundStatus: 'skipped',
+          },
+          {
+            ...ORDER,
+            orderId: 'ORD-4',
+            status: 'Cancelled',
+            refundStatus: 'processed',
+          },
+          {
+            ...ORDER,
+            orderId: 'ORD-3',
+            status: 'Cancelled',
+            refundStatus: 'failed',
+            refundAttempts: 12,
+          },
+          {
+            ...ORDER,
+            orderId: 'ORD-2',
+            status: 'Cancelled',
+            refundStatus: 'failed',
+            refundAttempts: 2,
+          },
+          {
+            ...ORDER,
+            orderId: 'ORD-1',
+            status: 'Cancelled',
+            refundStatus: 'pending',
+          },
+          { ...ORDER, orderId: 'ORD-7', status: 'Confirmed' },
+        ]);
+
+        const awaiting = await listOrdersAwaitingRefund(12);
+
+        expect(awaiting.map((order) => order.orderId)).toStrictEqual([
+          'ORD-6',
+          'ORD-2',
+          'ORD-1',
+        ]);
+        expect(query.where).toHaveBeenCalledWith('status', '==', 'Cancelled');
+        expect(query.where).toHaveBeenCalledWith('refundStatus', 'in', [
+          'pending',
+          'failed',
+        ]);
+      });
+
+      it('returns nothing when no refund is outstanding', async () => {
+        setupQuery([]);
+        await expect(listOrdersAwaitingRefund(12)).resolves.toStrictEqual([]);
+      });
+    });
+
+    describe('listKitchenOrdersNewestFirst', () => {
+      it('returns Confirmed, Accepted, and Cancelled orders newest first', async () => {
+        const query = setupQuery([
+          { ...ORDER, orderId: 'ORD-1', status: 'Accepted' },
+          { ...ORDER, orderId: 'ORD-2', status: 'Confirmed' },
+          { ...ORDER, orderId: 'ORD-3', status: 'Cancelled' },
+          { ...ORDER, orderId: 'ORD-4', status: 'Done' },
+        ]);
+
+        const queue = await listKitchenOrdersNewestFirst();
+
+        expect(queue.map((order) => order.orderId)).toStrictEqual([
+          'ORD-3',
+          'ORD-2',
+          'ORD-1',
+        ]);
+        expect(query.where).toHaveBeenCalledWith('status', 'in', [
+          'Confirmed',
+          'Accepted',
+          'Cancelled',
+        ]);
+      });
+
+      it('returns an empty queue when nothing is active', async () => {
+        setupQuery([]);
+        await expect(listKitchenOrdersNewestFirst()).resolves.toStrictEqual([]);
+      });
+
+      it('sorts by creation time, breaking ties on the order reference', async () => {
+        const later: OrderDocument = {
+          ...ORDER,
+          orderId: 'ORD-2222',
+          status: 'Accepted',
+          createdAt: '2026-08-24T05:00:00.000Z',
+        };
+        const tieOlderRef: OrderDocument = {
+          ...ORDER,
+          orderId: 'ORD-1112',
+          status: 'Confirmed',
+          createdAt: '2026-08-24T04:00:00.000Z',
+        };
+        const tieEarlierRef: OrderDocument = {
+          ...ORDER,
+          orderId: 'ORD-1111',
+          status: 'Cancelled',
+          createdAt: '2026-08-24T04:00:00.000Z',
+        };
+        setupQuery([tieEarlierRef, later, tieOlderRef]);
+
+        const queue = await listKitchenOrdersNewestFirst();
+
+        expect(queue.map((order) => order.orderId)).toStrictEqual([
+          'ORD-2222',
+          'ORD-1112',
+          'ORD-1111',
+        ]);
+      });
+    });
+
+    it('hasOngoingOrders treats Confirmed and Accepted as ongoing but not Cancelled', async () => {
+      const query = setupQuery([]);
+
+      await expect(hasOngoingOrders('user-1')).resolves.toBe(false);
+      expect(query.where).toHaveBeenCalledWith('uid', '==', 'user-1');
+      expect(query.where).toHaveBeenCalledWith('status', 'in', [
+        'Confirmed',
+        'Accepted',
+      ]);
+      expect(query.where).not.toHaveBeenCalledWith('status', 'in', [
+        'Confirmed',
+        'Accepted',
+        'Cancelled',
+      ]);
+
+      setupQuery([ORDER]);
+      await expect(hasOngoingOrders('user-1')).resolves.toBe(true);
     });
   });
 });

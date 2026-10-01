@@ -8,6 +8,7 @@ import { FIREBASE_WEB_API_KEY_VAR, LOGIN_PRIVATE_KEY_VAR } from './config/env';
 import { claimTicketNotification } from './models/ticketModel';
 import { sendTicketRaisedNotification } from './services/notificationService';
 import { purgeExpiredDoneOrders } from './services/cleanupService';
+import { retryPendingRefunds as retryRefunds } from './services/refundService';
 import { purgeResolvedTickets } from './services/ticketService';
 import { logger } from './utils/logger';
 import type { TicketDocument } from './types/ticket';
@@ -67,6 +68,17 @@ export const cleanupExpiredDoneOrders = onSchedule(
   },
   async () => {
     await purgeExpiredDoneOrders();
+  },
+);
+
+export const retryPendingRefunds = onSchedule(
+  {
+    schedule: 'every 15 minutes',
+    timeZone: 'Asia/Kolkata',
+    secrets: [razorpayKeyId, razorpayKeySecret],
+  },
+  async () => {
+    await retryRefunds();
   },
 );
 

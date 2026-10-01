@@ -11,6 +11,7 @@ const WHITELIST = [
   'MENU_WRITE_ALLOW_OPEN',
   'FIRESTORE_DATABASE_ID',
   'REFUND_FEATURE',
+  'REFUND_RETRY_MAX_ATTEMPTS',
 ];
 
 const outPath = resolve(

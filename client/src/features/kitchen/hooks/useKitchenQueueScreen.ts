@@ -7,6 +7,7 @@ import { useFeatureFlags } from '../../../services/featureFlags/FeatureFlagsCont
 import { useSession } from '../../auth/context/SessionContext';
 import type { OrderCardTestIds } from '../../orders/components/OrderCard/OrderCard';
 import type { OrderSummary } from '../../orders/types';
+import { compareNewestFirst } from '../../orders/services/compareNewestFirst';
 import {
   resolveContactsViaApi,
   type UserContact,
@@ -127,12 +128,7 @@ export function useKitchenQueueScreen() {
         merged.push(entry);
       }
     }
-    return merged.sort((a, b) => {
-      if (a.createdAt !== b.createdAt) {
-        return a.createdAt < b.createdAt ? 1 : -1;
-      }
-      return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
-    });
+    return merged.sort(compareNewestFirst);
   }, [doneOrders, localDone]);
 
   const { orders: queue, refresh } = useKitchenQueue(
@@ -339,8 +335,12 @@ export function useKitchenQueueScreen() {
         await optimisticallySetOrderStatus(order.orderId, 'Cancelled');
       } catch (err) {
         const code = err instanceof ApiError ? err.code : ('NETWORK' as const);
-        if (CONVERGED_CODES.has(code)) {
+        if (code === 'NOT_FOUND') {
           await optimisticallySetOrderStatus(order.orderId, 'Cancelled');
+        } else if (code === 'CONFLICT') {
+          setNotice(strings.kitchen.cancelNotAllowed);
+        } else if (code === 'UNPROCESSABLE') {
+          setNotice(strings.kitchen.cancelUnrefundable);
         } else {
           setNotice(noticeForError(code, strings.kitchen.cancelFailed));
         }

@@ -101,7 +101,12 @@ describe('useCustomerCancel', () => {
   it('cancels, updates the cache and refreshes on confirmation', async () => {
     const { result, refreshOrders } = await renderHook();
     mockCancelOwnOrder.mockResolvedValue({
-      order: { ...PLACED, status: 'Cancelled' },
+      order: {
+        ...PLACED,
+        status: 'Cancelled',
+        refundStatus: 'processed',
+        refundAmountPaise: 2000,
+      },
     });
 
     act(() => result().requestCancel(PLACED));
@@ -112,7 +117,7 @@ describe('useCustomerCancel', () => {
     expect(mockCancelOwnOrder).toHaveBeenCalledWith('tok-1', 'ORD-2633');
     expect(mockOptimistic).toHaveBeenCalledWith('ORD-2633', 'Cancelled');
     expect(refreshOrders).toHaveBeenCalled();
-    expect(result().notice).toBe('Your order was cancelled.');
+    expect(result().notice).toBeNull();
     expect(result().pendingCancelOrder).toBeNull();
     expect(result().cancellingOrderId).toBeNull();
   });
@@ -161,6 +166,57 @@ describe('useCustomerCancel', () => {
     expect(result().notice).toBe(
       "Couldn't cancel this order. Please try again.",
     );
+  });
+
+  it('shows no refund notice while the refund is still processing', async () => {
+    const { result } = await renderHook();
+    mockCancelOwnOrder.mockResolvedValue({
+      order: {
+        ...PLACED,
+        status: 'Cancelled',
+        refundStatus: 'pending',
+        refundAmountPaise: 2000,
+      },
+    });
+
+    act(() => result().requestCancel(PLACED));
+    await act(async () => {
+      await result().confirmCancel();
+    });
+
+    expect(result().notice).toBeNull();
+    expect(mockOptimistic).toHaveBeenCalledWith('ORD-2633', 'Cancelled');
+  });
+
+  it('shows no notice when the response omits the refund fields', async () => {
+    const { result } = await renderHook();
+    mockCancelOwnOrder.mockResolvedValue({
+      order: { ...PLACED, status: 'Cancelled' },
+    });
+
+    act(() => result().requestCancel(PLACED));
+    await act(async () => {
+      await result().confirmCancel();
+    });
+
+    expect(result().notice).toBeNull();
+  });
+
+  it('explains an unrefundable order when the server rejects with 422', async () => {
+    const { result } = await renderHook();
+    mockCancelOwnOrder.mockRejectedValue(
+      new ApiError(422, 'UNPROCESSABLE', 'no payment record'),
+    );
+
+    act(() => result().requestCancel(PLACED));
+    await act(async () => {
+      await result().confirmCancel();
+    });
+
+    expect(result().notice).toBe(
+      "This order can't be refunded, so it was left as it is. Please contact the canteen.",
+    );
+    expect(mockOptimistic).not.toHaveBeenCalled();
   });
 
   it('tracks the in-flight order id while the request is pending', async () => {

@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 
 import type { OrderSummary } from '../types';
 import {
-  realtimeOrdersSupported,
+  realtimeUserOrdersSSESupported,
   subscribeRemoteUserOrders,
 } from './orderRealtime';
 
@@ -63,8 +63,8 @@ describe('orderRealtime (009 customer channel)', () => {
     process.env = ORIGINAL_ENV;
   });
 
-  it('is supported on web when remote sync is on', () => {
-    expect(realtimeOrdersSupported()).toBe(true);
+  it('is not supported for the SSE channel on web', () => {
+    expect(realtimeUserOrdersSSESupported()).toBe(false);
   });
 
   it('scopes the snapshot to the signed-in uid, newest first', () => {

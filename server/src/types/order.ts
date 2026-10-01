@@ -1,11 +1,16 @@
 import type { Timestamp } from 'firebase-admin/firestore';
 
-export type OrderStatus = 'Confirmed' | 'Accepted' | 'Done';
+export type OrderStatus = 'Confirmed' | 'Accepted' | 'Done' | 'Cancelled';
 
 export const ONGOING_ORDER_STATUSES: readonly OrderStatus[] = [
   'Confirmed',
   'Accepted',
 ];
+
+export type RefundStatus =
+  'none' | 'pending' | 'processed' | 'failed' | 'skipped';
+
+export type OrderCancelledBy = 'user' | 'chef';
 
 export interface OrderLineItem {
   itemId: string;
@@ -30,6 +35,15 @@ export interface OrderDocument {
   items: OrderLineItem[];
   amountPaise: number;
   currency: 'INR';
+  cancelledAt?: string;
+  cancelledBy?: OrderCancelledBy;
+  refundStatus?: RefundStatus;
+  refundAmountPaise?: number;
+  refundId?: string;
+  refundRequestedAt?: string;
+  refundProcessedAt?: string;
+  refundAttempts?: number;
+  refundLastError?: string;
 }
 
 export interface OrderResponse {
