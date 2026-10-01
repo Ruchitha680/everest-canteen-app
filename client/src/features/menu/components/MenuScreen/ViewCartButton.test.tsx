@@ -5,17 +5,10 @@ import { motion } from '../../../../theme/motion';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { ViewCartButton } from './ViewCartButton';
 
-/**
- * Reanimated ships a mock that invokes `useAnimatedStyle` immediately, so the
- * transform resolves synchronously here. That is what pins down the maths:
- * which end of `progress` means "arrived". The real hook defers to the UI
- * runtime and never resolves under Jest.
- */
 jest.mock('react-native-reanimated', () =>
   jest.requireActual('react-native-reanimated/mock'),
 );
 
-/** Only `.value` is read by the transform, so that is all these need. */
 function shared(initial: number): SharedValue<number> {
   return { value: initial } as SharedValue<number>;
 }
