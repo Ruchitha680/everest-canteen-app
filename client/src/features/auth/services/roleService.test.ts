@@ -1,8 +1,4 @@
-import { fetchUserRole } from './roleService';
-
-jest.mock('../../../services/registrationApi', () => ({
-  apiBaseUrl: () => 'https://api.test',
-}));
+import { fetchUserProfileRecord, fetchUserRole } from './roleService';
 
 const mockGetIdToken = jest.fn();
 const mockAuth: { currentUser: unknown } = { currentUser: null };
@@ -11,44 +7,45 @@ jest.mock('../../../services/firebase/firebase', () => ({
   getFirebaseAuth: () => mockAuth,
 }));
 
-const mockFetch = jest.fn();
-(globalThis as { fetch: unknown }).fetch = mockFetch;
-
-function jsonResponse(
-  body: unknown,
-  ok = true,
-): {
-  ok: boolean;
-  json: () => Promise<unknown>;
-} {
-  return { ok, json: () => Promise.resolve(body) };
-}
+const mockApiGet = jest.fn();
+jest.mock('../../../services/api/apiClient', () => ({
+  apiGet: (...args: unknown[]) => mockApiGet(...args),
+}));
 
 describe('fetchUserRole', () => {
   beforeEach(() => {
-    mockFetch.mockReset();
+    mockApiGet.mockReset();
     mockGetIdToken.mockReset();
     mockGetIdToken.mockResolvedValue('id-token-1');
     mockAuth.currentUser = null;
   });
 
-  it('normalizes the email and requests the profile endpoint with auth', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ user: { role: 'user' } }));
+  it('requests the profile record for the normalized email with the id token', async () => {
+    mockApiGet.mockResolvedValue({ user: { role: 'user' } });
 
     await fetchUserRole('  Member@Everest.Engineering ');
 
-    expect(mockFetch).toHaveBeenCalledWith(
-      'https://api.test/api/v1/users/profile?email=member%40everest.engineering',
-      { headers: { Authorization: 'Bearer id-token-1' } },
+    expect(mockApiGet).toHaveBeenCalledWith(
+      '/api/v1/users/profile?email=member%40everest.engineering',
+      { authToken: 'id-token-1' },
     );
   });
 
   it('returns the stored role when the profile carries one', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ user: { role: 'user' } }));
+    mockApiGet.mockResolvedValue({ user: { role: 'user' } });
 
     await expect(fetchUserRole('member@everest.engineering')).resolves.toEqual({
       ok: true,
       role: 'user',
+    });
+  });
+
+  it('returns the chef role when the profile carries one', async () => {
+    mockApiGet.mockResolvedValue({ user: { role: 'chef' } });
+
+    await expect(fetchUserRole('chef@everest.engineering')).resolves.toEqual({
+      ok: true,
+      role: 'chef',
     });
   });
 
@@ -60,11 +57,11 @@ describe('fetchUserRole', () => {
       reason: 'none',
     });
 
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(mockApiGet).not.toHaveBeenCalled();
   });
 
   it('fails safe when the response has no recognizable role', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ user: {} }));
+    mockApiGet.mockResolvedValue({ user: {} });
 
     await expect(fetchUserRole('member@everest.engineering')).resolves.toEqual({
       ok: false,
@@ -73,7 +70,16 @@ describe('fetchUserRole', () => {
   });
 
   it('omits role from the payload entirely (legacy document)', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ user: { uid: 'u1' } }));
+    mockApiGet.mockResolvedValue({ user: { uid: 'u1' } });
+
+    await expect(fetchUserRole('member@everest.engineering')).resolves.toEqual({
+      ok: false,
+      reason: 'none',
+    });
+  });
+
+  it('fails safe when the response carries no user record', async () => {
+    mockApiGet.mockResolvedValue({ user: null });
 
     await expect(fetchUserRole('member@everest.engineering')).resolves.toEqual({
       ok: false,
@@ -82,7 +88,7 @@ describe('fetchUserRole', () => {
   });
 
   it('treats a rejected server response as transient (reason network)', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({}, false));
+    mockApiGet.mockRejectedValue(new Error('Request failed with status 500'));
 
     await expect(fetchUserRole('member@everest.engineering')).resolves.toEqual({
       ok: false,
@@ -91,7 +97,7 @@ describe('fetchUserRole', () => {
   });
 
   it('fails safe when the network call throws (reason network)', async () => {
-    mockFetch.mockRejectedValue(new Error('offline'));
+    mockApiGet.mockRejectedValue(new Error('offline'));
 
     await expect(fetchUserRole('member@everest.engineering')).resolves.toEqual({
       ok: false,
@@ -117,6 +123,83 @@ describe('fetchUserRole', () => {
       reason: 'none',
     });
 
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(mockApiGet).not.toHaveBeenCalled();
+  });
+});
+
+describe('fetchUserProfileRecord', () => {
+  beforeEach(() => {
+    mockApiGet.mockReset();
+  });
+
+  it('normalizes the email and forwards the id token', async () => {
+    mockApiGet.mockResolvedValue({
+      user: { uid: 'u1', fullName: 'Ada', role: 'chef' },
+    });
+
+    await fetchUserProfileRecord('  Member@Everest.Engineering ', 'token-1');
+
+    expect(mockApiGet).toHaveBeenCalledWith(
+      '/api/v1/users/profile?email=member%40everest.engineering',
+      { authToken: 'token-1' },
+    );
+  });
+
+  it('omits the auth token when none is available', async () => {
+    mockApiGet.mockResolvedValue({ user: { uid: 'u1' } });
+
+    await fetchUserProfileRecord('member@everest.engineering', null);
+
+    expect(mockApiGet).toHaveBeenCalledWith(
+      '/api/v1/users/profile?email=member%40everest.engineering',
+      { authToken: undefined },
+    );
+  });
+
+  it('returns the user record when present', async () => {
+    mockApiGet.mockResolvedValue({
+      user: {
+        uid: 'u1',
+        fullName: 'Ada',
+        email: 'member@everest.engineering',
+        phoneNumber: '+919999999999',
+        role: 'user',
+      },
+    });
+
+    await expect(
+      fetchUserProfileRecord('member@everest.engineering', 'token-1'),
+    ).resolves.toEqual({
+      uid: 'u1',
+      fullName: 'Ada',
+      email: 'member@everest.engineering',
+      phoneNumber: '+919999999999',
+      role: 'user',
+    });
+  });
+
+  it('returns null when the response carries no user', async () => {
+    mockApiGet.mockResolvedValue({ user: null });
+
+    await expect(
+      fetchUserProfileRecord('member@everest.engineering', 'token-1'),
+    ).resolves.toBeNull();
+  });
+
+  it('returns null when the body itself is empty', async () => {
+    mockApiGet.mockResolvedValue(null);
+
+    await expect(
+      fetchUserProfileRecord('member@everest.engineering', 'token-1'),
+    ).resolves.toBeNull();
+  });
+
+  it('propagates transport failures so callers keep their own error contracts', async () => {
+    const failure = new Error('Request failed with status 401');
+    mockApiGet.mockRejectedValue(failure);
+
+    await expect(
+      fetchUserProfileRecord('member@everest.engineering', 'token-1'),
+    ).rejects.toBe(failure);
   });
 });

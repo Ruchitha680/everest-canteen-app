@@ -1,4 +1,8 @@
-import { apiDelete, apiGet, apiPatch } from '../../../services/api/apiClient';
+import { apiDelete, apiPatch } from '../../../services/api/apiClient';
+import {
+  fetchUserProfileRecord,
+  type UserProfileRecord,
+} from '../../auth/services/roleService';
 import { stripPhonePrefix } from '../../../utils/validation';
 import {
   getAuthenticatedEmail,
@@ -7,19 +11,6 @@ import {
 import { peekPendingRegistrationEmail } from '../../auth/services/verifiedEmailSource';
 import type { Role } from '../../auth/types';
 import type { ProfileView } from '../types';
-
-function profileApiBaseUrl(): string {
-  return '';
-}
-
-interface UserProfileApiResponse {
-  user?: {
-    uid?: string;
-    fullName?: string;
-    email?: string;
-    phoneNumber?: string | null;
-  } | null;
-}
 
 function chefIdentityEmail(): string {
   return (process.env.EXPO_PUBLIC_CHEF_EMAIL ?? '').trim().toLowerCase();
@@ -72,7 +63,7 @@ export function deriveInitial(displayName: string, role: Role): string {
 function toProfileView(
   role: Role,
   email: string,
-  record: Record<string, unknown> | undefined | null,
+  record: UserProfileRecord | null,
 ): ProfileView {
   const fullName = typeof record?.fullName === 'string' ? record.fullName : '';
   const phoneNumber =
@@ -111,7 +102,7 @@ export async function saveProfileEdits(
 ): Promise<void> {
   const idToken = await getAuthenticatedIdToken();
   await apiPatch(
-    `${profileApiBaseUrl()}/api/v1/users/profile`,
+    '/api/v1/users/profile',
     {
       fullName: input.fullName.trim(),
       phoneNumber: stripPhonePrefix(input.phoneNumber),
@@ -158,17 +149,12 @@ async function fetchProfileByEmailUncached(
   }
 
   const idToken = await getAuthenticatedIdToken();
-  const body = await apiGet<UserProfileApiResponse>(
-    `${profileApiBaseUrl()}/api/v1/users/profile?email=${encodeURIComponent(
-      normalizedEmail,
-    )}`,
-    { authToken: idToken ?? undefined },
-  );
-  return toProfileView(role, normalizedEmail, body.user);
+  const record = await fetchUserProfileRecord(normalizedEmail, idToken);
+  return toProfileView(role, normalizedEmail, record);
 }
 
 export async function deleteAccount(authToken: string): Promise<void> {
-  await apiDelete(`${profileApiBaseUrl()}/api/v1/users/profile`, {
+  await apiDelete('/api/v1/users/profile', {
     authToken,
   });
 }
@@ -178,7 +164,7 @@ export async function setNotificationsEnabled(
   authToken: string,
 ): Promise<void> {
   await apiPatch(
-    `${profileApiBaseUrl()}/api/v1/users/notification-preference`,
+    '/api/v1/users/notification-preference',
     { enabled },
     { authToken },
   );

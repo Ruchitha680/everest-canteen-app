@@ -5,7 +5,7 @@ import {
 import { Platform } from 'react-native';
 
 import { requestPasswordLogin } from '../../../services/authApi';
-import { apiBaseUrl } from '../../../services/registrationApi';
+import { fetchProfileExists } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { logger } from '../../../utils/logger';
 import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
@@ -45,23 +45,6 @@ function delay(ms: number): Promise<void> {
   return new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
   });
-}
-
-async function userDocumentExists(
-  normalizedEmail: string,
-): Promise<boolean | null> {
-  try {
-    const response = await fetch(
-      `${apiBaseUrl()}/api/v1/users/exists?email=${encodeURIComponent(normalizedEmail)}`,
-    );
-    if (!response.ok) {
-      return null;
-    }
-    const body = (await response.json()) as { exists?: unknown };
-    return typeof body.exists === 'boolean' ? body.exists : null;
-  } catch {
-    return null;
-  }
 }
 
 function mapPasswordLoginError(error: string): ValidationError {
@@ -190,7 +173,7 @@ export async function signIn(
   }
 
   if (!isChef) {
-    const accountExists = await userDocumentExists(normalizedEmail);
+    const accountExists = await fetchProfileExists(normalizedEmail);
     if (accountExists === false) {
       return { ok: false, error: 'accountNotFound' };
     }
