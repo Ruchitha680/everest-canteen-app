@@ -78,7 +78,12 @@ export async function optimisticallySetOrderStatus(
   orderId: string,
   status: OrderSummary['status'],
 ): Promise<void> {
-  await setCachedOrderStatus(loadKitchenQueue, saveKitchenQueue, orderId, status);
+  await setCachedOrderStatus(
+    loadKitchenQueue,
+    saveKitchenQueue,
+    orderId,
+    status,
+  );
 }
 
 export function subscribeToKitchenQueue(
