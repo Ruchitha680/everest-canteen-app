@@ -33,10 +33,6 @@ export function ViewCartButton({
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        // Fully below its resting place when hidden, but only just: enough to
-        // clear the button's own shadow without a long travel.
-        // `progress` is 0 hidden and 1 on screen, so the travel has to be the
-        // distance left over, not the distance covered.
         translateY:
           (1 - progress.value) *
           (heightRef.current || motion.cartBarHiddenOffset),
