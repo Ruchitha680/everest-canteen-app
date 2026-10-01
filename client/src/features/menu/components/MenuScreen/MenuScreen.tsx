@@ -37,12 +37,16 @@ const keyExtractor = (item: MenuItem) => item.id;
 export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const theme = useTheme();
   const bottomInset = useSafeAreaInsets().bottom;
+  const cart = useCart();
+  const { width: windowWidth } = useWindowDimensions();
+
+  const isChef = role === 'chef';
+  const showCartButton = !isChef && cart.hasItems;
   const styles = createStyles(theme, {
     compact: isCompact,
     bottomInset,
+    hasCartBar: !isChef,
   });
-  const cart = useCart();
-  const { width: windowWidth } = useWindowDimensions();
 
   const fabRight = useMemo(() => {
     const { menuCardMaxWidth, avatarSize } = theme.dimensions;
@@ -69,9 +73,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     deleteCategory,
   } = useMenuData();
 
-  const isChef = role === 'chef';
-
-  const showCartButton = !isChef && cart.hasItems;
   const viewCart = useViewCartButtonAnimation(showCartButton);
 
   const [selectedCategoryId, setSelectedCategoryId] = useState(
@@ -240,7 +241,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
           compact={isCompact}
           bottomInset={bottomInset}
           show={showCartButton}
-          translateY={viewCart.translateY}
+          progress={viewCart.progress}
           opacity={viewCart.opacity}
           heightRef={viewCart.heightRef}
           onPress={() => {
