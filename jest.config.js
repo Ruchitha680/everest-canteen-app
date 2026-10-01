@@ -5,6 +5,7 @@ module.exports = {
       displayName: 'client',
       preset: 'jest-expo',
       testEnvironment: 'jsdom',
+      resolver: '<rootDir>/jest.client.resolver.js',
       roots: ['<rootDir>/client'],
       setupFiles: ['<rootDir>/jest.client.setup.js'],
       moduleNameMapper: {
@@ -19,7 +20,7 @@ module.exports = {
         'client/app/**/*.{ts,tsx}',
       ],
       transformIgnorePatterns: [
-        'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|lucide-react-native)',
+        'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|lucide-react-native|react-native-reanimated|react-native-worklets)',
       ],
     },
     {
