@@ -21,6 +21,7 @@ import { timingSafeEquals } from '../utils/timingSafeEquals';
 import { logger } from '../utils/logger';
 import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
 import type {
+  OrderCancelledBy,
   OrderDocument,
   OrderLineItem,
   OrderResponse,
@@ -30,6 +31,7 @@ import type { UserDocument } from '../types/user';
 import {
   sendNewOrderToChefs,
   sendOrderAcceptedNotification,
+  sendOrderCancelledNotification,
   sendOrderCompletedNotification,
   sendOrderPlacedUserNotification,
 } from './notificationService';
@@ -677,10 +679,8 @@ export async function cancelOrder(
     return { kind: 'unrefundable' };
   }
 
-  const outcome = await transitionOrderToCancelled(
-    orderId,
-    isChef ? 'chef' : 'user',
-  );
+  const cancelledBy: OrderCancelledBy = isChef ? 'chef' : 'user';
+  const outcome = await transitionOrderToCancelled(orderId, cancelledBy);
 
   if (outcome === 'missing') {
     return { kind: 'not-found' };
@@ -693,6 +693,20 @@ export async function cancelOrder(
     emitOrdersChange({ uid: order.uid });
   } catch (err) {
     logger.error('[Order] Error emitting cancel change:', err);
+  }
+
+  // Synthesised rather than re-read: the transition already committed, and the
+  // sender only needs the actor to decide who to notify. Sent before the
+  // refund so a slow Razorpay call never delays the Chef.
+  try {
+    await sendOrderCancelledNotification({
+      ...order,
+      status: 'Cancelled',
+      cancelledAt: new Date().toISOString(),
+      cancelledBy,
+    });
+  } catch (err) {
+    logger.error('[Order] Error triggering cancellation notification:', err);
   }
 
   try {
