@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
+import { VIEW_CART_BAR_HEIGHT, viewCartBarBottom } from './viewCartBarLayout';
 
 interface ViewCartButtonStyleParams {
   compact: boolean;
@@ -14,7 +15,9 @@ export const createStyles = (
     cartButton: {
       position: 'absolute',
       alignSelf: 'center',
-      bottom: compact ? bottomInset + 45 : spacing.xxl - 12,
+      height: VIEW_CART_BAR_HEIGHT,
+      justifyContent: 'center',
+      bottom: viewCartBarBottom(compact, bottomInset),
       borderRadius: radius.button,
       backgroundColor: colors.accent,
       flexDirection: 'row',
