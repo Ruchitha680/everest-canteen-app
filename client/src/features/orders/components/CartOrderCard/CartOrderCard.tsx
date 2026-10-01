@@ -1,7 +1,13 @@
 import { View } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+} from 'react-native-reanimated';
 
 import { InlineWarning } from '../../../../components/InlineWarning/InlineWarning';
 import strings from '../../../../constants/strings.json';
+import { motion } from '../../../../theme/motion';
 import { useResponsive } from '../../../../utils/responsive';
 import type { ServiceStatus } from '../../../menu/types';
 import type { CartLine, CartTotals } from '../../types';
@@ -42,25 +48,35 @@ export function CartOrderCard({
 
   return (
     <View style={styles.card}>
+      {/* `layout` lets surviving lines slide into the gap a removed line left,
+          rather than jumping. `exiting` is what fades the line itself out. */}
       {lines.map((line, index) => (
-        <CartLineRow
+        <Animated.View
           key={line.id}
-          item={line}
-          showDivider={index < lines.length - 1}
-        />
+          exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+          layout={LinearTransition.duration(motion.duration.medium1)}
+        >
+          <CartLineRow item={line} showDivider={index < lines.length - 1} />
+        </Animated.View>
       ))}
 
       {lines
         .filter((line) => line.isBelowMinimum)
         .map((line) => (
-          <View key={`warn-${line.id}`} style={styles.warningRow}>
+          <Animated.View
+            key={`warn-${line.id}`}
+            entering={FadeIn.duration(motion.duration.short4)}
+            exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+            layout={LinearTransition.duration(motion.duration.medium1)}
+            style={styles.warningRow}
+          >
             <InlineWarning
               message={strings.realtimeSync.minQuantityWarning
                 .replace('{itemName}', line.name)
                 .replace('{minQty}', String(line.requiredMinimum))}
               testID={`warning-${line.id}`}
             />
-          </View>
+          </Animated.View>
         ))}
 
       <CartSalesFooter totals={totals} isCompact={isCompact} />
