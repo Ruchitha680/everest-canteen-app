@@ -1,7 +1,4 @@
-import {
-  formatOrderAmount,
-  interpolateOrderAmount,
-} from './formatOrderAmount';
+import { formatOrderAmount, interpolateOrderAmount } from './formatOrderAmount';
 
 describe('formatOrderAmount', () => {
   it('renders paise as a two-decimal rupee string', () => {

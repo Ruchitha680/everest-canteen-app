@@ -1,6 +1,9 @@
 import { compareNewestFirst } from './compareNewestFirst';
 
-function order(orderId: string, createdAt: string): {
+function order(
+  orderId: string,
+  createdAt: string,
+): {
   createdAt: string;
   orderId: string;
 } {
@@ -35,6 +38,8 @@ describe('compareNewestFirst', () => {
   it('reports equality for the same order', () => {
     const timestamp = '2026-08-24T03:00:00.000Z';
 
-    expect(compareNewestFirst(order('ORD-1', timestamp), order('ORD-1', timestamp))).toBe(0);
+    expect(
+      compareNewestFirst(order('ORD-1', timestamp), order('ORD-1', timestamp)),
+    ).toBe(0);
   });
 });
