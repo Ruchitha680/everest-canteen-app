@@ -35,6 +35,7 @@ import {
 } from '../controllers/ordersController';
 import { requireAuth } from '../middleware/requireAuth';
 import { requireChef } from '../middleware/requireChef';
+import { requireRefundFeature } from '../middleware/requireRefundFeature';
 import { safeguardResponse } from '../middleware/safeguardResponse';
 import {
   createMenuItemHandler,
@@ -139,6 +140,7 @@ export function createRouter(): Router {
   router.post(
     '/api/v1/orders/:orderId/cancel',
     requireAuth,
+    requireRefundFeature,
     orderCancelController,
   );
 
