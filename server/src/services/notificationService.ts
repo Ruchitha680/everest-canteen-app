@@ -155,6 +155,39 @@ function buildOrderCompletedNotificationPayload(
   };
 }
 
+function buildChefOrderCancelledNotificationPayload(
+  order: OrderDocument,
+): NotificationPayload {
+  const safeUsername = String(order.userName ?? '').trim() || 'Customer';
+
+  return {
+    title: 'Order cancelled',
+    body: `${safeUsername} cancelled the order: ${getItemNames(order)} (${getTotalRupees(order)})`,
+    data: {
+      orderId: order.orderId,
+      cancelledBy: order.cancelledBy ?? 'user',
+      items: JSON.stringify(order.items),
+      total: String(order.amountPaise),
+      username: safeUsername,
+    },
+  };
+}
+
+function buildUserOrderCancelledNotificationPayload(
+  order: OrderDocument,
+): NotificationPayload {
+  return {
+    title: 'Order cancelled',
+    body: 'The kitchen could not fulfil your order.',
+    data: {
+      orderId: order.orderId,
+      cancelledBy: order.cancelledBy ?? 'chef',
+      items: JSON.stringify(order.items),
+      total: String(order.amountPaise),
+    },
+  };
+}
+
 function buildTicketRaisedPayload(ticket: TicketDocument): NotificationPayload {
   return {
     title: 'New ticket raised',
@@ -498,6 +531,54 @@ export async function sendOrderCompletedNotification(
     ]);
   } catch (err) {
     logger.error('[Notification] Error sending completion notification:', err);
+  }
+}
+
+// Cancellation is routed here rather than by the caller: the actor is read off
+// the order so nobody is ever notified about a cancellation they performed.
+export async function sendOrderCancelledNotification(
+  order: OrderDocument,
+): Promise<void> {
+  try {
+    const toChef = order.cancelledBy !== 'chef';
+
+    const payload = toChef
+      ? buildChefOrderCancelledNotificationPayload(order)
+      : buildUserOrderCancelledNotificationPayload(order);
+
+    const tag = `order-${order.orderId}-cancelled`;
+
+    if (toChef) {
+      const fcmMessages: FcmPushMessage[] = [];
+
+      for (const chef of await getChefUserRecords()) {
+        const target = await resolveSingleTarget(chef.uid, chef.records);
+
+        if (target && isFcmDeliverable(target)) {
+          fcmMessages.push(buildFcmMessage(target.token, payload, tag));
+        }
+      }
+
+      if (fcmMessages.length > 0) {
+        await sendWithRetry(fcmMessages);
+      }
+
+      return;
+    }
+
+    const records = await getTokenRecordsByUid(order.uid);
+    const target = await resolveSingleTarget(order.uid, records);
+
+    if (!target || !isFcmDeliverable(target)) {
+      return;
+    }
+
+    await sendWithRetry([buildFcmMessage(target.token, payload, tag)]);
+  } catch (err) {
+    logger.error(
+      '[Notification] Error sending cancellation notification:',
+      err,
+    );
   }
 }
 
