@@ -35,8 +35,11 @@ export function ViewCartButton({
       {
         // Fully below its resting place when hidden, but only just: enough to
         // clear the button's own shadow without a long travel.
+        // `progress` is 0 hidden and 1 on screen, so the travel has to be the
+        // distance left over, not the distance covered.
         translateY:
-          progress.value * (heightRef.current || motion.cartBarHiddenOffset),
+          (1 - progress.value) *
+          (heightRef.current || motion.cartBarHiddenOffset),
       },
     ],
     opacity: opacity.value,
