@@ -2,11 +2,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
-import Animated, {
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-} from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { isRole } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
@@ -231,9 +227,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       exiting={FadeOut.duration(
                         motion.transition.crossFade.exit,
                       )}
-                      layout={LinearTransition.duration(
-                        motion.duration.medium2,
-                      )}
                     >
                       <View
                         style={[styles.bigCard, styles.emptyCard]}
@@ -259,9 +252,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       )}
                       exiting={FadeOut.duration(
                         motion.transition.crossFade.exit,
-                      )}
-                      layout={LinearTransition.duration(
-                        motion.duration.medium2,
                       )}
                     >
                       <CartOrderCard
