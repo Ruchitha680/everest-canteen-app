@@ -333,7 +333,6 @@
     "cancelDialogBody": "{amount} will be refunded to the customer.",
     "cancelAndRefundAction": "Cancel & Refund",
     "keepOrderAction": "Keep order",
-    "cancelRequested": "Order cancelled. {amount} will be refunded to the customer.",
     "cancelUnrefundable": "This order has no payment record, so it can't be refunded.",
     "cancelNotAllowed": "This order can no longer be cancelled. It may already be accepted.",
     "accessDenied": "You don't have access to the kitchen queue.",

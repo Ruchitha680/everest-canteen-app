@@ -762,7 +762,7 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       expect(confirmButton.props.accessibilityLabel).toBe('Cancel & Refund');
     });
 
-    it('tells the chef the customer is refunded after a cancel', async () => {
+    it('cancels without a refund notice and keeps the cancelled card', async () => {
       mockCancelOrder.mockResolvedValue({
         order: {
           ...ORDER_A,
@@ -791,13 +791,15 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       });
 
       expect(
-        tree.root.findByProps({ testID: 'kitchen-notice' }).props.children,
-      ).toBe(
-        strings.kitchen.cancelRequested.replace(
-          '{amount}',
-          formatOrderAmount(ORDER_A.amountPaise),
-        ),
-      );
+        tree.root.findAllByProps({ testID: 'kitchen-notice' }),
+      ).toHaveLength(0);
+      expect(mockCancelOrder).toHaveBeenCalledTimes(1);
+      expect(
+        tree.root.findByProps({ testID: 'kitchen-status-ORD-2222' }),
+      ).toBeDefined();
+      expect(() =>
+        tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),
+      ).toThrow();
     });
 
     it('does not mark the order cancelled when the server refuses with 409', async () => {

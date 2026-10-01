@@ -8,7 +8,6 @@ import { useSession } from '../../auth/context/SessionContext';
 import type { OrderCardTestIds } from '../../orders/components/OrderCard/OrderCard';
 import type { OrderSummary } from '../../orders/types';
 import { compareNewestFirst } from '../../orders/services/compareNewestFirst';
-import { interpolateOrderAmount } from '../../orders/services/formatOrderAmount';
 import {
   resolveContactsViaApi,
   type UserContact,
@@ -331,13 +330,7 @@ export function useKitchenQueueScreen() {
         return;
       }
       try {
-        const result = await cancelOrder(token, order.orderId);
-        setNotice(
-          interpolateOrderAmount(
-            strings.kitchen.cancelRequested,
-            result.order.refundAmountPaise ?? order.amountPaise,
-          ),
-        );
+        await cancelOrder(token, order.orderId);
         animateListChange();
         await optimisticallySetOrderStatus(order.orderId, 'Cancelled');
       } catch (err) {
