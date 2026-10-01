@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Redirect } from 'expo-router';
 
+import { ScreenTransition } from '../src/components/ScreenTransition/ScreenTransition';
 import { LoginScreen } from '../src/features/auth/components/LoginScreen/LoginScreen';
 import { SessionInvalidatedNotice } from '../src/features/auth/components/SessionInvalidatedNotice/SessionInvalidatedNotice';
 import { useSession } from '../src/features/auth/context/SessionContext';
@@ -59,7 +60,7 @@ export default function SignInRoute() {
   }
 
   return (
-    <>
+    <ScreenTransition>
       <LoginScreen
         onSignIn={setRole}
         sessionExpired={showExpiredNotice}
@@ -70,6 +71,6 @@ export default function SignInRoute() {
           onDismiss={() => setShowInvalidatedOverlay(false)}
         />
       ) : null}
-    </>
+    </ScreenTransition>
   );
 }
