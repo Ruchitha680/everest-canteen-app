@@ -30,8 +30,8 @@ function buildApp(withUid = true): Express {
       next();
     });
   }
-  app.post('/api/v1/users/notification-token', registerFCMTokenHandler);
-  app.delete('/api/v1/users/notification-token', removeFCMTokenHandler);
+  app.post('/api/v1/users/fcm-token', registerFCMTokenHandler);
+  app.delete('/api/v1/users/fcm-token', removeFCMTokenHandler);
   app.patch(
     '/api/v1/users/notification-preference',
     setNotificationsEnabledHandler,
@@ -49,7 +49,7 @@ describe('registerFCMTokenHandler', () => {
 
   it('registers a token that defaults to the web kind', async () => {
     const response = await request(app)
-      .post('/api/v1/users/notification-token')
+      .post('/api/v1/users/fcm-token')
       .send({ token: 'tok-1' });
 
     expect(mockRegisterToken).toHaveBeenCalledWith('user-1', 'tok-1', 'web');
@@ -59,7 +59,7 @@ describe('registerFCMTokenHandler', () => {
 
   it('honors an explicit fcm kind and trims the token', async () => {
     await request(app)
-      .post('/api/v1/users/notification-token')
+      .post('/api/v1/users/fcm-token')
       .send({ token: '  tok-2 ', kind: 'fcm' });
 
     expect(mockRegisterToken).toHaveBeenCalledWith('user-1', 'tok-2', 'fcm');
@@ -67,7 +67,7 @@ describe('registerFCMTokenHandler', () => {
 
   it('falls back to web for an unknown kind', async () => {
     await request(app)
-      .post('/api/v1/users/notification-token')
+      .post('/api/v1/users/fcm-token')
       .send({ token: 'tok-3', kind: 'sms' });
 
     expect(mockRegisterToken).toHaveBeenCalledWith('user-1', 'tok-3', 'web');
@@ -75,7 +75,7 @@ describe('registerFCMTokenHandler', () => {
 
   it('rejects a missing push token with 400', async () => {
     const response = await request(app)
-      .post('/api/v1/users/notification-token')
+      .post('/api/v1/users/fcm-token')
       .send({});
 
     expect(response.status).toBe(400);
@@ -86,7 +86,7 @@ describe('registerFCMTokenHandler', () => {
   it('rejects with 401 when no uid is present', async () => {
     const noUidApp = buildApp(false);
     const response = await request(noUidApp)
-      .post('/api/v1/users/notification-token')
+      .post('/api/v1/users/fcm-token')
       .send({ token: 'tok' });
 
     expect(response.status).toBe(401);
@@ -101,7 +101,7 @@ describe('registerFCMTokenHandler', () => {
       .mockImplementation(() => undefined);
 
     const response = await request(app)
-      .post('/api/v1/users/notification-token')
+      .post('/api/v1/users/fcm-token')
       .send({ token: 'tok' });
 
     expect(response.status).toBe(500);
@@ -120,7 +120,7 @@ describe('removeFCMTokenHandler', () => {
 
   it('removes the token passed as a query parameter', async () => {
     const response = await request(app)
-      .delete('/api/v1/users/notification-token')
+      .delete('/api/v1/users/fcm-token')
       .query({ token: 'tok-9' });
 
     expect(mockRemoveToken).toHaveBeenCalledWith('user-1', 'tok-9');
@@ -130,16 +130,14 @@ describe('removeFCMTokenHandler', () => {
 
   it('trims the query token', async () => {
     await request(app)
-      .delete('/api/v1/users/notification-token')
+      .delete('/api/v1/users/fcm-token')
       .query({ token: '  tok-9 ' });
 
     expect(mockRemoveToken).toHaveBeenCalledWith('user-1', 'tok-9');
   });
 
   it('rejects a missing token with 400', async () => {
-    const response = await request(app).delete(
-      '/api/v1/users/notification-token',
-    );
+    const response = await request(app).delete('/api/v1/users/fcm-token');
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION');
@@ -149,7 +147,7 @@ describe('removeFCMTokenHandler', () => {
   it('rejects with 401 when no uid is present', async () => {
     const noUidApp = buildApp(false);
     const response = await request(noUidApp)
-      .delete('/api/v1/users/notification-token')
+      .delete('/api/v1/users/fcm-token')
       .query({ token: 'tok' });
 
     expect(response.status).toBe(401);
@@ -163,7 +161,7 @@ describe('removeFCMTokenHandler', () => {
       .mockImplementation(() => undefined);
 
     const response = await request(app)
-      .delete('/api/v1/users/notification-token')
+      .delete('/api/v1/users/fcm-token')
       .query({ token: 'tok' });
 
     expect(response.status).toBe(500);

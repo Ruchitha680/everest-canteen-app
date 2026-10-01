@@ -228,16 +228,6 @@ export function createRouter(): Router {
     resolveNamesController,
   );
 
-  router.post(
-    '/api/v1/users/notification-token',
-    requireAuth,
-    registerFCMTokenHandler,
-  );
-  router.delete(
-    '/api/v1/users/notification-token',
-    requireAuth,
-    removeFCMTokenHandler,
-  );
   router.patch(
     '/api/v1/users/notification-preference',
     requireAuth,
