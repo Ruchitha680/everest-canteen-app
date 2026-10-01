@@ -1,54 +1,58 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated } from 'react-native';
+import {
+  useSharedValue,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 
-interface ViewCartButtonAnimation {
+import { motion } from '../../../theme/motion';
+
+export interface ViewCartButtonAnimation {
+  /** Keeps the bar in the tree until its exit animation has finished. */
   mounted: boolean;
-  translateY: Animated.Value;
-  opacity: Animated.Value;
+  /** `0` hidden, `1` resting on screen. Drives the spring. */
+  progress: SharedValue<number>;
+  /** Same range, but eased, so opacity never overshoots past `1`. */
+  opacity: SharedValue<number>;
   heightRef: { current: number };
 }
 
+/**
+ * The floating View Cart bar moves on a spring so it settles rather than
+ * arriving, but fades on a timed curve: opacity overshooting would make the
+ * bar flicker, and a spring is the wrong shape for an effect like this.
+ */
 export function useViewCartButtonAnimation(
   show: boolean,
 ): ViewCartButtonAnimation {
   const [mounted, setMounted] = useState(show);
-  const translateY = useRef(new Animated.Value(show ? 0 : 1)).current;
-  const opacity = useRef(new Animated.Value(show ? 1 : 0)).current;
+  const progress = useSharedValue(show ? 1 : 0);
+  const opacity = useSharedValue(show ? 1 : 0);
   const heightRef = useRef(0);
 
   useEffect(() => {
-    translateY.stopAnimation();
-    opacity.stopAnimation();
-
     if (show) {
       setMounted(true);
-      Animated.parallel([
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: 250,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
+      progress.value = withSpring(1, motion.spring.fast);
+      opacity.value = withTiming(1, {
+        duration: motion.transition.cartBar.enter,
+      });
     } else if (mounted) {
-      Animated.parallel([
-        Animated.timing(translateY, {
-          toValue: 1,
-          duration: 220,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: 180,
-          useNativeDriver: true,
-        }),
-      ]).start(() => setMounted(false));
+      // Unmount on the fade rather than the spring: the spring has no fixed
+      // end, so waiting on it would keep the bar in the tree indefinitely.
+      opacity.value = withTiming(
+        0,
+        { duration: motion.transition.cartBar.exit },
+        (finished) => {
+          if (finished) {
+            setMounted(false);
+          }
+        },
+      );
+      progress.value = withSpring(0, motion.spring.fast);
     }
-  }, [show, mounted, translateY, opacity]);
+  }, [show, mounted, progress, opacity]);
 
-  return { mounted, translateY, opacity, heightRef };
+  return { mounted, progress, opacity, heightRef };
 }
