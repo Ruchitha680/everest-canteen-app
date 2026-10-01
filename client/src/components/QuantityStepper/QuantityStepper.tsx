@@ -7,8 +7,16 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
+import { motion } from '../../theme/motion';
 import { useTheme } from '../../theme/ThemeProvider';
+import { haptics } from '../../utils/haptics';
 import { Tooltip } from '../Tooltip/Tooltip';
 import { createStyles } from './QuantityStepper.styles';
 
@@ -60,6 +68,21 @@ export function QuantityStepper({
   const atMax = max !== undefined && quantity >= max;
   const sharedAnchorRef = useRef<React.ElementRef<typeof Pressable>>(null);
 
+  // Quantity is the source of truth, so the number swaps instantly and only the
+  // control itself reacts. Making the digits count up would delay the one thing
+  // the user is trying to confirm.
+  const countScale = useSharedValue(1);
+  const countStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: countScale.value }],
+  }));
+
+  function bumpCount(): void {
+    countScale.value = withTiming(1.12, {
+      duration: motion.duration.short1,
+    });
+    countScale.value = withSpring(1, motion.spring.fast);
+  }
+
   return (
     <View
       testID={testID}
@@ -81,7 +104,15 @@ export function QuantityStepper({
           accessibilityLabel="Decrease quantity"
           accessibilityState={{ disabled: disabled || atMin }}
           disabled={disabled}
-          onPress={disabled || atMin ? undefined : onDecrement}
+          onPress={
+            disabled || atMin
+              ? undefined
+              : () => {
+                  bumpCount();
+                  haptics.light();
+                  onDecrement();
+                }
+          }
           style={[styles.step, (disabled || atMin) && styles.actionDisabled]}
         >
           <Text
@@ -96,16 +127,17 @@ export function QuantityStepper({
         </Pressable>
       </Tooltip>
 
-      <Text
+      <Animated.Text
         testID={`${testID}-count`}
         style={[
           styles.count,
           styleOverrides?.count,
           disabled && styles.textDisabled,
+          countStyle,
         ]}
       >
         {quantity}
-      </Text>
+      </Animated.Text>
 
       <Tooltip
         content={atMax ? (maxTooltip ?? '') : ''}
@@ -120,7 +152,15 @@ export function QuantityStepper({
           accessibilityLabel="Increase quantity"
           accessibilityState={{ disabled: disabled || atMax }}
           disabled={disabled}
-          onPress={disabled || atMax ? undefined : onIncrement}
+          onPress={
+            disabled || atMax
+              ? undefined
+              : () => {
+                  bumpCount();
+                  haptics.light();
+                  onIncrement();
+                }
+          }
           style={[styles.step, (disabled || atMax) && styles.actionDisabled]}
         >
           <Text
