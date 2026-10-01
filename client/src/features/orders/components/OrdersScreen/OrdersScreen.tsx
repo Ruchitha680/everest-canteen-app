@@ -2,6 +2,11 @@ import { useCallback, useMemo, useRef } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+} from 'react-native-reanimated';
 
 import { isRole } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
@@ -14,6 +19,7 @@ import { SegmentedToggle } from '../../../../components/SegmentedToggle/Segmente
 import { NotificationPermissionModal } from '../../../../components/NotificationPermissionModal/NotificationPermissionModal';
 import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
 import strings from '../../../../constants/strings.json';
+import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useFeatureFlags } from '../../../../services/featureFlags/FeatureFlagsContext';
 import { useResponsive } from '../../../../utils/responsive';
@@ -218,34 +224,58 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                   <Text style={styles.heading}>{strings.orders.title}</Text>
 
                   {lines.length === 0 ? (
-                    <View
-                      style={[styles.bigCard, styles.emptyCard]}
-                      testID="orders-empty"
+                    <Animated.View
+                      entering={FadeIn.duration(
+                        motion.transition.crossFade.enter,
+                      )}
+                      exiting={FadeOut.duration(
+                        motion.transition.crossFade.exit,
+                      )}
+                      layout={LinearTransition.duration(
+                        motion.duration.medium2,
+                      )}
                     >
-                      <MaterialIcons
-                        name="shopping-cart"
-                        size={48}
-                        color={theme.colors.muted}
-                        style={styles.emptyCartIcon}
-                        testID="orders-empty-icon"
-                      />
+                      <View
+                        style={[styles.bigCard, styles.emptyCard]}
+                        testID="orders-empty"
+                      >
+                        <MaterialIcons
+                          name="shopping-cart"
+                          size={48}
+                          color={theme.colors.muted}
+                          style={styles.emptyCartIcon}
+                          testID="orders-empty-icon"
+                        />
 
-                      <Text style={styles.emptyText}>
-                        {strings.orders.empty}
-                      </Text>
-                    </View>
+                        <Text style={styles.emptyText}>
+                          {strings.orders.empty}
+                        </Text>
+                      </View>
+                    </Animated.View>
                   ) : (
-                    <CartOrderCard
-                      lines={lines}
-                      totals={totals}
-                      canPlaceOrder={validation.canPlaceOrder}
-                      canteenStatus={canteenStatus}
-                      placing={checkout.placing}
-                      isCompact={isCompact}
-                      onPlaceOrder={() => {
-                        void checkout.handlePlaceOrder();
-                      }}
-                    />
+                    <Animated.View
+                      entering={FadeIn.duration(
+                        motion.transition.crossFade.enter,
+                      )}
+                      exiting={FadeOut.duration(
+                        motion.transition.crossFade.exit,
+                      )}
+                      layout={LinearTransition.duration(
+                        motion.duration.medium2,
+                      )}
+                    >
+                      <CartOrderCard
+                        lines={lines}
+                        totals={totals}
+                        canPlaceOrder={validation.canPlaceOrder}
+                        canteenStatus={canteenStatus}
+                        placing={checkout.placing}
+                        isCompact={isCompact}
+                        onPlaceOrder={() => {
+                          void checkout.handlePlaceOrder();
+                        }}
+                      />
+                    </Animated.View>
                   )}
 
                   {canteenStatus === 'paused' ? (
