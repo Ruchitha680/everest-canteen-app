@@ -4,7 +4,6 @@ import {
   logoutSession,
   getSessionStatus,
   sendHeartbeat,
-  sendLogoutBeacon,
   updateSessionFcmToken,
 } from './sessionService';
 
@@ -238,33 +237,6 @@ describe('sessionService (client)', () => {
     });
   });
 
-  describe('sendLogoutBeacon', () => {
-    it('stays silent without a signed-in user', () => {
-      mockGetFirebaseAuth.mockReturnValueOnce({ currentUser: null });
-
-      sendLogoutBeacon('session-123');
-
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
-
-    it('sends a keepalive logout with the owning sessionId', async () => {
-      mockGetIdToken.mockResolvedValue('mock-token');
-      mockFetch.mockResolvedValue({ ok: true });
-
-      sendLogoutBeacon('session-123');
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'http://localhost:3000/api/v1/sessions/logout',
-        expect.objectContaining({
-          keepalive: true,
-          body: expect.stringContaining('"sessionId":"session-123"'),
-        }),
-      );
-    });
-  });
-
   describe('getSessionStatus', () => {
     it('returns error when not authenticated', async () => {
       mockGetIdToken.mockResolvedValue(null);
@@ -456,16 +428,6 @@ describe('sessionService (client)', () => {
       const result = await sendHeartbeat('session-123');
 
       expect(result).toEqual({ ok: false });
-    });
-
-    it('swallows a logout beacon whose identity token could not be minted', async () => {
-      mockGetIdToken.mockRejectedValue(new Error('token mint failed'));
-
-      sendLogoutBeacon('session-123');
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(mockFetch).not.toHaveBeenCalled();
     });
   });
 

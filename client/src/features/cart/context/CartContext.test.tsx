@@ -13,7 +13,9 @@ import { CartProvider, useCart } from '../context/CartContext';
 jest.mock('../services/cartApi', () => ({
   addItemToCart: jest.fn(),
   getCart: jest.fn(),
-  removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  removeCartItemLocally: jest
+    .fn()
+    .mockResolvedValue({ ok: true, synced: false }),
   setCart: jest.fn(),
 }));
 

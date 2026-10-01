@@ -161,13 +161,6 @@ export async function getChefUserRecords(): Promise<
   }
 }
 
-export async function getChefNotificationTokens(): Promise<
-  NotificationTokenRecord[]
-> {
-  const chefs = await getChefUserRecords();
-  return uniqueTokenRecords(chefs.flatMap((chef) => chef.records));
-}
-
 export async function setNotificationsEnabled(
   uid: string,
   enabled: boolean,

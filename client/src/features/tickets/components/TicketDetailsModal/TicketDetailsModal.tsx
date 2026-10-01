@@ -73,7 +73,7 @@ export function TicketDetailsModal({
     }
     let active = true;
     setState({ kind: 'loading' });
-    fetchTicketDetails(ticketId, isChef)
+    fetchTicketDetails(ticketId)
       .then((ticket) => {
         if (!active) {
           return;

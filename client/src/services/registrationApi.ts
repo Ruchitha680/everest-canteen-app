@@ -54,39 +54,11 @@ export async function requestRegistrationSession(
   }
 }
 
-export async function checkRegistrationStatus(
+type RegistrationStatusRaw = 'registered' | 'pending' | 'unknown' | 'error';
+
+async function fetchRegistrationStatus(
   email: string,
-): Promise<RegistrationStatusCheck> {
-  const baseUrl = apiBaseUrl();
-
-  try {
-    const response = await fetch(
-      `${baseUrl}/api/v1/auth/registration-status?email=${encodeURIComponent(email)}`,
-      { cache: 'no-store' },
-    );
-
-    if (!response.ok) {
-      return 'error';
-    }
-
-    const body = (await response.json()) as { status?: unknown };
-    switch (body.status) {
-      case 'registered':
-        return 'verified';
-      case 'unknown':
-      case 'pending':
-        return 'unverified';
-      default:
-        return 'error';
-    }
-  } catch {
-    return 'error';
-  }
-}
-
-export async function fetchResetEligibility(
-  email: string,
-): Promise<ResetEligibility> {
+): Promise<RegistrationStatusRaw> {
   const baseUrl = apiBaseUrl();
 
   try {
@@ -113,6 +85,28 @@ export async function fetchResetEligibility(
   }
 }
 
+export async function checkRegistrationStatus(
+  email: string,
+): Promise<RegistrationStatusCheck> {
+  const status = await fetchRegistrationStatus(email);
+  switch (status) {
+    case 'registered':
+      return 'verified';
+    case 'pending':
+    case 'unknown':
+      return 'unverified';
+    default:
+      return 'error';
+  }
+}
+
+export async function fetchResetEligibility(
+  email: string,
+): Promise<ResetEligibility> {
+  const status = await fetchRegistrationStatus(email);
+  return status;
+}
+
 export async function checkEmailAvailability(
   email: string,
 ): Promise<EmailAvailabilityCheck> {
@@ -131,11 +125,14 @@ export async function checkEmailAvailability(
   return { status: 'available' };
 }
 
-async function fetchProfileExists(email: string): Promise<boolean | null> {
+export async function fetchProfileExists(
+  email: string,
+): Promise<boolean | null> {
   const baseUrl = apiBaseUrl();
+  const normalized = email.trim().toLowerCase();
   try {
     const response = await fetch(
-      `${baseUrl}/api/v1/users/exists?email=${encodeURIComponent(email)}`,
+      `${baseUrl}/api/v1/users/exists?email=${encodeURIComponent(normalized)}`,
       { cache: 'no-store' },
     );
     if (!response.ok) {

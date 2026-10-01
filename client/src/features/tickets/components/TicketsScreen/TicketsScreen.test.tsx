@@ -47,7 +47,9 @@ jest.mock('expo-router', () => ({
 jest.mock('../../../cart/services/cartApi', () => ({
   addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
   getCart: jest.fn().mockResolvedValue(null),
-  removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  removeCartItemLocally: jest
+    .fn()
+    .mockResolvedValue({ ok: true, synced: false }),
   setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
 }));
 
@@ -684,7 +686,7 @@ describe('TicketsScreen', () => {
         findOne(tree, 'view-details-TKT-100001').props.onPress();
       });
 
-      expect(mockFetchTicketDetails).toHaveBeenCalledWith('TKT-100001', false);
+      expect(mockFetchTicketDetails).toHaveBeenCalledWith('TKT-100001');
 
       expect(exists(tree, 'ticket-details-content')).toBe(true);
 
@@ -841,7 +843,7 @@ describe('TicketsScreen', () => {
         findOne(tree, 'confirm-delete-accept').props.onPress();
       });
 
-      expect(mockResolveTicket).toHaveBeenCalledWith('TKT-100001', true);
+      expect(mockResolveTicket).toHaveBeenCalledWith('TKT-100001');
 
       await act(async () => {
         findOne(tree, 'status-tab-resolved').props.onPress();
@@ -1255,7 +1257,7 @@ describe('TicketsScreen', () => {
       const tree = await renderScreen('chef');
 
       expect(exists(tree, 'ticket-details-content')).toBe(true);
-      expect(mockFetchTicketDetails).toHaveBeenCalledWith('TKT-880010', true);
+      expect(mockFetchTicketDetails).toHaveBeenCalledWith('TKT-880010');
 
       const detail = texts(tree).map(String).join('|');
       expect(detail).toContain('Broken shower');

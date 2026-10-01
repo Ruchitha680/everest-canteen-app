@@ -16,7 +16,7 @@ import { clampQuantity } from '../../menu/services/menuService';
 import {
   addItemToCart,
   getCart,
-  removeItemFromCart,
+  removeCartItemLocally,
   setCart,
 } from '../services/cartApi';
 import {
@@ -252,7 +252,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return next;
     });
 
-    removeItemFromCart(itemId)
+    removeCartItemLocally()
       .then(() => undefined)
       .catch((err: unknown) => {
         const snapshot = lastRemoved.current;
