@@ -7,7 +7,7 @@ interface TicketsScreenStyleParams {
 }
 
 export const createStyles = (
-  { colors, spacing, dimensions }: Theme,
+  { colors, spacing, dimensions, fonts, typography }: Theme,
   { compact }: TicketsScreenStyleParams,
 ) =>
   StyleSheet.create({
@@ -24,7 +24,12 @@ export const createStyles = (
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      gap: spacing.md,
+    },
+    listHeader: {
+      paddingBottom: spacing.md,
+    },
+    cardSeparator: {
+      height: spacing.md + 2,
     },
     filterBarSticky: {
       backgroundColor: colors.surface,
@@ -33,5 +38,12 @@ export const createStyles = (
     },
     filterItem: {
       marginBottom: compact ? spacing.lg + 8 : spacing.md,
+    },
+    actionError: {
+      marginTop: spacing.lg,
+      marginBottom: spacing.md,
+      fontFamily: fonts.medium,
+      fontSize: typography.size.sm,
+      color: colors.error,
     },
   });
