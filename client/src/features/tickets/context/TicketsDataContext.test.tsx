@@ -140,7 +140,7 @@ describe('TicketsDataContext', () => {
     await renderTree(<Reader />);
 
     expect(ctx().tickets).toEqual([mine]);
-    expect(mockFetchTickets).toHaveBeenCalledWith(false);
+    expect(mockFetchTickets).toHaveBeenCalledWith();
     expect(mockSubscribe).toHaveBeenCalledWith(
       { isChef: false, sessionUid: 'user-1' },
       expect.any(Function),
@@ -410,7 +410,7 @@ describe('TicketsDataContext', () => {
     });
 
     expect(succeeded).toBe(true);
-    expect(mockResolveTicket).toHaveBeenCalledWith('TKT-100001', false);
+    expect(mockResolveTicket).toHaveBeenCalledWith('TKT-100001');
     expect(ctx().tickets[0]?.status).toBe('Resolved');
   });
 

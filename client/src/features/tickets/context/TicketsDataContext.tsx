@@ -148,7 +148,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
         applyTicketList(() => resolved);
       } catch {}
     };
-    void fetchTickets(isChef)
+    void fetchTickets()
       .then(async (remote) => {
         if (active && remote) {
           await applyRemote(remote);
@@ -270,9 +270,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
 
   const resolveTicket = useCallback(
     async (ticketId: string) => {
-      const resolved = await resolveTicketRequest(ticketId, isChef).catch(
-        () => null,
-      );
+      const resolved = await resolveTicketRequest(ticketId).catch(() => null);
       if (!resolved) {
         return false;
       }

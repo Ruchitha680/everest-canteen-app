@@ -56,7 +56,7 @@ export function subscribeToTicketUpdates(
 
   const refreshOnce = async (): Promise<void> => {
     try {
-      const remote = await fetchTickets(options.isChef);
+      const remote = await fetchTickets();
       if (remote) {
         onTickets(remote);
       }

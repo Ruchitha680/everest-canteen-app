@@ -47,14 +47,6 @@ export async function currentTokenOrNull(): Promise<string | null> {
   }
 }
 
-function chefHeader(isChef: boolean): Record<string, string> {
-  const token = process.env.EXPO_PUBLIC_MENU_WRITE_TOKEN?.trim();
-  if (!isChef || !token) {
-    return {};
-  }
-  return { 'x-menu-write-token': token };
-}
-
 export function toTicket(doc: ServerTicket): Ticket | null {
   const id = typeof doc.ticketId === 'string' ? doc.ticketId : '';
   const title = typeof doc.title === 'string' ? doc.title : '';
@@ -121,26 +113,21 @@ async function request<T>(
   }
 }
 
-export function fetchTickets(isChef: boolean): Promise<Ticket[] | null> {
+export function fetchTickets(): Promise<Ticket[] | null> {
   return request(async (token) =>
     parseTickets(
       await apiGet<unknown>('/api/v1/tickets', {
         authToken: token,
-        ...chefHeaderOptions(isChef),
       }),
     ),
   );
 }
 
-export function fetchTicketDetails(
-  ticketId: string,
-  isChef: boolean,
-): Promise<Ticket | null> {
+export function fetchTicketDetails(ticketId: string): Promise<Ticket | null> {
   return request(async (token) =>
     parseTicket(
       await apiGet<unknown>(`/api/v1/tickets/${encodeURIComponent(ticketId)}`, {
         authToken: token,
-        ...chefHeaderOptions(isChef),
       }),
     ),
   );
@@ -171,16 +158,13 @@ export function updateTicketRequest(
   );
 }
 
-export function resolveTicketRequest(
-  ticketId: string,
-  isChef: boolean,
-): Promise<Ticket | null> {
+export function resolveTicketRequest(ticketId: string): Promise<Ticket | null> {
   return request(async (token) =>
     parseTicket(
       await apiPost<unknown>(
         `/api/v1/tickets/${encodeURIComponent(ticketId)}/resolve`,
         {},
-        { authToken: token, ...chefHeaderOptions(isChef) },
+        { authToken: token },
       ),
     ),
   );
@@ -200,10 +184,4 @@ export function deleteTicketRequest(
     }
     return { deleted: true };
   });
-}
-
-function chefHeaderOptions(isChef: boolean): {
-  headers: Record<string, string>;
-} {
-  return { headers: chefHeader(isChef) };
 }
