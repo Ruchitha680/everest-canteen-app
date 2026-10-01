@@ -28,7 +28,9 @@ export function classifyNetInfoState(state: NetInfoState): ConnectivityVerdict {
   return 'unknown';
 }
 
-
+function isDefinitivelyOffline(state: NetInfoState): boolean {
+  return state.isConnected === false || state.isInternetReachable === false;
+}
 
 async function pingApi(timeoutMs: number): Promise<boolean> {
   const baseUrl = apiBaseUrl();
