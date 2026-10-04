@@ -70,20 +70,10 @@ export const transition = {
     enter: duration.medium2,
     exit: duration.short4,
   },
-  /** Arriving screens. There is no exit on purpose: the outgoing screen is
-   * unmounted outright, because fading it out makes the page flicker. */
-  screen: {
-    enter: duration.short4,
-  },
 } as const;
 
 /** How far the floating cart bar travels while hidden, in px. */
 export const cartBarHiddenOffset = 64;
-
-/** Opacity an arriving screen starts from. It never reaches 0, so a
- * full-screen fade does not slam the page from lit to unlit. At this floor the
- * difference against the page behind it is imperceptible. */
-export const screenEnterMinOpacity = 0.85;
 
 /** Grouped form, so components read `theme.motion.spring.fast` rather than
  * importing four separate symbols. */
@@ -93,7 +83,6 @@ export const motion = {
   spring,
   transition,
   cartBarHiddenOffset,
-  screenEnterMinOpacity,
 } as const;
 
 export type DurationToken = keyof typeof duration;
