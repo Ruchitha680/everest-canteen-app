@@ -23,10 +23,12 @@ import { screenEnterStyle } from './screenEnterStyle';
  * frame (`handleExitingAnimation`), and two overlapping full-screen opacity
  * ramps read as a flicker rather than a transition.
  *
- * The fade starts at `screenEnterMinOpacity` instead of 0 and carries a small
- * rise, so the page never dims all the way down and then back up. Driving a
- * shared value also keeps this off Reanimated's layout-animation path
- * entirely, which is where that flicker comes from.
+ * The fade starts at `screenEnterMinOpacity` instead of 0, so the page never
+ * dims all the way down and then back up. Nothing moves: an earlier version
+ * also lifted the screen by a few pixels, which uncovered a strip of the page
+ * behind it and read as a white flash at the top. Driving a shared value also
+ * keeps this off Reanimated's layout-animation path entirely, which is where
+ * the flicker comes from.
  */
 function WebScreen({
   children,
