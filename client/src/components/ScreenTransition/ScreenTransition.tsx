@@ -1,59 +1,28 @@
-import { useEffect } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
-
-import { motion } from '../../theme/motion';
-import { screenEnterStyle } from './screenEnterStyle';
+import { StyleSheet, View } from 'react-native';
 
 /**
- * Wraps the content of a pushed route so it arrives with a short fade.
+ * Wraps the content of a pushed route.
  *
- * Android already gets a native-stack transition, which runs on the platform's
- * own compositor, so this is a pass-through there: a second animation would
- * stack on top of the native one.
+ * It no longer animates. Android has always been a pass-through here, because
+ * the native stack already runs a transition on its own compositor and a second
+ * animation would stack on top of it. Web now passes through too: it has no
+ * native transition to fall back on, but every full-screen animation tried
+ * read as a flicker rather than a transition.
  *
- * Web has no native transition at all, because `react-native-screens` ships a
- * `ScreenStack.web` that is a bare `View`. It only fades the arriving screen
- * in, deliberately, with no matching fade for the outgoing one. Reanimated's
- * Web `exiting` deep-clones the screen and hides the original in a single
- * frame (`handleExitingAnimation`), and two overlapping full-screen opacity
- * ramps read as a flicker rather than a transition.
+ * The two that were tried, and why they went:
  *
- * The fade starts at `screenEnterMinOpacity` instead of 0, so the page never
- * dims all the way down and then back up. Nothing moves: an earlier version
- * also lifted the screen by a few pixels, which uncovered a strip of the page
- * behind it and read as a white flash at the top. Driving a shared value also
- * keeps this off Reanimated's layout-animation path entirely, which is where
- * the flicker comes from.
+ * - A Reanimated `entering`/`exiting` pair. On Web, `exiting` deep-clones the
+ *   screen and hides the original within a single frame
+ *   (`handleExitingAnimation`), so two full-screen opacity ramps overlapped.
+ * - An opacity-only fade from `screenEnterMinOpacity`. Nothing moved and the
+ *   composited colour barely shifted, but animating opacity across the whole
+ *   screen still reads as a blink, and it forces the browser to promote a
+ *   full-page layer while it runs.
+ *
+ * Navigation is therefore instant on Web, which is the same behaviour Android
+ * already had. The wrapper stays so there is one place to reintroduce motion,
+ * and so the pushed routes do not have to change again.
  */
-function WebScreen({
-  children,
-  testID,
-}: {
-  children: React.ReactNode;
-  testID?: string;
-}) {
-  const progress = useSharedValue(0);
-
-  useEffect(() => {
-    progress.value = withTiming(1, {
-      duration: motion.transition.screen.enter,
-    });
-  }, [progress, progress.value]);
-
-  const style = useAnimatedStyle(() => screenEnterStyle(progress.value));
-
-  return (
-    <Animated.View style={[styles.container, style]} testID={testID}>
-      {children}
-    </Animated.View>
-  );
-}
-
 export function ScreenTransition({
   children,
   testID,
@@ -61,10 +30,6 @@ export function ScreenTransition({
   children: React.ReactNode;
   testID?: string;
 }) {
-  if (Platform.OS === 'web') {
-    return <WebScreen testID={testID}>{children}</WebScreen>;
-  }
-
   return (
     <View style={styles.container} testID={testID}>
       {children}
