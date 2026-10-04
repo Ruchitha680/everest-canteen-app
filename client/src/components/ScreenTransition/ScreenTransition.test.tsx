@@ -47,7 +47,6 @@ function animated(container: TestRenderer.ReactTestInstance) {
 
   return style[style.length - 1] as {
     opacity: number;
-    transform: { translateY: number }[];
   };
 }
 
@@ -64,14 +63,20 @@ describe('ScreenTransition', () => {
     expect(tree.root.findByType(Text)).toBeDefined();
   });
 
-  it('starts on Web already lit and offset, rather than fading up from nothing', () => {
+  it('starts on Web already lit, rather than fading up from nothing', () => {
     setPlatform('web');
     const container = host(render());
 
     expect(animated(container).opacity).toBe(motion.screenEnterMinOpacity);
-    expect(animated(container).transform).toEqual([
-      { translateY: motion.screenEnterOffset },
-    ]);
+  });
+
+  it('never moves the screen, which is what showed a white strip', () => {
+    setPlatform('web');
+    const container = host(render());
+
+    expect(container.props.style).not.toContainEqual(
+      expect.objectContaining({ transform: expect.anything() }),
+    );
   });
 
   it('does not fade the outgoing screen out, which is what made Web flicker', () => {
