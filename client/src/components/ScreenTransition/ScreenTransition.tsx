@@ -1,21 +1,57 @@
+import { useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { motion } from '../../theme/motion';
+import { screenEnterStyle } from './screenEnterStyle';
 
 /**
- * Wraps the content of a pushed route so it arrives with a short cross-fade.
+ * Wraps the content of a pushed route so it arrives with a short fade.
  *
  * Android already gets a native-stack transition, which runs on the platform's
- * own compositor. Web has none: `react-native-screens` ships a `ScreenStack.web`
- * that is a bare `View`, so pushes there swap instantly. Adding a second
- * animation on Android would stack ours on top of the native one, so this is a
- * pass-through there.
+ * own compositor, so this is a pass-through there: a second animation would
+ * stack on top of the native one.
  *
- * Only `entering`/`exiting` are used. A `layout` transition would animate the
- * screen's own size changes, which these screens do not want — they grow with
- * their content.
+ * Web has no native transition at all, because `react-native-screens` ships a
+ * `ScreenStack.web` that is a bare `View`. It only fades the arriving screen
+ * in, deliberately, with no matching fade for the outgoing one. Reanimated's
+ * Web `exiting` deep-clones the screen and hides the original in a single
+ * frame (`handleExitingAnimation`), and two overlapping full-screen opacity
+ * ramps read as a flicker rather than a transition.
+ *
+ * The fade starts at `screenEnterMinOpacity` instead of 0 and carries a small
+ * rise, so the page never dims all the way down and then back up. Driving a
+ * shared value also keeps this off Reanimated's layout-animation path
+ * entirely, which is where that flicker comes from.
  */
+function WebScreen({
+  children,
+  testID,
+}: {
+  children: React.ReactNode;
+  testID?: string;
+}) {
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = withTiming(1, {
+      duration: motion.transition.screen.enter,
+    });
+  }, [progress, progress.value]);
+
+  const style = useAnimatedStyle(() => screenEnterStyle(progress.value));
+
+  return (
+    <Animated.View style={[styles.container, style]} testID={testID}>
+      {children}
+    </Animated.View>
+  );
+}
+
 export function ScreenTransition({
   children,
   testID,
@@ -23,23 +59,15 @@ export function ScreenTransition({
   children: React.ReactNode;
   testID?: string;
 }) {
-  const animated =
-    Platform.OS === 'web' ? (
-      <Animated.View
-        entering={FadeIn.duration(motion.transition.screen.enter)}
-        exiting={FadeOut.duration(motion.transition.screen.exit)}
-        style={styles.container}
-        testID={testID}
-      >
-        {children}
-      </Animated.View>
-    ) : (
-      <View style={styles.container} testID={testID}>
-        {children}
-      </View>
-    );
+  if (Platform.OS === 'web') {
+    return <WebScreen testID={testID}>{children}</WebScreen>;
+  }
 
-  return animated;
+  return (
+    <View style={styles.container} testID={testID}>
+      {children}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
