@@ -81,11 +81,9 @@ export const transition = {
 export const cartBarHiddenOffset = 64;
 
 /** Opacity an arriving screen starts from. It never reaches 0, so a
- * full-screen fade does not slam the page from lit to unlit. */
+ * full-screen fade does not slam the page from lit to unlit. At this floor the
+ * difference against the page behind it is imperceptible. */
 export const screenEnterMinOpacity = 0.85;
-
-/** How far an arriving screen rises as it fades in, in px. */
-export const screenEnterOffset = 8;
 
 /** Grouped form, so components read `theme.motion.spring.fast` rather than
  * importing four separate symbols. */
@@ -96,7 +94,6 @@ export const motion = {
   transition,
   cartBarHiddenOffset,
   screenEnterMinOpacity,
-  screenEnterOffset,
 } as const;
 
 export type DurationToken = keyof typeof duration;
