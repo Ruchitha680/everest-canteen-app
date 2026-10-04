@@ -1,12 +1,7 @@
 import { Platform, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { motion } from '../../theme/motion';
 import { ScreenTransition } from './ScreenTransition';
-
-jest.mock('react-native-reanimated', () =>
-  jest.requireActual('react-native-reanimated/mock'),
-);
 
 const ORIGINAL_OS = Platform.OS;
 
@@ -40,16 +35,6 @@ function host(tree: TestRenderer.ReactTestRenderer) {
     .find((node) => node.props.style !== undefined)!;
 }
 
-/** The Web host receives `[styles.container, animatedStyle]`, so pick the part
- * the animation produced. */
-function animated(container: TestRenderer.ReactTestInstance) {
-  const style = container.props.style as unknown[];
-
-  return style[style.length - 1] as {
-    opacity: number;
-  };
-}
-
 describe('ScreenTransition', () => {
   afterEach(() => {
     setPlatform(ORIGINAL_OS);
@@ -63,26 +48,11 @@ describe('ScreenTransition', () => {
     expect(tree.root.findByType(Text)).toBeDefined();
   });
 
-  it('starts on Web already lit, rather than fading up from nothing', () => {
+  it('does not animate on Web, because a full-screen fade read as a blink', () => {
     setPlatform('web');
     const container = host(render());
 
-    expect(animated(container).opacity).toBe(motion.screenEnterMinOpacity);
-  });
-
-  it('never moves the screen, which is what showed a white strip', () => {
-    setPlatform('web');
-    const container = host(render());
-
-    expect(container.props.style).not.toContainEqual(
-      expect.objectContaining({ transform: expect.anything() }),
-    );
-  });
-
-  it('does not fade the outgoing screen out, which is what made Web flicker', () => {
-    setPlatform('web');
-    const container = host(render());
-
+    expect(container.props.entering).toBeUndefined();
     expect(container.props.exiting).toBeUndefined();
   });
 
@@ -92,6 +62,17 @@ describe('ScreenTransition', () => {
 
     expect(container.props.entering).toBeUndefined();
     expect(container.props.exiting).toBeUndefined();
+  });
+
+  it('carries no transform on either platform', () => {
+    for (const os of ['web', 'android'] as const) {
+      setPlatform(os);
+      const container = host(render());
+
+      expect(container.props.style).not.toContainEqual(
+        expect.objectContaining({ transform: expect.anything() }),
+      );
+    }
   });
 
   it('fills its parent so screens can still flex', () => {
