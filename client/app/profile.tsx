@@ -1,6 +1,5 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
-import { ScreenTransition } from '../src/components/ScreenTransition/ScreenTransition';
 import { AuthGuard } from '../src/features/auth/components/AuthGuard/AuthGuard';
 import { isRole, type Role } from '../src/features/auth/types';
 import { useSession } from '../src/features/auth/context/SessionContext';
@@ -33,9 +32,5 @@ function ProfileGate() {
     return <Redirect href={`/menu?role=${sessionRole}`} />;
   }
 
-  return (
-    <ScreenTransition>
-      <ProfileScreen role={sessionRole} />
-    </ScreenTransition>
-  );
+  return <ProfileScreen role={sessionRole} />;
 }
