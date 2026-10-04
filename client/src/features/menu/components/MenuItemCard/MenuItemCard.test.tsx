@@ -6,6 +6,10 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { MenuItem } from '../../types';
 import { MenuItemCard } from './MenuItemCard';
 
+jest.mock('react-native-reanimated', () =>
+  jest.requireActual('react-native-reanimated/mock'),
+);
+
 const availableItem: MenuItem = {
   id: 'test-item',
   categoryId: 'breakfast',
@@ -294,5 +298,67 @@ describe('MenuItemCard', () => {
         pill.findAllByProps({ children: strings.menu.hideItem }).length,
       ).toBeGreaterThan(0);
     }
+  });
+
+  describe('chef list animation', () => {
+    it('animates the row so deleting a dish slides the rest up', async () => {
+      const tree = await renderCard(
+        <MenuItemCard item={availableItem} role="chef" />,
+      );
+
+      const layoutNodes = tree.root.findAll(
+        (node) => node.props.layout !== undefined && node.props.layout !== null,
+      );
+      expect(layoutNodes.length).toBeGreaterThan(0);
+    });
+
+    it('keeps the layout animation off the bordered card so the border cannot stretch', async () => {
+      const tree = await renderCard(
+        <MenuItemCard item={availableItem} role="chef" />,
+      );
+
+      const card = tree.root.findByProps({
+        testID: `menu-item-${availableItem.id}`,
+      });
+      expect(card.props.layout).toBeUndefined();
+    });
+
+    it('animates the row for user cards too', async () => {
+      const tree = await renderCard(
+        <MenuItemCard item={availableItem} role="user" />,
+      );
+
+      const layoutNodes = tree.root.findAll(
+        (node) => node.props.layout !== undefined && node.props.layout !== null,
+      );
+      expect(layoutNodes.length).toBeGreaterThan(0);
+    });
+
+    it('fades the unavailable badge in rather than popping it', async () => {
+      const tree = await renderCard(
+        <MenuItemCard item={unavailableItem} role="chef" />,
+      );
+
+      expect(
+        tree.root.findByProps({ testID: 'item-unavailable-badge' }),
+      ).toBeDefined();
+      const enteringNodes = tree.root.findAll(
+        (node) =>
+          node.props.entering !== undefined && node.props.entering !== null,
+      );
+      expect(enteringNodes.length).toBeGreaterThan(0);
+    });
+
+    it('renders no entering animation while the dish is available', async () => {
+      const tree = await renderCard(
+        <MenuItemCard item={availableItem} role="chef" />,
+      );
+
+      const enteringNodes = tree.root.findAll(
+        (node) =>
+          node.props.entering !== undefined && node.props.entering !== null,
+      );
+      expect(enteringNodes).toHaveLength(0);
+    });
   });
 });
