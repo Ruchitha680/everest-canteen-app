@@ -79,6 +79,13 @@ export const transition = {
 /** How far the floating cart bar travels while hidden, in px. */
 export const cartBarHiddenOffset = 64;
 
+/** Opacity an arriving screen starts from. It never reaches 0, so a
+ * full-screen fade does not slam the page from lit to unlit. */
+export const screenEnterMinOpacity = 0.85;
+
+/** How far an arriving screen rises as it fades in, in px. */
+export const screenEnterOffset = 8;
+
 /** Grouped form, so components read `theme.motion.spring.fast` rather than
  * importing four separate symbols. */
 export const motion = {
@@ -87,6 +94,8 @@ export const motion = {
   spring,
   transition,
   cartBarHiddenOffset,
+  screenEnterMinOpacity,
+  screenEnterOffset,
 } as const;
 
 export type DurationToken = keyof typeof duration;
