@@ -70,9 +70,10 @@ export const transition = {
     enter: duration.medium2,
     exit: duration.short4,
   },
+  /** Arriving screens. There is no exit on purpose: the outgoing screen is
+   * unmounted outright, because fading it out makes the page flicker. */
   screen: {
-    enter: duration.medium2,
-    exit: duration.short4,
+    enter: duration.short4,
   },
 } as const;
 
