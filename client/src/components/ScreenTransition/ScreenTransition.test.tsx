@@ -1,7 +1,12 @@
 import { Platform, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
+import { motion } from '../../theme/motion';
 import { ScreenTransition } from './ScreenTransition';
+
+jest.mock('react-native-reanimated', () =>
+  jest.requireActual('react-native-reanimated/mock'),
+);
 
 const ORIGINAL_OS = Platform.OS;
 
@@ -35,6 +40,17 @@ function host(tree: TestRenderer.ReactTestRenderer) {
     .find((node) => node.props.style !== undefined)!;
 }
 
+/** The Web host receives `[styles.container, animatedStyle]`, so pick the part
+ * the animation produced. */
+function animated(container: TestRenderer.ReactTestInstance) {
+  const style = container.props.style as unknown[];
+
+  return style[style.length - 1] as {
+    opacity: number;
+    transform: { translateY: number }[];
+  };
+}
+
 describe('ScreenTransition', () => {
   afterEach(() => {
     setPlatform(ORIGINAL_OS);
@@ -48,12 +64,21 @@ describe('ScreenTransition', () => {
     expect(tree.root.findByType(Text)).toBeDefined();
   });
 
-  it('animates on Web, where the native stack has no transition', () => {
+  it('starts on Web already lit and offset, rather than fading up from nothing', () => {
     setPlatform('web');
     const container = host(render());
 
-    expect(container.props.entering).toBeDefined();
-    expect(container.props.exiting).toBeDefined();
+    expect(animated(container).opacity).toBe(motion.screenEnterMinOpacity);
+    expect(animated(container).transform).toEqual([
+      { translateY: motion.screenEnterOffset },
+    ]);
+  });
+
+  it('does not fade the outgoing screen out, which is what made Web flicker', () => {
+    setPlatform('web');
+    const container = host(render());
+
+    expect(container.props.exiting).toBeUndefined();
   });
 
   it('does not animate on Android, so it does not stack on the native transition', () => {
