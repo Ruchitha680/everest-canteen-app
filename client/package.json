@@ -20,7 +20,12 @@
     "expo-build-properties": "~57.0.17",
     "expo-constants": "^57.0.13",
     "expo-font": "^57.0.1",
+<<<<<<< HEAD
     "expo-haptics": "~57.0.3",
+=======
+    "expo-image-manipulator": "~57.0.20",
+    "expo-image-picker": "~57.0.20",
+>>>>>>> ce3ba1ea (feat(client): add the expo image picker and manipulator)
     "expo-linking": "^57.0.7",
     "expo-router": "^57.0.15",
     "expo-splash-screen": "~57.0.7",
