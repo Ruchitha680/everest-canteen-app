@@ -137,10 +137,13 @@ Deployed environments must instead set a strong `MENU_WRITE_TOKEN`.
 - **Payments:** online payments use Razorpay in **test mode** — server secrets
   are injected from Infisical (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`; see
   `server/.env.example`). Never commit real credentials.
-- **Menu images:** item photos referenced by `imageUrl` paths like
-  `/images/food/<item-id>.jpg` are served from `client/public/images/food/` on
-  web; Android bundles the same images at build time through the
-  `foodImageAssets` map in `client/src/features/menu/data/foodImageAssets.ts`.
+- **Menu images:** every item photo lives in Firebase Cloud Storage under
+  `menu-items/<item-id>.<jpg|png|webp>`, and `imageUrl` holds its public
+  `https://firebasestorage.googleapis.com/...` URL. The 59 seed photos were
+  migrated out of the repository by spec 017; `imageUrl` must therefore be an
+  `http(s)` URL. Regenerate the seed-URL table in
+  `client/src/features/menu/data/menuData.ts` with
+  `npm run menu:images:migrate -- --print-urls`.
 - **Notifications:** order-status notifications use Firebase Cloud Messaging —
   a web service worker (`client/public/firebase-messaging-sw-v3.js`) and native
   Android notifications via `notifee`.
@@ -194,7 +197,13 @@ Run from the repository root:
     npm run ttl:enable:dev   # activate the 72h Firestore TTL on orders + backfill legacy done orders
     npm run seed:menu        # seed the menu from server/scripts/menu-items.json
     npm run menu:export-seed # regenerate menu-items.json from the live menu
+    npm run menu:images:migrate       # upload the seed photos to Cloud Storage + backfill imageUrl (spec 017)
+    npm run menu:images:migrate:dev   # same, with credentials from the Infisical dev env
     npm run dev:proxy        # local API proxy for development
+
+`menu:images:migrate` is one-time and idempotent. Add `-- --dry-run` to report
+without writing, or `-- --print-urls` to emit the seed-URL table for
+`client/src/features/menu/data/menuData.ts` without touching Storage.
 
 
 ## Contribution
