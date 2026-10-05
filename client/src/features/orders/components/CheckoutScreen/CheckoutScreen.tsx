@@ -143,7 +143,7 @@ export function CheckoutScreen({
         />
       ) : (
         <>
-          <View style={styles.body}>
+          <View style={styles.body} testID="checkout-shell">
             <ScreenBackHeader
               title={strings.checkout.title}
               backAccessibilityLabel={strings.common.backAccessibilityLabel}

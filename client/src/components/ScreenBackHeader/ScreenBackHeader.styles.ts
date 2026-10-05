@@ -13,7 +13,7 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       borderBottomColor: colors.border,
       paddingTop: spacing.m + topInset,
       paddingBottom: spacing.m,
-      paddingHorizontal: spacing.l,
+      paddingHorizontal: spacing.lg,
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,

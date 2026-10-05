@@ -131,6 +131,7 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { CheckoutScreen } from './CheckoutScreen';
 import { darkColors, lightColors } from '../../../../theme/colors';
 import { dimensions } from '../../../../theme/dimensions';
+import { spacing } from '../../../../theme/spacing';
 
 function SessionRoleSetter() {
   const session = useSession();
@@ -194,6 +195,15 @@ function bodyNode(tree: renderer.ReactTestRenderer) {
   return tree.root.findByProps({ testID: 'checkout-screen' });
 }
 
+/**
+ * The shell owns the max width and the horizontal gutter. The header, the
+ * scroll body and the Place Order bar are all plain children of it, so they
+ * inherit one width instead of each repeating the cap and the padding.
+ */
+function shellNode(tree: renderer.ReactTestRenderer) {
+  return tree.root.findByProps({ testID: 'checkout-shell' });
+}
+
 function pressableStyle(
   node: renderer.ReactTestInstance,
 ): Record<string, unknown> {
@@ -247,22 +257,20 @@ function expectOutsideScrollingBody(
 }
 
 describe('CheckoutScreen responsive layout and theming', () => {
-  it('caps the body at the menu card max width and self-centres it', async () => {
+  it('caps the shell at the menu card max width, self-centres it and owns the gutter', async () => {
     const tree = await renderCheckout();
 
-    const body = bodyNode(tree);
-    expect(body).toBeDefined();
-
-    const style = flatStyle(body!);
+    const style = flatStyle(shellNode(tree)!);
     expect(style.maxWidth).toBe(dimensions.menuCardMaxWidth);
     expect(style.alignSelf).toBe('center');
     expect(style.width).toBe('100%');
+    expect(style.paddingHorizontal).toBe(spacing.xl);
   });
 
   it('keeps the same cap when the palette is dark', async () => {
     const tree = await renderCheckout('dark');
 
-    const style = flatStyle(bodyNode(tree)!);
+    const style = flatStyle(shellNode(tree)!);
     expect(style.maxWidth).toBe(dimensions.menuCardMaxWidth);
     expect(style.alignSelf).toBe('center');
   });
@@ -287,15 +295,32 @@ describe('CheckoutScreen responsive layout and theming', () => {
     expectOutsideScrollingBody(tree, 'checkout-header');
   });
 
-  it('caps and centres the Place Order bar to match the scrolling body', async () => {
+  it('gives the header, the scrolling body and the Place Order bar one width', async () => {
     const tree = await renderCheckout();
 
-    const style = flatStyle(
+    const shell = flatStyle(shellNode(tree)!);
+
+    for (const testID of ['checkout-header', 'place-order-footer']) {
+      const bar = flatStyle(tree.root.findByProps({ testID }));
+      expect(bar.maxWidth).toBe(shell.maxWidth);
+      expect(bar.alignSelf).toBe('center');
+      expect(bar.width).toBe('100%');
+    }
+
+    const body = flatStyle(bodyNode(tree)!);
+    expect(body.maxWidth).toBeUndefined();
+    expect(body.alignSelf).toBeUndefined();
+    expect(body.width).toBeUndefined();
+    expect(body.paddingHorizontal).toBeUndefined();
+  });
+
+  it('lets the Place Order button span the full bar', async () => {
+    const tree = await renderCheckout();
+
+    const footer = flatStyle(
       tree.root.findByProps({ testID: 'place-order-footer' }),
     );
-    expect(style.maxWidth).toBe(dimensions.menuCardMaxWidth);
-    expect(style.alignSelf).toBe('center');
-    expect(style.width).toBe('100%');
+    expect(footer.paddingBottom).toBe(spacing.lg);
   });
 
   it('renders every cart line inside the body with no empty or loading branch', async () => {

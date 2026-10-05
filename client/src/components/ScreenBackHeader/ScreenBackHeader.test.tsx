@@ -140,6 +140,6 @@ describe('ScreenBackHeader', () => {
     expect(bar.maxWidth).toBe(dimensions.menuCardMaxWidth);
     expect(bar.alignSelf).toBe('center');
     expect(bar.width).toBe('100%');
-    expect(bar.paddingHorizontal).toBe(spacing.l);
+    expect(bar.paddingHorizontal).toBe(spacing.lg);
   });
 });
