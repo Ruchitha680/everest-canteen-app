@@ -324,15 +324,28 @@ async function registerTokenWithBackend(
 }
 
 export function useFCMToken(): void {
-  const { getIdToken, isAuthenticated } = useSession();
+  const { getIdToken, isAuthenticated, uid } = useSession();
   const tokenRef = useRef<string | null>(null);
   const idTokenRef = useRef<string | null>(null);
+  const ownerUidRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !uid) {
       idTokenRef.current = null;
       tokenRef.current = null;
+      ownerUidRef.current = null;
       return;
+    }
+
+    // Registration is per-identity, but `isAuthenticated` is only a boolean. A
+    // Chef signing in behind a customer leaves it true across the swap, so the
+    // cached token and id token would still belong to the previous account, and
+    // the dedupe guard below would skip the re-registration outright - leaving
+    // the Chef with no token and every Chef push silently undeliverable.
+    if (ownerUidRef.current !== uid) {
+      ownerUidRef.current = uid;
+      tokenRef.current = null;
+      idTokenRef.current = null;
     }
 
     let cancelled = false;
@@ -365,7 +378,14 @@ export function useFCMToken(): void {
       .then((dispose) => {
         cleanup = dispose;
       })
-      .catch(() => undefined);
+      .catch((err: unknown) => {
+        // A Chef whose token never registers is never notified about anything.
+        // This used to be discarded, leaving no trace of the failure at all.
+        console.warn(
+          `[FCM] could not register a push token for uid ${uid}:`,
+          err,
+        );
+      });
 
     let permissionCleanup: (() => void) | null = null;
     const onPermissionChange = () => {
@@ -389,7 +409,12 @@ export function useFCMToken(): void {
           cleanup?.();
           cleanup = dispose;
         })
-        .catch(() => undefined);
+        .catch((err: unknown) => {
+          console.warn(
+            `[FCM] could not re-register a push token for uid ${uid}:`,
+            err,
+          );
+        });
     };
 
     if (
@@ -416,7 +441,7 @@ export function useFCMToken(): void {
       permissionCleanup?.();
       cleanup?.();
     };
-  }, [getIdToken, isAuthenticated]);
+  }, [getIdToken, isAuthenticated, uid]);
 }
 
 export async function enableWebNotifications(
