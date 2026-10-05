@@ -18,10 +18,6 @@ import { useSession } from '../../src/features/auth/context/SessionContext';
 
 import { isRole } from '../../src/features/auth/types';
 
-import { useCart } from '../../src/features/cart/context/CartContext';
-
-import { useHasUnavailableInCart } from '../../src/features/cart/hooks/useHasUnavailableInCart';
-
 import { useMenuData } from '../../src/features/menu/context/MenuDataContext';
 
 import { usePaymentLock } from '../../src/features/orders/context/PaymentLockContext';
@@ -97,8 +93,6 @@ const MemoizedAppHeader = memo(
     prev.userEmail === next.userEmail &&
     prev.isCompact === next.isCompact &&
     prev.activeTab === next.activeTab &&
-    prev.ordersDot === next.ordersDot &&
-    prev.ordersDotWarning === next.ordersDotWarning &&
     prev.status === next.status &&
     prev.isSavingStatus === next.isSavingStatus &&
     prev.disabled === next.disabled,
@@ -109,11 +103,7 @@ const MemoizedBottomTabBar = memo(
   (
     prev: React.ComponentProps<typeof BottomTabBar>,
     next: React.ComponentProps<typeof BottomTabBar>,
-  ) =>
-    prev.activeTab === next.activeTab &&
-    prev.ordersDot === next.ordersDot &&
-    prev.ordersDotWarning === next.ordersDotWarning &&
-    prev.disabled === next.disabled,
+  ) => prev.activeTab === next.activeTab && prev.disabled === next.disabled,
 );
 
 /**
@@ -140,24 +130,11 @@ export default function TabsLayout() {
 
   const activeTab = tabForPath(pathname);
 
-  const cart = useCart();
-
-  const hasUnavailable = useHasUnavailableInCart();
-
   const { status, isSavingStatus, toggleStatus } = useMenuData();
 
   const { isLocked } = usePaymentLock();
 
   const colorScheme = useActiveColorScheme();
-
-  // The chef's "orders" tab is the kitchen screen; mirror the original
-  // per-screen wiring so the cart badge/status toggle only appear where
-  // they did before this layout was introduced.
-  const isKitchen = role === 'chef' && activeTab === 'orders';
-
-  const ordersDot = !isKitchen && cart.hasItems;
-
-  const ordersDotWarning = !isKitchen && hasUnavailable;
 
   const showStatusToggle = role === 'chef';
 
@@ -202,8 +179,6 @@ export default function TabsLayout() {
         isCompact={isCompact}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
-        ordersDot={ordersDot}
-        ordersDotWarning={ordersDotWarning}
         status={showStatusToggle ? status : undefined}
         isSavingStatus={showStatusToggle ? isSavingStatus : false}
         onToggleStatus={toggleStatus}
@@ -218,8 +193,6 @@ export default function TabsLayout() {
         <MemoizedBottomTabBar
           activeTab={activeTab}
           onSelect={handleSelectTab}
-          ordersDot={ordersDot}
-          ordersDotWarning={ordersDotWarning}
           disabled={isLocked}
         />
       ) : null}
