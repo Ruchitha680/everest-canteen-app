@@ -42,7 +42,8 @@ const SAMPLE_ITEMS: MenuItem[] = [
     name: 'Aloo Paratha',
     description: 'Single piece, served with curd.',
     price: 20,
-    imageUrl: '/images/food/breakfast-aloo-paratha.jpg',
+    imageUrl:
+      'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fbreakfast-aloo-paratha.jpg?alt=media',
     isAvailable: true,
     minQuantity: null,
     maxQuantity: 20,
@@ -119,7 +120,7 @@ describe('saveMenuItems', () => {
     await saveMenuItems(SAMPLE_ITEMS);
 
     expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
+      'menu.items.v2',
       JSON.stringify(SAMPLE_ITEMS),
     );
   });
@@ -136,7 +137,7 @@ describe('subscribeToMenuItems', () => {
     const handler = jest.fn();
     const unsubscribe = subscribeToMenuItems(handler);
 
-    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v1' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v2' }));
 
     expect(handler).toHaveBeenCalledTimes(1);
     unsubscribe();
@@ -150,7 +151,7 @@ describe('subscribeToMenuItems', () => {
     expect(handler).not.toHaveBeenCalled();
 
     unsubscribe();
-    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v1' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v2' }));
     expect(handler).not.toHaveBeenCalled();
   });
 
@@ -191,7 +192,7 @@ describe('shared-store sync (remote sync on)', () => {
 
     await expect(fetchAndCacheRemoteItems()).resolves.toEqual(SAMPLE_ITEMS);
     expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
+      'menu.items.v2',
       JSON.stringify(SAMPLE_ITEMS),
     );
   });
@@ -199,9 +200,12 @@ describe('shared-store sync (remote sync on)', () => {
   it('pushes created items to the API without throwing when offline', async () => {
     global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
 
-    await expect(
-      syncCreatedItem(SAMPLE_ITEMS[0] as MenuItem),
-    ).resolves.toBeUndefined();
+    // Resolves false rather than throwing, so a dependent write (the photo
+    // upload) can be skipped instead of firing at a server that never got the
+    // item.
+    await expect(syncCreatedItem(SAMPLE_ITEMS[0] as MenuItem)).resolves.toBe(
+      false,
+    );
     expect(global.fetch).toHaveBeenCalledWith(
       'http://api.test/api/v1/menu/items',
       expect.objectContaining({ method: 'POST' }),
@@ -244,7 +248,7 @@ describe('shared-store sync (remote sync on)', () => {
       json: async () => remotePayload,
     }));
     mockGetItem.mockImplementation(async (key: string) =>
-      key === 'menu.items.v1' ? JSON.stringify(SAMPLE_ITEMS) : null,
+      key === 'menu.items.v2' ? JSON.stringify(SAMPLE_ITEMS) : null,
     );
 
     const handler = jest.fn();
@@ -257,7 +261,7 @@ describe('shared-store sync (remote sync on)', () => {
     await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS);
     expect(handler).toHaveBeenCalledTimes(1);
     expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
+      'menu.items.v2',
       JSON.stringify([{ ...SAMPLE_ITEMS[0], price: 99 }]),
     );
 
@@ -290,7 +294,7 @@ describe('shared-store sync (remote sync on)', () => {
     await Promise.resolve();
     expect(handler).toHaveBeenCalledTimes(1);
     expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
+      'menu.items.v2',
       JSON.stringify(SAMPLE_ITEMS),
     );
 
