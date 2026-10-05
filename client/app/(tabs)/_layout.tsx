@@ -64,7 +64,7 @@ const TabsNavigator = memo(function TabsNavigator({
       screenOptions={{
         headerShown: false,
         tabBarStyle: styles.hiddenTabBar,
-        animation: 'fade',
+        animation: 'shift',
         transitionSpec: {
           animation: 'timing',
           config: { duration: duration.medium1 },
