@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ALL_CATEGORY_ID, DEFAULT_MAX_QUANTITY } from '../data/menuData';
-import type { ItemDraft } from '../components/ItemFormModal/ItemFormModal';
+import type {
+  ItemDraft,
+  ItemSaveResult,
+} from '../components/ItemFormModal/ItemFormModal';
 import { useCart } from '../../cart/context/CartContext';
 import type { MenuCategory, MenuItem } from '../types';
 
@@ -9,7 +12,10 @@ interface MenuManagementOptions {
   items: MenuItem[];
   categories: MenuCategory[];
   toggleItemAvailability: (itemId: string) => void;
-  saveItem: (draft: ItemDraft, existingItemId?: string) => void;
+  saveItem: (
+    draft: ItemDraft,
+    existingItemId?: string,
+  ) => Promise<ItemSaveResult>;
   deleteItem: (itemId: string) => void;
   addCategory: (label: string, emoji?: string) => void;
   deleteCategory: (categoryId: string) => boolean;
@@ -119,8 +125,17 @@ export function useMenuManagement({
 
   const handleSaveDraft = useCallback(
     (draft: ItemDraft) => {
-      saveItem(draft, formItem === 'new' ? undefined : (formItem as string));
-      setFormItem(null);
+      const saved = saveItem(
+        draft,
+        formItem === 'new' ? undefined : (formItem as string),
+      );
+      // A draft with a photo has to stay open: the photo is uploaded after the
+      // save, and the sheet is where the chef is told it landed. The modal
+      // closes itself once the upload settles.
+      if (!draft.imagePreviewUri) {
+        setFormItem(null);
+      }
+      return saved;
     },
     [formItem, saveItem],
   );
