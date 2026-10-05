@@ -3,18 +3,24 @@ import { Platform, StyleSheet, type ViewStyle } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, spacing, typography, fonts }: Theme,
+  { colors, dimensions, spacing, typography, fonts, shadow }: Theme,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
   },
+  bottomInset: number = 0,
 ) => {
   const s = sizes.scale;
   return StyleSheet.create({
     area: {
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
       backgroundColor: colors.card,
-      paddingHorizontal: spacing.lg,
+      borderTopWidth: 1,
+      borderTopColor: colors.borderSoft,
       paddingTop: spacing.sm,
-      paddingBottom: spacing.lg,
+      paddingBottom: spacing.lg + bottomInset,
+      ...shadow,
     },
     button: {
       alignSelf: 'stretch',

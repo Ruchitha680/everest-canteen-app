@@ -224,6 +224,28 @@ function cartCardStyle(tree: renderer.ReactTestRenderer) {
   throw new Error('cart card not found');
 }
 
+/**
+ * A pinned bar is a sibling of the `checkout-screen` ScrollView, so walking up
+ * from it must never reach the scroll view or a clipping card — otherwise it
+ * scrolls with the content or gets cropped.
+ */
+function expectOutsideScrollingBody(
+  tree: renderer.ReactTestRenderer,
+  testID: string,
+) {
+  let node: renderer.ReactTestInstance | null = tree.root.findByProps({
+    testID,
+  });
+
+  expect(node).toBeDefined();
+
+  while (node) {
+    expect(node.props?.testID).not.toBe('checkout-screen');
+    expect(flatStyle(node).overflow).not.toBe('hidden');
+    node = node.parent;
+  }
+}
+
 describe('CheckoutScreen responsive layout and theming', () => {
   it('caps the body at the menu card max width and self-centres it', async () => {
     const tree = await renderCheckout();
@@ -251,6 +273,23 @@ describe('CheckoutScreen responsive layout and theming', () => {
     expect(
       pressableStyle(tree.root.findByProps({ testID: 'place-order-button' })),
     ).toEqual(expect.objectContaining({ minHeight: 48, borderRadius: 18 }));
+  });
+
+  it('pins the Place Order bar outside the scrolling body so it cannot scroll away', async () => {
+    const tree = await renderCheckout();
+
+    expectOutsideScrollingBody(tree, 'place-order-footer');
+  });
+
+  it('caps and centres the Place Order bar to match the scrolling body', async () => {
+    const tree = await renderCheckout();
+
+    const style = flatStyle(
+      tree.root.findByProps({ testID: 'place-order-footer' }),
+    );
+    expect(style.maxWidth).toBe(dimensions.menuCardMaxWidth);
+    expect(style.alignSelf).toBe('center');
+    expect(style.width).toBe('100%');
   });
 
   it('renders every cart line inside the body with no empty or loading branch', async () => {

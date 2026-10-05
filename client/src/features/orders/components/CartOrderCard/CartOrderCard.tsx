@@ -6,32 +6,22 @@ import { InlineWarning } from '../../../../components/InlineWarning/InlineWarnin
 import strings from '../../../../constants/strings.json';
 import { motion } from '../../../../theme/motion';
 import { useResponsive } from '../../../../utils/responsive';
-import type { ServiceStatus } from '../../../menu/types';
 import type { CartLine, CartTotals } from '../../types';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { CartLineRow } from '../CartLineRow/CartLineRow';
 import { CartSalesFooter } from '../CartSalesFooter/CartSalesFooter';
-import { PlaceOrderButton } from '../PlaceOrderButton/PlaceOrderButton';
 import { createStyles } from './CartOrderCard.styles';
 
 interface CartOrderCardProps {
   lines: CartLine[];
   totals: CartTotals;
-  canPlaceOrder: boolean;
-  canteenStatus: ServiceStatus;
-  placing: boolean;
   isCompact: boolean;
-  onPlaceOrder: () => void;
 }
 
 export function CartOrderCard({
   lines,
   totals,
-  canPlaceOrder,
-  canteenStatus,
-  placing,
   isCompact,
-  onPlaceOrder,
 }: CartOrderCardProps) {
   const theme = useTheme();
   const responsive = useResponsive();
@@ -44,12 +34,6 @@ export function CartOrderCard({
     () => lines.filter((line) => line.isBelowMinimum),
     [lines],
   );
-
-  const disabled =
-    totals.totalItems === 0 ||
-    placing ||
-    !canPlaceOrder ||
-    canteenStatus === 'paused';
 
   return (
     <View style={styles.card}>
@@ -81,13 +65,6 @@ export function CartOrderCard({
       ))}
 
       <CartSalesFooter totals={totals} isCompact={isCompact} />
-
-      <PlaceOrderButton
-        label={strings.orders.placeOrder}
-        amount={totals.formattedTotal}
-        disabled={disabled}
-        onPress={onPlaceOrder}
-      />
     </View>
   );
 }

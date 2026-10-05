@@ -21,6 +21,7 @@ import { useResponsive } from '../../../../utils/responsive';
 import { CartOrderCard } from '../CartOrderCard/CartOrderCard';
 import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
 import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
+import { PlaceOrderButton } from '../PlaceOrderButton/PlaceOrderButton';
 import { ProcessingOverlay } from '../ProcessingOverlay/ProcessingOverlay';
 
 import { useCartLines } from '../../hooks/useCartLines';
@@ -61,6 +62,8 @@ export function CheckoutScreen({
 
   const { lines, totals } = useCartLines();
 
+  const hasLines = lines.length > 0;
+
   const ownContact =
     profileState.status === 'ready' && profileState.profile
       ? {
@@ -92,6 +95,13 @@ export function CheckoutScreen({
     cartHasItems: cart.hasItems,
     ongoingOrderIds,
   });
+
+  const canPlaceOrder =
+    hasLines &&
+    totals.totalItems > 0 &&
+    !checkout.placing &&
+    validation.canPlaceOrder &&
+    canteenStatus !== 'paused';
 
   // The "no longer available" / "removed from the menu" watcher lives here
   // now that the cart lives here (FR-016); it must exist in exactly one place
@@ -133,27 +143,26 @@ export function CheckoutScreen({
         />
       ) : (
         <>
-          <View style={styles.body}>
+          <View style={styles.body} testID="checkout-shell">
+            <ScreenBackHeader
+              title={strings.checkout.title}
+              backAccessibilityLabel={strings.common.backAccessibilityLabel}
+              topInset={insets.top}
+              onBack={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace(`/menu?role=${role}`);
+                }
+              }}
+              testIDPrefix="checkout"
+            />
+
             <ScrollView
               style={styles.content}
-              stickyHeaderIndices={[0]}
               showsVerticalScrollIndicator={false}
               testID="checkout-screen"
             >
-              <ScreenBackHeader
-                title={strings.checkout.title}
-                backAccessibilityLabel={strings.common.backAccessibilityLabel}
-                topInset={insets.top}
-                onBack={() => {
-                  if (router.canGoBack()) {
-                    router.back();
-                  } else {
-                    router.replace(`/menu?role=${role}`);
-                  }
-                }}
-                testIDPrefix="checkout"
-              />
-
               {banner.showNotificationBanner ? (
                 <NotificationBanner
                   testID="checkout-notification-banner"
@@ -164,7 +173,13 @@ export function CheckoutScreen({
               ) : null}
 
               <>
-                {lines.length === 0 ? (
+                {hasLines ? (
+                  <CartOrderCard
+                    lines={lines}
+                    totals={totals}
+                    isCompact={isCompact}
+                  />
+                ) : (
                   <View
                     style={[styles.bigCard, styles.emptyCard]}
                     testID="checkout-empty"
@@ -181,18 +196,6 @@ export function CheckoutScreen({
                       {strings.checkout.empty}
                     </Text>
                   </View>
-                ) : (
-                  <CartOrderCard
-                    lines={lines}
-                    totals={totals}
-                    canPlaceOrder={validation.canPlaceOrder}
-                    canteenStatus={canteenStatus}
-                    placing={checkout.placing}
-                    isCompact={isCompact}
-                    onPlaceOrder={() => {
-                      void checkout.handlePlaceOrder();
-                    }}
-                  />
                 )}
 
                 {canteenStatus === 'paused' ? (
@@ -205,6 +208,18 @@ export function CheckoutScreen({
                 ) : null}
               </>
             </ScrollView>
+
+            {hasLines ? (
+              <PlaceOrderButton
+                label={strings.orders.placeOrder}
+                amount={totals.formattedTotal}
+                disabled={!canPlaceOrder}
+                onPress={() => {
+                  void checkout.handlePlaceOrder();
+                }}
+                bottomInset={insets.bottom}
+              />
+            ) : null}
           </View>
 
           {checkout.webviewCheckout ? (
