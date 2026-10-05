@@ -80,7 +80,13 @@
           }
         }
       ],
-      "@react-native-firebase/messaging"
+      "@react-native-firebase/messaging",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Everest Canteen needs access to your photos so you can add a picture to a menu item."
+        }
+      ]
     ],
     "scheme": "everestcanteen"
   }
