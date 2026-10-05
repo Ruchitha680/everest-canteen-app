@@ -1,44 +1,30 @@
-import { useCallback, useMemo, useRef } from 'react';
-import { FlatList, Platform, Text, View } from 'react-native';
+import { useMemo } from 'react';
+
+import { ScrollView, Text, View } from 'react-native';
+
 import { Redirect } from 'expo-router';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { isRole } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
-import { useProfile } from '../../../profile/hooks/useProfile';
-import { useCart } from '../../../cart/context/CartContext';
-import { useCartValidation } from '../../../cart/hooks/useCartValidation';
 import { useMenuData } from '../../../menu/context/MenuDataContext';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
-import { NotificationPermissionModal } from '../../../../components/NotificationPermissionModal/NotificationPermissionModal';
 import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
 import strings from '../../../../constants/strings.json';
-import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { useFeatureFlags } from '../../../../services/featureFlags/FeatureFlagsContext';
-import { useResponsive } from '../../../../utils/responsive';
-
-import { EmptyOrdersCard } from '../EmptyOrdersCard/EmptyOrdersCard';
-import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
-import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
-import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 
 import type { StatusTab } from '../../types';
-import { partitionOrders } from '../../services/orderTabs';
+
+import { doneOrderWithinRetention } from '../../services/orderHistory';
+import { compareNewestFirst } from '../../services/compareNewestFirst';
 import { interpolateOrderAmount } from '../../services/formatOrderAmount';
 
-import { CartOrderCard } from '../CartOrderCard/CartOrderCard';
-import { CancelledOrdersList } from '../CancelledOrdersList/CancelledOrdersList';
 import { DeliveredOrdersList } from '../DeliveredOrdersList/DeliveredOrdersList';
+import { CancelledOrdersList } from '../CancelledOrdersList/CancelledOrdersList';
 import { PlacedOrdersList } from '../PlacedOrdersList/PlacedOrdersList';
-import { ProcessingOverlay } from '../ProcessingOverlay/ProcessingOverlay';
 
-import { useCartLines } from '../../hooks/useCartLines';
-import { useCheckout } from '../../hooks/useCheckout';
 import { useCustomerCancel } from '../../hooks/useCustomerCancel';
-import { useNotificationBanner } from '../../hooks/useNotificationBanner';
-import { useOrderRemovalToast } from '../../hooks/useOrderRemovalToast';
+import { useOngoingOrders } from '../../hooks/useOngoingOrders';
 import { useOrdersHistory } from '../../hooks/useOrdersHistory';
 import { useOrdersStatusTab } from '../../hooks/useOrdersStatusTab';
 
@@ -47,115 +33,43 @@ import { createStyles } from './OrdersScreen.styles';
 
 const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered', 'cancelled'];
 
-export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
+export function OrdersScreen() {
   const session = useSession();
   const theme = useTheme();
 
-  const responsive = useResponsive();
-
-  const styles = useMemo(
-    () => createStyles(theme, { scale: responsive.scale }),
-    [theme, responsive.width],
-  );
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
 
   useAndroidBackToMenu(session.role);
 
-  const cart = useCart();
-
-  const profileRole = isRole(session.role) ? session.role : 'user';
-
-  const { state: profileState } = useProfile(profileRole);
-
-  const { items, status: canteenStatus } = useMenuData();
-
-  const validation = useCartValidation();
+  const { status: canteenStatus } = useMenuData();
 
   const { statusTab, setStatusTab, listRef } = useOrdersStatusTab();
 
-  const { flags } = useFeatureFlags();
-
-  useOrderRemovalToast({
-    items,
-    statusTab,
-  });
-
-  const { lines, totals } = useCartLines();
-
-  const ownContact = useMemo(() => {
-    if (profileState.status !== 'ready' || !profileState.profile) {
-      return undefined;
-    }
-
-    return {
-      name: profileState.profile.displayName,
-      ...(profileState.profile.phoneNumber
-        ? {
-            phone: profileState.profile.phoneNumber,
-          }
-        : {}),
-    };
-  }, [profileState]);
-
-  const settleProcessingRef = useRef<() => void>(() => undefined);
-
-  const onProcessingSettled = useCallback(
-    () => settleProcessingRef.current(),
-    [],
-  );
-
-  const { orders, ordersLoaded, counts, refreshOrders } = useOrdersHistory({
-    statusTab,
-    onProcessingSettled,
+  const { orders, ordersLoaded, refreshOrders } = useOrdersHistory({
+    enableOngoingRefresh: statusTab === 'ongoing',
   });
 
   const customerCancel = useCustomerCancel({ refreshOrders });
+
   const { cancelEnabled, cancellingOrderId } = customerCancel;
 
-  const checkout = useCheckout({
-    lines,
-    totals,
-    ownContact,
-    orders,
-    refreshOrders,
-  });
+  const { ongoingOrders } = useOngoingOrders(orders);
 
-  settleProcessingRef.current = checkout.clearProcessing;
+  const doneOrders = useMemo(() => {
+    const completed = orders.filter(
+      (order) => order.status === 'Done' && doneOrderWithinRetention(order),
+    );
 
-  const {
-    ongoing: ongoingOrders,
-    delivered: doneOrders,
-    cancelled: cancelledOrders,
-  } = useMemo(
-    () => partitionOrders(orders, flags.refundFeature),
-    [orders, flags.refundFeature],
-  );
+    return completed.sort(compareNewestFirst);
+  }, [orders]);
 
-  const ongoingOrderIds = useMemo(
-    () => ongoingOrders.map((order) => order.orderId),
-    [ongoingOrders],
-  );
+  const cancelledOrders = useMemo(() => {
+    const cancelled = orders.filter((order) => order.status === 'Cancelled');
 
-  const banner = useNotificationBanner({
-    statusTab,
-    cartHasItems: cart.hasItems,
-    ongoingOrderIds,
-  });
-
-  const statusOptions = useMemo(
-    () =>
-      STATUS_TABS.map((tab) => ({
-        key: tab,
-        label: strings.orders[tab],
-        ...(tab === 'ongoing'
-          ? {
-              badge: counts?.ongoing ?? ongoingOrders.length,
-            }
-          : {}),
-      })),
-    [counts, ongoingOrders.length],
-  );
+    return cancelled.sort(compareNewestFirst);
+  }, [orders]);
 
   if (!isRole(session.role)) {
     return <Redirect href="/sign-in" />;
@@ -163,175 +77,93 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   return (
     <View style={styles.screen}>
-      {checkout.processingOrder ? (
-        <ProcessingOverlay
-          testID="order-processing"
-          message={strings.orders.processingOrder}
-        />
-      ) : checkout.placing && !checkout.webviewCheckout ? (
-        <ProcessingOverlay
-          testID="payment-redirect-overlay"
-          message={
-            checkout.checkingPaymentStatus
-              ? strings.payments.paymentCancelledChecking
-              : strings.payments.redirectingToPayment
+      <View style={styles.body}>
+        <View style={styles.headerBar} testID="orders-filter-bar">
+          <SegmentedToggle
+            options={STATUS_TABS.map((tab) => ({
+              key: tab,
+              label: strings.orders[tab],
+              ...(tab === 'ongoing'
+                ? {
+                    badge: ongoingOrders.length,
+                  }
+                : {}),
+            }))}
+            activeKey={statusTab}
+            onChange={(key) => setStatusTab(key as StatusTab)}
+            styleOverrides={segmentStyles}
+            testIDPrefix="status-tab"
+          />
+        </View>
+
+        <ScrollView
+          key={statusTab}
+          ref={listRef}
+          style={styles.list}
+          showsVerticalScrollIndicator={false}
+          testID={
+            statusTab === 'delivered'
+              ? 'orders-delivered-list'
+              : statusTab === 'cancelled'
+                ? 'orders-cancelled-list'
+                : 'orders-history-list'
           }
-        />
-      ) : (
-        <>
-          <View style={styles.body}>
-            <FlatList
-              key={statusTab}
-              ref={listRef}
-              style={styles.list}
-              showsVerticalScrollIndicator={false}
-              testID={
-                statusTab === 'delivered'
-                  ? 'orders-delivered-list'
-                  : 'orders-history-list'
-              }
-              data={statusTab === 'delivered' ? doneOrders : []}
-              keyExtractor={(item) => item.orderId}
-              renderItem={() => null}
-              ListHeaderComponent={
-                <>
-                  <View style={styles.headerBar} testID="orders-filter-bar">
-                    <SegmentedToggle
-                      options={statusOptions}
-                      activeKey={statusTab}
-                      onChange={(key) => setStatusTab(key as StatusTab)}
-                      styleOverrides={segmentStyles}
-                      testIDPrefix="status-tab"
-                    />
-                  </View>
-
-                  {banner.showNotificationBanner ? (
-                    <NotificationBanner
-                      testID="orders-notification-banner"
-                      onEnable={banner.handleEnableNotifications}
-                      onDismiss={banner.handleDismissNotificationBanner}
-                      enabling={banner.enablingNotifications}
-                    />
-                  ) : null}
-
-                  {statusTab === 'delivered' ? (
-                    <DeliveredOrdersList
-                      orders={doneOrders}
-                      loaded={ordersLoaded}
-                      idToken={session.idToken}
-                    />
-                  ) : statusTab === 'cancelled' ? (
-                    <CancelledOrdersList
-                      orders={cancelledOrders}
-                      loaded={ordersLoaded}
-                    />
-                  ) : (
-                    <>
-                      <Text style={styles.heading}>{strings.orders.title}</Text>
-
-                      {lines.length === 0 ? (
-                        <EmptyOrdersCard
-                          message={strings.orders.empty}
-                          testID="orders-empty"
-                        />
-                      ) : (
-                        <Animated.View
-                          entering={FadeIn.duration(
-                            motion.transition.crossFade.enter,
-                          )}
-                          exiting={FadeOut.duration(
-                            motion.transition.crossFade.exit,
-                          )}
-                        >
-                          <CartOrderCard
-                            lines={lines}
-                            totals={totals}
-                            canPlaceOrder={validation.canPlaceOrder}
-                            canteenStatus={canteenStatus}
-                            placing={checkout.placing}
-                            isCompact={isCompact}
-                            onPlaceOrder={() => {
-                              void checkout.handlePlaceOrder();
-                            }}
-                          />
-                        </Animated.View>
-                      )}
-
-                      {canteenStatus === 'paused' ? (
-                        <Text
-                          style={styles.pausedMessage}
-                          testID="orders-paused-message"
-                        >
-                          {strings.orders.servicePausedMessage}
-                        </Text>
-                      ) : null}
-
-                      {customerCancel.notice ? (
-                        <Text
-                          style={styles.cancelNotice}
-                          testID="orders-cancel-notice"
-                        >
-                          {customerCancel.notice}
-                        </Text>
-                      ) : null}
-
-                      <PlacedOrdersList
-                        orders={ongoingOrders}
-                        onCancelOrder={
-                          cancelEnabled
-                            ? customerCancel.requestCancel
-                            : undefined
-                        }
-                        cancellingOrderId={cancellingOrderId}
-                        idToken={session.idToken}
-                      />
-                    </>
-                  )}
-                </>
-              }
+        >
+          {statusTab === 'delivered' ? (
+            <DeliveredOrdersList orders={doneOrders} loaded={ordersLoaded} />
+          ) : statusTab === 'cancelled' ? (
+            <CancelledOrdersList
+              orders={cancelledOrders}
+              loaded={ordersLoaded}
             />
-          </View>
+          ) : (
+            <>
+              {canteenStatus === 'paused' ? (
+                <Text
+                  style={styles.pausedMessage}
+                  testID="orders-paused-message"
+                >
+                  {strings.orders.servicePausedMessage}
+                </Text>
+              ) : null}
 
-          {checkout.webviewCheckout ? (
-            <RazorpayWebViewCheckout
-              session={checkout.webviewCheckout.session}
-              onResult={checkout.handleWebViewResult}
-            />
-          ) : null}
+              {customerCancel.notice ? (
+                <Text style={styles.cancelNotice} testID="orders-cancel-notice">
+                  {customerCancel.notice}
+                </Text>
+              ) : null}
 
-          <ConfirmDialog
-            visible={customerCancel.pendingCancelOrder !== null}
-            title={strings.orders.cancelDialogTitle}
-            body={
-              customerCancel.pendingCancelOrder
-                ? interpolateOrderAmount(
-                    strings.orders.cancelDialogBody,
-                    customerCancel.pendingCancelOrder.amountPaise,
-                  )
-                : ''
-            }
-            confirmLabel={strings.orders.cancelAndRefundAction}
-            cancelLabel={strings.orders.keepOrderAction}
-            loading={cancellingOrderId !== null}
-            onCancel={customerCancel.dismissCancel}
-            onConfirm={() => {
-              void customerCancel.confirmCancel();
-            }}
-          />
+              <PlacedOrdersList
+                orders={ongoingOrders}
+                onCancelOrder={
+                  cancelEnabled ? customerCancel.requestCancel : undefined
+                }
+                cancellingOrderId={cancellingOrderId}
+              />
+            </>
+          )}
+        </ScrollView>
+      </View>
 
-          <PaymentResultPopup
-            popup={checkout.paymentPopup}
-            onClose={checkout.closePaymentPopup}
-          />
-
-          {Platform.OS === 'web' ? (
-            <NotificationPermissionModal
-              visible={banner.notificationPopupVisible}
-              onClose={() => banner.setNotificationPopupVisible(false)}
-            />
-          ) : null}
-        </>
-      )}
+      <ConfirmDialog
+        visible={customerCancel.pendingCancelOrder !== null}
+        title={strings.orders.cancelDialogTitle}
+        body={
+          customerCancel.pendingCancelOrder
+            ? interpolateOrderAmount(
+                strings.orders.cancelDialogBody,
+                customerCancel.pendingCancelOrder.amountPaise,
+              )
+            : ''
+        }
+        confirmLabel={strings.orders.cancelAndRefundAction}
+        cancelLabel={strings.orders.keepOrderAction}
+        loading={cancellingOrderId !== null}
+        onCancel={customerCancel.dismissCancel}
+        onConfirm={() => {
+          void customerCancel.confirmCancel();
+        }}
+      />
     </View>
   );
 }

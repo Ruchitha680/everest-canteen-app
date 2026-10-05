@@ -3,18 +3,17 @@ import { Platform } from 'react-native';
 
 import { useSession } from '../../auth/context/SessionContext';
 import { useNotificationPreference } from '../../profile/hooks/useNotificationPreference';
-import type { StatusTab } from '../types';
 
 export const MIN_NOTIFICATION_ENABLE_MS = 2000;
 
 interface UseNotificationBannerOptions {
-  statusTab: StatusTab;
+  active: boolean;
   cartHasItems: boolean;
   ongoingOrderIds: string[];
 }
 
 export function useNotificationBanner({
-  statusTab,
+  active,
   cartHasItems,
   ongoingOrderIds,
 }: UseNotificationBannerOptions): {
@@ -53,7 +52,7 @@ export function useNotificationBanner({
   }, [ongoingOrderIds, suppressedOrderIds]);
 
   const showNotificationBanner =
-    statusTab === 'ongoing' &&
+    active &&
     cartHasItems &&
     !notificationsEnabled &&
     !notificationsOptedOut &&
