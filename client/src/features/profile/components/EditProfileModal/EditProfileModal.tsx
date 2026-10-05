@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
+import { DEFAULT_COUNTRY_CODE } from '../../../../constants/phone';
 import { AppText } from '../../../../components/AppText/AppText';
 import { AppButton } from '../../../../components/AppButton/AppButton';
 import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
@@ -83,8 +84,9 @@ export function EditProfileModal({
   function updatePhone(value: string): void {
     const digits = value.replace(/\D+/g, '');
     setPhoneNumber(
-      digits.length === 12 && digits.startsWith('91')
-        ? digits.slice(2)
+      digits.length === DEFAULT_COUNTRY_CODE.length + 10 &&
+        digits.startsWith(DEFAULT_COUNTRY_CODE)
+        ? digits.slice(DEFAULT_COUNTRY_CODE.length)
         : digits,
     );
     if (fieldErrors.phoneNumber) {
@@ -96,7 +98,6 @@ export function EditProfileModal({
   }
 
   async function handleSave(): Promise<void> {
-    // Check if anything actually changed.
     const originalPhone = profile.phoneNumber ?? '';
     const normalizedOriginal = stripPhonePrefix(originalPhone);
     const nameChanged = fullName.trim() !== (profile.displayName ?? '').trim();
