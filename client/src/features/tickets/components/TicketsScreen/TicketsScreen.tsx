@@ -220,6 +220,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           actionError={actionError}
           visibleTickets={visibleTickets}
           query={query}
+          selectedCategoryId={selectedCategoryId}
           selectedStatusId={selectedStatusId}
           onResolve={setResolvingTicketId}
           onShowDetails={setDetailsTicketId}

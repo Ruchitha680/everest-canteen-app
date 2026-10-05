@@ -309,6 +309,29 @@ describe('TicketsScreen', () => {
     expect(exists(tree, 'ticket-card-TKT-100001')).toBe(false);
   });
 
+  it('fades the list content in on every category and status change', async () => {
+    const tree = await renderScreen('user');
+
+    const content = findOne(tree, 'tickets-list-content');
+    expect(content.props.entering).toBeDefined();
+
+    await act(async () => {
+      findOne(tree, 'category-pill-plumber').props.onPress();
+    });
+
+    const afterCategory = findOne(tree, 'tickets-list-content');
+    expect(afterCategory).not.toBe(content);
+    expect(afterCategory.props.entering).toBeDefined();
+
+    await act(async () => {
+      findOne(tree, 'status-tab-resolved').props.onPress();
+    });
+
+    const afterStatus = findOne(tree, 'tickets-list-content');
+    expect(afterStatus).not.toBe(afterCategory);
+    expect(afterStatus.props.entering).toBeDefined();
+  });
+
   it('lists only resolved tickets on the Resolved tab', async () => {
     const tree = await renderScreen('user');
 
