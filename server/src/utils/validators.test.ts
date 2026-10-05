@@ -36,7 +36,7 @@ describe('isAcceptedEmail', () => {
 describe('validatePersonName', () => {
   it.each([
     ['Divya', 'single word'],
-    ['Divya Swarupa', 'multi word'],
+    ['Test User', 'multi word'],
     ['  Ravi Kumar  ', 'surrounding whitespace is trimmed'],
     ['Divya ', 'trailing space is trimmed before checking'],
   ])('accepts %s (%s)', (name) => {
@@ -70,7 +70,7 @@ describe('validatePersonName', () => {
 describe('assertValidProfileEdits', () => {
   it('passes for a valid name and Indian mobile', () => {
     expect(() =>
-      assertValidProfileEdits('Divya Swarupa', '9876543210'),
+      assertValidProfileEdits('Test User', '9876543210'),
     ).not.toThrow();
   });
 
@@ -85,15 +85,15 @@ describe('assertValidProfileEdits', () => {
 
   it('passes for a valid name and a country-prefixed Indian mobile', () => {
     expect(() =>
-      assertValidProfileEdits('Divya Swarupa', '+919876543210'),
+      assertValidProfileEdits('Test User', '+919876543210'),
     ).not.toThrow();
   });
 
   it('raises the phone failure when the name is fine', () => {
-    expect(() => assertValidProfileEdits('Divya', '1234567890')).toThrow(
+    expect(() => assertValidProfileEdits('Test', '1234567890')).toThrow(
       /mobile number/i,
     );
-    expect(() => assertValidProfileEdits('Divya', '+441234567890')).toThrow(
+    expect(() => assertValidProfileEdits('Test', '+441234567890')).toThrow(
       /mobile number/i,
     );
   });
