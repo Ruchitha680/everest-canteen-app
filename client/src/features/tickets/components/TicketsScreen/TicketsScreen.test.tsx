@@ -454,7 +454,6 @@ describe('TicketsScreen', () => {
       findOne(tree, 'report-description').props.onChangeText('Under the sink');
     });
 
-   
     await act(async () => {
       pushTickets([...USER_LIST, created]);
     });
