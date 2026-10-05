@@ -129,9 +129,6 @@ export function useMenuManagement({
         draft,
         formItem === 'new' ? undefined : (formItem as string),
       );
-      // A draft with a photo has to stay open: the photo is uploaded after the
-      // save, and the sheet is where the chef is told it landed. The modal
-      // closes itself once the upload settles.
       if (!draft.imagePreviewUri) {
         setFormItem(null);
       }

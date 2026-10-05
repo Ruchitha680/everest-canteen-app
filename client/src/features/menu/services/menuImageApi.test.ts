@@ -142,7 +142,6 @@ describe('menuImageApi', () => {
         expect.objectContaining({
           mediaTypes: ['images'],
           allowsMultipleSelection: false,
-          // No platform crop step in front of what the chef picked.
           allowsEditing: false,
         }),
       );
@@ -216,8 +215,6 @@ describe('menuImageApi', () => {
 
       await expectPicked();
 
-      // Constraining width here would leave it at 2048x2731 - a third over the
-      // cap - and portrait is the shape chefs pick most often.
       expect(mockManipulate).toHaveBeenCalledWith(
         'file:///tmp/tall.jpg',
         [{ resize: { height: 2048 } }],
@@ -396,10 +393,6 @@ describe('menuImageApi', () => {
       await expect(uploadMenuItemPhoto(ITEM_ID, image)).resolves.toBeNull();
       expect(fetchMock).not.toHaveBeenCalled();
     });
-
-    // Size is enforced server-side only. Compressing to a 1024px JPEG puts an
-    // upload far below the 5 MB ceiling, and native cannot cheaply measure the
-    // compressed file, so a client-side check would fire inconsistently.
   });
 
   describe('buildMenuImageUploadPart', () => {
@@ -417,9 +410,6 @@ describe('menuImageApi', () => {
       });
     });
 
-    // jsdom cannot round-trip a React Native file descriptor through
-    // FormData, so the native descriptor is asserted directly above and the
-    // web branch — the one jsdom can model — is covered here.
     it('reads a web blob url back into a File the browser can send', async () => {
       Object.defineProperty(Platform, 'OS', {
         value: 'web',

@@ -103,9 +103,6 @@ describe('getMenuImageBucket', () => {
       project_id: 'everest-canteen-71e5a',
     });
 
-    // `<projectId>.appspot.com` and `<projectId>.firebasestorage.app` are both
-    // plausible defaults and only one is real, so an unnamed bucket has to
-    // fail here rather than at Google's API with a 404.
     expect(() => getMenuImageBucket()).toThrow(
       MenuImageStorageNotConfiguredError,
     );

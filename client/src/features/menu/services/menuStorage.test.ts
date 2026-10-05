@@ -200,9 +200,6 @@ describe('shared-store sync (remote sync on)', () => {
   it('pushes created items to the API without throwing when offline', async () => {
     global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
 
-    // Resolves false rather than throwing, so a dependent write (the photo
-    // upload) can be skipped instead of firing at a server that never got the
-    // item.
     await expect(syncCreatedItem(SAMPLE_ITEMS[0] as MenuItem)).resolves.toBe(
       false,
     );
@@ -235,7 +232,6 @@ describe('shared-store sync (remote sync on)', () => {
       expect.objectContaining({ method: 'POST' }),
     );
 
-    // The pushed flag now suppresses any further seeding.
     await seedRemoteMenuIfFirstRun(SAMPLE_ITEMS);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

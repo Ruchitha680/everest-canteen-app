@@ -35,33 +35,14 @@ export interface ItemDraft {
   minQuantity: number | null;
   maxQuantity?: number | null;
   categoryId: string;
-  /**
-   * Local URI of a freshly picked photo that still has to be uploaded. Held on
-   * the draft rather than written onto the item because a local `file://` URI
-   * is meaningless to other devices and to the stored menu.
-   */
   imagePreviewUri?: string;
 }
 
-/**
- * What a save did with the photo the chef picked. The upload runs *after* the
- * save - the upload endpoint resolves an existing item, so a brand new item
- * only has an id once its fields are pushed - which is why the modal has to
- * wait on the save instead of assuming the photo is stored when it returns.
- */
 export interface ItemSaveResult {
-  /** Public URL of the stored photo, or `null` when nothing was stored. */
   photoUrl: string | null;
-  /** Why the upload was rejected, when it was. */
   photoError: string | null;
 }
 
-/**
- * Where the photo field is in its own lifecycle. `loading` is the read-and-
- * resize that happens the moment the tile is tapped; `uploading` is the write
- * that follows the save. `uploaded` is terminal for the sheet: the item is
- * saved by then, so the only thing left is telling the chef how it went.
- */
 type PhotoPhase = 'idle' | 'loading' | 'uploading' | 'uploaded';
 
 interface ItemFormModalProps {
@@ -71,10 +52,6 @@ interface ItemFormModalProps {
   defaultCategoryId?: string;
   item?: MenuItem | null;
   isEdit?: boolean;
-  /**
-   * Resolves once the item is saved *and* its photo has finished uploading, so
-   * the modal can hold on to the sheet and report the outcome.
-   */
   onSave: (draft: ItemDraft) => void | Promise<ItemSaveResult>;
   onClose: () => void;
 }
@@ -160,8 +137,6 @@ export function ItemFormModal({
   const storedPhoto = item?.imageUrl ?? null;
   const previewUri = pendingPhoto?.uri ?? storedPhoto;
   const hasPhoto = previewUri !== null;
-  // Reading the photo and writing it are both in-flight states for the same
-  // tile, so both take it out of play and put a spinner on it.
   const photoBusy = photoPhase === 'loading' || photoPhase === 'uploading';
   const photoBusyText =
     photoPhase === 'loading'
@@ -196,9 +171,6 @@ export function ItemFormModal({
   }
 
   async function choosePhoto(): Promise<void> {
-    // The tile says it is working the moment it is tapped: reading and
-    // resizing a photo is slow enough on a phone that an unresponsive border
-    // reads as a broken button.
     setPhotoPhase('loading');
     try {
       const picked = await pickMenuImage();
@@ -210,7 +182,6 @@ export function ItemFormModal({
       setPhotoError(null);
       setPhotoPhase('idle');
     } catch (error) {
-      // A failed pick must never block saving the rest of the item.
       setPhotoPhase('idle');
       setPhotoError((error as Error).message);
     }
@@ -259,8 +230,6 @@ export function ItemFormModal({
       try {
         result = await onSave(draft);
       } catch (error) {
-        // A save that threw still has to hand the chef the sheet back in a
-        // state they can act on, so the pending photo is kept for a retry.
         submittingRef.current = false;
         setPhotoPhase('idle');
         setPhotoError((error as Error).message);
@@ -273,15 +242,10 @@ export function ItemFormModal({
         return;
       }
       if (!result?.photoUrl) {
-        // Nothing reached the server - sync off, or the create never landed -
-        // so the photo stays on this device exactly like the item does. There
-        // is no upload to report, so the sheet just closes.
         submittingRef.current = false;
         onClose();
         return;
       }
-      // The local `file://` URI is meaningless on its own, so the success panel
-      // shows the stored URL whenever the upload produced one.
       setUploadedUri(result?.photoUrl ?? draft.imagePreviewUri ?? null);
       setPhotoPhase('uploaded');
     })();
@@ -293,20 +257,10 @@ export function ItemFormModal({
     onClose();
   }
 
-  /**
-   * The upload landed, so the form has nothing left to edit. It is replaced by
-   * a single confirmation - the stored photo and a green line - rather than
-   * kept on screen as a form the chef can no longer change anything in.
-   */
   if (photoPhase === 'uploaded') {
     return (
       <AppModal visible={visible} onClose={onClose} closeOnOutsidePress={false}>
         <View ref={sheetRef} style={styles.sheet} testID="item-form-modal">
-          {/**
-           * The photo and its confirmation share one border: the chef sees the
-           * same box they filled in, now holding the result, with the outcome
-           * said plainly underneath it.
-           */}
           <View style={styles.uploadSuccess} testID="form-item-photo-success">
             {uploadedUri ? (
               <Image
@@ -464,13 +418,6 @@ export function ItemFormModal({
               onPress={() => {
                 void choosePhoto();
               }}
-              /**
-               * An empty box is a dashed drop zone wide enough to hold its own
-               * instruction; a box with a photo in it is the photo and nothing
-               * else. No badge in the corner and no caption underneath: the
-               * whole box is the tap target, so a mark inside it would only
-               * cover the picture the chef is trying to look at.
-               */
               style={[
                 styles.photoTile,
                 hasPhoto ? styles.photoFrame : styles.photoDropTile,
@@ -483,20 +430,10 @@ export function ItemFormModal({
                   testID="form-item-photo-preview"
                   accessibilityLabel={strings.menu.itemPhotoLabel}
                   source={{ uri: previewUri }}
-                  /**
-                   * React Native defaults to `cover`, which would crop the
-                   * photo inside the box. Fitting the whole image is what the
-                   * chef expects to see before saving, and it matches how the
-                   * photo is drawn on the menu card.
-                   */
                   resizeMode="contain"
                   style={styles.photoPreview}
                 />
               ) : (
-                /**
-                 * Icon over its own caption, both inside the dashed border:
-                 * the box explains itself, so nothing has to sit next to it.
-                 */
                 <View style={styles.photoDropContent}>
                   <Upload size={26} color={theme.colors.accent} />
                   <Text
@@ -507,10 +444,6 @@ export function ItemFormModal({
                   </Text>
                 </View>
               )}
-              {/**
-               * The spinner sits on the tile rather than under it: the chef
-               * tapped the box, so the box is what has to answer.
-               */}
               {photoBusy ? (
                 <View
                   style={styles.photoBusyVeil}
@@ -529,11 +462,6 @@ export function ItemFormModal({
               {strings.menu.itemPhotoSyncOff}
             </Text>
           )}
-          {/**
-           * The tile answers the tap with a spinner; the line under it names
-           * which half of the job is running, so a read of the photo is never
-           * mistaken for a finished one.
-           */}
           {photoBusy ? (
             <View
               style={styles.photoUploading}

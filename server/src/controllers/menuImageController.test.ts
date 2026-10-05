@@ -144,9 +144,6 @@ describe('menuImageController', () => {
       expect(mockUpload).not.toHaveBeenCalled();
     });
 
-    // Content type is the image service's call, not the parser's: the
-    // middleware only guards transport limits. The service asserts the same
-    // rule, proven in menuImageService.test.ts.
     it('rejects a non-image content type in the service', async () => {
       mockUpload.mockRejectedValue(
         new ValidationError('image must be a JPEG, PNG or WebP file'),

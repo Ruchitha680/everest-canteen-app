@@ -29,12 +29,6 @@ function publicUrl(objectPath: string): string {
   )}?alt=media`;
 }
 
-/**
- * An `imageUrl` that is a real URL but is not one of our Storage objects.
- * Spec 017 removed the bundled `/images/...` paths, so this is what a foreign
- * URL looks like now — and the property under test is unchanged: a delete must
- * never reach outside the `menu-items/` prefix.
- */
 const FOREIGN_IMAGE_URL = 'https://cdn.example.com/menu/custom-biryani.jpg';
 
 describe('menu item image endpoints (contract)', () => {
@@ -137,7 +131,6 @@ describe('menu item image endpoints (contract)', () => {
       expect(res.body.item.imageUrl).toBe(
         publicUrl(`menu-items/${ITEM_ID}.jpg`),
       );
-      // The previous URL is not one of our objects, so nothing is deleted.
       expect(mockDelete).not.toHaveBeenCalled();
     });
 
@@ -242,7 +235,6 @@ describe('menu item image endpoints (contract)', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.item.imageUrl).toBeNull();
-      // A foreign URL never resolves to a Storage object, so nothing to delete.
       expect(mockDelete).not.toHaveBeenCalled();
     });
 

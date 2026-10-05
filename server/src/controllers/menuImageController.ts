@@ -21,11 +21,6 @@ function itemIdOf(req: Request): string {
   return typeof req.params.id === 'string' ? req.params.id : '';
 }
 
-/**
- * Stores a chef-picked photo for a menu item and persists its public URL in
- * `imageUrl`, which fans out to every client through the existing menu-change
- * event.
- */
 export async function uploadMenuItemImageHandler(
   req: Request,
   res: Response,
@@ -49,12 +44,6 @@ export async function uploadMenuItemImageHandler(
   }
 }
 
-/**
- * Removes the photo from a menu item. The Storage object is only touched
- * when `imageUrl` points at our own upload — a bundled seed image is left
- * exactly as it is — and a cleanup failure never fails the request, because
- * the chef's intent (no photo on the item) is satisfied either way.
- */
 export async function deleteMenuItemImageHandler(
   req: Request,
   res: Response,
@@ -72,8 +61,6 @@ export async function deleteMenuItemImageHandler(
       throw new MenuItemNotFoundError(id);
     }
 
-    // Persist first so the item is correct even if the object lingers; the
-    // orphan is then unreachable because reads are keyed off imageUrl.
     const item = await setMenuItemImageUrl(id, null);
     await deleteMenuItemImageByUrl(current.imageUrl);
 

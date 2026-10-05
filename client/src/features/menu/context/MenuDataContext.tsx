@@ -76,12 +76,6 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [hasRestored, setHasRestored] = useState(false);
   const [isMenuReady, setIsMenuReady] = useState(false);
-  // Counts local writes still in flight. Realtime updates are suppressed while
-  // this is non-zero so the echo of our own optimistic edit cannot land
-  // mid-write and clobber it, but they resume as soon as the round trip
-  // settles -- including the chef's own photo upload coming back from the
-  // server. A plain boolean here used to latch on the first edit and deafen
-  // this client to every later remote change until a reload.
   const pendingWritesRef = useRef(0);
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -94,13 +88,6 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     return pendingWritesRef.current > 0;
   }
 
-  /**
-   * Runs a local write with realtime updates held off until it settles, so an
-   * echo arriving mid-write cannot overwrite the optimistic state. The counter
-   * is a count rather than a flag because two writes can overlap -- a photo
-   * upload after a field patch, for instance -- and the guard must only lift
-   * once the last of them lands.
-   */
   function trackWrite<T>(work: Promise<T>): Promise<T> {
     pendingWritesRef.current += 1;
     return work.finally(() => {
@@ -108,7 +95,6 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  /** Fire-and-forget write; still tracked so the guard lifts when it lands. */
   function trackWriteVoid(work: Promise<unknown>): void {
     void trackWrite(work);
   }
@@ -233,8 +219,6 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     draft: ItemDraft,
     existingItemId?: string,
   ): Promise<ItemSaveResult> {
-    // The photo keys describe *how* to change the photo, not fields of the
-    // item, so they are kept out of both the stored item and the PATCH body.
     const { imagePreviewUri, ...fields } = draft;
     const pendingPhoto = imagePreviewUri
       ? preparedMenuImageFromUri(imagePreviewUri)
@@ -248,10 +232,6 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       const created: MenuItem = {
         id: `custom-${Date.now()}`,
         ...fields,
-        // Show the local photo immediately so the grid never flashes empty
-        // while the create and the upload are in flight. This is a display
-        // value only: the create below is sent without it, because a local URI
-        // is dead on every other device and must never be stored.
         imageUrl: pendingPhoto?.uri ?? null,
         isAvailable: true,
       };
@@ -261,21 +241,12 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
         return next;
       });
       return (async () => {
-        // The item reaches the server with no photo; the upload endpoint owns
-        // `imageUrl` from here. Sending the preview instead would persist a
-        // link that only works in this tab, and a failed upload would leave it
-        // behind permanently.
         const pushed = await trackWrite(
           syncCreatedItem({ ...created, imageUrl: null }),
         );
-        // The upload endpoint resolves the item, so it only makes sense once
-        // the create landed. A create that never landed leaves the photo as a
-        // purely local one, which is also what a sync-disabled app shows.
         if (!pendingPhoto || !pushed) {
           return nothingToUpload;
         }
-        // Unlike the unsynced case, the server now knows this item, so a failed
-        // upload must not leave a `file://` URI as its permanent image.
         const upload = await trackWrite(
           syncItemPhotoUpload(created.id, pendingPhoto),
         );
@@ -307,15 +278,10 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       return Promise.resolve(nothingToUpload);
     }
     return (async () => {
-      // Both halves are tracked: the field patch and the photo upload are
-      // separate round trips, and realtime updates must stay suppressed until
-      // the upload has resolved the item's `imageUrl` on the server.
       await trackWrite(syncUpdatedItem(existingItemId, fields));
       const upload = await trackWrite(
         syncItemPhotoUpload(existingItemId, pendingPhoto),
       );
-      // A rejected upload must not leave a `file://` URI behind as the
-      // item's permanent image, so the previous photo is restored.
       applyImageUrl(existingItemId, upload.imageUrl ?? previousImageUrl);
       return { photoUrl: upload.imageUrl, photoError: upload.error };
     })();

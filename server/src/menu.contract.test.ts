@@ -20,10 +20,6 @@ const VALID_ITEM = {
   price: 70,
 };
 
-/**
- * Every menu photo is a Cloud Storage public URL: spec 017 moved the bundled
- * seed images out of the repository, so `imageUrl` now accepts http(s) only.
- */
 const STORAGE_IMAGE_URL =
   'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-1.jpg?alt=media';
 
@@ -199,9 +195,6 @@ describe('/api/v1/menu contract', () => {
       expect(res.body.item.maxQuantity).toBe(20);
     });
 
-    // The chef optimistically pins a client id when adding an item; the
-    // server must keep it so the follow-up edit/delete (also by that id)
-    // reaches the same document and is visible to users.
     it('honors a client-supplied id so the item can be edited afterwards', async () => {
       const clientId = 'custom-item-1';
 
@@ -412,7 +405,6 @@ describe('/api/v1/menu contract', () => {
       expect(first.status).toBe(200);
       expect(first.body).toStrictEqual({ added: 2, skipped: 0 });
 
-      // Chef edits one seeded item; a re-seed must not clobber it.
       await request(app)
         .patch('/api/v1/menu/items/lunch-veg-biryani')
         .set(CHEF_HEADER)
@@ -509,7 +501,6 @@ describe('/api/v1/menu contract', () => {
     });
 
     afterAll(() => {
-      // Restore the demo opt-out for any later scenarios in this suite.
       process.env.MENU_WRITE_ALLOW_OPEN = 'on';
     });
 

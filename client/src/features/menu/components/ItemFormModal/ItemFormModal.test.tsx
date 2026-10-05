@@ -163,7 +163,6 @@ describe('ItemFormModal', () => {
     });
     expect(() => findOne(tree, 'form-category-option-snacks')).toThrow();
 
-    // Reopen the picker to verify the selection stuck.
     await pressSelectTrigger(tree, 'form-category');
     const selectedOption = findOne(tree, 'form-category-option-snacks');
     expect(
@@ -413,8 +412,6 @@ describe('ItemFormModal', () => {
       minQuantity: 1,
       maxQuantity: 20,
       categoryId: 'drinks',
-      // Photo intent is always explicit so the save path never has to guess
-      // whether a missing key means "leave it" or "clear it".
       imagePreviewUri: undefined,
       removeImage: false,
     });
@@ -619,7 +616,6 @@ describe('ItemFormModal', () => {
       expect(() => findOne(tree, 'form-item-photo-pick')).toThrow();
       expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
       expect(findOne(tree, 'form-item-photo-sync-off')).toBeDefined();
-      // No picker means no tile, so no hint to explain it either.
       expect(() => findOne(tree, 'form-item-photo-hint')).toThrow();
     });
 
@@ -628,8 +624,6 @@ describe('ItemFormModal', () => {
 
       expect(findOne(tree, 'form-item-photo-pick')).toBeDefined();
       expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
-      // The picker only ever opens the photo library, so the affordance points
-      // up at the picker - a camera would promise a shutter that is not there.
       expect(
         tree.root.findAllByProps({ testID: 'lucide-icon-Upload' }).length,
       ).toBe(1);
@@ -647,15 +641,12 @@ describe('ItemFormModal', () => {
       const { tree } = await renderModal();
 
       const tile = findOne(tree, 'form-item-photo-pick');
-      // Caption inside the border: the tile explains itself, so nothing has to
-      // sit beside it.
       const hints = tile.findAll(
         (node) =>
           node.props.testID === 'form-item-photo-hint' &&
           typeof node.type === 'string',
       );
       expect(hints).toHaveLength(1);
-      // Dashes, not a solid line: the empty box is an opening to fill.
       expect(
         ([] as { borderStyle?: string }[]).concat(tile.props.style),
       ).toEqual(
@@ -672,7 +663,6 @@ describe('ItemFormModal', () => {
       });
 
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
-      // The box is the picture: nothing sits on it or under it.
       expect(() => findOne(tree, 'form-item-photo-hint')).toThrow();
       expect(
         tree.root.findAllByProps({ testID: 'lucide-icon-Upload' }).length,
@@ -685,7 +675,6 @@ describe('ItemFormModal', () => {
         isEdit: true,
       });
 
-      // The tile itself is the only target: no stray text buttons beside it.
       const tile = findOne(tree, 'form-item-photo-pick');
       expect(tile).toBeDefined();
       expect(
@@ -704,7 +693,6 @@ describe('ItemFormModal', () => {
 
       const tile = findOne(tree, 'form-item-photo-pick');
       expect(tile).toBeDefined();
-      // No overlay can swallow a tap meant for the box.
       expect(
         tile.findAll((node) => node.props.pointerEvents === 'none').length,
       ).toBe(0);
@@ -733,7 +721,6 @@ describe('ItemFormModal', () => {
         isEdit: true,
       });
 
-      // React Native defaults to `cover`, which silently crops here.
       expect(findOne(tree, 'form-item-photo-preview').props.resizeMode).toBe(
         'contain',
       );
@@ -847,7 +834,6 @@ describe('ItemFormModal', () => {
       });
 
       expect(mockPickMenuImage).not.toHaveBeenCalled();
-      // No pick and no removal: the stored photo survives untouched.
       expect(drafts[0]?.imagePreviewUri).toBeUndefined();
     });
 
@@ -942,8 +928,6 @@ describe('ItemFormModal', () => {
         findOne(tree, 'form-item-photo-pick').props.onPress();
       });
 
-      // Reading and resizing a photo is slow on a phone: the box the chef
-      // tapped has to say so, or it reads as a dead button.
       expect(findOne(tree, 'form-item-photo-busy')).toBeDefined();
       expect(findOne(tree, 'form-item-photo-pick').props.disabled).toBe(true);
       expect(
@@ -1003,10 +987,8 @@ describe('ItemFormModal', () => {
         findOne(tree, 'form-save').props.onPress();
       });
 
-      // The tile stays on screen so the chef can see what is being sent.
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
       expect(findOne(tree, 'form-item-photo-uploading')).toBeDefined();
-      // Nothing may interrupt an upload in flight.
       expect(findOne(tree, 'form-item-photo-pick').props.disabled).toBe(true);
       expect(() => findOne(tree, 'form-item-photo-success')).toThrow();
 
@@ -1035,8 +1017,6 @@ describe('ItemFormModal', () => {
 
       const success = findOne(tree, 'form-item-photo-success');
       expect(success).toBeDefined();
-      // The stored URL, not the local `file://` one, which means nothing to
-      // anyone else.
       expect(findOne(tree, 'form-item-photo-uploaded').props.source).toEqual({
         uri: 'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-lunch-1.jpg?alt=media',
       });
@@ -1044,7 +1024,6 @@ describe('ItemFormModal', () => {
         .findAllByType(Text)
         .map((node) => node.props.children);
       expect(texts).toContain(strings.menu.itemPhotoUploadSuccess);
-      // The form is done, so only a way out is left.
       expect(() => findOne(tree, 'form-save')).toThrow();
     });
 
@@ -1089,15 +1068,12 @@ describe('ItemFormModal', () => {
       expect(findOne(tree, 'form-item-photo-error').props.children).toBe(
         'That photo could not be uploaded.',
       );
-      // The pending photo is still there, so saving again retries it.
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
       expect(findOne(tree, 'form-save')).toBeDefined();
     });
 
     it('closes without a success screen when nothing was stored remotely', async () => {
       const onClose = jest.fn();
-      // No stored URL and no error: the item and its photo both stayed on this
-      // device, so there is no upload to report.
       const tree = await pickAndSave(
         () => Promise.resolve({ photoUrl: null, photoError: null }),
         onClose,
@@ -1123,7 +1099,6 @@ describe('ItemFormModal', () => {
       });
 
       expect(onSave).toHaveBeenCalledTimes(1);
-      // Nothing to wait for, so the sheet closes without an upload phase.
       expect(() => findOne(tree, 'form-item-photo-uploading')).toThrow();
       expect(() => findOne(tree, 'form-item-photo-success')).toThrow();
     });

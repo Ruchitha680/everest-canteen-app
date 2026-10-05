@@ -194,8 +194,6 @@ describe('menuImageService', () => {
 
       await uploadMenuItemImage(ITEM_ID, jpegBytes());
 
-      // Same path on replace, so the object is overwritten rather than
-      // duplicated and nothing extra needs deleting.
       expect(mockSave).toHaveBeenCalledTimes(1);
       expect(mockDelete).not.toHaveBeenCalled();
     });
@@ -220,8 +218,6 @@ describe('menuImageService', () => {
     });
 
     it('deletes the previous object when the new photo has a different extension', async () => {
-      // The extension is part of the object path, so a format change would
-      // otherwise strand the old file: still public, still never deleted.
       const file = jest.fn((_path: string) => ({
         save: mockSave,
         delete: mockDelete,
@@ -278,7 +274,6 @@ describe('menuImageService', () => {
         'storage unavailable',
       );
 
-      // Deleting first would leave the item with no photo at all.
       expect(mockDelete).not.toHaveBeenCalled();
     });
 

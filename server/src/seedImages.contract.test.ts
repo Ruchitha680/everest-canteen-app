@@ -16,20 +16,6 @@ const SEED_JSON_PATH = path.join(REPO_ROOT, 'server/scripts/menu-items.json');
 const STORAGE_URL_PATTERN =
   /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/([^/]+)\/o\/(.+)\?alt=media$/;
 
-/**
- * Spec 017 moved the 59 seed photos out of the repository and into Cloud
- * Storage. `menuData.ts` now carries their public URLs as data, which means the
- * two sides can drift apart silently: the client would keep rendering stale
- * URLs, or the server would compute a path the client never uses. Each side
- * would still pass its own unit tests, so the agreement is asserted here.
- *
- * The client table is read as text rather than imported. The two jest projects
- * are root-scoped to `client/` and `server/`, so a server test cannot resolve a
- * client module, and the client project has no access to the server's URL
- * helpers — which is the whole thing being verified. Reading the source also
- * keeps this honest about what is actually committed rather than what a
- * transpiler produces.
- */
 function committedFoodImages(): Map<string, string> {
   const source = readFileSync(MENU_DATA_PATH, 'utf8');
   const block = source.slice(
@@ -105,11 +91,6 @@ describe('committed seed image URLs', () => {
 });
 
 describe('bundled seed image directories', () => {
-  /**
-   * The point of the migration. `client/public/images/food/` also had to go:
-   * leaving it would keep serving the same photos from the app origin, which is
-   * the ambiguity this feature exists to remove.
-   */
   it.each(['client/assets/images/food', 'client/public/images/food'])(
     'has no %s directory',
     (dir) => {

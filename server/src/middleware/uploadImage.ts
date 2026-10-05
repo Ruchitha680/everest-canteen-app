@@ -5,20 +5,6 @@ import { MAX_IMAGE_BYTES } from '../services/menuImageService';
 import { ValidationError } from '../services/menuService';
 import { handleDomainError } from '../utils/httpGuards';
 
-/**
- * Route-scoped multipart parser for chef image uploads.
- *
- * `express.json()` only claims `application/json`, so a `multipart/form-data`
- * body reaches this middleware untouched and the rest of the API keeps its
- * existing JSON contract. Memory storage keeps the upload single-shot: the
- * handler hands the buffer straight to Cloud Storage, so there is nothing to
- * gain from a temp file and one less place to clean up.
- *
- * Only transport-level limits live here — one file, 5 MB ceiling — so a
- * hostile body is rejected before it is buffered. What the bytes *are*
- * (content type, non-empty) is the image service's decision, which keeps a
- * single source of truth regardless of caller.
- */
 const parseMultipartImage = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -55,8 +41,6 @@ export function uploadMenuImage(
       next();
       return;
     }
-    // The controller is skipped for a malformed body, so the terminator
-    // below owns shaping the response.
     next(
       error instanceof ValidationError
         ? error
@@ -65,12 +49,6 @@ export function uploadMenuImage(
   });
 }
 
-/**
- * Terminates the multipart chain when parsing failed. Anything that is not
- * one of our own validation failures is forwarded untouched — the controller
- * already maps its own domain errors, and guessing here would relabel an
- * unrelated failure as a bad upload.
- */
 export function handleMenuImageUploadError(
   error: unknown,
   _req: Request,

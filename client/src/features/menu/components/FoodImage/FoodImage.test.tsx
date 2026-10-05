@@ -33,8 +33,6 @@ describe('FoodImage', () => {
   it('fits the whole photo rather than cropping or zooming it', () => {
     const tree = renderImage();
 
-    // The card gives the photo a fixed-width box. `cover` would fill it and
-    // crop whatever did not match the box shape.
     expect(photoNode(tree).props.resizeMode).toBe('contain');
   });
 

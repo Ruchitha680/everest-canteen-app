@@ -45,16 +45,8 @@ export const createStyles = ({
     stepperSlot: {
       flexDirection: 'row',
     },
-    /**
-     * The photo box in both of its states. It carries only the shape the two
-     * states share - each of them sets its own size and border.
-     */
     photoTile: {
       borderRadius: radius.control,
-      /**
-       * Without this the photo paints straight over the rounded border and
-       * square corners show through the radius.
-       */
       overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
@@ -63,11 +55,6 @@ export const createStyles = ({
       width: '100%',
       height: '100%',
     },
-    /**
-     * With a photo in it the box is the photo and nothing else. Same footprint
-     * as the empty state, so the field does not jump when a photo arrives, and
-     * the picture is fitted whole inside it.
-     */
     photoFrame: {
       width: '100%',
       height: 150,
@@ -75,13 +62,6 @@ export const createStyles = ({
       borderWidth: 1,
       borderColor: colors.border,
     },
-    /**
-     * The empty state: a dashed drop zone rather than a plain box, because
-     * "nothing here yet, add something" is a different affordance from "this is
-     * the photo, tap to swap it". It runs the full width of the sheet so its
-     * border lines up with the description field above it, and the dashes read
-     * as an opening to fill.
-     */
     photoDropTile: {
       width: '100%',
       height: 150,
@@ -106,18 +86,9 @@ export const createStyles = ({
       fontSize: typography.size.xs,
       color: colors.textSecondary,
     },
-    /**
-     * While the photo is being read or written the box is no longer a button,
-     * so it is dimmed rather than left looking tappable.
-     */
     photoTileBusy: {
       opacity: 0.5,
     },
-    /**
-     * The spinner rides on the box the chef tapped. `position: absolute` with
-     * every edge pinned makes it cover the whole box without the box growing
-     * around it.
-     */
     photoBusyVeil: {
       position: 'absolute',
       top: 0,
@@ -144,11 +115,6 @@ export const createStyles = ({
       fontSize: typography.size.xs,
       color: colors.textSecondary,
     },
-    /**
-     * The confirmation replaces the form, and it is the same bordered box the
-     * chef filled in - now holding the stored photo with the outcome said
-     * underneath it.
-     */
     uploadSuccess: {
       alignItems: 'center',
       justifyContent: 'center',

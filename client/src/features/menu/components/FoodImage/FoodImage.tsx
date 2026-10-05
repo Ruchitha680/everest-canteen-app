@@ -32,12 +32,6 @@ export function FoodImage({ uri, label, desaturated }: FoodImageProps) {
         source={{ uri }}
         accessibilityLabel={label}
         accessibilityRole="image"
-        /**
-         * `contain`, not `cover`. The card gives the photo a fixed-width box, so
-         * filling it would crop and zoom whatever did not match the box shape —
-         * which is most chef photos. Fitting the whole photo keeps what the
-         * chef picked visible; `colors.surface` shows through as the letterbox.
-         */
         resizeMode="contain"
         style={[
           styles.fill,

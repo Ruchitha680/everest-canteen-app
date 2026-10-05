@@ -1,19 +1,5 @@
 import type { MenuCategory, MenuItem } from '../types';
 
-/**
- * Public Cloud Storage URL per seed item, as stored in `imageUrl`.
- *
- * These photos used to be bundled in the repository under
- * `assets/images/food/` (Android) and `public/images/food/` (web). Spec 017
- * moved them to Cloud Storage so there is a single image source, which removed
- * ~8.4 MB of binaries and the duplicated copy the web build was shipping.
- *
- * The URLs are generated, not hand-written: run
- * `npm run menu:images:migrate -- --print-urls` to regenerate this table. The
- * bucket name is read from `FIREBASE_STORAGE_BUCKET` at generation time and is
- * deliberately never inferred from the project id, so refreshing the table is
- * what propagates a bucket change to every seed item at once.
- */
 const FOOD_IMAGES: Record<string, string> = {
   'breakfast-aloo-paratha':
     'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-aloo-paratha.jpg?alt=media',

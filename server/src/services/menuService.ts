@@ -61,19 +61,6 @@ function trimmed(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/**
- * `imageUrl` is the one field that has to resolve on a *different* device, so
- * it may only hold a remote URL. A `blob:`, `file:` or `data:` URI is
- * meaningful only inside the client that created it: once stored it is a dead
- * link everywhere else, and on web it stops existing the moment that tab
- * reloads.
- *
- * The app's own `/images/...` paths used to be accepted here too, back when the
- * seed photos were bundled in the repository. They no longer exist — spec 017
- * moved every menu photo to Cloud Storage — so a relative path can only be a
- * stale value from before that migration, and rejecting it surfaces the bug
- * instead of storing a permanently broken image.
- */
 function assertStorableImageUrl(value: string): void {
   assert(/^https?:\/\//.test(value.trim()), 'imageUrl must be an http(s) URL');
 }
@@ -208,8 +195,6 @@ function stripInternalFields(record: MenuRecord): ApiMenuItem {
     imageUrl: record.imageUrl ?? null,
     isAvailable: record.isAvailable,
     minQuantity: record.minQuantity ?? null,
-    // Legacy docs predating the maxQuantity field carry no value; default
-    // them to the standard ceiling so the "+" button is always bounded.
     maxQuantity:
       typeof record.maxQuantity === 'number'
         ? record.maxQuantity
@@ -267,12 +252,6 @@ export async function listMenuItems(): Promise<ApiMenuItem[]> {
   return records.map(stripInternalFields);
 }
 
-/**
- * Single-item lookup for callers that need the current record (not a create
- * or a write), such as image upload validation. Returns `null` when the item
- * does not exist rather than throwing, so callers can pick their own
- * not-found behaviour.
- */
 export async function findMenuItem(id: string): Promise<ApiMenuItem | null> {
   if (resolveStoreMode() === 'firestore') {
     return withFirestore(async () => {

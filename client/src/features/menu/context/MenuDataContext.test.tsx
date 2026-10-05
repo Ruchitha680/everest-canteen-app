@@ -3,17 +3,10 @@ import { Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import renderer from 'react-test-renderer';
 
-// The write path asks Firebase for an id token on every push. Mocked so photo
-// chains resolve in a predictable number of turns instead of racing real SDK
-// initialisation.
 jest.mock('../../../services/firebase/firebase', () => ({
   getAuthenticatedIdToken: jest.fn(async () => null),
 }));
 
-// Captures the realtime item callbacks the provider subscribes with, so a test
-// can deliver a server snapshot exactly as Firestore/SSE would. Realtime is
-// forced on because that is the web path the chef's own write returns on.
-// `mock`-prefixed so jest allows the factory to close over it.
 const mockRealtimeCallbacks: ((items: unknown[]) => void)[] = [];
 type RealtimeOnItems = (items: unknown[]) => void;
 
@@ -187,14 +180,6 @@ describe('MenuDataContext persistence', () => {
   });
 });
 
-/**
- * Restores the env keys a suite overwrites.
- *
- * Reassigning `process.env` wholesale would clobber Jest's env proxy, after
- * which later `process.env.X = ...` writes are silently dropped — so tests that
- * run after this `afterEach` would not see their own overrides. Restoring key by
- * key keeps the proxy intact.
- */
 function restoreEnvKeys(original: NodeJS.ProcessEnv): void {
   for (const key of Object.keys(process.env)) {
     if (!(key in original)) {
@@ -746,12 +731,6 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
       }) as unknown as typeof fetch;
     }
 
-    /**
-     * Yields to the runtime so queued promise callbacks run.
-     *
-     * Used where a test asserts something did *not* happen: the request log and
-     * the rendered menu both have to be given every chance to change first.
-     */
     async function flush(turns = 6): Promise<void> {
       for (let i = 0; i < turns; i += 1) {
         await act(async () => {
@@ -760,12 +739,6 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
       }
     }
 
-    /**
-     * Polls until `predicate` holds.
-     *
-     * Every attempt yields to the runtime inside `act`, so React re-renders and
-     * the pending photo promise callbacks get a chance to run.
-     */
     async function waitFor(
       predicate: () => boolean,
       description: string,
@@ -782,11 +755,6 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
       throw new Error(`Timed out waiting for ${description}`);
     }
 
-    /**
-     * Photo chains outlive the test that started them and call the *current*
-     * global fetch, so they must be flushed before the next test installs its
-     * own mock or they show up as stray requests.
-     */
     afterEach(async () => {
       await flush();
     });
@@ -795,43 +763,24 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
       return state.items.find((item) => item.id.startsWith('custom-'));
     }
 
-    /**
-     * Mirrors every cache write, so a poller can assert on the persisted
-     * payload synchronously rather than racing `getItem`.
-     */
     let latestCachedMenu: string | null = null;
 
-    /** True once the menu has been written out, holding no `needle`. */
     function cacheSettledWithout(needle: string): boolean {
       return latestCachedMenu !== null && !latestCachedMenu.includes(needle);
     }
 
     beforeEach(() => {
       latestCachedMenu = null;
-      // Spy without replacing: the realtime path writes through the cache and
-      // then reads it back, so swallowing the write would make the provider look
-      // as though no snapshot ever arrived.
       jest
         .spyOn(AsyncStorage, 'setItem')
         .mockImplementation(async (key: string, value: string) => {
           if (key === 'menu.items.v2') {
             latestCachedMenu = value;
           }
-          // Writes through to the store as well as mirroring it: the realtime
-          // path saves a snapshot and then reads it back, so swallowing the
-          // write would leave the provider looking as though nothing arrived.
           return AsyncStorage.multiSet([[key, value]]);
         });
     });
 
-    /**
-     * Mounts, waits for the initial load, then saves — returning *without*
-     * flushing the pending photo writes, so a test can inspect the optimistic
-     * state and wait for the remote result itself when it needs one.
-     *
-     * `getState` rather than a `state` snapshot: the provider re-renders for
-     * every photo write, and a value captured here would be the stale one.
-     */
     async function stateWith(
       save: (state: MenuDataContextValue) => void,
     ): Promise<{
@@ -849,11 +798,6 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
       return { getState: () => state, tree };
     }
 
-    /**
-     * Saves and waits for the whole chain, photo upload included, so a test can
-     * assert what the *caller* was told - the modal needs to know whether the
-     * photo landed or was rejected to report it.
-     */
     async function saveAndAwait(
       draft: Parameters<MenuDataContextValue['saveItem']>[0],
     ): Promise<ItemSaveResult> {
@@ -928,8 +872,6 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
       routeFetch({ uploadOk: false });
       await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
 
-      // The optimistic item does still carry the preview in memory, so the
-      // cache has to be stripped rather than trusted to mirror the grid.
       await waitFor(
         () => cacheSettledWithout('file:///tmp/new.jpg'),
         'the cached menu to settle without the local preview',
@@ -991,8 +933,6 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
       const { getState } = await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
       await flush();
 
-      // Nothing about this item reached the server, so its photo is no more
-      // "wrong" than the item itself is — both stay on this device only.
       expect(customItem(getState())?.imageUrl).toBe('file:///tmp/new.jpg');
     });
 
@@ -1104,11 +1044,6 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
     });
 
     it('accepts the server echo of its own photo after the write settles', async () => {
-      // Regression: the write guard used to latch on the first local edit and
-      // stay set for the life of the session, so the chef stopped applying
-      // realtime updates entirely and only saw their own photo after a reload.
-      // This asserts the chef picks the server's `imageUrl` back up without
-      // remounting, once the upload has landed.
       routeFetch();
       const { getState } = await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
 
@@ -1117,17 +1052,12 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
         'the uploaded photo to replace the local preview',
       );
 
-      // A later snapshot from another device (or the chef's own write echoing
-      // back) has to be applied, not dropped as "dirty".
       const optimistic = customItem(getState());
       expect(optimistic).toBeDefined();
       const serverItem = {
         ...optimistic!,
         imageUrl: `${REMOTE_PHOTO}?v=2`,
       };
-      // Only the newest subscriber: providers from earlier tests in this file
-      // are never unmounted, so firing every callback would let each of them
-      // write its own menu back over this one's snapshot.
       const onItems = mockRealtimeCallbacks[mockRealtimeCallbacks.length - 1];
       onItems?.([serverItem]);
       await flush();

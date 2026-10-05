@@ -173,10 +173,6 @@ export function createRouter(): Router {
     requireChef,
     deleteMenuItemHandler,
   );
-  // Declared after `/items/:id` so the literal `image` segment is never
-  // mistaken for an item id. The upload chain is multipart rather than JSON,
-  // and its terminator shapes a malformed body as 400 instead of letting it
-  // fall through to the global 500 handler.
   router.post(
     '/api/v1/menu/items/:id/image',
     requireAuth,

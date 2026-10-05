@@ -19,13 +19,6 @@ import {
   subscribeRemoteMenuItemsSSE,
 } from './menuRealtime';
 
-/**
- * `v2` drops every cached `/images/food/...` path. Those photos moved to Cloud
- * Storage in spec 017, so a `v1` cache would render placeholders until it
- * expired on its own — and `MenuDataContext` only overwrites from the remote
- * once its in-flight writes have settled, which can leave a stale value on
- * screen for longer than a cache that is wrong from the first frame.
- */
 const MENU_ITEMS_STORAGE_KEY = 'menu.items.v2';
 const SEED_PUSHED_STORAGE_KEY = 'menu.seedPushed.v1';
 
@@ -57,14 +50,6 @@ export async function loadMenuItems(): Promise<MenuItem[] | null> {
   }
 }
 
-/**
- * `blob:` and `file:` URIs are live only inside the tab that made them, so a
- * cached one is dead weight that would show as a broken photo after a reload.
- * They are dropped on the way in; the upload's remote URL replaces them.
- *
- * `http(s)` is the only shape that survives: every menu photo is a Cloud
- * Storage public URL, since spec 017 moved the bundled seed images there.
- */
 function withoutLocalImageUris(items: MenuItem[]): MenuItem[] {
   return items.map((item) =>
     item.imageUrl !== null && !/^https?:\/\//.test(item.imageUrl)
@@ -134,11 +119,6 @@ export async function fetchAndCacheRemoteItems(): Promise<MenuItem[] | null> {
   return items;
 }
 
-/**
- * Pushes a newly created item. Resolves `true` when the server accepted it, so
- * callers that must follow up with a dependent write (the photo upload needs
- * the item to already exist) can gate on it.
- */
 export async function syncCreatedItem(item: MenuItem): Promise<boolean> {
   const pushed = await pushNewMenuItem(item);
   if (!pushed) {
@@ -165,21 +145,10 @@ export async function syncDeletedItem(id: string): Promise<void> {
 }
 
 export interface ItemPhotoUploadResult {
-  /** Stored public URL of the photo, or `null` when no photo is stored. */
   imageUrl: string | null;
-  /**
-   * The server's own reason the upload was rejected, or `null` when it landed
-   * or never ran. The caller needs this to tell "uploaded" apart from
-   * "silently did not happen" - the two look identical from a `null` URL.
-   */
   error: string | null;
 }
 
-/**
- * Uploads an item photo. Resolves the stored public URL, or `null` when the
- * upload did not happen — offline, rejected, or simply not needed. Never
- * throws: a missing photo must not take down the item save that carries it.
- */
 export async function syncItemPhotoUpload(
   id: string,
   image: PreparedMenuImage,
