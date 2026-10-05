@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { MenuImageStorageNotConfiguredError } from '../config/firebase';
 import {
   MenuItemNotFoundError,
   MenuStoreUnavailableError,
@@ -45,6 +46,12 @@ export function handleDomainError(
   }
   if (error instanceof MenuStoreUnavailableError) {
     failure(res, 503, 'MENU_STORE_UNAVAILABLE', error.message);
+    return;
+  }
+  // A missing Storage bucket is an operator fix, so it is reported plainly
+  // instead of as an opaque 500 the chef can do nothing about.
+  if (error instanceof MenuImageStorageNotConfiguredError) {
+    failure(res, 503, 'PHOTO_STORAGE_UNAVAILABLE', error.message);
     return;
   }
   next(error);
