@@ -31,6 +31,12 @@ export const createStyles = (
     cardSeparator: {
       height: spacing.md + 2,
     },
+    actionErrorRow: {
+      marginBottom: spacing.md,
+      fontFamily: fonts.medium,
+      fontSize: typography.size.sm,
+      color: colors.error,
+    },
     filterBarSticky: {
       backgroundColor: colors.surface,
       paddingTop: 0,
@@ -38,12 +44,5 @@ export const createStyles = (
     },
     filterItem: {
       marginBottom: compact ? spacing.lg + 8 : spacing.md,
-    },
-    actionError: {
-      marginTop: spacing.lg,
-      marginBottom: spacing.md,
-      fontFamily: fonts.medium,
-      fontSize: typography.size.sm,
-      color: colors.error,
     },
   });
