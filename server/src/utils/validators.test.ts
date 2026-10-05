@@ -19,27 +19,27 @@ describe('isAcceptedEmail', () => {
   });
 
   it('accepts the configured chef email even on a foreign domain', () => {
-    process.env.CHEF_EMAIL = 'everestadmin007@gmail.com';
-    expect(isAcceptedEmail('EverestAdmin007@Gmail.com', opts)).toBe(true);
+    process.env.CHEF_EMAIL = 'chef.user@example.com';
+    expect(isAcceptedEmail('Chef.User@Example.com', opts)).toBe(true);
   });
 
   it('rejects a foreign domain that is not the chef email', () => {
-    process.env.CHEF_EMAIL = 'everestadmin007@gmail.com';
+    process.env.CHEF_EMAIL = 'chef.user@example.com';
     expect(isAcceptedEmail('bob@gmail.com', opts)).toBe(false);
   });
 
   it('does not special-case a chef email when none is configured', () => {
     delete process.env.CHEF_EMAIL;
-    expect(isAcceptedEmail('everestadmin007@gmail.com', opts)).toBe(false);
+    expect(isAcceptedEmail('chef.user@example.com', opts)).toBe(false);
   });
 });
 
 describe('validatePersonName', () => {
   it.each([
-    ['Divya', 'single word'],
-    ['Divya Swarupa', 'multi word'],
+    ['Test', 'single word'],
+    ['Test Member', 'multi word'],
     ['  Ravi Kumar  ', 'surrounding whitespace is trimmed'],
-    ['Divya ', 'trailing space is trimmed before checking'],
+    ['Test ', 'trailing space is trimmed before checking'],
   ])('accepts %s (%s)', (name) => {
     expect(validatePersonName(name)).toBeNull();
   });
@@ -47,8 +47,8 @@ describe('validatePersonName', () => {
   it.each([
     ['', 'empty'],
     ['   ', 'whitespace only'],
-    ['Divya123', 'digits'],
-    ['Divya!', 'special character'],
+    ['Test123', 'digits'],
+    ['Test!', 'special character'],
     ['தமிழ்', 'non latin script'],
   ])('rejects %p (%s) with a friendly message', (name) => {
     const error = validatePersonName(name as string);
@@ -56,7 +56,7 @@ describe('validatePersonName', () => {
   });
 
   it('calls out extra spaces explicitly instead of the letters rule', () => {
-    expect(validatePersonName('Divya  Swarupa')).toBe(
+    expect(validatePersonName('Test  Member')).toBe(
       'Please remove extra spaces in the name.',
     );
   });
@@ -96,7 +96,7 @@ describe('validateIndianMobile', () => {
 describe('assertValidProfileEdits', () => {
   it('passes for a valid name and Indian mobile', () => {
     expect(() =>
-      assertValidProfileEdits('Divya Swarupa', '9876543210'),
+      assertValidProfileEdits('Test Member', '9876543210'),
     ).not.toThrow();
   });
 
@@ -110,7 +110,7 @@ describe('assertValidProfileEdits', () => {
   });
 
   it('raises the phone failure when the name is fine', () => {
-    expect(() => assertValidProfileEdits('Divya', '+919876543210')).toThrow(
+    expect(() => assertValidProfileEdits('Test', '+919876543210')).toThrow(
       /mobile number/i,
     );
   });

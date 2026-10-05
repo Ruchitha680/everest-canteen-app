@@ -2,8 +2,8 @@ import { getApps, initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
 const [emailArg, fullNameArg, phoneArg, roleArg] = process.argv.slice(2);
-const email = (emailArg ?? 'divya@everest.engineering').trim().toLowerCase();
-const fullName = fullNameArg ?? 'Divya Swarupa';
+const email = (emailArg ?? 'member@everest.engineering').trim().toLowerCase();
+const fullName = fullNameArg ?? 'Test Member';
 const phoneNumber = phoneArg ?? '+911234567890';
 const role = roleArg === 'chef' ? 'chef' : 'user';
 

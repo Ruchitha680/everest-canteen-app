@@ -25,13 +25,13 @@ describe('profileCache', () => {
       role: 'user' as const,
       uid: 'u-1',
       initial: 'D',
-      displayName: 'Divya',
-      email: 'divya@everest.engineering',
+      displayName: 'Test',
+      email: 'member@everest.engineering',
       phoneNumber: null,
     };
-    setCachedProfile('divya@everest.engineering', profile);
+    setCachedProfile('member@everest.engineering', profile);
 
-    expect(peekCachedProfile('divya@everest.engineering')).toStrictEqual(
+    expect(peekCachedProfile('member@everest.engineering')).toStrictEqual(
       profile,
     );
     expect(peekCachedProfile('other@everest.engineering')).toBeNull();
@@ -41,15 +41,15 @@ describe('profileCache', () => {
     const profile = {
       role: 'user' as const,
       initial: 'D',
-      displayName: 'Divya',
-      email: 'divya@everest.engineering',
+      displayName: 'Test',
+      email: 'member@everest.engineering',
       phoneNumber: null,
     };
-    setCachedProfile('divya@everest.engineering', profile);
+    setCachedProfile('member@everest.engineering', profile);
 
     expect(mockSetItem).toHaveBeenCalledWith(
       'profile.view.v1',
-      JSON.stringify({ email: 'divya@everest.engineering', profile }),
+      JSON.stringify({ email: 'member@everest.engineering', profile }),
     );
   });
 
@@ -57,15 +57,15 @@ describe('profileCache', () => {
     const profile = {
       role: 'user' as const,
       initial: 'D',
-      displayName: 'Divya',
-      email: 'divya@everest.engineering',
+      displayName: 'Test',
+      email: 'member@everest.engineering',
       phoneNumber: null,
     };
     mockSetItem.mockRejectedValue(new Error('disk full'));
 
-    setCachedProfile('divya@everest.engineering', profile);
+    setCachedProfile('member@everest.engineering', profile);
 
-    expect(peekCachedProfile('divya@everest.engineering')).toStrictEqual(
+    expect(peekCachedProfile('member@everest.engineering')).toStrictEqual(
       profile,
     );
   });

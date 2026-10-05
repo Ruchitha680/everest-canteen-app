@@ -147,7 +147,9 @@ function RootLayoutInner(): React.ReactElement {
                       <Stack
                         screenOptions={{
                           headerShown: false,
-                          animation: 'none',
+                          ...(Platform.OS === 'web'
+                            ? { animation: 'none' as const }
+                            : {}),
                         }}
                       />
                     </OfflineGate>

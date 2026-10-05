@@ -20,8 +20,8 @@ const PROFILE: ProfileView = {
   role: 'user',
   uid: 'uid-1',
   initial: 'D',
-  displayName: 'Divya Swarupa',
-  email: 'divya@everest.engineering',
+  displayName: 'Test Member',
+  email: 'member@everest.engineering',
   phoneNumber: '+911234567890',
 };
 
@@ -79,7 +79,7 @@ describe('EditProfileModal', () => {
     const tree = await renderModal();
 
     expect(inputByTestId(tree, 'edit-input-name').props.value).toBe(
-      'Divya Swarupa',
+      'Test Member',
     );
     expect(inputByTestId(tree, 'edit-input-phone').props.value).toBe(
       '1234567890',
@@ -105,7 +105,7 @@ describe('EditProfileModal', () => {
 
     await act(async () => {
       inputByTestId(tree, 'edit-input-name').props.onChangeText!(
-        'Divya S' as never,
+        'Test M' as never,
       );
       inputByTestId(tree, 'edit-input-phone').props.onChangeText!(
         '+919876543210' as never,
@@ -117,7 +117,7 @@ describe('EditProfileModal', () => {
 
     expect(mockSaveProfileEdits).toHaveBeenCalledWith({
       uid: 'uid-1',
-      fullName: 'Divya S',
+      fullName: 'Test M',
       phoneNumber: '9876543210',
     });
     expect(onSaved).toHaveBeenCalledTimes(1);
@@ -146,7 +146,7 @@ describe('EditProfileModal', () => {
 
     await act(async () => {
       inputByTestId(tree, 'edit-input-name').props.onChangeText!(
-        'Divya123' as never,
+        'Test123' as never,
       );
     });
     await act(async () => {
@@ -166,7 +166,7 @@ describe('EditProfileModal', () => {
 
     await act(async () => {
       inputByTestId(tree, 'edit-input-name').props.onChangeText!(
-        'Divya  Swarupa' as never,
+        'Test  Member' as never,
       );
     });
     await act(async () => {
@@ -299,7 +299,7 @@ describe('EditProfileModal', () => {
 
     await act(async () => {
       inputByTestId(tree, 'edit-input-name').props.onChangeText!(
-        'Divya Swarupa' as never,
+        'Test Member' as never,
       );
     });
 
@@ -385,7 +385,7 @@ describe('EditProfileModal', () => {
 
       await act(async () => {
         inputByTestId(tree, 'edit-input-name').props.onChangeText!(
-          'Divya S' as never,
+          'Test M' as never,
         );
         inputByTestId(tree, 'edit-input-phone').props.onChangeText!(
           '+919876543210' as never,
