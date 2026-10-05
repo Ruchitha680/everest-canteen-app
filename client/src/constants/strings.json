@@ -3,6 +3,13 @@
     "name": "E. Canteen",
     "tagline": "Your canteen simplified"
   },
+  "common": {
+    "backAccessibilityLabel": "Go back"
+  },
+  "checkout": {
+    "title": "Checkout",
+    "empty": "Your Cart is empty"
+  },
   "auth": {
     "appName": "E. Canteen",
     "welcomeTitle": "Welcome back",
