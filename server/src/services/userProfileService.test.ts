@@ -82,7 +82,7 @@ function ownedProfileDoc(uid: string) {
         uid,
         email: 'e2e@everest.engineering',
         fullName: 'Existing User',
-        phoneNumber: '+918123674699',
+        phoneNumber: '+919999999999',
       }),
     },
   ];
@@ -158,12 +158,12 @@ describe('saveUserProfile', () => {
     const result = await saveUserProfile({
       ...VERIFIED_IDENTITY,
       fullName: 'E2E Test User',
-      phoneNumber: '8123674699',
+      phoneNumber: '9999999999',
     });
 
-    expect(result.phoneNumber).toBe('+918123674699');
+    expect(result.phoneNumber).toBe('+919999999999');
     const written = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
-    expect(written.phoneNumber).toBe('+918123674699');
+    expect(written.phoneNumber).toBe('+919999999999');
   });
 
   it.each([
