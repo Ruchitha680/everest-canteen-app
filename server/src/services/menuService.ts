@@ -61,6 +61,23 @@ function trimmed(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/**
+ * `imageUrl` is the one field that has to resolve on a *different* device, so
+ * it may only hold a remote URL. A `blob:`, `file:` or `data:` URI is
+ * meaningful only inside the client that created it: once stored it is a dead
+ * link everywhere else, and on web it stops existing the moment that tab
+ * reloads.
+ *
+ * The app's own `/images/...` paths used to be accepted here too, back when the
+ * seed photos were bundled in the repository. They no longer exist — spec 017
+ * moved every menu photo to Cloud Storage — so a relative path can only be a
+ * stale value from before that migration, and rejecting it surfaces the bug
+ * instead of storing a permanently broken image.
+ */
+function assertStorableImageUrl(value: string): void {
+  assert(/^https?:\/\//.test(value.trim()), 'imageUrl must be an http(s) URL');
+}
+
 export function validateCreateRequest(
   request: Partial<CreateMenuItemRequest>,
 ): asserts request is CreateMenuItemRequest {
@@ -95,6 +112,9 @@ export function validateCreateRequest(
       typeof request.imageUrl === 'string',
     'imageUrl must be null or a string',
   );
+  if (typeof request.imageUrl === 'string') {
+    assertStorableImageUrl(request.imageUrl);
+  }
   assert(
     request.minQuantity === undefined ||
       request.minQuantity === null ||
@@ -147,6 +167,9 @@ export function validateUpdateRequest(
       request.imageUrl === null || typeof request.imageUrl === 'string',
       'imageUrl must be null or a string',
     );
+    if (typeof request.imageUrl === 'string') {
+      assertStorableImageUrl(request.imageUrl);
+    }
     patch.imageUrl = request.imageUrl;
   }
   if (request.isAvailable !== undefined) {
@@ -242,6 +265,28 @@ export async function listMenuItems(): Promise<ApiMenuItem[]> {
       ? await firestoreList()
       : await memoryList();
   return records.map(stripInternalFields);
+}
+
+/**
+ * Single-item lookup for callers that need the current record (not a create
+ * or a write), such as image upload validation. Returns `null` when the item
+ * does not exist rather than throwing, so callers can pick their own
+ * not-found behaviour.
+ */
+export async function findMenuItem(id: string): Promise<ApiMenuItem | null> {
+  if (resolveStoreMode() === 'firestore') {
+    return withFirestore(async () => {
+      const snapshot = await getCanteenFirestore()
+        .collection(COLLECTION_ID)
+        .doc(id)
+        .get();
+      return snapshot.exists
+        ? stripInternalFields(snapshot.data() as MenuRecord)
+        : null;
+    });
+  }
+  const record = memoryItems.get(id);
+  return record ? stripInternalFields(record) : null;
 }
 
 export async function createMenuItem(
