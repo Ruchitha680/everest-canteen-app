@@ -7,6 +7,10 @@ const fullName = fullNameArg ?? 'Divya Swarupa';
 const phoneNumber = phoneArg ?? '+919876543210';
 const role = roleArg === 'chef' ? 'chef' : 'user';
 
+const EXIT_OK = 0;
+const EXIT_FAILED = 1;
+const EXIT_EXISTS = 2;
+
 function bootAdmin() {
   if (getApps().length > 0) {
     return getApps()[0];
@@ -33,10 +37,7 @@ async function main() {
     .get();
 
   if (!existing.empty) {
-    console.log(
-      `users doc for ${email} already exists: ${existing.docs[0].id}`,
-    );
-    return;
+    return EXIT_EXISTS;
   }
 
   const now = new Date();
@@ -52,10 +53,15 @@ async function main() {
     role,
     status: 'active',
   });
-  console.log(`seeded users/${docRef.id} for ${email}`);
+
+  return EXIT_OK;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+main().then(
+  (code) => {
+    process.exitCode = code;
+  },
+  () => {
+    process.exitCode = EXIT_FAILED;
+  },
+);
