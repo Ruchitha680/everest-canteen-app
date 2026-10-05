@@ -20,6 +20,13 @@ const VALID_ITEM = {
   price: 70,
 };
 
+/**
+ * Every menu photo is a Cloud Storage public URL: spec 017 moved the bundled
+ * seed images out of the repository, so `imageUrl` now accepts http(s) only.
+ */
+const STORAGE_IMAGE_URL =
+  'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-1.jpg?alt=media';
+
 describe('/api/v1/menu contract', () => {
   const ORIGINAL_ENV = { ...process.env };
   let app: Express;
@@ -123,7 +130,7 @@ describe('/api/v1/menu contract', () => {
           ...VALID_ITEM,
           minQuantity: 2,
           maxQuantity: 20,
-          imageUrl: '/images/food/x.jpg',
+          imageUrl: STORAGE_IMAGE_URL,
         });
 
       expect(res.status).toBe(201);
@@ -132,9 +139,54 @@ describe('/api/v1/menu contract', () => {
         price: 70,
         minQuantity: 2,
         maxQuantity: 20,
-        imageUrl: '/images/food/x.jpg',
+        imageUrl: STORAGE_IMAGE_URL,
         isAvailable: true,
       });
+    });
+
+    it('accepts a remote imageUrl', async () => {
+      const res = await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send({
+          ...VALID_ITEM,
+          imageUrl:
+            'https://firebasestorage.googleapis.com/v0/b/bucket/o/menu-items%2Fcustom-1.jpg?alt=media',
+        });
+
+      expect(res.status).toBe(201);
+    });
+
+    it('rejects a former bundled image path, which no longer exists', async () => {
+      const res = await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send({ ...VALID_ITEM, imageUrl: '/images/food/x.jpg' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/http\(s\)/);
+    });
+
+    it('rejects a local-only imageUrl, which is dead on every other device', async () => {
+      const res = await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send({
+          ...VALID_ITEM,
+          imageUrl: 'blob:http://localhost:8081/988f2933-7d9b-416f-bfb5',
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/http\(s\)/);
+    });
+
+    it('rejects a data: imageUrl', async () => {
+      const res = await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send({ ...VALID_ITEM, imageUrl: 'data:image/jpeg;base64,AAAA' });
+
+      expect(res.status).toBe(400);
     });
 
     it('defaults a created item maxQuantity to the 20-unit ceiling when omitted', async () => {
@@ -209,6 +261,37 @@ describe('/api/v1/menu contract', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.item.maxQuantity).toBe(30);
+    });
+
+    it('rejects a local-only imageUrl patch with 400', async () => {
+      const createdItem = await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send(VALID_ITEM);
+      const id = createdItem.body.item.id as string;
+
+      const res = await request(app)
+        .patch(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER)
+        .send({ imageUrl: 'file:///var/mobile/tmp/photo.jpg' });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('clears a photo with an explicit null imageUrl patch', async () => {
+      const createdItem = await request(app)
+        .post('/api/v1/menu/items')
+        .set(CHEF_HEADER)
+        .send({ ...VALID_ITEM, imageUrl: STORAGE_IMAGE_URL });
+      const id = createdItem.body.item.id as string;
+
+      const res = await request(app)
+        .patch(`/api/v1/menu/items/${id}`)
+        .set(CHEF_HEADER)
+        .send({ imageUrl: null });
+
+      expect(res.status).toBe(200);
+      expect(res.body.item.imageUrl).toBeNull();
     });
 
     it('rejects an invalid maxQuantity patch with 400', async () => {
