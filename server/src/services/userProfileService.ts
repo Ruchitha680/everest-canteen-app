@@ -6,10 +6,8 @@ import {
 import { hasOngoingOrders } from '../models/orderModel';
 import { deleteCart } from '../models/cartModel';
 import { deleteSession } from '../models/sessionModel';
-import {
-  assertValidProfileEdits,
-  INDIAN_MOBILE_PATTERN,
-} from '../utils/validators';
+import { assertValidProfileEdits } from '../utils/validators';
+import { toCanonicalIndianPhone } from '../utils/phone';
 
 export interface SaveUserProfileInput {
   uid: string;
@@ -87,9 +85,15 @@ export async function updateProfileFields(
   }
 
   assertValidProfileEdits(fullName, rawPhoneNumber);
-  const storedPhone: string | null = INDIAN_MOBILE_PATTERN.test(rawPhoneNumber)
-    ? rawPhoneNumber
-    : null;
+
+  let storedPhone: string;
+  try {
+    storedPhone = toCanonicalIndianPhone(rawPhoneNumber);
+  } catch {
+    throw new ProfileValidationError(
+      'Enter a valid 10-digit mobile number starting with 6-9.',
+    );
+  }
 
   const db = getCanteenFirestore();
   const docRef = db.doc(`users/${uid}`);
@@ -108,7 +112,7 @@ export async function updateProfileFields(
     {
       uid,
       fullName,
-      ...(storedPhone !== null ? { phoneNumber: storedPhone } : {}),
+      phoneNumber: storedPhone,
       email,
       updatedAt: now,
     },
@@ -119,7 +123,7 @@ export async function updateProfileFields(
     uid,
     email,
     fullName,
-    phoneNumber: storedPhone ?? existing.get('phoneNumber') ?? null,
+    phoneNumber: storedPhone,
   };
 }
 
@@ -164,8 +168,6 @@ export class DuplicateProfileEmailError extends Error {
   }
 }
 
-const PHONE_PATTERN = /^\d{7,15}$/;
-
 export async function saveUserProfile(
   input: SaveUserProfileInput,
 ): Promise<SavedUserProfile> {
@@ -184,11 +186,14 @@ export async function saveUserProfile(
   if (!fullName) {
     throw new ProfileValidationError('Full name is required');
   }
-  const digitsOnly = rawPhoneNumber.startsWith('+')
-    ? rawPhoneNumber.slice(1)
-    : rawPhoneNumber;
-  if (!PHONE_PATTERN.test(digitsOnly)) {
-    throw new ProfileValidationError('Phone number must contain 7-15 digits');
+
+  let storedPhone: string;
+  try {
+    storedPhone = toCanonicalIndianPhone(rawPhoneNumber);
+  } catch {
+    throw new ProfileValidationError(
+      'Enter a valid 10-digit mobile number starting with 6-9.',
+    );
   }
 
   const existingByEmail = await getProfileByEmail(normalizedEmail);
@@ -198,10 +203,6 @@ export async function saveUserProfile(
 
   const docRef = getCanteenFirestore().doc(`users/${uid}`);
   const existing = await docRef.get();
-
-  const storedPhone = rawPhoneNumber.startsWith('+')
-    ? rawPhoneNumber
-    : `+1${rawPhoneNumber}`;
 
   const now = new Date();
   await docRef.set({
