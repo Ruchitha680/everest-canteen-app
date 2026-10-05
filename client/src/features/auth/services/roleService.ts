@@ -22,13 +22,6 @@ interface UserProfileApiResponse {
   user?: UserProfileRecord | null;
 }
 
-/**
- * Single source of truth for `GET /api/v1/users/profile?email=`.
- *
- * Throws `ApiError` when the request fails so callers keep their own error
- * contracts: callers needing a non-throwing result must catch and map.
- * Returns `null` when the response carries no user record.
- */
 export async function fetchUserProfileRecord(
   email: string,
   authToken: string | null,

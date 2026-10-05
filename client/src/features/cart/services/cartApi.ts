@@ -133,11 +133,6 @@ export async function setCart(
   return { ok: true, synced: true, cart };
 }
 
-/**
- * Removing an item only mutates local quantities. Server persistence happens
- * through the debounced full-cart replace in `setCart` (PUT /api/v1/cart), so
- * this never performs a network call and always reports `synced: false`.
- */
 export async function removeCartItemLocally(): Promise<AddItemResult> {
   return LOCAL_ONLY_RESULT;
 }

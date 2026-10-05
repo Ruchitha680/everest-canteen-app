@@ -147,11 +147,6 @@ function RootLayoutInner(): React.ReactElement {
                       <Stack
                         screenOptions={{
                           headerShown: false,
-                          // No transition between pushed screens. On Web the
-                          // navigator falls back to a JS cross-fade, and fading
-                          // a whole screen reads as a blink rather than
-                          // navigation. Android already runs its own native
-                          // push, which this leaves untouched.
                           animation: 'none',
                         }}
                       />

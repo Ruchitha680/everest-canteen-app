@@ -68,9 +68,6 @@ export function QuantityStepper({
   const atMax = max !== undefined && quantity >= max;
   const sharedAnchorRef = useRef<React.ElementRef<typeof Pressable>>(null);
 
-  // Quantity is the source of truth, so the number swaps instantly and only the
-  // control itself reacts. Making the digits count up would delay the one thing
-  // the user is trying to confirm.
   const countScale = useSharedValue(1);
   const countStyle = useAnimatedStyle(() => ({
     transform: [{ scale: countScale.value }],

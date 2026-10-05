@@ -45,9 +45,6 @@ export const MenuItemCard = memo(function MenuItemCard({
   const unavailable = !item.isAvailable;
 
   return (
-    // The wrapper is unstyled so `layout` only slides it. Putting the layout
-    // animation on the card itself would resize the element that owns the
-    // border and radius, and the border stretches for the length of it.
     <Animated.View layout={LinearTransition.duration(motion.duration.medium1)}>
       <View style={styles.card} testID={`menu-item-${item.id}`}>
         <View style={styles.body}>

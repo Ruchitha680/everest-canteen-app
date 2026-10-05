@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  runOnJS,
   useSharedValue,
   withSpring,
   withTiming,
@@ -9,20 +10,12 @@ import {
 import { motion } from '../../../theme/motion';
 
 export interface ViewCartButtonAnimation {
-  /** Keeps the bar in the tree until its exit animation has finished. */
   mounted: boolean;
-  /** `0` hidden, `1` resting on screen. Drives the spring. */
   progress: SharedValue<number>;
-  /** Same range, but eased, so opacity never overshoots past `1`. */
   opacity: SharedValue<number>;
   heightRef: { current: number };
 }
 
-/**
- * The floating View Cart bar moves on a spring so it settles rather than
- * arriving, but fades on a timed curve: opacity overshooting would make the
- * bar flicker, and a spring is the wrong shape for an effect like this.
- */
 export function useViewCartButtonAnimation(
   show: boolean,
 ): ViewCartButtonAnimation {
@@ -39,14 +32,15 @@ export function useViewCartButtonAnimation(
         duration: motion.transition.cartBar.enter,
       });
     } else if (mounted) {
-      // Unmount on the fade rather than the spring: the spring has no fixed
-      // end, so waiting on it would keep the bar in the tree indefinitely.
+      const unmountBar = () => {
+        setMounted(false);
+      };
       opacity.value = withTiming(
         0,
         { duration: motion.transition.cartBar.exit },
         (finished) => {
           if (finished) {
-            setMounted(false);
+            runOnJS(unmountBar)();
           }
         },
       );

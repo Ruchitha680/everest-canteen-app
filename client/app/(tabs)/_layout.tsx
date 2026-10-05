@@ -64,9 +64,6 @@ const TabsNavigator = memo(function TabsNavigator({
       screenOptions={{
         headerShown: false,
         tabBarStyle: styles.hiddenTabBar,
-        // A plain cross-fade. The default is 'none', which reads as a hard cut
-        // when the focused scene swaps; sliding would imply the tabs are
-        // siblings in a stack, which they are not.
         animation: 'fade',
         transitionSpec: {
           animation: 'timing',

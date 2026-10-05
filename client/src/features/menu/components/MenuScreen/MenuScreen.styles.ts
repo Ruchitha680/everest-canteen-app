@@ -5,11 +5,6 @@ import { viewCartBarClearance } from './viewCartBarLayout';
 interface MenuScreenStyleParams {
   compact: boolean;
   bottomInset?: number;
-  /**
-   * Whether the floating View Cart bar can appear. The clearance is reserved
-   * whenever it can, not only while it is showing, so that adding the first
-   * item does not shift the list.
-   */
   hasCartBar?: boolean;
 }
 
