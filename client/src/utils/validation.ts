@@ -1,4 +1,5 @@
 import type { EmailFormatErrorKey } from '../types';
+import { COUNTRY_CODE_PREFIX } from '../constants/phone';
 
 export interface EmailValidationResult {
   valid: boolean;
@@ -90,8 +91,8 @@ export function validatePersonName(rawName: string): string | null {
 
 export function stripPhonePrefix(phone: string): string {
   const trimmed = phone.trim();
-  if (trimmed.startsWith('+91')) {
-    return trimmed.slice(3);
+  if (trimmed.startsWith(COUNTRY_CODE_PREFIX)) {
+    return trimmed.slice(COUNTRY_CODE_PREFIX.length);
   }
   if (trimmed.startsWith('+')) {
     return trimmed.slice(1);
