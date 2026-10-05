@@ -61,7 +61,6 @@
       "fullNamePlaceholder": "Full Name",
       "emailLabel": "Email address",
       "phoneLabel": "Phone number",
-      "phonePlaceholder": "+91 XXXXX XXXXX",
       "phoneInvalid": "Enter a valid 10-digit phone number",
       "passwordLabel": "Password",
       "confirmPasswordLabel": "Confirm Password",
