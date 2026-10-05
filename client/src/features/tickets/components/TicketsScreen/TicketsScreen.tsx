@@ -40,7 +40,13 @@ interface TicketsScreenProps {
   isCompact: boolean;
 }
 
-const keyExtractor = (ticket: Ticket) => ticket.id;
+type TicketRow =
+  | { kind: 'error'; rowKey: string }
+  | { kind: 'ticket'; rowKey: string; ticket: Ticket };
+
+const ERROR_ROW_KEY = 'tickets-action-error-row';
+
+const rowKeyExtractor = (row: TicketRow) => row.rowKey;
 
 export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
   const theme = useTheme();
@@ -101,7 +107,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const navigation = useNavigation();
 
-  const scrollRef = useRef<FlatList<Ticket>>(null);
+  const scrollRef = useRef<FlatList<TicketRow>>(null);
 
   const {
     isFormModalVisible,
@@ -172,35 +178,77 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     dismissOverlays,
   });
 
+  const rows = useMemo<TicketRow[]>(() => {
+    const ticketRows: TicketRow[] = visibleTickets.map((ticket) => ({
+      kind: 'ticket',
+      rowKey: ticket.id,
+      ticket,
+    }));
+
+    if (actionError === null || ticketRows.length === 0) {
+      return ticketRows;
+    }
+
+    return [{ kind: 'error', rowKey: ERROR_ROW_KEY }, ...ticketRows];
+  }, [visibleTickets, actionError]);
+
   const renderItem = useCallback(
-    ({ item }: { item: Ticket }) => (
-      <TicketCard
-        ticket={item}
-        role={role}
-        sessionUid={sessionUidOpt}
-        onResolve={
-          isChef && item.status === 'Open' ? setResolvingTicketId : undefined
-        }
-        onShowDetails={setDetailsTicketId}
-        onEdit={
-          item.status === 'Open' &&
-          item.raisedByUid.length > 0 &&
-          item.raisedByUid === sessionUid
-            ? openEditForm
-            : undefined
-        }
-        onDelete={
-          item.raisedByUid.length > 0 && item.raisedByUid === sessionUid
-            ? openDeleteForm
-            : undefined
-        }
-      />
-    ),
-    [role, isChef, sessionUid, sessionUidOpt],
+    ({ item }: { item: TicketRow }) => {
+      if (item.kind === 'error') {
+        return (
+          <Text style={styles.actionErrorRow} testID="tickets-action-error">
+            {actionError}
+          </Text>
+        );
+      }
+
+      const ticket = item.ticket;
+
+      return (
+        <TicketCard
+          ticket={ticket}
+          role={role}
+          sessionUid={sessionUidOpt}
+          onResolve={
+            isChef && ticket.status === 'Open'
+              ? setResolvingTicketId
+              : undefined
+          }
+          onShowDetails={setDetailsTicketId}
+          onEdit={
+            ticket.status === 'Open' &&
+            ticket.raisedByUid.length > 0 &&
+            ticket.raisedByUid === sessionUid
+              ? openEditForm
+              : undefined
+          }
+          onDelete={
+            ticket.raisedByUid.length > 0 && ticket.raisedByUid === sessionUid
+              ? openDeleteForm
+              : undefined
+          }
+        />
+      );
+    },
+    [
+      role,
+      isChef,
+      sessionUid,
+      sessionUidOpt,
+      actionError,
+      styles.actionErrorRow,
+      setResolvingTicketId,
+      setDetailsTicketId,
+      openEditForm,
+      openDeleteForm,
+    ],
   );
 
   const renderSeparator = useCallback(
-    () => <View style={styles.cardSeparator} />,
+    ({ leadingItem }: { leadingItem: TicketRow | undefined }) =>
+      leadingItem?.kind === 'error' ? null : (
+        <View style={styles.cardSeparator} />
+      ),
     [styles.cardSeparator],
   );
 
@@ -240,27 +288,31 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
           isCompact={isCompact}
         />
       </View>
-
-      {actionError ? (
-        <Text style={styles.actionError} testID="tickets-action-error">
-          {actionError}
-        </Text>
-      ) : null}
     </View>
   );
 
   const listEmpty = (
-    <CenteredState
-      emoji={query.length > 0 ? '🔍' : strings.tickets.emptyEmoji}
-      message={
-        query.length > 0
-          ? strings.tickets.searchNoResults
-          : selectedStatusId === RESOLVED_TAB_ID
-            ? strings.tickets.emptyResolvedMessage
-            : strings.tickets.emptyOpenMessage
-      }
-      testID={query.length > 0 ? 'search-empty-state' : 'empty-category-state'}
-    />
+    <View>
+      {actionError !== null && rows.length === 0 ? (
+        <Text style={styles.actionErrorRow} testID="tickets-action-error">
+          {actionError}
+        </Text>
+      ) : null}
+
+      <CenteredState
+        emoji={query.length > 0 ? '🔍' : strings.tickets.emptyEmoji}
+        message={
+          query.length > 0
+            ? strings.tickets.searchNoResults
+            : selectedStatusId === RESOLVED_TAB_ID
+              ? strings.tickets.emptyResolvedMessage
+              : strings.tickets.emptyOpenMessage
+        }
+        testID={
+          query.length > 0 ? 'search-empty-state' : 'empty-category-state'
+        }
+      />
+    </View>
   );
 
   return (
@@ -269,8 +321,8 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.content}
-        data={visibleTickets}
-        keyExtractor={keyExtractor}
+        data={rows}
+        keyExtractor={rowKeyExtractor}
         renderItem={renderItem}
         ItemSeparatorComponent={renderSeparator}
         ListHeaderComponent={listHeader}
