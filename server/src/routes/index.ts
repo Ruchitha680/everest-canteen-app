@@ -46,6 +46,14 @@ import {
   updateMenuItemHandler,
 } from '../controllers/menuController';
 import {
+  deleteMenuItemImageHandler,
+  uploadMenuItemImageHandler,
+} from '../controllers/menuImageController';
+import {
+  handleMenuImageUploadError,
+  uploadMenuImage,
+} from '../middleware/uploadImage';
+import {
   createCategoryHandler,
   deleteCategoryHandler,
   listCategoriesHandler,
@@ -164,6 +172,24 @@ export function createRouter(): Router {
     requireAuth,
     requireChef,
     deleteMenuItemHandler,
+  );
+  // Declared after `/items/:id` so the literal `image` segment is never
+  // mistaken for an item id. The upload chain is multipart rather than JSON,
+  // and its terminator shapes a malformed body as 400 instead of letting it
+  // fall through to the global 500 handler.
+  router.post(
+    '/api/v1/menu/items/:id/image',
+    requireAuth,
+    requireChef,
+    uploadMenuImage,
+    uploadMenuItemImageHandler,
+    handleMenuImageUploadError,
+  );
+  router.delete(
+    '/api/v1/menu/items/:id/image',
+    requireAuth,
+    requireChef,
+    deleteMenuItemImageHandler,
   );
   router.post('/api/v1/menu/seed', requireAuth, requireChef, seedMenuHandler);
 
