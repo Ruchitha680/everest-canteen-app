@@ -270,8 +270,9 @@ export async function createOrderForPaidIntent(input: {
   const customerName =
     typeof input.customerName === 'string' ? input.customerName.trim() : '';
 
-  const customerPhone =
-    typeof input.customerPhone === 'string' ? input.customerPhone.trim() : '';
+  const customerPhone = normalizeIndianPhone(
+    typeof input.customerPhone === 'string' ? input.customerPhone.trim() : '',
+  );
 
   const buildOrder = (orderId: string): OrderDocument => ({
     orderId,
