@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// Chef-uploaded menu item photos.
+//
+// Reads are public so the app can render `imageUrl` directly in an <Image>
+// without minting a per-client token: a menu is not private data, and the
+// client already resolves imageUrl strings without any auth-aware helper.
+//
+// Writes are denied to clients on purpose. Every upload and delete goes
+// through the API Function using the admin SDK, which bypasses these rules
+// entirely; that keeps the size and content-type limits enforced in one
+// place (`server/src/middleware/uploadImage.ts`) behind the chef guards,
+// instead of being re-implemented in a client-claim rule.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /menu-items/{itemId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Deny-by-default for anything that is not an item photo.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
