@@ -1,17 +1,20 @@
 import { useEffect } from 'react';
 import type { RefObject } from 'react';
-import type { FlatList } from 'react-native';
 import { Platform } from 'react-native';
 
-import { OPEN_TAB_ID, RESOLVED_TAB_ID, type Ticket } from '../types';
+import { OPEN_TAB_ID, RESOLVED_TAB_ID } from '../types';
 
 interface NavigationLike {
   addListener: (event: 'focus' | 'blur', callback: () => void) => () => void;
 }
 
+interface ScrollToTop {
+  scrollToOffset: (params: { offset: number; animated?: boolean }) => void;
+}
+
 interface TicketsScreenEffectsOptions {
   navigation: NavigationLike;
-  scrollRef: RefObject<FlatList<Ticket> | null>;
+  scrollRef: RefObject<ScrollToTop | null>;
   setQuery: (value: string) => void;
   selectedCategoryId: string;
   selectedStatusId: string;
