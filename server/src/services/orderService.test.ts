@@ -620,7 +620,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
         CONFIRMATION.razorpayOrderId,
         CONFIRMATION.razorpayPaymentId,
       ),
-      customerName: 'Aisha Khan',
+      customerName: 'Test User',
       customerPhone: '+19876543210',
     });
 
