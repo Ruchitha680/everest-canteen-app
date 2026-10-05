@@ -88,7 +88,7 @@ export function createSegmentOverrides({
     label: {
       fontFamily: fonts.semibold,
       fontSize: 15,
-      color: colors.inactiveTab,
+      color: colors.muted,
     },
     labelActive: {
       color: colors.text,
