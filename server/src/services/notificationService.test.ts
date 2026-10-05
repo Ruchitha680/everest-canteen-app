@@ -1258,7 +1258,8 @@ describe('notificationService.sendOrderCancelledNotification', () => {
       ]);
     });
 
-    it('sends nothing when no Chef profiles exist', async () => {
+    it('sends nothing but warns loudly when no Chef profiles exist', async () => {
+      const consoleWarn = jest.spyOn(console, 'warn').mockImplementation();
       mockGetChefUserRecords.mockResolvedValue([]);
 
       await sendOrderCancelledNotification(
@@ -1266,6 +1267,14 @@ describe('notificationService.sendOrderCancelledNotification', () => {
       );
 
       expect(mockSendEach).not.toHaveBeenCalled();
+      // A silent skip is what made a tokenless Chef look like a broken cancel
+      // flow, so the skip must always be observable in the logs.
+      expect(consoleWarn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'cancellation SKIPPED tag=order-ORD-1234-cancelled audience=chefs',
+        ),
+      );
+      consoleWarn.mockRestore();
     });
 
     it('skips a Chef whose only target is a legacy Expo token', async () => {
@@ -1296,7 +1305,7 @@ describe('notificationService.sendOrderCancelledNotification', () => {
       mockGetActiveSessionFcmToken.mockResolvedValue('user-token-a');
     });
 
-    it('tells the customer the kitchen could not fulfil the order', async () => {
+    it('tells the customer the order was cancelled and the refund credited', async () => {
       await sendOrderCancelledNotification(
         cancelledOrder({ cancelledBy: 'chef', userName: 'Alice' }),
       );
@@ -1307,7 +1316,7 @@ describe('notificationService.sendOrderCancelledNotification', () => {
       expect(messages[0]!.token).toBe('user-token-a');
       expect(messages[0]!.data.title).toBe('Order cancelled');
       expect(messages[0]!.data.body).toBe(
-        'The kitchen could not fulfil your order.',
+        'Apologies — your order was cancelled. ₹60.00 will be credited to your account within 5-7 working days.',
       );
       expect(messages[0]!.data.orderId).toBe('ORD-1234');
       expect(messages[0]!.data.cancelledBy).toBe('chef');
@@ -1332,7 +1341,8 @@ describe('notificationService.sendOrderCancelledNotification', () => {
       expect(mockGetChefUserRecords).not.toHaveBeenCalled();
     });
 
-    it('sends nothing when the customer has no tokens at all', async () => {
+    it('sends nothing but warns loudly when the customer has no tokens at all', async () => {
+      const consoleWarn = jest.spyOn(console, 'warn').mockImplementation();
       mockGetTokenRecordsByUid.mockResolvedValue([]);
       mockGetActiveSessionFcmToken.mockResolvedValue(null);
 
@@ -1342,6 +1352,12 @@ describe('notificationService.sendOrderCancelledNotification', () => {
 
       expect(mockGetTokenRecordsByUid).toHaveBeenCalledWith('user-1');
       expect(mockSendEach).not.toHaveBeenCalled();
+      expect(consoleWarn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'cancellation SKIPPED tag=order-ORD-1234-cancelled audience=customer',
+        ),
+      );
+      consoleWarn.mockRestore();
     });
 
     it('never throws to the caller on delivery failure', async () => {
@@ -1351,6 +1367,25 @@ describe('notificationService.sendOrderCancelledNotification', () => {
         sendOrderCancelledNotification(cancelledOrder({ cancelledBy: 'chef' })),
       ).resolves.toBeUndefined();
     });
+  });
+
+  it('warns when a Chef profile exists but has no push token', async () => {
+    const consoleWarn = jest.spyOn(console, 'warn').mockImplementation();
+    // Regression: a real Chef profile with an empty notificationTokens array
+    // and no active session token. The cancel still succeeded and the refund
+    // was queued, but nothing was ever sent and nothing was logged.
+    mockGetChefUserRecords.mockResolvedValue([{ uid: 'chef-1', records: [] }]);
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
+
+    await sendOrderCancelledNotification(
+      cancelledOrder({ cancelledBy: 'user' }),
+    );
+
+    expect(mockSendEach).not.toHaveBeenCalled();
+    expect(consoleWarn).toHaveBeenCalledWith(
+      expect.stringContaining('1 Chef profile(s), 0 deliverable token(s)'),
+    );
+    consoleWarn.mockRestore();
   });
 
   it('defaults to notifying the Chef when the actor is missing', async () => {
