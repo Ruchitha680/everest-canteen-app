@@ -3,6 +3,8 @@ import renderer from 'react-test-renderer';
 import { Feather } from '@expo/vector-icons';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
+import { dimensions } from '../../theme/dimensions';
+import { spacing } from '../../theme/spacing';
 import { ScreenBackHeader } from './ScreenBackHeader';
 
 async function renderHeader(
@@ -129,5 +131,15 @@ describe('ScreenBackHeader', () => {
     const icon = circle.findByType(Feather);
     expect(icon.props.name).toBe('chevron-left');
     expect(icon.props.size).toBe(20);
+  });
+
+  it('caps at the menu card width and pads horizontally to line up with the body', async () => {
+    const { tree } = await renderHeader();
+
+    const bar = flatStyle(tree.root.findByProps({ testID: 'profile-header' }));
+    expect(bar.maxWidth).toBe(dimensions.menuCardMaxWidth);
+    expect(bar.alignSelf).toBe('center');
+    expect(bar.width).toBe('100%');
+    expect(bar.paddingHorizontal).toBe(spacing.l);
   });
 });

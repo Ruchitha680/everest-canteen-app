@@ -13,15 +13,10 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       borderBottomColor: colors.border,
       paddingTop: spacing.m + topInset,
       paddingBottom: spacing.m,
-      alignSelf: 'center',
-      width: '100%',
-      maxWidth: dimensions.menuCardMaxWidth - spacing.l * 2,
-    },
-    headerInnerWrap: {
+      paddingHorizontal: spacing.l,
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.l,
     },
     headerInner: {
       flexDirection: 'row',

@@ -29,34 +29,32 @@ export function ScreenBackHeader({
 
   return (
     <View style={styles.headerBar} testID={`${testIDPrefix}-header`}>
-      <View style={styles.headerInnerWrap}>
-        <View style={styles.headerInner}>
-          <View
-            style={styles.headerGroup}
-            testID={`${testIDPrefix}-header-group`}
+      <View style={styles.headerInner}>
+        <View
+          style={styles.headerGroup}
+          testID={`${testIDPrefix}-header-group`}
+        >
+          <Pressable
+            onPress={onBack}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={backAccessibilityLabel}
+            testID={`${testIDPrefix}-back`}
           >
-            <Pressable
-              onPress={onBack}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel={backAccessibilityLabel}
-              testID={`${testIDPrefix}-back`}
+            <View
+              style={styles.backCircle}
+              testID={`${testIDPrefix}-back-circle`}
             >
-              <View
-                style={styles.backCircle}
-                testID={`${testIDPrefix}-back-circle`}
-              >
-                <Feather
-                  name="chevron-left"
-                  size={20}
-                  color={theme.colors.heading}
-                />
-              </View>
-            </Pressable>
-            <AppText variant="sectionHeading" style={styles.screenTitle}>
-              {title}
-            </AppText>
-          </View>
+              <Feather
+                name="chevron-left"
+                size={20}
+                color={theme.colors.heading}
+              />
+            </View>
+          </Pressable>
+          <AppText variant="sectionHeading" style={styles.screenTitle}>
+            {title}
+          </AppText>
         </View>
       </View>
     </View>

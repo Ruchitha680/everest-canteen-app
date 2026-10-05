@@ -281,6 +281,12 @@ describe('CheckoutScreen responsive layout and theming', () => {
     expectOutsideScrollingBody(tree, 'place-order-footer');
   });
 
+  it('pins the header outside the scrolling body so it cannot scroll away', async () => {
+    const tree = await renderCheckout();
+
+    expectOutsideScrollingBody(tree, 'checkout-header');
+  });
+
   it('caps and centres the Place Order bar to match the scrolling body', async () => {
     const tree = await renderCheckout();
 
