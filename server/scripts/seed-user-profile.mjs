@@ -4,7 +4,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 const [emailArg, fullNameArg, phoneArg, roleArg] = process.argv.slice(2);
 const email = (emailArg ?? 'divya@everest.engineering').trim().toLowerCase();
 const fullName = fullNameArg ?? 'Divya Swarupa';
-const phoneNumber = phoneArg ?? '+911234567890';
+const phoneNumber = phoneArg ?? '+919876543210';
 const role = roleArg === 'chef' ? 'chef' : 'user';
 
 function bootAdmin() {
