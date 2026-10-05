@@ -29,9 +29,9 @@ jest.mock('expo-status-bar', () => ({
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({
-    push: jest.fn(),
+    push: mockPush,
     replace: jest.fn(),
-    navigate: mockNavigate,
+    navigate: jest.fn(),
   }),
   useNavigation: () => ({ addListener: jest.fn(() => jest.fn()) }),
   router: {
@@ -73,7 +73,6 @@ jest.mock('../../../cart/services/cartStorage', () => ({
 }));
 
 const mockPush = router.push as jest.Mock;
-const mockNavigate = jest.fn();
 
 function StatusFlipper() {
   const { toggleStatus } = useMenuData();
@@ -308,7 +307,7 @@ describe('MenuScreen', () => {
   });
 
   it('takes the user to the cart/checkout flow when View Cart is tapped', async () => {
-    mockNavigate.mockClear();
+    mockPush.mockClear();
     const tree = await renderMenu('user');
 
     await act(async () => {
@@ -318,7 +317,7 @@ describe('MenuScreen', () => {
       findOne(tree, 'view-cart-button').props.onPress();
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith('/orders?role=user&tab=ongoing');
+    expect(mockPush).toHaveBeenCalledWith('/checkout?role=user');
   });
 
   it('adds a new item through the form modal under the chosen category', async () => {

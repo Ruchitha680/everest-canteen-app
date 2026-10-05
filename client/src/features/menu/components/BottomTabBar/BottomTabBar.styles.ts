@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, radius, spacing, typography, shadow, fonts }: Theme,
+  { colors, radius, spacing, typography, shadow, fonts, dimensions }: Theme,
   bottomInset: number = 0,
 ) =>
   StyleSheet.create({
@@ -13,8 +13,11 @@ export const createStyles = (
       borderTopColor: colors.border,
       paddingTop: spacing.sm + 2,
       paddingBottom: spacing.sm + 2 + bottomInset,
-      paddingHorizontal: spacing.md,
+      paddingHorizontal: spacing.xl,
       gap: spacing.sm,
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
       ...shadow,
     },
     tab: {
