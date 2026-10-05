@@ -7,12 +7,12 @@ import {
 
 describe('toCanonicalIndianPhone', () => {
   it.each([
-    ['+917981525306', 'already canonical +91'],
-    ['+91 79815 25306', 'spaced +91'],
-    ['7981525306', 'bare 10-digit national number'],
-    ['  7981525306  ', 'bare 10-digit with surrounding whitespace'],
-  ])('canonicalizes %p -> +917981525306 (%s)', (input) => {
-    expect(toCanonicalIndianPhone(input as string)).toBe('+917981525306');
+    ['+919999999999', 'already canonical +91'],
+    ['+91 99999 99999', 'spaced +91'],
+    ['9999999999', 'bare 10-digit national number'],
+    ['  9999999999  ', 'bare 10-digit with surrounding whitespace'],
+  ])('canonicalizes %p -> +919999999999 (%s)', (input) => {
+    expect(toCanonicalIndianPhone(input as string)).toBe('+919999999999');
   });
 
   it('canonicalizes a spaced national number', () => {
@@ -29,7 +29,7 @@ describe('toCanonicalIndianPhone', () => {
     ['98765432100', '11 digits'],
     ['98765O4321', 'letter o inside'],
     ['+441234567890', 'non-Indian country code'],
-    ['+17981525306', 'legacy +1 payload'],
+    ['+19999999999', 'legacy +1 payload'],
   ])('rejects %p (%s)', (input) => {
     expect(() => toCanonicalIndianPhone(input as string)).toThrow(
       InvalidPhoneError,
@@ -48,7 +48,7 @@ describe('isValidIndianPhone', () => {
     },
   );
 
-  it.each(['1234567890', '+441234567890', '+17981525306', '', 'abc'])(
+  it.each(['1234567890', '+441234567890', '+19999999999', '', 'abc'])(
     'rejects %p',
     (input) => {
       expect(isValidIndianPhone(input as string)).toBe(false);
@@ -58,13 +58,13 @@ describe('isValidIndianPhone', () => {
 
 describe('normalizeIndianPhone', () => {
   it.each([
-    ['+917981525306', 'already canonical +91'],
-    ['+91 79815 25306', 'spaced +91'],
-    ['7981525306', 'bare 10-digit national number'],
-    ['  7981525306  ', 'bare 10-digit with surrounding whitespace'],
-    ['+17981525306', 'legacy +1 prefix enclosing Indian number'],
-  ])('normalizes %p -> +917981525306 (%s)', (input) => {
-    expect(normalizeIndianPhone(input as string)).toBe('+917981525306');
+    ['+919999999999', 'already canonical +91'],
+    ['+91 99999 99999', 'spaced +91'],
+    ['9999999999', 'bare 10-digit national number'],
+    ['  9999999999  ', 'bare 10-digit with surrounding whitespace'],
+    ['+19999999999', 'legacy +1 prefix enclosing Indian number'],
+  ])('normalizes %p -> +919999999999 (%s)', (input) => {
+    expect(normalizeIndianPhone(input as string)).toBe('+919999999999');
   });
 
   it('leaves empty/undefined untouched', () => {
