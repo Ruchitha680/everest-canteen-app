@@ -97,15 +97,6 @@ jest.mock('../../services/ordersApi', () => ({
   cancelOwnOrder: (...args: unknown[]) => mockCancelOwnOrder(...args),
 }));
 
-jest.mock('../../../cart/hooks/useCartValidation', () => ({
-  useCartValidation: () => ({
-    hasUnavailableItems: false,
-    hasQuantityViolations: false,
-    canPlaceOrder: true,
-    itemValidations: [],
-  }),
-}));
-
 jest.mock('../../../cart/hooks/useHasUnavailableInCart', () => ({
   useHasUnavailableInCart: () => false,
 }));
