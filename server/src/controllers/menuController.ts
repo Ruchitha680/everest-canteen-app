@@ -2,10 +2,13 @@ import type { NextFunction, Request, Response } from 'express';
 import {
   createMenuItem,
   deleteMenuItem,
+  findMenuItem,
   listMenuItems,
   seedMenuItems,
   updateMenuItem,
 } from '../services/menuService';
+import { deleteMenuItemImageByUrl } from '../services/menuImageService';
+import { logger } from '../utils/logger';
 import type {
   CreateMenuItemRequest,
   SeedMenuRequest,
@@ -91,10 +94,38 @@ export async function deleteMenuItemHandler(
       return;
     }
     const id = typeof req.params.id === 'string' ? req.params.id : '';
+
+    // Read the photo pointer first: once the record is gone it is gone.
+    // A missing item means there is nothing to clean up, and the delete
+    // below still reports 404 as before.
+    const existing = await findMenuItem(id);
+
     await deleteMenuItem(id);
+
+    if (existing) {
+      await deleteStoredItemImage(existing.imageUrl);
+    }
+
     ok(res, { deleted: true });
   } catch (error) {
     handleDomainError(error, res, next);
+  }
+}
+
+/**
+ * Best-effort Storage cleanup after a menu item is deleted. Bundled seed
+ * images (`/images/...`) are handed over too — the image service no-ops for
+ * anything outside the upload prefix. Failures are swallowed: the item is
+ * already gone, and refusing the delete over an orphaned object would be a
+ * worse outcome for the chef.
+ */
+async function deleteStoredItemImage(
+  imageUrl: string | null | undefined,
+): Promise<void> {
+  try {
+    await deleteMenuItemImageByUrl(imageUrl);
+  } catch (error) {
+    logger.warn('menuController: menu item image cleanup failed', error);
   }
 }
 
