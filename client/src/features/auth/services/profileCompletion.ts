@@ -1,5 +1,6 @@
 import { signInWithEmailLink } from 'firebase/auth';
 import strings from '../../../constants/strings.json';
+import { COUNTRY_CODE_PREFIX } from '../../../constants/phone';
 import { requestPasswordSet } from '../../../services/authApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { saveUserProfile } from '../../../services/registrationApi';
@@ -136,7 +137,7 @@ export async function completeAccount(
     const outcome = await saveUserProfile({
       idToken: freshToken,
       fullName: payload.fullName.trim(),
-      phoneNumber: `+91${payload.phoneNumber.trim()}`,
+      phoneNumber: `${COUNTRY_CODE_PREFIX}${payload.phoneNumber.trim()}`,
     });
     if (!outcome.ok) {
       if (outcome.alreadyRegistered) {

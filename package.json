@@ -16,6 +16,8 @@
     "ttl:enable:dev": "infisical run --env=dev -- node scripts/enable-order-ttl.mjs",
     "ttl:check": "node scripts/check-order-cleanup.mjs",
     "ttl:check:dev": "infisical run --env=dev -- node scripts/check-order-cleanup.mjs",
+    "phone:backfill": "node scripts/backfill-phone-country-code.mjs",
+    "phone:backfill:dev": "infisical run --env=dev -- node scripts/backfill-phone-country-code.mjs",
     "dev:client": "sh scripts/dev-client.sh",
     "dev:server": "npm run build:server && infisical run --env=dev -- node server/dist/local.js",
     "typecheck": "node --stack-size=16384 node_modules/typescript/bin/tsc --noEmit",
