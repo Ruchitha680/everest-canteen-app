@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 
-import type { Theme } from '../../../../theme/theme';
-import { dimensions } from '../../../../theme/dimensions';
+import type { Theme } from '../../theme/theme';
+import { dimensions } from '../../theme/dimensions';
 
 export function createStyles(theme: Theme, topInset: number = 0) {
   const { colors, spacing, typography } = theme;
