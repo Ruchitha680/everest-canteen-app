@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import type { RefObject } from 'react';
-import type { ScrollView } from 'react-native';
 import { Platform } from 'react-native';
 
 import { OPEN_TAB_ID, RESOLVED_TAB_ID } from '../types';
@@ -9,9 +8,13 @@ interface NavigationLike {
   addListener: (event: 'focus' | 'blur', callback: () => void) => () => void;
 }
 
+interface ScrollToTop {
+  scrollToOffset: (params: { offset: number; animated?: boolean }) => void;
+}
+
 interface TicketsScreenEffectsOptions {
   navigation: NavigationLike;
-  scrollRef: RefObject<ScrollView | null>;
+  scrollRef: RefObject<ScrollToTop | null>;
   setQuery: (value: string) => void;
   selectedCategoryId: string;
   selectedStatusId: string;
@@ -35,13 +38,13 @@ export function useTicketsScreenEffects({
   dismissOverlays,
 }: TicketsScreenEffectsOptions) {
   useEffect(() => {
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [selectedStatusId, selectedCategoryId, scrollRef]);
 
   useEffect(
     () =>
       navigation.addListener('focus', () => {
-        scrollRef.current?.scrollTo({ y: 0, animated: false });
+        scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
         setSelectedStatusId(OPEN_TAB_ID);
       }),
     [navigation, scrollRef, setSelectedStatusId],
