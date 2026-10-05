@@ -4,7 +4,7 @@ export REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 export PORT="${PORT:-8081}"
 
 infisical run -- sh -c "
-  export NODE_OPTIONS=\"\${NODE_OPTIONS:---max-old-space-size=8192}\"
+  export NODE_OPTIONS=\"\${NODE_OPTIONS:---max-old-space-size=12288}\"
   export EXPO_PUBLIC_API_BASE_URL=\"http://localhost:3000\"
   export EXPO_PUBLIC_FIREBASE_API_KEY=\"\${EXPO_PUBLIC_FIREBASE_API_KEY:-\$EXPO_FIREBASE_API_KEY}\"
   export EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=\"\${EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN:-\$EXPO_FIREBASE_AUTH_DOMAIN}\"
