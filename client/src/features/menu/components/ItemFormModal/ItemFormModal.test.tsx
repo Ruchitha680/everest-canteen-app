@@ -1,15 +1,52 @@
 import { act } from 'react';
-import { TextInput } from 'react-native';
+import { Text, TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import strings from '../../../../constants/strings.json';
 import { fonts } from '../../../../theme/fonts';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { MENU_CATEGORIES } from '../../data/menuData';
-import { ItemFormModal, type ItemDraft } from './ItemFormModal';
+import {
+  ItemFormModal,
+  type ItemDraft,
+  type ItemSaveResult,
+} from './ItemFormModal';
 import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
+import { pickMenuImage } from '../../services/menuImageApi';
+import { remoteSyncEnabled } from '../../services/menuApi';
+import type { MenuItem } from '../../types';
+
+jest.mock('../../services/menuImageApi', () => ({
+  pickMenuImage: jest.fn(),
+}));
+
+jest.mock('../../services/menuApi', () => ({
+  remoteSyncEnabled: jest.fn(),
+}));
+
+const mockPickMenuImage = jest.mocked(pickMenuImage);
+const mockRemoteSyncEnabled = jest.mocked(remoteSyncEnabled);
+
+const ITEM_WITH_PHOTO: MenuItem = {
+  id: 'lunch-1',
+  categoryId: 'lunch',
+  name: 'Veg Biryani',
+  description: 'Aromatic biryani.',
+  price: 70,
+  imageUrl:
+    'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-lunch-1.jpg?alt=media',
+  isAvailable: true,
+  minQuantity: 1,
+  maxQuantity: 20,
+};
 
 const CATEGORIES = MENU_CATEGORIES;
+
+const PREPARED_PHOTO = {
+  uri: 'file:///tmp/resized.jpg',
+  fileName: 'menu-photo.jpg',
+  mimeType: 'image/jpeg',
+};
 
 interface ModalProps {
   visible: boolean;
@@ -18,7 +55,7 @@ interface ModalProps {
   defaultCategoryId?: string;
   item?: Parameters<typeof ItemFormModal>[0]['item'];
   isEdit?: boolean;
-  onSave: (draft: ItemDraft) => void;
+  onSave: Parameters<typeof ItemFormModal>[0]['onSave'];
   onClose: () => void;
 }
 
@@ -376,6 +413,10 @@ describe('ItemFormModal', () => {
       minQuantity: 1,
       maxQuantity: 20,
       categoryId: 'drinks',
+      // Photo intent is always explicit so the save path never has to guess
+      // whether a missing key means "leave it" or "clear it".
+      imagePreviewUri: undefined,
+      removeImage: false,
     });
 
     await act(async () => {
@@ -557,6 +598,534 @@ describe('ItemFormModal', () => {
       expect(findOne(tree, 'form-item-price').props.selectTextOnFocus).toBe(
         true,
       );
+    });
+  });
+
+  describe('photo', () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+      mockRemoteSyncEnabled.mockReturnValue(true);
+      mockPickMenuImage.mockResolvedValue(PREPARED_PHOTO);
+    });
+
+    it('hides the picker and explains why when menu sync is off', async () => {
+      mockRemoteSyncEnabled.mockReturnValue(false);
+
+      const { tree } = await renderModal({
+        item: ITEM_WITH_PHOTO,
+        isEdit: true,
+      });
+
+      expect(() => findOne(tree, 'form-item-photo-pick')).toThrow();
+      expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
+      expect(findOne(tree, 'form-item-photo-sync-off')).toBeDefined();
+      // No picker means no tile, so no hint to explain it either.
+      expect(() => findOne(tree, 'form-item-photo-hint')).toThrow();
+    });
+
+    it('offers a single upload tile when a new item has no photo', async () => {
+      const { tree } = await renderModal();
+
+      expect(findOne(tree, 'form-item-photo-pick')).toBeDefined();
+      expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
+      // The picker only ever opens the photo library, so the affordance points
+      // up at the picker - a camera would promise a shutter that is not there.
+      expect(
+        tree.root.findAllByProps({ testID: 'lucide-icon-Upload' }).length,
+      ).toBe(1);
+    });
+
+    it('says what the photo is for while there is none', async () => {
+      const { tree } = await renderModal();
+
+      expect(findOne(tree, 'form-item-photo-hint').props.children).toBe(
+        strings.menu.itemPhotoAddHint,
+      );
+    });
+
+    it('keeps the empty-state caption inside the dashed tile', async () => {
+      const { tree } = await renderModal();
+
+      const tile = findOne(tree, 'form-item-photo-pick');
+      // Caption inside the border: the tile explains itself, so nothing has to
+      // sit beside it.
+      const hints = tile.findAll(
+        (node) =>
+          node.props.testID === 'form-item-photo-hint' &&
+          typeof node.type === 'string',
+      );
+      expect(hints).toHaveLength(1);
+      // Dashes, not a solid line: the empty box is an opening to fill.
+      expect(
+        ([] as { borderStyle?: string }[]).concat(tile.props.style),
+      ).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ borderStyle: 'dashed' }),
+        ]),
+      );
+    });
+
+    it('shows the existing photo on its own, with no caption or badge', async () => {
+      const { tree } = await renderModal({
+        item: ITEM_WITH_PHOTO,
+        isEdit: true,
+      });
+
+      expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
+      // The box is the picture: nothing sits on it or under it.
+      expect(() => findOne(tree, 'form-item-photo-hint')).toThrow();
+      expect(
+        tree.root.findAllByProps({ testID: 'lucide-icon-Upload' }).length,
+      ).toBe(0);
+    });
+
+    it('offers no separate replace or remove control', async () => {
+      const { tree } = await renderModal({
+        item: ITEM_WITH_PHOTO,
+        isEdit: true,
+      });
+
+      // The tile itself is the only target: no stray text buttons beside it.
+      const tile = findOne(tree, 'form-item-photo-pick');
+      expect(tile).toBeDefined();
+      expect(
+        tree.root.findAllByProps({ testID: 'form-item-photo-replace' }).length,
+      ).toBe(0);
+      expect(
+        tree.root.findAllByProps({ testID: 'form-item-photo-remove' }).length,
+      ).toBe(0);
+    });
+
+    it('makes the whole box the tap target, with nothing over the photo', async () => {
+      const { tree } = await renderModal({
+        item: ITEM_WITH_PHOTO,
+        isEdit: true,
+      });
+
+      const tile = findOne(tree, 'form-item-photo-pick');
+      expect(tile).toBeDefined();
+      // No overlay can swallow a tap meant for the box.
+      expect(
+        tile.findAll((node) => node.props.pointerEvents === 'none').length,
+      ).toBe(0);
+    });
+
+    it('opens the picker from the tile whether or not a photo exists', async () => {
+      const withPhoto = await renderModal({
+        item: ITEM_WITH_PHOTO,
+        isEdit: true,
+      });
+      await act(async () => {
+        findOne(withPhoto.tree, 'form-item-photo-pick').props.onPress();
+      });
+      expect(mockPickMenuImage).toHaveBeenCalledTimes(1);
+
+      const withoutPhoto = await renderModal();
+      await act(async () => {
+        findOne(withoutPhoto.tree, 'form-item-photo-pick').props.onPress();
+      });
+      expect(mockPickMenuImage).toHaveBeenCalledTimes(2);
+    });
+
+    it('fits the whole photo in the preview instead of cropping it', async () => {
+      const { tree } = await renderModal({
+        item: ITEM_WITH_PHOTO,
+        isEdit: true,
+      });
+
+      // React Native defaults to `cover`, which silently crops here.
+      expect(findOne(tree, 'form-item-photo-preview').props.resizeMode).toBe(
+        'contain',
+      );
+    });
+
+    it('previews the local photo immediately after picking', async () => {
+      const { tree } = await renderModal();
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+
+      expect(mockPickMenuImage).toHaveBeenCalledTimes(1);
+      expect(findOne(tree, 'form-item-photo-preview').props.source).toEqual({
+        uri: PREPARED_PHOTO.uri,
+      });
+    });
+
+    it('leaves the form untouched when the chef cancels the picker', async () => {
+      mockPickMenuImage.mockResolvedValue(null);
+      const drafts: ItemDraft[] = [];
+      const { tree } = await renderModal({
+        onSave: (draft) => {
+          drafts.push(draft);
+        },
+      });
+      await fillValidItem(tree);
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+
+      expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
+      expect(drafts[0]?.imagePreviewUri).toBeUndefined();
+    });
+
+    it('carries the prepared photo in the draft for a new item', async () => {
+      const drafts: ItemDraft[] = [];
+      const { tree } = await renderModal({
+        onSave: (d) => {
+          drafts.push(d);
+        },
+      });
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+      await fillValidItem(tree);
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+
+      expect(drafts[0]?.imagePreviewUri).toBe(PREPARED_PHOTO.uri);
+    });
+
+    it('keeps the pending photo out of the photo-less draft', async () => {
+      const drafts: ItemDraft[] = [];
+      const { tree } = await renderModal({
+        onSave: (d) => {
+          drafts.push(d);
+        },
+      });
+
+      await fillValidItem(tree);
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+
+      expect(drafts[0]?.imagePreviewUri).toBeUndefined();
+    });
+
+    it('replaces an existing photo with the newly picked one', async () => {
+      const drafts: ItemDraft[] = [];
+      const { tree } = await renderModal({
+        item: ITEM_WITH_PHOTO,
+        isEdit: true,
+        onSave: (d) => {
+          drafts.push(d);
+        },
+      });
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+
+      expect(findOne(tree, 'form-item-photo-preview').props.source).toEqual({
+        uri: PREPARED_PHOTO.uri,
+      });
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+      expect(drafts[0]?.imagePreviewUri).toBe(PREPARED_PHOTO.uri);
+    });
+
+    it('leaves a stored photo alone when the chef saves without touching it', async () => {
+      const drafts: ItemDraft[] = [];
+      const { tree } = await renderModal({
+        item: ITEM_WITH_PHOTO,
+        isEdit: true,
+        onSave: (d) => {
+          drafts.push(d);
+        },
+      });
+
+      await fillValidItem(tree);
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+
+      expect(mockPickMenuImage).not.toHaveBeenCalled();
+      // No pick and no removal: the stored photo survives untouched.
+      expect(drafts[0]?.imagePreviewUri).toBeUndefined();
+    });
+
+    it('shows an error and keeps saving enabled when the picker fails', async () => {
+      mockPickMenuImage.mockRejectedValue(
+        new Error(
+          'Photo library permission is required to add or replace a photo.',
+        ),
+      );
+      const drafts: ItemDraft[] = [];
+      const { tree } = await renderModal({
+        onSave: (d) => {
+          drafts.push(d);
+        },
+      });
+      await fillValidItem(tree);
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+
+      expect(findOne(tree, 'form-item-photo-error')).toBeDefined();
+      expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+      expect(drafts).toHaveLength(1);
+    });
+
+    it('clears a stale photo error once a pick succeeds', async () => {
+      mockPickMenuImage.mockRejectedValueOnce(new Error('nope'));
+      const { tree } = await renderModal();
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+      expect(findOne(tree, 'form-item-photo-error')).toBeDefined();
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+      expect(() => findOne(tree, 'form-item-photo-error')).toThrow();
+      expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
+    });
+
+    it('resets pending photo state when reopened for another item', async () => {
+      const { tree, setOpen } = await renderModal({
+        item: ITEM_WITH_PHOTO,
+        isEdit: true,
+      });
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+      await setOpen(false);
+      await setOpen(true);
+
+      expect(findOne(tree, 'form-item-photo-preview').props.source).toEqual({
+        uri: 'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-lunch-1.jpg?alt=media',
+      });
+    });
+
+    it('still offers the tile for an existing item with no stored photo', async () => {
+      mockRemoteSyncEnabled.mockReturnValue(true);
+      const { tree } = await renderModal({
+        item: { ...ITEM_WITH_PHOTO, imageUrl: null },
+        isEdit: true,
+      });
+
+      expect(findOne(tree, 'form-item-photo-pick')).toBeDefined();
+      expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
+    });
+  });
+
+  describe('photo upload', () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+      mockRemoteSyncEnabled.mockReturnValue(true);
+      mockPickMenuImage.mockResolvedValue(PREPARED_PHOTO);
+    });
+
+    it('answers the tap with a spinner while the photo is being read', async () => {
+      let release: (photo: typeof PREPARED_PHOTO) => void = () => {};
+      mockPickMenuImage.mockReturnValue(
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+      );
+      const { tree } = await renderModal();
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+
+      // Reading and resizing a photo is slow on a phone: the box the chef
+      // tapped has to say so, or it reads as a dead button.
+      expect(findOne(tree, 'form-item-photo-busy')).toBeDefined();
+      expect(findOne(tree, 'form-item-photo-pick').props.disabled).toBe(true);
+      expect(
+        tree.root.findAllByType(Text).map((node) => node.props.children),
+      ).toContain(strings.menu.itemPhotoPreparing);
+
+      await act(async () => {
+        release(PREPARED_PHOTO);
+      });
+
+      expect(() => findOne(tree, 'form-item-photo-busy')).toThrow();
+      expect(findOne(tree, 'form-item-photo-pick').props.disabled).toBe(false);
+      expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
+    });
+
+    it('clears the spinner when the chef backs out of the picker', async () => {
+      let release: (photo: null) => void = () => {};
+      mockPickMenuImage.mockReturnValue(
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+      );
+      const { tree } = await renderModal();
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+      expect(findOne(tree, 'form-item-photo-busy')).toBeDefined();
+
+      await act(async () => {
+        release(null);
+      });
+
+      expect(() => findOne(tree, 'form-item-photo-busy')).toThrow();
+      expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
+    });
+
+    async function pickAndSave(
+      onSave: Parameters<typeof ItemFormModal>[0]['onSave'],
+      onClose: () => void = () => {},
+    ) {
+      const { tree } = await renderModal({ onSave, onClose });
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+      await fillValidItem(tree);
+      return tree;
+    }
+
+    it('shows the photo as uploading while the upload is in flight', async () => {
+      let settle: ((result: ItemSaveResult) => void) | undefined;
+      const tree = await pickAndSave(
+        () => new Promise<ItemSaveResult>((resolve) => (settle = resolve)),
+      );
+
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+
+      // The tile stays on screen so the chef can see what is being sent.
+      expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
+      expect(findOne(tree, 'form-item-photo-uploading')).toBeDefined();
+      // Nothing may interrupt an upload in flight.
+      expect(findOne(tree, 'form-item-photo-pick').props.disabled).toBe(true);
+      expect(() => findOne(tree, 'form-item-photo-success')).toThrow();
+
+      await act(async () => {
+        settle?.({
+          photoUrl:
+            'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-lunch-1.jpg?alt=media',
+          photoError: null,
+        });
+      });
+      expect(() => findOne(tree, 'form-item-photo-uploading')).toThrow();
+    });
+
+    it('confirms the upload with the stored photo and a green line', async () => {
+      const tree = await pickAndSave(() =>
+        Promise.resolve({
+          photoUrl:
+            'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-lunch-1.jpg?alt=media',
+          photoError: null,
+        }),
+      );
+
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+
+      const success = findOne(tree, 'form-item-photo-success');
+      expect(success).toBeDefined();
+      // The stored URL, not the local `file://` one, which means nothing to
+      // anyone else.
+      expect(findOne(tree, 'form-item-photo-uploaded').props.source).toEqual({
+        uri: 'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-lunch-1.jpg?alt=media',
+      });
+      const texts = tree.root
+        .findAllByType(Text)
+        .map((node) => node.props.children);
+      expect(texts).toContain(strings.menu.itemPhotoUploadSuccess);
+      // The form is done, so only a way out is left.
+      expect(() => findOne(tree, 'form-save')).toThrow();
+    });
+
+    it('closes on Done once the upload is confirmed', async () => {
+      const onClose = jest.fn();
+      const tree = await pickAndSave(
+        () =>
+          Promise.resolve({
+            photoUrl:
+              'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-lunch-1.jpg?alt=media',
+            photoError: null,
+          }),
+        onClose,
+      );
+
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+      expect(onClose).not.toHaveBeenCalled();
+
+      await act(async () => {
+        findOne(tree, 'form-done').props.onPress();
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands a rejected upload back to the form instead of closing it', async () => {
+      const onClose = jest.fn();
+      const tree = await pickAndSave(() =>
+        Promise.resolve({
+          photoUrl: null,
+          photoError: 'That photo could not be uploaded.',
+        }),
+      );
+
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+
+      expect(() => findOne(tree, 'form-item-photo-success')).toThrow();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(findOne(tree, 'form-item-photo-error').props.children).toBe(
+        'That photo could not be uploaded.',
+      );
+      // The pending photo is still there, so saving again retries it.
+      expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
+      expect(findOne(tree, 'form-save')).toBeDefined();
+    });
+
+    it('closes without a success screen when nothing was stored remotely', async () => {
+      const onClose = jest.fn();
+      // No stored URL and no error: the item and its photo both stayed on this
+      // device, so there is no upload to report.
+      const tree = await pickAndSave(
+        () => Promise.resolve({ photoUrl: null, photoError: null }),
+        onClose,
+      );
+
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(() => findOne(tree, 'form-item-photo-success')).toThrow();
+    });
+
+    it('saves without an upload when the draft carries no photo', async () => {
+      const onSave = jest.fn(() =>
+        Promise.resolve({ photoUrl: null, photoError: null }),
+      );
+      const { tree } = await renderModal({ onSave });
+
+      await fillValidItem(tree);
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+
+      expect(onSave).toHaveBeenCalledTimes(1);
+      // Nothing to wait for, so the sheet closes without an upload phase.
+      expect(() => findOne(tree, 'form-item-photo-uploading')).toThrow();
+      expect(() => findOne(tree, 'form-item-photo-success')).toThrow();
     });
   });
 });
