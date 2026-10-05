@@ -7,10 +7,12 @@ export function remoteSyncEnabled(): boolean {
   return process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC === 'on';
 }
 
-export async function writeHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
+/**
+ * Auth headers only — no `Content-Type`. Multipart callers must let the
+ * runtime set the boundary, so they compose from this instead of `writeHeaders`.
+ */
+export async function authHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
   const token = process.env.EXPO_PUBLIC_MENU_WRITE_TOKEN?.trim();
   if (token) {
     headers['x-menu-write-token'] = token;
@@ -28,6 +30,10 @@ export async function writeHeaders(): Promise<Record<string, string>> {
     );
   }
   return headers;
+}
+
+export async function writeHeaders(): Promise<Record<string, string>> {
+  return { 'Content-Type': 'application/json', ...(await authHeaders()) };
 }
 
 function parseItems(payload: unknown): MenuItem[] | null {
