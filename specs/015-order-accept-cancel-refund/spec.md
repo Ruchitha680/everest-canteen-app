@@ -141,8 +141,9 @@ verify the refund UI is hidden.
 
 ## Out of Scope
 
-- Server-side accept/cancel routes, order-status transitions, refund persistence, Razorpay
-  refund calls, refund webhooks, and accept/cancel notifications.
+- Razorpay refund **webhooks**. Everything else in this bullet has since shipped
+  (server-side accept/cancel routes, order-status transitions, refund
+  persistence, Razorpay refund calls, and accept/cancel notifications).
 - A runtime toggle endpoint or Firestore-backed flag store.
 - Partial refunds or chef-entered refund amounts.
 - A chef-side Cancelled tab (cancelled orders stay in the On going list).
