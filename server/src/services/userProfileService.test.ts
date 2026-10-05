@@ -82,7 +82,7 @@ function ownedProfileDoc(uid: string) {
         uid,
         email: 'e2e@everest.engineering',
         fullName: 'Existing User',
-        phoneNumber: '+19876543210',
+        phoneNumber: '+918123674699',
       }),
     },
   ];
@@ -112,14 +112,14 @@ describe('saveUserProfile', () => {
       uid: 'uid-1',
       email: 'e2e@everest.engineering',
       fullName: 'E2E Test User',
-      phoneNumber: '+19876543210',
+      phoneNumber: '+919876543210',
     });
     expect(docChain.set).toHaveBeenCalledTimes(1);
     const written = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
     expect(written.uid).toBe('uid-1');
     expect(written.fullName).toBe('E2E Test User');
     expect(written.email).toBe('e2e@everest.engineering');
-    expect(written.phoneNumber).toBe('+19876543210');
+    expect(written.phoneNumber).toBe('+919876543210');
     expect(written.profileComplete).toBe(true);
     expect(written.role).toBe('user');
     expect(written.status).toBe('active');
@@ -152,10 +152,34 @@ describe('saveUserProfile', () => {
     expect(written.phoneNumber).toBe('+919876543210');
   });
 
+  it('defaults a bare national number to the +91 country code', async () => {
+    const { docChain } = firestoreHarness();
+
+    const result = await saveUserProfile({
+      ...VERIFIED_IDENTITY,
+      fullName: 'E2E Test User',
+      phoneNumber: '8123674699',
+    });
+
+    expect(result.phoneNumber).toBe('+918123674699');
+    const written = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
+    expect(written.phoneNumber).toBe('+918123674699');
+  });
+
   it.each([
     ['', '', 'Full name is required'],
-    ['Name', '', 'Phone number must contain 7-15 digits'],
-    ['Name', '12ab', 'Phone number must contain 7-15 digits'],
+    ['Name', '', 'Enter a valid 10-digit mobile number starting with 6-9.'],
+    ['Name', '12ab', 'Enter a valid 10-digit mobile number starting with 6-9.'],
+    [
+      'Name',
+      '1234567890',
+      'Enter a valid 10-digit mobile number starting with 6-9.',
+    ],
+    [
+      'Name',
+      '+441234567890',
+      'Enter a valid 10-digit mobile number starting with 6-9.',
+    ],
   ])(
     'rejects invalid input (%j, %j)',
     async (fullName, phoneNumber, message) => {
@@ -348,7 +372,7 @@ describe('updateProfileFields', () => {
     const written = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
     expect(written.uid).toBe('uid-1');
     expect(written.fullName).toBe('Updated Name');
-    expect(written.phoneNumber).toBe('9876543210');
+    expect(written.phoneNumber).toBe('+919876543210');
     expect(written.email).toBe('original@everest.engineering');
     expect(written.updatedAt).toBeDefined();
     expect(docChain.set.mock.calls[0]![1]).toEqual({ merge: true });
@@ -356,8 +380,24 @@ describe('updateProfileFields', () => {
       uid: 'uid-1',
       email: 'original@everest.engineering',
       fullName: 'Updated Name',
-      phoneNumber: '9876543210',
+      phoneNumber: '+919876543210',
     });
+  });
+
+  it('accepts an already-prefixed phone number and keeps it canonical', async () => {
+    const { docChain } = firestoreHarness({
+      existingProfile: snapshot(),
+    });
+
+    const result = await updateProfileFields({
+      uid: 'uid-1',
+      fullName: 'Updated Name',
+      phoneNumber: '+919876543210',
+    });
+
+    const written = docChain.set.mock.calls[0]![0] as Record<string, unknown>;
+    expect(written.phoneNumber).toBe('+919876543210');
+    expect(result.phoneNumber).toBe('+919876543210');
   });
 
   it('throws a not-found error for unknown accounts', async () => {
