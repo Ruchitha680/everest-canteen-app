@@ -1,9 +1,9 @@
 import { ProfileValidationError } from '../services/userProfileService';
 import { getChefEmail } from '../config/env';
+import { isValidIndianPhone } from './phone';
 
 export const PERSON_NAME_PATTERN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
 export const NAME_MAX_LENGTH = 20;
-export const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -49,20 +49,10 @@ export function validatePersonName(rawName: string): string | null {
   return null;
 }
 
-export function validateIndianMobile(rawNumber: string): string | null {
-  const value = rawNumber.trim();
-  if (value.length === 0) {
-    return 'Please enter your mobile number.';
-  }
-  if (!INDIAN_MOBILE_PATTERN.test(value)) {
-    return 'Enter a valid 10-digit mobile number starting with 6-9.';
-  }
-  return null;
-}
-
 /**
  * Edit-profile guard: applies the Indian mobile + letter-only name rules and
- * raises the first failure as a validation error.
+ * raises the first failure as a validation error. Accepts the national number
+ * with or without the country prefix, since both forms are in circulation.
  */
 export function assertValidProfileEdits(
   fullName: string,
@@ -72,8 +62,9 @@ export function assertValidProfileEdits(
   if (nameError !== null) {
     throw new ProfileValidationError(nameError);
   }
-  const phoneError = validateIndianMobile(phoneNumber);
-  if (phoneError !== null) {
-    throw new ProfileValidationError(phoneError);
+  if (!isValidIndianPhone(phoneNumber)) {
+    throw new ProfileValidationError(
+      'Enter a valid 10-digit mobile number starting with 6-9.',
+    );
   }
 }
