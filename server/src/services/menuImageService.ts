@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   getMenuImageBucket,
   MenuImageStorageNotConfiguredError,
@@ -38,6 +39,10 @@ export function publicUrlFor(bucketName: string, objectPath: string): string {
   return `https://${STORAGE_HOST}/v0/b/${bucketName}/o/${encodeURIComponent(
     objectPath,
   )}?alt=media`;
+}
+
+function versionedPublicUrlFor(bucketName: string, objectPath: string): string {
+  return `${publicUrlFor(bucketName, objectPath)}&v=${randomUUID()}`;
 }
 
 function objectPathFromUrl(imageUrl: string | null | undefined): string | null {
@@ -130,7 +135,7 @@ export async function uploadMenuItemImage(
     await deleteMenuItemImageByUrl(existing.imageUrl);
   }
 
-  return publicUrlFor(bucket.name, objectPath);
+  return versionedPublicUrlFor(bucket.name, objectPath);
 }
 
 export async function deleteMenuItemImageByUrl(
