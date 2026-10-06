@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -46,7 +46,10 @@ export function PaymentResultPopup({
     return () => clearTimeout(dismiss);
   }, [popup]);
 
-  const styles = createStyles(theme, popup?.variant ?? 'error', responsive);
+  const styles = useMemo(
+    () => createStyles(theme, popup?.variant ?? 'error', responsive),
+    [theme, popup?.variant, responsive.width],
+  );
 
   return (
     <Modal
