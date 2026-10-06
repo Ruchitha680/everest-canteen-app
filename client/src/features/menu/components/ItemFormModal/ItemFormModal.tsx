@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Check, Upload } from 'lucide-react-native';
+import { Upload } from 'lucide-react-native';
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
 import { AppSelect } from '../../../../components/AppSelect/AppSelect';
@@ -39,11 +39,12 @@ export interface ItemDraft {
 }
 
 export interface ItemSaveResult {
+  itemId?: string;
   photoUrl: string | null;
   photoError: string | null;
 }
 
-type PhotoPhase = 'idle' | 'loading' | 'uploading' | 'uploaded';
+type PhotoPhase = 'idle' | 'loading' | 'uploading';
 
 interface ItemFormModalProps {
   visible: boolean;
@@ -103,7 +104,6 @@ export function ItemFormModal({
   );
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoPhase, setPhotoPhase] = useState<PhotoPhase>('idle');
-  const [uploadedUri, setUploadedUri] = useState<string | null>(null);
   const submittingRef = useRef(false);
   const sheetRef = useRef<View>(null);
 
@@ -129,7 +129,6 @@ export function ItemFormModal({
     setPendingPhoto(null);
     setPhotoError(null);
     setPhotoPhase('idle');
-    setUploadedUri(null);
     submittingRef.current = false;
   }, [visible, item, isEdit]);
 
@@ -138,10 +137,6 @@ export function ItemFormModal({
   const previewUri = pendingPhoto?.uri ?? storedPhoto;
   const hasPhoto = previewUri !== null;
   const photoBusy = photoPhase === 'loading' || photoPhase === 'uploading';
-  const photoBusyText =
-    photoPhase === 'loading'
-      ? strings.menu.itemPhotoPreparing
-      : strings.menu.itemPhotoUploading;
 
   const numericPrice = Number(price.trim());
   const canSave =
@@ -241,58 +236,9 @@ export function ItemFormModal({
         setPhotoError(result.photoError);
         return;
       }
-      if (!result?.photoUrl) {
-        submittingRef.current = false;
-        onClose();
-        return;
-      }
-      setUploadedUri(result?.photoUrl ?? draft.imagePreviewUri ?? null);
-      setPhotoPhase('uploaded');
+      submittingRef.current = false;
+      onClose();
     })();
-  }
-
-  function finish(): void {
-    setPhotoPhase('idle');
-    setUploadedUri(null);
-    onClose();
-  }
-
-  if (photoPhase === 'uploaded') {
-    return (
-      <AppModal visible={visible} onClose={onClose} closeOnOutsidePress={false}>
-        <View ref={sheetRef} style={styles.sheet} testID="item-form-modal">
-          <View style={styles.uploadSuccess} testID="form-item-photo-success">
-            {uploadedUri ? (
-              <Image
-                testID="form-item-photo-uploaded"
-                accessibilityLabel={strings.menu.itemPhotoLabel}
-                source={{ uri: uploadedUri }}
-                resizeMode="contain"
-                style={styles.uploadSuccessImage}
-              />
-            ) : null}
-            <View style={styles.uploadSuccessRow}>
-              <Check size={18} color={theme.colors.success} />
-              <Text style={styles.uploadSuccessText}>
-                {strings.menu.itemPhotoUploadSuccess}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.actionsRow}>
-            <Pressable
-              testID="form-done"
-              accessibilityRole="button"
-              onPress={finish}
-              style={[styles.button, styles.primaryButton]}
-            >
-              <Text style={[styles.buttonLabel, styles.primaryLabel]}>
-                {strings.menu.itemPhotoDone}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </AppModal>
-    );
   }
 
   return (
@@ -462,19 +408,6 @@ export function ItemFormModal({
               {strings.menu.itemPhotoSyncOff}
             </Text>
           )}
-          {photoBusy ? (
-            <View
-              style={styles.photoUploading}
-              testID="form-item-photo-uploading"
-            >
-              <ActivityIndicator
-                size="small"
-                color={theme.colors.accent}
-                style={styles.photoUploadingSpinner}
-              />
-              <Text style={styles.photoUploadingText}>{photoBusyText}</Text>
-            </View>
-          ) : null}
           {photoError ? (
             <Text style={styles.errorText} testID="form-item-photo-error">
               {photoError}
