@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -19,7 +20,7 @@ export function PlacedOrdersList({
   cancellingOrderId,
 }: PlacedOrdersListProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <>
