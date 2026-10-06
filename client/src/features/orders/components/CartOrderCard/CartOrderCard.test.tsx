@@ -53,7 +53,6 @@ async function renderCard(lines: CartLine[]) {
   return tree;
 }
 
-// Each cart line sits in its own animated layer keyed by line id.
 function lineLayers(tree: renderer.ReactTestRenderer) {
   return tree.root.findAll(
     (node) =>

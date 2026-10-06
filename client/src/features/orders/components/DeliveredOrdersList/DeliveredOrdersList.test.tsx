@@ -33,8 +33,6 @@ function rowLayers(tree: renderer.ReactTestRenderer) {
 }
 
 describe('DeliveredOrdersList row animations', () => {
-  // LayoutAnimation is native-only, so these rows carry Reanimated transitions
-  // to keep insert/remove animated on Web as well as Android.
   it('animates rows in, out and across so Web matches Android', async () => {
     const tree = await renderList([
       makeOrder('ord-1'),

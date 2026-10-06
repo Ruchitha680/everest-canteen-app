@@ -42,10 +42,6 @@ export function TicketsList({
   const isChef = role === 'chef';
   const sessionUidOpt = sessionUid ?? undefined;
 
-  // Remounting on the active category and status makes Reanimated replay the
-  // fade, so switching filters reads as a transition instead of a hard swap.
-  // The search query is deliberately left out: re-fading on every keystroke
-  // would flicker while the user is still typing.
   const filterKey = `${selectedCategoryId}:${selectedStatusId}`;
 
   return (

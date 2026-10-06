@@ -48,9 +48,6 @@ export function CartOrderCard({
 
   return (
     <View style={styles.card}>
-      {/* `layout` lets surviving lines slide into the gap a removed line left,
-          rather than jumping. `exiting` is what fades the line itself out, and
-          `entering` fades a newly added line in so it does not pop in abruptly. */}
       {lines.map((line, index) => (
         <Animated.View
           key={line.id}

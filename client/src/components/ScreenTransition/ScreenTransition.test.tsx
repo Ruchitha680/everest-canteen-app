@@ -23,8 +23,6 @@ describe('ScreenTransition', () => {
     return tree;
   }
 
-  // The wrapper component itself also carries the testID, so pick the layer
-  // that actually receives the animation props.
   function animatedLayer(tree: renderer.ReactTestRenderer) {
     const matches = tree.root.findAll(
       (node) =>
@@ -58,8 +56,6 @@ describe('ScreenTransition', () => {
     Platform.OS = 'android';
     const node = animatedLayer(render());
 
-    // Android already animates push/pop in native code; animating here as well
-    // would double up.
     expect(node.props.entering).toBeUndefined();
     expect(node.props.exiting).toBeUndefined();
   });
