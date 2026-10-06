@@ -231,7 +231,7 @@ describe('shared-store sync (remote sync on)', () => {
       expect.objectContaining({ method: 'POST' }),
     );
 
-    
+    // The pushed flag now suppresses any further seeding.
     await seedRemoteMenuIfFirstRun(SAMPLE_ITEMS);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

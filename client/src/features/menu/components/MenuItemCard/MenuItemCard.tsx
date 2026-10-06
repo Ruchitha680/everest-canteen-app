@@ -64,7 +64,8 @@ export const MenuItemCard = memo(function MenuItemCard({
             </View>
           ) : null}
         </View>
-        {}
+        {/* Copy + actions live in one column so the photo above stays
+            flush with the card's top and bottom edges. */}
         <View style={[styles.side, unavailable && styles.contentMuted]}>
           <View style={styles.content}>
             <Text numberOfLines={1} style={styles.name}>

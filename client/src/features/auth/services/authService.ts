@@ -230,12 +230,12 @@ export async function signOut(): Promise<void> {
     const sessionId = uid ? await getOwnSession(uid) : null;
     await logoutSession(sessionId ?? undefined);
   } catch {
-    
+    // Best-effort: session cleanup failed, proceed with Firebase sign-out.
   }
   try {
     await firebaseSignOut(getFirebaseAuth());
   } catch {
-    
+    // Already signed out, offline, or no Auth backing: nothing to recover.
   }
 }
 

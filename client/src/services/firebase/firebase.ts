@@ -15,7 +15,11 @@ let cachedApp: ReturnType<typeof initializeApp> | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
 
-
+/**
+ * Native RNFB packages (@react-native-firebase/*) throw at module load when
+ * their TurboModule is absent (e.g. Expo Go). Callers must check this before
+ * dynamically importing them so the failed import is never attempted.
+ */
 export function hasNativeFirebaseMessaging(): boolean {
   return NativeModules.NativeRNFBTurboApp != null;
 }
@@ -78,26 +82,26 @@ export function getFirebaseAuth(): Auth {
   if (!cachedAuth) {
     const app = ensureApp();
     if (Platform.OS === 'web') {
-      
-      
-      
-      
-      
-      
-      
+      // localStorage-backed persistence makes one Firebase login the account
+      // of the whole browser: every tab of this browser shares the same
+      // signed-in state, so a freshly opened tab shows the member's session
+      // instead of a second sign-in. Single-session semantics are still
+      // enforced server-side (sessions/{uid}) and reconciled per-tab by the
+      // status poll, which signs the whole browser out when another device
+      // takes the session over.
       try {
         cachedAuth = initializeAuth(app, {
           persistence: browserLocalPersistence,
         });
       } catch {
-        
+        // Already initialized earlier in this session (e.g. fast refresh).
         cachedAuth = getAuth(app);
       }
     } else {
-      
-      
-      
-      
+      // Native has no default persistence: without AsyncStorage the session
+      // lives in memory only and dies on every reload. The helper ships in
+      // the react-native build of firebase/auth, which TypeScript's web
+      // resolution cannot see — hence the typed accessor.
       const rnAuth = firebaseAuth as unknown as {
         getReactNativePersistence: (
           storage: typeof AsyncStorage,
@@ -108,7 +112,7 @@ export function getFirebaseAuth(): Auth {
           persistence: rnAuth.getReactNativePersistence(AsyncStorage),
         });
       } catch {
-        
+        // Already initialized earlier in this session (e.g. fast refresh).
         cachedAuth = getAuth(app);
       }
     }
@@ -133,7 +137,12 @@ export function getAuthenticatedEmail(): string | null {
   return email.trim().toLowerCase();
 }
 
-
+/**
+ * Resolves a fresh Firebase ID token for the signed-in user, or null when no
+ * session exists / the token cannot be minted. Used to authorize server API
+ * calls from client services (kept out of `authService` so any feature can
+ * attach auth without pulling in session state).
+ */
 export async function getAuthenticatedIdToken(): Promise<string | null> {
   const currentUser = getFirebaseAuth().currentUser;
   if (!currentUser) {

@@ -436,9 +436,9 @@ describe('TicketsScreen', () => {
       findOne(tree, 'report-description').props.onChangeText('Under the sink');
     });
 
-    
-    
-    
+    // A realtime snapshot (Firestore can beat the POST response on web)
+    // already contains the new ticket — it must not surface behind the
+    // still-open form.
     await act(async () => {
       pushTickets([...USER_LIST, created]);
     });
@@ -646,8 +646,8 @@ describe('TicketsScreen', () => {
         findOne(tree, 'report-title').props.onChangeText('Rewired fan');
       });
 
-      
-      
+      // A realtime snapshot already contains the patched copy — it must not
+      // update the card behind the still-open edit form.
       await act(async () => {
         pushTickets([
           ...USER_LIST.filter((t) => t.id !== 'TKT-100001'),
@@ -1065,15 +1065,15 @@ describe('TicketsScreen', () => {
 
       expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
 
-      
-      
+      // 'Wobbling' only appears in the card-invisible description, so it must
+      // not surface the ticket.
       await act(async () => {
         findOne(tree, 'menu-search-input').props.onChangeText('Wobbling');
       });
 
       expect(exists(tree, 'ticket-card-TKT-100001')).toBe(false);
 
-      
+      // A title match still finds it.
       await act(async () => {
         findOne(tree, 'menu-search-input').props.onChangeText('Fan');
       });

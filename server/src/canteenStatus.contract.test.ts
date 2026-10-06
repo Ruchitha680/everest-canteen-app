@@ -137,7 +137,7 @@ describe('/api/v1/canteen/status contract', () => {
     });
 
     afterEach((done) => {
-      
+      // Destroy all connections so open SSE streams don't block close.
       server.closeAllConnections();
       server.close(done);
     });

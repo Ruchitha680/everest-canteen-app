@@ -63,9 +63,9 @@ describe('razorpayCredentials', () => {
       keyId: 'rzp_test_first',
     });
 
-    
-    
-    
+    // Credentials were absent when this module was first imported, yet a later
+    // call still succeeds. Callers depend on that so a Functions cold start does
+    // not capture env state at build time.
     await expect(razorpayCredentials()).resolves.toMatchObject({
       keyId: 'rzp_test_key',
     });

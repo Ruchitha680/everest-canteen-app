@@ -83,11 +83,11 @@ import { createApp } from './app';
 import { FIREBASE_WEB_API_KEY_VAR, LOGIN_PRIVATE_KEY_VAR } from './config/env';
 import type { TicketDocument } from './types/ticket';
 
-
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const firestoreMock = require('firebase-functions/v2/firestore');
-
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const schedulerMock = require('firebase-functions/v2/scheduler');
-
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const httpsMock = require('firebase-functions/v2/https');
 const mockClaim = jest.mocked(claimTicketNotification);
 const mockSendTicketNotification = jest.mocked(sendTicketRaisedNotification);
@@ -112,7 +112,7 @@ const TICKET: TicketDocument = {
 
 describe('api function secrets', () => {
   function apiOptions(): { secrets?: Array<{ key: string }> } {
-    
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const httpsMock = require('firebase-functions/v2/https');
     const options = httpsMock.getCapturedApiOptions() as Array<{
       secrets?: Array<{ key: string }>;

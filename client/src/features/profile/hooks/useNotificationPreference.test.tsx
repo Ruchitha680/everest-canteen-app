@@ -128,7 +128,7 @@ async function flush(): Promise<void> {
 
 let mounted: renderer.ReactTestRenderer | null = null;
 
-
+/** Renders the hook and lets the mount-time device sample settle. */
 async function renderProbe(
   onValue: (enabled: boolean) => void = () => undefined,
   onOptedOut?: (optedOut: boolean) => void,
@@ -166,7 +166,7 @@ async function press(
   });
 }
 
-
+/** Fires the AppState listener the hook registered for platform resumes. */
 async function resumeFromBackground(): Promise<void> {
   const calls = mockAppStateAddEventListener.mock.calls;
   const handler = calls[calls.length - 1]?.[1] as
@@ -181,8 +181,8 @@ async function resumeFromBackground(): Promise<void> {
 function resetMocks(devicePermission: boolean, choice: boolean | null): void {
   mockAppStateAndSettings();
   mockRequest.mockClear().mockResolvedValue(true);
-  
-  
+  // Cleared, never reset: the store mocks keep the behaviour of the fake store
+  // they were built with.
   mockSet.mockClear();
   mockSubscribe.mockClear();
   mockPersist.mockClear();
@@ -197,7 +197,7 @@ function resetMocks(devicePermission: boolean, choice: boolean | null): void {
   (getNotificationsEnabledSync as jest.Mock).mockClear();
 }
 
-
+/** Puts the fake preference store in a known state before a test renders. */
 async function primePreferenceStore(value: boolean): Promise<void> {
   await setNotificationPreference(value);
   mockSet.mockClear();
@@ -248,7 +248,7 @@ describe('useNotificationPreference', () => {
     expect(mockRequest).toHaveBeenCalledTimes(1);
     expect(mockSet).not.toHaveBeenCalled();
     expect(mockPersist).not.toHaveBeenCalled();
-    
+    // Remains off (initial state).
     expect(states[states.length - 1]).toBe(false);
   });
 

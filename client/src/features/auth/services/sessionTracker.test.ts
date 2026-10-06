@@ -407,7 +407,7 @@ describe('sessionTracker', () => {
       const handler = jest.fn();
       const stop = startSessionStatusPolling('user-123', handler);
 
-      
+      // A single invalidated read must never end a live session.
       await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       expect(handler).toHaveBeenCalledTimes(0);
 
@@ -446,7 +446,7 @@ describe('sessionTracker', () => {
 
       await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
 
-      
+      // The token refresh recovered the session — no sign-out.
       expect(mockGetSessionStatus).toHaveBeenCalledTimes(2);
       expect(handler).not.toHaveBeenCalled();
       stop();
@@ -614,7 +614,7 @@ describe('sessionTracker', () => {
         expect.any(String),
       );
 
-      
+      // The session is now healthy again — subsequent polls never sign out.
       await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       expect(handler).toHaveBeenCalledTimes(0);
       stop();
@@ -645,8 +645,8 @@ describe('sessionTracker', () => {
       await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       expect(handler).toHaveBeenCalledTimes(0);
 
-      
-      
+      // A missing server document is NOT a sign-out signal, no matter how
+      // often the best-effort reclaim fails.
       await jest.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
       expect(handler).toHaveBeenCalledTimes(0);
 
@@ -677,8 +677,8 @@ describe('sessionTracker', () => {
     });
 
     it('reclaims a missing session on a fresh boot (no signout)', async () => {
-      
-      
+      // A brand-new boot whose server session doc is missing reports 'none'.
+      // That is not a logout signal; the poll silently re-registers instead.
       mockGetSessionStatus.mockResolvedValue({ ok: true, status: 'none' });
       mockCheckSession.mockResolvedValue({
         ok: true,

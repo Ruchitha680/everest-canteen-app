@@ -117,10 +117,10 @@ export async function createCheckoutSession(
     );
   }
 
-  
-  
-  
-  
+  // Snapshot the charged items into a dedicated payment intent keyed by the
+  // razorpay order id. Order confirmation (client-driven or via webhook) builds
+  // the order from this intent — never from the mutable server cart — so the
+  // confirmed order always matches exactly what the customer was charged.
   await createPaymentIntent({
     uid: uid.trim(),
     razorpayOrderId: payload.id,

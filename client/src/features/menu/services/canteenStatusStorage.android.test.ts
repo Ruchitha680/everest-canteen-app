@@ -62,7 +62,7 @@ describe('subscribeToCanteenStatus (android)', () => {
       JSON.stringify('paused'),
     );
 
-    
+    // A secondary SSE connection failure degrades to the HTTP poll.
     jest.useFakeTimers();
     mockFetchRemoteStatus.mockResolvedValue('open');
     onError?.();
@@ -105,17 +105,17 @@ describe('subscribeToCanteenStatus (android)', () => {
     const handler = jest.fn();
     const unsubscribe = subscribeToCanteenStatus(handler);
 
-    
+    // Advance a poll tick: previous null, remote open -> notify.
     await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS);
     expect(handler).toHaveBeenCalledTimes(1);
     expect(mockFetchRemoteStatus).toHaveBeenCalledTimes(1);
 
-    
+    // Same value as previous tick: no notification.
     mockAsyncGetItem.mockResolvedValue(JSON.stringify('open'));
     await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS);
     expect(handler).toHaveBeenCalledTimes(1);
 
-    
+    // Stopped after unsubscribe: no further work.
     unsubscribe();
     await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 2);
     expect(handler).toHaveBeenCalledTimes(1);

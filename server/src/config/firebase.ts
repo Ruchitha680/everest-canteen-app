@@ -44,13 +44,18 @@ export function ensureFirebaseAdminApp(): App {
   return initializeApp(projectId ? { projectId } : {});
 }
 
-
+/**
+ * Every canteen document lives in the project's named `canteen` Firestore
+ * database — never in `(default)`. The client hard-codes the same fallback
+ * (EXPO_PUBLIC_FIRESTORE_DATABASE_ID), so both sides always meet in one
+ * database.
+ */
 export const FIRESTORE_DATABASE_ID =
   process.env.FIRESTORE_DATABASE_ID ?? 'canteen';
 
 let cachedFirestore: Firestore | undefined;
 
-
+/** Admin handle for the named `canteen` Firestore database. */
 export function getCanteenFirestore(): Firestore {
   cachedFirestore ??= getFirestore(
     ensureFirebaseAdminApp(),

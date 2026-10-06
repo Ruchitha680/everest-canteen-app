@@ -333,8 +333,8 @@ describe('customer cancel on the Orders screen', () => {
       await flushMicrotasks();
     });
 
-    
-    
+    // The modal keeps its children mounted through the 250ms exit animation,
+    // so the body prop is still readable after the order is cleared.
     const dialogs = tree.root.findAllByProps({
       title: strings.orders.cancelDialogTitle,
     });

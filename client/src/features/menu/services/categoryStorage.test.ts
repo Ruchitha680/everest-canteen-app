@@ -314,7 +314,7 @@ describe('subscribeToCategories snapshot + storage events (web)', () => {
       JSON.stringify([DESSERTS, GRILLS]),
     );
 
-    
+    // Re-delivery of identical data must not notify again.
     mockAsyncGetItem.mockResolvedValue(JSON.stringify([DESSERTS, GRILLS]));
     onCategories?.([DESSERTS, GRILLS]);
     await flush();
@@ -372,7 +372,7 @@ describe('subscribeToCategories polling + SSE fallback (web, realtime off)', () 
       JSON.stringify([DESSERTS, GRILLS]),
     );
 
-    
+    // Identical remote data on the next tick must not double-notify.
     mockAsyncGetItem.mockResolvedValue(JSON.stringify([DESSERTS, GRILLS]));
     await jest.advanceTimersByTimeAsync(2000);
     expect(handler).toHaveBeenCalledTimes(1);
@@ -422,10 +422,10 @@ describe('subscribeToCategories polling + SSE fallback (web, realtime off)', () 
     await Promise.resolve();
     expect(handler).toHaveBeenCalledTimes(1);
 
-    
+    // SSE pushes again — identical data, no double notify.
     expect(handler).toHaveBeenCalledTimes(1);
 
-    
+    // SSE failure degrades to the HTTP poll fallback.
     sseOnError?.();
     await jest.advanceTimersByTimeAsync(2000);
     expect(handler).toHaveBeenCalledTimes(2);

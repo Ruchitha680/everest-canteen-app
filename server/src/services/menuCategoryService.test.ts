@@ -172,8 +172,8 @@ describe('menuCategoryService', () => {
 
     expect(created.id).toBe('custom-123');
 
-    
-    
+    // Delete uses the same stored id the chef holds locally; the doc is
+    // removed so the realtime channel reflects it immediately.
     await deleteCategory('custom-123');
 
     const categories = await listCategories();
@@ -215,7 +215,7 @@ describe('menuCategoryService', () => {
       CategoryNotEmptyError,
     );
 
-    
+    // Still present after the blocked delete.
     const categories = await listCategories();
     expect(categories.some((category) => category.id === created.id)).toBe(
       true,
@@ -303,9 +303,9 @@ describe('menuCategoryService firestore store', () => {
       { id: 'item-1', categoryId: 'custom-desserts', name: 'Gulab Jamun' },
     ]);
 
-    
-    
-    
+    // NOTE: withFirestore wraps the category-not-empty error into a store
+    // unavailable error (CategoryNotEmptyError is not a recognised domain
+    // error there), so the observed failure differs from the in-memory path.
     await expect(deleteCategory('custom-desserts')).rejects.toThrow(
       'Category still has items',
     );

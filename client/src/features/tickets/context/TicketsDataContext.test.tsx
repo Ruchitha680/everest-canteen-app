@@ -86,7 +86,7 @@ let snapshot: {
   deleteTicket: (id: string) => Promise<boolean>;
 } | null = null;
 
-
+/** Latest onTickets handler handed to the realtime subscription. */
 let pushTickets: ((tickets: Ticket[]) => void) | null = null;
 
 function ctx() {
@@ -324,8 +324,8 @@ describe('TicketsDataContext', () => {
       ctx().setReportFormOpen(true, 'TKT-100001');
     });
 
-    
-    
+    // A realtime snapshot delivers the patched copy before the edit is saved
+    // — it must not update the card behind the still-open edit form.
     await act(async () => {
       pushTickets?.([edited]);
     });
@@ -336,7 +336,7 @@ describe('TicketsDataContext', () => {
       ctx().setReportFormOpen(false);
     });
 
-    
+    // The form closed without a successful save: the list keeps the old copy.
     expect(ctx().tickets[0]?.title).toBe('Fan noisy');
   });
 

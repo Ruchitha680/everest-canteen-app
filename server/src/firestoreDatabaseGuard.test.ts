@@ -28,7 +28,7 @@ describe('firestore database guard', () => {
     for (const root of ROOTS) {
       for (const file of tsFiles(root)) {
         const source = readFileSync(file, 'utf8');
-        
+        // Bare call with no app/db arguments targets (default).
         const bare = /(?<![\w.])getFirestore\(\s*\)/g;
         if (bare.test(source)) {
           offenders.push(file.replace(`${process.cwd()}/`, ''));

@@ -199,8 +199,8 @@ describe('registerToken and removeToken atomicity', () => {
     const reference = {
       exists,
       data: () => docData,
-      
-      
+      // The real implementation calls tx.get(ref) inside the transaction — the
+      // same reference object it built via collection().doc(uid).
       ref: jest.fn(),
     };
     const tx: Tx = {

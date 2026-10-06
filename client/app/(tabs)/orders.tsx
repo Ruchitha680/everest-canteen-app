@@ -8,7 +8,7 @@ import { KitchenScreen } from '../../src/features/kitchen/components/KitchenScre
 import { OrdersScreen } from '../../src/features/orders/components/OrdersScreen/OrdersScreen';
 import { dimensions } from '../../src/theme/dimensions';
 
-
+/** Protected orders route (spec 010): membership enforced by AuthGuard. */
 export default function OrdersRoute() {
   return (
     <AuthGuard>
@@ -21,7 +21,7 @@ function OrdersGate() {
   const { width } = useWindowDimensions();
   const session = useSession();
 
-  
+  // AuthGuard guarantees a role here; this stays as a TS-narrowing safety.
   if (!isRole(session.role)) {
     return <Redirect href="/sign-in" />;
   }

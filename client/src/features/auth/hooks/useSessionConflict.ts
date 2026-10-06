@@ -119,7 +119,7 @@ export function useSessionConflict(): UseSessionConflictReturn {
           deviceId: deviceId ?? undefined,
         };
 
-        
+        // Best-effort: a token failure must never prevent a takeover attempt.
         const fcmToken = await fcmTokenPromise;
         const attempt = (): Promise<SessionCheckResult> =>
           withTimeout(

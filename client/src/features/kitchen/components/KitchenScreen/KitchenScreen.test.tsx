@@ -675,8 +675,8 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       });
       await act(async () => {});
 
-      
-      
+      // The modal keeps its children mounted through the exit animation, so
+      // the body prop is still readable after the order is cleared.
       const dialogs = tree.root.findAllByProps({
         title: strings.kitchen.cancelDialogTitle,
       });

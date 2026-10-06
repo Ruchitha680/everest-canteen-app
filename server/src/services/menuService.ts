@@ -185,8 +185,8 @@ function stripInternalFields(record: MenuRecord): ApiMenuItem {
     imageUrl: record.imageUrl ?? null,
     isAvailable: record.isAvailable,
     minQuantity: record.minQuantity ?? null,
-    
-    
+    // Legacy docs predating the maxQuantity field carry no value; default
+    // them to the standard ceiling so the "+" button is always bounded.
     maxQuantity:
       typeof record.maxQuantity === 'number'
         ? record.maxQuantity

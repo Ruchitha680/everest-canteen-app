@@ -2,8 +2,8 @@ const IPHONE_UA_PATTERN = /iPhone/;
 const IPAD_UA_PATTERN = /iPad/;
 const MACINTEL_PLATFORM = 'MacIntel';
 const IOS_TOUCH_POINTS_MIN = 1;
-const SAFARI_UA_TOKEN = /Safari\
-const IOS_NON_SAFARI_UA_PATTERN = /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|Brave\
+const SAFARI_UA_TOKEN = /Safari\//;
+const IOS_NON_SAFARI_UA_PATTERN = /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|Brave\//;
 
 export function isIOSWeb(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {

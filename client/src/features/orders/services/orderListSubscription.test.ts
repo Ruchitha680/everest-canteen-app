@@ -94,9 +94,9 @@ describe('subscribeToOrderList', () => {
       expect(config.subscribeSse).not.toHaveBeenCalled();
     });
 
-    
-    
-    
+    // The privacy-critical case: a user-order snapshot without a uid filter
+    // would deliver every customer's orders. With no uid the snapshot must be
+    // skipped entirely and the list must degrade to polling its own endpoint.
     it('never subscribes unfiltered when a required uid is unavailable', () => {
       const config = buildConfig({ requireUid: () => null });
 
@@ -176,8 +176,8 @@ describe('subscribeToOrderList', () => {
       expect(config.handler).toHaveBeenCalledTimes(1);
     });
 
-    
-    
+    // A Firestore error must not silently double up on request volume by
+    // starting a poller alongside the broken snapshot.
     it('warns without polling when the snapshot reports an error', async () => {
       jest.useFakeTimers();
       let pushError: (() => void) | undefined;

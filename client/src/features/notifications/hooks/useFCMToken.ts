@@ -337,11 +337,11 @@ export function useFCMToken(): void {
       return;
     }
 
-    
-    
-    
-    
-    
+    // Registration is per-identity, but `isAuthenticated` is only a boolean. A
+    // Chef signing in behind a customer leaves it true across the swap, so the
+    // cached token and id token would still belong to the previous account, and
+    // the dedupe guard below would skip the re-registration outright - leaving
+    // the Chef with no token and every Chef push silently undeliverable.
     if (ownerUidRef.current !== uid) {
       ownerUidRef.current = uid;
       tokenRef.current = null;
@@ -379,8 +379,8 @@ export function useFCMToken(): void {
         cleanup = dispose;
       })
       .catch((err: unknown) => {
-        
-        
+        // A Chef whose token never registers is never notified about anything.
+        // This used to be discarded, leaving no trace of the failure at all.
         console.warn(
           `[FCM] could not register a push token for uid ${uid}:`,
           err,

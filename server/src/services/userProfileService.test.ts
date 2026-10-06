@@ -494,9 +494,9 @@ describe('deleteUserProfile', () => {
         delete: jest.fn().mockResolvedValue(undefined),
       };
     });
-    
-    
-    
+    // `hasOngoingOrders` fires the first `get()` on the orders query; the
+    // cleanup query in `deleteUserProfile` fires the second. Snapshot them by
+    // position so the block and the batch-deletion paths stay independent.
     const ongoingDocs = options.ongoingOrders ? [{}] : [];
     const uidDocs = Array.from({ length: options.orderDocs ?? 0 }, () => ({}));
     const snapshots = [ongoingDocs, uidDocs];
@@ -527,15 +527,15 @@ describe('deleteUserProfile', () => {
 
     await deleteUserProfile('uid-1');
 
-    
+    // No order documents exist, so the batch runs with nothing to delete.
     expect(batchDelete).not.toHaveBeenCalled();
     expect(batchCommit).toHaveBeenCalled();
-    
+    // The user profile document is removed.
     expect(userDocDelete).toHaveBeenCalled();
-    
+    // The single-doc-per-uid session and cart records are removed too.
     expect(mockDeleteSession).toHaveBeenCalledWith('uid-1');
     expect(mockDeleteCart).toHaveBeenCalledWith('uid-1');
-    
+    // Firebase Auth account is deleted.
     expect(mockAuth().deleteUser).toHaveBeenCalledWith('uid-1');
   });
 

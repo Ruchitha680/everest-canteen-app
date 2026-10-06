@@ -1,4 +1,8 @@
-
+/**
+ * Server logger facade. Writes to stdout/stderr so Firebase Cloud Functions
+ * capture the lines as Cloud Logging entries. Swap the implementation here
+ * (pino, a structured sink, ...) without touching call sites.
+ */
 function write(
   method: 'debug' | 'info' | 'warn' | 'error',
   args: unknown[],

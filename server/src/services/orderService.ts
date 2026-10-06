@@ -695,9 +695,9 @@ export async function cancelOrder(
     logger.error('[Order] Error emitting cancel change:', err);
   }
 
-  
-  
-  
+  // Synthesised rather than re-read: the transition already committed, and the
+  // sender only needs the actor to decide who to notify. Sent before the
+  // refund so a slow Razorpay call never delays the Chef.
   try {
     await sendOrderCancelledNotification({
       ...order,

@@ -19,7 +19,7 @@ describe('profileDisplayCache module hydration', () => {
   async function hydrate(): Promise<typeof import('./profileDisplayCache')> {
     jest.resetModules();
     const mod =
-      
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       require('./profileDisplayCache') as typeof import('./profileDisplayCache');
     await new Promise((resolve) => setTimeout(resolve, 0));
     return mod;
@@ -30,7 +30,7 @@ describe('profileDisplayCache module hydration', () => {
 
     jest.resetModules();
     const mod =
-      
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       require('./profileDisplayCache') as typeof import('./profileDisplayCache');
     const listener = jest.fn();
     mod.subscribeProfileDisplay(listener);
