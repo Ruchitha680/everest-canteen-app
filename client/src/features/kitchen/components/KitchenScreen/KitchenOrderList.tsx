@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import {
@@ -11,6 +11,7 @@ import type { UserContact } from '../../../tickets/services/userNameResolver';
 import type { QueueTab } from '../../hooks/useKitchenQueueScreen';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
+import { useSession } from '../../../auth/context/SessionContext';
 import { createStyles } from './KitchenOrderList.styles';
 
 export function KitchenOrderList({
@@ -50,6 +51,7 @@ export function KitchenOrderList({
 }) {
   const theme = useTheme();
   const responsive = useResponsive();
+  const session = useSession();
 
   const styles = useMemo(
     () => createStyles(theme, isCompact, { scale: responsive.scale }),
@@ -57,7 +59,7 @@ export function KitchenOrderList({
   );
 
   return (
-    <ScrollView
+    <FlatList
       key={queueTab}
       style={styles.list}
       showsVerticalScrollIndicator={false}
@@ -66,70 +68,72 @@ export function KitchenOrderList({
           ? 'kitchen-delivered-list'
           : 'kitchen-queue-list'
       }
-    >
-      {queueTab === 'delivered' ? (
-        <>
-          <Text style={styles.heading} testID="kitchen-delivered-heading">
-            {strings.orders.delivered}
-          </Text>
-          {doneOrders.length === 0 && deliveredList.length === 0 ? (
-            <View
-              style={[styles.emptyShell, styles.emptyCard]}
-              testID="kitchen-delivered-empty"
-            >
-              <Text style={styles.emptyText}>
-                {strings.orders.deliveredEmpty}
-              </Text>
-            </View>
-          ) : (
-            deliveredList.map((order) => (
-              <OrderCard
-                key={order.orderId}
-                order={order}
-                contact={contacts.get(order.uid)}
-                testIDs={deliveredTestIds.get(order.orderId)}
-              />
-            ))
-          )}
-        </>
-      ) : (
-        <>
-          <Text style={styles.heading}>{strings.kitchen.title}</Text>
-          {notice !== null ? (
-            <Text style={styles.notice} testID="kitchen-notice">
-              {notice}
+      data={queueTab === 'delivered' ? deliveredList : queue}
+      keyExtractor={(item) => item.orderId}
+      renderItem={({ item: order }) =>
+        queueTab === 'delivered' ? (
+          <OrderCard
+            order={order}
+            contact={contacts.get(order.uid)}
+            testIDs={deliveredTestIds.get(order.orderId)}
+            idToken={session.idToken}
+          />
+        ) : (
+          <OrderCard
+            order={order}
+            contact={contacts.get(order.uid)}
+            onMarkDone={() => onMarkDone(order)}
+            markingDone={markingInProgress.has(order.orderId)}
+            showStatusActions
+            onAccept={
+              refundFeatureEnabled ? () => onAccept(order) : undefined
+            }
+            onCancel={
+              refundFeatureEnabled ? () => onCancel(order) : undefined
+            }
+            accepting={acceptingInProgress.has(order.orderId)}
+            cancelling={cancellingInProgress.has(order.orderId)}
+            testIDs={queueTestIds.get(order.orderId)}
+            idToken={session.idToken}
+          />
+        )
+      }
+      ListHeaderComponent={
+        queueTab === 'delivered' ? (
+          <>
+            <Text style={styles.heading} testID="kitchen-delivered-heading">
+              {strings.orders.delivered}
             </Text>
-          ) : null}
-          {queue.length === 0 ? (
-            <View
-              style={[styles.emptyShell, styles.emptyCard]}
-              testID="kitchen-empty"
-            >
-              <Text style={styles.emptyText}>{strings.kitchen.empty}</Text>
-            </View>
-          ) : (
-            queue.map((order) => (
-              <OrderCard
-                key={order.orderId}
-                order={order}
-                contact={contacts.get(order.uid)}
-                onMarkDone={() => onMarkDone(order)}
-                markingDone={markingInProgress.has(order.orderId)}
-                showStatusActions
-                onAccept={
-                  refundFeatureEnabled ? () => onAccept(order) : undefined
-                }
-                onCancel={
-                  refundFeatureEnabled ? () => onCancel(order) : undefined
-                }
-                accepting={acceptingInProgress.has(order.orderId)}
-                cancelling={cancellingInProgress.has(order.orderId)}
-                testIDs={queueTestIds.get(order.orderId)}
-              />
-            ))
-          )}
-        </>
-      )}
-    </ScrollView>
+            {doneOrders.length === 0 && deliveredList.length === 0 ? (
+              <View
+                style={[styles.emptyShell, styles.emptyCard]}
+                testID="kitchen-delivered-empty"
+              >
+                <Text style={styles.emptyText}>
+                  {strings.orders.deliveredEmpty}
+                </Text>
+              </View>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Text style={styles.heading}>{strings.kitchen.title}</Text>
+            {notice !== null ? (
+              <Text style={styles.notice} testID="kitchen-notice">
+                {notice}
+              </Text>
+            ) : null}
+            {queue.length === 0 ? (
+              <View
+                style={[styles.emptyShell, styles.emptyCard]}
+                testID="kitchen-empty"
+              >
+                <Text style={styles.emptyText}>{strings.kitchen.empty}</Text>
+              </View>
+            ) : null}
+          </>
+        )
+      }
+    />
   );
 }
