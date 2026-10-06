@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -43,7 +44,7 @@ export function AppSelectDropdown({
   backdropRect,
 }: AppSelectDropdownProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const gap = theme.spacing.xs;
   let floatPosition: StyleProp<ViewStyle> = null;
