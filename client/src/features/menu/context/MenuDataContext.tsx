@@ -223,10 +223,11 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     const pendingPhoto = imagePreviewUri
       ? preparedMenuImageFromUri(imagePreviewUri)
       : null;
-    const nothingToUpload: ItemSaveResult = {
+    const nothingToUpload = (itemId: string): ItemSaveResult => ({
+      itemId,
       photoUrl: null,
       photoError: null,
-    };
+    });
 
     if (existingItemId === undefined) {
       const created: MenuItem = {
@@ -245,13 +246,17 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
           syncCreatedItem({ ...created, imageUrl: null }),
         );
         if (!pendingPhoto || !pushed) {
-          return nothingToUpload;
+          return nothingToUpload(created.id);
         }
         const upload = await trackWrite(
           syncItemPhotoUpload(created.id, pendingPhoto),
         );
         applyImageUrl(created.id, upload.imageUrl);
-        return { photoUrl: upload.imageUrl, photoError: upload.error };
+        return {
+          itemId: created.id,
+          photoUrl: upload.imageUrl,
+          photoError: upload.error,
+        };
       })();
     }
 
@@ -275,7 +280,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
 
     if (!pendingPhoto) {
       trackWriteVoid(syncUpdatedItem(existingItemId, fields));
-      return Promise.resolve(nothingToUpload);
+      return Promise.resolve(nothingToUpload(existingItemId));
     }
     return (async () => {
       await trackWrite(syncUpdatedItem(existingItemId, fields));
@@ -283,7 +288,11 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
         syncItemPhotoUpload(existingItemId, pendingPhoto),
       );
       applyImageUrl(existingItemId, upload.imageUrl ?? previousImageUrl);
-      return { photoUrl: upload.imageUrl, photoError: upload.error };
+      return {
+        itemId: existingItemId,
+        photoUrl: upload.imageUrl,
+        photoError: upload.error,
+      };
     })();
   }
 
