@@ -289,6 +289,13 @@ export const OrderCard = memo(function OrderCard({
           style={styles.cookingRequest}
         >
           <Text style={styles.cookingRequestText}>{order.cookingRequest}</Text>
+          {showContact ? (
+            <View style={styles.cookingRequestDisclaimer}>
+              <Text style={styles.cookingRequestDisclaimerText}>
+                {strings.orders.customizeOrderDisclaimer}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
       <View style={styles.totalBand}>

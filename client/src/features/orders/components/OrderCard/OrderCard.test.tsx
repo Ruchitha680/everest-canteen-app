@@ -726,6 +726,24 @@ describe('OrderCard cooking requests', () => {
     ).toBeDefined();
   });
 
+  it('shows the no-refund disclaimer on the chef card', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST);
+
+    expect(
+      requestBlock(tree).findByProps({
+        children: strings.orders.customizeOrderDisclaimer,
+      }),
+    ).toBeDefined();
+  });
+
+  it('omits the no-refund disclaimer on the customer card', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST, { showContact: false });
+
+    expect(occurrencesOf(tree, strings.orders.customizeOrderDisclaimer)).toBe(
+      0,
+    );
+  });
+
   it('shows the instructions below the items on the customer card', async () => {
     const tree = await renderCard(ORDER_WITH_REQUEST, { showContact: false });
 
