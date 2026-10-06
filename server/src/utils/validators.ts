@@ -1,18 +1,11 @@
 import { ProfileValidationError } from '../services/userProfileService';
 import { getChefEmail } from '../config/env';
+import { isValidIndianPhone } from './phone';
 
 export const PERSON_NAME_PATTERN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
 export const NAME_MAX_LENGTH = 20;
-export const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/**
- * Guards whether an email's domain is accepted by the auth/auth-adjacent
- * endpoints. Accepts the configured Everest Engineering domain OR the configured
- * chef email (which may live on a foreign domain, e.g. gmail.com). Callers
- * should validate the email shape with EMAIL_PATTERN first. A missing chef-email
- * config simply disables that special case.
- */
 export function isAcceptedEmail(
   email: string,
   opts: { everestEmailDomain: string },
@@ -49,21 +42,6 @@ export function validatePersonName(rawName: string): string | null {
   return null;
 }
 
-export function validateIndianMobile(rawNumber: string): string | null {
-  const value = rawNumber.trim();
-  if (value.length === 0) {
-    return 'Please enter your mobile number.';
-  }
-  if (!INDIAN_MOBILE_PATTERN.test(value)) {
-    return 'Enter a valid 10-digit mobile number starting with 6-9.';
-  }
-  return null;
-}
-
-/**
- * Edit-profile guard: applies the Indian mobile + letter-only name rules and
- * raises the first failure as a validation error.
- */
 export function assertValidProfileEdits(
   fullName: string,
   phoneNumber: string,
@@ -72,8 +50,9 @@ export function assertValidProfileEdits(
   if (nameError !== null) {
     throw new ProfileValidationError(nameError);
   }
-  const phoneError = validateIndianMobile(phoneNumber);
-  if (phoneError !== null) {
-    throw new ProfileValidationError(phoneError);
+  if (!isValidIndianPhone(phoneNumber)) {
+    throw new ProfileValidationError(
+      'Enter a valid 10-digit mobile number starting with 6-9.',
+    );
   }
 }

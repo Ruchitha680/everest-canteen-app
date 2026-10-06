@@ -608,7 +608,23 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     });
 
     expect(result.order.userName).toBe('Aisha Khan');
-    expect(result.order.userPhone).toBe('9876543210');
+    expect(result.order.userPhone).toBe('+919876543210');
+  });
+
+  it('normalizes a legacy +1 customer phone on the fallback path', async () => {
+    setupHappyPath();
+
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: signatureFor(
+        CONFIRMATION.razorpayOrderId,
+        CONFIRMATION.razorpayPaymentId,
+      ),
+      customerName: 'Test User',
+      customerPhone: '+19876543210',
+    });
+
+    expect(result.order.userPhone).toBe('+919876543210');
   });
 
   it('skips the placed notification when the user document is missing', async () => {

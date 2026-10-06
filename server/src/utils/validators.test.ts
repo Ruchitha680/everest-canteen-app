@@ -2,7 +2,6 @@ import { ProfileValidationError } from '../services/userProfileService';
 import {
   assertValidProfileEdits,
   isAcceptedEmail,
-  validateIndianMobile,
   validatePersonName,
 } from './validators';
 
@@ -37,7 +36,7 @@ describe('isAcceptedEmail', () => {
 describe('validatePersonName', () => {
   it.each([
     ['Test', 'single word'],
-    ['Test Member', 'multi word'],
+    ['Test User', 'multi word'],
     ['  Ravi Kumar  ', 'surrounding whitespace is trimmed'],
     ['Test ', 'trailing space is trimmed before checking'],
   ])('accepts %s (%s)', (name) => {
@@ -56,7 +55,7 @@ describe('validatePersonName', () => {
   });
 
   it('calls out extra spaces explicitly instead of the letters rule', () => {
-    expect(validatePersonName('Test  Member')).toBe(
+    expect(validatePersonName('Test  User')).toBe(
       'Please remove extra spaces in the name.',
     );
   });
@@ -68,35 +67,10 @@ describe('validatePersonName', () => {
   });
 });
 
-describe('validateIndianMobile', () => {
-  it.each(['9876543210', '6000000000', '9999999999'])(
-    'accepts %s',
-    (number) => {
-      expect(validateIndianMobile(number)).toBeNull();
-    },
-  );
-
-  it.each([
-    ['', 'empty'],
-    ['   ', 'whitespace only'],
-    ['1234567890', 'starts with 1'],
-    ['5987654321', 'starts with 5'],
-    ['987654321', 'only 9 digits'],
-    ['98765432100', '11 digits'],
-    ['98765 43210', 'contains a space'],
-    ['+919876543210', 'country code prefix'],
-    ['98765O4321', 'letter o inside'],
-    ['98765-43210', 'dash inside'],
-  ])('rejects %p (%s) with a friendly message', (number) => {
-    const error = validateIndianMobile(number as string);
-    expect(error).toMatch(/mobile number|6-9|10-digit/i);
-  });
-});
-
 describe('assertValidProfileEdits', () => {
   it('passes for a valid name and Indian mobile', () => {
     expect(() =>
-      assertValidProfileEdits('Test Member', '9876543210'),
+      assertValidProfileEdits('Test User', '9876543210'),
     ).not.toThrow();
   });
 
@@ -109,8 +83,17 @@ describe('assertValidProfileEdits', () => {
     );
   });
 
+  it('passes for a valid name and a country-prefixed Indian mobile', () => {
+    expect(() =>
+      assertValidProfileEdits('Test User', '+919876543210'),
+    ).not.toThrow();
+  });
+
   it('raises the phone failure when the name is fine', () => {
-    expect(() => assertValidProfileEdits('Test', '+919876543210')).toThrow(
+    expect(() => assertValidProfileEdits('Test', '1234567890')).toThrow(
+      /mobile number/i,
+    );
+    expect(() => assertValidProfileEdits('Test', '+441234567890')).toThrow(
       /mobile number/i,
     );
   });

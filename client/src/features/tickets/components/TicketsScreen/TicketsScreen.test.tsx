@@ -3,7 +3,7 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
 }));
 
 import { act } from 'react';
-import { Text } from 'react-native';
+import { FlatList, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { router } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -212,6 +212,24 @@ function findOne(tree: renderer.ReactTestRenderer, testID: string) {
 
 function exists(tree: renderer.ReactTestRenderer, testID: string): boolean {
   return tree.root.findAll((node) => node.props.testID === testID).length > 0;
+}
+
+function containsTestId(node: unknown, testID: string): boolean {
+  if (node === null || typeof node !== 'object') {
+    return false;
+  }
+
+  const element = node as { props?: Record<string, unknown> };
+
+  if (element.props?.testID === testID) {
+    return true;
+  }
+
+  const children = element.props?.children;
+
+  const list = Array.isArray(children) ? children : [children];
+
+  return list.some((child) => containsTestId(child, testID));
 }
 
 function texts(tree: renderer.ReactTestRenderer): unknown[] {
@@ -461,9 +479,6 @@ describe('TicketsScreen', () => {
       findOne(tree, 'report-description').props.onChangeText('Under the sink');
     });
 
-    // A realtime snapshot (Firestore can beat the POST response on web)
-    // already contains the new ticket — it must not surface behind the
-    // still-open form.
     await act(async () => {
       pushTickets([...USER_LIST, created]);
     });
@@ -671,8 +686,6 @@ describe('TicketsScreen', () => {
         findOne(tree, 'report-title').props.onChangeText('Rewired fan');
       });
 
-      // A realtime snapshot already contains the patched copy — it must not
-      // update the card behind the still-open edit form.
       await act(async () => {
         pushTickets([
           ...USER_LIST.filter((t) => t.id !== 'TKT-100001'),
@@ -1043,6 +1056,64 @@ describe('TicketsScreen', () => {
       expect(banner.findByType(Text).props.children).toBe(
         strings.tickets.actionFailed,
       );
+    });
+
+    it('keeps the error banner out of the sticky filter bar', async () => {
+      makeSession('user-1', 'user');
+
+      mockDeleteTicket.mockRejectedValue(new ApiError(0, 'NETWORK', 'down'));
+
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'delete-TKT-100001').props.onPress();
+      });
+
+      await act(async () => {
+        findOne(tree, 'confirm-delete-accept').props.onPress();
+      });
+
+      const list = tree.root.findByType(FlatList);
+
+      expect(
+        containsTestId(list.props.ListHeaderComponent, 'tickets-action-error'),
+      ).toBe(false);
+
+      const errorRow = list.props.data.find(
+        (row: { kind: string }) => row.kind === 'error',
+      );
+
+      expect(errorRow).toBeDefined();
+      expect(errorRow.rowKey).toBe('tickets-action-error-row');
+
+      expect(list.props.data[0]).toBe(errorRow);
+
+      expect(list.props.keyExtractor(errorRow)).toBe(
+        'tickets-action-error-row',
+      );
+    });
+
+    it('renders the error banner above the empty state when no tickets match', async () => {
+      makeSession('user-1', 'user');
+
+      mockDeleteTicket.mockRejectedValue(new ApiError(0, 'NETWORK', 'down'));
+
+      const tree = await renderScreen('user');
+
+      await act(async () => {
+        findOne(tree, 'delete-TKT-100001').props.onPress();
+      });
+
+      await act(async () => {
+        findOne(tree, 'confirm-delete-accept').props.onPress();
+      });
+
+      await act(async () => {
+        findOne(tree, 'menu-search-input').props.onChangeText('zzzznomatch');
+      });
+
+      expect(exists(tree, 'search-empty-state')).toBe(true);
+      expect(exists(tree, 'tickets-action-error')).toBe(true);
     });
   });
 
