@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -23,7 +23,10 @@ export function Toast({
 }: ToastProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const styles = createStyles(theme, insets.top);
+  const styles = useMemo(
+    () => createStyles(theme, insets.top),
+    [theme, insets.top],
+  );
   const palette = getToastPalette(theme)[type];
   const progress = useRef(new Animated.Value(0)).current;
   const onDismissRef = useRef(onDismiss);
