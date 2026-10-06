@@ -78,7 +78,46 @@ export const createStyles = ({
       marginHorizontal: -spacing.lg,
     },
     userRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      flexWrap: 'wrap',
+    },
+    userIdentity: {
       gap: 2,
+      flexShrink: 1,
+      minWidth: 0,
+    },
+    headerRequestSlot: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 0,
+    },
+    requestButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      borderRadius: radius.statusPill,
+      borderWidth: 1,
+      borderColor: colors.accent,
+      backgroundColor: 'transparent',
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+    },
+    requestButtonOpen: {
+      backgroundColor: colors.accent,
+    },
+    requestButtonPressed: {
+      opacity: 0.75,
+    },
+    requestButtonLabel: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.xs,
+      color: colors.accent,
+    },
+    requestButtonLabelOpen: {
+      color: colors.textOnAccent,
     },
     userName: {
       fontFamily: typography.family.semibold,
@@ -107,6 +146,27 @@ export const createStyles = ({
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.muted,
+    },
+    cookingRequest: {
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
+      backgroundColor: colors.accentSoft,
+      borderRadius: radius.control,
+      borderLeftWidth: 2,
+      borderLeftColor: colors.accent,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+    },
+    cookingRequestLabel: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.xs,
+      color: colors.accent,
+    },
+    cookingRequestText: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.xs,
+      color: colors.textSecondary,
+      ...typography.wrap,
     },
     totalBand: {
       flexDirection: 'row',

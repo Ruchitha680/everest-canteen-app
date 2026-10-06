@@ -1,5 +1,5 @@
 import renderer, { act } from 'react-test-renderer';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { lightColors as colors } from '../../../../theme/colors';
@@ -75,6 +75,20 @@ async function renderCard(
     );
   });
   return tree;
+}
+
+function occurrencesOf(
+  tree: renderer.ReactTestRenderer,
+  value: string,
+): number {
+  return tree.root
+    .findAllByType(Text)
+    .flatMap((node) =>
+      Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children],
+    )
+    .filter((child): child is string => child === value).length;
 }
 
 beforeEach(() => {
@@ -688,5 +702,110 @@ describe('OrderCard', () => {
         tree.root.findByProps({ children: strings.orders.confirmed }),
       ).toBeDefined();
     });
+  });
+});
+
+describe('OrderCard cooking requests', () => {
+  const ORDER_WITH_REQUEST: OrderSummary = {
+    ...ORDER,
+    cookingRequest: 'less spicy, no onions',
+  };
+
+  function toggle(tree: renderer.ReactTestRenderer, testID?: string) {
+    return tree.root.findByProps({
+      testID: testID ?? 'cooking-request-toggle-ORD-2633',
+    });
+  }
+
+  function requestBlock(tree: renderer.ReactTestRenderer, testID?: string) {
+    return tree.root.findByProps({ testID: testID ?? 'cooking-request' });
+  }
+
+  it('never renders the request text before the toggle is pressed', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST);
+
+    expect(() => requestBlock(tree)).toThrow();
+    expect(() =>
+      tree.root.findByProps({ children: 'less spicy, no onions' }),
+    ).toThrow();
+  });
+
+  it('reveals the single request for the whole order on tap', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST);
+
+    await act(async () => {
+      toggle(tree).props.onPress();
+    });
+
+    expect(
+      requestBlock(tree).findByProps({ children: 'less spicy, no onions' }),
+    ).toBeDefined();
+  });
+
+  it('hides the request again when the toggle is pressed twice', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST);
+
+    await act(async () => {
+      toggle(tree).props.onPress();
+    });
+    await act(async () => {
+      toggle(tree).props.onPress();
+    });
+
+    expect(() => requestBlock(tree)).toThrow();
+  });
+
+  it('offers no toggle when the order carries no request (FR-010)', async () => {
+    const tree = await renderCard(ORDER);
+
+    expect(() => toggle(tree)).toThrow();
+    expect(() => requestBlock(tree)).toThrow();
+  });
+
+  it('treats a whitespace-only request as no request', async () => {
+    const tree = await renderCard({ ...ORDER, cookingRequest: '   ' });
+
+    expect(() => toggle(tree)).toThrow();
+  });
+
+  it('shows the toggle exactly once when the contact row is displayed', async () => {
+    const tree = await renderCard({
+      ...ORDER_WITH_REQUEST,
+      userName: 'UMA GUDE',
+      userPhone: '+91 8123674699',
+    });
+
+    expect(tree.root.findByProps({ children: 'UMA GUDE' })).toBeDefined();
+    expect(occurrencesOf(tree, strings.orders.cookingRequestLabel)).toBe(1);
+    expect(toggle(tree).props.accessibilityRole).toBe('button');
+  });
+
+  it('labels the toggle with its show/hide state for screen readers', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST);
+
+    expect(toggle(tree).props.accessibilityLabel).toBe(
+      `${strings.orders.cookingRequestLabel} ${strings.orders.showCookingRequest}`,
+    );
+
+    await act(async () => {
+      toggle(tree).props.onPress();
+    });
+
+    expect(toggle(tree).props.accessibilityLabel).toBe(
+      `${strings.orders.cookingRequestLabel} ${strings.orders.hideCookingRequest}`,
+    );
+  });
+
+  it('keeps the legacy request-free order shape unchanged', async () => {
+    const tree = await renderCard(ORDER);
+
+    expect(occurrencesOf(tree, strings.orders.cookingRequestLabel)).toBe(0);
+    expect(
+      tree.root.findByProps({ children: '2× Aloo Paratha' }),
+    ).toBeDefined();
+    expect(tree.root.findByProps({ children: '1× Lassi' })).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.orders.totalLabel }),
+    ).toBeDefined();
   });
 });
