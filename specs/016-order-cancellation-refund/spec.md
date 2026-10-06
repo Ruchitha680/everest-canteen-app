@@ -138,8 +138,10 @@ non-refundable.
 - **FR-010**: The webhook handler MUST process `refund.processed` and
   `refund.failed` so a settled refund is reflected even if the original
   response was lost.
-- **FR-011**: The kitchen queue query MUST return `Confirmed`, `Accepted`, and
-  `Cancelled` orders so the chef retains a record of cancelled orders.
+- **FR-011**: The kitchen queue query MUST return `Confirmed` and `Accepted`
+  orders only; cancelled orders MUST be served by the cancelled-history query
+  (`?status=Cancelled`) so the chef retains a record on the Cancelled tab
+  without the On going list showing stale work.
 - **FR-012**: The account-deletion ongoing-order gate MUST treat `Confirmed` and
   `Accepted` as ongoing and MUST NOT treat `Cancelled` as ongoing.
 - **FR-013**: The cancel dialog on both the chef and customer screens MUST name
@@ -190,7 +192,9 @@ non-refundable.
    refund; the sweep later completes it; no duplicate refund is ever created.
 5. Both dialogs name the exact refund amount and confirm with "Cancel &
    Refund".
-6. The kitchen queue returns `Confirmed`, `Accepted`, and `Cancelled` orders.
+6. The kitchen queue returns `Confirmed` and `Accepted` orders; cancelled
+   orders are returned by `?status=Cancelled` and appear only on the Cancelled
+   tab.
 7. The policy page no longer contradicts the implemented behaviour.
 8. All quality gates pass.
 
