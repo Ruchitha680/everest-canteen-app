@@ -139,7 +139,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return;
       }
       userRef.current = user;
-      (user as any).getIdToken?.().then((t: string) => {
+      (user as { getIdToken?: () => Promise<string> } | null)?.getIdToken?.().then((t: string) => {
         if (mountedRef.current && userRef.current === user) {
           setIdToken(t);
         }
@@ -190,8 +190,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         user ? { uid: user.uid, email: user.email ?? '' } : null,
         wasResolvedBefore,
       );
-    void (user as any)?.getIdToken?.().then((t: string) => {
-      if (mountedRef.current && userRef.current?.uid === (user as any)?.uid) {
+    void (user as { getIdToken?: () => Promise<string>; uid?: string } | null)?.getIdToken?.().then((t: string) => {
+      if (mountedRef.current && userRef.current?.uid === user?.uid) {
         setIdToken(t);
       }
     });
