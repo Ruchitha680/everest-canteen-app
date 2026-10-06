@@ -713,7 +713,11 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
                 json: async () => ({ error: { message: 'upload failed' } }),
               };
             }
-            return { ok: true, status: 200, json: async () => ({ imageUrl }) };
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({ item: { id: 'x', imageUrl } }),
+            };
           }
           return {
             ok: true,
@@ -881,6 +885,7 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
     it('resolves the save with the stored photo url', async () => {
       routeFetch();
       await expect(saveAndAwait(NEW_WITH_PHOTO)).resolves.toEqual({
+        itemId: expect.any(String),
         photoUrl: REMOTE_PHOTO,
         photoError: null,
       });
@@ -889,6 +894,7 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
     it('resolves the save with the reason the server rejected the photo', async () => {
       routeFetch({ uploadOk: false });
       await expect(saveAndAwait(NEW_WITH_PHOTO)).resolves.toEqual({
+        itemId: expect.any(String),
         photoUrl: null,
         photoError: 'upload failed',
       });
