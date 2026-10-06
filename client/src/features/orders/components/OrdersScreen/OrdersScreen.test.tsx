@@ -1485,9 +1485,7 @@ describe('OrdersScreen', () => {
     mockPendingRazorpayOrderId.push(SESSION.razorpayOrderId);
     mockResolvePaymentStatus.mockResolvedValue({ paid: true });
 
-    act(() => {
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
+    document.dispatchEvent(new Event('visibilitychange'));
 
     await act(async () => {
       await flushMicrotasks();
@@ -1790,6 +1788,7 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     });
 
     mockCreateCheckoutSession.mockResolvedValue(SESSION);
+
     mockOpenCheckout.mockResolvedValue({
       kind: 'cancelled',
     });
@@ -2425,6 +2424,40 @@ describe('OrdersScreen cooking requests (016 US3/US4)', () => {
     );
   });
 
+  it('shows the saved request in the cart without a cooking request label', async () => {
+    mockCookingRequest = 'less spicy, no onions';
+
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    await act(async () => {
+      await tree.root.findByProps({ children: 'set-request' }).props.onPress();
+    });
+
+    const block = tree.root.findByProps({
+      testID: 'cart-cooking-request',
+    });
+
+    expect(
+      block.findByProps({
+        children: 'less spicy, no onions',
+      }),
+    ).toBeDefined();
+
+    expect(() =>
+      block.findByProps({
+        children: strings.orders.cookingRequestLabel,
+      }),
+    ).toThrow();
+  });
+
   it('renders the saved request once for the order on the customer Ongoing list', async () => {
     const tree = await renderOngoing([
       {
@@ -2454,26 +2487,6 @@ describe('OrdersScreen cooking requests (016 US3/US4)', () => {
       },
     ]);
 
-    expect(
-      tree.root.findByProps({
-        testID: 'cooking-request-toggle-ORD-5555',
-      }),
-    ).toBeDefined();
-
-    expect(() =>
-      tree.root.findByProps({
-        testID: 'cooking-request',
-      }),
-    ).toThrow();
-
-    await act(async () => {
-      tree.root
-        .findByProps({
-          testID: 'cooking-request-toggle-ORD-5555',
-        })
-        .props.onPress();
-    });
-
     const block = tree.root.findByProps({
       testID: 'cooking-request',
     });
@@ -2483,6 +2496,12 @@ describe('OrdersScreen cooking requests (016 US3/US4)', () => {
         children: 'less spicy, no onions',
       }),
     ).toBeDefined();
+
+    expect(
+      tree.root
+        .findAll((node) => node.props.testID === 'cooking-request')
+        .filter((node) => typeof node.type === 'string'),
+    ).toHaveLength(1);
 
     const requestLabels = tree.root
       .findAllByType(Text)
@@ -2496,7 +2515,7 @@ describe('OrdersScreen cooking requests (016 US3/US4)', () => {
           child === strings.orders.cookingRequestLabel,
       );
 
-    expect(requestLabels).toHaveLength(1);
+    expect(requestLabels).toHaveLength(0);
   });
 
   it('renders no request placeholder for an order without a request', async () => {
@@ -2523,12 +2542,6 @@ describe('OrdersScreen cooking requests (016 US3/US4)', () => {
     expect(
       tree.root.findAllByProps({
         testID: 'cooking-request',
-      }),
-    ).toHaveLength(0);
-
-    expect(
-      tree.root.findAllByProps({
-        testID: 'cooking-request-toggle-ORD-5556',
       }),
     ).toHaveLength(0);
 

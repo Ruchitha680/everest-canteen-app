@@ -297,8 +297,6 @@
     "customizeOrderSave": "Save",
     "customizeOrderCancel": "Cancel",
     "cookingRequestLabel": "Cooking request",
-    "showCookingRequest": "Show",
-    "hideCookingRequest": "Hide",
     "editCookingRequest": "Edit Cooking Request",
     "customizeOrderAccessibilityLabel": "Add a cooking request for this order",
     "itemsCountOne": "{count} item",

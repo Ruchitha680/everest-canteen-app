@@ -1,6 +1,5 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, View, Text } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
 
 import type { OrderSummary } from '../../types';
 import { useSession } from '../../../auth/context/SessionContext';
@@ -23,7 +22,6 @@ export interface OrderCardTestIds {
   accept?: string;
   cancel?: string;
   cookingRequest?: string;
-  cookingRequestToggle?: string;
 }
 
 interface OrderCardProps {
@@ -67,7 +65,6 @@ export const OrderCard = memo(function OrderCard({
   const { getIdToken } = useSession();
 
   const [resolved, setResolved] = useState<UserContact>({});
-  const [requestVisible, setRequestVisible] = useState(false);
 
   useEffect(() => {
     if (!showContact) {
@@ -136,43 +133,6 @@ export const OrderCard = memo(function OrderCard({
 
   const cookingRequestText = (order.cookingRequest ?? '').trim();
   const hasCookingRequest = cookingRequestText.length > 0;
-
-  const cookingRequestButton = hasCookingRequest ? (
-    <Pressable
-      onPress={() => setRequestVisible((visible) => !visible)}
-      hitSlop={HIT_SLOP}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: requestVisible }}
-      accessibilityLabel={`${strings.orders.cookingRequestLabel} ${
-        requestVisible
-          ? strings.orders.hideCookingRequest
-          : strings.orders.showCookingRequest
-      }`}
-      style={({ pressed }) => [
-        styles.requestButton,
-        requestVisible && styles.requestButtonOpen,
-        pressed && styles.requestButtonPressed,
-      ]}
-      testID={
-        testIDs?.cookingRequestToggle ??
-        `cooking-request-toggle-${order.orderId}`
-      }
-    >
-      <MaterialIcons
-        name={requestVisible ? 'visibility-off' : 'visibility'}
-        size={13}
-        color={requestVisible ? theme.colors.textOnAccent : theme.colors.accent}
-      />
-      <Text
-        style={[
-          styles.requestButtonLabel,
-          requestVisible && styles.requestButtonLabelOpen,
-        ]}
-      >
-        {strings.orders.cookingRequestLabel}
-      </Text>
-    </Pressable>
-  ) : null;
 
   const actionButtons = showBadge ? null : (
     <View style={styles.headerActions}>
@@ -300,7 +260,6 @@ export const OrderCard = memo(function OrderCard({
           ) : (
             actionButtons
           )}
-          {showContact ? null : cookingRequestButton}
         </View>
       </View>
       <View style={styles.headerDivider} />
@@ -310,7 +269,6 @@ export const OrderCard = memo(function OrderCard({
             <Text style={styles.userName}>{displayName}</Text>
             <Text style={styles.userPhone}>{displayPhone}</Text>
           </View>
-          {cookingRequestButton}
         </View>
       ) : null}
       <View style={styles.lines}>
@@ -325,7 +283,7 @@ export const OrderCard = memo(function OrderCard({
           </View>
         ))}
       </View>
-      {hasCookingRequest && requestVisible ? (
+      {hasCookingRequest ? (
         <View
           testID={testIDs?.cookingRequest ?? 'cooking-request'}
           style={styles.cookingRequest}

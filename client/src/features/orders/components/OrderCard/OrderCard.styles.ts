@@ -95,33 +95,6 @@ export const createStyles = ({
       flexShrink: 1,
       minWidth: 0,
     },
-    requestButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.xs + 2,
-      borderRadius: radius.statusPill,
-      minHeight: 32,
-      paddingHorizontal: 16,
-      paddingVertical: 6,
-      borderWidth: 1,
-      borderColor: colors.accent,
-      backgroundColor: 'transparent',
-    },
-    requestButtonOpen: {
-      backgroundColor: colors.accent,
-    },
-    requestButtonPressed: {
-      opacity: 0.75,
-    },
-    requestButtonLabel: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.xs,
-      color: colors.accent,
-    },
-    requestButtonLabelOpen: {
-      color: colors.textOnAccent,
-    },
     userName: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,

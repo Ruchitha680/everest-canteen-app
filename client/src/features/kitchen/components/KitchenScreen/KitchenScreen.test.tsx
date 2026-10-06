@@ -354,31 +354,23 @@ describe('KitchenScreen (009 chef queue)', () => {
       testID: 'kitchen-order-ORD-2222',
     });
 
-    expect(
+    expect(() =>
       card.findByProps({
         children: strings.orders.cookingRequestLabel,
       }),
-    ).toBeDefined();
-
-    expect(
-      tree.root.findByProps({
-        testID: 'kitchen-cooking-request-toggle-ORD-2222',
-      }),
-    ).toBeDefined();
+    ).toThrow();
 
     expect(() =>
       tree.root.findByProps({
-        testID: 'kitchen-cooking-request-ORD-2222',
+        testID: 'kitchen-cooking-request-toggle-ORD-2222',
       }),
     ).toThrow();
 
-    await act(async () => {
-      tree.root
-        .findByProps({
-          testID: 'kitchen-cooking-request-toggle-ORD-2222',
-        })
-        .props.onPress();
-    });
+    expect(
+      tree.root.findByProps({
+        testID: 'kitchen-cooking-request-ORD-2222',
+      }),
+    ).toBeDefined();
 
     expect(
       card.findByProps({

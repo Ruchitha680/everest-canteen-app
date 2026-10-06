@@ -72,31 +72,17 @@ function labelCount(tree: renderer.ReactTestRenderer, value: string): number {
     .filter((child): child is string => child === value).length;
 }
 
+function requestBlockCount(tree: renderer.ReactTestRenderer): number {
+  return tree.root
+    .findAll((node) => node.props.testID === 'cooking-request')
+    .filter((node) => typeof node.type === 'string').length;
+}
+
 describe('PlacedOrdersList cooking request', () => {
-  const TOGGLE = 'cooking-request-toggle-ORD-2633';
-
-  function reveal(tree: renderer.ReactTestRenderer, testID = TOGGLE) {
-    return act(async () => {
-      tree.root.findByProps({ testID }).props.onPress();
-    });
-  }
-
-  it('hides the request until the user opens it', async () => {
+  it('shows the request below the items right away', async () => {
     const tree = await renderList([
       { ...ORDER, cookingRequest: 'less spicy, no onions' },
     ]);
-
-    expect(() =>
-      tree.root.findByProps({ testID: 'cooking-request' }),
-    ).toThrow();
-  });
-
-  it('reveals the order-level request when the user taps the button', async () => {
-    const tree = await renderList([
-      { ...ORDER, cookingRequest: 'less spicy, no onions' },
-    ]);
-
-    await reveal(tree);
 
     const block = tree.root.findByProps({ testID: 'cooking-request' });
     expect(
@@ -109,20 +95,20 @@ describe('PlacedOrdersList cooking request', () => {
       { ...ORDER, cookingRequest: 'less spicy, no onions' },
     ]);
 
-    expect(labelCount(tree, strings.orders.cookingRequestLabel)).toBe(1);
+    expect(labelCount(tree, strings.orders.cookingRequestLabel)).toBe(0);
     expect(tree.root.findAllByType(Text).length).toBeGreaterThan(0);
+    expect(requestBlockCount(tree)).toBe(1);
   });
 
-  it('shows no request button for an order placed without one', async () => {
+  it('shows no request block for an order placed without one', async () => {
     const tree = await renderList([ORDER]);
 
-    expect(() => tree.root.findByProps({ testID: TOGGLE })).toThrow();
     expect(() =>
       tree.root.findByProps({ testID: 'cooking-request' }),
     ).toThrow();
   });
 
-  it('keeps the request button beside the cancel button', async () => {
+  it('keeps the cancel button for an order carrying a request', async () => {
     mockRefundFeature.mockReturnValue(true);
     const onCancelOrder = jest.fn();
     let tree!: renderer.ReactTestRenderer;
@@ -142,7 +128,6 @@ describe('PlacedOrdersList cooking request', () => {
     expect(
       tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
     ).toBeDefined();
-    await reveal(tree);
     expect(tree.root.findByProps({ testID: 'cooking-request' })).toBeDefined();
     mockRefundFeature.mockReturnValue(false);
   });

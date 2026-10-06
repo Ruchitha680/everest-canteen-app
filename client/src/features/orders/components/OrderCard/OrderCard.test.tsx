@@ -711,89 +711,43 @@ describe('OrderCard cooking requests', () => {
     cookingRequest: 'less spicy, no onions',
   };
 
-  function toggle(tree: renderer.ReactTestRenderer, testID?: string) {
-    return tree.root.findByProps({
-      testID: testID ?? 'cooking-request-toggle-ORD-2633',
-    });
-  }
-
   function requestBlock(tree: renderer.ReactTestRenderer, testID?: string) {
     return tree.root.findByProps({ testID: testID ?? 'cooking-request' });
   }
 
-  it('never renders the request text before the toggle is pressed', async () => {
+  it('shows the instructions below the items on the chef card', async () => {
     const tree = await renderCard(ORDER_WITH_REQUEST);
-
-    expect(() => requestBlock(tree)).toThrow();
-    expect(() =>
-      tree.root.findByProps({ children: 'less spicy, no onions' }),
-    ).toThrow();
-  });
-
-  it('reveals the single request for the whole order on tap', async () => {
-    const tree = await renderCard(ORDER_WITH_REQUEST);
-
-    await act(async () => {
-      toggle(tree).props.onPress();
-    });
 
     expect(
       requestBlock(tree).findByProps({ children: 'less spicy, no onions' }),
     ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: '2× Aloo Paratha' }),
+    ).toBeDefined();
   });
 
-  it('hides the request again when the toggle is pressed twice', async () => {
-    const tree = await renderCard(ORDER_WITH_REQUEST);
+  it('shows the instructions below the items on the customer card', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST, { showContact: false });
 
-    await act(async () => {
-      toggle(tree).props.onPress();
-    });
-    await act(async () => {
-      toggle(tree).props.onPress();
-    });
-
-    expect(() => requestBlock(tree)).toThrow();
+    expect(
+      requestBlock(tree).findByProps({ children: 'less spicy, no onions' }),
+    ).toBeDefined();
+    expect(occurrencesOf(tree, strings.orders.cookingRequestLabel)).toBe(0);
   });
 
-  it('offers no toggle when the order carries no request (FR-010)', async () => {
-    const tree = await renderCard(ORDER);
+  it('shows no request block when the order carries none (FR-010)', async () => {
+    const tree = await renderCard(ORDER, { showContact: false });
 
-    expect(() => toggle(tree)).toThrow();
     expect(() => requestBlock(tree)).toThrow();
   });
 
   it('treats a whitespace-only request as no request', async () => {
-    const tree = await renderCard({ ...ORDER, cookingRequest: '   ' });
-
-    expect(() => toggle(tree)).toThrow();
-  });
-
-  it('shows the toggle exactly once when the contact row is displayed', async () => {
     const tree = await renderCard({
-      ...ORDER_WITH_REQUEST,
-      userName: 'UMA GUDE',
-      userPhone: '+91 8123674699',
+      ...ORDER,
+      cookingRequest: '   ',
     });
 
-    expect(tree.root.findByProps({ children: 'UMA GUDE' })).toBeDefined();
-    expect(occurrencesOf(tree, strings.orders.cookingRequestLabel)).toBe(1);
-    expect(toggle(tree).props.accessibilityRole).toBe('button');
-  });
-
-  it('labels the toggle with its show/hide state for screen readers', async () => {
-    const tree = await renderCard(ORDER_WITH_REQUEST);
-
-    expect(toggle(tree).props.accessibilityLabel).toBe(
-      `${strings.orders.cookingRequestLabel} ${strings.orders.showCookingRequest}`,
-    );
-
-    await act(async () => {
-      toggle(tree).props.onPress();
-    });
-
-    expect(toggle(tree).props.accessibilityLabel).toBe(
-      `${strings.orders.cookingRequestLabel} ${strings.orders.hideCookingRequest}`,
-    );
+    expect(() => requestBlock(tree)).toThrow();
   });
 
   it('keeps the legacy request-free order shape unchanged', async () => {

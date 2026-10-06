@@ -62,7 +62,6 @@ function testIdsFor(
         accept: `accept-order-${order.orderId}`,
         cancel: `cancel-order-${order.orderId}`,
         cookingRequest: `kitchen-cooking-request-${order.orderId}`,
-        cookingRequestToggle: `kitchen-cooking-request-toggle-${order.orderId}`,
         ...extra,
       },
     ]),
@@ -120,41 +119,23 @@ function labelCount(tree: renderer.ReactTestRenderer, value: string): number {
 }
 
 describe('KitchenOrderList cooking request ("Incoming Orders")', () => {
-  const TOGGLE = 'kitchen-cooking-request-toggle-ORD-2222';
   const BLOCK = 'kitchen-cooking-request-ORD-2222';
+  const TOGGLE = 'kitchen-cooking-request-toggle-ORD-2222';
 
-  function reveal(tree: renderer.ReactTestRenderer, testID = TOGGLE) {
-    return act(async () => {
-      tree.root.findByProps({ testID }).props.onPress();
-    });
-  }
-
-  it('hides the request until the chef opens it', async () => {
+  it('shows the instructions straight away on the incoming chef card', async () => {
     const tree = await renderList({
       queue: [{ ...QUEUE_ORDER, cookingRequest: 'less spicy, no onions' }],
     });
-
-    expect(() => tree.root.findByProps({ testID: BLOCK })).toThrow();
-    expect(() =>
-      tree.root.findByProps({ children: 'less spicy, no onions' }),
-    ).toThrow();
-  });
-
-  it('reveals the order-level request when the chef taps the button', async () => {
-    const tree = await renderList({
-      queue: [{ ...QUEUE_ORDER, cookingRequest: 'less spicy, no onions' }],
-    });
-
-    await reveal(tree);
 
     expect(
       tree.root.findByProps({ testID: BLOCK }).findByProps({
         children: 'less spicy, no onions',
       }),
     ).toBeDefined();
+    expect(() => tree.root.findByProps({ testID: TOGGLE })).toThrow();
   });
 
-  it('places the request button beside the username', async () => {
+  it('places the instructions below the item lines', async () => {
     const tree = await renderList({
       queue: [
         {
@@ -167,19 +148,22 @@ describe('KitchenOrderList cooking request ("Incoming Orders")', () => {
     });
 
     expect(tree.root.findByProps({ children: 'UMA GUDE' })).toBeDefined();
-    const toggle = tree.root.findByProps({ testID: TOGGLE });
-    expect(toggle).toBeDefined();
-    expect(labelCount(tree, strings.orders.cookingRequestLabel)).toBe(1);
+    expect(
+      tree.root.findByProps({ testID: BLOCK }).findByProps({
+        children: 'less spicy',
+      }),
+    ).toBeDefined();
+    expect(labelCount(tree, strings.orders.cookingRequestLabel)).toBe(0);
   });
 
-  it('shows no request button for an incoming order without one', async () => {
+  it('shows no request block for an incoming order without one', async () => {
     const tree = await renderList({ queue: [QUEUE_ORDER] });
 
-    expect(() => tree.root.findByProps({ testID: TOGGLE })).toThrow();
     expect(() => tree.root.findByProps({ testID: BLOCK })).toThrow();
+    expect(() => tree.root.findByProps({ testID: TOGGLE })).toThrow();
   });
 
-  it('also offers the request button on the delivered chef card', async () => {
+  it('also shows the instructions on the delivered chef card', async () => {
     const tree = await renderList({
       queueTab: 'delivered',
       delivered: [
@@ -187,11 +171,11 @@ describe('KitchenOrderList cooking request ("Incoming Orders")', () => {
       ],
     });
 
-    await reveal(tree);
     expect(tree.root.findByProps({ children: 'extra spicy' })).toBeDefined();
+    expect(() => tree.root.findByProps({ testID: TOGGLE })).toThrow();
   });
 
-  it('keeps the request button alongside the chef action buttons', async () => {
+  it('keeps the instructions alongside the chef action buttons', async () => {
     const tree = await renderList({
       queue: [{ ...QUEUE_ORDER, cookingRequest: 'no onions' }],
     });
@@ -199,6 +183,10 @@ describe('KitchenOrderList cooking request ("Incoming Orders")', () => {
     expect(
       tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),
     ).toBeDefined();
-    expect(tree.root.findByProps({ testID: TOGGLE })).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: BLOCK }).findByProps({
+        children: 'no onions',
+      }),
+    ).toBeDefined();
   });
 });
