@@ -993,7 +993,7 @@ describe('orderModel', () => {
     });
 
     describe('listKitchenOrdersNewestFirst', () => {
-      it('returns Confirmed, Accepted, and Cancelled orders newest first', async () => {
+      it('returns Confirmed and Accepted orders newest first, excluding Cancelled and Done', async () => {
         const query = setupQuery([
           { ...ORDER, orderId: 'ORD-1', status: 'Accepted' },
           { ...ORDER, orderId: 'ORD-2', status: 'Confirmed' },
@@ -1004,14 +1004,12 @@ describe('orderModel', () => {
         const queue = await listKitchenOrdersNewestFirst();
 
         expect(queue.map((order) => order.orderId)).toStrictEqual([
-          'ORD-3',
           'ORD-2',
           'ORD-1',
         ]);
         expect(query.where).toHaveBeenCalledWith('status', 'in', [
           'Confirmed',
           'Accepted',
-          'Cancelled',
         ]);
       });
 
@@ -1036,7 +1034,7 @@ describe('orderModel', () => {
         const tieEarlierRef: OrderDocument = {
           ...ORDER,
           orderId: 'ORD-1111',
-          status: 'Cancelled',
+          status: 'Confirmed',
           createdAt: '2026-08-24T04:00:00.000Z',
         };
         setupQuery([tieEarlierRef, later, tieOlderRef]);
