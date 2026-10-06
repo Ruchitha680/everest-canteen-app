@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -112,18 +112,19 @@ export function CheckoutScreen({
   // Back would return to it. Hand the user to their Orders instead — replace,
   // never push, so there is nothing to go back to (research D-006). This
   // covers the direct success path and the reconciliation path alike, because
-  // both raise the same success popup.
-  const orderSucceeded = checkout.paymentPopup?.variant === 'success';
+  // both raise the same success popup. Navigation is deferred until the popup
+  // is dismissed (overlay tap, back, or the 4s auto-dismiss) so the success
+  // confirmation is actually visible before the screen unmounts.
   const navigatedAfterOrderRef = useRef(false);
 
-  useEffect(() => {
-    if (!orderSucceeded || navigatedAfterOrderRef.current) {
-      return;
+  const handlePaymentPopupClose = () => {
+    const wasSuccess = checkout.paymentPopup?.variant === 'success';
+    checkout.closePaymentPopup();
+    if (wasSuccess && !navigatedAfterOrderRef.current) {
+      navigatedAfterOrderRef.current = true;
+      router.replace(`/orders?role=${role}`);
     }
-
-    navigatedAfterOrderRef.current = true;
-    router.replace(`/orders?role=${role}`);
-  }, [orderSucceeded, role, router]);
+  };
 
   return (
     <View style={styles.screen}>
@@ -231,7 +232,7 @@ export function CheckoutScreen({
 
           <PaymentResultPopup
             popup={checkout.paymentPopup}
-            onClose={checkout.closePaymentPopup}
+            onClose={handlePaymentPopupClose}
           />
 
           {Platform.OS === 'web' ? (
