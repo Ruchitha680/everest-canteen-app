@@ -2,6 +2,7 @@ import { act } from 'react';
 import { Platform, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
+import { ThemeProvider } from '../../theme/ThemeProvider';
 import { ScreenTransition } from './ScreenTransition';
 
 describe('ScreenTransition', () => {
@@ -15,9 +16,11 @@ describe('ScreenTransition', () => {
     let tree!: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
-        <ScreenTransition testID="screen-transition">
-          <Text>screen body</Text>
-        </ScreenTransition>,
+        <ThemeProvider>
+          <ScreenTransition testID="screen-transition">
+            <Text>screen body</Text>
+          </ScreenTransition>
+        </ThemeProvider>,
       );
     });
     return tree;
@@ -34,6 +37,14 @@ describe('ScreenTransition', () => {
     }
 
     return matches[0]!;
+  }
+
+  function paintedLayers(tree: renderer.ReactTestRenderer) {
+    return tree.root.findAll(
+      (node) =>
+        'style' in node.props &&
+        JSON.stringify(node.props.style).includes('backgroundColor'),
+    );
   }
 
   it('renders its children', () => {
@@ -74,5 +85,15 @@ describe('ScreenTransition', () => {
         JSON.stringify(node.props.style).includes('"flex":1'),
       ),
     ).toBe(true);
+  });
+
+  it('paints the background on a fixed layer so the slide never shows the page behind it', () => {
+    Platform.OS = 'web';
+    const tree = render();
+
+    expect(paintedLayers(tree).length).toBeGreaterThan(0);
+    expect(JSON.stringify(animatedLayer(tree).props.style)).not.toContain(
+      'backgroundColor',
+    );
   });
 });

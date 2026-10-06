@@ -38,8 +38,8 @@ export const transition = {
     exit: duration.short4,
   },
   screen: {
-    enter: duration.medium2,
-    exit: duration.short4,
+    enter: duration.medium1,
+    exit: duration.medium1,
   },
 } as const;
 
