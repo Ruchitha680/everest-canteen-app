@@ -136,8 +136,12 @@ export async function uploadMenuItemPhoto(
     );
   }
 
-  const uploaded = (await response.json()) as { imageUrl?: unknown } | null;
-  return typeof uploaded?.imageUrl === 'string' ? uploaded.imageUrl : null;
+  const uploaded = (await response.json()) as {
+    imageUrl?: unknown;
+    item?: { imageUrl?: unknown };
+  } | null;
+  const imageUrl = uploaded?.item?.imageUrl ?? uploaded?.imageUrl;
+  return typeof imageUrl === 'string' ? imageUrl : null;
 }
 
 export async function deleteMenuItemPhoto(itemId: string): Promise<boolean> {
