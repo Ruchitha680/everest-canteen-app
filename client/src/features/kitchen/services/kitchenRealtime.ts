@@ -28,7 +28,7 @@ export function subscribeRemotePendingOrders(
 ): () => void {
   const ordersRef = collection(getFirebaseFirestore(), 'orders');
   const statusFilter = includeRefundStatuses
-    ? where('status', 'in', ['Confirmed', 'Accepted', 'Cancelled'] as const)
+    ? where('status', 'in', ['Confirmed', 'Accepted'] as const)
     : where('status', '==', 'Confirmed');
 
   const pendingQuery = query(
