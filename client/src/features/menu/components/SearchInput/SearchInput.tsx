@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
@@ -20,7 +20,7 @@ export function SearchInput({
   placeholder = strings.menu.searchPlaceholder,
 }: SearchInputProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const hasQuery = value.trim().length > 0;
