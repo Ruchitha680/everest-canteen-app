@@ -15,7 +15,7 @@
 ### Session 2026-09-29
 
 - Q: What does the chef's "Accept" button do? → A: Moves the order to a new `Accepted` status (shown to the chef as **Preparing**). The order stays in the kitchen queue and `Mark as Done` becomes available.
-- Q: What does "Cancel" do? → A: Moves the order to a new `Cancelled` status. The customer sees a **Cancelled** badge; the chef still sees the cancelled order in the On going list.
+- Q: What does "Cancel" do? → A: Moves the order to a new `Cancelled` status. The customer sees a **Cancelled** badge and the order moves to the Cancelled tab; the chef sees it on the Cancelled tab, never in the On going list.
 - Q: Do Accept/Cancel replace `Mark as Done`? → A: No. On a Placed order the card shows `[Cancel] [Accept]`. Once Accepted it shows `[Mark as Done]`.
 - Q: Where is the feature flag read? → A: Server-side, injected through Infisical. **Not** an `EXPO_PUBLIC_*` build-time variable.
 - Q: Is the flag API public? → A: No — it must be secured like the other APIs (`requireAuth`).
@@ -60,28 +60,28 @@ Cancel buttons are replaced by Mark as Done.
 
 As the chef, if an order cannot be fulfilled I can tap **Cancel**. Because cancelling is
 destructive, a confirmation dialog is shown first. After confirming, the card shows a red
-**Cancelled** badge and the order stays in the On going list so the chef retains a record of
-what happened.
+**Cancelled** badge and the order moves to the **Cancelled** tab so the chef retains a record
+of what happened without cluttering the On going list.
 
 **Why this priority**: Equally core to the request, and the destructive path needs a guard.
 
 **Independent Test**: Enable the flag, sign in as the chef, tap Cancel on a Placed order,
-confirm the dialog, and verify the card shows a red Cancelled badge with no buttons and the
-order is still listed.
+confirm the dialog, and verify the card shows a red Cancelled badge with no buttons on the
+Cancelled tab and no longer appears in On going.
 
 **Acceptance Scenarios**:
 
 1. **Given** the flag is enabled and an order shows **Placed**, **When** the chef taps **Cancel**, **Then** a confirmation dialog is presented.
 2. **Given** the confirmation dialog is open, **When** the chef dismisses it, **Then** no request is sent and the order remains Plated.
-3. **Given** the dialog is confirmed, **Then** the card shows a red **Cancelled** badge with no action buttons and the order remains in the On going list.
+3. **Given** the dialog is confirmed, **Then** the card shows a red **Cancelled** badge with no action buttons and the order moves to the Cancelled tab.
 4. **Given** the dialog is confirmed and the chef is offline or the API fails, **Then** a notice is shown and the order is not silently treated as cancelled.
 
 ### User Story 3 - Customer Sees Order Progress (Priority: P2)
 
 As a customer, I can see what is happening to my order. The label reads **Placed** when it
 has just been submitted, **Preparing** once the chef accepts it, **Delivered** when it is
-done, and **Cancelled** if the chef cancels it. A cancelled order remains in the On going
-list so I can still see it.
+done, and **Cancelled** if the chef cancels it. A cancelled order moves to the Cancelled
+tab so I can still see it.
 
 **Why this priority**: The shared badge labels change for existing orders, so the customer
 must be verified to see consistent wording.
@@ -94,7 +94,7 @@ each step.
 
 1. **Given** a newly placed order, **When** the customer opens On going, **Then** the badge reads **Placed** (not "Confirmed").
 2. **Given** the chef accepted the order, **Then** the badge reads **Preparing**.
-3. **Given** the chef cancelled the order, **Then** the badge reads **Cancelled** and the order is still listed in On going.
+3. **Given** the chef cancelled the order, **Then** the badge reads **Cancelled** and the order is listed in the Cancelled tab, not On going.
 4. **Given** the flag is disabled, **Then** the customer sees exactly today's badges and lists.
 
 ### User Story 4 - Feature Flag Is Resolved From the Server (Priority: P1)
@@ -132,9 +132,9 @@ verify the refund UI is hidden.
 - **FR-010**: When the flag is enabled, an `Accepted` order MUST show only `[Mark as Done]`.
 - **FR-011**: When the flag is enabled, a `Cancelled` order MUST show no action buttons.
 - **FR-012**: Cancelling MUST be preceded by a confirmation dialog; accepting MUST NOT.
-- **FR-013**: Cancelling MUST NOT remove the order from the kitchen On going list.
+- **FR-013**: Cancelling MUST move the order out of the kitchen On going list; the order MUST appear on the kitchen Cancelled tab.
 - **FR-014**: Order badges MUST read Placed (`Confirmed`), Preparing (`Accepted`), Delivered (`Done`) and Cancelled (`Cancelled`), on both the chef and the customer screen.
-- **FR-015**: A cancelled order MUST remain in the customer On going list.
+- **FR-015**: A cancelled order MUST appear only in the customer Cancelled tab.
 - **FR-016**: All user-facing strings MUST come from `client/src/constants/strings.json`.
 - **FR-017**: The order-summary runtime guard MUST be shared from a single module and MUST accept every member of the extended `OrderStatus` union, so a single unrecognised cached order can never invalidate the whole cached list.
 - **FR-018**: Actions MUST expose their in-flight state and MUST ignore repeat taps for the same order.
@@ -145,7 +145,6 @@ verify the refund UI is hidden.
   refund calls, refund webhooks, and accept/cancel notifications.
 - A runtime toggle endpoint or Firestore-backed flag store.
 - Partial refunds or chef-entered refund amounts.
-- A chef-side Cancelled tab (cancelled orders stay in the On going list).
 
 ## Acceptance Criteria
 
