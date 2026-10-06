@@ -8,6 +8,12 @@ import type { OrderCardTestIds } from '../../orders/components/OrderCard/OrderCa
 import type { OrderSummary } from '../../orders/types';
 import { compareNewestFirst } from '../../orders/services/compareNewestFirst';
 import {
+  dedupeOrders,
+  isCancelledOrder,
+  isDeliveredOrder,
+  isKitchenOngoingOrder,
+} from '../../orders/services/orderTabs';
+import {
   resolveContactsViaApi,
   type UserContact,
 } from '../../tickets/services/userNameResolver';
@@ -130,24 +136,24 @@ export function useKitchenQueueScreen() {
     };
   }, [queueTab, session.user?.uid]);
 
-  const deliveredList = useMemo(() => {
-    const completed = [...doneOrders, ...localDone].filter(
-      (order) => order.status === 'Done',
-    );
-    const seen = new Set<string>();
-    const merged: OrderSummary[] = [];
-    for (const entry of completed) {
-      if (!seen.has(entry.orderId)) {
-        seen.add(entry.orderId);
-        merged.push(entry);
-      }
-    }
-    return merged.sort(compareNewestFirst);
-  }, [doneOrders, localDone]);
+  const deliveredList = useMemo(
+    () =>
+      dedupeOrders(
+        [...doneOrders, ...localDone].filter((order) =>
+          isDeliveredOrder(order),
+        ),
+      ).sort(compareNewestFirst),
+    [doneOrders, localDone],
+  );
 
-  const { orders: queue, refresh } = useKitchenQueue(
+  const { orders: rawQueue, refresh } = useKitchenQueue(
     () => session.getIdToken(),
     refundFeatureEnabled,
+  );
+
+  const queue = useMemo(
+    () => rawQueue.filter(isKitchenOngoingOrder),
+    [rawQueue],
   );
 
   const [contacts, setContacts] = useState<Map<string, UserContact>>(
@@ -208,25 +214,13 @@ export function useKitchenQueueScreen() {
     [deliveredList],
   );
 
-  const cancelledList = useMemo(() => {
-    const seen = new Set<string>();
-    const merged: OrderSummary[] = [];
-    for (const entry of cancelledOrders) {
-      if (entry.status !== 'Cancelled') {
-        continue;
-      }
-      if (!seen.has(entry.orderId)) {
-        seen.add(entry.orderId);
-        merged.push(entry);
-      }
-    }
-    return merged.sort((a, b) => {
-      if (a.createdAt !== b.createdAt) {
-        return a.createdAt < b.createdAt ? 1 : -1;
-      }
-      return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
-    });
-  }, [cancelledOrders]);
+  const cancelledList = useMemo(
+    () =>
+      dedupeOrders(cancelledOrders.filter(isCancelledOrder)).sort(
+        compareNewestFirst,
+      ),
+    [cancelledOrders],
+  );
 
   const cancelledTestIds = useMemo(
     () =>
