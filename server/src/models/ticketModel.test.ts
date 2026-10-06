@@ -234,7 +234,7 @@ describe('ticketModel', () => {
     } as never);
     expect(await getUserDisplayName('user-2')).toBe('Unknown member');
 
-    // Falls back to email local-part when fullName is empty
+    
     mockDoc.mockReturnValue({
       get: jest.fn().mockResolvedValue({
         get: (field: string) => (field === 'email' ? 'ravi@example.com' : ''),
@@ -263,8 +263,8 @@ describe('ticketModel', () => {
 
   describe('transactional guards', () => {
     function transactionOver(document: { data: () => TicketDocument } | null) {
-      // The model resolves ticket refs through the shared collection handle;
-      // the mocked transaction ignores them, so a stub suffices.
+      
+      
       mockCollection.mockReturnValue({
         doc: () => ({}) as never,
       } as never);

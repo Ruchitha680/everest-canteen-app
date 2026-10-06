@@ -398,7 +398,7 @@ describe('useVerificationDetection awaited-verification polling', () => {
     mockClearPendingRegistrationEmail.mockReset();
     mockMarkUnverifiedObservation.mockReset();
     mockHasObservedUnverified.mockReset();
-    // Mirror the real service: both signals read/write the same flag.
+    
     mockMarkUnverifiedObservation.mockImplementation(() => {
       mockHasObservedUnverified.mockReturnValue(true);
     });

@@ -214,7 +214,7 @@ describe('razorpayCheckout.openCheckout', () => {
       await Promise.resolve();
       capturedWebOptions?.modal?.ondismiss?.();
 
-      // A genuine charge can surface in the grace window; wait for it first.
+      
       capturedWebOptions?.handler?.({
         razorpay_order_id: 'order_RB58MiP5SPFYyM',
         razorpay_payment_id: 'pay_web_1',
@@ -279,7 +279,7 @@ describe('razorpayCheckout.openCheckout', () => {
       await Promise.resolve();
       capturedWebOptions?.modal?.ondismiss?.();
 
-      // handler fires just before the 10s UPI grace elapses.
+      
       jest.advanceTimersByTime(9_000);
       capturedWebOptions?.handler?.({
         razorpay_order_id: 'order_RB58MiP5SPFYyM',
@@ -367,8 +367,8 @@ describe('razorpayCheckout.openCheckout', () => {
       setWindowRazorpay(FakeWebRazorpay);
       const second = openCheckout(SESSION);
       await flushMicrotasks();
-      // Cancel the second sheet via its handler-free path; call handler to keep
-      // the pending promise from lingering on the grace timer.
+      
+      
       capturedWebOptions?.handler?.({
         razorpay_order_id: 'order_RB58MiP5SPFYyM',
         razorpay_payment_id: 'pay_web_2',

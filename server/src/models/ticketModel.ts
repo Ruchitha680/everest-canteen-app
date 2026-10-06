@@ -39,7 +39,7 @@ export async function listAllTickets(): Promise<TicketDocument[]> {
   return snapshot.docs.map((entry) => entry.data() as TicketDocument);
 }
 
-/** Plain field patch (title/location/category/description edits); caller owns validation. */
+
 export async function updateTicketFields(
   ticketId: string,
   fields: Partial<

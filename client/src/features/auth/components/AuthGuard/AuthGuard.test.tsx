@@ -85,7 +85,7 @@ describe('AuthGuard', () => {
     const tree = await renderGuard();
     expect(tree.root.findByProps({ testID: 'protected' })).toBeDefined();
 
-    // Session revoked: context flips reactively; guard re-renders.
+    
     mockUseSession.mockReturnValue(session({ isAuthenticated: false }));
     await act(async () => {
       tree.update(

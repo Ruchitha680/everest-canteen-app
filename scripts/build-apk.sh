@@ -30,7 +30,7 @@ infisical run --env="$ENV" -- sh -c '
   export EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL="${EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL:-https://everest-canteen-71e5a.web.app/screen/reset-password}"
   cd android
   ./gradlew :app:assembleRelease \
-    -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
+    -PreactNativeArchitectures=arm64-v8a \
     -Pandroid.enableMinifyInReleaseBuilds=true \
     -Pandroid.enableShrinkResourcesInReleaseBuilds=true
 '

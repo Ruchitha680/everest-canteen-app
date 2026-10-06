@@ -75,7 +75,7 @@ describe('canteenStatusRealtime', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      // Simulate receiving an SSE data frame
+      
       const sseChunk = Buffer.from('data: {"status":"paused"}\n\n');
       if (readResolve) {
         readResolve({ done: false, value: new Uint8Array(sseChunk) });

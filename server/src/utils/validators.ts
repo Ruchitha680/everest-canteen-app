@@ -6,13 +6,7 @@ export const NAME_MAX_LENGTH = 20;
 export const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/**
- * Guards whether an email's domain is accepted by the auth/auth-adjacent
- * endpoints. Accepts the configured Everest Engineering domain OR the configured
- * chef email (which may live on a foreign domain, e.g. gmail.com). Callers
- * should validate the email shape with EMAIL_PATTERN first. A missing chef-email
- * config simply disables that special case.
- */
+
 export function isAcceptedEmail(
   email: string,
   opts: { everestEmailDomain: string },
@@ -60,10 +54,7 @@ export function validateIndianMobile(rawNumber: string): string | null {
   return null;
 }
 
-/**
- * Edit-profile guard: applies the Indian mobile + letter-only name rules and
- * raises the first failure as a validation error.
- */
+
 export function assertValidProfileEdits(
   fullName: string,
   phoneNumber: string,

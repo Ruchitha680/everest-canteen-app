@@ -29,8 +29,8 @@ let mockSessionState: {
   idToken: string;
 } = { isAuthenticated: true, uid: 'customer-1', idToken: 'id-token-customer' };
 
-// Stable across renders, matching SessionContext's `useCallback([])`. A fresh
-// function each render would re-run the effect and mask the identity guard.
+
+
 const mockGetIdToken = async (): Promise<string> => mockSessionState.idToken;
 
 jest.mock('../../auth/context/SessionContext', () => ({
@@ -242,8 +242,8 @@ describe('useFCMToken', () => {
   });
 
   async function flush(): Promise<void> {
-    // Registration crosses several `await import(...)` boundaries before it
-    // reaches the backend, so microtask draining alone is not enough.
+    
+    
     await act(async () => {
       for (let i = 0; i < 5; i += 1) {
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -272,12 +272,7 @@ describe('useFCMToken', () => {
     await flush();
   }
 
-  /**
-   * Registration runs through `await import(...)`, which Jest's VM rejects
-   * without --experimental-vm-modules. That failure is exactly the case worth
-   * pinning down: it used to be discarded, so a Chef who never ended up with a
-   * token left no trace anywhere.
-   */
+  
   function registrationAttempts(uid: string): unknown[][] {
     return warnSpy.mock.calls.filter((call) =>
       String(call[0]).includes(`push token for uid ${uid}`),
@@ -316,9 +311,9 @@ describe('useFCMToken', () => {
     const tree = await mount();
     expect(registrationAttempts('customer-1')).toHaveLength(1);
 
-    // isAuthenticated stays true across the swap. Keying the effect on that
-    // boolean alone left the previous account's token cached, so the Chef was
-    // never registered and every Chef push went nowhere.
+    
+    
+    
     await switchAccount(tree, 'chef-1', 'id-token-chef');
 
     expect(registrationAttempts('chef-1')).toHaveLength(1);

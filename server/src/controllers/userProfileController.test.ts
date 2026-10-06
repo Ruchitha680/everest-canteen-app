@@ -34,8 +34,8 @@ const mockDeleteUserProfile = jest.mocked(deleteUserProfile);
 function buildApp(identity?: { uid?: string; email?: string }): Express {
   const app = express();
   app.use(express.json());
-  // Mirrors what requireAuth attaches to the request: the handlers read the
-  // identity exclusively from here and ignore any uid/email in the body/query.
+  
+  
   app.use((req, _res, next) => {
     if (identity) {
       (req as AuthenticatedRequest).uid = identity.uid;

@@ -109,8 +109,8 @@ describe('KeyboardAvoidingContainer', () => {
         jest.advanceTimersByTime(300);
       });
 
-      // The window keeps its height (pan mode): the container shrinks by the
-      // overlap between the window bottom and keyboard top = 800 - (800 - 300).
+      
+      
       const settledStyle = StyleSheet.flatten(wrapper?.props.style);
       expect(settledStyle?.marginBottom).toBe(300);
     });

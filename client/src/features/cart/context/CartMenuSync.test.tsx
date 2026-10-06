@@ -265,7 +265,7 @@ describe('CartMenuSync', () => {
 
       await renderSync();
 
-      // Flush the async flag check + removals.
+      
       await act(async () => {});
       expect(mockRemove).toHaveBeenCalledWith('item-min');
       expect(mockRemove).not.toHaveBeenCalledWith('item-1');

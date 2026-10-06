@@ -175,9 +175,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         showsVerticalScrollIndicator={false}
         stickyHeaderIndices={[0]}
       >
-        {/* The filter bar must be a direct element child (never wrapped
-            in a Fragment) so stickyHeaderIndices can pin only it.
-            The ticket list below stays free to scroll. */}
+        {}
         <View style={styles.filterBarSticky}>
           <View style={styles.filterItem}>
             <SearchInput

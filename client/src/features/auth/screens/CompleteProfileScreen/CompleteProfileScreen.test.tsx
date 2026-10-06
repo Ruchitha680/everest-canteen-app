@@ -44,7 +44,7 @@ jest.mock('../../context/SessionContext', () => ({
   useSession: () => mockSession,
 }));
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+
 const reactNativeModule = require('react-native') as {
   useWindowDimensions: () => {
     width: number;

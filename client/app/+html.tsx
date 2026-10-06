@@ -82,10 +82,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
           />
         ))}
         <style id="e-canteen-web-fonts">{FONT_FACE_CSS}</style>
-        {/* iOS 16.4+ web push only works for web apps added to the Home
-            Screen (standalone). These tags make the app installable and tell
-            iOS to run it as a standalone PWA so the browser Notification
-            permission and push delivery are actually allowed. */}
+        {}
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta

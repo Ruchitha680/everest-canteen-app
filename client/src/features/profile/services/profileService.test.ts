@@ -283,7 +283,7 @@ describe('profileService', () => {
       await fetchProfileByEmail('test@everest.engineering', 'user');
 
       const path = mockApiGet.mock.calls[0][0] as string;
-      expect(path).toMatch(/^\/api\//);
+      expect(path).toMatch(/^\/api\
       expect(path).not.toContain(BASE_URL);
     });
 
@@ -297,7 +297,7 @@ describe('profileService', () => {
       });
 
       const path = mockApiPatch.mock.calls[0][0] as string;
-      expect(path).toMatch(/^\/api\//);
+      expect(path).toMatch(/^\/api\
       expect(path).not.toContain(BASE_URL);
     });
 
@@ -307,7 +307,7 @@ describe('profileService', () => {
       await deleteAccount('mock-token');
 
       const path = mockApiDelete.mock.calls[0][0] as string;
-      expect(path).toMatch(/^\/api\//);
+      expect(path).toMatch(/^\/api\
       expect(path).not.toContain(BASE_URL);
     });
   });

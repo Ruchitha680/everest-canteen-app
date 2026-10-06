@@ -164,7 +164,7 @@ describe('SessionContext', () => {
     mockHasSignedOutSignal.mockReset();
     mockHasInvalidationSignal.mockReset();
     mockReclaimSession.mockReset();
-    // A genuine remote expiry (no sibling sentinel) stays 'expired'.
+    
     mockHasSignedOutSignal.mockReturnValue(false);
     mockHasInvalidationSignal.mockReturnValue(false);
     mockFirebaseSignOut.mockResolvedValue(undefined);
@@ -181,8 +181,8 @@ describe('SessionContext', () => {
         }
       },
     );
-    // Default re-verification state: the server's active session is NOT this
-    // tab's own, so the invalidation routine is allowed to sign out.
+    
+    
     mockGetSessionStatus.mockResolvedValue({
       ok: true,
       status: 'active',
@@ -420,7 +420,7 @@ describe('SessionContext', () => {
     await act(async () => {
       tree.root.findByProps({ testID: 'probe' }).props.onLongPress();
     });
-    // Eager clear happens immediately, no platform event needed.
+    
     expect(tree.root.findByProps({ testID: 'probe' }).props.children).toBe(
       'loading:false|auth:false|role:null|user:null|reason:signedOut',
     );
@@ -538,7 +538,7 @@ describe('SessionContext', () => {
     expect(mockMarkSessionInvalidated).toHaveBeenCalled();
     expect(mockFirebaseSignOut).toHaveBeenCalledTimes(1);
 
-    // The auth-null event fired by the Firebase sign-out must keep 'invalidated'.
+    
     await act(async () => {
       listener.emit(null);
     });

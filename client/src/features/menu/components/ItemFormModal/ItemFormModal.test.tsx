@@ -126,7 +126,7 @@ describe('ItemFormModal', () => {
     });
     expect(() => findOne(tree, 'form-category-option-snacks')).toThrow();
 
-    // Reopen the picker to verify the selection stuck.
+    
     await pressSelectTrigger(tree, 'form-category');
     const selectedOption = findOne(tree, 'form-category-option-snacks');
     expect(

@@ -20,7 +20,7 @@ describe('profileCache module hydration', () => {
 
   async function hydrate(): Promise<typeof import('./profileCache')> {
     jest.resetModules();
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    
     const mod = require('./profileCache') as typeof import('./profileCache');
     await new Promise((resolve) => setTimeout(resolve, 0));
     return mod;

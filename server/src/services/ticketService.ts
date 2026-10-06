@@ -50,7 +50,7 @@ export class TicketAccessDeniedError extends Error {
   }
 }
 
-/** Open-only lifecycle violations: editing or resolving a Resolved ticket. */
+
 export class TicketStateConflictError extends Error {
   constructor(message: string) {
     super(message);
@@ -178,7 +178,7 @@ async function ensureRaisedByName(
   return ticket;
 }
 
-/** Every member sees every ticket (team-wide queue), newest first. */
+
 export async function listTicketsForViewer(
   _uid: string,
   _isChef: boolean,
@@ -204,7 +204,7 @@ async function requireVisibleTicket(
   return ticket;
 }
 
-/** Any member may open any ticket's details (team-wide visibility). */
+
 export async function getTicketDetails(
   ticketId: string,
   _uid: string,

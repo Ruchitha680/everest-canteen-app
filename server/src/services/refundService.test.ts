@@ -69,10 +69,7 @@ function jsonResponse(body: unknown, ok = true, status = 200): Response {
   } as unknown as Response;
 }
 
-/**
- * Routes fetch by URL shape so tests do not depend on the exact call order of
- * the capture lookup, the refunds list, and the refund creation.
- */
+
 function routeRazorpay(routes: {
   payment?: () => Response | Promise<Response>;
   refunds?: () => Response | Promise<Response>;

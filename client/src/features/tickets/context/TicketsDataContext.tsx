@@ -29,12 +29,7 @@ import type { Ticket, TicketDraft, TicketEditDraft } from '../types';
 interface TicketsDataContextValue {
   tickets: Ticket[];
   reportTicket: (draft: TicketDraft) => Promise<boolean>;
-  /**
-   * Tracks whether the report (Add/Edit) form is open. While it is open the
-   * ticket it works on (just created or currently edited) stays away from the
-   * list so it can never peek out behind the still-open form; it is revealed
-   * only once the form closes (spec 010).
-   */
+  
   setReportFormOpen: (open: boolean, editingTicketId?: string | null) => void;
   updateTicket: (ticketId: string, draft: TicketEditDraft) => Promise<boolean>;
   resolveTicket: (ticketId: string) => Promise<boolean>;
@@ -50,18 +45,14 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const isChef = role === 'chef';
 
-  // Ref mirrors let async callbacks read the latest value even across awaits
-  // (a request resolving after the form has already closed, or a realtime
-  // snapshot arriving while a submission is in flight).
+  
+  
+  
   const ticketsRef = useRef<Ticket[]>([]);
   const [reportFormOpen, setReportFormOpenState] = useState(false);
   const reportFormOpenRef = useRef(false);
 
-  /**
-   * The ticket the open form is working on: the one it just created or the one
-   * currently being edited. While the form is open its visible version stays
-   * frozen in the list; the latest version is revealed when the form closes.
-   */
+  
   interface PendingHiddenTicket {
     id: string;
     ticket: Ticket | null;
@@ -98,8 +89,8 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  // Live list for the current viewer; no session or remote sync means an
-  // intentionally empty collection (no static seed data).
+  
+  
   useEffect(() => {
     if (!remoteSyncEnabled() || !uid) {
       return undefined;
@@ -112,12 +103,12 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
       try {
         const token = await getIdToken();
         let resolved = await resolveUnknownNames(remote, token ?? undefined);
-        // While the report form is open, hold back the ticket this session is
-        // (or just has) creating/editing so it can't surface behind the
-        // still-open form. A Firestore snapshot can beat the request response
-        // on web, so adopt the first self-created ticket that is not in the
-        // current list; an explicit edit target keeps the version that was
-        // visible when the form opened.
+        
+        
+        
+        
+        
+        
         if (reportFormOpenRef.current && uid) {
           if (!pendingHiddenRef.current) {
             const visibleIds = new Set(ticketsRef.current.map((t) => t.id));
@@ -187,10 +178,10 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
     [applyTicketList, getIdToken],
   );
 
-  // Reveal a hidden created/edited ticket the moment the report form closes —
-  // in the same commit as the screen hiding the modal, so the card never peeks
-  // out behind the still-open form. Closing the form without a successful
-  // save keeps the previous version and clears the buffer.
+  
+  
+  
+  
   useEffect(() => {
     if (reportFormOpen) {
       return;
@@ -212,9 +203,9 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
         return false;
       }
       if (reportFormOpenRef.current) {
-        // Keep the freshly created ticket out of the visible list until the
-        // form closes; scrub it too in case a realtime snapshot already put
-        // it there.
+        
+        
+        
         pendingHiddenRef.current = {
           id: created.id,
           ticket: created,
@@ -240,8 +231,8 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
         return false;
       }
       if (reportFormOpenRef.current) {
-        // The edit form is still open: keep the previous version visible and
-        // reveal the updated copy only when the form closes.
+        
+        
         pendingHiddenRef.current = {
           id: updated.id,
           ticket: updated,

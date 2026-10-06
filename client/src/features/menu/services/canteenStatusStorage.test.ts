@@ -154,8 +154,8 @@ describe('shared-store status sync (remote sync on)', () => {
 
     signalError?.();
     signalError?.();
-    // Advance well past the poll interval: a failed web snapshot must not spin
-    // up a 2s HTTP poll.
+    
+    
     await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 10);
     expect(global.fetch).not.toHaveBeenCalled();
     expect(handler).not.toHaveBeenCalled();

@@ -96,7 +96,7 @@ export function EditProfileModal({
   }
 
   async function handleSave(): Promise<void> {
-    // Check if anything actually changed.
+    
     const originalPhone = profile.phoneNumber ?? '';
     const normalizedOriginal = stripPhonePrefix(originalPhone);
     const nameChanged = fullName.trim() !== (profile.displayName ?? '').trim();

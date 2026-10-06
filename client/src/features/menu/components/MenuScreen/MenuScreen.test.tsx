@@ -535,7 +535,7 @@ describe('MenuScreen', () => {
     ).map((entry) => `menu-item-${entry.id}`);
     expect(new Set(distinctCardIds(tree))).toEqual(new Set(expectedIds));
 
-    // A whitespace-only query counts as empty and restores everything.
+    
     await act(async () => {
       findOne(tree, 'menu-search-input').props.onChangeText('   ');
     });

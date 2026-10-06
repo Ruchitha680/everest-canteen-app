@@ -76,9 +76,9 @@ describe('paymentsService.createCheckoutSession', () => {
     expect(mockGetMenuItem).toHaveBeenCalledTimes(1);
     expect(mockGetMenuItem).toHaveBeenCalledWith('egg-veggie-plate');
 
-    // The charged items are snapshotted onto a server-side payment intent so
-    // order confirmation always builds exactly what the customer is paying for
-    // (never a mutable client cart).
+    
+    
+    
     expect(mockCreatePaymentIntent).toHaveBeenCalledTimes(1);
     expect(mockCreatePaymentIntent).toHaveBeenCalledWith(
       expect.objectContaining({

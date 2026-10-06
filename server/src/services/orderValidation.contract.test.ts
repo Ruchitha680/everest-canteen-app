@@ -173,9 +173,9 @@ describe('orderService — intent snapshot is authoritative for the order', () =
   });
 
   it('builds the order from the charged intent snapshot even if the menu price moved', async () => {
-    // The customer was charged 15/unit at checkout; the menu now reads 20. The
-    // order must still charge the snapshot price so a price change can never
-    // create a wrong-total order after payment succeeds.
+    
+    
+    
     mockGetMenuItem.mockResolvedValue({
       id: 'item-1',
       name: 'Vada Pav',

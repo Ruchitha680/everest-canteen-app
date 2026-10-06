@@ -78,7 +78,7 @@ describe('ticketService', () => {
       const next = applyTicketUpdate([original, ticket({ id: 'b' })], updated);
 
       expect(next.map((entry) => entry.status)).toEqual(['Resolved', 'Open']);
-      // Pure helper: original collection untouched.
+      
       expect(original.status).toBe('Open');
     });
 

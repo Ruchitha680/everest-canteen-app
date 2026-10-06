@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- static asset mapping: require() is the only way to bundle native images at build time */
+
 import type { ImageSourcePropType } from 'react-native';
 
 const foodImageAssets: Record<string, ImageSourcePropType> = {
