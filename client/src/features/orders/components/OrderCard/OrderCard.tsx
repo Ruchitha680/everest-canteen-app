@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, View, Text } from 'react-native';
 
 import type { OrderSummary } from '../../types';
@@ -51,7 +51,7 @@ export const OrderCard = memo(function OrderCard({
   testIDs,
 }: OrderCardProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { flags } = useFeatureFlags();
   const statusView = resolveOrderStatusView(order.status);
   const actions = resolveOrderActions({
@@ -89,24 +89,28 @@ export const OrderCard = memo(function OrderCard({
   const displayName = resolvedName || strings.orders.unknownCustomer;
   const displayPhone = resolvedPhone || strings.orders.noPhoneOnFile;
 
-  const toneStyles = {
-    placed: {},
-    preparing: {
-      row: styles.badgeRowAccepted,
-      dot: styles.badgeDotAccepted,
-      text: styles.badgeAccepted,
-    },
-    delivered: {
-      row: styles.badgeRowDone,
-      dot: styles.badgeDotDone,
-      text: styles.badgeDone,
-    },
-    cancelled: {
-      row: styles.badgeRowCancelled,
-      dot: styles.badgeDotCancelled,
-      text: styles.badgeCancelled,
-    },
-  }[statusView.tone];
+  const toneStyles = useMemo(
+    () =>
+      ({
+        placed: {},
+        preparing: {
+          row: styles.badgeRowAccepted,
+          dot: styles.badgeDotAccepted,
+          text: styles.badgeAccepted,
+        },
+        delivered: {
+          row: styles.badgeRowDone,
+          dot: styles.badgeDotDone,
+          text: styles.badgeDone,
+        },
+        cancelled: {
+          row: styles.badgeRowCancelled,
+          dot: styles.badgeDotCancelled,
+          text: styles.badgeCancelled,
+        },
+      })[statusView.tone],
+    [statusView.tone, styles],
+  );
   const actionBusy = accepting || cancelling;
 
   const hasActions =
