@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
+import { File as ExpoFile } from 'expo-file-system';
 
 import { apiBaseUrl } from '../../../services/registrationApi';
 import { logger } from '../../../utils/logger';
@@ -84,13 +85,23 @@ export async function pickMenuImage(): Promise<PreparedMenuImage | null> {
   return prepared;
 }
 
-export type MenuImageUploadPart = { uri: string; name: string; type: string };
+export type MenuImageUploadPart = {
+  name: string;
+  type: string;
+  bytes: () => Promise<Uint8Array>;
+};
 
 export async function buildMenuImageUploadPart(
   image: PreparedMenuImage,
 ): Promise<MenuImageUploadPart | File> {
   if (Platform.OS !== 'web') {
-    return { uri: image.uri, name: image.fileName, type: image.mimeType };
+    const file = new ExpoFile(image.uri);
+    const bytes = await file.bytes();
+    return {
+      name: image.fileName,
+      type: image.mimeType,
+      bytes: async () => bytes,
+    };
   }
   const blob = await (await fetch(image.uri)).blob();
   return new File([blob], image.fileName, { type: image.mimeType });
@@ -114,7 +125,10 @@ export async function uploadMenuItemPhoto(
   let response: Response;
   try {
     const form = new FormData();
-    form.append('image', (await buildMenuImageUploadPart(image)) as Blob);
+    form.append(
+      'image',
+      (await buildMenuImageUploadPart(image)) as unknown as Blob,
+    );
 
     response = await fetch(url, {
       method: 'POST',
