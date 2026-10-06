@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
@@ -15,7 +15,7 @@ export function SkeletonImage({
   missing = false,
 }: SkeletonImageProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const pulse = useRef(new Animated.Value(0.55)).current;
 
   useEffect(() => {
