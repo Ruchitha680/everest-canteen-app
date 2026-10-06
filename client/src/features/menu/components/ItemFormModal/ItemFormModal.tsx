@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -54,10 +54,11 @@ export function ItemFormModal({
   onClose,
 }: ItemFormModalProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const selectableCategories = categories.filter(
-    (category) => category.id !== ALL_CATEGORY_ID,
+  const selectableCategories = useMemo(
+    () => categories.filter((category) => category.id !== ALL_CATEGORY_ID),
+    [categories],
   );
 
   function resolveCategoryId(preferred?: string | null): string {
