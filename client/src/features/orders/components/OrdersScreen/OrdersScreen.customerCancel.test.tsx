@@ -491,12 +491,19 @@ describe('customer cancel on the Orders screen', () => {
     expect(mockOptimistic).not.toHaveBeenCalled();
   });
 
-  it('keeps the cancelled badge with no actions once the status flips', async () => {
-    mockStoredUserOrders = [{ ...PLACED, status: 'Cancelled' }];
-    mockListOrders.mockResolvedValue({
-      orders: [{ ...PLACED, status: 'Cancelled' }],
-    });
+  it('shows a cancelled order only on the Cancelled tab, with the badge and no actions', async () => {
+    const cancelled: OrderSummary = { ...PLACED, status: 'Cancelled' };
+    mockStoredUserOrders = [cancelled];
+    mockListOrders.mockResolvedValue({ orders: [cancelled] });
     const tree = await renderScreen();
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-card-ORD-2633' }),
+    ).toThrow();
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-cancelled' }).props.onPress();
+    });
 
     expect(() =>
       tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
