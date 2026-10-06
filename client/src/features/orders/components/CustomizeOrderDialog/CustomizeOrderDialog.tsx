@@ -54,6 +54,10 @@ export function CustomizeOrderDialog({
           testID="customize-order-input"
         />
 
+        <Text style={styles.disclaimer} testID="customize-order-disclaimer">
+          {strings.orders.customizeOrderDisclaimer}
+        </Text>
+
         <View style={styles.actions}>
           <Pressable
             testID="customize-order-cancel"

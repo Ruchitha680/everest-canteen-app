@@ -20,6 +20,15 @@ export const createStyles = ({
       fontSize: typography.size.md,
       color: colors.heading,
     },
+    disclaimer: {
+      ...typography.wrap,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.xs,
+      lineHeight: typography.size.xs + 4,
+      color: colors.error,
+      marginTop: spacing.xs,
+      marginBottom: spacing.md,
+    },
     actions: {
       flexDirection: 'row',
       gap: spacing.sm,

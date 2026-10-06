@@ -296,6 +296,7 @@
     "customizeOrderPlaceholder": "Do you want to add cooking instructions?",
     "customizeOrderSave": "Save",
     "customizeOrderCancel": "Cancel",
+    "customizeOrderDisclaimer": "The chef will try their best to follow your instructions. However, no cancellation or refund will be possible if your request is not met. Please note - instructions once added can't be removed.",
     "cookingRequestLabel": "Cooking request",
     "editCookingRequest": "Edit Cooking Request",
     "customizeOrderAccessibilityLabel": "Add a cooking request for this order",
