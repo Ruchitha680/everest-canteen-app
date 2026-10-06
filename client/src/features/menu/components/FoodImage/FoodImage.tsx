@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
 import { SkeletonImage } from '../SkeletonImage/SkeletonImage';
@@ -17,6 +17,10 @@ export function FoodImage({ uri, label, desaturated }: FoodImageProps) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  useEffect(() => {
+    setFailed(false);
+  }, [uri]);
+
   const onLoad = useCallback(() => setLoaded(true), []);
   const onError = useCallback(() => setFailed(true), []);
 
@@ -32,7 +36,7 @@ export function FoodImage({ uri, label, desaturated }: FoodImageProps) {
         source={{ uri }}
         accessibilityLabel={label}
         accessibilityRole="image"
-        resizeMode="contain"
+        resizeMode="cover"
         style={[
           styles.fill,
           !loaded && styles.hidden,
