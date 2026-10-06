@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SquarePen, Trash2 } from 'lucide-react-native';
@@ -42,10 +42,14 @@ export const TicketCard = memo(function TicketCard({
 }: TicketCardProps) {
   const theme = useTheme();
   const responsive = useResponsive();
-  const styles = createStyles(theme, {
-    scale: responsive.scale,
-    phone: responsive.isPhone,
-  });
+  const styles = useMemo(
+    () =>
+      createStyles(theme, {
+        scale: responsive.scale,
+        phone: responsive.isPhone,
+      }),
+    [theme, responsive.width],
+  );
   const isOpen = ticket.status === 'Open';
   const canResolve = role === 'chef' && isOpen && onResolve !== undefined;
   const canEdit = isOpen && onEdit !== undefined;
