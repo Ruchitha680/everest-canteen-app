@@ -359,6 +359,18 @@ describe('menuImageApi', () => {
       );
     });
 
+    it('reads the url from the item the server echoes back', async () => {
+      fetchMock.mockReturnValue(
+        jsonResponse({
+          item: { id: ITEM_ID, imageUrl: 'https://cdn.test/rotated.jpg' },
+        }),
+      );
+
+      await expect(uploadMenuItemPhoto(ITEM_ID, image)).resolves.toBe(
+        'https://cdn.test/rotated.jpg',
+      );
+    });
+
     it('returns null when the response has no imageUrl', async () => {
       fetchMock.mockReturnValue(jsonResponse({}));
 
