@@ -63,7 +63,8 @@ cd client && npx jest src/features/orders/components/OrdersScreen/OrdersScreen.c
 6. Verify in the Razorpay dashboard (test mode) that a refund exists against
    the payment, and that its id appears on the order document.
 7. Repeat from the chef account. The dialog should say the *customer* is
-   refunded, and the order should stay in the chef's On going list.
+   refunded, and the order should leave the chef's On going list and appear on
+   the Cancelled tab.
 
 ## 5. Manual resilience check
 
