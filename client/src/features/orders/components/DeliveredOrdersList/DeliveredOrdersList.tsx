@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -17,7 +18,7 @@ export function DeliveredOrdersList({
   loaded,
 }: DeliveredOrdersListProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <>
