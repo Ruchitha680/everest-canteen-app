@@ -1,6 +1,12 @@
 import { ActivityIndicator, Text, View } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+} from 'react-native-reanimated';
 
 import strings from '../../../../constants/strings.json';
+import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import type { OrderSummary } from '../../types';
@@ -44,7 +50,14 @@ export function DeliveredOrdersList({
       ) : (
         <View style={styles.activeOrders}>
           {orders.map((order) => (
-            <OrderCard key={order.orderId} order={order} showContact={false} />
+            <Animated.View
+              key={order.orderId}
+              entering={FadeIn.duration(motion.transition.crossFade.enter)}
+              exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+              layout={LinearTransition.duration(motion.duration.medium1)}
+            >
+              <OrderCard order={order} showContact={false} />
+            </Animated.View>
           ))}
         </View>
       )}

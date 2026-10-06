@@ -37,6 +37,10 @@ export const transition = {
     enter: duration.medium2,
     exit: duration.short4,
   },
+  screen: {
+    enter: duration.medium2,
+    exit: duration.short4,
+  },
 } as const;
 
 export const cartBarHiddenOffset = 64;

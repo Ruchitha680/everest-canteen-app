@@ -1,7 +1,13 @@
 import { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+} from 'react-native-reanimated';
 
 import strings from '../../../../constants/strings.json';
+import { motion } from '../../../../theme/motion';
 import {
   OrderCard,
   type OrderCardTestIds,
@@ -83,12 +89,18 @@ export function KitchenOrderList({
             </View>
           ) : (
             deliveredList.map((order) => (
-              <OrderCard
+              <Animated.View
                 key={order.orderId}
-                order={order}
-                contact={contacts.get(order.uid)}
-                testIDs={deliveredTestIds.get(order.orderId)}
-              />
+                entering={FadeIn.duration(motion.transition.crossFade.enter)}
+                exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+                layout={LinearTransition.duration(motion.duration.medium1)}
+              >
+                <OrderCard
+                  order={order}
+                  contact={contacts.get(order.uid)}
+                  testIDs={deliveredTestIds.get(order.orderId)}
+                />
+              </Animated.View>
             ))
           )}
         </>
@@ -109,23 +121,29 @@ export function KitchenOrderList({
             </View>
           ) : (
             queue.map((order) => (
-              <OrderCard
+              <Animated.View
                 key={order.orderId}
-                order={order}
-                contact={contacts.get(order.uid)}
-                onMarkDone={() => onMarkDone(order)}
-                markingDone={markingInProgress.has(order.orderId)}
-                showStatusActions
-                onAccept={
-                  refundFeatureEnabled ? () => onAccept(order) : undefined
-                }
-                onCancel={
-                  refundFeatureEnabled ? () => onCancel(order) : undefined
-                }
-                accepting={acceptingInProgress.has(order.orderId)}
-                cancelling={cancellingInProgress.has(order.orderId)}
-                testIDs={queueTestIds.get(order.orderId)}
-              />
+                entering={FadeIn.duration(motion.transition.crossFade.enter)}
+                exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+                layout={LinearTransition.duration(motion.duration.medium1)}
+              >
+                <OrderCard
+                  order={order}
+                  contact={contacts.get(order.uid)}
+                  onMarkDone={() => onMarkDone(order)}
+                  markingDone={markingInProgress.has(order.orderId)}
+                  showStatusActions
+                  onAccept={
+                    refundFeatureEnabled ? () => onAccept(order) : undefined
+                  }
+                  onCancel={
+                    refundFeatureEnabled ? () => onCancel(order) : undefined
+                  }
+                  accepting={acceptingInProgress.has(order.orderId)}
+                  cancelling={cancellingInProgress.has(order.orderId)}
+                  testIDs={queueTestIds.get(order.orderId)}
+                />
+              </Animated.View>
             ))
           )}
         </>
