@@ -30,10 +30,10 @@ function renderImage(props: Partial<Parameters<typeof FoodImage>[0]> = {}) {
 }
 
 describe('FoodImage', () => {
-  it('fits the whole photo rather than cropping or zooming it', () => {
+  it('fills the whole tile, cropping the photo to match its size', () => {
     const tree = renderImage();
 
-    expect(photoNode(tree).props.resizeMode).toBe('contain');
+    expect(photoNode(tree).props.resizeMode).toBe('cover');
   });
 
   it('shows a missing placeholder when there is no photo', () => {
@@ -50,6 +50,25 @@ describe('FoodImage', () => {
     });
 
     expect(showsPhoto(tree)).toBe(false);
+  });
+
+  it('shows a photo that arrives after an earlier one failed to load', async () => {
+    const tree = renderImage({ uri: 'https://example.test/previous.jpg' });
+
+    await act(async () => {
+      photoNode(tree).props.onError();
+    });
+    expect(showsPhoto(tree)).toBe(false);
+
+    act(() => {
+      tree.update(
+        <ThemeProvider>
+          <FoodImage uri={PHOTO} label="Veg Biryani" />
+        </ThemeProvider>,
+      );
+    });
+
+    expect(showsPhoto(tree)).toBe(true);
   });
 
   it('keeps rendering the photo while it is still loading', () => {
@@ -72,7 +91,7 @@ describe('FoodImage', () => {
     const tree = renderImage({ desaturated: true });
 
     const image = photoNode(tree);
-    expect(image.props.resizeMode).toBe('contain');
+    expect(image.props.resizeMode).toBe('cover');
     expect(image.props.style).toEqual(
       expect.arrayContaining([expect.objectContaining({ opacity: 0.55 })]),
     );
