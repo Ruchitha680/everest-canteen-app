@@ -11,11 +11,13 @@ import { createStyles } from './DeliveredOrdersList.styles';
 interface DeliveredOrdersListProps {
   orders: OrderSummary[];
   loaded: boolean;
+  idToken?: string | null;
 }
 
 export function DeliveredOrdersList({
   orders,
   loaded,
+  idToken,
 }: DeliveredOrdersListProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -45,7 +47,12 @@ export function DeliveredOrdersList({
       ) : (
         <View style={styles.activeOrders}>
           {orders.map((order) => (
-            <OrderCard key={order.orderId} order={order} showContact={false} />
+            <OrderCard
+              key={order.orderId}
+              order={order}
+              showContact={false}
+              idToken={idToken}
+            />
           ))}
         </View>
       )}

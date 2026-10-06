@@ -36,6 +36,7 @@ function setSession(uid: string | null): void {
     uid,
     setRole: jest.fn(),
     getIdToken: jest.fn().mockResolvedValue(uid ? 'token-1' : null),
+    idToken: uid ? 'token-1' : null,
     clearSession: jest.fn(),
     dismissSessionEndedNotice: jest.fn(),
     retryRestore: jest.fn(),
