@@ -101,43 +101,6 @@ export const createStyles = ({
     photoBusySpinner: {
       transform: [{ scale: 1.1 }],
     },
-    photoUploading: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-      marginTop: spacing.xs,
-    },
-    photoUploadingSpinner: {
-      marginRight: spacing.xs,
-    },
-    photoUploadingText: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.xs,
-      color: colors.textSecondary,
-    },
-    uploadSuccess: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.md,
-      paddingVertical: spacing.md,
-      borderRadius: radius.control,
-      borderWidth: 1,
-      borderColor: colors.success,
-    },
-    uploadSuccessImage: {
-      width: '100%',
-      height: 180,
-    },
-    uploadSuccessRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-    },
-    uploadSuccessText: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.sm,
-      color: colors.success,
-    },
     errorText: {
       fontFamily: fonts.medium,
       fontSize: typography.size.xs,
