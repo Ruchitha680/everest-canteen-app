@@ -140,7 +140,7 @@ export const createStyles = ({
     cookingRequestText: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.xs,
-      color: colors.textSecondary,
+      color: colors.accent,
       ...typography.wrap,
     },
     cookingRequestDisclaimer: {
