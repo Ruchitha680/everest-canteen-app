@@ -38,7 +38,7 @@ KitchenOrderList / OrdersScreen  →  showAcceptCancel prop  →  OrderCard
 | 7 | Cache-first, revalidate on app foreground | Correct on first paint after the first run; works offline |
 | 8 | Reuse the existing `ConfirmDialog` with `variant="delete"` | Zero changes to a shared component; `MenuScreen.tsx:245` already does this |
 | 9 | Cancel only from `Confirmed` | Once accepted the chef is committed; matches the agreed product rule |
-| 10 | Cancel does not remove the order from the list | Chef keeps a record; the card just changes badge |
+| 10 | Cancel moves the order to the Cancelled tab | Chef and customer both keep a record, but Ongoing stays reserved for active work |
 
 ## Server changes
 
@@ -67,7 +67,7 @@ Feature work:
 - `kitchen/hooks/useKitchenQueueScreen.ts` — `handleAccept` / `handleCancel`, `actingOn`, `pendingCancelOrder`
 - `KitchenScreen.tsx` / `KitchenOrderList.tsx` — wiring + `ConfirmDialog`
 - `kitchenRealtime.ts` / `kitchenQueueStorage.ts` / `userOrdersStorage.ts` / `orderRealtime.ts` — use the shared guard; Firestore `in` query when the flag is on
-- `OrdersScreen.tsx` — ongoing filter includes `Accepted` and `Cancelled`
+- `OrdersScreen.tsx` — ongoing filter includes `Accepted` while the flag is on; cancelled orders belong to the Cancelled tab only (shared `services/orderTabs.ts` partition)
 - `constants/strings.json` — new keys, and `orders.confirmed` → `"Placed"`
 
 ## Critical risks
