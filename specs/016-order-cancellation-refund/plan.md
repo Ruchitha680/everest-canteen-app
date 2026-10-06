@@ -115,7 +115,7 @@ onSchedule('every 15 minutes')            →  refundService.retryPendingRefunds
   - `markOrderRefundFailed(orderId, error)`.
   - `claimOrderRefundAttempt(orderId)` — transactional, bumps attempts.
   - `listOrdersAwaitingRefund(limit)`.
-  - `listKitchenOrdersNewestFirst()` — `in ['Confirmed','Accepted','Cancelled']`.
+  - `listKitchenOrdersNewestFirst()` — `in ['Confirmed','Accepted']` (cancelled orders live on the Cancelled tab).
   - `hasOngoingOrders` — `in ['Confirmed','Accepted']`.
 
 ### Server — services
