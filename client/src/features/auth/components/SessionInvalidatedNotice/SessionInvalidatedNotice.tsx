@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -12,7 +13,7 @@ export function SessionInvalidatedNotice({
   onDismiss,
 }: SessionInvalidatedNoticeProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.overlay} testID="session-invalidated-notice">
