@@ -23,10 +23,18 @@ const CHEF_HEADER = { Authorization: 'Bearer chef-token' };
 const BUCKET_NAME = 'everest-canteen-71e5a.appspot.com';
 const ITEM_ID = 'custom-biryani';
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function publicUrl(objectPath: string): string {
   return `https://firebasestorage.googleapis.com/v0/b/${BUCKET_NAME}/o/${encodeURIComponent(
     objectPath,
   )}?alt=media`;
+}
+
+function versionedPublicUrl(objectPath: string): RegExp {
+  return new RegExp(`^${escapeRegExp(publicUrl(objectPath))}&v=[0-9a-f-]+$`);
 }
 
 const FOREIGN_IMAGE_URL = 'https://cdn.example.com/menu/custom-biryani.jpg';
@@ -92,9 +100,32 @@ describe('menu item image endpoints (contract)', () => {
         });
 
       expect(res.status).toBe(200);
-      expect(res.body.item.imageUrl).toBe(
-        publicUrl(`menu-items/${ITEM_ID}.jpg`),
+      expect(res.body.item.imageUrl).toMatch(
+        versionedPublicUrl(`menu-items/${ITEM_ID}.jpg`),
       );
+    });
+
+    it('returns a fresh url when the photo is replaced', async () => {
+      await createItem();
+
+      const upload = () =>
+        request(app)
+          .post(`/api/v1/menu/items/${ITEM_ID}/image`)
+          .set(CHEF_HEADER)
+          .attach('image', Buffer.from('jpegbytes!'), {
+            filename: 'photo.jpg',
+            contentType: 'image/jpeg',
+          });
+
+      const first = await upload();
+      const second = await upload();
+
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(200);
+      expect(second.body.item.imageUrl).toMatch(
+        versionedPublicUrl(`menu-items/${ITEM_ID}.jpg`),
+      );
+      expect(second.body.item.imageUrl).not.toBe(first.body.item.imageUrl);
     });
 
     it('serves the uploaded photo on the next read', async () => {
@@ -113,7 +144,9 @@ describe('menu item image endpoints (contract)', () => {
         (entry: { id: string }) => entry.id === ITEM_ID,
       );
 
-      expect(item.imageUrl).toBe(publicUrl(`menu-items/${ITEM_ID}.jpg`));
+      expect(item.imageUrl).toMatch(
+        versionedPublicUrl(`menu-items/${ITEM_ID}.jpg`),
+      );
     });
 
     it('replaces a foreign-hosted image with an uploaded one', async () => {
@@ -128,8 +161,8 @@ describe('menu item image endpoints (contract)', () => {
         });
 
       expect(res.status).toBe(200);
-      expect(res.body.item.imageUrl).toBe(
-        publicUrl(`menu-items/${ITEM_ID}.jpg`),
+      expect(res.body.item.imageUrl).toMatch(
+        versionedPublicUrl(`menu-items/${ITEM_ID}.jpg`),
       );
       expect(mockDelete).not.toHaveBeenCalled();
     });
