@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -56,7 +56,10 @@ export function TicketDetailsModal({
 }: TicketDetailsModalProps) {
   const theme = useTheme();
   const { height: windowHeight } = useWindowDimensions();
-  const styles = createStyles(theme, maxSheetHeight(windowHeight));
+  const styles = useMemo(
+    () => createStyles(theme, maxSheetHeight(windowHeight)),
+    [theme, windowHeight],
+  );
   const [state, setState] = useState<DetailsState>({ kind: 'loading' });
   const prevVisibleRef = useRef(false);
 
@@ -248,7 +251,7 @@ function DetailRow({
   testID?: string;
 }) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   return (
     <View style={styles.row}>
       <Text style={styles.detailLabel}>{label}</Text>
