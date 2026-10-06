@@ -53,7 +53,11 @@ export default function SignInRoute() {
   // the SceneLoader here would unmount LoginScreen (and its conflict popup's
   // state) mid-attempt. Only show the loader before the first determination.
   if (isLoading && !conflictActive) {
-    return <SceneLoader />;
+    return (
+      <ScreenTransition>
+        <SceneLoader />
+      </ScreenTransition>
+    );
   }
   if (isAuthenticated && role && !conflictActive) {
     return <Redirect href={`/menu?role=${role}`} />;

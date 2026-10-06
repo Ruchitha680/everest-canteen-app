@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { motion } from '../../../../theme/motion';
 import type { Role } from '../../../auth/types';
 import type { MenuItem, ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
@@ -212,18 +214,24 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
             </View>
           </View>
 
-          <FlatList
-            ref={scrollRef}
+          <Animated.View
+            key={selectedCategoryId}
             style={styles.scroll}
-            contentContainerStyle={styles.content}
-            data={results}
-            keyExtractor={keyExtractor}
-            renderItem={renderItem}
-            ListHeaderComponent={listHeader}
-            ListEmptyComponent={listEmpty}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          />
+            entering={FadeIn.duration(motion.transition.crossFade.enter)}
+          >
+            <FlatList
+              ref={scrollRef}
+              style={styles.scroll}
+              contentContainerStyle={styles.content}
+              data={results}
+              keyExtractor={keyExtractor}
+              renderItem={renderItem}
+              ListHeaderComponent={listHeader}
+              ListEmptyComponent={listEmpty}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            />
+          </Animated.View>
         </>
       )}
 

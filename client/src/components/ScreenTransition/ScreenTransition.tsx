@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
-import Animated, { SlideInRight, SlideOutRight } from 'react-native-reanimated';
+import Animated, { FadeInRight, FadeOutRight } from 'react-native-reanimated';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { motion } from '../../theme/motion';
@@ -15,12 +15,8 @@ export function ScreenTransition({ children, testID }: ScreenTransitionProps) {
       return { entering: undefined, exiting: undefined };
     }
     return {
-      entering: SlideInRight.duration(motion.transition.screen.enter).easing(
-        motion.easing.standard,
-      ),
-      exiting: SlideOutRight.duration(motion.transition.screen.exit).easing(
-        motion.easing.standardAccelerate,
-      ),
+      entering: FadeInRight.duration(motion.transition.screen.enter),
+      exiting: FadeOutRight.duration(motion.transition.screen.exit),
     };
   }, []);
 

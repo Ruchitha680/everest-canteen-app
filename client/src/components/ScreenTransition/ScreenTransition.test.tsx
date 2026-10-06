@@ -87,6 +87,20 @@ describe('ScreenTransition', () => {
     ).toBe(true);
   });
 
+  it('moves a fixed distance like the tab shift instead of crossing the whole screen', () => {
+    Platform.OS = 'web';
+    const tree = render();
+
+    const presetOf = (builder: unknown) =>
+      (builder as { constructor: { presetName?: string } }).constructor
+        .presetName;
+
+    const node = animatedLayer(tree);
+
+    expect(presetOf(node.props.entering)).toBe('FadeInRight');
+    expect(presetOf(node.props.exiting)).toBe('FadeOutRight');
+  });
+
   it('paints the background on a fixed layer so the slide never shows the page behind it', () => {
     Platform.OS = 'web';
     const tree = render();

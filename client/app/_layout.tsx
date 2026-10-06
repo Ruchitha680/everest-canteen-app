@@ -22,7 +22,7 @@ import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { ThemeProvider } from '../src/theme/ThemeProvider';
+import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 import { LoadingScreen } from '../src/components/LoadingScreen/LoadingScreen';
 import { TooltipHostProvider } from '../src/components/Tooltip/context/TooltipHost';
 import { ToastProvider } from '../src/features/toast/context/ToastContext';
@@ -104,6 +104,8 @@ function NotificationBootstrap(): React.ReactElement {
 function RootLayoutInner(): React.ReactElement {
   useFCMToken();
 
+  const theme = useTheme();
+
   useEffect(() => {
     if (Platform.OS !== 'android') {
       return;
@@ -147,6 +149,9 @@ function RootLayoutInner(): React.ReactElement {
                       <Stack
                         screenOptions={{
                           headerShown: false,
+                          contentStyle: {
+                            backgroundColor: theme.colors.surface,
+                          },
                           ...(Platform.OS === 'web'
                             ? { animation: 'none' as const }
                             : {}),

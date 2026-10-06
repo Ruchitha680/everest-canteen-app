@@ -13,9 +13,11 @@ import { ProfileScreen } from '../src/features/profile/components/ProfileScreen/
  */
 export default function ProfileRoute() {
   return (
-    <AuthGuard>
-      <ProfileGate />
-    </AuthGuard>
+    <ScreenTransition>
+      <AuthGuard>
+        <ProfileGate />
+      </AuthGuard>
+    </ScreenTransition>
   );
 }
 
@@ -33,9 +35,5 @@ function ProfileGate() {
     return <Redirect href={`/menu?role=${sessionRole}`} />;
   }
 
-  return (
-    <ScreenTransition>
-      <ProfileScreen role={sessionRole} />
-    </ScreenTransition>
-  );
+  return <ProfileScreen role={sessionRole} />;
 }
