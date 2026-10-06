@@ -26,10 +26,12 @@ import {
   sendOrderCompletedNotification,
   sendOrderPlacedUserNotification,
 } from './notificationService';
+
 jest.mock('../models/paymentIntentModel', () => ({
   claimPaymentIntentAndCreateOrder: jest.fn(),
   getPaymentIntent: jest.fn(),
 }));
+
 jest.mock('../models/orderModel', () => ({
   findOrderByOrderId: jest.fn(),
   listCancelledOrdersDescending: jest.fn(),
@@ -41,11 +43,13 @@ jest.mock('../models/orderModel', () => ({
   transitionOrderToCancelled: jest.fn(),
   transitionOrderToDone: jest.fn(),
 }));
+
 jest.mock('../config/env', () => ({
   getRazorpayKeyId: jest.fn(),
   getRazorpayKeySecret: jest.fn(),
   refundFeatureEnabled: jest.fn(() => false),
 }));
+
 jest.mock('./refundService', () => ({
   requestRefundForOrder: jest.fn(),
 }));
@@ -79,6 +83,7 @@ import {
   OrderValidationError,
   cancelOrder,
   confirmPaymentAndCreateOrder,
+  createOrderForPaidIntent,
   listCancelledOrders,
   listCompletedOrders,
   listOrders,
@@ -86,6 +91,7 @@ import {
   updateOrderStatus,
   resolvePaymentStatus,
 } from './orderService';
+
 import { requestRefundForOrder } from './refundService';
 
 import type { OrderDocument } from '../types/order';
@@ -166,6 +172,7 @@ const mockWithinRetention = jest.mocked(orderWithinRetention);
 const mockListCancelled = jest.mocked(listCancelledOrdersDescending);
 
 const SECRET = 'rzp_secret_test';
+
 function signatureFor(orderId: string, paymentId: string): string {
   return createHmac('sha256', SECRET)
     .update(`${orderId}|${paymentId}`)
@@ -288,6 +295,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     mockGetCanteenFirestore.mockReset();
     mockSendOrderPlacedUserNotification.mockReset();
     mockSendNewOrderToChefs.mockReset();
+
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ status: 'captured', id: 'pay_29QQoUBi66xm2f' }),
@@ -523,6 +531,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
 
   it('proceeds on signature authority when the payment verification HTTP call fails', async () => {
     setupHappyPath();
+
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
       status: 500,
@@ -542,6 +551,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
 
   it('warns and proceeds when the verification reports a non-captured status', async () => {
     setupHappyPath();
+
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ status: 'created' }),
@@ -560,6 +570,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
 
   it('proceeds when the payment verification request is unreachable', async () => {
     setupHappyPath();
+
     global.fetch = jest
       .fn()
       .mockRejectedValue(new Error('network down')) as unknown as typeof fetch;
@@ -581,12 +592,14 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
       throw new Error('credentials unavailable');
     });
     mockGetPaymentIntent.mockResolvedValue(INTENT);
+
     mockClaimIntent.mockImplementation(
       async (_razorpayOrderId, _paymentId, buildOrder) => {
         const order = buildOrder('ORD-1234');
         return { kind: 'created', order, orderDocId: 'doc-1' };
       },
     );
+
     mockGetCanteenFirestore.mockReturnValue({
       doc: () => ({
         get: async () => ({ get: jest.fn().mockReturnValue(undefined) }),
@@ -617,6 +630,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
 
   it('uses the stored profile name and phone when resolving the order customer', async () => {
     setupHappyPath();
+
     setupProfileSnapshot({
       fullName: '  Aisha Khan  ',
       phoneNumber: '9876543210',
@@ -712,6 +726,7 @@ describe('orderService.resolvePaymentStatus', () => {
     mockGetCanteenFirestore.mockReset();
     mockSendOrderPlacedUserNotification.mockReset();
     mockSendNewOrderToChefs.mockReset();
+
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ items: [] }),
@@ -725,14 +740,17 @@ describe('orderService.resolvePaymentStatus', () => {
       ...INTENT,
       status: intentStatus,
     });
+
     mockClaimIntent.mockImplementation(
       async (_razorpayOrderId, _paymentId, buildOrder) => {
         const order = buildOrder('ORD-1234');
         return { kind: 'created', order, orderDocId: 'doc-1' };
       },
     );
+
     mockSendOrderPlacedUserNotification.mockResolvedValue(undefined);
     mockSendNewOrderToChefs.mockResolvedValue(undefined);
+
     mockGetCanteenFirestore.mockReturnValue({
       doc: () => ({
         get: async () => ({
@@ -763,7 +781,13 @@ describe('orderService.resolvePaymentStatus', () => {
 
   it('creates the order and resolves as paid when Razorpay reports a captured payment', async () => {
     setupResolve('pending');
-    razorpayPaymentsFetch([{ id: 'pay_29QQoUBi66xm2f', status: 'captured' }]);
+
+    razorpayPaymentsFetch([
+      {
+        id: 'pay_29QQoUBi66xm2f',
+        status: 'captured',
+      },
+    ]);
 
     await expect(
       resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
@@ -777,6 +801,7 @@ describe('orderService.resolvePaymentStatus', () => {
       'pay_29QQoUBi66xm2f',
       expect.any(Function),
     );
+
     expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledTimes(1);
     expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -788,17 +813,25 @@ describe('orderService.resolvePaymentStatus', () => {
 
   it('captures an authorized payment first, then creates the order', async () => {
     setupResolve('pending');
+
     global.fetch = jest
       .fn()
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
-          items: [{ id: 'pay_29QQoUBi66xm2f', status: 'authorized' }],
+          items: [
+            {
+              id: 'pay_29QQoUBi66xm2f',
+              status: 'authorized',
+            },
+          ],
         }),
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ status: 'captured' }),
+        json: async () => ({
+          status: 'captured',
+        }),
       }) as unknown as typeof fetch;
 
     await expect(
@@ -813,6 +846,7 @@ describe('orderService.resolvePaymentStatus', () => {
       'pay_29QQoUBi66xm2f',
       expect.any(Function),
     );
+
     expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledTimes(1);
     expect(mockSendOrderPlacedUserNotification).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -824,12 +858,18 @@ describe('orderService.resolvePaymentStatus', () => {
 
   it('resolves as not paid when the capture of an authorized payment fails', async () => {
     setupResolve('pending');
+
     global.fetch = jest
       .fn()
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
-          items: [{ id: 'pay_29QQoUBi66xm2f', status: 'authorized' }],
+          items: [
+            {
+              id: 'pay_29QQoUBi66xm2f',
+              status: 'authorized',
+            },
+          ],
         }),
       })
       .mockResolvedValueOnce({
@@ -847,7 +887,13 @@ describe('orderService.resolvePaymentStatus', () => {
 
   it('resolves as not paid when no captured or authorized payment exists', async () => {
     setupResolve('pending');
-    razorpayPaymentsFetch([{ id: 'pay_79QOUBi66xm2f', status: 'failed' }]);
+
+    razorpayPaymentsFetch([
+      {
+        id: 'pay_79QOUBi66xm2f',
+        status: 'failed',
+      },
+    ]);
 
     await expect(
       resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
@@ -882,6 +928,7 @@ describe('orderService.resolvePaymentStatus', () => {
       order: existing,
       orderDocId: 'doc-1',
     });
+
     setupResolve('fulfilled');
 
     await expect(
@@ -929,6 +976,7 @@ describe('orderService.resolvePaymentStatus', () => {
       order: existing,
       orderDocId: 'doc-1',
     });
+
     setupResolve('fulfilled');
 
     await expect(
@@ -958,7 +1006,10 @@ describe('orderService.resolvePaymentStatus', () => {
       resolvePaymentStatus('order_MISSING', 'user-1'),
     ).rejects.toBeInstanceOf(OrderValidationError);
 
-    mockGetPaymentIntent.mockResolvedValue({ ...INTENT, uid: 'other-user' });
+    mockGetPaymentIntent.mockResolvedValue({
+      ...INTENT,
+      uid: 'other-user',
+    });
 
     await expect(
       resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
@@ -977,12 +1028,15 @@ describe('orderService.resolvePaymentStatus', () => {
 
   it('resolves as not paid when razorpay credentials are unavailable', async () => {
     setupResolve('pending');
+
     mockGetKeyId.mockImplementation(() => {
       throw new Error('credentials unavailable');
     });
+
     mockGetKeySecret.mockImplementation(() => {
       throw new Error('credentials unavailable');
     });
+
     global.fetch = jest.fn();
 
     await expect(
@@ -994,6 +1048,7 @@ describe('orderService.resolvePaymentStatus', () => {
 
   it('resolves as not paid when the payments fetch fails over HTTP', async () => {
     setupResolve('pending');
+
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
       status: 500,
@@ -1007,6 +1062,7 @@ describe('orderService.resolvePaymentStatus', () => {
 
   it('resolves as not paid when the payments endpoint is unreachable', async () => {
     setupResolve('pending');
+
     global.fetch = jest
       .fn()
       .mockRejectedValue(new Error('network down')) as unknown as typeof fetch;
@@ -1018,12 +1074,18 @@ describe('orderService.resolvePaymentStatus', () => {
 
   it('resolves as not paid when the capture call is unreachable', async () => {
     setupResolve('pending');
+
     global.fetch = jest
       .fn()
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
-          items: [{ id: 'pay_29QQoUBi66xm2f', status: 'authorized' }],
+          items: [
+            {
+              id: 'pay_29QQoUBi66xm2f',
+              status: 'authorized',
+            },
+          ],
         }),
       })
       .mockRejectedValueOnce(
@@ -1037,7 +1099,12 @@ describe('orderService.resolvePaymentStatus', () => {
 
   it('resolves as not paid when a razorpay payment is missing an id', async () => {
     setupResolve('pending');
-    razorpayPaymentsFetch([{ status: 'captured' }]);
+
+    razorpayPaymentsFetch([
+      {
+        status: 'captured',
+      },
+    ]);
 
     await expect(
       resolvePaymentStatus('order_RB58MiP5SPFYyM', 'user-1'),
@@ -1105,6 +1172,7 @@ describe('orderService.listOrders', () => {
 
   it('includes Accepted and Cancelled orders in the ongoing view when refunds are on', async () => {
     mockRefundFeature.mockReturnValue(true);
+
     const orders = [
       {
         orderId: 'ORD-1',
@@ -1143,6 +1211,7 @@ describe('orderService.listOrders', () => {
     mockWithinRetention.mockImplementation(
       (order) => (order as { orderId?: string }).orderId !== 'ORD-2',
     );
+
     const orders = [
       {
         orderId: 'ORD-1',
@@ -1166,6 +1235,7 @@ describe('orderService.listOrders', () => {
     const result = await listOrders('user-1', { view: 'delivered' });
 
     expect(result.orders.map((o) => o.orderId)).toStrictEqual(['ORD-1']);
+
     mockWithinRetention.mockReturnValue(true);
   });
 
@@ -1178,7 +1248,10 @@ describe('orderService.listOrders', () => {
 
     mockListOrdersByUid.mockResolvedValue(orders as never);
 
-    const result = await listOrders('user-1', { page: 2, limit: 1 });
+    const result = await listOrders('user-1', {
+      page: 2,
+      limit: 1,
+    });
 
     expect(result.orders.map((o) => o.orderId)).toStrictEqual(['ORD-2']);
   });
@@ -1204,13 +1277,19 @@ describe('orderService.listOrders', () => {
 
     mockListOrdersByUid.mockResolvedValue(orders as never);
 
-    const result = await listOrders('user-1', { view: 'delivered' });
+    const result = await listOrders('user-1', {
+      view: 'delivered',
+    });
 
     expect(result.orders.map((o) => o.orderId)).toStrictEqual([
       'ORD-2',
       'ORD-3',
     ]);
-    expect(result.counts).toStrictEqual({ ongoing: 1, delivered: 2 });
+
+    expect(result.counts).toStrictEqual({
+      ongoing: 1,
+      delivered: 2,
+    });
   });
 
   it('keeps counts reflecting pagination in full', async () => {
@@ -1229,7 +1308,11 @@ describe('orderService.listOrders', () => {
     });
 
     expect(result.orders.map((o) => o.orderId)).toStrictEqual(['ORD-2']);
-    expect(result.counts).toStrictEqual({ ongoing: 3, delivered: 0 });
+
+    expect(result.counts).toStrictEqual({
+      ongoing: 3,
+      delivered: 0,
+    });
   });
 
   it('omits counts when no view is requested', async () => {
@@ -1237,7 +1320,9 @@ describe('orderService.listOrders', () => {
 
     const result = await listOrders('user-1');
 
-    expect(result).toStrictEqual({ orders: [] });
+    expect(result).toStrictEqual({
+      orders: [],
+    });
   });
 });
 
@@ -1301,6 +1386,7 @@ describe('orderService.listCompletedOrders (kitchen delivered history)', () => {
     const stale = doneOrderDocument('ORD-4444', 'OLD');
 
     mockListDone.mockResolvedValue([fresh, stale]);
+
     mockWithinRetention.mockImplementation(
       (order) => order.completedAt === 'RECENT',
     );
@@ -1378,6 +1464,7 @@ describe('orderService.listCancelledOrders (kitchen cancelled history)', () => {
       string,
       unknown
     >;
+
     expect(Object.keys(overTheWire).sort()).toStrictEqual([
       'amountPaise',
       'cancelledAt',
@@ -1410,22 +1497,34 @@ describe('orderService.updateOrderStatus (016 chef accept)', () => {
       amountPaise: 2000,
       currency: 'INR' as const,
     };
+
     mockTransitionToAccepted.mockResolvedValue('updated');
+
     mockFindOrder.mockResolvedValue({
       id: 'doc-1',
       data: accepted,
     } as never);
 
     await expect(
-      updateOrderStatus('ORD-1234', { status: 'Accepted' }),
-    ).resolves.toStrictEqual({ kind: 'ok', order: accepted });
+      updateOrderStatus('ORD-1234', {
+        status: 'Accepted',
+      }),
+    ).resolves.toStrictEqual({
+      kind: 'ok',
+      order: accepted,
+    });
+
     expect(mockTransitionToAccepted).toHaveBeenCalledWith('ORD-1234');
   });
 
   it('rejects extra keys alongside Accepted', async () => {
     await expect(
-      updateOrderStatus('ORD-1234', { status: 'Accepted', extra: true }),
+      updateOrderStatus('ORD-1234', {
+        status: 'Accepted',
+        extra: true,
+      }),
     ).rejects.toBeInstanceOf(OrderValidationError);
+
     expect(mockTransitionToAccepted).not.toHaveBeenCalled();
   });
 
@@ -1433,26 +1532,41 @@ describe('orderService.updateOrderStatus (016 chef accept)', () => {
     mockTransitionToAccepted.mockResolvedValue('missing');
 
     await expect(
-      updateOrderStatus('ORD-9999', { status: 'Accepted' }),
-    ).resolves.toStrictEqual({ kind: 'not-found' });
+      updateOrderStatus('ORD-9999', {
+        status: 'Accepted',
+      }),
+    ).resolves.toStrictEqual({
+      kind: 'not-found',
+    });
   });
 
   it('maps a lost accept race to the conflict outcome', async () => {
     mockTransitionToAccepted.mockResolvedValue('conflict');
 
     await expect(
-      updateOrderStatus('ORD-1234', { status: 'Accepted' }),
-    ).resolves.toStrictEqual({ kind: 'conflict' });
+      updateOrderStatus('ORD-1234', {
+        status: 'Accepted',
+      }),
+    ).resolves.toStrictEqual({
+      kind: 'conflict',
+    });
   });
 
   it('never fires the completion notification on accept', async () => {
     mockTransitionToAccepted.mockResolvedValue('updated');
+
     mockFindOrder.mockResolvedValue({
       id: 'doc-1',
-      data: { orderId: 'ORD-1234', uid: 'user-1', status: 'Accepted' },
+      data: {
+        orderId: 'ORD-1234',
+        uid: 'user-1',
+        status: 'Accepted',
+      },
     } as never);
 
-    await updateOrderStatus('ORD-1234', { status: 'Accepted' });
+    await updateOrderStatus('ORD-1234', {
+      status: 'Accepted',
+    });
 
     expect(mockSendOrderCompletedNotification).not.toHaveBeenCalled();
   });
@@ -1481,16 +1595,25 @@ describe('orderService.cancelOrder (016 refund cancellation)', () => {
 
     await expect(
       cancelOrder('ORD-9999', 'user-1', false),
-    ).resolves.toStrictEqual({ kind: 'not-found' });
+    ).resolves.toStrictEqual({
+      kind: 'not-found',
+    });
+
     expect(mockTransitionToCancelled).not.toHaveBeenCalled();
   });
 
   it('rejects a caller who is neither the owner nor a chef', async () => {
-    mockFindOrder.mockResolvedValue({ id: 'doc-1', data: CONFIRMED } as never);
+    mockFindOrder.mockResolvedValue({
+      id: 'doc-1',
+      data: CONFIRMED,
+    } as never);
 
     await expect(
       cancelOrder('ORD-1234', 'other-user', false),
-    ).resolves.toStrictEqual({ kind: 'forbidden' });
+    ).resolves.toStrictEqual({
+      kind: 'forbidden',
+    });
+
     expect(mockTransitionToCancelled).not.toHaveBeenCalled();
   });
 
@@ -1499,12 +1622,18 @@ describe('orderService.cancelOrder (016 refund cancellation)', () => {
     async (status) => {
       mockFindOrder.mockResolvedValue({
         id: 'doc-1',
-        data: { ...CONFIRMED, status },
+        data: {
+          ...CONFIRMED,
+          status,
+        },
       } as never);
 
       await expect(
         cancelOrder('ORD-1234', 'user-1', false),
-      ).resolves.toStrictEqual({ kind: 'conflict' });
+      ).resolves.toStrictEqual({
+        kind: 'conflict',
+      });
+
       expect(mockTransitionToCancelled).not.toHaveBeenCalled();
       expect(mockRequestRefund).not.toHaveBeenCalled();
     },
@@ -1513,12 +1642,18 @@ describe('orderService.cancelOrder (016 refund cancellation)', () => {
   it('reports unrefundable when the order has no payment reference', async () => {
     mockFindOrder.mockResolvedValue({
       id: 'doc-1',
-      data: { ...CONFIRMED, razorpayPaymentId: undefined },
+      data: {
+        ...CONFIRMED,
+        razorpayPaymentId: undefined,
+      },
     } as never);
 
     await expect(
       cancelOrder('ORD-1234', 'user-1', false),
-    ).resolves.toStrictEqual({ kind: 'unrefundable' });
+    ).resolves.toStrictEqual({
+      kind: 'unrefundable',
+    });
+
     expect(mockTransitionToCancelled).not.toHaveBeenCalled();
   });
 
@@ -1527,28 +1662,53 @@ describe('orderService.cancelOrder (016 refund cancellation)', () => {
       id: 'doc-1',
       data: CONFIRMED,
     } as never);
+
     mockTransitionToCancelled.mockResolvedValue('updated');
-    mockRequestRefund.mockResolvedValue({ kind: 'processed' } as never);
+    mockRequestRefund.mockResolvedValue({
+      kind: 'processed',
+    } as never);
+
     mockFindOrder.mockResolvedValueOnce({
       id: 'doc-1',
-      data: { ...CONFIRMED, status: 'Cancelled', cancelledBy: 'user' },
+      data: {
+        ...CONFIRMED,
+        status: 'Cancelled',
+        cancelledBy: 'user',
+      },
     } as never);
 
     const result = await cancelOrder('ORD-1234', 'user-1', false);
 
     expect(mockTransitionToCancelled).toHaveBeenCalledWith('ORD-1234', 'user');
+
     expect(mockRequestRefund).toHaveBeenCalledWith('ORD-1234');
+
     expect(result).toStrictEqual({
       kind: 'ok',
-      order: { ...CONFIRMED, status: 'Cancelled', cancelledBy: 'user' },
+      order: {
+        ...CONFIRMED,
+        status: 'Cancelled',
+        cancelledBy: 'user',
+      },
     });
   });
 
   it('records the chef as the actor when a chef cancels', async () => {
-    mockFindOrder.mockResolvedValue({ id: 'doc-1', data: CONFIRMED } as never);
+    mockFindOrder.mockResolvedValue({
+      id: 'doc-1',
+      data: CONFIRMED,
+    } as never);
+
     mockTransitionToCancelled.mockResolvedValue('updated');
-    mockRequestRefund.mockResolvedValue({ kind: 'pending' } as never);
-    mockFindOrder.mockResolvedValue({ id: 'doc-1', data: CONFIRMED } as never);
+
+    mockRequestRefund.mockResolvedValue({
+      kind: 'pending',
+    } as never);
+
+    mockFindOrder.mockResolvedValue({
+      id: 'doc-1',
+      data: CONFIRMED,
+    } as never);
 
     await cancelOrder('ORD-1234', 'chef-1', true);
 
@@ -1556,10 +1716,18 @@ describe('orderService.cancelOrder (016 refund cancellation)', () => {
   });
 
   it('still reports success when the refund request throws', async () => {
-    mockFindOrder.mockResolvedValue({ id: 'doc-1', data: CONFIRMED } as never);
+    mockFindOrder.mockResolvedValue({
+      id: 'doc-1',
+      data: CONFIRMED,
+    } as never);
+
     mockTransitionToCancelled.mockResolvedValue('updated');
     mockRequestRefund.mockRejectedValue(new Error('razorpay down'));
-    mockFindOrder.mockResolvedValue({ id: 'doc-1', data: CONFIRMED } as never);
+
+    mockFindOrder.mockResolvedValue({
+      id: 'doc-1',
+      data: CONFIRMED,
+    } as never);
 
     const result = await cancelOrder('ORD-1234', 'user-1', false);
 
@@ -1567,22 +1735,35 @@ describe('orderService.cancelOrder (016 refund cancellation)', () => {
   });
 
   it('maps a lost cancellation race to the conflict outcome', async () => {
-    mockFindOrder.mockResolvedValue({ id: 'doc-1', data: CONFIRMED } as never);
+    mockFindOrder.mockResolvedValue({
+      id: 'doc-1',
+      data: CONFIRMED,
+    } as never);
+
     mockTransitionToCancelled.mockResolvedValue('conflict');
 
     await expect(
       cancelOrder('ORD-1234', 'user-1', false),
-    ).resolves.toStrictEqual({ kind: 'conflict' });
+    ).resolves.toStrictEqual({
+      kind: 'conflict',
+    });
+
     expect(mockRequestRefund).not.toHaveBeenCalled();
   });
 
   it('maps a missing order discovered at transition time to not-found', async () => {
-    mockFindOrder.mockResolvedValue({ id: 'doc-1', data: CONFIRMED } as never);
+    mockFindOrder.mockResolvedValue({
+      id: 'doc-1',
+      data: CONFIRMED,
+    } as never);
+
     mockTransitionToCancelled.mockResolvedValue('missing');
 
     await expect(
       cancelOrder('ORD-1234', 'user-1', false),
-    ).resolves.toStrictEqual({ kind: 'not-found' });
+    ).resolves.toStrictEqual({
+      kind: 'not-found',
+    });
   });
 });
 
@@ -1686,7 +1867,9 @@ describe('orderService.updateOrderStatus (Done path)', () => {
       data: completed,
     } as never);
 
-    await updateOrderStatus('ORD-1234', { status: 'Done' });
+    await updateOrderStatus('ORD-1234', {
+      status: 'Done',
+    });
 
     expect(mockSendOrderCompletedNotification).toHaveBeenCalledTimes(1);
     expect(mockSendOrderCompletedNotification).toHaveBeenCalledWith(completed);
@@ -1696,8 +1879,12 @@ describe('orderService.updateOrderStatus (Done path)', () => {
     mockTransitionToDone.mockResolvedValue('missing');
 
     await expect(
-      updateOrderStatus('ORD-9999', { status: 'Done' }),
-    ).resolves.toStrictEqual({ kind: 'not-found' });
+      updateOrderStatus('ORD-9999', {
+        status: 'Done',
+      }),
+    ).resolves.toStrictEqual({
+      kind: 'not-found',
+    });
 
     expect(mockSendOrderCompletedNotification).not.toHaveBeenCalled();
   });
@@ -1706,8 +1893,12 @@ describe('orderService.updateOrderStatus (Done path)', () => {
     mockTransitionToDone.mockResolvedValue('already-done');
 
     await expect(
-      updateOrderStatus('ORD-1234', { status: 'Done' }),
-    ).resolves.toStrictEqual({ kind: 'conflict' });
+      updateOrderStatus('ORD-1234', {
+        status: 'Done',
+      }),
+    ).resolves.toStrictEqual({
+      kind: 'conflict',
+    });
 
     expect(mockSendOrderCompletedNotification).not.toHaveBeenCalled();
   });
@@ -1729,10 +1920,13 @@ describe('orderService.updateOrderStatus (Done path)', () => {
       id: 'doc-1',
       data: completed,
     } as never);
+
     mockSendOrderCompletedNotification.mockRejectedValue(new Error('fcm down'));
 
     await expect(
-      updateOrderStatus('ORD-1234', { status: 'Done' }),
+      updateOrderStatus('ORD-1234', {
+        status: 'Done',
+      }),
     ).resolves.toStrictEqual({
       kind: 'ok',
       order: completed,
@@ -1746,7 +1940,9 @@ describe('orderService.updateOrderStatus (Done path)', () => {
     mockFindOrder.mockResolvedValue(null as never);
 
     await expect(
-      updateOrderStatus('ORD-1234', { status: 'Done' }),
+      updateOrderStatus('ORD-1234', {
+        status: 'Done',
+      }),
     ).resolves.toStrictEqual({
       kind: 'ok',
       order: {
@@ -1770,8 +1966,12 @@ describe('orderService.updateOrderStatus (accept notifications)', () => {
     mockTransitionToAccepted.mockResolvedValue('missing');
 
     await expect(
-      updateOrderStatus('ORD-9999', { status: 'Accepted' }),
-    ).resolves.toStrictEqual({ kind: 'not-found' });
+      updateOrderStatus('ORD-9999', {
+        status: 'Accepted',
+      }),
+    ).resolves.toStrictEqual({
+      kind: 'not-found',
+    });
 
     expect(mockTransitionToAccepted).toHaveBeenCalledWith('ORD-9999');
     expect(mockSendOrderAcceptedNotification).not.toHaveBeenCalled();
@@ -1789,14 +1989,20 @@ describe('orderService.updateOrderStatus (accept notifications)', () => {
       amountPaise: 2000,
       currency: 'INR' as const,
     };
+
     mockFindOrder.mockResolvedValue({
       id: 'doc-1',
       data: accepted,
     } as never);
 
     await expect(
-      updateOrderStatus('ORD-1234', { status: 'Accepted' }),
-    ).resolves.toStrictEqual({ kind: 'ok', order: accepted });
+      updateOrderStatus('ORD-1234', {
+        status: 'Accepted',
+      }),
+    ).resolves.toStrictEqual({
+      kind: 'ok',
+      order: accepted,
+    });
 
     expect(mockSendOrderAcceptedNotification).toHaveBeenCalledTimes(1);
     expect(mockSendOrderAcceptedNotification).toHaveBeenCalledWith(accepted);
@@ -1814,15 +2020,22 @@ describe('orderService.updateOrderStatus (accept notifications)', () => {
       amountPaise: 2000,
       currency: 'INR' as const,
     };
+
     mockFindOrder.mockResolvedValue({
       id: 'doc-1',
       data: accepted,
     } as never);
+
     mockSendOrderAcceptedNotification.mockRejectedValue(new Error('fcm down'));
 
     await expect(
-      updateOrderStatus('ORD-1234', { status: 'Accepted' }),
-    ).resolves.toStrictEqual({ kind: 'ok', order: accepted });
+      updateOrderStatus('ORD-1234', {
+        status: 'Accepted',
+      }),
+    ).resolves.toStrictEqual({
+      kind: 'ok',
+      order: accepted,
+    });
   });
 
   it('returns a synthetic Accepted order when the transition wins but the doc vanished', async () => {
@@ -1830,7 +2043,9 @@ describe('orderService.updateOrderStatus (accept notifications)', () => {
     mockFindOrder.mockResolvedValue(null as never);
 
     await expect(
-      updateOrderStatus('ORD-1234', { status: 'Accepted' }),
+      updateOrderStatus('ORD-1234', {
+        status: 'Accepted',
+      }),
     ).resolves.toStrictEqual({
       kind: 'ok',
       order: {
@@ -1840,5 +2055,74 @@ describe('orderService.updateOrderStatus (accept notifications)', () => {
     });
 
     expect(mockSendOrderAcceptedNotification).not.toHaveBeenCalled();
+  });
+});
+
+describe('orderService.createOrderForPaidIntent cooking requests', () => {
+  beforeEach(() => {
+    mockGetPaymentIntent.mockReset();
+    mockClaimIntent.mockReset();
+    mockGetKeyId.mockReset();
+    mockGetKeySecret.mockReset();
+    mockGetCanteenFirestore.mockReset();
+    mockSendOrderPlacedUserNotification.mockReset();
+    mockSendNewOrderToChefs.mockReset();
+  });
+
+  it('copies the cooking request onto the order itself, not a line', async () => {
+    setupHappyPath();
+
+    const intent = {
+      ...INTENT,
+      cookingRequest: 'less spicy, no onions',
+    };
+
+    const { order } = await createOrderForPaidIntent({
+      intent,
+      razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+    });
+
+    expect(order.cookingRequest).toBe('less spicy, no onions');
+
+    for (const line of order.items) {
+      expect('cookingRequest' in line).toBe(false);
+    }
+
+    expect(order.amountPaise).toBe(7000);
+  });
+
+  it('omits the cookingRequest key entirely when the intent carries none', async () => {
+    setupHappyPath();
+
+    const { order } = await createOrderForPaidIntent({
+      intent: INTENT,
+      razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+    });
+
+    expect('cookingRequest' in order).toBe(false);
+    expect(order.items).toHaveLength(2);
+  });
+
+  it('computes the identical amountPaise with and without a request', async () => {
+    setupHappyPath();
+
+    const withRequest = await createOrderForPaidIntent({
+      intent: {
+        ...INTENT,
+        cookingRequest: 'less spicy',
+      },
+      razorpayPaymentId: 'pay_with_request',
+    });
+
+    const withoutRequest = await createOrderForPaidIntent({
+      intent: INTENT,
+      razorpayPaymentId: 'pay_without_request',
+    });
+
+    expect(withRequest.order.amountPaise).toBe(
+      withoutRequest.order.amountPaise,
+    );
+
+    expect(withoutRequest.order.amountPaise).toBe(7000);
   });
 });

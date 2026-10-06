@@ -302,6 +302,7 @@ export async function createOrderForPaidIntent(input: {
     items,
     amountPaise,
     currency: 'INR',
+    ...(intent.cookingRequest ? { cookingRequest: intent.cookingRequest } : {}),
     razorpayOrderId: intent.razorpayOrderId,
     razorpayPaymentId,
   });

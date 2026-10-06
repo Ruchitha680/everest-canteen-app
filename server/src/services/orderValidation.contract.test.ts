@@ -238,3 +238,40 @@ describe('orderService — intent snapshot is authoritative for the order', () =
     expect(mockSendNewOrderToChefs).not.toHaveBeenCalled();
   });
 });
+
+describe('cooking request compatibility (contract order-line-item.md)', () => {
+  it('produces a request-free order body with no cookingRequest key and unchanged amountPaise', async () => {
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: validSignature(),
+    });
+
+    expect(result.order.items[0]).toStrictEqual({
+      itemId: 'item-1',
+      name: 'Vada Pav',
+      unitPriceRupees: 15,
+      quantity: 2,
+      lineAmountPaise: 3000,
+    });
+    expect('cookingRequest' in result.order.items[0]!).toBe(false);
+    expect(result.order.amountPaise).toBe(3000);
+    expect(result.order).not.toHaveProperty('cookingRequest');
+    expect(result.order).not.toHaveProperty('cookingRequests');
+  });
+
+  it('keeps amountPaise identical when the intent carries a cooking request', async () => {
+    mockGetPaymentIntent.mockResolvedValue({
+      ...INTENT,
+      cookingRequest: 'less spicy',
+    });
+
+    const result = await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: validSignature(),
+    });
+
+    expect(result.order.cookingRequest).toBe('less spicy');
+    expect(result.order.amountPaise).toBe(3000);
+    expect(result.order.items[0]!.lineAmountPaise).toBe(3000);
+  });
+});

@@ -139,7 +139,27 @@ describe('payments & orders contract', () => {
         .set(AUTH_HEADER)
         .send({ items });
 
-      expect(mockCreateCheckoutSession).toHaveBeenCalledWith('user-1', items);
+      expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+        'user-1',
+        items,
+        undefined,
+      );
+    });
+
+    it('passes an order-level cooking request to the service', async () => {
+      mockCreateCheckoutSession.mockResolvedValue(SESSION_RESPONSE);
+      const items = [{ itemId: 'egg-veggie-plate', quantity: 2 }];
+
+      await request(app)
+        .post('/api/v1/payments/order')
+        .set(AUTH_HEADER)
+        .send({ items, cookingRequest: 'less spicy' });
+
+      expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+        'user-1',
+        items,
+        'less spicy',
+      );
     });
 
     it('maps domain errors to their contract statuses', async () => {
