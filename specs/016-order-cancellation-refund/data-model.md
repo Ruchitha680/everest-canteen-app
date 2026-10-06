@@ -84,7 +84,7 @@ that can move an order out of a state Razorpay has already accepted.
 
 | Function                          | Change                                                                |
 | --------------------------------- | --------------------------------------------------------------------- |
-| `listKitchenOrdersNewestFirst()`  | `where('status','in',['Confirmed','Accepted','Cancelled'])` (replaces the `Confirmed`-only query) |
+| `listKitchenOrdersNewestFirst()`  | `where('status','in',['Confirmed','Accepted'])` — cancelled orders are served by `listCancelledOrdersDescending` for the Cancelled tab |
 | `hasOngoingOrders(uid)`           | `where('status','in',['Confirmed','Accepted'])` — `Cancelled` is not ongoing |
 | `listOrdersAwaitingRefund(limit)` | `status == 'Cancelled'` and `refundStatus in ['pending','failed']` and `attempts < max` |
 
