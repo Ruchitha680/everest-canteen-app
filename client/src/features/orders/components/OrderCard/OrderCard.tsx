@@ -35,6 +35,7 @@ interface OrderCardProps {
   accepting?: boolean;
   cancelling?: boolean;
   testIDs?: OrderCardTestIds;
+  idToken?: string | null;
 }
 
 export const OrderCard = memo(function OrderCard({
@@ -49,6 +50,7 @@ export const OrderCard = memo(function OrderCard({
   accepting = false,
   cancelling = false,
   testIDs,
+  idToken,
 }: OrderCardProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -72,7 +74,9 @@ export const OrderCard = memo(function OrderCard({
       return;
     }
     let cancelled = false;
-    void getIdToken().then((token) =>
+    const tokenPromise =
+      idToken !== undefined ? Promise.resolve(idToken) : getIdToken();
+    void tokenPromise.then((token) =>
       resolveUserContact(order.uid, token ?? undefined).then((entry) => {
         if (!cancelled) {
           setResolved(entry);
@@ -82,7 +86,14 @@ export const OrderCard = memo(function OrderCard({
     return () => {
       cancelled = true;
     };
-  }, [order.uid, order.userPhone, contact?.phone, showContact, getIdToken]);
+  }, [
+    order.uid,
+    order.userPhone,
+    contact?.phone,
+    showContact,
+    getIdToken,
+    idToken,
+  ]);
 
   const resolvedName = contact?.name ?? order.userName ?? resolved.name;
   const resolvedPhone = contact?.phone ?? order.userPhone ?? resolved.phone;
