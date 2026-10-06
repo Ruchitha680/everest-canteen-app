@@ -122,7 +122,7 @@ export function CartOrderCard({
         style={styles.customizeButton}
         hitSlop={8}
       >
-        <MaterialIcons name="edit" size={14} color={theme.colors.accent} />
+        <MaterialIcons name="notes" size={14} color={theme.colors.accent} />
 
         <Text style={styles.customizeLabel}>
           {cart.cookingRequest

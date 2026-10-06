@@ -36,11 +36,6 @@ export const createStyles = (
       borderLeftWidth: 2,
       borderLeftColor: colors.accent,
     },
-    requestLabel: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.xs,
-      color: colors.accent,
-    },
     requestText: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.xs,
@@ -55,6 +50,10 @@ export const createStyles = (
       marginHorizontal: spacing.lg,
       marginBottom: spacing.sm,
       paddingVertical: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      borderWidth: 1,
+      borderColor: colors.accent,
+      borderRadius: radius.control,
     },
     customizeLabel: {
       fontFamily: typography.family.medium,

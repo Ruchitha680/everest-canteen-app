@@ -35,7 +35,7 @@ async function renderDialog(overrides: RenderOverrides = {}) {
 function findInput(tree: renderer.ReactTestRenderer) {
   const input = tree.root
     .findAll((node) => node.props.testID === 'customize-order-input')
-    .find((node) => typeof node.props.accessibilityLabel === 'string');
+    .find((node) => typeof node.props.onChangeText === 'function');
   if (!input) {
     throw new Error('customize order input not found');
   }
@@ -47,17 +47,15 @@ function findButton(tree: renderer.ReactTestRenderer, testID: string) {
 }
 
 describe('CustomizeOrderDialog', () => {
-  it('shows the dialog title and the order-level subtitle', async () => {
+  it('shows the dialog title without an order-level subtitle or close button', async () => {
     const { tree } = await renderDialog();
 
     expect(
       tree.root.findByProps({ children: strings.orders.customizeOrderTitle }),
     ).toBeDefined();
-    expect(
-      tree.root.findByProps({
-        children: strings.orders.customizeOrderSubtitle,
-      }),
-    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'customize-order-close' }),
+    ).toThrow();
   });
 
   it('opens pre-filled with the existing request', async () => {
@@ -130,11 +128,9 @@ describe('CustomizeOrderDialog', () => {
     expect(input.props.multiline).toBe(true);
   });
 
-  it('labels the field with the cooking request label', async () => {
+  it('renders the field without a cooking request label', async () => {
     const { tree } = await renderDialog();
 
-    expect(findInput(tree).props.accessibilityLabel).toBe(
-      strings.orders.cookingRequestLabel,
-    );
+    expect(findInput(tree).props.accessibilityLabel).toBeUndefined();
   });
 });

@@ -43,12 +43,8 @@ export function CustomizeOrderDialog({
     >
       <View style={styles.content} testID="customize-order-dialog">
         <Text style={styles.title}>{strings.orders.customizeOrderTitle}</Text>
-        <Text style={styles.subtitle}>
-          {strings.orders.customizeOrderSubtitle}
-        </Text>
 
         <TextInputField
-          label={strings.orders.cookingRequestLabel}
           value={text}
           onChangeText={setText}
           placeholder={strings.orders.customizeOrderPlaceholder}
