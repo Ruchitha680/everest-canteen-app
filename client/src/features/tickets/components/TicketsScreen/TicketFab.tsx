@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Pressable, Text } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -14,7 +15,10 @@ export function TicketFab({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const styles = createStyles(theme, { compact: isCompact });
+  const styles = useMemo(
+    () => createStyles(theme, { compact: isCompact }),
+    [theme, isCompact],
+  );
 
   return (
     <Pressable
