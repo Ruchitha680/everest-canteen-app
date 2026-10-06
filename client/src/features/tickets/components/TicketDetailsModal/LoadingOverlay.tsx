@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ActivityIndicator, Modal, Text, View } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -13,7 +14,7 @@ export function LoadingOverlay({
   onRequestClose,
 }: LoadingOverlayProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   return (
     <Modal
       transparent
