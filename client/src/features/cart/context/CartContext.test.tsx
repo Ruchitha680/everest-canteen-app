@@ -7,6 +7,8 @@ import {
   loadCartQuantities,
   saveCartQuantities,
   clearCartQuantities,
+  loadCookingRequest,
+  saveCookingRequest,
 } from '../services/cartStorage';
 import { CartProvider, useCart } from '../context/CartContext';
 
@@ -28,11 +30,15 @@ jest.mock('../services/cartStorage', () => ({
   saveCartQuantities: jest.fn(),
   clearCartQuantities: jest.fn(),
   isValidCartQuantities: jest.fn(),
+  loadCookingRequest: jest.fn(),
+  saveCookingRequest: jest.fn(),
 }));
 
 const mockLoadCart = jest.mocked(loadCartQuantities);
 const mockSaveCart = jest.mocked(saveCartQuantities);
 const mockClearCart = jest.mocked(clearCartQuantities);
+const mockLoadRequest = jest.mocked(loadCookingRequest);
+const mockSaveRequest = jest.mocked(saveCookingRequest);
 
 let mockSessionUid: string | null = null;
 
@@ -75,6 +81,10 @@ beforeEach(() => {
   mockSaveCart.mockResolvedValue(undefined);
   mockClearCart.mockReset();
   mockClearCart.mockResolvedValue(undefined);
+  mockLoadRequest.mockReset();
+  mockLoadRequest.mockResolvedValue('');
+  mockSaveRequest.mockReset();
+  mockSaveRequest.mockResolvedValue(undefined);
   mockSessionUid = null;
 });
 
@@ -852,5 +862,130 @@ describe('CartContext persistence', () => {
     expect(mockLoadCart).toHaveBeenCalled();
     expect(session.state().quantityOf('item-1')).toBe(0);
     expect(session.state().hasItems).toBe(false);
+  });
+});
+
+describe('CartContext cooking request', () => {
+  it('stores one order-level request as trimmed text', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('  less spicy  ');
+    });
+
+    expect(session.state().cookingRequest).toBe('less spicy');
+  });
+
+  it('keeps emoji and interior line breaks intact', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('less spicy 🌶️\nno onions');
+    });
+
+    expect(session.state().cookingRequest).toBe('less spicy 🌶️\nno onions');
+  });
+
+  it('clears the request when the saved text is empty or whitespace only', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('no onions');
+    });
+    expect(session.state().cookingRequest).toBe('no onions');
+
+    await act(async () => {
+      session.state().setCookingRequest('   ');
+    });
+    expect(session.state().cookingRequest).toBe('');
+
+    await act(async () => {
+      session.state().setCookingRequest('no onions');
+    });
+    await act(async () => {
+      session.state().setCookingRequest('');
+    });
+    expect(session.state().cookingRequest).toBe('');
+  });
+
+  it('keeps the request when an item is removed from the cart', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('less spicy');
+      session.state().increment('item-1');
+    });
+    expect(session.state().cookingRequest).toBe('less spicy');
+
+    await act(async () => {
+      session.state().remove('item-1');
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(session.state().cookingRequest).toBe('less spicy');
+  });
+
+  it('hydrates the stored order-level request', async () => {
+    mockLoadRequest.mockResolvedValue('less spicy');
+    mockLoadCart.mockResolvedValue({ 'item-1': 2 });
+
+    const session = await renderStateProbe();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(session.state().cookingRequest).toBe('less spicy');
+  });
+
+  it('clears the request on reset()', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('less spicy');
+    });
+    expect(session.state().cookingRequest).toBe('less spicy');
+
+    await act(async () => {
+      session.state().reset();
+    });
+
+    expect(session.state().cookingRequest).toBe('');
+  });
+
+  it('persists the request under the per-user key', async () => {
+    mockSessionUid = 'user-1';
+    mockGetCart.mockResolvedValue(null);
+    const session = await renderStateProbe();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      session.state().setCookingRequest('less spicy');
+    });
+    await flushDebounce();
+
+    expect(mockSaveRequest).toHaveBeenCalledWith('user-1', 'less spicy');
+  });
+
+  it('saves an empty request after reset()', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('less spicy');
+    });
+    await flushDebounce();
+    mockSaveRequest.mockClear();
+
+    await act(async () => {
+      session.state().reset();
+    });
+    await flushDebounce();
+
+    expect(mockSaveRequest).toHaveBeenCalledWith(null, '');
   });
 });

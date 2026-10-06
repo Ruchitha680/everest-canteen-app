@@ -6,6 +6,22 @@ function storageKey(userId: string | null): string {
   return userId ? `cart:${userId}` : 'cart:guest';
 }
 
+export const MAX_COOKING_REQUEST_LENGTH = 200;
+
+function cookingRequestStorageKey(userId: string | null): string {
+  return userId ? `cartCookingRequest:${userId}` : 'cartCookingRequest:guest';
+}
+
+function normalizeCookingRequest(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 && trimmed.length <= MAX_COOKING_REQUEST_LENGTH
+    ? trimmed
+    : null;
+}
+
 export function isValidCartQuantities(value: unknown): value is CartQuantities {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -47,6 +63,37 @@ export async function clearCartQuantities(
 ): Promise<void> {
   try {
     await AsyncStorage.removeItem(storageKey(userId));
+  } catch {}
+}
+
+export async function loadCookingRequest(
+  userId: string | null,
+): Promise<string> {
+  try {
+    const raw = await AsyncStorage.getItem(cookingRequestStorageKey(userId));
+    if (raw === null) {
+      return '';
+    }
+    return normalizeCookingRequest(JSON.parse(raw)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export async function saveCookingRequest(
+  userId: string | null,
+  request: string,
+): Promise<void> {
+  try {
+    const normalized = normalizeCookingRequest(request);
+    if (normalized === null) {
+      await AsyncStorage.removeItem(cookingRequestStorageKey(userId));
+      return;
+    }
+    await AsyncStorage.setItem(
+      cookingRequestStorageKey(userId),
+      JSON.stringify(normalized),
+    );
   } catch {}
 }
 

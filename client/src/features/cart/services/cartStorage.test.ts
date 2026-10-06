@@ -5,6 +5,8 @@ import {
   saveCartQuantities,
   clearCartQuantities,
   isValidCartQuantities,
+  loadCookingRequest,
+  saveCookingRequest,
 } from './cartStorage';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -201,5 +203,128 @@ describe('clearCartQuantities', () => {
     mockRemoveItem.mockRejectedValue(new Error('storage unavailable'));
 
     await expect(clearCartQuantities('user-1')).resolves.toBeUndefined();
+  });
+});
+
+describe('loadCookingRequest', () => {
+  it('returns an empty string when nothing is stored', async () => {
+    mockGetItem.mockResolvedValue(null);
+
+    await expect(loadCookingRequest('user-1')).resolves.toBe('');
+    expect(mockGetItem).toHaveBeenCalledWith('cartCookingRequest:user-1');
+  });
+
+  it('returns the stored request', async () => {
+    mockGetItem.mockResolvedValue(JSON.stringify('less spicy'));
+
+    await expect(loadCookingRequest('user-1')).resolves.toBe('less spicy');
+  });
+
+  it('trims surrounding whitespace on read', async () => {
+    mockGetItem.mockResolvedValue(JSON.stringify('  less spicy  '));
+
+    await expect(loadCookingRequest('user-1')).resolves.toBe('less spicy');
+  });
+
+  it('preserves emoji and interior line breaks', async () => {
+    const value = 'less spicy 🌶️\nno onions';
+    mockGetItem.mockResolvedValue(JSON.stringify(value));
+
+    await expect(loadCookingRequest('user-1')).resolves.toBe(value);
+  });
+
+  it('returns empty for malformed JSON', async () => {
+    mockGetItem.mockResolvedValue('{not-json');
+
+    await expect(loadCookingRequest('user-1')).resolves.toBe('');
+  });
+
+  it('returns empty for a non-string stored value', async () => {
+    mockGetItem.mockResolvedValue(JSON.stringify({ 'item-1': 'less spicy' }));
+
+    await expect(loadCookingRequest('user-1')).resolves.toBe('');
+  });
+
+  it('returns empty for a whitespace-only stored value', async () => {
+    mockGetItem.mockResolvedValue(JSON.stringify('   '));
+
+    await expect(loadCookingRequest('user-1')).resolves.toBe('');
+  });
+
+  it('returns empty for a stored value over 200 characters', async () => {
+    mockGetItem.mockResolvedValue(JSON.stringify('x'.repeat(201)));
+
+    await expect(loadCookingRequest('user-1')).resolves.toBe('');
+  });
+
+  it('accepts a stored value of exactly 200 characters', async () => {
+    mockGetItem.mockResolvedValue(JSON.stringify('x'.repeat(200)));
+
+    await expect(loadCookingRequest('user-1')).resolves.toBe('x'.repeat(200));
+  });
+
+  it('returns empty when AsyncStorage throws', async () => {
+    mockGetItem.mockRejectedValue(new Error('storage unavailable'));
+
+    await expect(loadCookingRequest('user-1')).resolves.toBe('');
+  });
+
+  it('uses the guest key when userId is null', async () => {
+    mockGetItem.mockResolvedValue(null);
+
+    await loadCookingRequest(null);
+    expect(mockGetItem).toHaveBeenCalledWith('cartCookingRequest:guest');
+  });
+});
+
+describe('saveCookingRequest', () => {
+  it('writes trimmed JSON under the per-user key', async () => {
+    mockSetItem.mockResolvedValue(undefined);
+
+    await saveCookingRequest('user-1', '  less spicy  ');
+    expect(mockSetItem).toHaveBeenCalledWith(
+      'cartCookingRequest:user-1',
+      JSON.stringify('less spicy'),
+    );
+  });
+
+  it('uses the guest key when userId is null', async () => {
+    mockSetItem.mockResolvedValue(undefined);
+
+    await saveCookingRequest(null, 'less spicy');
+    expect(mockSetItem).toHaveBeenCalledWith(
+      'cartCookingRequest:guest',
+      JSON.stringify('less spicy'),
+    );
+  });
+
+  it('removes the key when clearing to empty', async () => {
+    mockRemoveItem.mockResolvedValue(undefined);
+
+    await saveCookingRequest('user-1', '');
+    expect(mockRemoveItem).toHaveBeenCalledWith('cartCookingRequest:user-1');
+    expect(mockSetItem).not.toHaveBeenCalled();
+  });
+
+  it('removes the key for a whitespace-only request', async () => {
+    mockRemoveItem.mockResolvedValue(undefined);
+
+    await saveCookingRequest('user-1', '   ');
+    expect(mockRemoveItem).toHaveBeenCalledWith('cartCookingRequest:user-1');
+  });
+
+  it('removes the key for a request over 200 characters', async () => {
+    mockRemoveItem.mockResolvedValue(undefined);
+
+    await saveCookingRequest('user-1', 'x'.repeat(201));
+    expect(mockRemoveItem).toHaveBeenCalledWith('cartCookingRequest:user-1');
+  });
+
+  it('swallows AsyncStorage errors', async () => {
+    mockSetItem.mockRejectedValue(new Error('storage full'));
+
+    await expect(
+      saveCookingRequest('user-1', 'less spicy'),
+    ).resolves.toBeUndefined();
   });
 });
