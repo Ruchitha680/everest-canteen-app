@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -21,7 +22,7 @@ export function SessionConflictPrompt({
   error,
 }: SessionConflictPromptProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.overlay} testID="session-conflict-overlay">

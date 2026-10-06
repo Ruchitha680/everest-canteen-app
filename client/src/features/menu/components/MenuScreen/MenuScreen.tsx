@@ -37,10 +37,14 @@ const keyExtractor = (item: MenuItem) => item.id;
 export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const theme = useTheme();
   const bottomInset = useSafeAreaInsets().bottom;
-  const styles = createStyles(theme, {
-    compact: isCompact,
-    bottomInset,
-  });
+  const styles = useMemo(
+    () =>
+      createStyles(theme, {
+        compact: isCompact,
+        bottomInset,
+      }),
+    [theme, isCompact, bottomInset],
+  );
   const cart = useCart();
   const { width: windowWidth } = useWindowDimensions();
 
@@ -145,8 +149,9 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   const { query, setQuery, results } = useMenuSearch(visibleItems);
 
-  const selectedCategory = categories.find(
-    (category) => category.id === selectedCategoryId,
+  const selectedCategory = useMemo(
+    () => categories.find((category) => category.id === selectedCategoryId),
+    [categories, selectedCategoryId],
   );
 
   const showPaused = !isChef && status === ('paused' satisfies ServiceStatus);

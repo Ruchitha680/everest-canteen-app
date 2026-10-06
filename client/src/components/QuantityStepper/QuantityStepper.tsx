@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   Pressable,
   Text,
@@ -50,7 +50,7 @@ export function QuantityStepper({
   styleOverrides,
 }: QuantityStepperProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const enforcedMin = min !== undefined && min > 1;
   const effectiveMin = allowEmpty ? (enforcedMin ? (min as number) : 0) : min;

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   Modal,
   Pressable,
@@ -29,7 +30,7 @@ export function NotificationPermissionModal({
 }: NotificationPermissionModalProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const styles = createStyles(theme, width);
+  const styles = useMemo(() => createStyles(theme, width), [theme, width]);
 
   return (
     <Modal

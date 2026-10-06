@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
@@ -33,7 +33,7 @@ export function ConfirmDialog({
   hideCancel = false,
 }: ConfirmDialogProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const isResolve = variant === 'resolve';
   const isInfo = variant === 'info';
   const iconName = isResolve ? 'check-circle' : isInfo ? 'info' : 'trash-2';

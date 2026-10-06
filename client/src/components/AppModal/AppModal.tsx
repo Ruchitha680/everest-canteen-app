@@ -34,7 +34,7 @@ export function AppModal({
 }: AppModalProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const styles = createStyles(theme, width);
+  const styles = useMemo(() => createStyles(theme, width), [theme, width]);
   const insets = useSafeAreaInsets();
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [avoidHeight, setAvoidHeight] = useState(0);

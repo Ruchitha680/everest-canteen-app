@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ActivityIndicator, Image, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
@@ -7,7 +8,7 @@ import { createStyles } from './LoadingScreen.styles';
 
 export function LoadingScreen() {
   const theme: Theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.container} testID="loading-screen">

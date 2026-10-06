@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { useResponsive } from '../../../../utils/responsive';
@@ -19,7 +20,10 @@ export function PlaceOrderButton({
 }: PlaceOrderButtonProps) {
   const theme = useTheme();
   const responsive = useResponsive();
-  const styles = createStyles(theme, { scale: responsive.scale });
+  const styles = useMemo(
+    () => createStyles(theme, { scale: responsive.scale }),
+    [theme, responsive.width],
+  );
 
   return (
     <View style={styles.area}>

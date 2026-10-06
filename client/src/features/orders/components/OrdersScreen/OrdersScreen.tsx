@@ -50,7 +50,10 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const theme = useTheme();
   const responsive = useResponsive();
 
-  const styles = createStyles(theme, { scale: responsive.scale });
+  const styles = useMemo(
+    () => createStyles(theme, { scale: responsive.scale }),
+    [theme, responsive.width],
+  );
 
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
 
@@ -77,17 +80,20 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   const { lines, totals } = useCartLines();
 
-  const ownContact =
-    profileState.status === 'ready' && profileState.profile
-      ? {
-          name: profileState.profile.displayName,
-          ...(profileState.profile.phoneNumber
-            ? {
-                phone: profileState.profile.phoneNumber,
-              }
-            : {}),
-        }
-      : undefined;
+  const ownContact = useMemo(() => {
+    if (profileState.status !== 'ready' || !profileState.profile) {
+      return undefined;
+    }
+
+    return {
+      name: profileState.profile.displayName,
+      ...(profileState.profile.phoneNumber
+        ? {
+            phone: profileState.profile.phoneNumber,
+          }
+        : {}),
+    };
+  }, [profileState]);
 
   const settleProcessingRef = useRef<() => void>(() => undefined);
 
@@ -147,6 +153,20 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     ongoingOrderIds,
   });
 
+  const statusOptions = useMemo(
+    () =>
+      STATUS_TABS.map((tab) => ({
+        key: tab,
+        label: strings.orders[tab],
+        ...(tab === 'ongoing'
+          ? {
+              badge: ongoingOrders.length,
+            }
+          : {}),
+      })),
+    [ongoingOrders.length],
+  );
+
   if (!isRole(session.role)) {
     return <Redirect href="/sign-in" />;
   }
@@ -172,15 +192,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
           <View style={styles.body}>
             <View style={styles.headerBar} testID="orders-filter-bar">
               <SegmentedToggle
-                options={STATUS_TABS.map((tab) => ({
-                  key: tab,
-                  label: strings.orders[tab],
-                  ...(tab === 'ongoing'
-                    ? {
-                        badge: ongoingOrders.length,
-                      }
-                    : {}),
-                }))}
+                options={statusOptions}
                 activeKey={statusTab}
                 onChange={(key) => setStatusTab(key as StatusTab)}
                 styleOverrides={segmentStyles}

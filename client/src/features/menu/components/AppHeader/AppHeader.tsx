@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -49,7 +49,10 @@ function useSkeletonPulse() {
 
 function HeaderSkeleton({ compact }: { compact: boolean }) {
   const theme = useTheme();
-  const styles = createStyles(theme, { compact, topInset: 0 });
+  const styles = useMemo(
+    () => createStyles(theme, { compact, topInset: 0 }),
+    [theme, compact],
+  );
   const pulse = useSkeletonPulse();
 
   return (
@@ -59,7 +62,10 @@ function HeaderSkeleton({ compact }: { compact: boolean }) {
 
 function HeaderAvatarSkeleton() {
   const theme = useTheme();
-  const styles = createStyles(theme, { compact: false, topInset: 0 });
+  const styles = useMemo(
+    () => createStyles(theme, { compact: false, topInset: 0 }),
+    [theme],
+  );
   const pulse = useSkeletonPulse();
 
   return (
@@ -99,11 +105,15 @@ export function AppHeader({
 }: AppHeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const styles = createStyles(theme, {
-    compact: isCompact ?? false,
-    topInset: insets.top,
-    hasSearchBar: activeTab === 'menu' || activeTab === 'tickets',
-  });
+  const styles = useMemo(
+    () =>
+      createStyles(theme, {
+        compact: isCompact ?? false,
+        topInset: insets.top,
+        hasSearchBar: activeTab === 'menu' || activeTab === 'tickets',
+      }),
+    [theme, isCompact, insets.top, activeTab],
+  );
   const router = useRouter();
   const pathname = usePathname();
   const { state } = useProfile(role, userEmail);

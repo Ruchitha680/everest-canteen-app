@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -31,7 +31,10 @@ export function AddCategoryModal({
 }: AddCategoryModalProps) {
   const theme = useTheme();
   const { width: viewportWidth } = useWindowDimensions();
-  const styles = createStyles(theme, viewportWidth);
+  const styles = useMemo(
+    () => createStyles(theme, viewportWidth),
+    [theme, viewportWidth],
+  );
   const [label, setLabel] = useState('');
   const [selectedIcon, setSelectedIcon] = useState(CATEGORY_ICONS[0] ?? '');
   const [submitted, setSubmitted] = useState(false);

@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react';
+import { Component, type ReactNode, useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
@@ -51,7 +51,7 @@ function ErrorBoundaryMessage({
   onRetry: () => void;
 }) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.container} testID="error-boundary">
