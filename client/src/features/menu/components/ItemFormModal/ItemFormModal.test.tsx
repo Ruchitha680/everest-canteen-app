@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Text, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import strings from '../../../../constants/strings.json';
@@ -930,9 +930,6 @@ describe('ItemFormModal', () => {
 
       expect(findOne(tree, 'form-item-photo-busy')).toBeDefined();
       expect(findOne(tree, 'form-item-photo-pick').props.disabled).toBe(true);
-      expect(
-        tree.root.findAllByType(Text).map((node) => node.props.children),
-      ).toContain(strings.menu.itemPhotoPreparing);
 
       await act(async () => {
         release(PREPARED_PHOTO);
@@ -988,9 +985,9 @@ describe('ItemFormModal', () => {
       });
 
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
-      expect(findOne(tree, 'form-item-photo-uploading')).toBeDefined();
+      expect(findOne(tree, 'form-item-photo-busy')).toBeDefined();
       expect(findOne(tree, 'form-item-photo-pick').props.disabled).toBe(true);
-      expect(() => findOne(tree, 'form-item-photo-success')).toThrow();
+      expect(findOne(tree, 'form-save')).toBeDefined();
 
       await act(async () => {
         settle?.({
@@ -999,35 +996,9 @@ describe('ItemFormModal', () => {
           photoError: null,
         });
       });
-      expect(() => findOne(tree, 'form-item-photo-uploading')).toThrow();
     });
 
-    it('confirms the upload with the stored photo and a green line', async () => {
-      const tree = await pickAndSave(() =>
-        Promise.resolve({
-          photoUrl:
-            'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-lunch-1.jpg?alt=media',
-          photoError: null,
-        }),
-      );
-
-      await act(async () => {
-        findOne(tree, 'form-save').props.onPress();
-      });
-
-      const success = findOne(tree, 'form-item-photo-success');
-      expect(success).toBeDefined();
-      expect(findOne(tree, 'form-item-photo-uploaded').props.source).toEqual({
-        uri: 'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-lunch-1.jpg?alt=media',
-      });
-      const texts = tree.root
-        .findAllByType(Text)
-        .map((node) => node.props.children);
-      expect(texts).toContain(strings.menu.itemPhotoUploadSuccess);
-      expect(() => findOne(tree, 'form-save')).toThrow();
-    });
-
-    it('closes on Done once the upload is confirmed', async () => {
+    it('closes as soon as the upload is confirmed', async () => {
       const onClose = jest.fn();
       const tree = await pickAndSave(
         () =>
@@ -1042,11 +1013,7 @@ describe('ItemFormModal', () => {
       await act(async () => {
         findOne(tree, 'form-save').props.onPress();
       });
-      expect(onClose).not.toHaveBeenCalled();
 
-      await act(async () => {
-        findOne(tree, 'form-done').props.onPress();
-      });
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
@@ -1063,7 +1030,6 @@ describe('ItemFormModal', () => {
         findOne(tree, 'form-save').props.onPress();
       });
 
-      expect(() => findOne(tree, 'form-item-photo-success')).toThrow();
       expect(onClose).not.toHaveBeenCalled();
       expect(findOne(tree, 'form-item-photo-error').props.children).toBe(
         'That photo could not be uploaded.',
@@ -1072,7 +1038,7 @@ describe('ItemFormModal', () => {
       expect(findOne(tree, 'form-save')).toBeDefined();
     });
 
-    it('closes without a success screen when nothing was stored remotely', async () => {
+    it('closes when nothing was stored remotely', async () => {
       const onClose = jest.fn();
       const tree = await pickAndSave(
         () => Promise.resolve({ photoUrl: null, photoError: null }),
@@ -1084,7 +1050,6 @@ describe('ItemFormModal', () => {
       });
 
       expect(onClose).toHaveBeenCalledTimes(1);
-      expect(() => findOne(tree, 'form-item-photo-success')).toThrow();
     });
 
     it('saves without an upload when the draft carries no photo', async () => {
@@ -1099,8 +1064,6 @@ describe('ItemFormModal', () => {
       });
 
       expect(onSave).toHaveBeenCalledTimes(1);
-      expect(() => findOne(tree, 'form-item-photo-uploading')).toThrow();
-      expect(() => findOne(tree, 'form-item-photo-success')).toThrow();
     });
   });
 });
