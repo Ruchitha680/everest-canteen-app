@@ -15,6 +15,7 @@ module.exports = {
         '^expo-image-picker$': '<rootDir>/__mocks__/expo-image-picker.js',
         '^expo-image-manipulator$':
           '<rootDir>/__mocks__/expo-image-manipulator.js',
+        '^expo-file-system$': '<rootDir>/__mocks__/expo-file-system.js',
       },
       testPathIgnorePatterns: ['/node_modules/', '/dist/'],
       collectCoverageFrom: [
