@@ -414,12 +414,16 @@ describe('menuImageApi', () => {
       mimeType: 'image/jpeg',
     };
 
-    it('hands React Native a file descriptor so the runtime streams the file', async () => {
-      await expect(buildMenuImageUploadPart(image)).resolves.toEqual({
-        uri: 'file:///tmp/resized.jpg',
-        name: 'menu-photo.jpg',
-        type: 'image/jpeg',
-      });
+    it('reads the picked file into bytes Expo fetch can serialize', async () => {
+      const part = (await buildMenuImageUploadPart(image)) as {
+        name: string;
+        type: string;
+        bytes: () => Promise<Uint8Array>;
+      };
+
+      expect(part.name).toBe('menu-photo.jpg');
+      expect(part.type).toBe('image/jpeg');
+      await expect(part.bytes()).resolves.toEqual(new Uint8Array([1, 2, 3]));
     });
 
     it('reads a web blob url back into a File the browser can send', async () => {
