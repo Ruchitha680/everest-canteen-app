@@ -275,6 +275,23 @@ describe('KitchenScreen (009 chef queue)', () => {
     ).toThrow();
   });
 
+  it('keeps cancelled orders off the Ongoing tab when the payload includes them', async () => {
+    const tree = await renderKitchen();
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+    await act(async () => {
+      mockPushOrders?.([ORDER_A, { ...ORDER_B, status: 'Cancelled' }]);
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'kitchen-order-ORD-1111' }),
+    ).toThrow();
+  });
+
   it('updates live when the subscription pushes a new queue snapshot', async () => {
     const tree = await renderKitchen();
     act(() => {
@@ -885,7 +902,7 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       expect(confirmButton.props.accessibilityLabel).toBe('Cancel & Refund');
     });
 
-    it('cancels without a refund notice and keeps the cancelled card', async () => {
+    it('cancels without a refund notice and moves the card to the Cancelled tab', async () => {
       mockCancelOrder.mockResolvedValue({
         order: {
           ...ORDER_A,
@@ -917,8 +934,37 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
         tree.root.findAllByProps({ testID: 'kitchen-notice' }),
       ).toHaveLength(0);
       expect(mockCancelOrder).toHaveBeenCalledTimes(1);
+      expect(() =>
+        tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      ).toThrow();
+      expect(() =>
+        tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),
+      ).toThrow();
+
+      mockFetchCancelled.mockResolvedValue({
+        orders: [
+          {
+            ...ORDER_A,
+            status: 'Cancelled',
+            cancelledAt: new Date().toISOString(),
+          },
+        ],
+      });
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'kitchen-tab-cancelled' })
+          .props.onPress();
+      });
+      await act(async () => {});
+
       expect(
-        tree.root.findByProps({ testID: 'kitchen-status-ORD-2222' }),
+        tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      ).toBeDefined();
+      const statusBadge = tree.root.findByProps({
+        testID: 'kitchen-status-ORD-2222',
+      });
+      expect(
+        statusBadge.findByProps({ children: strings.orders.cancelled }),
       ).toBeDefined();
       expect(() =>
         tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),
