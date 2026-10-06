@@ -286,22 +286,22 @@ export const OrderCard = memo(function OrderCard({
             {formatOrderTimestamp(order.createdAt)}
           </Text>
         </View>
-        {showBadge ? (
-          <View
-            style={[styles.badgeRow, toneStyles.row]}
-            testID={testIDs?.status ?? 'order-status-badge'}
-          >
-            <View style={[styles.badgeDot, toneStyles.dot]} />
-            <Text style={[styles.badge, toneStyles.text]}>
-              {statusView.label}
-            </Text>
-          </View>
-        ) : (
-          actionButtons
-        )}
-        {showContact ? null : (
-          <View style={styles.headerRequestSlot}>{cookingRequestButton}</View>
-        )}
+        <View style={styles.headerEnd}>
+          {showBadge ? (
+            <View
+              style={[styles.badgeRow, toneStyles.row]}
+              testID={testIDs?.status ?? 'order-status-badge'}
+            >
+              <View style={[styles.badgeDot, toneStyles.dot]} />
+              <Text style={[styles.badge, toneStyles.text]}>
+                {statusView.label}
+              </Text>
+            </View>
+          ) : (
+            actionButtons
+          )}
+          {showContact ? null : cookingRequestButton}
+        </View>
       </View>
       <View style={styles.headerDivider} />
       {showContact ? (
