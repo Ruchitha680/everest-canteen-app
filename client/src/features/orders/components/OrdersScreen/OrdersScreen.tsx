@@ -25,8 +25,7 @@ import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 
 import type { StatusTab } from '../../types';
-import { doneOrderWithinRetention } from '../../services/orderHistory';
-import { compareNewestFirst } from '../../services/compareNewestFirst';
+import { partitionOrders } from '../../services/orderTabs';
 import { interpolateOrderAmount } from '../../services/formatOrderAmount';
 
 import { CartOrderCard } from '../CartOrderCard/CartOrderCard';
@@ -124,17 +123,12 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   settleProcessingRef.current = checkout.clearProcessing;
 
-  const ongoingOrders = useMemo(
-    () =>
-      orders.filter((order) => {
-        if (order.status === 'Confirmed') {
-          return true;
-        }
-        if (!flags.refundFeature) {
-          return false;
-        }
-        return order.status === 'Accepted' || order.status === 'Cancelled';
-      }),
+  const {
+    ongoing: ongoingOrders,
+    delivered: doneOrders,
+    cancelled: cancelledOrders,
+  } = useMemo(
+    () => partitionOrders(orders, flags.refundFeature),
     [orders, flags.refundFeature],
   );
 
@@ -142,20 +136,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     () => ongoingOrders.map((order) => order.orderId),
     [ongoingOrders],
   );
-
-  const doneOrders = useMemo(() => {
-    const completed = orders.filter(
-      (order) => order.status === 'Done' && doneOrderWithinRetention(order),
-    );
-
-    return completed.sort(compareNewestFirst);
-  }, [orders]);
-
-  const cancelledOrders = useMemo(() => {
-    const cancelled = orders.filter((order) => order.status === 'Cancelled');
-
-    return cancelled.sort(compareNewestFirst);
-  }, [orders]);
 
   const banner = useNotificationBanner({
     statusTab,
