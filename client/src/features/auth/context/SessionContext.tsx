@@ -139,11 +139,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return;
       }
       userRef.current = user;
-      (user as { getIdToken?: () => Promise<string> } | null)?.getIdToken?.().then((t: string) => {
-        if (mountedRef.current && userRef.current === user) {
-          setIdToken(t);
-        }
-      });
+      (user as { getIdToken?: () => Promise<string> } | null)
+        ?.getIdToken?.()
+        .then((t: string) => {
+          if (mountedRef.current && userRef.current === user) {
+            setIdToken(t);
+          }
+        });
       signingOutRef.current = false;
       wasAuthenticatedRef.current = false;
       if (mountedRef.current) {
@@ -190,11 +192,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         user ? { uid: user.uid, email: user.email ?? '' } : null,
         wasResolvedBefore,
       );
-    void (user as { getIdToken?: () => Promise<string>; uid?: string } | null)?.getIdToken?.().then((t: string) => {
-      if (mountedRef.current && userRef.current?.uid === user?.uid) {
-        setIdToken(t);
-      }
-    });
+      void (user as { getIdToken?: () => Promise<string>; uid?: string } | null)
+        ?.getIdToken?.()
+        .then((t: string) => {
+          if (mountedRef.current && userRef.current?.uid === user?.uid) {
+            setIdToken(t);
+          }
+        });
     });
     return unsubscribe;
   }, [handleAuthEvent]);

@@ -85,12 +85,8 @@ export function KitchenOrderList({
             onMarkDone={() => onMarkDone(order)}
             markingDone={markingInProgress.has(order.orderId)}
             showStatusActions
-            onAccept={
-              refundFeatureEnabled ? () => onAccept(order) : undefined
-            }
-            onCancel={
-              refundFeatureEnabled ? () => onCancel(order) : undefined
-            }
+            onAccept={refundFeatureEnabled ? () => onAccept(order) : undefined}
+            onCancel={refundFeatureEnabled ? () => onCancel(order) : undefined}
             accepting={acceptingInProgress.has(order.orderId)}
             cancelling={cancellingInProgress.has(order.orderId)}
             testIDs={queueTestIds.get(order.orderId)}

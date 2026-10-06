@@ -190,9 +190,6 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       ) : (
         <>
           <View style={styles.body}>
-
-
-
             <FlatList
               key={statusTab}
               ref={listRef}
@@ -289,7 +286,9 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                       <PlacedOrdersList
                         orders={ongoingOrders}
                         onCancelOrder={
-                          cancelEnabled ? customerCancel.requestCancel : undefined
+                          cancelEnabled
+                            ? customerCancel.requestCancel
+                            : undefined
                         }
                         cancellingOrderId={cancellingOrderId}
                         idToken={session.idToken}
