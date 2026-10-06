@@ -91,15 +91,18 @@ export function KitchenOrderList({
             deliveredList.map((order) => (
               <Animated.View
                 key={order.orderId}
-                entering={FadeIn.duration(motion.transition.crossFade.enter)}
-                exiting={FadeOut.duration(motion.transition.crossFade.exit)}
                 layout={LinearTransition.duration(motion.duration.medium1)}
               >
-                <OrderCard
-                  order={order}
-                  contact={contacts.get(order.uid)}
-                  testIDs={deliveredTestIds.get(order.orderId)}
-                />
+                <Animated.View
+                  entering={FadeIn.duration(motion.transition.crossFade.enter)}
+                  exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+                >
+                  <OrderCard
+                    order={order}
+                    contact={contacts.get(order.uid)}
+                    testIDs={deliveredTestIds.get(order.orderId)}
+                  />
+                </Animated.View>
               </Animated.View>
             ))
           )}
@@ -123,26 +126,29 @@ export function KitchenOrderList({
             queue.map((order) => (
               <Animated.View
                 key={order.orderId}
-                entering={FadeIn.duration(motion.transition.crossFade.enter)}
-                exiting={FadeOut.duration(motion.transition.crossFade.exit)}
                 layout={LinearTransition.duration(motion.duration.medium1)}
               >
-                <OrderCard
-                  order={order}
-                  contact={contacts.get(order.uid)}
-                  onMarkDone={() => onMarkDone(order)}
-                  markingDone={markingInProgress.has(order.orderId)}
-                  showStatusActions
-                  onAccept={
-                    refundFeatureEnabled ? () => onAccept(order) : undefined
-                  }
-                  onCancel={
-                    refundFeatureEnabled ? () => onCancel(order) : undefined
-                  }
-                  accepting={acceptingInProgress.has(order.orderId)}
-                  cancelling={cancellingInProgress.has(order.orderId)}
-                  testIDs={queueTestIds.get(order.orderId)}
-                />
+                <Animated.View
+                  entering={FadeIn.duration(motion.transition.crossFade.enter)}
+                  exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+                >
+                  <OrderCard
+                    order={order}
+                    contact={contacts.get(order.uid)}
+                    onMarkDone={() => onMarkDone(order)}
+                    markingDone={markingInProgress.has(order.orderId)}
+                    showStatusActions
+                    onAccept={
+                      refundFeatureEnabled ? () => onAccept(order) : undefined
+                    }
+                    onCancel={
+                      refundFeatureEnabled ? () => onCancel(order) : undefined
+                    }
+                    accepting={acceptingInProgress.has(order.orderId)}
+                    cancelling={cancellingInProgress.has(order.orderId)}
+                    testIDs={queueTestIds.get(order.orderId)}
+                  />
+                </Animated.View>
               </Animated.View>
             ))
           )}

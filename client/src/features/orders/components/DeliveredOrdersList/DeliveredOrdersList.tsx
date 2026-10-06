@@ -52,11 +52,14 @@ export function DeliveredOrdersList({
           {orders.map((order) => (
             <Animated.View
               key={order.orderId}
-              entering={FadeIn.duration(motion.transition.crossFade.enter)}
-              exiting={FadeOut.duration(motion.transition.crossFade.exit)}
               layout={LinearTransition.duration(motion.duration.medium1)}
             >
-              <OrderCard order={order} showContact={false} />
+              <Animated.View
+                entering={FadeIn.duration(motion.transition.crossFade.enter)}
+                exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+              >
+                <OrderCard order={order} showContact={false} />
+              </Animated.View>
             </Animated.View>
           ))}
         </View>

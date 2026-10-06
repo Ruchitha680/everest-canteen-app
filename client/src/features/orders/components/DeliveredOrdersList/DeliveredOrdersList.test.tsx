@@ -25,29 +25,45 @@ async function renderList(orders: OrderSummary[], loaded = true) {
   return tree;
 }
 
-function rowLayers(tree: renderer.ReactTestRenderer) {
-  return tree.root.findAll(
-    (node) =>
-      node.props.entering !== undefined && node.props.layout !== undefined,
-  );
+function withLayout(tree: renderer.ReactTestRenderer) {
+  return tree.root.findAll((node) => node.props.layout !== undefined);
+}
+
+function withEntering(tree: renderer.ReactTestRenderer) {
+  return tree.root.findAll((node) => node.props.entering !== undefined);
+}
+
+function withExiting(tree: renderer.ReactTestRenderer) {
+  return tree.root.findAll((node) => node.props.exiting !== undefined);
 }
 
 describe('DeliveredOrdersList row animations', () => {
-  it('animates rows in, out and across so Web matches Android', async () => {
+  it('fades rows in and out so Web matches Android', async () => {
     const tree = await renderList([
       makeOrder('ord-1'),
       makeOrder('ord-2'),
       makeOrder('ord-3'),
     ]);
 
-    const rows = rowLayers(tree);
-    expect(rows.length).toBeGreaterThanOrEqual(3);
+    expect(withEntering(tree).length).toBeGreaterThanOrEqual(3);
+    expect(withExiting(tree).length).toBeGreaterThanOrEqual(3);
+  });
 
-    for (const row of rows) {
-      expect(row.props.entering).toBeDefined();
-      expect(row.props.exiting).toBeDefined();
-      expect(row.props.layout).toBeDefined();
-    }
+  it('slides rows across with a layout transition', async () => {
+    const tree = await renderList([makeOrder('ord-1'), makeOrder('ord-2')]);
+
+    expect(withLayout(tree).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps the layout transition off the exiting row so removal does not flicker', async () => {
+    const tree = await renderList([makeOrder('ord-1'), makeOrder('ord-2')]);
+
+    const both = tree.root.findAll(
+      (node) =>
+        node.props.layout !== undefined && node.props.exiting !== undefined,
+    );
+
+    expect(both).toHaveLength(0);
   });
 
   it('still renders the empty state without any animated rows', async () => {
@@ -56,7 +72,8 @@ describe('DeliveredOrdersList row animations', () => {
     expect(
       tree.root.findByProps({ testID: 'orders-delivered-empty' }),
     ).toBeDefined();
-    expect(rowLayers(tree).length).toBe(0);
+    expect(withLayout(tree).length).toBe(0);
+    expect(withExiting(tree).length).toBe(0);
   });
 
   it('keeps the loading indicator ahead of the rows', async () => {

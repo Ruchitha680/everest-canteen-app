@@ -51,11 +51,14 @@ export function CartOrderCard({
       {lines.map((line, index) => (
         <Animated.View
           key={line.id}
-          entering={FadeIn.duration(motion.transition.crossFade.enter)}
-          exiting={FadeOut.duration(motion.transition.crossFade.exit)}
           layout={LinearTransition.duration(motion.duration.medium1)}
         >
-          <CartLineRow item={line} showDivider={index < lines.length - 1} />
+          <Animated.View
+            entering={FadeIn.duration(motion.transition.crossFade.enter)}
+            exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+          >
+            <CartLineRow item={line} showDivider={index < lines.length - 1} />
+          </Animated.View>
         </Animated.View>
       ))}
 
@@ -64,17 +67,20 @@ export function CartOrderCard({
         .map((line) => (
           <Animated.View
             key={`warn-${line.id}`}
-            entering={FadeIn.duration(motion.duration.short4)}
-            exiting={FadeOut.duration(motion.transition.crossFade.exit)}
             layout={LinearTransition.duration(motion.duration.medium1)}
             style={styles.warningRow}
           >
-            <InlineWarning
-              message={strings.realtimeSync.minQuantityWarning
-                .replace('{itemName}', line.name)
-                .replace('{minQty}', String(line.requiredMinimum))}
-              testID={`warning-${line.id}`}
-            />
+            <Animated.View
+              entering={FadeIn.duration(motion.duration.short4)}
+              exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+            >
+              <InlineWarning
+                message={strings.realtimeSync.minQuantityWarning
+                  .replace('{itemName}', line.name)
+                  .replace('{minQty}', String(line.requiredMinimum))}
+                testID={`warning-${line.id}`}
+              />
+            </Animated.View>
           </Animated.View>
         ))}
 
