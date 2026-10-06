@@ -65,6 +65,10 @@ function storageUrlFor(objectPath: string): string {
   return `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/${encodeURIComponent(objectPath)}?alt=media`;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 describe('menuImageService', () => {
   const ORIGINAL_ENV = { ...process.env };
 
@@ -126,7 +130,26 @@ describe('menuImageService', () => {
 
       const imageUrl = await uploadMenuItemImage(ITEM_ID, file);
 
-      expect(imageUrl).toBe(storageUrlFor(`menu-items/${ITEM_ID}.jpg`));
+      expect(
+        imageUrl.startsWith(storageUrlFor(`menu-items/${ITEM_ID}.jpg`)),
+      ).toBe(true);
+    });
+
+    it('returns a fresh url for every upload so a replaced photo is never cached', async () => {
+      const first = await uploadMenuItemImage(ITEM_ID, jpegBytes());
+      const second = await uploadMenuItemImage(ITEM_ID, jpegBytes());
+
+      expect(first).not.toBe(second);
+    });
+
+    it('adds a cache-busting version to the query so clients refetch the photo', async () => {
+      const imageUrl = await uploadMenuItemImage(ITEM_ID, jpegBytes());
+
+      expect(imageUrl).toMatch(
+        new RegExp(
+          `^${escapeRegExp(storageUrlFor(`menu-items/${ITEM_ID}.jpg`))}&v=[0-9a-f-]+$`,
+        ),
+      );
     });
 
     it('publishes with an immutable cache header and the right content type', async () => {
@@ -179,7 +202,7 @@ describe('menuImageService', () => {
     });
 
     it('replaces a previously uploaded image without leaking the old object', async () => {
-      const previousUrl = storageUrlFor(`menu-items/${ITEM_ID}.jpg`);
+      const previousUrl = `${storageUrlFor(`menu-items/${ITEM_ID}.jpg`)}&v=previous`;
       mockFindMenuItem.mockResolvedValue({
         id: ITEM_ID,
         categoryId: 'lunch',
@@ -213,7 +236,9 @@ describe('menuImageService', () => {
 
       const imageUrl = await uploadMenuItemImage(ITEM_ID, jpegBytes());
 
-      expect(imageUrl).toBe(storageUrlFor(`menu-items/${ITEM_ID}.jpg`));
+      expect(
+        imageUrl.startsWith(storageUrlFor(`menu-items/${ITEM_ID}.jpg`)),
+      ).toBe(true);
       expect(mockDelete).not.toHaveBeenCalled();
     });
 
@@ -240,7 +265,9 @@ describe('menuImageService', () => {
 
       const imageUrl = await uploadMenuItemImage(ITEM_ID, pngBytes());
 
-      expect(imageUrl).toBe(storageUrlFor(`menu-items/${ITEM_ID}.png`));
+      expect(
+        imageUrl.startsWith(storageUrlFor(`menu-items/${ITEM_ID}.png`)),
+      ).toBe(true);
       expect(file.mock.calls.map(([path]) => path)).toEqual([
         `menu-items/${ITEM_ID}.png`,
         `menu-items/${ITEM_ID}.jpg`,
@@ -307,6 +334,15 @@ describe('menuImageService', () => {
     it('deletes the object behind a stored URL', async () => {
       const deleted = await deleteMenuItemImageByUrl(
         storageUrlFor(`menu-items/${ITEM_ID}.jpg`),
+      );
+
+      expect(deleted).toBe(true);
+      expect(mockDelete).toHaveBeenCalledTimes(1);
+    });
+
+    it('deletes the object behind a versioned URL', async () => {
+      const deleted = await deleteMenuItemImageByUrl(
+        `${storageUrlFor(`menu-items/${ITEM_ID}.jpg`)}&v=whatever`,
       );
 
       expect(deleted).toBe(true);
