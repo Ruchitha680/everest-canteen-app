@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { InlineWarning } from '../../../../components/InlineWarning/InlineWarning';
@@ -32,7 +33,15 @@ export function CartOrderCard({
 }: CartOrderCardProps) {
   const theme = useTheme();
   const responsive = useResponsive();
-  const styles = createStyles(theme, { scale: responsive.scale });
+  const styles = useMemo(
+    () => createStyles(theme, { scale: responsive.scale }),
+    [theme, responsive.width],
+  );
+
+  const warningLines = useMemo(
+    () => lines.filter((line) => line.isBelowMinimum),
+    [lines],
+  );
 
   const disabled =
     totals.totalItems === 0 ||
@@ -50,18 +59,16 @@ export function CartOrderCard({
         />
       ))}
 
-      {lines
-        .filter((line) => line.isBelowMinimum)
-        .map((line) => (
-          <View key={`warn-${line.id}`} style={styles.warningRow}>
-            <InlineWarning
-              message={strings.realtimeSync.minQuantityWarning
-                .replace('{itemName}', line.name)
-                .replace('{minQty}', String(line.requiredMinimum))}
-              testID={`warning-${line.id}`}
-            />
-          </View>
-        ))}
+      {warningLines.map((line) => (
+        <View key={`warn-${line.id}`} style={styles.warningRow}>
+          <InlineWarning
+            message={strings.realtimeSync.minQuantityWarning
+              .replace('{itemName}', line.name)
+              .replace('{minQty}', String(line.requiredMinimum))}
+            testID={`warning-${line.id}`}
+          />
+        </View>
+      ))}
 
       <CartSalesFooter totals={totals} isCompact={isCompact} />
 
