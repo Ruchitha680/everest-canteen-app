@@ -206,11 +206,6 @@ function flushMicrotasks(): Promise<void> {
   });
 }
 
-/**
- * Yields macrotasks until `predicate` holds. The payment chain spans several
- * awaits (payment status, order list, popup state, navigation effect), so a
- * single yield would make these assertions depend on scheduler timing.
- */
 async function flushUntil(predicate: () => boolean, turns = 50) {
   for (let turn = 0; turn < turns; turn += 1) {
     await act(async () => {
@@ -219,6 +214,18 @@ async function flushUntil(predicate: () => boolean, turns = 50) {
     if (predicate()) {
       return;
     }
+  }
+}
+
+function tryFind(
+  tree: renderer.ReactTestRenderer,
+  props: Record<string, unknown>,
+): boolean {
+  try {
+    tree.root.findByProps(props);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -301,7 +308,7 @@ beforeEach(() => {
 });
 
 describe('CheckoutScreen post-order navigation', () => {
-  it('replaces to the orders screen after a confirmed order instead of pushing', async () => {
+  it('shows the success popup first and only replaces to orders once it is dismissed', async () => {
     mockCreateCheckoutSession.mockResolvedValue(SESSION);
     mockOpenCheckout.mockResolvedValue({
       kind: 'success',
@@ -317,13 +324,23 @@ describe('CheckoutScreen post-order navigation', () => {
     await act(async () => {
       tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
     });
-    await flushUntil(() => mockRouterReplace.mock.calls.length > 0);
+    await flushUntil(() => tryFind(tree, { testID: 'payment-result-popup' }));
 
+    expect(mockRouterReplace).not.toHaveBeenCalled();
+    expect(mockRouterPush).not.toHaveBeenCalled();
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'payment-result-overlay' })
+        .props.onPress();
+    });
+
+    expect(mockRouterReplace).toHaveBeenCalledTimes(1);
     expect(mockRouterReplace).toHaveBeenCalledWith('/orders?role=user');
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
-  it('still shows the success popup after replacing to orders', async () => {
+  it('keeps the success popup on screen instead of navigating the moment it appears', async () => {
     mockCreateCheckoutSession.mockResolvedValue(SESSION);
     mockOpenCheckout.mockResolvedValue({
       kind: 'success',
@@ -339,14 +356,14 @@ describe('CheckoutScreen post-order navigation', () => {
     await act(async () => {
       tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
     });
-    await flushUntil(() => mockRouterReplace.mock.calls.length > 0);
+    await flushUntil(() => tryFind(tree, { testID: 'payment-result-popup' }));
 
-    expect(
-      tree.root.findByProps({ testID: 'payment-result-popup' }),
-    ).toBeDefined();
     expect(
       tree.root.findByProps({ children: strings.payments.paymentSuccessTitle }),
     ).toBeDefined();
+
+    await flushUntil(() => false, 10);
+    expect(mockRouterReplace).not.toHaveBeenCalled();
   });
 
   it('empties the cart so Back can never return to a stale checkout', async () => {
@@ -368,14 +385,14 @@ describe('CheckoutScreen post-order navigation', () => {
     await act(async () => {
       tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
     });
-    await flushUntil(() => mockRouterReplace.mock.calls.length > 0);
+    await flushUntil(() => tryFind(tree, { testID: 'payment-result-popup' }));
 
     expect(tree.root.findByProps({ testID: 'cart-state' }).props.children).toBe(
       '{}',
     );
   });
 
-  it('replaces to orders on the reconciliation path too, never pushing', async () => {
+  it('waits for acknowledgement on the reconciliation path too, then replaces', async () => {
     mockPendingRazorpayOrderId.push(SESSION.razorpayOrderId);
     mockResolvePaymentStatus.mockResolvedValue({ paid: true });
     mockListOrders.mockResolvedValue({ orders: [CONFIRMED_ORDER] });
@@ -402,13 +419,52 @@ describe('CheckoutScreen post-order navigation', () => {
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
-    await flushUntil(() => mockRouterReplace.mock.calls.length > 0);
+    await flushUntil(() => tryFind(tree, { testID: 'payment-result-popup' }));
 
     expect(mockResolvePaymentStatus).toHaveBeenCalledWith(
       SESSION.razorpayOrderId,
       'tok-1',
     );
+    expect(mockRouterReplace).not.toHaveBeenCalled();
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'payment-result-overlay' })
+        .props.onPress();
+    });
+
+    expect(mockRouterReplace).toHaveBeenCalledTimes(1);
     expect(mockRouterReplace).toHaveBeenCalledWith('/orders?role=user');
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
+  it('never navigates when a payment error popup is dismissed', async () => {
+    mockCreateCheckoutSession.mockRejectedValue(new Error('boom'));
+
+    const tree = await renderCheckout();
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
+    });
+    await flushUntil(() => tryFind(tree, { testID: 'payment-result-popup' }));
+
+    expect(
+      tree.root.findByProps({
+        children: strings.payments.checkoutFailedTitle,
+      }),
+    ).toBeDefined();
+    expect(mockRouterReplace).not.toHaveBeenCalled();
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'payment-result-popup-dismiss' })
+        .props.onPress();
+    });
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'payment-result-popup' }),
+    ).toThrow();
+    expect(mockRouterReplace).not.toHaveBeenCalled();
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
 });
