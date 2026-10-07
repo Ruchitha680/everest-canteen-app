@@ -18,6 +18,7 @@ import {
 } from '../../context/MenuDataContext';
 import { TicketsDataProvider } from '../../../tickets/context/TicketsDataContext';
 import { MENU_ITEMS } from '../../data/menuData';
+import { saveMenuItems } from '../../services/menuStorage';
 import { MenuScreen } from './MenuScreen';
 import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 
@@ -488,8 +489,16 @@ describe('MenuScreen', () => {
   });
 
   it('leaves untouched cards exactly as they were when the popup closes', async () => {
-    const tree = await renderMenu('chef');
     const untouchedId = 'breakfast-aloo-paratha';
+    const storedPhotoUrl = `https://cdn.example.com/menu-items%2F${untouchedId}.jpg?alt=media`;
+    await saveMenuItems(
+      MENU_ITEMS.map((entry) =>
+        entry.id === untouchedId
+          ? { ...entry, imageUrl: storedPhotoUrl }
+          : entry,
+      ),
+    );
+    const tree = await renderMenu('chef');
 
     expect(skeletonsInCard(tree, untouchedId)).toBeGreaterThan(0);
     await act(async () => {
