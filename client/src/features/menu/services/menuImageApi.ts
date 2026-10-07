@@ -85,7 +85,7 @@ export async function pickMenuImage(): Promise<PreparedMenuImage | null> {
   return prepared;
 }
 
-export type MenuImageUploadPart = {
+type MenuImageUploadPart = {
   name: string;
   type: string;
   bytes: () => Promise<Uint8Array>;

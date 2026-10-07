@@ -144,7 +144,7 @@ export async function syncDeletedItem(id: string): Promise<void> {
   }
 }
 
-export interface ItemPhotoUploadResult {
+interface ItemPhotoUploadResult {
   imageUrl: string | null;
   error: string | null;
 }
