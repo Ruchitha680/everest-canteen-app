@@ -163,3 +163,19 @@ export function getRefundRetryMaxAttempts(): number {
     hint: '(expected a positive integer)',
   });
 }
+
+export function getCloudTasksLocation(): string {
+  return process.env.CLOUD_TASKS_LOCATION?.trim() || 'asia-south1';
+}
+
+export function getCloudTasksQueue(): string {
+  return process.env.CLOUD_TASKS_QUEUE?.trim() || 'auto-cancel-orders';
+}
+
+export function getCloudTasksProjectId(): string {
+  return (
+    process.env.GOOGLE_CLOUD_PROJECT?.trim() ||
+    process.env.GCLOUD_PROJECT?.trim() ||
+    ''
+  );
+}
