@@ -282,7 +282,7 @@
     "cancelled": "Cancelled",
     "done": "Delivered",
     "cancelDialogTitle": "Are you sure to cancel the order?",
-    "cancelDialogBody": "{amount} will be refunded to your Bank account within 2-10 working days.",
+    "cancelDialogBody": "{amount} will be refunded to your Bank account within 5-7 working days.",
     "cancelAndRefundAction": "Cancel & Refund",
     "keepOrderAction": "Keep order",
     "cancelFailed": "Couldn't cancel this order. Please try again.",
