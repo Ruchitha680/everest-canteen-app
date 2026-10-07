@@ -45,7 +45,7 @@ export function OrdersScreen() {
 
   const { status: canteenStatus } = useMenuData();
 
-  const { statusTab, setStatusTab, listRef } = useOrdersStatusTab();
+  const { statusTab, setStatusTab } = useOrdersStatusTab();
 
   const { orders, ordersLoaded, refreshOrders } = useOrdersHistory({
     enableOngoingRefresh: statusTab === 'ongoing',
