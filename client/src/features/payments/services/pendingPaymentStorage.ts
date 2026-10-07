@@ -1,6 +1,8 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { logger } from '../../../utils/logger';
+
 const WEB_KEY = 'everest-canteen.pendingPayment';
 const NATIVE_KEY = 'everest-canteen.pendingPayment';
 
@@ -13,7 +15,9 @@ export async function storePendingPayment(
     } else {
       await AsyncStorage.setItem(NATIVE_KEY, razorpayOrderId);
     }
-  } catch {}
+  } catch (error) {
+    logger.warn(`Pending payment write failed for "${NATIVE_KEY}"`, error);
+  }
 }
 
 export async function clearPendingPayment(): Promise<void> {
@@ -23,7 +27,9 @@ export async function clearPendingPayment(): Promise<void> {
     } else {
       await AsyncStorage.removeItem(NATIVE_KEY);
     }
-  } catch {}
+  } catch (error) {
+    logger.warn(`Pending payment clear failed for "${NATIVE_KEY}"`, error);
+  }
 }
 
 export async function readPendingPayment(): Promise<string | null> {
