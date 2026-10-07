@@ -36,6 +36,7 @@ export interface ItemDraft {
   maxQuantity?: number | null;
   categoryId: string;
   imagePreviewUri?: string;
+  removeImage?: boolean;
 }
 
 export interface ItemSaveResult {
@@ -212,6 +213,7 @@ export function ItemFormModal({
       maxQuantity,
       categoryId,
       imagePreviewUri: pendingPhoto?.uri,
+      removeImage: false,
     };
 
     if (!draft.imagePreviewUri) {
