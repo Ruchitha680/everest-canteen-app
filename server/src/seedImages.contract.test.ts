@@ -13,18 +13,13 @@ const MENU_DATA_PATH = path.join(
 );
 const SEED_JSON_PATH = path.join(REPO_ROOT, 'server/scripts/menu-items.json');
 
+const BUCKET_NAME = 'everest-canteen-71e5a.firebasestorage.app';
+
 const STORAGE_URL_PATTERN =
   /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/([^/]+)\/o\/(.+)\?alt=media$/;
 
-function committedFoodImages(): Map<string, string> {
-  const source = readFileSync(MENU_DATA_PATH, 'utf8');
-  const block = source.slice(
-    source.indexOf('const FOOD_IMAGES'),
-    source.indexOf('};', source.indexOf('const FOOD_IMAGES')),
-  );
-  const entries = [...block.matchAll(/'([\w-]+)':\s*'([^']+)'/g)];
-
-  return new Map(entries.map(([, id, url]) => [id!, url!]));
+function menuDataSource(): string {
+  return readFileSync(MENU_DATA_PATH, 'utf8');
 }
 
 function seedItemIds(): string[] {
@@ -33,60 +28,42 @@ function seedItemIds(): string[] {
   ).map((item) => item.id);
 }
 
-describe('committed seed image URLs', () => {
-  it('covers all 59 seed items', () => {
-    const images = committedFoodImages();
+describe('client seed data', () => {
+  it('hardcodes no image urls', () => {
+    const source = menuDataSource();
+
+    expect(source).not.toContain('FOOD_IMAGES');
+    expect(source).not.toContain('firebasestorage.googleapis.com');
+    expect(source).not.toMatch(/https?:\/\//);
+    expect(source).not.toMatch(/\/images\//);
+  });
+
+  it('seeds items without an image so the collection stays the source', () => {
+    const source = menuDataSource();
+
+    expect(source).toMatch(/imageUrl:\s*null/);
+    expect(source).not.toMatch(/imageUrl:\s*['"]/);
+  });
+});
+
+describe('server seed image urls', () => {
+  it('derives a Cloud Storage public url for every seed item', () => {
     const ids = seedItemIds();
 
     expect(ids).toHaveLength(59);
-    expect(images.size).toBe(59);
-    expect([...images.keys()].sort()).toEqual([...ids].sort());
-  });
-
-  it('stores a Cloud Storage public URL for every seed item', () => {
-    for (const [id, url] of committedFoodImages()) {
-      expect(STORAGE_URL_PATTERN.test(url)).toBe(true);
-      expect(id.length).toBeGreaterThan(0);
+    const buckets = new Set<string>();
+    for (const id of ids) {
+      const url = publicUrlFor(
+        BUCKET_NAME,
+        storageObjectPathFor(id, 'image/jpeg'),
+      );
+      const match = url.match(STORAGE_URL_PATTERN);
+      expect(match).not.toBeNull();
+      buckets.add(match![1]!);
+      expect(decodeURIComponent(match![2]!)).toBe(`menu-items/${id}.jpg`);
     }
-  });
-
-  it('keeps no bundled /images/ path, which no longer resolves', () => {
-    for (const url of committedFoodImages().values()) {
-      expect(url.startsWith('/images/')).toBe(false);
-    }
-  });
-
-  it('uses one bucket for every item', () => {
-    const buckets = new Set(
-      [...committedFoodImages().values()].map(
-        (url) => url.match(STORAGE_URL_PATTERN)![1],
-      ),
-    );
 
     expect(buckets.size).toBe(1);
-  });
-
-  it('keeps each object name derived from its own item id', () => {
-    for (const [id, url] of committedFoodImages()) {
-      const objectPath = decodeURIComponent(
-        url.match(STORAGE_URL_PATTERN)![2]!,
-      );
-
-      expect(objectPath).toBe(`menu-items/${id}.jpg`);
-    }
-  });
-
-  it('agrees with the server generator rather than restating it by hand', () => {
-    const images = committedFoodImages();
-
-    for (const id of ['breakfast-aloo-paratha', 'lunch-veg-biryani']) {
-      const url = images.get(id)!;
-      const bucketName = url.match(STORAGE_URL_PATTERN)![1]!;
-
-      expect(
-        publicUrlFor(bucketName, storageObjectPathFor(id, 'image/jpeg')),
-      ).toBe(url);
-    }
   });
 });
 
