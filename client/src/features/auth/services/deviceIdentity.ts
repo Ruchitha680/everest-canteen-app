@@ -33,7 +33,10 @@ function generateDeviceId(): string {
     ) {
       return crypto.randomUUID();
     }
-  } catch {}
+  } catch {
+    // Some engines expose crypto but reject randomUUID (private mode);
+    // the fallback id below is good enough for a device hint.
+  }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 15)}`;
 }
 

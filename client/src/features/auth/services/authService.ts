@@ -225,5 +225,8 @@ export async function signOut(): Promise<void> {
 export async function signOutLocally(): Promise<void> {
   try {
     await firebaseSignOut(getFirebaseAuth());
-  } catch {}
+  } catch {
+    // Already signed out or no Auth backing: the local session is cleared
+    // by the caller either way.
+  }
 }
