@@ -98,7 +98,6 @@ export function OrdersScreen() {
 
         <ScrollView
           key={statusTab}
-          ref={listRef}
           style={styles.list}
           showsVerticalScrollIndicator={false}
           testID={

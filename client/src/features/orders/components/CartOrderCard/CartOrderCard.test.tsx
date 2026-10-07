@@ -41,11 +41,7 @@ async function renderCard(lines: CartLine[]) {
         <CartOrderCard
           lines={lines}
           totals={{ totalItems: 1, formattedTotal: '15', countLabel: '1 item' }}
-          canPlaceOrder
-          canteenStatus="open"
-          placing={false}
           isCompact={false}
-          onPlaceOrder={() => {}}
         />
       </ThemeProvider>,
     );
