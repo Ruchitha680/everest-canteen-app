@@ -323,6 +323,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
       uid: 'user-1',
       status: 'Confirmed',
       createdAt: expect.any(String),
+      autoCancelAt: expect.any(Object),
       items: [
         {
           itemId: 'breakfast-aloo-paratha',
