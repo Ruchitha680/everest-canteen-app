@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { useSession } from '../../auth/context/SessionContext';
 import { useNotificationPreference } from '../../profile/hooks/useNotificationPreference';
+import { logger } from '../../../utils/logger';
 
 export const MIN_NOTIFICATION_ENABLE_MS = 2000;
 
@@ -57,6 +58,26 @@ export function useNotificationBanner({
     !notificationsEnabled &&
     !notificationsOptedOut &&
     suppressedOrderIds === null;
+
+  const gateKey = [
+    active,
+    cartHasItems,
+    notificationsEnabled,
+    notificationsOptedOut,
+    suppressedOrderIds === null,
+  ].join('|');
+  const lastGateKeyRef = useRef<string | null>(null);
+  if (lastGateKeyRef.current !== gateKey) {
+    lastGateKeyRef.current = gateKey;
+    logger.info('[useNotificationBanner] gates', {
+      active,
+      cartHasItems,
+      notificationsEnabled,
+      notificationsOptedOut,
+      suppressedForOrders: suppressedOrderIds,
+      showNotificationBanner,
+    });
+  }
 
   const handleDismissNotificationBanner = useCallback(() => {
     setSuppressedOrderIds([...ongoingOrderIds]);
