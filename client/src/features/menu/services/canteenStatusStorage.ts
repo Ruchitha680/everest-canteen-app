@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { ServiceStatus } from '../types';
+import { logger } from '../../../utils/logger';
 import {
   fetchRemoteCanteenStatus,
   pushRemoteCanteenStatus,
@@ -23,6 +24,10 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
+  logger.warn(
+    'Canteen status realtime snapshot failed: showing the cached status. ' +
+      'Live status updates may be stale until the connection recovers.',
+  );
 }
 
 function isServiceStatus(value: unknown): value is ServiceStatus {
@@ -48,7 +53,12 @@ export async function saveCanteenStatus(status: ServiceStatus): Promise<void> {
       CANTEEN_STATUS_STORAGE_KEY,
       JSON.stringify(status),
     );
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Canteen status write failed for "${CANTEEN_STATUS_STORAGE_KEY}"`,
+      error,
+    );
+  }
 }
 
 export async function fetchAndCacheRemoteCanteenStatus(): Promise<ServiceStatus | null> {
