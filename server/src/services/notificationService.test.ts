@@ -634,7 +634,6 @@ describe('sendTicketRaisedNotification', () => {
       'chef-android-token',
     ]);
     expect(messages[0]?.data.title).toBe('New ticket raised');
-    // Body carries the ticket title · location (the push UI contract).
     expect(messages[0]?.data.body).toBe(
       'New ticket: AC leaking · Block B / Room 204',
     );
@@ -1267,8 +1266,6 @@ describe('notificationService.sendOrderCancelledNotification', () => {
       );
 
       expect(mockSendEach).not.toHaveBeenCalled();
-      // A silent skip is what made a tokenless Chef look like a broken cancel
-      // flow, so the skip must always be observable in the logs.
       expect(consoleWarn).toHaveBeenCalledWith(
         expect.stringContaining(
           'cancellation SKIPPED tag=order-ORD-1234-cancelled audience=chefs',
@@ -1371,9 +1368,6 @@ describe('notificationService.sendOrderCancelledNotification', () => {
 
   it('warns when a Chef profile exists but has no push token', async () => {
     const consoleWarn = jest.spyOn(console, 'warn').mockImplementation();
-    // Regression: a real Chef profile with an empty notificationTokens array
-    // and no active session token. The cancel still succeeded and the refund
-    // was queued, but nothing was ever sent and nothing was logged.
     mockGetChefUserRecords.mockResolvedValue([{ uid: 'chef-1', records: [] }]);
     mockGetActiveSessionFcmToken.mockResolvedValue(null);
 

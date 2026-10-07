@@ -235,11 +235,6 @@ function buildFcmMessage(
   return { token, payload, tag };
 }
 
-/**
- * Which side of the marketplace a push was addressed to. Logged with every
- * send because the `order-<id>` tag is shared by the customer and chef
- * order-placed pushes, so a tag alone cannot identify the recipient.
- */
 type NotificationAudience = 'customer' | 'chefs';
 
 async function sendWithRetry(
@@ -249,8 +244,6 @@ async function sendWithRetry(
   const app = ensureFirebaseAdminApp();
   const messaging = getMessaging(app);
 
-  // One push per destination token: stale/multiple registrations for the same
-  // browser must never result in stacked duplicate notifications.
   let currentMessages = messages.filter(
     (msg, index, all) =>
       all.findIndex((candidate) => candidate.token === msg.token) === index,
@@ -331,8 +324,6 @@ async function sendWithRetry(
     }
   }
 
-  // Delivery was previously only observable through failures, which made a
-  // successful push indistinguishable from one that never left the process.
   const tag = messages[0]?.tag ?? 'unknown';
   logger.info(
     `[Notification] push tag=${tag} audience=${audience} delivered=${totalSuccess} failed=${totalFailures}`,
@@ -555,8 +546,6 @@ export async function sendOrderCompletedNotification(
   }
 }
 
-// Cancellation is routed here rather than by the caller: the actor is read off
-// the order so nobody is ever notified about a cancellation they performed.
 export async function sendOrderCancelledNotification(
   order: OrderDocument,
 ): Promise<void> {
@@ -581,9 +570,6 @@ export async function sendOrderCancelledNotification(
         }
       }
 
-      // A Chef with no registered push token used to make this a silent
-      // no-op: no send, no warning, no error. Cancelling still worked, so the
-      // only symptom was a Chef who never heard about it.
       if (fcmMessages.length === 0) {
         logger.warn(
           `[Notification] cancellation SKIPPED tag=${tag} audience=chefs: ` +
