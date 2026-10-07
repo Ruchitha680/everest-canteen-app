@@ -25,9 +25,10 @@ export function CartOrderCard({
 }: CartOrderCardProps) {
   const theme = useTheme();
   const responsive = useResponsive();
+
   const styles = useMemo(
     () => createStyles(theme, { scale: responsive.scale }),
-    [theme, responsive.width],
+    [theme, responsive.scale],
   );
 
   const warningLines = useMemo(
@@ -37,13 +38,13 @@ export function CartOrderCard({
 
   return (
     <View style={styles.card}>
-      {lines.map((line, index) => (
+      {lines.map((line) => (
         <Animated.View key={line.id} style={styles.rowFrame}>
           <Animated.View
             entering={FadeIn.duration(motion.transition.crossFade.enter)}
             exiting={FadeOutUp.duration(motion.duration.short2)}
           >
-            <CartLineRow item={line} showDivider={index < lines.length - 1} />
+            <CartLineRow item={line} />
           </Animated.View>
         </Animated.View>
       ))}
