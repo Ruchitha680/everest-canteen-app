@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, FadeOut, FadeOutUp } from 'react-native-reanimated';
 
@@ -34,7 +35,15 @@ export function CartOrderCard({
 }: CartOrderCardProps) {
   const theme = useTheme();
   const responsive = useResponsive();
-  const styles = createStyles(theme, { scale: responsive.scale });
+  const styles = useMemo(
+    () => createStyles(theme, { scale: responsive.scale }),
+    [theme, responsive.width],
+  );
+
+  const warningLines = useMemo(
+    () => lines.filter((line) => line.isBelowMinimum),
+    [lines],
+  );
 
   const disabled =
     totals.totalItems === 0 ||
@@ -55,23 +64,21 @@ export function CartOrderCard({
         </Animated.View>
       ))}
 
-      {lines
-        .filter((line) => line.isBelowMinimum)
-        .map((line) => (
-          <Animated.View key={`warn-${line.id}`} style={styles.warningRow}>
-            <Animated.View
-              entering={FadeIn.duration(motion.duration.short4)}
-              exiting={FadeOut.duration(motion.transition.crossFade.exit)}
-            >
-              <InlineWarning
-                message={strings.realtimeSync.minQuantityWarning
-                  .replace('{itemName}', line.name)
-                  .replace('{minQty}', String(line.requiredMinimum))}
-                testID={`warning-${line.id}`}
-              />
-            </Animated.View>
+      {warningLines.map((line) => (
+        <Animated.View key={`warn-${line.id}`} style={styles.warningRow}>
+          <Animated.View
+            entering={FadeIn.duration(motion.duration.short4)}
+            exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+          >
+            <InlineWarning
+              message={strings.realtimeSync.minQuantityWarning
+                .replace('{itemName}', line.name)
+                .replace('{minQty}', String(line.requiredMinimum))}
+              testID={`warning-${line.id}`}
+            />
           </Animated.View>
-        ))}
+        </Animated.View>
+      ))}
 
       <CartSalesFooter totals={totals} isCompact={isCompact} />
 

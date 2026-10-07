@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, View, Text } from 'react-native';
 
 import type { OrderSummary } from '../../types';
@@ -35,6 +35,7 @@ interface OrderCardProps {
   accepting?: boolean;
   cancelling?: boolean;
   testIDs?: OrderCardTestIds;
+  idToken?: string | null;
 }
 
 export const OrderCard = memo(function OrderCard({
@@ -49,9 +50,10 @@ export const OrderCard = memo(function OrderCard({
   accepting = false,
   cancelling = false,
   testIDs,
+  idToken,
 }: OrderCardProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const { flags } = useFeatureFlags();
   const statusView = resolveOrderStatusView(order.status);
   const actions = resolveOrderActions({
@@ -72,7 +74,9 @@ export const OrderCard = memo(function OrderCard({
       return;
     }
     let cancelled = false;
-    void getIdToken().then((token) =>
+    const tokenPromise =
+      idToken !== undefined ? Promise.resolve(idToken) : getIdToken();
+    void tokenPromise.then((token) =>
       resolveUserContact(order.uid, token ?? undefined).then((entry) => {
         if (!cancelled) {
           setResolved(entry);
@@ -82,31 +86,42 @@ export const OrderCard = memo(function OrderCard({
     return () => {
       cancelled = true;
     };
-  }, [order.uid, order.userPhone, contact?.phone, showContact, getIdToken]);
+  }, [
+    order.uid,
+    order.userPhone,
+    contact?.phone,
+    showContact,
+    getIdToken,
+    idToken,
+  ]);
 
   const resolvedName = contact?.name ?? order.userName ?? resolved.name;
   const resolvedPhone = contact?.phone ?? order.userPhone ?? resolved.phone;
   const displayName = resolvedName || strings.orders.unknownCustomer;
   const displayPhone = resolvedPhone || strings.orders.noPhoneOnFile;
 
-  const toneStyles = {
-    placed: {},
-    preparing: {
-      row: styles.badgeRowAccepted,
-      dot: styles.badgeDotAccepted,
-      text: styles.badgeAccepted,
-    },
-    delivered: {
-      row: styles.badgeRowDone,
-      dot: styles.badgeDotDone,
-      text: styles.badgeDone,
-    },
-    cancelled: {
-      row: styles.badgeRowCancelled,
-      dot: styles.badgeDotCancelled,
-      text: styles.badgeCancelled,
-    },
-  }[statusView.tone];
+  const toneStyles = useMemo(
+    () =>
+      ({
+        placed: {},
+        preparing: {
+          row: styles.badgeRowAccepted,
+          dot: styles.badgeDotAccepted,
+          text: styles.badgeAccepted,
+        },
+        delivered: {
+          row: styles.badgeRowDone,
+          dot: styles.badgeDotDone,
+          text: styles.badgeDone,
+        },
+        cancelled: {
+          row: styles.badgeRowCancelled,
+          dot: styles.badgeDotCancelled,
+          text: styles.badgeCancelled,
+        },
+      })[statusView.tone],
+    [statusView.tone, styles],
+  );
   const actionBusy = accepting || cancelling;
 
   const hasActions =

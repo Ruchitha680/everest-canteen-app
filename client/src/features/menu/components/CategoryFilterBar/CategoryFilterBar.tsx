@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -23,7 +23,7 @@ export function CategoryFilterBar({
   onAddCategory,
 }: CategoryFilterBarProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const scrollRef = useRef<ScrollView>(null);
   const pillOffsets = useRef<Record<string, number>>({});
 

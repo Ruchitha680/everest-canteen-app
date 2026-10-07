@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
@@ -21,7 +22,10 @@ export function MenuCategoryHeading({
   onRequestDelete: (categoryId: string) => void;
 }) {
   const theme = useTheme();
-  const styles = createStyles(theme, { compact, bottomInset });
+  const styles = useMemo(
+    () => createStyles(theme, { compact, bottomInset }),
+    [theme, compact, bottomInset],
+  );
 
   return (
     <View style={styles.sectionHeading} testID="category-heading">

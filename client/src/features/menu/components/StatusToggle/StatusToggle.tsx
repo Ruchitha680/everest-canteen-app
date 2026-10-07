@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -19,7 +19,7 @@ export function StatusToggle({
   onToggle,
 }: StatusToggleProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [isConfirmVisible, setConfirmVisible] = useState(false);
   const isOpen = status === 'open';
   const label = isOpen ? strings.menu.statusOpen : strings.menu.statusPaused;

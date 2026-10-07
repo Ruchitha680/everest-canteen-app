@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -10,7 +11,7 @@ interface ProcessingOverlayProps {
 
 export function ProcessingOverlay({ testID, message }: ProcessingOverlayProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.overlay} testID={testID}>

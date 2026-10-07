@@ -44,11 +44,15 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   const isChef = role === 'chef';
   const showCartButton = !isChef && cart.hasItems;
-  const styles = createStyles(theme, {
-    compact: isCompact,
-    bottomInset,
-    hasCartBar: !isChef,
-  });
+  const styles = useMemo(
+    () =>
+      createStyles(theme, {
+        compact: isCompact,
+        bottomInset,
+        hasCartBar: !isChef,
+      }),
+    [theme, isCompact, bottomInset, isChef],
+  );
 
   const fabRight = useMemo(() => {
     const { menuCardMaxWidth, avatarSize } = theme.dimensions;
@@ -148,8 +152,9 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   const { query, setQuery, results } = useMenuSearch(visibleItems);
 
-  const selectedCategory = categories.find(
-    (category) => category.id === selectedCategoryId,
+  const selectedCategory = useMemo(
+    () => categories.find((category) => category.id === selectedCategoryId),
+    [categories, selectedCategoryId],
   );
 
   const showPaused = !isChef && status === ('paused' satisfies ServiceStatus);

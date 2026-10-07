@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Pressable, Text } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Animated, {
@@ -28,7 +29,10 @@ export function ViewCartButton({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const styles = createStyles(theme, { compact, bottomInset });
+  const styles = useMemo(
+    () => createStyles(theme, { compact, bottomInset }),
+    [theme, compact, bottomInset],
+  );
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [

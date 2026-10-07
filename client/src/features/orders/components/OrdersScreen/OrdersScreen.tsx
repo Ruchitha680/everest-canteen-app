@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
-import { Platform, ScrollView, Text, View } from 'react-native';
+import { FlatList, Platform, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -52,7 +52,10 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
   const theme = useTheme();
   const responsive = useResponsive();
 
-  const styles = createStyles(theme, { scale: responsive.scale });
+  const styles = useMemo(
+    () => createStyles(theme, { scale: responsive.scale }),
+    [theme, responsive.width],
+  );
 
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
 
@@ -79,17 +82,20 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
 
   const { lines, totals } = useCartLines();
 
-  const ownContact =
-    profileState.status === 'ready' && profileState.profile
-      ? {
-          name: profileState.profile.displayName,
-          ...(profileState.profile.phoneNumber
-            ? {
-                phone: profileState.profile.phoneNumber,
-              }
-            : {}),
-        }
-      : undefined;
+  const ownContact = useMemo(() => {
+    if (profileState.status !== 'ready' || !profileState.profile) {
+      return undefined;
+    }
+
+    return {
+      name: profileState.profile.displayName,
+      ...(profileState.profile.phoneNumber
+        ? {
+            phone: profileState.profile.phoneNumber,
+          }
+        : {}),
+    };
+  }, [profileState]);
 
   const settleProcessingRef = useRef<() => void>(() => undefined);
 
@@ -149,6 +155,20 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     ongoingOrderIds,
   });
 
+  const statusOptions = useMemo(
+    () =>
+      STATUS_TABS.map((tab) => ({
+        key: tab,
+        label: strings.orders[tab],
+        ...(tab === 'ongoing'
+          ? {
+              badge: ongoingOrders.length,
+            }
+          : {}),
+      })),
+    [ongoingOrders.length],
+  );
+
   if (!isRole(session.role)) {
     return <Redirect href="/sign-in" />;
   }
@@ -172,34 +192,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
       ) : (
         <>
           <View style={styles.body}>
-            <View style={styles.headerBar} testID="orders-filter-bar">
-              <SegmentedToggle
-                options={STATUS_TABS.map((tab) => ({
-                  key: tab,
-                  label: strings.orders[tab],
-                  ...(tab === 'ongoing'
-                    ? {
-                        badge: ongoingOrders.length,
-                      }
-                    : {}),
-                }))}
-                activeKey={statusTab}
-                onChange={(key) => setStatusTab(key as StatusTab)}
-                styleOverrides={segmentStyles}
-                testIDPrefix="status-tab"
-              />
-            </View>
-
-            {banner.showNotificationBanner ? (
-              <NotificationBanner
-                testID="orders-notification-banner"
-                onEnable={banner.handleEnableNotifications}
-                onDismiss={banner.handleDismissNotificationBanner}
-                enabling={banner.enablingNotifications}
-              />
-            ) : null}
-
-            <ScrollView
+            <FlatList
               key={statusTab}
               ref={listRef}
               style={styles.list}
@@ -209,93 +202,122 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
                   ? 'orders-delivered-list'
                   : 'orders-history-list'
               }
-            >
-              {statusTab === 'delivered' ? (
-                <DeliveredOrdersList
-                  orders={doneOrders}
-                  loaded={ordersLoaded}
-                />
-              ) : (
+              data={statusTab === 'delivered' ? doneOrders : []}
+              keyExtractor={(item) => item.orderId}
+              renderItem={() => null}
+              ListHeaderComponent={
                 <>
-                  <Text style={styles.heading}>{strings.orders.title}</Text>
+                  <View style={styles.headerBar} testID="orders-filter-bar">
+                    <SegmentedToggle
+                      options={statusOptions}
+                      activeKey={statusTab}
+                      onChange={(key) => setStatusTab(key as StatusTab)}
+                      styleOverrides={segmentStyles}
+                      testIDPrefix="status-tab"
+                    />
+                  </View>
 
-                  {lines.length === 0 ? (
-                    <Animated.View
-                      entering={FadeIn.duration(
-                        motion.transition.crossFade.enter,
-                      )}
-                      exiting={FadeOut.duration(
-                        motion.transition.crossFade.exit,
-                      )}
-                    >
-                      <View
-                        style={[styles.bigCard, styles.emptyCard]}
-                        testID="orders-empty"
-                      >
-                        <MaterialIcons
-                          name="shopping-cart"
-                          size={48}
-                          color={theme.colors.muted}
-                          style={styles.emptyCartIcon}
-                          testID="orders-empty-icon"
-                        />
+                  {banner.showNotificationBanner ? (
+                    <NotificationBanner
+                      testID="orders-notification-banner"
+                      onEnable={banner.handleEnableNotifications}
+                      onDismiss={banner.handleDismissNotificationBanner}
+                      enabling={banner.enablingNotifications}
+                    />
+                  ) : null}
 
-                        <Text style={styles.emptyText}>
-                          {strings.orders.empty}
-                        </Text>
-                      </View>
-                    </Animated.View>
+                  {statusTab === 'delivered' ? (
+                    <DeliveredOrdersList
+                      orders={doneOrders}
+                      loaded={ordersLoaded}
+                      idToken={session.idToken}
+                    />
                   ) : (
-                    <Animated.View
-                      entering={FadeIn.duration(
-                        motion.transition.crossFade.enter,
+                    <>
+                      <Text style={styles.heading}>{strings.orders.title}</Text>
+
+                      {lines.length === 0 ? (
+                        <Animated.View
+                          entering={FadeIn.duration(
+                            motion.transition.crossFade.enter,
+                          )}
+                          exiting={FadeOut.duration(
+                            motion.transition.crossFade.exit,
+                          )}
+                        >
+                          <View
+                            style={[styles.bigCard, styles.emptyCard]}
+                            testID="orders-empty"
+                          >
+                            <MaterialIcons
+                              name="shopping-cart"
+                              size={48}
+                              color={theme.colors.muted}
+                              style={styles.emptyCartIcon}
+                              testID="orders-empty-icon"
+                            />
+
+                            <Text style={styles.emptyText}>
+                              {strings.orders.empty}
+                            </Text>
+                          </View>
+                        </Animated.View>
+                      ) : (
+                        <Animated.View
+                          entering={FadeIn.duration(
+                            motion.transition.crossFade.enter,
+                          )}
+                          exiting={FadeOut.duration(
+                            motion.transition.crossFade.exit,
+                          )}
+                        >
+                          <CartOrderCard
+                            lines={lines}
+                            totals={totals}
+                            canPlaceOrder={validation.canPlaceOrder}
+                            canteenStatus={canteenStatus}
+                            placing={checkout.placing}
+                            isCompact={isCompact}
+                            onPlaceOrder={() => {
+                              void checkout.handlePlaceOrder();
+                            }}
+                          />
+                        </Animated.View>
                       )}
-                      exiting={FadeOut.duration(
-                        motion.transition.crossFade.exit,
-                      )}
-                    >
-                      <CartOrderCard
-                        lines={lines}
-                        totals={totals}
-                        canPlaceOrder={validation.canPlaceOrder}
-                        canteenStatus={canteenStatus}
-                        placing={checkout.placing}
-                        isCompact={isCompact}
-                        onPlaceOrder={() => {
-                          void checkout.handlePlaceOrder();
-                        }}
+
+                      {canteenStatus === 'paused' ? (
+                        <Text
+                          style={styles.pausedMessage}
+                          testID="orders-paused-message"
+                        >
+                          {strings.orders.servicePausedMessage}
+                        </Text>
+                      ) : null}
+
+                      {customerCancel.notice ? (
+                        <Text
+                          style={styles.cancelNotice}
+                          testID="orders-cancel-notice"
+                        >
+                          {customerCancel.notice}
+                        </Text>
+                      ) : null}
+
+                      <PlacedOrdersList
+                        orders={ongoingOrders}
+                        onCancelOrder={
+                          cancelEnabled
+                            ? customerCancel.requestCancel
+                            : undefined
+                        }
+                        cancellingOrderId={cancellingOrderId}
+                        idToken={session.idToken}
                       />
-                    </Animated.View>
+                    </>
                   )}
-
-                  {canteenStatus === 'paused' ? (
-                    <Text
-                      style={styles.pausedMessage}
-                      testID="orders-paused-message"
-                    >
-                      {strings.orders.servicePausedMessage}
-                    </Text>
-                  ) : null}
-
-                  {customerCancel.notice ? (
-                    <Text
-                      style={styles.cancelNotice}
-                      testID="orders-cancel-notice"
-                    >
-                      {customerCancel.notice}
-                    </Text>
-                  ) : null}
-
-                  <PlacedOrdersList
-                    orders={ongoingOrders}
-                    onCancelOrder={
-                      cancelEnabled ? customerCancel.requestCancel : undefined
-                    }
-                    cancellingOrderId={cancellingOrderId}
-                  />
                 </>
-              )}
-            </ScrollView>
+              }
+            />
           </View>
 
           {checkout.webviewCheckout ? (

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Text, type TextStyle, View } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -19,7 +20,7 @@ export function CenteredState({
   messageStyle,
 }: CenteredStateProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.container} testID={testID}>

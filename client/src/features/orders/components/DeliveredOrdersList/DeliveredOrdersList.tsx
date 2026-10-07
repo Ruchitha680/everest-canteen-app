@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
@@ -12,14 +13,16 @@ import { createStyles } from './DeliveredOrdersList.styles';
 interface DeliveredOrdersListProps {
   orders: OrderSummary[];
   loaded: boolean;
+  idToken?: string | null;
 }
 
 export function DeliveredOrdersList({
   orders,
   loaded,
+  idToken,
 }: DeliveredOrdersListProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <>
@@ -51,7 +54,11 @@ export function DeliveredOrdersList({
                 entering={FadeIn.duration(motion.transition.crossFade.enter)}
                 exiting={FadeOut.duration(motion.transition.crossFade.exit)}
               >
-                <OrderCard order={order} showContact={false} />
+                <OrderCard
+                  order={order}
+                  showContact={false}
+                  idToken={idToken}
+                />
               </Animated.View>
             </Animated.View>
           ))}

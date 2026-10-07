@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
@@ -62,7 +62,7 @@ export function AppSelect({
   onOpenChange,
 }: AppSelectProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [internalOpen, setInternalOpen] = useState(false);
   const isOpen = open ?? internalOpen;
   const [anchor, setAnchor] = useState<{
@@ -87,8 +87,10 @@ export function AppSelect({
   const ignoreClosesUntilRef = useRef(0);
   const { height: windowHeight } = useWindowDimensions();
 
-  const selectedLabel =
-    options.find((option) => option.id === value)?.label ?? placeholder;
+  const selectedLabel = useMemo(
+    () => options.find((option) => option.id === value)?.label ?? placeholder,
+    [options, value, placeholder],
+  );
 
   useEffect(() => {
     if (open === false) {

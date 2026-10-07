@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -55,7 +55,21 @@ export function ReportIssueModal({
 }: ReportIssueModalProps) {
   const theme = useTheme();
   const { height: windowHeight } = useWindowDimensions();
-  const styles = createStyles(theme, maxSheetHeight(windowHeight));
+  const styles = useMemo(
+    () => createStyles(theme, maxSheetHeight(windowHeight)),
+    [theme, windowHeight],
+  );
+
+  const categoryOptions = useMemo(
+    () =>
+      TICKET_CATEGORIES.filter((c) => c.id !== ALL_CATEGORY_ID).map(
+        (option) => ({
+          id: option.id,
+          label: option.label,
+        }),
+      ),
+    [],
+  );
   const isEditMode = mode === 'edit';
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
@@ -209,12 +223,7 @@ export function ReportIssueModal({
               accessibilityLabel={strings.tickets.categoryLabel}
               boundsRef={sheetRef}
               value={category}
-              options={TICKET_CATEGORIES.filter(
-                (c) => c.id !== ALL_CATEGORY_ID,
-              ).map((option) => ({
-                id: option.id,
-                label: option.label,
-              }))}
+              options={categoryOptions}
               onSelect={(id) => {
                 setCategory(id as TicketCategoryId);
                 setErrors((current) => ({ ...current, category: undefined }));

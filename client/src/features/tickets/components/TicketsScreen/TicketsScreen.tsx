@@ -60,6 +60,24 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
 
+  const statusOptions = useMemo(
+    () =>
+      STATUS_TABS.map((tab) => ({
+        key: tab.id,
+        label:
+          tab.id === RESOLVED_TAB_ID
+            ? strings.tickets.resolvedTabLabel
+            : strings.tickets.openTabLabel,
+      })),
+    [],
+  );
+
+  const categoryOptions = useMemo(
+    () =>
+      TICKET_CATEGORIES.filter((category) => category.id !== ALL_CATEGORY_ID),
+    [],
+  );
+
   const { width: windowWidth } = useWindowDimensions();
 
   const fabRight = useMemo(() => {
@@ -267,13 +285,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
         <View style={styles.filterItem}>
           <SegmentedToggle
-            options={STATUS_TABS.map((tab) => ({
-              key: tab.id,
-              label:
-                tab.id === RESOLVED_TAB_ID
-                  ? strings.tickets.resolvedTabLabel
-                  : strings.tickets.openTabLabel,
-            }))}
+            options={statusOptions}
             activeKey={selectedStatusId}
             onChange={setSelectedStatusId}
             testIDPrefix="status-tab"
@@ -282,9 +294,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         </View>
 
         <TicketCategoryTabs
-          categories={TICKET_CATEGORIES.filter(
-            (category) => category.id !== ALL_CATEGORY_ID,
-          )}
+          categories={categoryOptions}
           selectedId={selectedCategoryId}
           onSelect={setSelectedCategoryId}
           isCompact={isCompact}

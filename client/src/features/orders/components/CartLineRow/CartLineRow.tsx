@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -19,7 +20,10 @@ interface CartLineRowProps {
 export function CartLineRow({ item, showDivider }: CartLineRowProps) {
   const theme = useTheme();
   const responsive = useResponsive();
-  const styles = createStyles(theme, { scale: responsive.scale });
+  const styles = useMemo(
+    () => createStyles(theme, { scale: responsive.scale }),
+    [theme, responsive.width],
+  );
   const cart = useCart();
 
   return (

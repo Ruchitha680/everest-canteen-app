@@ -44,6 +44,7 @@ interface SessionValue {
   uid: string | null;
   setRole: (role: Role) => void;
   getIdToken: () => Promise<string | null>;
+  idToken: string | null;
   clearSession: () => void;
   dismissSessionEndedNotice: () => void;
   retryRestore: () => void;
@@ -138,6 +139,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return;
       }
       userRef.current = user;
+      (user as { getIdToken?: () => Promise<string> } | null)
+        ?.getIdToken?.()
+        .then((t: string) => {
+          if (mountedRef.current && userRef.current === user) {
+            setIdToken(t);
+          }
+        });
       signingOutRef.current = false;
       wasAuthenticatedRef.current = false;
       if (mountedRef.current) {
@@ -184,6 +192,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         user ? { uid: user.uid, email: user.email ?? '' } : null,
         wasResolvedBefore,
       );
+      void (user as { getIdToken?: () => Promise<string>; uid?: string } | null)
+        ?.getIdToken?.()
+        .then((t: string) => {
+          if (mountedRef.current && userRef.current?.uid === user?.uid) {
+            setIdToken(t);
+          }
+        });
     });
     return unsubscribe;
   }, [handleAuthEvent]);
@@ -276,12 +291,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, role: next }));
   }, []);
 
+  const [idToken, setIdToken] = useState<string | null>(null);
+
   const getIdToken = useCallback(async () => {
     const user = readCurrentUser();
     if (!user?.getIdToken) {
+      setIdToken(null);
       return null;
     }
-    return user.getIdToken();
+    const token = await user.getIdToken();
+    setIdToken(token);
+    return token;
   }, []);
 
   const clearSession = useCallback(() => {
@@ -314,6 +334,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       setRole,
       getIdToken,
+      idToken,
       clearSession,
       dismissSessionEndedNotice,
       retryRestore,
@@ -325,6 +346,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       state.reason,
       setRole,
       getIdToken,
+      idToken,
       clearSession,
       dismissSessionEndedNotice,
       retryRestore,

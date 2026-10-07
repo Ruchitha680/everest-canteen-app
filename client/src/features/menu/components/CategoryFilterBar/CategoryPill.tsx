@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Pressable, Text } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -12,7 +13,7 @@ interface CategoryPillProps {
 
 export function CategoryPill({ category, active, onPress }: CategoryPillProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <Pressable

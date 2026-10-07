@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -11,7 +12,7 @@ interface InlineWarningProps {
 
 export function InlineWarning({ message, testID }: InlineWarningProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.container} testID={testID} accessibilityRole="alert">

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
@@ -35,7 +36,7 @@ export function ConfirmDialog({
   onOk,
 }: ConfirmDialogProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <AppModal visible={visible} onClose={onCancel}>

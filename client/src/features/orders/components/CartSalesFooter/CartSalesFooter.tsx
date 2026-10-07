@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -15,7 +16,10 @@ interface CartSalesFooterProps {
 export function CartSalesFooter({ totals, isCompact }: CartSalesFooterProps) {
   const theme = useTheme();
   const responsive = useResponsive();
-  const styles = createStyles(theme, isCompact, { scale: responsive.scale });
+  const styles = useMemo(
+    () => createStyles(theme, isCompact, { scale: responsive.scale }),
+    [theme, isCompact, responsive.width],
+  );
 
   return (
     <>

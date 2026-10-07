@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -11,15 +12,17 @@ interface PlacedOrdersListProps {
   orders: OrderSummary[];
   onCancelOrder?: (order: OrderSummary) => void;
   cancellingOrderId?: string | null;
+  idToken?: string | null;
 }
 
 export function PlacedOrdersList({
   orders,
   onCancelOrder,
   cancellingOrderId,
+  idToken,
 }: PlacedOrdersListProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <>
@@ -43,6 +46,7 @@ export function PlacedOrdersList({
               showStatusActions={onCancelOrder !== undefined}
               onCancel={onCancelOrder ? () => onCancelOrder(order) : undefined}
               cancelling={order.orderId === cancellingOrderId}
+              idToken={idToken}
             />
           ))}
         </View>
