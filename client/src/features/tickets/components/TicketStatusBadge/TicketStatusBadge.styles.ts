@@ -1,0 +1,65 @@
+import { StyleSheet } from 'react-native';
+
+import { scale as scaleValue } from '../../../../utils/responsive';
+import type { Theme } from '../../../../theme/theme';
+
+export type TicketStatusBadgeVariant = 'card' | 'sheet';
+
+interface TicketStatusBadgeStyleParams {
+  variant: TicketStatusBadgeVariant;
+  width: number;
+}
+
+export const createStyles = (
+  { colors, fonts, spacing, radius, typography }: Theme,
+  { variant, width }: TicketStatusBadgeStyleParams,
+) => {
+  const card = variant === 'card';
+  const s = card
+    ? (base: number) => scaleValue(width, base)
+    : (base: number) => base;
+
+  return StyleSheet.create({
+    badge: card
+      ? {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: s(spacing.lg + 22),
+          borderRadius: radius.statusPill,
+          paddingHorizontal: spacing.md,
+          flexShrink: 1,
+          minWidth: 0,
+        }
+      : {
+          alignSelf: 'flex-start',
+          borderRadius: radius.statusPill,
+          paddingHorizontal: spacing.md + 2,
+          paddingVertical: spacing.xs + 2,
+        },
+    badgeOpen: {
+      backgroundColor: colors.lightDelete,
+    },
+    badgeResolved: {
+      backgroundColor: colors.lightGreen,
+    },
+    badgeLabel: card
+      ? {
+          flexShrink: 1,
+          minWidth: 0,
+          fontFamily: fonts.semibold,
+          fontSize: s(typography.size.xs),
+          textAlign: 'center',
+        }
+      : {
+          fontFamily: fonts.semibold,
+          fontSize: typography.size.sm,
+        },
+    badgeOpenText: {
+      color: colors.error,
+    },
+    badgeResolvedText: {
+      color: colors.green,
+    },
+  });
+};
