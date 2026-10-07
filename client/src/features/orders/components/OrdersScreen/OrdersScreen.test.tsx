@@ -1653,6 +1653,23 @@ describe('OrdersScreen cancelled status tab', () => {
     expect(wrapper.justifyContent).toBe('center');
   });
 
+  it('lets the delivered empty card stretch to the full content width', async () => {
+    const tree = await renderWithHistory([CONFIRMED_ORDER]);
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    const card = tree.root.findByProps({ testID: 'orders-delivered-empty' });
+    const wrapper = StyleSheet.flatten(card.parent?.props.style);
+
+    expect(wrapper).toBeDefined();
+    expect(wrapper.alignItems).not.toBe('center');
+    expect(wrapper.alignSelf).not.toBe('center');
+    expect(wrapper.width).toBeUndefined();
+    expect(wrapper.justifyContent).toBe('center');
+  });
+
   it('reuses one shared empty card across Ongoing, Delivered and Cancelled', async () => {
     const tree = await renderWithHistory([CONFIRMED_ORDER]);
 
