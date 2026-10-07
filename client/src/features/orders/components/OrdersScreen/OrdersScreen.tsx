@@ -105,7 +105,7 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
     [],
   );
 
-  const { orders, ordersLoaded, refreshOrders } = useOrdersHistory({
+  const { orders, ordersLoaded, counts, refreshOrders } = useOrdersHistory({
     statusTab,
     onProcessingSettled,
   });
@@ -150,11 +150,11 @@ export function OrdersScreen({ isCompact = false }: { isCompact?: boolean }) {
         label: strings.orders[tab],
         ...(tab === 'ongoing'
           ? {
-              badge: ongoingOrders.length,
+              badge: counts?.ongoing ?? ongoingOrders.length,
             }
           : {}),
       })),
-    [ongoingOrders.length],
+    [counts, ongoingOrders.length],
   );
 
   if (!isRole(session.role)) {
