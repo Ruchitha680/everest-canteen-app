@@ -65,8 +65,14 @@ export interface PaymentPopup {
   message: string;
 }
 
+export interface OrderCounts {
+  ongoing: number;
+  delivered: number;
+}
+
 export interface OrderListResponse {
   orders: OrderSummary[];
+  counts?: OrderCounts;
 }
 
 export interface OrderStatusUpdateResponse {
