@@ -173,6 +173,21 @@ export async function listOrdersAwaitingRefund(
   );
 }
 
+export async function listOrdersForAutoCancel(
+  now: Date = new Date(),
+): Promise<FoundOrder[]> {
+  const db = getCanteenFirestore();
+  const snapshot = await db
+    .collection('orders')
+    .where('status', '==', 'Confirmed')
+    .where('autoCancelAt', '<=', Timestamp.fromDate(now))
+    .get();
+  return snapshot.docs.map((entry) => ({
+    id: entry.id,
+    data: entry.data() as OrderDocument,
+  }));
+}
+
 export async function listDoneOrdersDescending(): Promise<OrderDocument[]> {
   const db = getCanteenFirestore();
   const snapshot = await db
@@ -268,6 +283,15 @@ export async function transitionOrderToAccepted(
   return (await runOrderTransition(orderId, (current) => {
     if (current.status !== 'Confirmed') {
       return { outcome: 'conflict' };
+    }
+    if (current.autoCancelAt) {
+      const deadline =
+        current.autoCancelAt instanceof Timestamp
+          ? current.autoCancelAt.toMillis()
+          : Date.parse(current.autoCancelAt as unknown as string);
+      if (!Number.isNaN(deadline) && Date.now() > deadline) {
+        return { outcome: 'conflict' };
+      }
     }
     return {
       outcome: 'updated',
