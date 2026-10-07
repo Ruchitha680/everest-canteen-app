@@ -1,4 +1,5 @@
 import { apiDelete, apiPost } from '../../../services/api/apiClient';
+import { logger } from '../../../utils/logger';
 import type {
   NotificationTokenKind,
   NotificationTokenResponse,
@@ -64,7 +65,12 @@ export async function unregisterPushTokens(
             await deleteToken(getMessaging(app));
           }
         }
-      } catch {}
+      } catch (error) {
+        logger.warn(
+          'Could not delete the previous web push token on this device',
+          error,
+        );
+      }
     }
 
     if (idToken) {
