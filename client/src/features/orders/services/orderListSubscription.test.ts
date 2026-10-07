@@ -1,6 +1,7 @@
 import { subscribeToOrderList } from './orderListSubscription';
 import type { SubscribeToOrderListConfig } from './orderListSubscription';
-import type { OrderSummary } from '../types';
+import type { OrderCounts, OrderSummary } from '../types';
+import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
 
 jest.mock('react-native', () => ({
   Platform: { OS: 'web' },
@@ -94,9 +95,6 @@ describe('subscribeToOrderList', () => {
       expect(config.subscribeSse).not.toHaveBeenCalled();
     });
 
-    // The privacy-critical case: a user-order snapshot without a uid filter
-    // would deliver every customer's orders. With no uid the snapshot must be
-    // skipped entirely and the list must degrade to polling its own endpoint.
     it('never subscribes unfiltered when a required uid is unavailable', () => {
       const config = buildConfig({ requireUid: () => null });
 
@@ -143,6 +141,88 @@ describe('subscribeToOrderList', () => {
     });
   });
 
+  describe('view scoping', () => {
+    it('passes the view to the SSE subscription', () => {
+      const config = buildConfig({
+        requireUid: () => null,
+        sseSupported: jest.fn(() => true),
+        view: 'ongoing',
+      });
+
+      subscribeToOrderList(config);
+
+      expect(config.subscribeSse).toHaveBeenCalledWith(
+        expect.any(Function),
+        expect.any(Function),
+        expect.any(Function),
+        'ongoing',
+      );
+    });
+
+    it('stores the counts that ride along with a scoped payload', async () => {
+      let pushSse:
+        ((orders: OrderSummary[], counts?: OrderCounts) => void) | undefined;
+      const config = buildConfig({
+        requireUid: () => null,
+        sseSupported: jest.fn(() => true),
+        view: 'ongoing',
+      });
+      config.subscribeSse.mockImplementation((onOrders) => {
+        pushSse = onOrders;
+        return jest.fn();
+      });
+
+      subscribeToOrderList(config);
+      (pushSse as (orders: OrderSummary[], counts?: OrderCounts) => void)(
+        [ORDER],
+        { ongoing: 1, delivered: 2 },
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(config.save).toHaveBeenCalledWith([ORDER], {
+        ongoing: 1,
+        delivered: 2,
+      });
+      expect(config.handler).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the stored counts when a payload carries none', async () => {
+      let pushSse: ((orders: OrderSummary[]) => void) | undefined;
+      const config = buildConfig({
+        requireUid: () => null,
+        sseSupported: jest.fn(() => true),
+        view: 'ongoing',
+      });
+      config.subscribeSse.mockImplementation((onOrders) => {
+        pushSse = onOrders as (orders: OrderSummary[]) => void;
+        return jest.fn();
+      });
+
+      subscribeToOrderList(config);
+      (pushSse as (orders: OrderSummary[]) => void)([ORDER]);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(config.save).toHaveBeenCalledWith([ORDER], null);
+    });
+
+    it('forwards the view to the polling fetch', async () => {
+      jest.useFakeTimers();
+      const config = buildConfig({
+        requireUid: () => null,
+        view: 'delivered',
+      });
+
+      subscribeToOrderList(config);
+      await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 2);
+
+      expect(config.fetchAndCache).toHaveBeenCalledWith('tok-1', 'delivered');
+
+      jest.useRealTimers();
+    });
+  });
+
   describe('teardown', () => {
     it('calls every unsubscribe exactly once', () => {
       const stopSnapshot = jest.fn();
@@ -172,12 +252,10 @@ describe('subscribeToOrderList', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(config.save).toHaveBeenCalledWith([ORDER]);
+      expect(config.save).toHaveBeenCalledWith([ORDER], null);
       expect(config.handler).toHaveBeenCalledTimes(1);
     });
 
-    // A Firestore error must not silently double up on request volume by
-    // starting a poller alongside the broken snapshot.
     it('warns without polling when the snapshot reports an error', async () => {
       jest.useFakeTimers();
       let pushError: (() => void) | undefined;
