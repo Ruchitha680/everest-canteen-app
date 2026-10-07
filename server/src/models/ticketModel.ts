@@ -4,6 +4,7 @@ import {
   getCanteenFirestore,
 } from '../config/firebase';
 import type { TicketDocument, TicketStatus } from '../types/ticket';
+import { logger } from '../utils/logger';
 import { normalizeIndianPhone } from '../utils/phone';
 
 const TICKETS_COLLECTION = 'tickets';
@@ -146,7 +147,11 @@ export async function getUserContact(uid: string): Promise<UserContactInfo> {
       ) {
         name = authUser.email.trim().split('@')[0];
       }
-    } catch {}
+    } catch (error) {
+      // The profile has no name and Auth could not supply one either; the
+      // caller falls back to "Unknown member".
+      logger.debug('Ticket raisedBy name lookup failed', error);
+    }
   }
 
   return {
