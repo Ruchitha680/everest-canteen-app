@@ -1,5 +1,10 @@
 export type TicketStatus = 'Open' | 'Resolved';
 
+export interface TicketFilters {
+  status: TicketStatus;
+  category: string;
+}
+
 export type TicketCategoryId = 'electrician' | 'plumber' | 'cleaner' | 'other';
 
 export const ALL_CATEGORY_ID = 'all';
