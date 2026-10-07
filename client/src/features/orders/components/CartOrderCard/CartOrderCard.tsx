@@ -1,9 +1,5 @@
 import { View } from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-} from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, FadeOutUp } from 'react-native-reanimated';
 
 import { InlineWarning } from '../../../../components/InlineWarning/InlineWarning';
 import strings from '../../../../constants/strings.json';
@@ -49,13 +45,10 @@ export function CartOrderCard({
   return (
     <View style={styles.card}>
       {lines.map((line, index) => (
-        <Animated.View
-          key={line.id}
-          layout={LinearTransition.duration(motion.duration.medium1)}
-        >
+        <Animated.View key={line.id} style={styles.rowFrame}>
           <Animated.View
             entering={FadeIn.duration(motion.transition.crossFade.enter)}
-            exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+            exiting={FadeOutUp.duration(motion.duration.short2)}
           >
             <CartLineRow item={line} showDivider={index < lines.length - 1} />
           </Animated.View>
@@ -65,11 +58,7 @@ export function CartOrderCard({
       {lines
         .filter((line) => line.isBelowMinimum)
         .map((line) => (
-          <Animated.View
-            key={`warn-${line.id}`}
-            layout={LinearTransition.duration(motion.duration.medium1)}
-            style={styles.warningRow}
-          >
+          <Animated.View key={`warn-${line.id}`} style={styles.warningRow}>
             <Animated.View
               entering={FadeIn.duration(motion.duration.short4)}
               exiting={FadeOut.duration(motion.transition.crossFade.exit)}

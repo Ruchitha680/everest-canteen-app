@@ -10,6 +10,12 @@ export const createStyles = (
       flex: 1,
       backgroundColor: colors.overlay,
     },
+    overlayTouch: {
+      flex: 1,
+    },
+    sheetSlide: {
+      width: '100%',
+    },
     avoid: {
       flex: 1,
       width: '100%',

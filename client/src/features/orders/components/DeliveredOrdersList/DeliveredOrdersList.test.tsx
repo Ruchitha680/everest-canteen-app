@@ -49,21 +49,10 @@ describe('DeliveredOrdersList row animations', () => {
     expect(withExiting(tree).length).toBeGreaterThanOrEqual(3);
   });
 
-  it('slides rows across with a layout transition', async () => {
+  it('keeps layout animations off the rows so a tab reveal never slides the list', async () => {
     const tree = await renderList([makeOrder('ord-1'), makeOrder('ord-2')]);
 
-    expect(withLayout(tree).length).toBeGreaterThanOrEqual(2);
-  });
-
-  it('keeps the layout transition off the exiting row so removal does not flicker', async () => {
-    const tree = await renderList([makeOrder('ord-1'), makeOrder('ord-2')]);
-
-    const both = tree.root.findAll(
-      (node) =>
-        node.props.layout !== undefined && node.props.exiting !== undefined,
-    );
-
-    expect(both).toHaveLength(0);
+    expect(withLayout(tree)).toHaveLength(0);
   });
 
   it('still renders the empty state without any animated rows', async () => {

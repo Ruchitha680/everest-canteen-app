@@ -54,7 +54,18 @@ async function renderCard(lines: CartLine[]) {
 }
 
 function withLayout(tree: renderer.ReactTestRenderer) {
-  return tree.root.findAll((node) => node.props.layout !== undefined);
+  return tree.root
+    .findAll((node) => node.props.layout !== undefined)
+    .filter((node) => {
+      let parent = node.parent;
+      while (parent) {
+        if (parent.props.layout !== undefined) {
+          return false;
+        }
+        parent = parent.parent;
+      }
+      return true;
+    });
 }
 
 function withEntering(tree: renderer.ReactTestRenderer) {
@@ -87,31 +98,18 @@ describe('CartOrderCard line animations', () => {
     }
   });
 
-  it('slides surviving lines into the gap', async () => {
+  it('uses no layout animation anywhere in the card so a tab reveal never slides content', async () => {
     const tree = await renderCard([
       makeLine({ id: 'line-1' }),
       makeLine({ id: 'line-2', name: 'Idli' }),
-      makeLine({ id: 'line-3', name: 'Dosa' }),
+      makeLine({
+        id: 'line-3',
+        name: 'Dosa',
+        isBelowMinimum: true,
+        requiredMinimum: 2,
+      }),
     ]);
 
-    const layout = withLayout(tree);
-    expect(layout.length).toBeGreaterThanOrEqual(3);
-    for (const node of layout) {
-      expect(node.props.layout).toBeDefined();
-    }
-  });
-
-  it('keeps the layout transition off the exiting row so removal does not flicker', async () => {
-    const tree = await renderCard([
-      makeLine({ id: 'line-1' }),
-      makeLine({ id: 'line-2', name: 'Idli' }),
-    ]);
-
-    const both = tree.root.findAll(
-      (node) =>
-        node.props.layout !== undefined && node.props.exiting !== undefined,
-    );
-
-    expect(both).toHaveLength(0);
+    expect(withLayout(tree)).toHaveLength(0);
   });
 });

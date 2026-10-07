@@ -50,6 +50,12 @@ function pressOverlay(
   });
 }
 
+async function flushClose() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 260));
+  });
+}
+
 async function renderPanelWithLayout(
   tree: renderer.ReactTestRenderer,
   layout = PANEL_LAYOUT,
@@ -76,6 +82,8 @@ describe('AppModal', () => {
     await renderPanelWithLayout(tree);
 
     await pressOverlay(tree, 200, 40);
+    expect(closeCalls).toBe(0);
+    await flushClose();
 
     expect(closeCalls).toBe(1);
   });
@@ -110,6 +118,8 @@ describe('AppModal', () => {
     expect(closeCalls).toBe(0);
 
     await pressOverlay(tree, 200, 40);
+    expect(closeCalls).toBe(0);
+    await flushClose();
     expect(closeCalls).toBe(1);
   });
 

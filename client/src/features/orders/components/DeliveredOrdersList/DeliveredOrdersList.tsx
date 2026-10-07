@@ -1,9 +1,5 @@
 import { ActivityIndicator, Text, View } from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-} from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import strings from '../../../../constants/strings.json';
 import { motion } from '../../../../theme/motion';
@@ -50,10 +46,7 @@ export function DeliveredOrdersList({
       ) : (
         <View style={styles.activeOrders}>
           {orders.map((order) => (
-            <Animated.View
-              key={order.orderId}
-              layout={LinearTransition.duration(motion.duration.medium1)}
-            >
+            <Animated.View key={order.orderId}>
               <Animated.View
                 entering={FadeIn.duration(motion.transition.crossFade.enter)}
                 exiting={FadeOut.duration(motion.transition.crossFade.exit)}

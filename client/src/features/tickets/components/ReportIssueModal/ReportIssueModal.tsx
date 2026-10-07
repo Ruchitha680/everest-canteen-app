@@ -163,6 +163,7 @@ export function ReportIssueModal({
             charLimitMessage={strings.tickets.charLimitReached}
             returnKeyType="next"
             selectTextOnFocus
+            style={styles.field}
             onChangeText={(text) => {
               setTitle(text);
               setErrors((current) => ({ ...current, title: undefined }));
@@ -178,6 +179,7 @@ export function ReportIssueModal({
             charCount
             charLimitMessage={strings.tickets.charLimitReached}
             returnKeyType="next"
+            style={styles.field}
             onChangeText={(text) => {
               setLocation(text);
               setErrors((current) => ({ ...current, location: undefined }));
@@ -191,6 +193,7 @@ export function ReportIssueModal({
             error={errors.description}
             multiline
             returnKeyType="done"
+            style={styles.field}
             onSubmitEditing={() => {
               void submit();
             }}

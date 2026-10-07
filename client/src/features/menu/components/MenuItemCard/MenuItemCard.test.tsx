@@ -300,39 +300,21 @@ describe('MenuItemCard', () => {
     }
   });
 
-  describe('chef list animation', () => {
-    it('animates the row so deleting a dish slides the rest up', async () => {
-      const tree = await renderCard(
-        <MenuItemCard item={availableItem} role="chef" />,
-      );
+  describe('row animations', () => {
+    it.each(['chef', 'user'] as const)(
+      'uses no layout animation on the %s card so a tab reveal never slides it',
+      async (role) => {
+        const tree = await renderCard(
+          <MenuItemCard item={availableItem} role={role} />,
+        );
 
-      const layoutNodes = tree.root.findAll(
-        (node) => node.props.layout !== undefined && node.props.layout !== null,
-      );
-      expect(layoutNodes.length).toBeGreaterThan(0);
-    });
-
-    it('keeps the layout animation off the bordered card so the border cannot stretch', async () => {
-      const tree = await renderCard(
-        <MenuItemCard item={availableItem} role="chef" />,
-      );
-
-      const card = tree.root.findByProps({
-        testID: `menu-item-${availableItem.id}`,
-      });
-      expect(card.props.layout).toBeUndefined();
-    });
-
-    it('animates the row for user cards too', async () => {
-      const tree = await renderCard(
-        <MenuItemCard item={availableItem} role="user" />,
-      );
-
-      const layoutNodes = tree.root.findAll(
-        (node) => node.props.layout !== undefined && node.props.layout !== null,
-      );
-      expect(layoutNodes.length).toBeGreaterThan(0);
-    });
+        const layoutNodes = tree.root.findAll(
+          (node) =>
+            node.props.layout !== undefined && node.props.layout !== null,
+        );
+        expect(layoutNodes).toHaveLength(0);
+      },
+    );
 
     it('fades the unavailable badge in rather than popping it', async () => {
       const tree = await renderCard(

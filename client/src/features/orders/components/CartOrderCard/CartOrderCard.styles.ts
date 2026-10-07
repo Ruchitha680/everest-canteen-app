@@ -17,6 +17,9 @@ export const createStyles = (
       borderColor: colors.cardBorderWarm,
       overflow: 'hidden',
     },
+    rowFrame: {
+      overflow: 'hidden',
+    },
     warningRow: {
       paddingHorizontal: spacing.lg,
       paddingBottom: spacing.sm,
