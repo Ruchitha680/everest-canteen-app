@@ -59,6 +59,7 @@ import { MenuDataProvider } from '../../../menu/context/MenuDataContext';
 import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { OrdersScreen } from './OrdersScreen';
+import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
 import {
   confirmAndCreateOrder,
   createCheckoutSession,
@@ -149,6 +150,7 @@ const mockStopUserOrders = jest.fn();
 jest.mock('../../services/userOrdersStorage', () => ({
   USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
   loadUserOrders: () => Promise.resolve(mockStoredUserOrders),
+  loadUserOrderCounts: () => Promise.resolve(null),
   saveUserOrders: (orders: OrderSummary[]) => {
     mockStoredUserOrders = orders;
     return Promise.resolve();
@@ -423,6 +425,41 @@ describe('OrdersScreen', () => {
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
   });
 
+  it('reads the ongoing badge from the counts the server sent', async () => {
+    mockListOrders.mockResolvedValue({
+      orders: [PAID_ORDER],
+      counts: { ongoing: 7, delivered: 3 },
+    });
+
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    const options = tree.root.findByType(SegmentedToggle).props
+      .options as Array<{ key: string; badge?: number }>;
+    expect(options.find((option) => option.key === 'ongoing')?.badge).toBe(7);
+  });
+
+  it('derives the ongoing badge from the list when no counts arrive', async () => {
+    mockStoredUserOrders = [
+      PAID_ORDER,
+      { ...PAID_ORDER, orderId: 'ORD-2', razorpayOrderId: undefined },
+      { ...PAID_ORDER, orderId: 'ORD-3', status: 'Done' },
+    ];
+
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    const options = tree.root.findByType(SegmentedToggle).props
+      .options as Array<{ key: string; badge?: number }>;
+    expect(options.find((option) => option.key === 'ongoing')?.badge).toBe(2);
+  });
+
   it('resets to the Ongoing tab when the screen regains focus', async () => {
     const tree = await renderOrders();
 
@@ -665,7 +702,7 @@ describe('OrdersScreen', () => {
       CONFIRMATION,
       'tok-1',
     );
-    expect(mockListOrders).toHaveBeenCalledWith('tok-1');
+    expect(mockListOrders).toHaveBeenCalledWith('tok-1', 'ongoing');
 
     expect(
       tree.root.findByProps({ testID: 'order-card-ORD-2633' }),
