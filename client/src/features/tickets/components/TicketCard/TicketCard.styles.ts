@@ -107,38 +107,6 @@ export const createStyles = (
       color: colors.muted,
       flexShrink: 0,
     },
-    badge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      height: actionPillHeight,
-      borderRadius: radius.statusPill,
-      paddingHorizontal: spacing.md,
-      flexShrink: 1,
-      minWidth: 0,
-    },
-    badgeOpen: {
-      backgroundColor: colors.lightDelete,
-    },
-    badgeOpenText: {
-      flexShrink: 1,
-      minWidth: 0,
-      fontFamily: fonts.semibold,
-      fontSize: s(typography.size.xs),
-      color: colors.error,
-      textAlign: 'center',
-    },
-    badgeResolved: {
-      backgroundColor: colors.lightGreen,
-    },
-    badgeResolvedText: {
-      flexShrink: 1,
-      minWidth: 0,
-      fontFamily: fonts.semibold,
-      fontSize: s(typography.size.xs),
-      color: colors.green,
-      textAlign: 'center',
-    },
     resolvePill: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -195,3 +163,5 @@ export const createStyles = (
     },
   });
 };
+
+export type TicketCardStyles = ReturnType<typeof createStyles>;
