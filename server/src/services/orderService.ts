@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 
 import { getCanteenFirestore } from '../config/firebase';
-import { getRazorpayKeySecret } from '../config/env';
+import { getRazorpayKeySecret, refundFeatureEnabled } from '../config/env';
 import {
   claimPaymentIntentAndCreateOrder,
   getPaymentIntent,
@@ -25,6 +25,7 @@ import type {
   OrderDocument,
   OrderLineItem,
   OrderResponse,
+  OrderCounts,
   OrdersListResponse,
   OrderSummaryResponse,
 } from '../types/order';
@@ -518,12 +519,73 @@ function toOrderSummary(order: OrderDocument): OrderSummaryResponse {
   };
 }
 
-export async function listOrders(uid: string): Promise<OrdersListResponse> {
+export interface OrderListOptions {
+  view?: 'ongoing' | 'delivered';
+  page?: number;
+  limit?: number;
+}
+
+function matchesOrderView(
+  order: OrderDocument,
+  view: 'ongoing' | 'delivered',
+): boolean {
+  if (view === 'delivered') {
+    return order.status === 'Done' && orderWithinRetention(order);
+  }
+  if (order.status === 'Confirmed') {
+    return true;
+  }
+  if (!refundFeatureEnabled()) {
+    return false;
+  }
+  return order.status === 'Accepted' || order.status === 'Cancelled';
+}
+
+function applyPagination<T>(items: T[], options?: OrderListOptions): T[] {
+  if (options?.limit === undefined && options?.page === undefined) {
+    return items;
+  }
+  const limit = options.limit ?? items.length;
+  const page = options.page ?? 1;
+  if (limit <= 0 || page < 1) {
+    return items;
+  }
+  return items.slice((page - 1) * limit, page * limit);
+}
+
+export async function listOrders(
+  uid: string,
+  options?: OrderListOptions,
+): Promise<OrdersListResponse> {
   const orders = await listOrdersByUid(uid);
 
   orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  return { orders: orders.map(toOrderSummary) };
+  const view = options?.view;
+  if (view === undefined) {
+    return {
+      orders: applyPagination(orders, options).map(toOrderSummary),
+    };
+  }
+
+  const counts: OrderCounts = { ongoing: 0, delivered: 0 };
+  const matched: OrderDocument[] = [];
+  for (const order of orders) {
+    if (matchesOrderView(order, 'ongoing')) {
+      counts.ongoing += 1;
+    }
+    if (matchesOrderView(order, 'delivered')) {
+      counts.delivered += 1;
+    }
+    if (matchesOrderView(order, view)) {
+      matched.push(order);
+    }
+  }
+
+  return {
+    orders: applyPagination(matched, options).map(toOrderSummary),
+    counts,
+  };
 }
 
 export async function listPendingOrders(): Promise<OrdersListResponse> {
