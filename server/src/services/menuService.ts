@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   ensureFirebaseAdminApp,
   getCanteenFirestore,
+  getMenuImageBucket,
 } from '../config/firebase';
 import {
   isImplicitInMemory,
@@ -18,6 +21,13 @@ import type {
   UpdateMenuItemRequest,
 } from '../types/menu';
 import { emitMenuItemsChange } from './menuItemsEvents';
+import { publicUrlFor, storageObjectPathFor } from './menuImageService';
+
+const SEED_MENU_IDS = new Set<string>(
+  JSON.parse(
+    readFileSync(join(__dirname, '../../scripts/menu-items.json'), 'utf8'),
+  ).map((item: { id: string }) => item.id),
+);
 
 export class MenuItemNotFoundError extends Error {
   constructor(id: string) {
@@ -399,9 +409,21 @@ export async function seedMenuItems(
           skipped += 1;
           continue;
         }
+        let derivedImageUrl = item.imageUrl ?? null;
+        if (!derivedImageUrl && item.id && SEED_MENU_IDS.has(item.id)) {
+          try {
+            const bucket = getMenuImageBucket().name;
+            derivedImageUrl = publicUrlFor(
+              bucket,
+              storageObjectPathFor(item.id, 'image/jpeg'),
+            );
+          } catch {
+            derivedImageUrl = null;
+          }
+        }
         await docRef.set({
           ...item,
-          imageUrl: item.imageUrl ?? null,
+          imageUrl: derivedImageUrl,
           minQuantity: item.minQuantity ?? null,
           maxQuantity: item.maxQuantity ?? DEFAULT_MAX_QUANTITY,
           isAvailable: item.isAvailable ?? true,
