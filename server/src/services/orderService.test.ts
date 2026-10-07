@@ -5,6 +5,7 @@ import {
 } from '../models/paymentIntentModel';
 import {
   findOrderByOrderId,
+  listCancelledOrdersDescending,
   listDoneOrdersDescending,
   listKitchenOrdersNewestFirst,
   listOrdersByUid,
@@ -27,6 +28,7 @@ jest.mock('../models/paymentIntentModel', () => ({
 }));
 jest.mock('../models/orderModel', () => ({
   findOrderByOrderId: jest.fn(),
+  listCancelledOrdersDescending: jest.fn(),
   listDoneOrdersDescending: jest.fn(),
   listKitchenOrdersNewestFirst: jest.fn(),
   listOrdersByUid: jest.fn(),
@@ -72,6 +74,7 @@ import {
   OrderValidationError,
   cancelOrder,
   confirmPaymentAndCreateOrder,
+  listCancelledOrders,
   listCompletedOrders,
   listOrders,
   listPendingOrders,
@@ -81,6 +84,54 @@ import {
 import { requestRefundForOrder } from './refundService';
 
 import type { OrderDocument } from '../types/order';
+
+function pendingOrderDocument(orderId: string): OrderDocument {
+  const doc: OrderDocument = {
+    orderId,
+    uid: 'user-1',
+    userName: 'Asha',
+    userPhone: '+916000000001',
+    status: 'Confirmed',
+    createdAt: '2026-08-24T04:00:00.000Z',
+    items: [],
+    amountPaise: 2000,
+    currency: 'INR',
+  };
+
+  return Object.assign(doc, {
+    razorpayOrderId: 'order_SECRET',
+    razorpayPaymentId: 'pay_SECRET',
+    refundId: 'rfnd_SECRET',
+    refundStatus: 'processed',
+    refundAmountPaise: 100,
+    refundAttempts: 2,
+    cancelledBy: 'admin',
+    userNotifiedAt: '2026-08-24T04:01:00.000Z',
+    expireAt: undefined,
+  });
+}
+
+function doneOrderDocument(
+  orderId: string,
+  completedAt?: string,
+): OrderDocument {
+  return {
+    ...pendingOrderDocument(orderId),
+    status: 'Done',
+    completedAt,
+  };
+}
+
+function cancelledOrderDocument(
+  orderId: string,
+  cancelledAt?: string,
+): OrderDocument {
+  return {
+    ...pendingOrderDocument(orderId),
+    status: 'Cancelled',
+    cancelledAt,
+  };
+}
 
 const mockGetPaymentIntent = jest.mocked(getPaymentIntent);
 const mockClaimIntent = jest.mocked(claimPaymentIntentAndCreateOrder);
@@ -106,6 +157,7 @@ const mockSendOrderCompletedNotification = jest.mocked(
 );
 const mockRequestRefund = jest.mocked(requestRefundForOrder);
 const mockWithinRetention = jest.mocked(orderWithinRetention);
+const mockListCancelled = jest.mocked(listCancelledOrdersDescending);
 
 const SECRET = 'rzp_secret_test';
 function signatureFor(orderId: string, paymentId: string): string {
@@ -1024,22 +1076,33 @@ describe('orderService.listPendingOrders (kitchen queue)', () => {
   });
 
   it('returns the newest-first pending queue from the model', async () => {
-    const first = {
-      orderId: 'ORD-1111',
-    };
+    const first = pendingOrderDocument('ORD-1111');
+    const second = pendingOrderDocument('ORD-2222');
 
-    const second = {
-      orderId: 'ORD-2222',
-    };
-
-    mockListKitchen.mockResolvedValue([first, second] as never);
+    mockListKitchen.mockResolvedValue([first, second]);
 
     const result = await listPendingOrders();
 
     expect(mockListKitchen).toHaveBeenCalledTimes(1);
-    expect(result).toStrictEqual({
-      orders: [first, second],
-    });
+    expect(result.orders.map((o) => o.orderId)).toStrictEqual([
+      'ORD-1111',
+      'ORD-2222',
+    ]);
+  });
+
+  it('strips payment and refund internals from the pending queue', async () => {
+    mockListKitchen.mockResolvedValue([pendingOrderDocument('ORD-1111')]);
+
+    const result = await listPendingOrders();
+    const [order] = result.orders;
+
+    expect(order).not.toHaveProperty('razorpayOrderId');
+    expect(order).not.toHaveProperty('razorpayPaymentId');
+    expect(order).not.toHaveProperty('refundId');
+    expect(order).not.toHaveProperty('refundStatus');
+    expect(order).not.toHaveProperty('cancelledBy');
+    expect(order).not.toHaveProperty('expireAt');
+    expect(order).not.toHaveProperty('userNotifiedAt');
   });
 });
 
@@ -1051,45 +1114,111 @@ describe('orderService.listCompletedOrders (kitchen delivered history)', () => {
   });
 
   it('returns the completed orders from the model', async () => {
-    const done = {
-      orderId: 'ORD-3333',
-      status: 'Done',
-    };
+    const done = doneOrderDocument('ORD-3333');
 
-    mockListDone.mockResolvedValue([done] as never);
+    mockListDone.mockResolvedValue([done]);
 
     const result = await listCompletedOrders();
 
     expect(mockListDone).toHaveBeenCalledTimes(1);
-    expect(result).toStrictEqual({
-      orders: [done],
-    });
+    expect(result.orders.map((o) => o.orderId)).toStrictEqual(['ORD-3333']);
+    expect(result.orders[0]?.status).toBe('Done');
   });
 
   it('keeps only orders still inside the 72h retention window', async () => {
-    const fresh = {
-      orderId: 'ORD-3333',
-      status: 'Done',
-      completedAt: 'RECENT',
-    };
-    const stale = {
-      orderId: 'ORD-4444',
-      status: 'Done',
-      completedAt: 'OLD',
-    };
+    const fresh = doneOrderDocument('ORD-3333', 'RECENT');
+    const stale = doneOrderDocument('ORD-4444', 'OLD');
 
-    mockListDone.mockResolvedValue([fresh, stale] as never);
+    mockListDone.mockResolvedValue([fresh, stale]);
     mockWithinRetention.mockImplementation(
       (order) => order.completedAt === 'RECENT',
     );
 
     const result = await listCompletedOrders();
 
-    expect(result).toStrictEqual({
-      orders: [fresh],
-    });
+    expect(result.orders.map((o) => o.orderId)).toStrictEqual(['ORD-3333']);
     expect(mockWithinRetention).toHaveBeenCalledWith(fresh);
     expect(mockWithinRetention).toHaveBeenCalledWith(stale);
+  });
+
+  it('strips payment and refund internals from the completed queue', async () => {
+    mockListDone.mockResolvedValue([doneOrderDocument('ORD-3333')]);
+
+    const [order] = (await listCompletedOrders()).orders;
+
+    expect(order).not.toHaveProperty('razorpayPaymentId');
+    expect(order).not.toHaveProperty('refundId');
+    expect(order).not.toHaveProperty('expireAt');
+  });
+});
+
+describe('orderService.listCancelledOrders (kitchen cancelled history)', () => {
+  beforeEach(() => {
+    mockListCancelled.mockReset();
+  });
+
+  it('returns cancelled orders from the model', async () => {
+    mockListCancelled.mockResolvedValue([
+      cancelledOrderDocument('ORD-5555', 'RECENT'),
+    ]);
+
+    const result = await listCancelledOrders();
+    const [order] = result.orders;
+
+    expect(mockListCancelled).toHaveBeenCalledTimes(1);
+    expect(result.orders).toHaveLength(1);
+    expect(order?.orderId).toBe('ORD-5555');
+    expect(order?.status).toBe('Cancelled');
+    expect(order?.cancelledAt).toBe('RECENT');
+  });
+
+  it('returns all cancelled orders regardless of age', async () => {
+    mockListCancelled.mockResolvedValue([
+      cancelledOrderDocument('ORD-5555', 'RECENT'),
+      cancelledOrderDocument('ORD-6666', 'OLD'),
+    ]);
+
+    const result = await listCancelledOrders();
+
+    expect(result.orders.map((o) => o.orderId)).toStrictEqual([
+      'ORD-5555',
+      'ORD-6666',
+    ]);
+  });
+
+  it('never exposes payment or refund internals to the chef', async () => {
+    mockListCancelled.mockResolvedValue([
+      cancelledOrderDocument('ORD-5555', 'RECENT'),
+    ]);
+
+    const [order] = (await listCancelledOrders()).orders;
+
+    expect(order).not.toHaveProperty('razorpayOrderId');
+    expect(order).not.toHaveProperty('razorpayPaymentId');
+    expect(order).not.toHaveProperty('refundId');
+    expect(order).not.toHaveProperty('refundStatus');
+    expect(order).not.toHaveProperty('refundAmountPaise');
+    expect(order).not.toHaveProperty('refundAttempts');
+    expect(order).not.toHaveProperty('cancelledBy');
+    expect(order).not.toHaveProperty('expireAt');
+    expect(order).not.toHaveProperty('userNotifiedAt');
+
+    const overTheWire = JSON.parse(JSON.stringify(order)) as Record<
+      string,
+      unknown
+    >;
+    expect(Object.keys(overTheWire).sort()).toStrictEqual([
+      'amountPaise',
+      'cancelledAt',
+      'createdAt',
+      'currency',
+      'items',
+      'orderId',
+      'status',
+      'uid',
+      'userName',
+      'userPhone',
+    ]);
   });
 });
 

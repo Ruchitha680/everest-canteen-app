@@ -9,6 +9,7 @@ import {
   OrderValidationError,
   cancelOrder,
   confirmPaymentAndCreateOrder,
+  listCancelledOrders,
   listCompletedOrders,
   listOrders,
   listPendingOrders,
@@ -79,8 +80,13 @@ export function kitchenListController(
     return;
   }
 
-  const wantsDone = req.query.status === 'Done';
-  const readQueue = wantsDone ? listCompletedOrders : listPendingOrders;
+  const requestedStatus = req.query.status;
+  const readQueue =
+    requestedStatus === 'Done'
+      ? listCompletedOrders
+      : requestedStatus === 'Cancelled'
+        ? listCancelledOrders
+        : listPendingOrders;
   readQueue()
     .then((result) => ok(res, result))
     .catch(next);

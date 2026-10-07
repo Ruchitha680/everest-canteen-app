@@ -5,7 +5,6 @@ import { randomInt } from 'node:crypto';
 import type {
   OrderCancelledBy,
   OrderDocument,
-  OrderStatus,
   RefundStatus,
 } from '../types/order';
 import { ONGOING_ORDER_STATUSES } from '../types/order';
@@ -142,20 +141,14 @@ export async function hasOngoingOrders(uid: string): Promise<boolean> {
   return !snapshot.empty;
 }
 
-const ACTIVE_KITCHEN_STATUSES: OrderStatus[] = [
-  'Confirmed',
-  'Accepted',
-  'Cancelled',
-];
-
 export async function listKitchenOrdersNewestFirst(): Promise<OrderDocument[]> {
   const db = getCanteenFirestore();
   const snapshot = await db
     .collection('orders')
-    .where('status', 'in', ACTIVE_KITCHEN_STATUSES)
+    .where('status', 'in', [...ONGOING_ORDER_STATUSES])
     .get();
   return toMatchingOrders(snapshot.docs, (order) =>
-    ACTIVE_KITCHEN_STATUSES.includes(order.status),
+    ONGOING_ORDER_STATUSES.includes(order.status),
   );
 }
 
@@ -222,6 +215,27 @@ async function runOrderTransition(
     tx.update(ref, patch);
     return outcome;
   });
+}
+
+export async function listCancelledOrdersDescending(): Promise<
+  OrderDocument[]
+> {
+  const db = getCanteenFirestore();
+  const snapshot = await db
+    .collection('orders')
+    .where('status', '==', 'Cancelled')
+    .get();
+  return snapshot.docs
+    .map((entry) => entry.data() as OrderDocument)
+    .filter((order) => order.status === 'Cancelled')
+    .sort((a, b) => {
+      if ((a.cancelledAt ?? a.createdAt) !== (b.cancelledAt ?? b.createdAt)) {
+        return (a.cancelledAt ?? a.createdAt) < (b.cancelledAt ?? b.createdAt)
+          ? 1
+          : -1;
+      }
+      return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
+    });
 }
 
 export async function transitionOrderToDone(

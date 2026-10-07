@@ -18,6 +18,14 @@ export function fetchCompletedKitchenQueue(
   });
 }
 
+export function fetchCancelledKitchenQueue(
+  authToken: string,
+): Promise<OrderListResponse> {
+  return apiGet<OrderListResponse>('/api/v1/kitchen/orders?status=Cancelled', {
+    authToken,
+  });
+}
+
 export function markOrderDone(
   authToken: string,
   orderId: string,

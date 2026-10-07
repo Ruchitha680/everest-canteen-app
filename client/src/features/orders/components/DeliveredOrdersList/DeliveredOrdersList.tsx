@@ -5,8 +5,8 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import strings from '../../../../constants/strings.json';
 import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { CenteredState } from '../../../menu/components/CenteredState/CenteredState';
 import type { OrderSummary } from '../../types';
+import { EmptyOrdersCard } from '../EmptyOrdersCard/EmptyOrdersCard';
 import { OrderCard } from '../OrderCard/OrderCard';
 import { createStyles } from './DeliveredOrdersList.styles';
 
@@ -35,13 +35,13 @@ export function DeliveredOrdersList({
           <ActivityIndicator
             size="large"
             color={theme.colors.orangeDeep}
+            style={styles.loading}
             testID="orders-delivered-loading"
           />
         </View>
       ) : orders.length === 0 ? (
         <View style={styles.emptyScreen}>
-          <CenteredState
-            emoji="📦"
+          <EmptyOrdersCard
             message={strings.orders.deliveredEmpty}
             testID="orders-delivered-empty"
           />

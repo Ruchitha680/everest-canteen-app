@@ -6,6 +6,7 @@ import type { OrderResponse } from '../types/order';
 import {
   OrderValidationError,
   confirmPaymentAndCreateOrder,
+  listCancelledOrders,
   listCompletedOrders,
   listOrders,
   listPendingOrders,
@@ -30,6 +31,7 @@ jest.mock('../services/orderService', () => ({
   confirmPaymentAndCreateOrder: jest.fn(),
   listOrders: jest.fn(),
   listPendingOrders: jest.fn(),
+  listCancelledOrders: jest.fn(),
   listCompletedOrders: jest.fn(),
   updateOrderStatus: jest.fn(),
   OrderValidationError: class OrderValidationError extends Error {},
@@ -45,6 +47,7 @@ jest.mock('../utils/sse', () => ({
 const mockConfirmPayment = jest.mocked(confirmPaymentAndCreateOrder);
 const mockListOrders = jest.mocked(listOrders);
 const mockListPendingOrders = jest.mocked(listPendingOrders);
+const mockListCancelledOrders = jest.mocked(listCancelledOrders);
 const mockListCompletedOrders = jest.mocked(listCompletedOrders);
 const mockUpdateOrderStatus = jest.mocked(updateOrderStatus);
 const mockWriteSseStream = jest.mocked(writeSseStream);
@@ -308,6 +311,34 @@ describe('ordersController', () => {
 
       expect(res.status).toBe(401);
       expect(res.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('returns the cancelled queue when ?status=Cancelled', async () => {
+      mockListCancelledOrders.mockResolvedValue({
+        orders: [ORDER_RESPONSE.order],
+      });
+
+      const res = await request(app).get(
+        '/api/v1/kitchen/orders?status=Cancelled',
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({ orders: [ORDER_RESPONSE.order] });
+      expect(mockListCancelledOrders).toHaveBeenCalledWith();
+      expect(mockListPendingOrders).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the pending queue for an unknown status value', async () => {
+      mockListPendingOrders.mockResolvedValue({ orders: [] });
+      mockListCancelledOrders.mockClear();
+      mockListCompletedOrders.mockClear();
+
+      const res = await request(app).get('/api/v1/kitchen/orders?status=Bogus');
+
+      expect(res.status).toBe(200);
+      expect(mockListPendingOrders).toHaveBeenCalledWith();
+      expect(mockListCancelledOrders).not.toHaveBeenCalled();
+      expect(mockListCompletedOrders).not.toHaveBeenCalled();
     });
   });
 

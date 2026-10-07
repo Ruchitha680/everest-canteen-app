@@ -28,6 +28,7 @@ export interface OrderDocument {
   status: OrderStatus;
   createdAt: string;
   completedAt?: string;
+  cancelledAt?: string;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   userNotifiedAt?: string;
@@ -35,7 +36,6 @@ export interface OrderDocument {
   items: OrderLineItem[];
   amountPaise: number;
   currency: 'INR';
-  cancelledAt?: string;
   cancelledBy?: OrderCancelledBy;
   refundStatus?: RefundStatus;
   refundAmountPaise?: number;
@@ -50,6 +50,22 @@ export interface OrderResponse {
   order: OrderDocument;
 }
 
+export interface OrderSummaryResponse {
+  orderId: string;
+  uid: string;
+  userName?: string;
+  userPhone?: string;
+  status: OrderStatus;
+  createdAt: string;
+  completedAt?: string;
+  cancelledAt?: string;
+  cancelledBy?: OrderCancelledBy;
+  refundStatus?: RefundStatus;
+  items: OrderLineItem[];
+  amountPaise: number;
+  currency: 'INR';
+}
+
 export interface OrdersListResponse {
-  orders: OrderDocument[];
+  orders: OrderSummaryResponse[];
 }

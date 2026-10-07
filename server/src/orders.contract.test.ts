@@ -495,6 +495,14 @@ describe('payments & orders contract', () => {
       refundStatus: 'pending' as const,
     };
 
+    beforeEach(() => {
+      process.env.REFUND_FEATURE = 'on';
+    });
+
+    afterEach(() => {
+      process.env.REFUND_FEATURE = '';
+    });
+
     it('lets the order owner cancel and returns the cancelled order', async () => {
       mockCancelOrder.mockResolvedValue({ kind: 'ok', order: CANCELLED });
 
@@ -586,6 +594,28 @@ describe('payments & orders contract', () => {
 
       expect(res.status).toBe(500);
       expect(res.body.error.code).toBe('INTERNAL');
+    });
+
+    it('returns 403 FORBIDDEN when the refund feature flag is off', async () => {
+      process.env.REFUND_FEATURE = 'off';
+
+      const res = await request(app)
+        .post('/api/v1/orders/ORD-2633/cancel')
+        .set(AUTH_HEADER);
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+      expect(mockCancelOrder).not.toHaveBeenCalled();
+    });
+
+    it('still answers 401 before the flag when no token is supplied', async () => {
+      process.env.REFUND_FEATURE = 'off';
+
+      const res = await request(app).post('/api/v1/orders/ORD-2633/cancel');
+
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockCancelOrder).not.toHaveBeenCalled();
     });
   });
 });

@@ -6,8 +6,10 @@ export const createStyles = ({ colors, fonts, spacing }: Theme) =>
   StyleSheet.create({
     emptyScreen: {
       flex: 1,
-      alignItems: 'center',
       justifyContent: 'center',
+    },
+    loading: {
+      alignSelf: 'center',
     },
     heading: {
       fontFamily: fonts.extrabold,

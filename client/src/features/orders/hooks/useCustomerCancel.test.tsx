@@ -219,6 +219,38 @@ describe('useCustomerCancel', () => {
     expect(mockOptimistic).not.toHaveBeenCalled();
   });
 
+  it('closes the confirmation dialog as soon as the cancel is confirmed', async () => {
+    const { result } = await renderHook();
+    let release!: () => void;
+    mockCancelOwnOrder.mockReturnValue(
+      new Promise((resolve) => {
+        release = () => resolve({ order: { ...PLACED, status: 'Cancelled' } });
+      }),
+    );
+
+    act(() => result().requestCancel(PLACED));
+    expect(result().pendingCancelOrder).toStrictEqual(PLACED);
+
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result().confirmCancel();
+    });
+
+    await act(async () => {
+      for (let tick = 0; tick < 5; tick += 1) {
+        await Promise.resolve();
+      }
+    });
+    expect(result().pendingCancelOrder).toBeNull();
+    expect(result().cancellingOrderId).toBe('ORD-2633');
+
+    await act(async () => {
+      release();
+      await pending;
+    });
+    expect(result().pendingCancelOrder).toBeNull();
+  });
+
   it('tracks the in-flight order id while the request is pending', async () => {
     const { result } = await renderHook();
     let release!: () => void;
