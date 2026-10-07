@@ -1,126 +1,5 @@
 import type { MenuCategory, MenuItem } from '../types';
 
-const FOOD_IMAGES: Record<string, string> = {
-  'breakfast-aloo-paratha':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-aloo-paratha.jpg?alt=media',
-  'breakfast-bread-omelette':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-bread-omelette.jpg?alt=media',
-  'breakfast-plain-maggi':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-plain-maggi.jpg?alt=media',
-  'breakfast-masala-maggi':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-masala-maggi.jpg?alt=media',
-  'breakfast-vegetable-maggi':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-vegetable-maggi.jpg?alt=media',
-  'breakfast-egg-maggi':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-egg-maggi.jpg?alt=media',
-  'breakfast-cheese-maggi':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-cheese-maggi.jpg?alt=media',
-  'breakfast-masala-omelette':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-masala-omelette.jpg?alt=media',
-  'breakfast-boiled-egg':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-boiled-egg.jpg?alt=media',
-  'breakfast-poha':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-poha.jpg?alt=media',
-  'breakfast-semiya-upma':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-semiya-upma.jpg?alt=media',
-  'breakfast-vegetable-sandwich':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-vegetable-sandwich.jpg?alt=media',
-  'breakfast-egg-sandwich':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fbreakfast-egg-sandwich.jpg?alt=media',
-  'lunch-curd-rice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Flunch-curd-rice.jpg?alt=media',
-  'lunch-lemon-rice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Flunch-lemon-rice.jpg?alt=media',
-  'lunch-tomato-rice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Flunch-tomato-rice.jpg?alt=media',
-  'lunch-vegetable-rice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Flunch-vegetable-rice.jpg?alt=media',
-  'lunch-paneer-rice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Flunch-paneer-rice.jpg?alt=media',
-  'lunch-egg-rice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Flunch-egg-rice.jpg?alt=media',
-  'lunch-egg-biryani':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Flunch-egg-biryani.jpg?alt=media',
-  'lunch-veg-biryani':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Flunch-veg-biryani.jpg?alt=media',
-  'lunch-pudina-rice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Flunch-pudina-rice.jpg?alt=media',
-  'snacks-onion-pakoda':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fsnacks-onion-pakoda.jpg?alt=media',
-  'snacks-bread-pakoda':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fsnacks-bread-pakoda.jpg?alt=media',
-  'snacks-chilli-bhaji':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fsnacks-chilli-bhaji.jpg?alt=media',
-  'snacks-paneer-pakoda':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fsnacks-paneer-pakoda.jpg?alt=media',
-  'snacks-egg-pakoda':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fsnacks-egg-pakoda.jpg?alt=media',
-  'snacks-egg-roll':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fsnacks-egg-roll.jpg?alt=media',
-  'snacks-vada-pav':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fsnacks-vada-pav.jpg?alt=media',
-  'snacks-samosa':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fsnacks-samosa.jpg?alt=media',
-  'snacks-pav-bhaji':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fsnacks-pav-bhaji.jpg?alt=media',
-  'snacks-semiya-kheer':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fsnacks-semiya-kheer.jpg?alt=media',
-  'veg-curries-dal-tadka':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-dal-tadka.jpg?alt=media',
-  'veg-curries-mix-veg':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-mix-veg.jpg?alt=media',
-  'veg-curries-paneer-matar':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-paneer-matar.jpg?alt=media',
-  'veg-curries-paneer-bhurji':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-paneer-bhurji.jpg?alt=media',
-  'veg-curries-kadai-paneer':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-kadai-paneer.jpg?alt=media',
-  'veg-curries-bhindi-masala':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-bhindi-masala.jpg?alt=media',
-  'veg-curries-aloo-matar':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-aloo-matar.jpg?alt=media',
-  'veg-curries-tomato-curry':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-tomato-curry.jpg?alt=media',
-  'veg-curries-chole-masala':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-chole-masala.jpg?alt=media',
-  'veg-curries-rajma-masala':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-rajma-masala.jpg?alt=media',
-  'veg-curries-methi-aloo':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-methi-aloo.jpg?alt=media',
-  'veg-curries-palak-paneer':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-palak-paneer.jpg?alt=media',
-  'veg-curries-egg-bhurji':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-egg-bhurji.jpg?alt=media',
-  'veg-curries-egg-curry':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fveg-curries-egg-curry.jpg?alt=media',
-  'drinks-lassi':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-lassi.jpg?alt=media',
-  'drinks-butter-milk':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-butter-milk.jpg?alt=media',
-  'drinks-lemon-ice-tea':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-lemon-ice-tea.jpg?alt=media',
-  'drinks-cold-coffee':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-cold-coffee.jpg?alt=media',
-  'drinks-banana-milk-shake':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-banana-milk-shake.jpg?alt=media',
-  'drinks-chocolate-milk-shake':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-chocolate-milk-shake.jpg?alt=media',
-  'drinks-oreo-milk-shake':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-oreo-milk-shake.jpg?alt=media',
-  'drinks-fresh-lime-juice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-fresh-lime-juice.jpg?alt=media',
-  'drinks-watermelon-juice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-watermelon-juice.jpg?alt=media',
-  'drinks-pomegranate-juice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-pomegranate-juice.jpg?alt=media',
-  'drinks-grape-juice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-grape-juice.jpg?alt=media',
-  'drinks-papaya-juice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-papaya-juice.jpg?alt=media',
-  'drinks-mosambi-juice':
-    'https://firebasestorage.googleapis.com/v0/b/everest-canteen-71e5a.firebasestorage.app/o/menu-items%2Fdrinks-mosambi-juice.jpg?alt=media',
-};
-
 export const ALL_CATEGORY_ID = 'all';
 
 export const DEFAULT_CATEGORY_EMOJI = '🍽️';
@@ -153,7 +32,7 @@ function item(
     name,
     description,
     price,
-    imageUrl: FOOD_IMAGES[id] ?? null,
+    imageUrl: null,
     isAvailable: true,
     minQuantity: minMatch ? Number(minMatch[1]) : null,
     maxQuantity: DEFAULT_MAX_QUANTITY,
