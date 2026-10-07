@@ -74,19 +74,8 @@ const DRAFT: TicketDraft = {
   category: 'electrician',
 };
 
-let snapshot: {
-  tickets: Ticket[];
-  reportTicket: (draft: TicketDraft) => Promise<boolean>;
-  setReportFormOpen: (open: boolean, editingTicketId?: string | null) => void;
-  updateTicket: (
-    ticketId: string,
-    draft: Pick<TicketDraft, 'title' | 'location' | 'category'>,
-  ) => Promise<boolean>;
-  resolveTicket: (id: string) => Promise<boolean>;
-  deleteTicket: (id: string) => Promise<boolean>;
-} | null = null;
+let snapshot: ReturnType<typeof useTicketsData> | null = null;
 
-/** Latest onTickets handler handed to the realtime subscription. */
 let pushTickets: ((tickets: Ticket[]) => void) | null = null;
 
 function ctx() {
@@ -140,11 +129,32 @@ describe('TicketsDataContext', () => {
     await renderTree(<Reader />);
 
     expect(ctx().tickets).toEqual([mine]);
-    expect(mockFetchTickets).toHaveBeenCalledWith();
+    expect(mockFetchTickets).toHaveBeenCalledWith({
+      status: 'Open',
+      category: 'electrician',
+    });
     expect(mockSubscribe).toHaveBeenCalledWith(
-      { isChef: false, sessionUid: 'user-1' },
+      { status: 'Open', category: 'electrician' },
       expect.any(Function),
     );
+  });
+
+  it('does not resubscribe or refetch when a filter set changes nothing', async () => {
+    mockFetchTickets.mockClear();
+    mockSubscribe.mockClear();
+
+    await renderTree(<Reader />);
+
+    expect(mockFetchTickets).toHaveBeenCalledTimes(1);
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      ctx().setFilters({ status: 'Open' });
+      ctx().setFilters({ category: 'electrician' });
+    });
+
+    expect(mockFetchTickets).toHaveBeenCalledTimes(1);
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
   });
 
   it('applies realtime snapshots over the current collection', async () => {
@@ -283,7 +293,7 @@ describe('TicketsDataContext', () => {
 
   it('keeps an edited ticket at its old version while the edit form is open and reveals it on close', async () => {
     const existing = makeTicket({ title: 'Fan noisy' });
-    const edited = makeTicket({ title: 'Rewired fan', category: 'plumber' });
+    const edited = makeTicket({ title: 'Rewired fan' });
     mockFetchTickets.mockResolvedValue([existing]);
     mockUpdateTicket.mockResolvedValue(edited);
 
@@ -299,7 +309,7 @@ describe('TicketsDataContext', () => {
       succeeded = await ctx().updateTicket('TKT-100001', {
         title: 'Rewired fan',
         location: 'Block C / Room 9',
-        category: 'plumber',
+        category: 'electrician',
       });
     });
 
@@ -324,8 +334,6 @@ describe('TicketsDataContext', () => {
       ctx().setReportFormOpen(true, 'TKT-100001');
     });
 
-    // A realtime snapshot delivers the patched copy before the edit is saved
-    // — it must not update the card behind the still-open edit form.
     await act(async () => {
       pushTickets?.([edited]);
     });
@@ -336,13 +344,12 @@ describe('TicketsDataContext', () => {
       ctx().setReportFormOpen(false);
     });
 
-    // The form closed without a successful save: the list keeps the old copy.
     expect(ctx().tickets[0]?.title).toBe('Fan noisy');
   });
 
   it('merges immediately when the edit form closed before the request resolved', async () => {
     const existing = makeTicket({ title: 'Fan noisy' });
-    const edited = makeTicket({ title: 'Rewired fan', category: 'plumber' });
+    const edited = makeTicket({ title: 'Rewired fan' });
     let resolveUpdate!: (ticket: Ticket) => void;
     mockFetchTickets.mockResolvedValue([existing]);
     mockUpdateTicket.mockImplementation(
@@ -363,7 +370,7 @@ describe('TicketsDataContext', () => {
       updatePromise = ctx().updateTicket('TKT-100001', {
         title: 'Rewired fan',
         location: 'Block C / Room 9',
-        category: 'plumber',
+        category: 'electrician',
       });
     });
 
@@ -380,7 +387,7 @@ describe('TicketsDataContext', () => {
   });
 
   it('updateTicket merges the edited ticket from the response', async () => {
-    const edited = makeTicket({ title: 'Rewired fan', category: 'plumber' });
+    const edited = makeTicket({ title: 'Rewired fan', location: 'Block A' });
     mockUpdateTicket.mockResolvedValue(edited);
 
     await renderTree(<Reader />);
@@ -388,20 +395,21 @@ describe('TicketsDataContext', () => {
     await act(async () => {
       succeeded = await ctx().updateTicket('TKT-100001', {
         title: 'Rewired fan',
-        location: 'Block C / Room 9',
-        category: 'plumber',
+        location: 'Block A',
+        category: 'electrician',
       });
     });
 
     expect(succeeded).toBe(true);
     expect(ctx().tickets[0]?.title).toBe('Rewired fan');
-    expect(ctx().tickets[0]?.category).toBe('plumber');
+    expect(ctx().tickets[0]?.location).toBe('Block A');
   });
 
-  it('resolveTicket flips the matching ticket via the API response', async () => {
+  it('resolveTicket drops the ticket from the Open view and serves it under Resolved', async () => {
     const existing = makeTicket();
+    const resolved = makeTicket({ status: 'Resolved' });
     mockFetchTickets.mockResolvedValue([existing]);
-    mockResolveTicket.mockResolvedValue(makeTicket({ status: 'Resolved' }));
+    mockResolveTicket.mockResolvedValue(resolved);
 
     await renderTree(<Reader />);
     let succeeded = false;
@@ -411,6 +419,14 @@ describe('TicketsDataContext', () => {
 
     expect(succeeded).toBe(true);
     expect(mockResolveTicket).toHaveBeenCalledWith('TKT-100001');
+
+    expect(ctx().tickets).toEqual([]);
+
+    mockFetchTickets.mockResolvedValue([resolved]);
+    await act(async () => {
+      ctx().setFilters({ status: 'Resolved' });
+    });
+
     expect(ctx().tickets[0]?.status).toBe('Resolved');
   });
 
