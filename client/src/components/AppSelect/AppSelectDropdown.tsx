@@ -49,6 +49,8 @@ export function AppSelectDropdown({
   const gap = theme.spacing.xs;
   let floatPosition: StyleProp<ViewStyle> = null;
   if (!anchor) {
+    // Nothing to anchor to: keep floatPosition null so the caller decides
+    // where the dropdown goes.
   } else if (placement.dropUp) {
     floatPosition = {
       top: undefined,
