@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { motion } from '../../../../theme/motion';
 import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import {
@@ -329,27 +327,20 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   return (
     <View style={styles.screen}>
-      <Animated.View
-        key={`${selectedCategoryId}:${selectedStatusId}`}
+      <FlatList
+        ref={scrollRef}
         style={styles.scroll}
-        entering={FadeIn.duration(motion.transition.crossFade.enter)}
-        testID="tickets-list-content"
-      >
-        <FlatList
-          ref={scrollRef}
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          data={rows}
-          keyExtractor={rowKeyExtractor}
-          renderItem={renderItem}
-          ItemSeparatorComponent={renderSeparator}
-          ListHeaderComponent={listHeader}
-          ListEmptyComponent={listEmpty}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          stickyHeaderIndices={[0]}
-        />
-      </Animated.View>
+        contentContainerStyle={styles.content}
+        data={rows}
+        keyExtractor={rowKeyExtractor}
+        renderItem={renderItem}
+        ItemSeparatorComponent={renderSeparator}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={listEmpty}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        stickyHeaderIndices={[0]}
+      />
 
       <TicketFab
         isCompact={isCompact}
