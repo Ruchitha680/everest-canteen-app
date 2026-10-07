@@ -4,7 +4,9 @@ import type { OrderSummary } from '../types';
 import {
   realtimeUserOrdersSSESupported,
   subscribeRemoteUserOrders,
+  subscribeRemoteUserOrdersSSE,
 } from './orderRealtime';
+import { subscribeToSseStream } from '../../../services/api/sseClient';
 
 jest.mock('react-native', () => ({
   Platform: { OS: 'web' },
@@ -40,6 +42,12 @@ jest.mock('firebase/firestore', () => ({
 jest.mock('../../../services/firebase/firebase', () => ({
   getFirebaseFirestore: () => mockGetFirebaseFirestore(),
 }));
+
+jest.mock('../../../services/api/sseClient', () => ({
+  subscribeToSseStream: jest.fn(() => jest.fn()),
+}));
+
+const mockSubscribeToSseStream = jest.mocked(subscribeToSseStream);
 
 const DOC = {
   orderId: 'ORD-2633',
@@ -110,5 +118,73 @@ describe('orderRealtime (009 customer channel)', () => {
 
     capturedError?.();
     expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  describe('SSE view scoping', () => {
+    beforeEach(() => {
+      Platform.OS = 'android';
+      mockSubscribeToSseStream.mockClear();
+    });
+
+    function lastStreamOptions(): {
+      path: string;
+      onPayload: (payload: unknown) => void;
+    } {
+      const calls = mockSubscribeToSseStream.mock.calls;
+      return calls[calls.length - 1]![0];
+    }
+
+    it('opens the stream for the requested view only', () => {
+      subscribeRemoteUserOrdersSSE(
+        jest.fn(),
+        undefined,
+        undefined,
+        'delivered',
+      );
+
+      expect(mockSubscribeToSseStream).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: '/api/v1/orders/stream?view=delivered',
+        }),
+      );
+    });
+
+    it('keeps the plain stream when no view is asked for', () => {
+      subscribeRemoteUserOrdersSSE(jest.fn());
+
+      expect(mockSubscribeToSseStream).toHaveBeenCalledWith(
+        expect.objectContaining({ path: '/api/v1/orders/stream' }),
+      );
+    });
+
+    it('forwards the counts that ride along with the payload', () => {
+      const onOrders = jest.fn();
+      subscribeRemoteUserOrdersSSE(onOrders, undefined, undefined, 'ongoing');
+
+      lastStreamOptions().onPayload({
+        orders: [DOC],
+        counts: { ongoing: 2, delivered: 5 },
+      });
+
+      expect(onOrders).toHaveBeenCalledWith(
+        [expect.objectContaining({ orderId: 'ORD-2633' })],
+        { ongoing: 2, delivered: 5 },
+      );
+    });
+
+    it('drops malformed counts instead of trusting them', () => {
+      const onOrders = jest.fn();
+      subscribeRemoteUserOrdersSSE(onOrders, undefined, undefined, 'ongoing');
+
+      lastStreamOptions().onPayload({
+        orders: [DOC],
+        counts: { ongoing: '2' },
+      });
+
+      expect(onOrders).toHaveBeenCalledWith(
+        [expect.objectContaining({ orderId: 'ORD-2633' })],
+        undefined,
+      );
+    });
   });
 });
