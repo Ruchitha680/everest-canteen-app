@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { logger } from '../../../utils/logger';
 import {
   checkSession,
   getSessionStatus,
@@ -59,13 +60,28 @@ export function storeOwnSession(uid: string, sessionId: string): void {
   if (storage) {
     try {
       storage.setItem(ownSessionKey(uid), sessionId);
-    } catch {}
+    } catch (error) {
+      logger.warn(
+        `Session marker write failed for "${ownSessionKey(uid)}"`,
+        error,
+      );
+    }
     try {
       storage.removeItem(storageKey(uid));
-    } catch {}
+    } catch (error) {
+      logger.warn(
+        `Session invalidation marker clear failed for "${storageKey(uid)}"`,
+        error,
+      );
+    }
     try {
       storage.removeItem(sessionSignedOutKey(uid));
-    } catch {}
+    } catch (error) {
+      logger.warn(
+        `Session signed-out marker clear failed for "${sessionSignedOutKey(uid)}"`,
+        error,
+      );
+    }
     return;
   }
   void AsyncStorage.setItem(ownSessionKey(uid), sessionId).catch(
@@ -94,7 +110,12 @@ export function clearOwnSession(uid: string): void {
   if (storage) {
     try {
       storage.removeItem(ownSessionKey(uid));
-    } catch {}
+    } catch (error) {
+      logger.warn(
+        `Session marker clear failed for "${ownSessionKey(uid)}"`,
+        error,
+      );
+    }
     return;
   }
   void AsyncStorage.removeItem(ownSessionKey(uid)).catch(() => {});
@@ -110,7 +131,12 @@ export function markSessionInvalidated(): void {
   }
   try {
     localStorage.setItem(storageKey(uid), Date.now().toString());
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Session invalidation marker write failed for "${storageKey(uid)}"`,
+      error,
+    );
+  }
 }
 
 export function subscribeToSessionInvalidation(
@@ -141,7 +167,12 @@ export function markSessionSignedOut(): void {
   }
   try {
     localStorage.setItem(sessionSignedOutKey(uid), Date.now().toString());
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Session signed-out marker write failed for "${sessionSignedOutKey(uid)}"`,
+      error,
+    );
+  }
 }
 
 export function subscribeToSessionSignedOut(
