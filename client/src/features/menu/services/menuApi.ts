@@ -21,7 +21,12 @@ export async function writeHeaders(): Promise<Record<string, string>> {
     if (idToken) {
       headers.Authorization = `Bearer ${idToken}`;
     }
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      'Menu request header auth failed: sending it unauthenticated',
+      error,
+    );
+  }
   return headers;
 }
 

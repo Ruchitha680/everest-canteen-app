@@ -4,6 +4,7 @@ import {
   checkEmailAvailability,
   checkRegistrationStatus,
 } from '../../../services/registrationApi';
+import { logger } from '../../../utils/logger';
 import {
   clearPendingRegistrationEmail,
   clearVerifiedEmail,
@@ -242,7 +243,12 @@ export function useVerificationDetection({
         if (optionsRef.current.active) {
           try {
             await resolveRegistrationSessionOutcome(email);
-          } catch {}
+          } catch (error) {
+            logger.warn(
+              'Could not record the verified registration outcome; it stays pending',
+              error,
+            );
+          }
         } else {
           seenVerifiedRef.current = true;
         }
@@ -250,7 +256,12 @@ export function useVerificationDetection({
       }
       try {
         await resolveRegistrationSessionOutcome(email);
-      } catch {}
+      } catch (error) {
+        logger.warn(
+          'Could not record the verified registration outcome; it stays pending',
+          error,
+        );
+      }
     } finally {
       inFlightRef.current = false;
     }
