@@ -3,10 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSession } from '../../auth/context/SessionContext';
 import { listOrders } from '../services/ordersApi';
 import {
+  loadUserOrderCounts,
   loadUserOrders,
   subscribeToUserOrders,
 } from '../services/userOrdersStorage';
-import type { OrderSummary, StatusTab } from '../types';
+import type { OrderCounts, OrderSummary, StatusTab } from '../types';
 
 interface UseOrdersHistoryOptions {
   statusTab: StatusTab;
@@ -19,10 +20,12 @@ export function useOrdersHistory({
 }: UseOrdersHistoryOptions): {
   orders: OrderSummary[];
   ordersLoaded: boolean;
+  counts: OrderCounts | null;
   refreshOrders: () => void;
 } {
   const session = useSession();
   const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [counts, setCounts] = useState<OrderCounts | null>(null);
   const [ordersLoaded, setOrdersLoaded] = useState(false);
   const [ordersRefresh, setOrdersRefresh] = useState(0);
 
@@ -30,37 +33,43 @@ export function useOrdersHistory({
     let mounted = true;
 
     const refresh = () => {
-      void loadUserOrders().then((cached) => {
-        if (mounted) {
-          if (cached) {
-            setOrders(cached);
+      void Promise.all([loadUserOrders(), loadUserOrderCounts()]).then(
+        ([cached, cachedCounts]) => {
+          if (mounted) {
+            if (cached) {
+              setOrders(cached);
+              setCounts(cachedCounts);
+            }
+            setOrdersLoaded(true);
           }
-          setOrdersLoaded(true);
-        }
-      });
+        },
+      );
     };
 
     refresh();
 
-    const unsubscribe = subscribeToUserOrders(refresh, () =>
-      session.getIdToken(),
+    const unsubscribe = subscribeToUserOrders(
+      refresh,
+      () => session.getIdToken(),
+      statusTab,
     );
 
     return () => {
       mounted = false;
       unsubscribe();
     };
-  }, [session.user?.uid]);
+  }, [session.user?.uid, statusTab]);
 
   useEffect(() => {
     let cancelled = false;
 
     session
       .getIdToken()
-      .then((token) => (token ? listOrders(token) : null))
+      .then((token) => (token ? listOrders(token, statusTab) : null))
       .then((response) => {
         if (!cancelled && response) {
           setOrders(response.orders);
+          setCounts(response.counts ?? null);
 
           if (statusTab === 'ongoing' && response.orders.length > 0) {
             onProcessingSettled?.();
@@ -89,5 +98,5 @@ export function useOrdersHistory({
     [],
   );
 
-  return { orders, ordersLoaded, refreshOrders };
+  return { orders, ordersLoaded, counts, refreshOrders };
 }

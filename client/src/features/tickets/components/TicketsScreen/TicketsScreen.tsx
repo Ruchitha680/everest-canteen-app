@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { FlatList, Text, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 
@@ -15,10 +15,6 @@ import {
   type Ticket,
 } from '../../types';
 import { useTicketsData } from '../../context/TicketsDataContext';
-import {
-  ticketsForCategory,
-  ticketsForStatus,
-} from '../../services/ticketService';
 import { useTicketSearch } from '../../hooks/useTicketSearch';
 import { useTicketsActions } from '../../hooks/useTicketsActions';
 import { useTicketsScreenEffects } from '../../hooks/useTicketsScreenEffects';
@@ -99,6 +95,8 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const {
     tickets,
+    filters,
+    setFilters,
     reportTicket,
     setReportFormOpen,
     updateTicket,
@@ -119,9 +117,26 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     tab?: string;
   }>();
 
-  const [selectedCategoryId, setSelectedCategoryId] = useState('electrician');
+  const selectedCategoryId = filters.category;
 
-  const [selectedStatusId, setSelectedStatusId] = useState(OPEN_TAB_ID);
+  const selectedStatusId =
+    filters.status === 'Resolved' ? RESOLVED_TAB_ID : OPEN_TAB_ID;
+
+  const setSelectedCategoryId = useCallback(
+    (value: string) => {
+      setFilters({ category: value });
+    },
+    [setFilters],
+  );
+
+  const setSelectedStatusId = useCallback(
+    (value: string) => {
+      setFilters({
+        status: value === RESOLVED_TAB_ID ? 'Resolved' : 'Open',
+      });
+    },
+    [setFilters],
+  );
 
   const navigation = useNavigation();
 
@@ -163,25 +178,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     setReportFormOpen(isFormModalVisible, editingTicket);
   }, [isFormModalVisible, editingTicket, setReportFormOpen]);
 
-  const statusTickets = useMemo(
-    () =>
-      ticketsForStatus(
-        tickets,
-        selectedStatusId === RESOLVED_TAB_ID ? 'Resolved' : 'Open',
-      ),
-    [tickets, selectedStatusId],
-  );
-
-  const categoryTickets = useMemo(
-    () => ticketsForCategory(statusTickets, selectedCategoryId),
-    [statusTickets, selectedCategoryId],
-  );
-
-  const {
-    query,
-    setQuery,
-    results: visibleTickets,
-  } = useTicketSearch(categoryTickets);
+  const { query, setQuery, results: visibleTickets } = useTicketSearch(tickets);
 
   useTicketsScreenEffects({
     navigation,

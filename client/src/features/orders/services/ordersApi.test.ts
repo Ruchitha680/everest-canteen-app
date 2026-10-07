@@ -40,6 +40,16 @@ describe('ordersApi', () => {
     expect(result).toStrictEqual(response);
   });
 
+  it('asks the server for a single view when one is requested', async () => {
+    mockApiGet.mockResolvedValue({ orders: [] });
+
+    await listOrders('token-1', 'delivered');
+
+    expect(mockApiGet).toHaveBeenCalledWith('/api/v1/orders?view=delivered', {
+      authToken: 'token-1',
+    });
+  });
+
   it('cancels the order through the refund cancellation endpoint', async () => {
     const response = {
       order: {

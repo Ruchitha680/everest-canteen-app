@@ -266,6 +266,38 @@ describe('payments & orders contract', () => {
       expect(mockListOrders).toHaveBeenCalledWith('user-1');
     });
 
+    it('passes the view query through to the service', async () => {
+      mockListOrders.mockResolvedValue({ orders: [] });
+
+      const res = await request(app)
+        .get('/api/v1/orders?view=ongoing&page=2&limit=10')
+        .set(AUTH_HEADER);
+
+      expect(res.status).toBe(200);
+      expect(mockListOrders).toHaveBeenCalledWith('user-1', {
+        view: 'ongoing',
+        page: 2,
+        limit: 10,
+      });
+    });
+
+    it('returns the counts the service computed for a view', async () => {
+      mockListOrders.mockResolvedValue({
+        orders: [],
+        counts: { ongoing: 2, delivered: 5 },
+      });
+
+      const res = await request(app)
+        .get('/api/v1/orders?view=delivered')
+        .set(AUTH_HEADER);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toStrictEqual({
+        orders: [],
+        counts: { ongoing: 2, delivered: 5 },
+      });
+    });
+
     it('returns an empty list when history is empty', async () => {
       mockListOrders.mockResolvedValue({ orders: [] });
 

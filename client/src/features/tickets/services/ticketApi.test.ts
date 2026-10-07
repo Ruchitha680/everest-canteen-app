@@ -1,12 +1,24 @@
-import { toTicket } from './ticketApi';
+import { apiGet } from '../../../services/api/apiClient';
+import { fetchTickets, toTicket } from './ticketApi';
+
+jest.mock('../../../services/api/apiClient', () => ({
+  ...jest.requireActual('../../../services/api/apiClient'),
+  apiGet: jest.fn(),
+}));
 
 jest.mock('../../../services/firebase/firebase', () => ({
-  getFirebaseAuth: () => ({ currentUser: null }),
+  getFirebaseAuth: () => ({
+    currentUser: {
+      getIdToken: jest.fn().mockResolvedValue('token-1'),
+    },
+  }),
 }));
 
 jest.mock('../../menu/services/menuApi', () => ({
-  remoteSyncEnabled: () => false,
+  remoteSyncEnabled: () => true,
 }));
+
+const mockApiGet = jest.mocked(apiGet);
 
 const NOW = new Date(2026, 5, 15, 12, 0, 0, 0);
 
@@ -29,6 +41,30 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+});
+
+describe('fetchTickets', () => {
+  beforeEach(() => {
+    mockApiGet.mockReset();
+    mockApiGet.mockResolvedValue({ tickets: [] });
+  });
+
+  it('asks for the whole collection when no filters are given', async () => {
+    await expect(fetchTickets()).resolves.toEqual([]);
+
+    expect(mockApiGet).toHaveBeenCalledWith('/api/v1/tickets', {
+      authToken: 'token-1',
+    });
+  });
+
+  it('scopes the request with status and category query params', async () => {
+    await fetchTickets({ status: 'Resolved', category: 'plumber' });
+
+    expect(mockApiGet).toHaveBeenCalledWith(
+      '/api/v1/tickets?status=Resolved&category=plumber',
+      { authToken: 'token-1' },
+    );
+  });
 });
 
 describe('toTicket timestamp', () => {

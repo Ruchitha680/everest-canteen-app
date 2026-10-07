@@ -14,6 +14,7 @@ import {
   listOrders,
   listPendingOrders,
   updateOrderStatus,
+  type OrderListOptions,
 } from '../services/orderService';
 import { isChefIdentity } from '../middleware/requireChef';
 import { created, failure, ok } from '../utils/responses';
@@ -51,6 +52,34 @@ export function ordersCreateController(
     });
 }
 
+function readPositiveInt(value: unknown): number | undefined {
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+    return undefined;
+  }
+  const parsed = Number.parseInt(value, 10);
+  return parsed > 0 ? parsed : undefined;
+}
+
+function readOrderListOptions(req: Request): OrderListOptions | undefined {
+  const query = req.query ?? {};
+  const rawView = query.view;
+  const view =
+    rawView === 'ongoing' || rawView === 'delivered' ? rawView : undefined;
+  const page = readPositiveInt(query.page);
+  const limit = readPositiveInt(query.limit);
+  if (view === undefined && page === undefined && limit === undefined) {
+    return undefined;
+  }
+  return { view, page, limit };
+}
+
+function fetchOrderList(
+  uid: string,
+  options?: OrderListOptions,
+): ReturnType<typeof listOrders> {
+  return options === undefined ? listOrders(uid) : listOrders(uid, options);
+}
+
 export function ordersListController(
   req: Request,
   res: Response,
@@ -63,7 +92,7 @@ export function ordersListController(
     return;
   }
 
-  listOrders(uid)
+  fetchOrderList(uid, readOrderListOptions(req))
     .then((result) => ok(res, result))
     .catch(next);
 }
@@ -199,16 +228,17 @@ export function ordersStreamHandler(req: Request, res: Response): void {
     failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
+  const options = readOrderListOptions(req);
   writeSseStream(req, res, (send) => {
-    void listOrders(uid)
-      .then(({ orders }) => send({ orders }))
+    void fetchOrderList(uid, options)
+      .then((result) => send(result))
       .catch(() => undefined);
     return onOrdersChange(({ uid: affectedUid }) => {
       if (affectedUid !== uid) {
         return;
       }
-      void listOrders(uid)
-        .then(({ orders }) => send({ orders }))
+      void fetchOrderList(uid, options)
+        .then((result) => send(result))
         .catch(() => undefined);
     });
   });

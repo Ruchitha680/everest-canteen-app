@@ -1,4 +1,9 @@
-import type { OrderStatus, OrderSummary, RefundStatus } from '../types';
+import type {
+  OrderCounts,
+  OrderStatus,
+  OrderSummary,
+  RefundStatus,
+} from '../types';
 
 export const ORDER_STATUSES: readonly OrderStatus[] = [
   'Confirmed',
@@ -64,5 +69,15 @@ export function isOrderSummary(value: unknown): value is OrderSummary {
     typeof record.amountPaise === 'number' &&
     record.currency === 'INR' &&
     areOptionalRefundFieldsValid(record)
+  );
+}
+
+export function isOrderCounts(value: unknown): value is OrderCounts {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.ongoing === 'number' && typeof record.delivered === 'number'
   );
 }

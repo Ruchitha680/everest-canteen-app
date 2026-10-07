@@ -66,6 +66,12 @@ export interface OrderSummaryResponse {
   currency: 'INR';
 }
 
+export interface OrderCounts {
+  ongoing: number;
+  delivered: number;
+}
+
 export interface OrdersListResponse {
   orders: OrderSummaryResponse[];
+  counts?: OrderCounts;
 }

@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { OrderSummary } from '../types';
+import type { OrderCounts, OrderSummary, StatusTab } from '../types';
 import { setCachedOrderStatus } from './cachedOrderStatus';
 import { subscribeToOrderList } from './orderListSubscription';
-import { isOrderSummary } from './orderSummaryGuard';
+import { isOrderCounts, isOrderSummary } from './orderSummaryGuard';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { listOrders } from './ordersApi';
 import {
@@ -13,6 +13,7 @@ import {
 } from './orderRealtime';
 
 export const USER_ORDERS_STORAGE_KEY = 'orders.user.v1';
+export const USER_ORDER_COUNTS_STORAGE_KEY = 'orders.user.v1.counts';
 
 let warnedSnapshotFailed = false;
 
@@ -56,24 +57,53 @@ export async function loadUserOrders(): Promise<OrderSummary[] | null> {
   }
 }
 
-export async function saveUserOrders(orders: OrderSummary[]): Promise<void> {
+export async function loadUserOrderCounts(): Promise<OrderCounts | null> {
+  try {
+    const raw = await AsyncStorage.getItem(USER_ORDER_COUNTS_STORAGE_KEY);
+    if (raw === null) {
+      return null;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    return isOrderCounts(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveUserOrders(
+  orders: OrderSummary[],
+  counts?: OrderCounts | null,
+): Promise<void> {
   try {
     await AsyncStorage.setItem(USER_ORDERS_STORAGE_KEY, JSON.stringify(orders));
+    if (counts === undefined) {
+      return;
+    }
+    if (counts === null) {
+      await AsyncStorage.removeItem(USER_ORDER_COUNTS_STORAGE_KEY);
+      return;
+    }
+    await AsyncStorage.setItem(
+      USER_ORDER_COUNTS_STORAGE_KEY,
+      JSON.stringify(counts),
+    );
   } catch {}
 }
 
 export async function clearUserOrders(): Promise<void> {
   try {
     await AsyncStorage.removeItem(USER_ORDERS_STORAGE_KEY);
+    await AsyncStorage.removeItem(USER_ORDER_COUNTS_STORAGE_KEY);
   } catch {}
 }
 
 export async function fetchAndCacheRemoteUserOrders(
   authToken: string,
+  view?: StatusTab,
 ): Promise<OrderSummary[] | null> {
   try {
-    const result = await listOrders(authToken);
-    await saveUserOrders(result.orders);
+    const result = await listOrders(authToken, view);
+    await saveUserOrders(result.orders, result.counts ?? null);
     return result.orders;
   } catch {
     return null;
@@ -90,10 +120,12 @@ export async function optimisticallySetUserOrderStatus(
 export function subscribeToUserOrders(
   handler: () => void,
   getAuthToken: () => Promise<string | null>,
+  view?: StatusTab,
 ): () => void {
   return subscribeToOrderList({
     handler,
     getAuthToken,
+    view,
     storageKey: USER_ORDERS_STORAGE_KEY,
     load: loadUserOrders,
     save: saveUserOrders,

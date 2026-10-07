@@ -13,6 +13,7 @@ import type {
   TicketCategoryId,
   TicketEditDraft,
   TicketDraft,
+  TicketFilters,
 } from '../types';
 
 const TICKET_CATEGORIES: TicketCategoryId[] = [
@@ -113,10 +114,28 @@ async function request<T>(
   }
 }
 
-export function fetchTickets(): Promise<Ticket[] | null> {
+function ticketListPath(filters?: TicketFilters): string {
+  if (!filters) {
+    return '/api/v1/tickets';
+  }
+  const params: string[] = [];
+  if (filters.status) {
+    params.push(`status=${encodeURIComponent(filters.status)}`);
+  }
+  if (filters.category) {
+    params.push(`category=${encodeURIComponent(filters.category)}`);
+  }
+  return params.length > 0
+    ? `/api/v1/tickets?${params.join('&')}`
+    : '/api/v1/tickets';
+}
+
+export function fetchTickets(
+  filters?: TicketFilters,
+): Promise<Ticket[] | null> {
   return request(async (token) =>
     parseTickets(
-      await apiGet<unknown>('/api/v1/tickets', {
+      await apiGet<unknown>(ticketListPath(filters), {
         authToken: token,
       }),
     ),

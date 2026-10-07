@@ -188,6 +188,28 @@ describe('ticketsController', () => {
       expect(mockList).toHaveBeenCalledWith('user-1', true);
     });
 
+    it('passes status and category query filters through', async () => {
+      mockList.mockResolvedValue({ tickets: [] });
+
+      const res = await request(app).get(
+        '/api/v1/tickets?status=Resolved&category=plumber',
+      );
+
+      expect(res.status).toBe(200);
+      expect(mockList).toHaveBeenCalledWith('user-1', false, {
+        status: 'Resolved',
+        category: 'plumber',
+      });
+    });
+
+    it('treats an unknown status value as no status filter', async () => {
+      mockList.mockResolvedValue({ tickets: [] });
+
+      await request(app).get('/api/v1/tickets?status=Closed&category=all');
+
+      expect(mockList).toHaveBeenCalledWith('user-1', false);
+    });
+
     it('rejects with 401 when no uid is present', async () => {
       const anonApp = buildApp({ withUid: false });
 

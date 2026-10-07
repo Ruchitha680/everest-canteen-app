@@ -1,10 +1,21 @@
 import { apiGet, apiPost } from '../../../services/api/apiClient';
-import type { OrderListResponse, OrderStatusUpdateResponse } from '../types';
+import type {
+  OrderListResponse,
+  OrderStatusUpdateResponse,
+  StatusTab,
+} from '../types';
 
-export type { OrderListResponse, OrderStatusUpdateResponse };
+function orderListPath(view?: StatusTab): string {
+  return view === undefined
+    ? '/api/v1/orders'
+    : `/api/v1/orders?view=${encodeURIComponent(view)}`;
+}
 
-export function listOrders(authToken: string): Promise<OrderListResponse> {
-  return apiGet<OrderListResponse>('/api/v1/orders', { authToken });
+export function listOrders(
+  authToken: string,
+  view?: StatusTab,
+): Promise<OrderListResponse> {
+  return apiGet<OrderListResponse>(orderListPath(view), { authToken });
 }
 
 export function cancelOwnOrder(

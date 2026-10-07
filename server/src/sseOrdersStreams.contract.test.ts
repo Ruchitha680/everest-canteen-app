@@ -210,6 +210,53 @@ describe('/api/v1/orders/stream & /api/v1/kitchen/orders/stream contract', () =>
         client.destroy();
       }
     });
+
+    it('passes the view filter through to the list', async () => {
+      mockListOrders.mockResolvedValue(ORDERS);
+      const client = await openSse(
+        '/api/v1/orders/stream?view=delivered',
+        USER_HEADER,
+      );
+      try {
+        await waitFor(client.received, (raw) => {
+          const payload = JSON.parse(raw) as { orders?: unknown[] };
+          return Array.isArray(payload.orders);
+        });
+        expect(mockListOrders).toHaveBeenCalledWith('user-1', {
+          view: 'delivered',
+          page: undefined,
+          limit: undefined,
+        });
+      } finally {
+        client.destroy();
+      }
+    });
+
+    it('forwards counts with the stream payload for a view', async () => {
+      mockListOrders.mockResolvedValue({
+        orders: ORDERS.orders,
+        counts: { ongoing: 0, delivered: 1 },
+      });
+      const client = await openSse(
+        '/api/v1/orders/stream?view=ongoing',
+        USER_HEADER,
+      );
+      try {
+        await waitFor(client.received, (raw) => {
+          const payload = JSON.parse(raw) as {
+            orders?: unknown[];
+            counts?: { ongoing: number; delivered: number };
+          };
+          return (
+            Array.isArray(payload.orders) &&
+            payload.counts?.ongoing === 0 &&
+            payload.counts?.delivered === 1
+          );
+        });
+      } finally {
+        client.destroy();
+      }
+    });
   });
 
   describe('kitchen orders stream', () => {

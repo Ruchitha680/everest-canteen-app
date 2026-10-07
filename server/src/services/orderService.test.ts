@@ -14,7 +14,11 @@ import {
   transitionOrderToCancelled,
   transitionOrderToDone,
 } from '../models/orderModel';
-import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
+import {
+  getRazorpayKeyId,
+  getRazorpayKeySecret,
+  refundFeatureEnabled,
+} from '../config/env';
 import { getCanteenFirestore } from '../config/firebase';
 import {
   sendNewOrderToChefs,
@@ -40,6 +44,7 @@ jest.mock('../models/orderModel', () => ({
 jest.mock('../config/env', () => ({
   getRazorpayKeyId: jest.fn(),
   getRazorpayKeySecret: jest.fn(),
+  refundFeatureEnabled: jest.fn(() => false),
 }));
 jest.mock('./refundService', () => ({
   requestRefundForOrder: jest.fn(),
@@ -144,6 +149,7 @@ const mockTransitionToCancelled = jest.mocked(transitionOrderToCancelled);
 const mockListOrdersByUid = jest.mocked(listOrdersByUid);
 const mockGetKeyId = jest.mocked(getRazorpayKeyId);
 const mockGetKeySecret = jest.mocked(getRazorpayKeySecret);
+const mockRefundFeature = jest.mocked(refundFeatureEnabled);
 const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
 const mockSendOrderPlacedUserNotification = jest.mocked(
   sendOrderPlacedUserNotification,
@@ -1044,6 +1050,8 @@ describe('orderService.resolvePaymentStatus', () => {
 describe('orderService.listOrders', () => {
   beforeEach(() => {
     mockListOrdersByUid.mockReset();
+    mockRefundFeature.mockReturnValue(false);
+    mockWithinRetention.mockReturnValue(true);
   });
 
   it('returns orders for the uid sorted newest first', async () => {
@@ -1067,6 +1075,169 @@ describe('orderService.listOrders', () => {
       'ORD-2633',
       'ORD-1001',
     ]);
+  });
+
+  it('filters the ongoing view to Confirmed orders when refunds are off', async () => {
+    const orders = [
+      {
+        orderId: 'ORD-1',
+        status: 'Confirmed',
+        createdAt: '2026-08-24T03:00:00.000Z',
+      },
+      {
+        orderId: 'ORD-2',
+        status: 'Accepted',
+        createdAt: '2026-08-24T02:00:00.000Z',
+      },
+      {
+        orderId: 'ORD-3',
+        status: 'Done',
+        createdAt: '2026-08-24T01:00:00.000Z',
+      },
+    ];
+
+    mockListOrdersByUid.mockResolvedValue(orders as never);
+
+    const result = await listOrders('user-1', { view: 'ongoing' });
+
+    expect(result.orders.map((o) => o.orderId)).toStrictEqual(['ORD-1']);
+  });
+
+  it('includes Accepted and Cancelled orders in the ongoing view when refunds are on', async () => {
+    mockRefundFeature.mockReturnValue(true);
+    const orders = [
+      {
+        orderId: 'ORD-1',
+        status: 'Confirmed',
+        createdAt: '2026-08-24T03:00:00.000Z',
+      },
+      {
+        orderId: 'ORD-2',
+        status: 'Accepted',
+        createdAt: '2026-08-24T02:00:00.000Z',
+      },
+      {
+        orderId: 'ORD-3',
+        status: 'Cancelled',
+        createdAt: '2026-08-24T01:00:00.000Z',
+      },
+      {
+        orderId: 'ORD-4',
+        status: 'Done',
+        createdAt: '2026-08-24T00:00:00.000Z',
+      },
+    ];
+
+    mockListOrdersByUid.mockResolvedValue(orders as never);
+
+    const result = await listOrders('user-1', { view: 'ongoing' });
+
+    expect(result.orders.map((o) => o.orderId)).toStrictEqual([
+      'ORD-1',
+      'ORD-2',
+      'ORD-3',
+    ]);
+  });
+
+  it('filters the delivered view to retained Done orders', async () => {
+    mockWithinRetention.mockImplementation(
+      (order) => (order as { orderId?: string }).orderId !== 'ORD-2',
+    );
+    const orders = [
+      {
+        orderId: 'ORD-1',
+        status: 'Done',
+        createdAt: '2026-08-24T03:00:00.000Z',
+      },
+      {
+        orderId: 'ORD-2',
+        status: 'Done',
+        createdAt: '2026-08-20T03:00:00.000Z',
+      },
+      {
+        orderId: 'ORD-3',
+        status: 'Confirmed',
+        createdAt: '2026-08-24T01:00:00.000Z',
+      },
+    ];
+
+    mockListOrdersByUid.mockResolvedValue(orders as never);
+
+    const result = await listOrders('user-1', { view: 'delivered' });
+
+    expect(result.orders.map((o) => o.orderId)).toStrictEqual(['ORD-1']);
+    mockWithinRetention.mockReturnValue(true);
+  });
+
+  it('applies page and limit after sorting', async () => {
+    const orders = ['ORD-1', 'ORD-2', 'ORD-3'].map((orderId, index) => ({
+      orderId,
+      status: 'Confirmed',
+      createdAt: `2026-08-24T0${3 - index}:00:00.000Z`,
+    }));
+
+    mockListOrdersByUid.mockResolvedValue(orders as never);
+
+    const result = await listOrders('user-1', { page: 2, limit: 1 });
+
+    expect(result.orders.map((o) => o.orderId)).toStrictEqual(['ORD-2']);
+  });
+
+  it('returns ongoing and delivered counts alongside the view', async () => {
+    const orders = [
+      {
+        orderId: 'ORD-1',
+        status: 'Confirmed',
+        createdAt: '2026-08-24T03:00:00.000Z',
+      },
+      {
+        orderId: 'ORD-2',
+        status: 'Done',
+        createdAt: '2026-08-24T02:00:00.000Z',
+      },
+      {
+        orderId: 'ORD-3',
+        status: 'Done',
+        createdAt: '2026-08-24T01:00:00.000Z',
+      },
+    ];
+
+    mockListOrdersByUid.mockResolvedValue(orders as never);
+
+    const result = await listOrders('user-1', { view: 'delivered' });
+
+    expect(result.orders.map((o) => o.orderId)).toStrictEqual([
+      'ORD-2',
+      'ORD-3',
+    ]);
+    expect(result.counts).toStrictEqual({ ongoing: 1, delivered: 2 });
+  });
+
+  it('keeps counts reflecting pagination in full', async () => {
+    const orders = ['ORD-1', 'ORD-2', 'ORD-3'].map((orderId, index) => ({
+      orderId,
+      status: 'Confirmed',
+      createdAt: `2026-08-24T0${3 - index}:00:00.000Z`,
+    }));
+
+    mockListOrdersByUid.mockResolvedValue(orders as never);
+
+    const result = await listOrders('user-1', {
+      view: 'ongoing',
+      page: 2,
+      limit: 1,
+    });
+
+    expect(result.orders.map((o) => o.orderId)).toStrictEqual(['ORD-2']);
+    expect(result.counts).toStrictEqual({ ongoing: 3, delivered: 0 });
+  });
+
+  it('omits counts when no view is requested', async () => {
+    mockListOrdersByUid.mockResolvedValue([] as never);
+
+    const result = await listOrders('user-1');
+
+    expect(result).toStrictEqual({ orders: [] });
   });
 });
 
