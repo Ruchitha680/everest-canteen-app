@@ -299,8 +299,13 @@ describe('MenuScreen pending photo save', () => {
 
   it('keeps the edited card untouched while its photo replace is uploading', async () => {
     const item = MENU_ITEMS.find((entry) => entry.id === 'lunch-curd-rice')!;
-    const originalImageUrl = item.imageUrl;
-    expect(originalImageUrl).toBeTruthy();
+    const originalImageUrl =
+      'https://cdn.example.com/menu-items%2Flunch-curd-rice.jpg?alt=media';
+    await menuStorage.saveMenuItems(
+      MENU_ITEMS.map((entry) =>
+        entry.id === item.id ? { ...entry, imageUrl: originalImageUrl } : entry,
+      ),
+    );
 
     const tree = await renderChef();
 
