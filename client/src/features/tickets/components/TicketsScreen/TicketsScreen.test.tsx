@@ -27,6 +27,7 @@ import {
   resolveTicketRequest,
   updateTicketRequest,
 } from '../../services/ticketApi';
+import { matchesFilters } from '../../services/ticketService';
 import { subscribeToTicketUpdates } from '../../services/ticketsRealtime';
 import { remoteSyncEnabled } from '../../../menu/services/menuApi';
 
@@ -132,6 +133,14 @@ const mockDeleteTicket = jest.mocked(deleteTicketRequest);
 const mockSubscribe = jest.mocked(subscribeToTicketUpdates);
 
 let pushTickets: (tickets: Ticket[]) => void;
+
+let serverTickets: Ticket[] = [];
+
+function upsertServerTicket(ticket: Ticket): void {
+  serverTickets = serverTickets.some((entry) => entry.id === ticket.id)
+    ? serverTickets.map((entry) => (entry.id === ticket.id ? ticket : entry))
+    : [...serverTickets, ticket];
+}
 
 function makeSession(uid: string | null, role: 'chef' | 'user'): void {
   const authContext = jest.requireMock('../../../auth/context/SessionContext');
@@ -250,15 +259,23 @@ describe('TicketsScreen', () => {
 
     makeSession('user-1', 'user');
 
-    mockFetchTickets.mockResolvedValue(USER_LIST);
+    serverTickets = [...USER_LIST];
+    mockFetchTickets.mockImplementation((filters) =>
+      Promise.resolve(
+        serverTickets.filter((entry) => matchesFilters(entry, filters)),
+      ),
+    );
     mockFetchTicketDetails.mockResolvedValue(null);
     mockCreateTicket.mockResolvedValue(null);
     mockUpdateTicket.mockResolvedValue(null);
     mockResolveTicket.mockResolvedValue(null);
     mockDeleteTicket.mockResolvedValue(null);
 
-    mockSubscribe.mockImplementation((_scope, onTickets) => {
-      pushTickets = onTickets;
+    mockSubscribe.mockImplementation((_filters, onTickets) => {
+      pushTickets = (tickets) => {
+        serverTickets = [...tickets];
+        onTickets(tickets);
+      };
       return () => {};
     });
   });
@@ -417,6 +434,8 @@ describe('TicketsScreen', () => {
       category: 'plumber',
       description: 'Under the sink',
     });
+
+    upsertServerTicket(created);
 
     await act(async () => {
       findOne(tree, 'category-pill-plumber').props.onPress();
@@ -599,6 +618,8 @@ describe('TicketsScreen', () => {
         category: 'plumber',
         description: 'Wobbling fixed',
       });
+
+      upsertServerTicket(edited);
 
       await act(async () => {
         findOne(tree, 'category-pill-plumber').props.onPress();
@@ -820,12 +841,12 @@ describe('TicketsScreen', () => {
     it('asks for confirmation before flipping Open → Resolved', async () => {
       makeSession('chef-1', 'chef');
 
-      mockResolveTicket.mockResolvedValue(
-        makeTicket({
-          id: 'TKT-100001',
-          status: 'Resolved',
-        }),
-      );
+      const resolved = makeTicket({
+        id: 'TKT-100001',
+        status: 'Resolved',
+      });
+
+      mockResolveTicket.mockResolvedValue(resolved);
 
       const tree = await renderScreen('chef');
 
@@ -857,6 +878,8 @@ describe('TicketsScreen', () => {
       });
 
       expect(mockResolveTicket).toHaveBeenCalledWith('TKT-100001');
+
+      upsertServerTicket(resolved);
 
       await act(async () => {
         findOne(tree, 'status-tab-resolved').props.onPress();
@@ -1138,15 +1161,12 @@ describe('TicketsScreen', () => {
 
       expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
 
-      // 'Wobbling' only appears in the card-invisible description, so it must
-      // not surface the ticket.
       await act(async () => {
         findOne(tree, 'menu-search-input').props.onChangeText('Wobbling');
       });
 
       expect(exists(tree, 'ticket-card-TKT-100001')).toBe(false);
 
-      // A title match still finds it.
       await act(async () => {
         findOne(tree, 'menu-search-input').props.onChangeText('Fan');
       });
@@ -1291,6 +1311,8 @@ describe('TicketsScreen', () => {
         category: 'other',
       });
     });
+
+    upsertServerTicket(shared);
 
     await act(async () => {
       findOne(tree, 'category-pill-other').props.onPress();
