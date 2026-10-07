@@ -78,3 +78,5 @@ export const createStyles = (
       color: colors.textOnAccent,
     },
   });
+
+export type ReportIssueStyles = ReturnType<typeof createStyles>;
