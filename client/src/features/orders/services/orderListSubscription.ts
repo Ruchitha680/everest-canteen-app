@@ -2,16 +2,20 @@ import { Platform } from 'react-native';
 
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
-import type { OrderSummary } from '../types';
+import type { OrderCounts, OrderSummary, StatusTab } from '../types';
 
 export interface SubscribeToOrderListConfig {
   handler: () => void;
   getAuthToken: () => Promise<string | null>;
 
+  view?: StatusTab;
   storageKey: string;
   load: () => Promise<OrderSummary[] | null>;
-  save: (orders: OrderSummary[]) => Promise<void>;
-  fetchAndCache: (authToken: string) => Promise<OrderSummary[] | null>;
+  save: (orders: OrderSummary[], counts?: OrderCounts | null) => Promise<void>;
+  fetchAndCache: (
+    authToken: string,
+    view?: StatusTab,
+  ) => Promise<OrderSummary[] | null>;
   warnSnapshotFailedOnce: () => void;
 
   sseSupported: () => boolean;
@@ -21,9 +25,10 @@ export interface SubscribeToOrderListConfig {
     includeRefundStatuses: boolean,
   ) => () => void;
   subscribeSse: (
-    onOrders: (orders: OrderSummary[]) => void,
+    onOrders: (orders: OrderSummary[], counts?: OrderCounts) => void,
     onError: () => void,
     getAuthToken: () => Promise<string | null>,
+    view?: StatusTab,
   ) => () => void;
 
   requireUid?: () => string | null;
@@ -34,6 +39,7 @@ export interface SubscribeToOrderListConfig {
 export function subscribeToOrderList({
   handler,
   getAuthToken,
+  view,
   storageKey,
   load,
   save,
@@ -66,7 +72,7 @@ export function subscribeToOrderList({
           return;
         }
         const previous = await load();
-        const remote = await fetchAndCache(authToken);
+        const remote = await fetchAndCache(authToken, view);
         if (!stopped && remote !== null && remote !== previous) {
           handler();
         }
@@ -96,7 +102,7 @@ export function subscribeToOrderList({
       unsubscribers.push(
         subscribeSnapshot(
           (orders) => {
-            void save(orders).then(handler);
+            void save(orders, null).then(handler);
           },
           () => {
             warnSnapshotFailedOnce();
@@ -118,11 +124,12 @@ export function subscribeToOrderList({
     try {
       unsubscribers.push(
         subscribeSse(
-          (orders) => {
-            void save(orders).then(handler);
+          (orders, counts) => {
+            void save(orders, counts ?? null).then(handler);
           },
           startFallbackPolling,
           getAuthToken,
+          view,
         ),
       );
     } catch {
