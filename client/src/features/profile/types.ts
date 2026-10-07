@@ -15,3 +15,14 @@ export type ProfileLoadState =
   | { status: 'ready'; profile: ProfileView }
   | { status: 'refreshing'; profile: ProfileView }
   | { status: 'error'; message?: string };
+
+export type LoadedProfileState = Extract<
+  ProfileLoadState,
+  { status: 'ready' | 'refreshing' }
+>;
+
+export function isProfileLoaded(
+  state: ProfileLoadState,
+): state is LoadedProfileState {
+  return state.status === 'ready' || state.status === 'refreshing';
+}
