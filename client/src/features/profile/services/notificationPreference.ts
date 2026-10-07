@@ -3,7 +3,7 @@ import { Linking, NativeModules, Platform } from 'react-native';
 import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
 
 const PREFERENCE_STORAGE_KEY = 'profile.notifications-enabled.v1';
-const CHOICE_STORAGE_KEY = 'profile.notifications-choice.v1';
+const CHOICE_STORAGE_KEY = 'profile.notifications-choice.v3';
 const SETTINGS_TRIP_STORAGE_KEY = 'profile.notification-settings-trip.v1';
 const SETTINGS_TRIP_TTL_MS = 10 * 60 * 1000;
 

@@ -202,7 +202,7 @@ describe('notificationPreference', () => {
 
       await expect(readNotificationChoice()).resolves.toBe(false);
       await expect(
-        AsyncStorage.getItem('profile.notifications-choice.v1'),
+        AsyncStorage.getItem('profile.notifications-choice.v3'),
       ).resolves.toBe('false');
     });
 
