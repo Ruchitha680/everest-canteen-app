@@ -58,6 +58,7 @@ export function useCustomerCancel({
     }
     inFlightRef.current = true;
     setNotice(null);
+    setPendingCancelOrder(null);
     setCancellingOrderId(order.orderId);
     try {
       const token = await session.getIdToken();
@@ -93,7 +94,6 @@ export function useCustomerCancel({
     } finally {
       inFlightRef.current = false;
       setCancellingOrderId(null);
-      setPendingCancelOrder(null);
     }
   }
 
