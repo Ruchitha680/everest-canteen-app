@@ -3,12 +3,14 @@ import { collection, onSnapshot, query } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '../../../services/firebase/firebase';
 import { subscribeToSseStream } from '../../../services/api/sseClient';
-import { remoteSyncEnabled } from '../../menu/services/menuApi';
+import { logger } from '../../../utils/logger';
+import { remoteSyncEnabled} from '../../menu/services/menuApi';
 import { currentTokenOrNull, fetchTickets, toTicket } from './ticketApi';
 import type { Ticket, TicketFilters } from '../types';
 
 export const TICKETS_POLL_INTERVAL_MS = 5000;
 
+<<<<<<< HEAD
 function streamPath(filters?: TicketFilters): string {
   if (!filters) {
     return '/api/v1/tickets/stream';
@@ -26,6 +28,11 @@ function streamPath(filters?: TicketFilters): string {
 }
 
 function realtimeTicketsSupported(): boolean {
+=======
+let warnedPollRefreshFailed = false;
+
+export function realtimeTicketsSupported(): boolean {
+>>>>>>> d1a3b93b (chore: log ticket refresh and name lookup failures)
   return Platform.OS === 'web' && remoteSyncEnabled();
 }
 
@@ -75,7 +82,16 @@ export function subscribeToTicketUpdates(
       if (remote) {
         onTickets(remote);
       }
-    } catch {}
+    } catch (error) {
+      if (!warnedPollRefreshFailed) {
+        warnedPollRefreshFailed = true;
+        logger.warn(
+          'Ticket polling refresh failed: the ticket list stays on the last ' +
+            'known copy until a refresh succeeds.',
+          error,
+        );
+      }
+    }
   };
 
   const startPolling = (): void => {
