@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { CartQuantities } from '../context/CartContext';
+import { logger } from '../../../utils/logger';
 
 function storageKey(userId: string | null): string {
   return userId ? `cart:${userId}` : 'cart:guest';
@@ -39,7 +40,9 @@ export async function saveCartQuantities(
 ): Promise<void> {
   try {
     await AsyncStorage.setItem(storageKey(userId), JSON.stringify(quantities));
-  } catch {}
+  } catch (error) {
+    logger.warn(`Cart write failed for "${storageKey(userId)}"`, error);
+  }
 }
 
 export async function clearCartQuantities(
@@ -47,7 +50,9 @@ export async function clearCartQuantities(
 ): Promise<void> {
   try {
     await AsyncStorage.removeItem(storageKey(userId));
-  } catch {}
+  } catch (error) {
+    logger.warn(`Cart clear failed for "${storageKey(userId)}"`, error);
+  }
 }
 
 function sweepFlagKey(userId: string | null): string {
@@ -67,5 +72,10 @@ export async function hasSeededSweepRun(
 export async function markSeededSweepRun(userId: string | null): Promise<void> {
   try {
     await AsyncStorage.setItem(sweepFlagKey(userId), '1');
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Seeded sweep flag write failed for "${sweepFlagKey(userId)}"`,
+      error,
+    );
+  }
 }
