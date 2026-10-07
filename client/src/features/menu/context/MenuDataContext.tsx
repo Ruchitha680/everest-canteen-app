@@ -24,7 +24,10 @@ import {
   syncItemPhotoUpload,
   syncUpdatedItem,
 } from '../services/menuStorage';
-import { preparedMenuImageFromUri } from '../services/menuImageApi';
+import {
+  deleteMenuItemPhoto,
+  preparedMenuImageFromUri,
+} from '../services/menuImageApi';
 import {
   BASE_CATEGORIES,
   fetchAndCacheRemoteCategories,
@@ -219,7 +222,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     draft: ItemDraft,
     existingItemId?: string,
   ): Promise<ItemSaveResult> {
-    const { imagePreviewUri, ...fields } = draft;
+    const { imagePreviewUri, removeImage, ...fields } = draft;
     const pendingPhoto = imagePreviewUri
       ? preparedMenuImageFromUri(imagePreviewUri)
       : null;
@@ -279,6 +282,11 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     });
 
     if (!pendingPhoto) {
+      if (removeImage) {
+        applyImageUrl(existingItemId, null);
+        trackWriteVoid(deleteMenuItemPhoto(existingItemId));
+        return Promise.resolve(nothingToUpload(existingItemId));
+      }
       trackWriteVoid(syncUpdatedItem(existingItemId, fields));
       return Promise.resolve(nothingToUpload(existingItemId));
     }
