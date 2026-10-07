@@ -136,6 +136,7 @@ const mockOptimistic = jest.fn();
 jest.mock('../../services/userOrdersStorage', () => ({
   USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
   loadUserOrders: () => Promise.resolve(mockStoredUserOrders),
+  loadUserOrderCounts: () => Promise.resolve(null),
   saveUserOrders: jest.fn().mockResolvedValue(undefined),
   optimisticallySetUserOrderStatus: (...args: unknown[]) =>
     mockOptimistic(...args),
@@ -335,8 +336,6 @@ describe('customer cancel on the Orders screen', () => {
       await flushMicrotasks();
     });
 
-    // The modal keeps its children mounted through the 250ms exit animation,
-    // so the body prop is still readable after the order is cleared.
     const dialogs = tree.root.findAllByProps({
       title: strings.orders.cancelDialogTitle,
     });
