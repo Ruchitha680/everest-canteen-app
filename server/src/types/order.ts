@@ -10,7 +10,7 @@ export const ONGOING_ORDER_STATUSES: readonly OrderStatus[] = [
 export type RefundStatus =
   'none' | 'pending' | 'processed' | 'failed' | 'skipped';
 
-export type OrderCancelledBy = 'user' | 'chef';
+export type OrderCancelledBy = 'user' | 'chef' | 'system';
 
 export interface OrderLineItem {
   itemId: string;
@@ -45,6 +45,8 @@ export interface OrderDocument {
   refundProcessedAt?: string;
   refundAttempts?: number;
   refundLastError?: string;
+  autoCancelAt?: Timestamp;
+  autoCancelTaskName?: string;
 }
 
 export interface OrderResponse {
