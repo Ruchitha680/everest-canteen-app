@@ -64,7 +64,7 @@ From the `client/` folder:
 1. Android: `npx expo start --android` (or press `a`) — start a virtual device in Android Studio first.
 2. Web: `npx expo start --web` (or press `w`).
 
-Menu item images are fetched from Firebase Cloud Storage: `imageUrl` holds a public `https://firebasestorage.googleapis.com/...` URL. Nothing is bundled in the app, so the 59 seed photos cost no APK or web-bundle size. Seed URLs live in `src/features/menu/data/menuData.ts`.
+Menu item images are fetched from Firebase Cloud Storage: `imageUrl` holds a public `https://firebasestorage.googleapis.com/...` URL. Nothing is bundled in the app, so the 59 seed photos cost no APK or web-bundle size. Items and their `imageUrl`s come from the `menuItems` collection.
 
 ## Testing
 

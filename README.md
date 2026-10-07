@@ -141,9 +141,7 @@ Deployed environments must instead set a strong `MENU_WRITE_TOKEN`.
   `menu-items/<item-id>.<jpg|png|webp>`, and `imageUrl` holds its public
   `https://firebasestorage.googleapis.com/...` URL. The 59 seed photos were
   migrated out of the repository by spec 017; `imageUrl` must therefore be an
-  `http(s)` URL. Regenerate the seed-URL table in
-  `client/src/features/menu/data/menuData.ts` with
-  `npm run menu:images:migrate -- --print-urls`.
+  `http(s)` URL.
 - **Notifications:** order-status notifications use Firebase Cloud Messaging —
   a web service worker (`client/public/firebase-messaging-sw-v3.js`) and native
   Android notifications via `notifee`.
@@ -202,8 +200,8 @@ Run from the repository root:
     npm run dev:proxy        # local API proxy for development
 
 `menu:images:migrate` is one-time and idempotent. Add `-- --dry-run` to report
-without writing, or `-- --print-urls` to emit the seed-URL table for
-`client/src/features/menu/data/menuData.ts` without touching Storage.
+without writing, or `-- --print-urls` to print the derived Storage URLs
+without touching Storage.
 
 
 ## Contribution
