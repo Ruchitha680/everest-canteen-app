@@ -3,7 +3,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { OrderSummary } from '../types';
 import {
   USER_ORDERS_STORAGE_KEY,
+  USER_ORDER_COUNTS_STORAGE_KEY,
+  clearUserOrders,
   fetchAndCacheRemoteUserOrders,
+  loadUserOrderCounts,
   loadUserOrders,
   optimisticallySetUserOrderStatus,
   saveUserOrders,
@@ -14,6 +17,7 @@ import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(),
   setItem: jest.fn(),
+  removeItem: jest.fn(),
 }));
 
 jest.mock('react-native', () => ({
@@ -36,7 +40,7 @@ jest.mock('./ordersApi', () => ({
   listOrders: (...args: unknown[]) => mockListOrders(...args),
 }));
 
-const mockCurrentUser = { uid: 'user-1' };
+const mockCurrentUser: { uid: string | null } = { uid: 'user-1' };
 
 jest.mock('../../../services/firebase/firebase', () => ({
   getFirebaseAuth: () => ({ currentUser: mockCurrentUser }),
@@ -44,6 +48,7 @@ jest.mock('../../../services/firebase/firebase', () => ({
 
 const mockGetItem = AsyncStorage.getItem as jest.Mock;
 const mockSetItem = AsyncStorage.setItem as jest.Mock;
+const mockRemoveItem = AsyncStorage.removeItem as jest.Mock;
 
 const ORDER_CONFIRMED: OrderSummary = {
   orderId: 'ORD-1111',
@@ -129,6 +134,64 @@ describe('loadUserOrders / saveUserOrders', () => {
   });
 });
 
+describe('order counts storage', () => {
+  const COUNTS = { ongoing: 3, delivered: 4 };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('round-trips the counts stored beside the list', async () => {
+    mockGetItem.mockResolvedValue(JSON.stringify(COUNTS));
+
+    await expect(loadUserOrderCounts()).resolves.toStrictEqual(COUNTS);
+  });
+
+  it('returns null for missing or malformed counts', async () => {
+    mockGetItem.mockResolvedValue(null);
+    await expect(loadUserOrderCounts()).resolves.toBeNull();
+
+    mockGetItem.mockResolvedValue(JSON.stringify({ ongoing: '3' }));
+    await expect(loadUserOrderCounts()).resolves.toBeNull();
+
+    mockGetItem.mockResolvedValue('{not-json');
+    await expect(loadUserOrderCounts()).resolves.toBeNull();
+  });
+
+  it('stores counts alongside the order list', async () => {
+    await saveUserOrders([ORDER_DONE], COUNTS);
+
+    expect(mockSetItem).toHaveBeenCalledWith(
+      USER_ORDERS_STORAGE_KEY,
+      JSON.stringify([ORDER_DONE]),
+    );
+    expect(mockSetItem).toHaveBeenCalledWith(
+      USER_ORDER_COUNTS_STORAGE_KEY,
+      JSON.stringify(COUNTS),
+    );
+  });
+
+  it('drops the counts when a complete list is cached', async () => {
+    await saveUserOrders([ORDER_DONE], null);
+
+    expect(mockRemoveItem).toHaveBeenCalledWith(USER_ORDER_COUNTS_STORAGE_KEY);
+  });
+
+  it('leaves the counts alone when none are given, so an optimistic patch cannot wipe them', async () => {
+    await saveUserOrders([ORDER_DONE]);
+
+    expect(mockSetItem).toHaveBeenCalledTimes(1);
+    expect(mockRemoveItem).not.toHaveBeenCalled();
+  });
+
+  it('clears the counts together with the list on sign-out', async () => {
+    await clearUserOrders();
+
+    expect(mockRemoveItem).toHaveBeenCalledWith(USER_ORDERS_STORAGE_KEY);
+    expect(mockRemoveItem).toHaveBeenCalledWith(USER_ORDER_COUNTS_STORAGE_KEY);
+  });
+});
+
 describe('shared-store orders sync (remote sync on)', () => {
   const ORIGINAL_ENV = { ...process.env };
   const getAuthToken = async () => 'tok-1';
@@ -152,11 +215,57 @@ describe('shared-store orders sync (remote sync on)', () => {
     await expect(fetchAndCacheRemoteUserOrders('tok-1')).resolves.toStrictEqual(
       [ORDER_CONFIRMED],
     );
-    expect(mockListOrders).toHaveBeenCalledWith('tok-1');
+    expect(mockListOrders).toHaveBeenCalledWith('tok-1', undefined);
     expect(mockSetItem).toHaveBeenCalledWith(
       USER_ORDERS_STORAGE_KEY,
       JSON.stringify([ORDER_CONFIRMED]),
     );
+  });
+
+  it('caches the counts that arrive with a scoped view', async () => {
+    mockGetItem.mockResolvedValue(null);
+    mockListOrders.mockResolvedValue({
+      orders: [ORDER_DONE],
+      counts: { ongoing: 0, delivered: 1 },
+    });
+
+    await expect(
+      fetchAndCacheRemoteUserOrders('tok-1', 'delivered'),
+    ).resolves.toStrictEqual([ORDER_DONE]);
+
+    expect(mockListOrders).toHaveBeenCalledWith('tok-1', 'delivered');
+    expect(mockSetItem).toHaveBeenCalledWith(
+      USER_ORDER_COUNTS_STORAGE_KEY,
+      JSON.stringify({ ongoing: 0, delivered: 1 }),
+    );
+  });
+
+  it('drops stale counts when the response is a complete list', async () => {
+    mockGetItem.mockResolvedValue(null);
+    mockListOrders.mockResolvedValue({ orders: [ORDER_CONFIRMED] });
+
+    await fetchAndCacheRemoteUserOrders('tok-1');
+
+    expect(mockRemoveItem).toHaveBeenCalledWith(USER_ORDER_COUNTS_STORAGE_KEY);
+  });
+
+  it('forwards the active view to the remote fetch', async () => {
+    jest.useFakeTimers();
+    mockCurrentUser.uid = null;
+    mockGetItem.mockResolvedValue(null);
+    mockListOrders.mockResolvedValue({ orders: [] });
+
+    const unsubscribe = subscribeToUserOrders(
+      jest.fn(),
+      getAuthToken,
+      'delivered',
+    );
+    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 2);
+
+    expect(mockListOrders).toHaveBeenCalledWith('tok-1', 'delivered');
+
+    unsubscribe();
+    mockCurrentUser.uid = 'user-1';
   });
 
   it('prefers the snapshot channel over polling on web', async () => {
