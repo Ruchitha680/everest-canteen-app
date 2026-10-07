@@ -35,6 +35,7 @@ export function DeliveredOrdersList({
           <ActivityIndicator
             size="large"
             color={theme.colors.orangeDeep}
+            style={styles.loading}
             testID="orders-delivered-loading"
           />
         </View>
