@@ -96,6 +96,8 @@ export function CheckoutScreen({
     ongoingOrderIds,
   });
 
+  const showBanner = banner.showNotificationBanner;
+
   const canPlaceOrder =
     hasLines &&
     totals.totalItems > 0 &&
@@ -159,20 +161,20 @@ export function CheckoutScreen({
               testIDPrefix="checkout"
             />
 
+            {showBanner ? (
+              <NotificationBanner
+                testID="checkout-notification-banner"
+                onEnable={banner.handleEnableNotifications}
+                onDismiss={banner.handleDismissNotificationBanner}
+                enabling={banner.enablingNotifications}
+              />
+            ) : null}
+
             <ScrollView
               style={styles.content}
               showsVerticalScrollIndicator={false}
               testID="checkout-screen"
             >
-              {banner.showNotificationBanner ? (
-                <NotificationBanner
-                  testID="checkout-notification-banner"
-                  onEnable={banner.handleEnableNotifications}
-                  onDismiss={banner.handleDismissNotificationBanner}
-                  enabling={banner.enablingNotifications}
-                />
-              ) : null}
-
               <>
                 {hasLines ? (
                   <CartOrderCard

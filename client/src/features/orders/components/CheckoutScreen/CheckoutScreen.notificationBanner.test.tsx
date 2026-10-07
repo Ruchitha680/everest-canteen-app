@@ -377,6 +377,49 @@ describe('CheckoutScreen notification-off banner', () => {
     expect(bannerCount(tree)).toBe(1);
   });
 
+  it('sits directly below the header, pinned outside the scrolling body', async () => {
+    const tree = await renderCheckoutScreen();
+    addItem(tree);
+
+    const banner = tree.root
+      .findAllByProps({ testID: BANNER_TEST_ID })
+      .find((node) => typeof node.type === 'string');
+    expect(banner).toBeDefined();
+
+    const ancestorsOf = (node: renderer.ReactTestInstance) => {
+      const chain: renderer.ReactTestInstance[] = [];
+      let current = node.parent;
+      while (current) {
+        chain.push(current);
+        current = current.parent;
+      }
+      return chain;
+    };
+
+    const bannerChain = ancestorsOf(banner!);
+
+    expect(
+      bannerChain.some((node) => node.props?.testID === 'checkout-screen'),
+    ).toBe(false);
+    expect(
+      bannerChain.some((node) => node.props?.testID === 'checkout-shell'),
+    ).toBe(true);
+
+    const headerNode = tree.root
+      .findAllByProps({ testID: 'checkout-header' })
+      .find((node) => typeof node.type === 'string');
+    expect(headerNode).toBeDefined();
+
+    const hostOrder = tree.root.findAll(
+      (node) => typeof node.type === 'string',
+    );
+
+    expect(hostOrder.indexOf(headerNode!)).toBeGreaterThanOrEqual(0);
+    expect(hostOrder.indexOf(headerNode!)).toBeLessThan(
+      hostOrder.indexOf(banner!),
+    );
+  });
+
   it('ignores an already-ongoing order and only releases on a new confirmation', async () => {
     mockStoredUserOrders = [{ ...CONFIRMED_ORDER }];
     const tree = await renderCheckoutScreen();
