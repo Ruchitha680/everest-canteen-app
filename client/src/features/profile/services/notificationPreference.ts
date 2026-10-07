@@ -36,7 +36,9 @@ async function readFCMAndroidPermission(): Promise<number | null> {
   if (!hasNativeFirebaseMessaging()) {
     return null;
   }
-  const { getMessaging } = await import('@react-native-firebase/messaging');
+  const { getMessaging } =
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('@react-native-firebase/messaging') as typeof import('@react-native-firebase/messaging');
   return getMessaging().hasPermission();
 }
 
