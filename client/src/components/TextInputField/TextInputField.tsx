@@ -1,5 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import {
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Tooltip } from '../Tooltip/Tooltip';
@@ -31,6 +37,7 @@ interface TextInputFieldProps {
   returnKeyType?: 'next' | 'done';
   onSubmitEditing?: () => void;
   selectTextOnFocus?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
 export function TextInputField({
@@ -57,6 +64,7 @@ export function TextInputField({
   returnKeyType = 'next',
   onSubmitEditing,
   selectTextOnFocus,
+  style,
 }: TextInputFieldProps) {
   const theme = useTheme();
 
@@ -121,7 +129,7 @@ export function TextInputField({
     value.length >= maxLength;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, style]}>
       <Text style={styles.label}>{label}</Text>
 
       {charLimitMessage ? (

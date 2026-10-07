@@ -84,7 +84,7 @@ function buildApp(
       identity.uid = 'user-1';
       identity.email = options.chef
         ? 'ramesh@gmail.com'
-        : 'divyaswarupa@everest.engineering';
+        : 'member@everest.engineering';
     }
     next();
   });

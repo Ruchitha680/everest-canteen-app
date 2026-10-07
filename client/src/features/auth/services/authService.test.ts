@@ -6,8 +6,8 @@ import {
   validateEmail,
 } from './authService';
 
-const CHEF_EMAIL = 'everestadmin007@gmail.com';
-const CHEF_PASSWORD = '31@Aug26';
+const CHEF_EMAIL = 'chef.user@example.com';
+const CHEF_PASSWORD = 'test-password-123';
 const USER_DOMAIN = '@everest.engineering';
 
 const mockSignInWithCustomToken = jest.fn();

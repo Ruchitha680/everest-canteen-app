@@ -1,8 +1,13 @@
 import { useMemo } from 'react';
-import { Animated, Pressable, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import Animated, {
+  useAnimatedStyle,
+  type SharedValue,
+} from 'react-native-reanimated';
 
 import strings from '../../../../constants/strings.json';
+import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './ViewCartButton.styles';
 
@@ -10,7 +15,7 @@ export function ViewCartButton({
   compact,
   bottomInset,
   show,
-  translateY,
+  progress,
   opacity,
   heightRef,
   onPress,
@@ -18,8 +23,8 @@ export function ViewCartButton({
   compact: boolean;
   bottomInset: number;
   show: boolean;
-  translateY: Animated.Value;
-  opacity: Animated.Value;
+  progress: SharedValue<number>;
+  opacity: SharedValue<number>;
   heightRef: { current: number };
   onPress: () => void;
 }) {
@@ -29,21 +34,22 @@ export function ViewCartButton({
     [theme, compact, bottomInset],
   );
 
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY:
+          (1 - progress.value) *
+          (heightRef.current || motion.cartBarHiddenOffset),
+      },
+    ],
+    opacity: opacity.value,
+  }));
+
   return (
     <Animated.View
       testID="view-cart-anim"
       pointerEvents={show ? 'auto' : 'none'}
-      style={{
-        transform: [
-          {
-            translateY: translateY.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, heightRef.current || 64],
-            }),
-          },
-        ],
-        opacity,
-      }}
+      style={animatedStyle}
       onLayout={(e) => {
         heightRef.current = e.nativeEvent.layout.height;
       }}

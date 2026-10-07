@@ -31,8 +31,8 @@ describe('profileCache module hydration', () => {
       role: 'user',
       uid: 'u-1',
       initial: 'D',
-      displayName: 'Divya',
-      email: 'divya@everest.engineering',
+      displayName: 'Test',
+      email: 'member@everest.engineering',
       phoneNumber: null,
     };
     mockGetItem.mockResolvedValue(
@@ -41,7 +41,9 @@ describe('profileCache module hydration', () => {
 
     const mod = await hydrate();
 
-    expect(mod.peekCachedProfile('divya@everest.engineering')).toEqual(profile);
+    expect(mod.peekCachedProfile('member@everest.engineering')).toEqual(
+      profile,
+    );
   });
 
   it('ignores a stored entry without a valid display name', async () => {

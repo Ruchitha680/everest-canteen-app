@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
+import Animated, { FadeIn, FadeOut, FadeOutUp } from 'react-native-reanimated';
 
 import { InlineWarning } from '../../../../components/InlineWarning/InlineWarning';
 import strings from '../../../../constants/strings.json';
+import { motion } from '../../../../theme/motion';
 import { useResponsive } from '../../../../utils/responsive';
 import type { ServiceStatus } from '../../../menu/types';
 import type { CartLine, CartTotals } from '../../types';
@@ -52,22 +54,30 @@ export function CartOrderCard({
   return (
     <View style={styles.card}>
       {lines.map((line, index) => (
-        <CartLineRow
-          key={line.id}
-          item={line}
-          showDivider={index < lines.length - 1}
-        />
+        <Animated.View key={line.id} style={styles.rowFrame}>
+          <Animated.View
+            entering={FadeIn.duration(motion.transition.crossFade.enter)}
+            exiting={FadeOutUp.duration(motion.duration.short2)}
+          >
+            <CartLineRow item={line} showDivider={index < lines.length - 1} />
+          </Animated.View>
+        </Animated.View>
       ))}
 
       {warningLines.map((line) => (
-        <View key={`warn-${line.id}`} style={styles.warningRow}>
-          <InlineWarning
-            message={strings.realtimeSync.minQuantityWarning
-              .replace('{itemName}', line.name)
-              .replace('{minQty}', String(line.requiredMinimum))}
-            testID={`warning-${line.id}`}
-          />
-        </View>
+        <Animated.View key={`warn-${line.id}`} style={styles.warningRow}>
+          <Animated.View
+            entering={FadeIn.duration(motion.duration.short4)}
+            exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+          >
+            <InlineWarning
+              message={strings.realtimeSync.minQuantityWarning
+                .replace('{itemName}', line.name)
+                .replace('{minQty}', String(line.requiredMinimum))}
+              testID={`warning-${line.id}`}
+            />
+          </Animated.View>
+        </Animated.View>
       ))}
 
       <CartSalesFooter totals={totals} isCompact={isCompact} />

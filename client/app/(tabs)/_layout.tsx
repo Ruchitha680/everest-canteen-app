@@ -12,6 +12,8 @@ import { useActiveColorScheme, useTheme } from '../../src/theme/ThemeProvider';
 
 import { dimensions } from '../../src/theme/dimensions';
 
+import { duration } from '../../src/theme/motion';
+
 import { useSession } from '../../src/features/auth/context/SessionContext';
 
 import { isRole } from '../../src/features/auth/types';
@@ -62,6 +64,11 @@ const TabsNavigator = memo(function TabsNavigator({
       screenOptions={{
         headerShown: false,
         tabBarStyle: styles.hiddenTabBar,
+        animation: 'fade',
+        transitionSpec: {
+          animation: 'timing',
+          config: { duration: duration.medium1 },
+        },
       }}
     >
       <Tabs.Screen name="menu" options={{ sceneStyle: sceneStyle.menu }} />

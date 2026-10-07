@@ -6,6 +6,10 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { MenuItem } from '../../types';
 import { MenuItemCard } from './MenuItemCard';
 
+jest.mock('react-native-reanimated', () =>
+  jest.requireActual('react-native-reanimated/mock'),
+);
+
 const availableItem: MenuItem = {
   id: 'test-item',
   categoryId: 'breakfast',
@@ -294,5 +298,49 @@ describe('MenuItemCard', () => {
         pill.findAllByProps({ children: strings.menu.hideItem }).length,
       ).toBeGreaterThan(0);
     }
+  });
+
+  describe('row animations', () => {
+    it.each(['chef', 'user'] as const)(
+      'uses no layout animation on the %s card so a tab reveal never slides it',
+      async (role) => {
+        const tree = await renderCard(
+          <MenuItemCard item={availableItem} role={role} />,
+        );
+
+        const layoutNodes = tree.root.findAll(
+          (node) =>
+            node.props.layout !== undefined && node.props.layout !== null,
+        );
+        expect(layoutNodes).toHaveLength(0);
+      },
+    );
+
+    it('fades the unavailable badge in rather than popping it', async () => {
+      const tree = await renderCard(
+        <MenuItemCard item={unavailableItem} role="chef" />,
+      );
+
+      expect(
+        tree.root.findByProps({ testID: 'item-unavailable-badge' }),
+      ).toBeDefined();
+      const enteringNodes = tree.root.findAll(
+        (node) =>
+          node.props.entering !== undefined && node.props.entering !== null,
+      );
+      expect(enteringNodes.length).toBeGreaterThan(0);
+    });
+
+    it('renders no entering animation while the dish is available', async () => {
+      const tree = await renderCard(
+        <MenuItemCard item={availableItem} role="chef" />,
+      );
+
+      const enteringNodes = tree.root.findAll(
+        (node) =>
+          node.props.entering !== undefined && node.props.entering !== null,
+      );
+      expect(enteringNodes).toHaveLength(0);
+    });
   });
 });

@@ -1,14 +1,16 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
+import { viewCartBarClearance } from './viewCartBarLayout';
 
 interface MenuScreenStyleParams {
   compact: boolean;
   bottomInset?: number;
+  hasCartBar?: boolean;
 }
 
 export const createStyles = (
   { colors, spacing, dimensions }: Theme,
-  { compact }: MenuScreenStyleParams,
+  { compact, bottomInset = 0, hasCartBar }: MenuScreenStyleParams,
 ) =>
   StyleSheet.create({
     screen: {
@@ -20,7 +22,11 @@ export const createStyles = (
     },
     content: {
       paddingHorizontal: spacing.xl,
-      paddingBottom: compact ? spacing.xxl + 40 : spacing.xxl,
+      paddingBottom: hasCartBar
+        ? viewCartBarClearance(compact, bottomInset)
+        : compact
+          ? spacing.xxl + 40
+          : spacing.xxl,
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,

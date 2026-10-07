@@ -26,8 +26,8 @@ describe('profileDisplayCache', () => {
   });
 
   it('exposes the latest name synchronously', () => {
-    setCachedDisplayName('Divya Swarupa');
-    expect(peekCachedDisplayName()).toBe('Divya Swarupa');
+    setCachedDisplayName('Test Member');
+    expect(peekCachedDisplayName()).toBe('Test Member');
 
     setCachedDisplayName(null);
   });
@@ -36,25 +36,25 @@ describe('profileDisplayCache', () => {
     const seen: Array<string | null> = [];
     const unsubscribe = subscribeProfileDisplay((name) => seen.push(name));
 
-    setCachedDisplayName('Divya Swarupa');
+    setCachedDisplayName('Test Member');
     unsubscribe();
     setCachedDisplayName('Deepika');
 
-    expect(seen).toEqual(['Divya Swarupa']);
+    expect(seen).toEqual(['Test Member']);
     setCachedDisplayName(null);
   });
 
   it('persists the name so a page refresh paints it instantly', async () => {
-    setCachedDisplayName('Divya Swarupa');
+    setCachedDisplayName('Test Member');
     expect(mockSetItem).toHaveBeenCalledWith(
       'profile.display-name.v1',
-      'Divya Swarupa',
+      'Test Member',
     );
     setCachedDisplayName(null);
   });
 
   it('clears the stored name when the display name is reset', async () => {
-    setCachedDisplayName('Divya Swarupa');
+    setCachedDisplayName('Test Member');
     setCachedDisplayName(null);
 
     expect(mockRemoveItem).toHaveBeenCalledWith('profile.display-name.v1');
@@ -70,14 +70,14 @@ describe('profileDisplayCache', () => {
   it('keeps the in-memory name when persistence fails', () => {
     mockSetItem.mockRejectedValue(new Error('disk full'));
 
-    setCachedDisplayName('Divya Swarupa');
+    setCachedDisplayName('Test Member');
 
-    expect(peekCachedDisplayName()).toBe('Divya Swarupa');
+    expect(peekCachedDisplayName()).toBe('Test Member');
     setCachedDisplayName(null);
   });
 
   it('tolerates a failing removal of a reset name', () => {
-    setCachedDisplayName('Divya Swarupa');
+    setCachedDisplayName('Test Member');
     mockRemoveItem.mockRejectedValue(new Error('disk full'));
 
     setCachedDisplayName(null);

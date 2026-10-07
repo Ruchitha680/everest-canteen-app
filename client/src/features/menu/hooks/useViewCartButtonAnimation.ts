@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated } from 'react-native';
+import {
+  runOnJS,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 
-interface ViewCartButtonAnimation {
+import { motion } from '../../../theme/motion';
+
+export interface ViewCartButtonAnimation {
   mounted: boolean;
-  translateY: Animated.Value;
-  opacity: Animated.Value;
+  progress: SharedValue<number>;
+  opacity: SharedValue<number>;
   heightRef: { current: number };
 }
 
@@ -12,43 +20,33 @@ export function useViewCartButtonAnimation(
   show: boolean,
 ): ViewCartButtonAnimation {
   const [mounted, setMounted] = useState(show);
-  const translateY = useRef(new Animated.Value(show ? 0 : 1)).current;
-  const opacity = useRef(new Animated.Value(show ? 1 : 0)).current;
+  const progress = useSharedValue(show ? 1 : 0);
+  const opacity = useSharedValue(show ? 1 : 0);
   const heightRef = useRef(0);
 
   useEffect(() => {
-    translateY.stopAnimation();
-    opacity.stopAnimation();
-
     if (show) {
       setMounted(true);
-      Animated.parallel([
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: 250,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
+      progress.value = withSpring(1, motion.spring.fast);
+      opacity.value = withTiming(1, {
+        duration: motion.transition.cartBar.enter,
+      });
     } else if (mounted) {
-      Animated.parallel([
-        Animated.timing(translateY, {
-          toValue: 1,
-          duration: 220,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: 180,
-          useNativeDriver: true,
-        }),
-      ]).start(() => setMounted(false));
+      const unmountBar = () => {
+        setMounted(false);
+      };
+      opacity.value = withTiming(
+        0,
+        { duration: motion.transition.cartBar.exit },
+        (finished) => {
+          if (finished) {
+            runOnJS(unmountBar)();
+          }
+        },
+      );
+      progress.value = withSpring(0, motion.spring.fast);
     }
-  }, [show, mounted, translateY, opacity]);
+  }, [show, mounted, progress, opacity]);
 
-  return { mounted, translateY, opacity, heightRef };
+  return { mounted, progress, opacity, heightRef };
 }

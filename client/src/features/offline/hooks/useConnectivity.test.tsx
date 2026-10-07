@@ -126,9 +126,6 @@ describe('useConnectivity (014-offline-screen)', () => {
     });
   };
 
-  // The request-failure path is two hops: the coalescing window elapses first,
-  // the resulting NetInfo refresh resolves in a microtask, and only then is the
-  // settle window scheduled. Each hop needs its own advance.
   const advanceNetworkCheck = async () => {
     await act(async () => {
       jest.advanceTimersByTime(1100);
@@ -146,8 +143,6 @@ describe('useConnectivity (014-offline-screen)', () => {
     await harness.render();
 
     expect(harness.state.isOffline).toBe(false);
-    // Undecided, so the app stays on its loading screen rather than rendering a
-    // screen that might turn out to be wrong.
     expect(harness.state.isPending).toBe(true);
   });
 
@@ -180,10 +175,6 @@ describe('useConnectivity (014-offline-screen)', () => {
     const harness = createHarness();
     await harness.render();
 
-    // The first reading on a reload is NetInfo's cached pre-reload value, so
-    // it must never latch the gate on its own. Until the probe decides we must
-    // also stay pending: rendering the app here is what made the Menu screen
-    // flash before the Offline screen appeared on an offline reload.
     expect(mockVerifyOnline).not.toHaveBeenCalled();
     expect(harness.state.isOffline).toBe(false);
     expect(harness.state.isPending).toBe(true);
@@ -222,8 +213,6 @@ describe('useConnectivity (014-offline-screen)', () => {
     await advanceSettle();
     expect(harness.state.isOffline).toBe(true);
 
-    // Try Again calls NetInfo.refresh(), which re-delivers the same negative
-    // reading. The gate must survive it instead of briefly unmounting.
     await emitSnapshot(DISCONNECTED);
     expect(harness.state.isOffline).toBe(true);
 
@@ -258,8 +247,6 @@ describe('useConnectivity (014-offline-screen)', () => {
   });
 
   it('regression: Wi-Fi without internet is unproven, not offline, until the backend confirms', async () => {
-    // The classic false positive: the platform's reachability probe failed but
-    // the backend is perfectly reachable (captive portal, corporate proxy, VPN).
     mockVerifyOnline.mockResolvedValue(true);
     const harness = createHarness();
     await harness.render();
@@ -300,7 +287,6 @@ describe('useConnectivity (014-offline-screen)', () => {
     await advanceSettle();
     expect(harness.state.isOffline).toBe(true);
 
-    // NetInfo.refresh() itself rejecting must not be read as proof of service.
     mockVerifyOnline.mockRejectedValue(new Error('probe blew up'));
     await emitSnapshot(DISCONNECTED);
     await advanceSettle();
@@ -468,7 +454,6 @@ describe('useConnectivity (014-offline-screen)', () => {
         return { remove: jest.fn() };
       },
     );
-    // The device is genuinely offline, so resuming must not "recover" anything.
     (NetInfo.refresh as jest.Mock).mockResolvedValue(
       DISCONNECTED as unknown as NetInfoState,
     );
@@ -558,8 +543,6 @@ describe('useConnectivity (014-offline-screen)', () => {
     });
 
     it('regression: a tab becoming visible does not drop an already-visible Offline screen', async () => {
-      // Focus moving to DevTools toggles tab visibility. The device is
-      // genuinely offline, so the gate must survive it.
       (NetInfo.refresh as jest.Mock).mockResolvedValue(
         DISCONNECTED as unknown as NetInfoState,
       );

@@ -61,16 +61,16 @@ describe('registrationStatusController', () => {
   });
 
   it('accepts the configured chef email even on a foreign domain', async () => {
-    process.env.CHEF_EMAIL = 'everestadmin007@gmail.com';
+    process.env.CHEF_EMAIL = 'chef.user@example.com';
     mockGetRegistrationStatus.mockResolvedValue('registered');
 
     const res = await request(app)
       .get('/api/v1/auth/registration-status')
-      .query({ email: 'everestadmin007@gmail.com' });
+      .query({ email: 'chef.user@example.com' });
 
     expect(res.status).toBe(200);
     expect(mockGetRegistrationStatus).toHaveBeenCalledWith(
-      'everestadmin007@gmail.com',
+      'chef.user@example.com',
     );
   });
 

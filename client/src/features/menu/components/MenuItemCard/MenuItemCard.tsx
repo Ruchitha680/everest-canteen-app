@@ -2,8 +2,10 @@ import { memo, useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { SquarePen } from 'lucide-react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import strings from '../../../../constants/strings.json';
+import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
 import type { MenuItem } from '../../types';
@@ -52,7 +54,10 @@ export const MenuItemCard = memo(function MenuItemCard({
             desaturated={unavailable}
           />
           {unavailable ? (
-            <View style={styles.badgeRow}>
+            <Animated.View
+              entering={FadeIn.duration(motion.duration.short4)}
+              style={styles.badgeRow}
+            >
               <View
                 style={styles.unavailableBadge}
                 testID="item-unavailable-badge"
@@ -61,11 +66,11 @@ export const MenuItemCard = memo(function MenuItemCard({
                   {strings.menu.unavailableBadge}
                 </Text>
               </View>
-            </View>
+            </Animated.View>
           ) : null}
         </View>
         {/* Copy + actions live in one column so the photo above stays
-            flush with the card's top and bottom edges. */}
+          flush with the card's top and bottom edges. */}
         <View style={[styles.side, unavailable && styles.contentMuted]}>
           <View style={styles.content}>
             <Text numberOfLines={1} style={styles.name}>

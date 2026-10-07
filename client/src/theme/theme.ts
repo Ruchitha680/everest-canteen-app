@@ -1,6 +1,7 @@
 import { darkColors, lightColors, palette } from './colors';
 import { dimensions } from './dimensions';
 import { fonts } from './fonts';
+import { motion } from './motion';
 import { radius } from './radius';
 import { shadow } from './shadow';
 import { spacing } from './spacing';
@@ -18,6 +19,7 @@ export function getTheme(scheme: ColorSchemeName | null | undefined) {
     radius,
     dimensions,
     shadow,
+    motion,
   } as const;
 }
 

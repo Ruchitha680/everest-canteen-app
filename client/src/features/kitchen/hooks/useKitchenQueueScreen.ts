@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutAnimation, Platform } from 'react-native';
 
 import strings from '../../../constants/strings.json';
 import { ApiError } from '../../../services/api/apiClient';
@@ -66,12 +65,6 @@ export function useKitchenQueueScreen() {
   const markingInProgress = marking.ids;
   const acceptingInProgress = accepting.ids;
   const cancellingInProgress = cancelling.ids;
-
-  function animateListChange(): void {
-    if (Platform.OS === 'android') {
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    }
-  }
 
   function beginMarking(orderId: string): void {
     marking.begin(orderId);
@@ -221,14 +214,12 @@ export function useKitchenQueueScreen() {
       try {
         const result = await markOrderDone(token, order.orderId);
         await waitForFeedback();
-        animateListChange();
         await optimisticallyRemoveOrder(order.orderId);
         markDoneLocally(result.order ?? { ...order, status: 'Done' });
       } catch (err) {
         const code = err instanceof ApiError ? err.code : ('NETWORK' as const);
         if (CONVERGED_CODES.has(code)) {
           await waitForFeedback();
-          animateListChange();
           await optimisticallyRemoveOrder(order.orderId);
           markDoneLocally({ ...order, status: 'Done' });
         } else {
@@ -281,7 +272,6 @@ export function useKitchenQueueScreen() {
       }
       try {
         await acceptOrder(token, order.orderId);
-        animateListChange();
         await optimisticallySetOrderStatus(order.orderId, 'Accepted');
       } catch (err) {
         const code = err instanceof ApiError ? err.code : ('NETWORK' as const);
@@ -331,7 +321,6 @@ export function useKitchenQueueScreen() {
       }
       try {
         await cancelOrder(token, order.orderId);
-        animateListChange();
         await optimisticallySetOrderStatus(order.orderId, 'Cancelled');
       } catch (err) {
         const code = err instanceof ApiError ? err.code : ('NETWORK' as const);

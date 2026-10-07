@@ -5,6 +5,7 @@ import { Redirect } from 'expo-router';
 import { LoginScreen } from '../src/features/auth/components/LoginScreen/LoginScreen';
 import { SessionInvalidatedNotice } from '../src/features/auth/components/SessionInvalidatedNotice/SessionInvalidatedNotice';
 import { useSession } from '../src/features/auth/context/SessionContext';
+import { ScreenTransition } from '../src/components/ScreenTransition/ScreenTransition';
 import { SceneLoader } from '../src/components/SceneLoader/SceneLoader';
 
 export default function SignInRoute() {
@@ -52,14 +53,18 @@ export default function SignInRoute() {
   // the SceneLoader here would unmount LoginScreen (and its conflict popup's
   // state) mid-attempt. Only show the loader before the first determination.
   if (isLoading && !conflictActive) {
-    return <SceneLoader />;
+    return (
+      <ScreenTransition>
+        <SceneLoader />
+      </ScreenTransition>
+    );
   }
   if (isAuthenticated && role && !conflictActive) {
     return <Redirect href={`/menu?role=${role}`} />;
   }
 
   return (
-    <>
+    <ScreenTransition>
       <LoginScreen
         onSignIn={setRole}
         sessionExpired={showExpiredNotice}
@@ -70,6 +75,6 @@ export default function SignInRoute() {
           onDismiss={() => setShowInvalidatedOverlay(false)}
         />
       ) : null}
-    </>
+    </ScreenTransition>
   );
 }

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LayoutAnimation, Platform } from 'react-native';
 
 import { useSession } from '../../auth/context/SessionContext';
 import { listOrders } from '../services/ordersApi';
@@ -34,11 +33,6 @@ export function useOrdersHistory({
       void loadUserOrders().then((cached) => {
         if (mounted) {
           if (cached) {
-            if (Platform.OS === 'android') {
-              LayoutAnimation.configureNext(
-                LayoutAnimation.Presets.easeInEaseOut,
-              );
-            }
             setOrders(cached);
           }
           setOrdersLoaded(true);

@@ -77,7 +77,7 @@ describe('patchUserProfileHandler', () => {
     );
 
     const response = await request(app).patch('/api/v1/users/profile').send({
-      fullName: 'Divya',
+      fullName: 'Test',
       phoneNumber: '12345',
     });
 
@@ -99,22 +99,22 @@ describe('patchUserProfileHandler', () => {
   it('updates only the verified caller account, ignoring body uid', async () => {
     mockUpdateProfileFields.mockResolvedValue({
       uid: 'u1',
-      email: 'divya@everest.engineering',
-      fullName: 'Divya S',
+      email: 'member@everest.engineering',
+      fullName: 'Test M',
       phoneNumber: '+911234567890',
     });
 
     const response = await request(app).patch('/api/v1/users/profile').send({
       uid: 'uid-of-someone-else',
-      fullName: 'Divya S',
+      fullName: 'Test M',
       phoneNumber: '+911234567890',
     });
 
     expect(response.status).toBe(200);
-    expect(response.body.user.fullName).toBe('Divya S');
+    expect(response.body.user.fullName).toBe('Test M');
     expect(mockUpdateProfileFields).toHaveBeenCalledWith({
       uid: 'u1',
-      fullName: 'Divya S',
+      fullName: 'Test M',
       phoneNumber: '+911234567890',
     });
   });
@@ -122,21 +122,21 @@ describe('patchUserProfileHandler', () => {
   it('preserves the existing email even when the client omits it', async () => {
     mockUpdateProfileFields.mockResolvedValue({
       uid: 'u1',
-      email: 'divya@everest.engineering',
-      fullName: 'Divya S',
+      email: 'member@everest.engineering',
+      fullName: 'Test M',
       phoneNumber: '+911234567890',
     });
 
     const response = await request(app).patch('/api/v1/users/profile').send({
-      fullName: 'Divya S',
+      fullName: 'Test M',
       phoneNumber: '1234567890',
     });
 
     expect(response.status).toBe(200);
-    expect(response.body.user.email).toBe('divya@everest.engineering');
+    expect(response.body.user.email).toBe('member@everest.engineering');
     expect(mockUpdateProfileFields).toHaveBeenCalledWith({
       uid: 'u1',
-      fullName: 'Divya S',
+      fullName: 'Test M',
       phoneNumber: '1234567890',
     });
   });
@@ -146,7 +146,7 @@ describe('patchUserProfileHandler', () => {
 
     const response = await request(app)
       .patch('/api/v1/users/profile')
-      .send({ fullName: 'Divya', phoneNumber: '9876543210' });
+      .send({ fullName: 'Test', phoneNumber: '9876543210' });
 
     expect(response.status).toBe(500);
   });
@@ -156,7 +156,7 @@ describe('getUserProfileHandler', () => {
   let app: Express;
 
   beforeEach(() => {
-    app = buildApp({ email: 'divya@everest.engineering' });
+    app = buildApp({ email: 'member@everest.engineering' });
     mockGetProfileByEmail.mockReset();
   });
 
@@ -180,15 +180,15 @@ describe('getUserProfileHandler', () => {
     expect(response.body.user).toBeNull();
     expect(mockGetProfileByEmail).toHaveBeenCalledTimes(1);
     expect(mockGetProfileByEmail).toHaveBeenCalledWith(
-      'divya@everest.engineering',
+      'member@everest.engineering',
     );
   });
 
   it('returns only the caller profile even when a different email is supplied', async () => {
     mockGetProfileByEmail.mockResolvedValue({
       uid: 'uid-1',
-      email: 'divya@everest.engineering',
-      fullName: 'Divya Swarupa',
+      email: 'member@everest.engineering',
+      fullName: 'Test Member',
       phoneNumber: '+911234567890',
     });
 
@@ -199,12 +199,12 @@ describe('getUserProfileHandler', () => {
     expect(response.status).toBe(200);
     expect(response.body.user).toEqual({
       uid: 'uid-1',
-      email: 'divya@everest.engineering',
-      fullName: 'Divya Swarupa',
+      email: 'member@everest.engineering',
+      fullName: 'Test Member',
       phoneNumber: '+911234567890',
     });
     expect(mockGetProfileByEmail).toHaveBeenCalledWith(
-      'divya@everest.engineering',
+      'member@everest.engineering',
     );
   });
 
@@ -302,7 +302,7 @@ describe('saveUserProfileHandler', () => {
     mockSaveUserProfile.mockRejectedValue(new Error('firestore down'));
 
     const response = await request(app).post('/api/v1/users/profile').send({
-      fullName: 'Divya',
+      fullName: 'Test',
       phoneNumber: '9876543210',
     });
 

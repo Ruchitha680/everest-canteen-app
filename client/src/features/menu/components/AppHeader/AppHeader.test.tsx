@@ -29,8 +29,8 @@ const READY = {
   role: 'user',
   uid: 'u-1',
   initial: 'D',
-  displayName: 'Divya Swarupa',
-  email: 'divya@everest.engineering',
+  displayName: 'Test Member',
+  email: 'member@everest.engineering',
   phoneNumber: null,
 };
 

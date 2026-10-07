@@ -127,8 +127,8 @@ const READY_USER: ProfileLoadState = {
     role: 'user',
     uid: 'u-1',
     initial: 'D',
-    displayName: 'Divya Swarupa',
-    email: 'divya@everest.engineering',
+    displayName: 'Test Member',
+    email: 'member@everest.engineering',
     phoneNumber: '+911234567890',
   },
 };
@@ -253,7 +253,7 @@ describe('ProfileScreen', () => {
       ).toBeGreaterThanOrEqual(1);
       expect(
         tree.root.findAllByProps({
-          children: 'divya@everest.engineering'.toLowerCase(),
+          children: 'member@everest.engineering'.toLowerCase(),
         }).length,
       ).toBeGreaterThanOrEqual(2);
       expect(
@@ -652,7 +652,7 @@ describe('ProfileScreen', () => {
       ).toHaveLength(0);
       expect(
         tree.root.findByProps({ testID: 'profile-name-row' }).findAllByProps({
-          children: 'Divya Swarupa',
+          children: 'Test Member',
         }).length,
       ).toBeGreaterThanOrEqual(1);
       expect(tree.root.findAllByType(TextInput)).toHaveLength(0);

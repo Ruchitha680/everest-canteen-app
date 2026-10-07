@@ -8,11 +8,19 @@ import {
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
+  type GestureResponderEvent,
 } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  SlideInDown,
+  SlideOutDown,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { dimensions } from '../../theme/dimensions';
+import { motion } from '../../theme/motion';
 import { createStyles } from './AppModal.styles';
 
 interface AppModalProps {
@@ -38,10 +46,12 @@ export function AppModal({
   const insets = useSafeAreaInsets();
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [avoidHeight, setAvoidHeight] = useState(0);
+  const [closing, setClosing] = useState(false);
   const lastKeyboardHeightRef = useRef(0);
   const keyboardActiveRef = useRef(false);
   const avoidLayoutRef = useRef({ y: 0, height: 0 });
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const recomputeInset = useCallback((keyboardHeight: number) => {
     if (keyboardHeight <= 0) {
@@ -132,67 +142,137 @@ export function AppModal({
     return avoidHeight - keyboardInset - bottomInset;
   }, [keyboardInset, avoidHeight, insets.bottom, isDialog, theme.spacing.lg]);
 
-  return (
-    <Modal
-      transparent
-      visible={visible}
-      animationType={isDialog ? 'fade' : 'slide'}
-      onRequestClose={onClose}
+  const handlePanelLayout = useCallback((event: LayoutChangeEvent) => {
+    const { x, y, width, height } = event.nativeEvent.layout;
+    panelLayout.current = { x, y, width, height };
+  }, []);
+
+  const requestClose = useCallback(() => {
+    if (!visible || closing) {
+      return;
+    }
+    setClosing(true);
+    closingTimerRef.current = setTimeout(() => {
+      closingTimerRef.current = null;
+      onClose();
+    }, motion.transition.screen.exit);
+  }, [visible, closing, onClose]);
+
+  const handleOverlayPress = useCallback(
+    (event: GestureResponderEvent) => {
+      if (!closeOnOutsidePress) {
+        return;
+      }
+      const { locationX, locationY } = event?.nativeEvent ?? {};
+      if (typeof locationX === 'number' && typeof locationY === 'number') {
+        const { x, y, width, height } = panelLayout.current;
+        const insidePanel =
+          locationX >= x &&
+          locationX <= x + width &&
+          locationY >= y &&
+          locationY <= y + height;
+        if (insidePanel) {
+          return;
+        }
+      }
+      requestClose();
+    },
+    [closeOnOutsidePress, requestClose],
+  );
+
+  useEffect(() => {
+    if (!visible && closing) {
+      setClosing(false);
+    }
+  }, [visible, closing]);
+
+  useEffect(
+    () => () => {
+      if (closingTimerRef.current) {
+        clearTimeout(closingTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const panelStyle = [
+    styles.panel,
+    isDialog ? styles.dialog : styles.sheet,
+    maxWidth !== undefined ? { maxWidth } : null,
+    !isDialog && {
+      paddingBottom: Math.max(insets.bottom, theme.spacing.lg),
+    },
+    !isDialog &&
+      keyboardInset > 0 && {
+        marginBottom: keyboardInset,
+      },
+    panelMaxHeight !== undefined && { maxHeight: panelMaxHeight },
+  ];
+
+  const dialogContent = (
+    <Pressable
+      style={styles.overlay}
+      onPress={handleOverlayPress}
+      testID="bottom-sheet-overlay"
+    >
+      <View
+        testID="bottom-sheet-avoid"
+        onLayout={handleAvoidLayout}
+        style={[styles.avoid, styles.avoidCentered]}
+      >
+        <View
+          testID="bottom-sheet-panel"
+          style={panelStyle}
+          onLayout={handlePanelLayout}
+        >
+          {children}
+        </View>
+      </View>
+    </Pressable>
+  );
+
+  const sheetContent = (
+    <Animated.View
+      entering={FadeIn.duration(motion.transition.screen.enter)}
+      exiting={FadeOut.duration(motion.transition.screen.exit)}
+      style={styles.overlay}
     >
       <Pressable
-        style={styles.overlay}
-        onPress={(event) => {
-          if (!closeOnOutsidePress) {
-            return;
-          }
-          const { locationX, locationY } = event?.nativeEvent ?? {};
-          if (typeof locationX === 'number' && typeof locationY === 'number') {
-            const { x, y, width, height } = panelLayout.current;
-            const insidePanel =
-              locationX >= x &&
-              locationX <= x + width &&
-              locationY >= y &&
-              locationY <= y + height;
-            if (insidePanel) {
-              return;
-            }
-          }
-          onClose();
-        }}
+        style={styles.overlayTouch}
+        onPress={handleOverlayPress}
         testID="bottom-sheet-overlay"
       >
         <View
           testID="bottom-sheet-avoid"
           onLayout={handleAvoidLayout}
-          style={[
-            styles.avoid,
-            isDialog ? styles.avoidCentered : styles.avoidSheet,
-          ]}
+          style={[styles.avoid, styles.avoidSheet]}
         >
-          <View
-            testID="bottom-sheet-panel"
-            style={[
-              styles.panel,
-              isDialog ? styles.dialog : styles.sheet,
-              maxWidth !== undefined ? { maxWidth } : null,
-              !isDialog && {
-                paddingBottom: Math.max(insets.bottom, theme.spacing.lg),
-              },
-              !isDialog &&
-                keyboardInset > 0 && {
-                  marginBottom: keyboardInset,
-                },
-              panelMaxHeight !== undefined && { maxHeight: panelMaxHeight },
-            ]}
-            onLayout={(event) => {
-              const { x, y, width, height } = event.nativeEvent.layout;
-              panelLayout.current = { x, y, width, height };
-            }}
+          <Animated.View
+            entering={SlideInDown.duration(motion.transition.screen.enter)}
+            exiting={SlideOutDown.duration(motion.transition.screen.exit)}
+            style={styles.sheetSlide}
           >
-            {children}
-          </View>
+            <View
+              testID="bottom-sheet-panel"
+              style={panelStyle}
+              onLayout={handlePanelLayout}
+            >
+              {children}
+            </View>
+          </Animated.View>
         </View>
       </Pressable>
+    </Animated.View>
+  );
+
+  return (
+    <Modal
+      transparent
+      visible={visible}
+      animationType={isDialog ? 'fade' : 'none'}
+      onRequestClose={requestClose}
+    >
+      {visible && !closing ? (isDialog ? dialogContent : sheetContent) : null}
     </Modal>
   );
 }

@@ -2,6 +2,7 @@ set -e
 
 export REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 export PORT="${PORT:-8081}"
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=6144}"
 
 infisical run -- sh -c "
   export EXPO_PUBLIC_API_BASE_URL=\"http://localhost:3000\"

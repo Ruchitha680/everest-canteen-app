@@ -19,7 +19,10 @@ export const createStyles = (
       flexShrink: 1,
     },
     sheetContent: {
-      gap: spacing.sm + 2,
+      gap: spacing.md,
+    },
+    field: {
+      marginBottom: 0,
     },
     fieldBlock: {
       gap: spacing.xs,
