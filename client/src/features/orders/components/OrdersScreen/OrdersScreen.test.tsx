@@ -603,7 +603,7 @@ describe('OrdersScreen cancelled status tab', () => {
 
     expect(
       tree.root.findByProps({ testID: 'orders-empty' }).props.message,
-    ).toBe(strings.orders.empty);
+    ).toBe(strings.orders.activeEmpty);
 
     act(() => {
       tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
