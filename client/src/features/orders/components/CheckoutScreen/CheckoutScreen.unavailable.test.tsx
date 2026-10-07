@@ -107,9 +107,6 @@ jest.mock('../../../toast/context/ToastContext', () => ({
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-// The reactive auto-removal watcher has its own suite
-// (CheckoutScreen.removalToast.test.tsx). It is stubbed here so a restored
-// unavailable line stays on screen long enough to assert its presentation.
 const mockUseOrderRemovalToast = jest.fn();
 jest.mock('../../hooks/useOrderRemovalToast', () => ({
   useOrderRemovalToast: (...args: unknown[]) =>
@@ -242,7 +239,6 @@ function findByChildren(
   return tree.root.findByProps({ children });
 }
 
-/** A cart restored with a line the chef has since hidden. */
 async function renderWithUnavailableLine() {
   mockMenuItems = [{ ...MAGGIE, isAvailable: false }, PANEER];
   const tree = await renderCheckout();

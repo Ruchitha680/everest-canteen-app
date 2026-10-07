@@ -105,18 +105,8 @@ export function CheckoutScreen({
     validation.canPlaceOrder &&
     canteenStatus !== 'paused';
 
-  // The "no longer available" / "removed from the menu" watcher lives here
-  // now that the cart lives here (FR-016); it must exist in exactly one place
-  // so the merged notice never double-fires.
   useOrderRemovalToast({ items, active: true });
 
-  // After a confirmed order the cart is empty, so Checkout is worthless and
-  // Back would return to it. Hand the user to their Orders instead — replace,
-  // never push, so there is nothing to go back to (research D-006). This
-  // covers the direct success path and the reconciliation path alike, because
-  // both raise the same success popup. Navigation is deferred until the popup
-  // is dismissed (overlay tap, back, or the 4s auto-dismiss) so the success
-  // confirmation is actually visible before the screen unmounts.
   const navigatedAfterOrderRef = useRef(false);
 
   const handlePaymentPopupClose = () => {

@@ -31,8 +31,6 @@ jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
 }));
 
-// Without this the real storage round-trip runs against the AsyncStorage
-// jest mock, which persists between tests in this file and leaks cart lines.
 jest.mock('../../../cart/services/cartStorage', () => ({
   loadCartQuantities: jest.fn().mockResolvedValue({}),
   saveCartQuantities: jest.fn().mockResolvedValue(undefined),

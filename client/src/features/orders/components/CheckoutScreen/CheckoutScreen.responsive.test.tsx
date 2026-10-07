@@ -192,16 +192,10 @@ function flatStyle(
     : (style as Record<string, unknown>);
 }
 
-/** The scroll body that caps and centres the content at desktop width. */
 function bodyNode(tree: renderer.ReactTestRenderer) {
   return tree.root.findByProps({ testID: 'checkout-screen' });
 }
 
-/**
- * The shell owns the max width and the horizontal gutter. The header, the
- * scroll body and the Place Order bar are all plain children of it, so they
- * inherit one width instead of each repeating the cap and the padding.
- */
 function shellNode(tree: renderer.ReactTestRenderer) {
   return tree.root.findByProps({ testID: 'checkout-shell' });
 }
@@ -219,7 +213,6 @@ function pressableStyle(
     : (raw as Record<string, unknown>);
 }
 
-/** The big cart card is the closest `overflow: hidden` ancestor of a line row. */
 function cartCardStyle(tree: renderer.ReactTestRenderer) {
   let node: renderer.ReactTestInstance | null = tree.root.findByProps({
     testID: 'order-line-breakfast-aloo-paratha',
@@ -236,11 +229,6 @@ function cartCardStyle(tree: renderer.ReactTestRenderer) {
   throw new Error('cart card not found');
 }
 
-/**
- * A pinned bar is a sibling of the `checkout-screen` ScrollView, so walking up
- * from it must never reach the scroll view or a clipping card — otherwise it
- * scrolls with the content or gets cropped.
- */
 function expectOutsideScrollingBody(
   tree: renderer.ReactTestRenderer,
   testID: string,
