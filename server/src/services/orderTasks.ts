@@ -35,14 +35,16 @@ export async function enqueueAutoCancelTask(
   const queuePath = client.queuePath(projectId, location, queue);
   const serviceAccountEmail = getServiceAccountEmail();
   const url = process.env.AUTO_CANCEL_TASK_URL?.trim();
+  if (!url) {
+    logger.error('[OrderTasks] Missing AUTO_CANCEL_TASK_URL; skipping enqueue');
+    return null;
+  }
   const payload = Buffer.from(JSON.stringify({ orderId })).toString('base64');
 
   const task: protos.google.cloud.tasks.v2.ITask = {
     httpRequest: {
       httpMethod: 'POST',
-      url:
-        url ||
-        'https://us-central1-unknown.cloudfunctions.net/autoCancelOrderTask',
+      url,
       headers: {
         'Content-Type': 'application/json',
       },
