@@ -26,7 +26,7 @@ import {
   validateDraft,
   type ItemFormErrors,
 } from './itemFormValidation';
-import { createStyles } from './ItemFormModal.styles';
+import { FIELD_BOX_HEIGHT, createStyles } from './ItemFormModal.styles';
 
 export interface ItemDraft {
   name: string;
@@ -286,13 +286,18 @@ export function ItemFormModal({
             }}
           />
           <View style={styles.fieldRow}>
-            <View style={styles.halfField}>
+            <View style={[styles.halfField, styles.priceField]}>
               <TextInputField
                 label={strings.menu.itemPriceLabel}
                 testID="form-item-price"
                 errorTestID="form-error-price"
                 value={price}
                 error={errors.price}
+                shellStyle={{
+                  height: FIELD_BOX_HEIGHT,
+                  justifyContent: 'center',
+                }}
+                inputStyle={{ paddingVertical: 0 }}
                 keyboardType="numeric"
                 returnKeyType="done"
                 onSubmitEditing={submit}
@@ -307,19 +312,24 @@ export function ItemFormModal({
             <View style={styles.halfField}>
               <View style={styles.fieldBlock}>
                 <Text style={styles.label}>{strings.menu.itemMinQtyLabel}</Text>
-                <View style={styles.stepperSlot}>
-                  <QuantityStepper
-                    testID="form-item-min-qty"
-                    quantity={minQuantity}
-                    min={MIN_QTY_FLOOR}
-                    max={MIN_QTY_CEILING}
-                    onIncrement={() => {
-                      changeMinQuantity(minQuantity + 1);
-                    }}
-                    onDecrement={() => {
-                      changeMinQuantity(minQuantity - 1);
-                    }}
-                  />
+                <View style={styles.stepperShell}>
+                  <View style={styles.stepperSlot}>
+                    <QuantityStepper
+                      testID="form-item-min-qty"
+                      quantity={minQuantity}
+                      min={MIN_QTY_FLOOR}
+                      max={MIN_QTY_CEILING}
+                      styleOverrides={{
+                        pill: { paddingVertical: theme.spacing.sm - 2 },
+                      }}
+                      onIncrement={() => {
+                        changeMinQuantity(minQuantity + 1);
+                      }}
+                      onDecrement={() => {
+                        changeMinQuantity(minQuantity - 1);
+                      }}
+                    />
+                  </View>
                 </View>
                 {errors.minQty ? (
                   <Text style={styles.errorText} testID="form-error-min-qty">
@@ -331,19 +341,24 @@ export function ItemFormModal({
             <View style={styles.halfField}>
               <View style={styles.fieldBlock}>
                 <Text style={styles.label}>{strings.menu.itemMaxQtyLabel}</Text>
-                <View style={styles.stepperSlot}>
-                  <QuantityStepper
-                    testID="form-item-max-qty"
-                    quantity={maxQuantity}
-                    min={MAX_QTY_FLOOR}
-                    max={MAX_QTY_CEILING}
-                    onIncrement={() => {
-                      changeMaxQuantity(maxQuantity + 1);
-                    }}
-                    onDecrement={() => {
-                      changeMaxQuantity(maxQuantity - 1);
-                    }}
-                  />
+                <View style={styles.stepperShell}>
+                  <View style={styles.stepperSlot}>
+                    <QuantityStepper
+                      testID="form-item-max-qty"
+                      quantity={maxQuantity}
+                      min={MAX_QTY_FLOOR}
+                      max={MAX_QTY_CEILING}
+                      styleOverrides={{
+                        pill: { paddingVertical: theme.spacing.sm - 2 },
+                      }}
+                      onIncrement={() => {
+                        changeMaxQuantity(maxQuantity + 1);
+                      }}
+                      onDecrement={() => {
+                        changeMaxQuantity(maxQuantity - 1);
+                      }}
+                    />
+                  </View>
                 </View>
                 {errors.maxQty ? (
                   <Text style={styles.errorText} testID="form-error-max-qty">
