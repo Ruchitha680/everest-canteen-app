@@ -47,6 +47,20 @@ export function LoginFormCard({
     [theme, isCompact, width],
   );
 
+  const renderActionRow = (
+    testID: string,
+    prompt: string,
+    action: string,
+    onPress: () => void,
+  ) => (
+    <View style={styles.registerRow}>
+      <Text style={styles.registerPrompt}>{prompt}</Text>
+      <Pressable testID={testID} accessibilityRole="link" onPress={onPress}>
+        <Text style={styles.registerAction}>{action}</Text>
+      </Pressable>
+    </View>
+  );
+
   return (
     <View style={styles.form} testID="login-form">
       {sessionExpired ? (
@@ -81,16 +95,12 @@ export function LoginFormCard({
         onSubmitEditing={onSubmit}
         selectTextOnFocus
       />
-      <View style={styles.registerRow}>
-        <Text style={styles.registerPrompt}>{strings.auth.forgotPrompt}</Text>
-        <Pressable
-          testID="login-forgot"
-          accessibilityRole="link"
-          onPress={() => router.push('/forgot-password')}
-        >
-          <Text style={styles.registerAction}>{strings.auth.forgotAction}</Text>
-        </Pressable>
-      </View>
+      {renderActionRow(
+        'login-forgot',
+        strings.auth.forgotPrompt,
+        strings.auth.forgotAction,
+        () => router.push('/forgot-password'),
+      )}
       <Pressable
         testID="login-submit"
         style={({ pressed }) => [
@@ -108,18 +118,12 @@ export function LoginFormCard({
           {isSubmitting ? strings.auth.signingIn : strings.auth.signIn}
         </Text>
       </Pressable>
-      <View style={styles.registerRow}>
-        <Text style={styles.registerPrompt}>{strings.auth.registerPrompt}</Text>
-        <Pressable
-          testID="login-register"
-          accessibilityRole="link"
-          onPress={() => router.push('/screen/verify')}
-        >
-          <Text style={styles.registerAction}>
-            {strings.auth.registerAction}
-          </Text>
-        </Pressable>
-      </View>
+      {renderActionRow(
+        'login-register',
+        strings.auth.registerPrompt,
+        strings.auth.registerAction,
+        () => router.push('/screen/verify'),
+      )}
     </View>
   );
 }
