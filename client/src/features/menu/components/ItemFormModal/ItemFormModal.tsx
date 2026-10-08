@@ -370,33 +370,74 @@ export function ItemFormModal({
           </View>
           <Text style={styles.label}>{strings.menu.itemPhotoLabel}</Text>
           {photosEnabled ? (
-            <Pressable
-              testID="form-item-photo-pick"
-              accessibilityRole="button"
-              accessibilityLabel={
-                hasPhoto
-                  ? strings.menu.itemPhotoChange
-                  : strings.menu.itemPhotoAdd
-              }
-              onPress={() => {
-                void choosePhoto();
-              }}
-              style={[
-                styles.photoTile,
-                hasPhoto ? styles.photoFrame : styles.photoDropTile,
-                photoBusy ? styles.photoTileBusy : null,
-              ]}
-              disabled={photoBusy}
-            >
-              {hasPhoto && previewUri ? (
-                <Image
-                  testID="form-item-photo-preview"
-                  accessibilityLabel={strings.menu.itemPhotoLabel}
-                  source={{ uri: previewUri }}
-                  resizeMode="contain"
-                  style={styles.photoPreview}
-                />
-              ) : (
+            hasPhoto && previewUri ? (
+              <View style={styles.photoUploadRow}>
+                <View style={styles.photoPreviewColumn}>
+                  <View style={styles.photoFrame}>
+                    <Image
+                      testID="form-item-photo-preview"
+                      accessibilityLabel={strings.menu.itemPhotoLabel}
+                      source={{ uri: previewUri }}
+                      resizeMode="cover"
+                      style={styles.photoPreview}
+                    />
+                  </View>
+                </View>
+                <View style={styles.photoInfoColumn}>
+                  <View style={styles.photoInfoContent}>
+                    {name.trim() ? (
+                      <Text
+                        style={styles.photoNameText}
+                        testID="form-item-photo-name"
+                        numberOfLines={1}
+                      >
+                        {name.trim()}
+                      </Text>
+                    ) : null}
+                    <Pressable
+                      testID="form-item-photo-change"
+                      accessibilityRole="button"
+                      accessibilityLabel={strings.menu.itemPhotoChange}
+                      onPress={() => {
+                        void choosePhoto();
+                      }}
+                      disabled={photoBusy}
+                      style={({ pressed }) => [
+                        styles.changePhotoButton,
+                        pressed ? styles.changePhotoButtonPressed : null,
+                        photoBusy ? styles.photoTileBusy : null,
+                      ]}
+                    >
+                      <Text style={styles.changePhotoButtonText}>
+                        {strings.menu.itemPhotoChange}
+                      </Text>
+                      {photoBusy ? (
+                        <ActivityIndicator
+                          testID="form-item-photo-busy"
+                          size="small"
+                          color={theme.colors.accent}
+                          style={styles.changePhotoButtonSpinner}
+                        />
+                      ) : null}
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            ) : (
+              <Pressable
+                testID="form-item-photo-pick"
+                accessibilityRole="button"
+                accessibilityLabel={strings.menu.itemPhotoAdd}
+                onPress={() => {
+                  void choosePhoto();
+                }}
+                style={[
+                  styles.photoTile,
+                  styles.photoDropTile,
+                  photoBusy ? styles.photoTileBusy : null,
+                ]}
+                disabled={photoBusy}
+              >
                 <View style={styles.photoDropContent}>
                   <Upload size={26} color={theme.colors.accent} />
                   <Text
@@ -405,21 +446,27 @@ export function ItemFormModal({
                   >
                     {strings.menu.itemPhotoAddHint}
                   </Text>
+                  <Text
+                    style={styles.photoDropFormats}
+                    testID="form-item-photo-formats"
+                  >
+                    {strings.menu.itemPhotoAddFormats}
+                  </Text>
                 </View>
-              )}
-              {photoBusy ? (
-                <View
-                  style={styles.photoBusyVeil}
-                  testID="form-item-photo-busy"
-                >
-                  <ActivityIndicator
-                    size="small"
-                    color={theme.colors.accent}
-                    style={styles.photoBusySpinner}
-                  />
-                </View>
-              ) : null}
-            </Pressable>
+                {photoBusy ? (
+                  <View
+                    style={styles.photoBusyVeil}
+                    testID="form-item-photo-busy"
+                  >
+                    <ActivityIndicator
+                      size="small"
+                      color={theme.colors.accent}
+                      style={styles.photoBusySpinner}
+                    />
+                  </View>
+                ) : null}
+              </Pressable>
+            )
           ) : (
             <Text style={styles.photoNotice} testID="form-item-photo-sync-off">
               {strings.menu.itemPhotoSyncOff}
