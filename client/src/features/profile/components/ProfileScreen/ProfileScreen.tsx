@@ -91,7 +91,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           profile={state.profile}
           onClose={closeEditProfile}
           onSaved={() => {
-            setEditVisible(false);
+            closeEditProfile();
             retry();
           }}
         />
