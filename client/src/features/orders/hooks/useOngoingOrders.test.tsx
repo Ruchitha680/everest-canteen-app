@@ -62,13 +62,12 @@ describe('useOngoingOrders', () => {
     expect(result().ongoingOrders.map((o) => o.orderId)).toEqual(['ORD-1']);
   });
 
-  it('additionally returns Accepted and Cancelled when the refund feature is on', async () => {
+  it('additionally returns Accepted but never Cancelled when the refund feature is on', async () => {
     const { result } = await renderHook([CONFIRMED, ACCEPTED, CANCELLED, DONE]);
 
     expect(result().ongoingOrders.map((o) => o.orderId)).toEqual([
       'ORD-1',
       'ORD-2',
-      'ORD-3',
     ]);
   });
 

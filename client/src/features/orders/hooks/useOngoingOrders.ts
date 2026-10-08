@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { useFeatureFlags } from '../../../services/featureFlags/FeatureFlagsContext';
+import { isOngoingOrder } from '../services/orderTabs';
 import type { OrderSummary } from '../types';
 
 export function useOngoingOrders(orders: OrderSummary[]): {
@@ -10,16 +11,7 @@ export function useOngoingOrders(orders: OrderSummary[]): {
   const { flags } = useFeatureFlags();
 
   const ongoingOrders = useMemo(
-    () =>
-      orders.filter((order) => {
-        if (order.status === 'Confirmed') {
-          return true;
-        }
-        if (!flags.refundFeature) {
-          return false;
-        }
-        return order.status === 'Accepted' || order.status === 'Cancelled';
-      }),
+    () => orders.filter((order) => isOngoingOrder(order, flags.refundFeature)),
     [orders, flags.refundFeature],
   );
 
