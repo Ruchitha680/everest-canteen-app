@@ -596,13 +596,11 @@ describe('OrdersScreen cancelled status tab', () => {
     expect(wrapper.justifyContent).toBe('center');
   });
 
-  it('reuses one shared empty card across Ongoing, Delivered and Cancelled', async () => {
-    const tree = await renderWithHistory([CONFIRMED_ORDER]);
-
-    expect(tree.root.findAllByType(EmptyOrdersCard)).toHaveLength(1);
+  it('shows one empty state at a time across Ongoing, Delivered and Cancelled', async () => {
+    const tree = await renderWithHistory([]);
 
     expect(
-      tree.root.findByProps({ testID: 'orders-empty' }).props.message,
+      tree.root.findByProps({ testID: 'orders-active-empty' }).props.message,
     ).toBe(strings.orders.activeEmpty);
 
     act(() => {
@@ -615,6 +613,10 @@ describe('OrdersScreen cancelled status tab', () => {
       tree.root.findByProps({ testID: 'orders-delivered-empty' }).props.message,
     ).toBe(strings.orders.deliveredEmpty);
 
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-active-empty' }),
+    ).toThrow();
+
     openCancelledTab(tree);
 
     expect(tree.root.findAllByType(EmptyOrdersCard)).toHaveLength(1);
@@ -622,6 +624,10 @@ describe('OrdersScreen cancelled status tab', () => {
     expect(
       tree.root.findByProps({ testID: 'orders-cancelled-empty' }).props.message,
     ).toBe(strings.orders.cancelledEmpty);
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-delivered-empty' }),
+    ).toThrow();
   });
 
   it('lists only Cancelled orders, newest-first', async () => {
