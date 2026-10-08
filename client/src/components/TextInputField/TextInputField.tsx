@@ -41,6 +41,7 @@ interface TextInputFieldProps {
   style?: StyleProp<ViewStyle>;
   shellStyle?: StyleProp<ViewStyle>;
   inputStyle?: StyleProp<TextStyle>;
+  labelStyle?: StyleProp<TextStyle>;
 }
 
 export function TextInputField({
@@ -70,6 +71,7 @@ export function TextInputField({
   style,
   shellStyle,
   inputStyle,
+  labelStyle,
 }: TextInputFieldProps) {
   const theme = useTheme();
 
@@ -137,7 +139,7 @@ export function TextInputField({
 
   return (
     <View style={[styles.container, style]}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+      {label ? <Text style={[styles.label, labelStyle]}>{label}</Text> : null}
 
       {charLimitMessage ? (
         <Tooltip
