@@ -19,6 +19,7 @@ import {
   getRazorpayKeySecret,
   refundFeatureEnabled,
 } from '../config/env';
+import { AUTO_CANCEL_DELAY_MS } from '../types/order';
 import { getCanteenFirestore } from '../config/firebase';
 import {
   sendNewOrderToChefs,
@@ -349,6 +350,11 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     expect(new Date(result.order.createdAt).toISOString()).toBe(
       result.order.createdAt,
     );
+
+    expect(
+      (result.order.autoCancelAt?.toMillis() ?? Number.NaN) -
+        Date.parse(result.order.createdAt),
+    ).toBe(AUTO_CANCEL_DELAY_MS);
 
     expect(mockClaimIntent).toHaveBeenCalledTimes(1);
     expect(mockClaimIntent).toHaveBeenCalledWith(
