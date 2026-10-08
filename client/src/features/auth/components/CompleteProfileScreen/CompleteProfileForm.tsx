@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import {
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -17,7 +16,7 @@ import { TextInputField } from '../../../../components/TextInputField/TextInputF
 import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { EmailAddressField } from '../EmailAddressField/EmailAddressField';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { NAME_MAX_LENGTH } from '../../utils/registrationValidation';
+import { NAME_MAX_LENGTH } from '../../../../utils/validation';
 import { useRegistrationForm } from '../../hooks/useRegistrationForm';
 import { createStyles } from './CompleteProfileForm.styles';
 
@@ -56,16 +55,7 @@ export function CompleteProfileForm({
         </Text>
       </View>
 
-      <KeyboardAvoidingContainer
-        style={styles.container}
-        behavior={
-          Platform.OS === 'web'
-            ? undefined
-            : Platform.OS === 'ios'
-              ? 'padding'
-              : 'height'
-        }
-      >
+      <KeyboardAvoidingContainer style={styles.container}>
         <ScrollView
           style={styles.container}
           contentContainerStyle={styles.scrollContent}
