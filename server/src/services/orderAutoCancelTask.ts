@@ -8,8 +8,7 @@ import {
 import { emitOrdersChange } from './ordersEvents';
 import { requestRefundForOrder } from './refundService';
 import { logger } from '../utils/logger';
-
-const AUTO_CANCEL_MIN_MS = 10 * 60 * 1000;
+import { AUTO_CANCEL_DELAY_MS } from '../types/order';
 
 export interface AutoCancelTaskPayload {
   orderId: string;
@@ -61,7 +60,7 @@ export async function handleAutoCancelTask(payload: unknown): Promise<void> {
     if (!Number.isNaN(deadline) && Date.now() < deadline) {
       return;
     }
-  } else if (Date.now() < Date.parse(order.createdAt) + AUTO_CANCEL_MIN_MS) {
+  } else if (Date.now() < Date.parse(order.createdAt) + AUTO_CANCEL_DELAY_MS) {
     return;
   }
 
