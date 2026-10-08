@@ -1,6 +1,5 @@
-import { getAuth } from 'firebase-admin/auth';
 import type { Timestamp } from 'firebase-admin/firestore';
-import { ensureFirebaseAdminApp } from '../config/firebase';
+import { OAuth2Client } from 'google-auth-library';
 import {
   findOrderByOrderId,
   transitionOrderToCancelled,
@@ -82,7 +81,9 @@ export async function handleAutoCancelTask(payload: unknown): Promise<void> {
   }
 }
 
-export function verifyTaskToken(authorization?: string): boolean {
+export async function verifyTaskToken(
+  authorization: string | undefined,
+): Promise<boolean> {
   const token = authorization?.startsWith('Bearer ')
     ? authorization.slice(7).trim()
     : '';
@@ -90,13 +91,24 @@ export function verifyTaskToken(authorization?: string): boolean {
     return false;
   }
 
+  const expectedEmail = process.env.CLOUD_TASKS_SERVICE_ACCOUNT?.trim();
+  const expectedAudience = process.env.AUTO_CANCEL_TASK_URL?.trim();
+  if (!expectedEmail || !expectedAudience) {
+    logger.error(
+      '[OrderAutoCancelTask] Missing CLOUD_TASKS_SERVICE_ACCOUNT or AUTO_CANCEL_TASK_URL; rejecting request',
+    );
+    return false;
+  }
+
   try {
-    getAuth(ensureFirebaseAdminApp())
-      .verifyIdToken(token, true)
-      .then(() => undefined)
-      .catch(() => undefined);
-    return true;
-  } catch {
+    const ticket = await new OAuth2Client().verifyIdToken({
+      idToken: token,
+      audience: expectedAudience,
+    });
+    const payload = ticket.getPayload();
+    return payload?.email === expectedEmail;
+  } catch (err) {
+    logger.warn('[OrderAutoCancelTask] Invalid task token:', err);
     return false;
   }
 }
