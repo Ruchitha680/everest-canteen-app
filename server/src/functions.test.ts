@@ -67,6 +67,7 @@ jest.mock('./services/notificationService', () => ({
 }));
 jest.mock('./services/orderAutoCancelTask', () => ({
   handleAutoCancelTask: jest.fn(),
+  verifyTaskToken: jest.fn(),
 }));
 
 import { claimTicketNotification } from './models/ticketModel';
@@ -81,7 +82,10 @@ import {
   onTicketCreated,
   retryPendingRefunds,
 } from './functions';
-import { handleAutoCancelTask } from './services/orderAutoCancelTask';
+import {
+  handleAutoCancelTask,
+  verifyTaskToken,
+} from './services/orderAutoCancelTask';
 import { sendTicketRaisedNotification } from './services/notificationService';
 import { purgeResolvedTickets } from './services/ticketService';
 import { createApp } from './app';
@@ -101,6 +105,7 @@ const mockRetryPendingRefunds = jest.mocked(runRefundSweep);
 const mockPurgeResolvedTickets = jest.mocked(purgeResolvedTickets);
 const mockCreateApp = jest.mocked(createApp);
 const mockHandleAutoCancelTask = jest.mocked(handleAutoCancelTask);
+const mockVerifyTaskToken = jest.mocked(verifyTaskToken);
 
 const TICKET: TicketDocument = {
   ticketId: 'TKT-123456',
@@ -325,6 +330,8 @@ describe('functions exports', () => {
 
     beforeEach(() => {
       mockHandleAutoCancelTask.mockReset();
+      mockVerifyTaskToken.mockReset();
+      mockVerifyTaskToken.mockResolvedValue(true);
     });
 
     it('is registered as an onRequest with the Razorpay secrets', () => {
@@ -340,12 +347,37 @@ describe('functions exports', () => {
       mockHandleAutoCancelTask.mockResolvedValue(undefined);
       const res = mockRes();
 
-      await taskHandler()({ body: { orderId: 'ord_123' } }, res);
+      await taskHandler()(
+        {
+          body: { orderId: 'ord_123' },
+          headers: { authorization: 'Bearer ok' },
+        },
+        res,
+      );
 
+      expect(mockVerifyTaskToken).toHaveBeenCalledWith('Bearer ok');
       expect(mockHandleAutoCancelTask).toHaveBeenCalledWith({
         orderId: 'ord_123',
       });
       expect(res.json).toHaveBeenCalledWith({ status: 'ok' });
+    });
+
+    it('answers 401 and skips the handler when the token is invalid', async () => {
+      mockVerifyTaskToken.mockResolvedValue(false);
+      const res = mockRes();
+      res.status.mockReturnValue(res);
+
+      await taskHandler()(
+        {
+          body: { orderId: 'ord_123' },
+          headers: { authorization: 'Bearer bad' },
+        },
+        res,
+      );
+
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith({ error: 'unauthorized' });
+      expect(mockHandleAutoCancelTask).not.toHaveBeenCalled();
     });
 
     it('answers 500 when the auto-cancel handler throws', async () => {
@@ -353,7 +385,13 @@ describe('functions exports', () => {
       const res = mockRes();
       res.status.mockReturnValue(res);
 
-      await taskHandler()({ body: { orderId: 'ord_123' } }, res);
+      await taskHandler()(
+        {
+          body: { orderId: 'ord_123' },
+          headers: { authorization: 'Bearer ok' },
+        },
+        res,
+      );
 
       expect(res.status).toHaveBeenCalledWith(500);
       expect(res.json).toHaveBeenCalledWith({ error: 'internal' });
