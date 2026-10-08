@@ -675,8 +675,8 @@ describe('ItemFormModal', () => {
         isEdit: true,
       });
 
-      const tile = findOne(tree, 'form-item-photo-pick');
-      expect(tile).toBeDefined();
+      expect(() => findOne(tree, 'form-item-photo-pick')).toThrow();
+      expect(findOne(tree, 'form-item-photo-change')).toBeDefined();
       expect(
         tree.root.findAllByProps({ testID: 'form-item-photo-replace' }).length,
       ).toBe(0);
@@ -691,11 +691,8 @@ describe('ItemFormModal', () => {
         isEdit: true,
       });
 
-      const tile = findOne(tree, 'form-item-photo-pick');
-      expect(tile).toBeDefined();
-      expect(
-        tile.findAll((node) => node.props.pointerEvents === 'none').length,
-      ).toBe(0);
+      expect(() => findOne(tree, 'form-item-photo-pick')).toThrow();
+      expect(findOne(tree, 'form-item-photo-change')).toBeDefined();
     });
 
     it('opens the picker from the tile whether or not a photo exists', async () => {
@@ -704,7 +701,7 @@ describe('ItemFormModal', () => {
         isEdit: true,
       });
       await act(async () => {
-        findOne(withPhoto.tree, 'form-item-photo-pick').props.onPress();
+        findOne(withPhoto.tree, 'form-item-photo-change').props.onPress();
       });
       expect(mockPickMenuImage).toHaveBeenCalledTimes(1);
 
@@ -722,7 +719,7 @@ describe('ItemFormModal', () => {
       });
 
       expect(findOne(tree, 'form-item-photo-preview').props.resizeMode).toBe(
-        'contain',
+        'cover',
       );
     });
 
@@ -806,7 +803,7 @@ describe('ItemFormModal', () => {
       });
 
       await act(async () => {
-        findOne(tree, 'form-item-photo-pick').props.onPress();
+        findOne(tree, 'form-item-photo-change').props.onPress();
       });
 
       expect(findOne(tree, 'form-item-photo-preview').props.source).toEqual({
@@ -886,7 +883,7 @@ describe('ItemFormModal', () => {
       });
 
       await act(async () => {
-        findOne(tree, 'form-item-photo-pick').props.onPress();
+        findOne(tree, 'form-item-photo-change').props.onPress();
       });
       await setOpen(false);
       await setOpen(true);
@@ -936,7 +933,9 @@ describe('ItemFormModal', () => {
       });
 
       expect(() => findOne(tree, 'form-item-photo-busy')).toThrow();
-      expect(findOne(tree, 'form-item-photo-pick').props.disabled).toBe(false);
+      expect(findOne(tree, 'form-item-photo-change').props.disabled).toBe(
+        false,
+      );
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
     });
 
@@ -986,7 +985,7 @@ describe('ItemFormModal', () => {
 
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
       expect(findOne(tree, 'form-item-photo-busy')).toBeDefined();
-      expect(findOne(tree, 'form-item-photo-pick').props.disabled).toBe(true);
+      expect(findOne(tree, 'form-item-photo-change').props.disabled).toBe(true);
       expect(findOne(tree, 'form-save')).toBeDefined();
 
       await act(async () => {
