@@ -3,7 +3,7 @@ import type { Theme } from '../../../../theme/theme';
 import {
   INTRO_SUBTITLE_LINE_HEIGHT,
   INTRO_SUBTITLE_SIZE,
-} from '../LoginScreen/LoginScreen.styles';
+} from '../../utils/layoutConstants';
 
 export const createStyles = ({ colors, spacing, typography }: Theme) =>
   StyleSheet.create({
