@@ -300,6 +300,7 @@
     "cookingRequestLabel": "Cooking request",
     "customizeOrderAccessibilityLabel": "Add a cooking request for this order",
     "editCookingRequestAccessibilityLabel": "Edit the cooking request for this order",
+    "editCookingRequestTooltip": "Edit cooking instruction",
     "itemsCountOne": "{count} item",
     "itemsCountOther": "{count} items",
     "placeOrder": "Place Order",
