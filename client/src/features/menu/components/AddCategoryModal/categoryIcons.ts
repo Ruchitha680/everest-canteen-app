@@ -1,5 +1,5 @@
 export const CATEGORY_ICONS: string[] = [
-  '🍽️', // plate / cutlery
+  '🍽️', // plate
   '🍛', // curry
   '🍲', // pot / stew
   '🍜', // soup / ramen
