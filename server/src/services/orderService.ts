@@ -23,14 +23,15 @@ import { normalizeIndianPhone } from '../utils/phone';
 import { timingSafeEquals } from '../utils/timingSafeEquals';
 import { logger } from '../utils/logger';
 import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
-import type {
-  OrderCancelledBy,
-  OrderDocument,
-  OrderLineItem,
-  OrderResponse,
-  OrderCounts,
-  OrdersListResponse,
-  OrderSummaryResponse,
+import {
+  AUTO_CANCEL_DELAY_MS,
+  type OrderCancelledBy,
+  type OrderDocument,
+  type OrderLineItem,
+  type OrderResponse,
+  type OrderCounts,
+  type OrdersListResponse,
+  type OrderSummaryResponse,
 } from '../types/order';
 import type { UserDocument } from '../types/user';
 import {
@@ -304,7 +305,9 @@ export async function createOrderForPaidIntent(input: {
 
     status: 'Confirmed',
     createdAt: now.toISOString(),
-    autoCancelAt: Timestamp.fromDate(new Date(now.getTime() + 10 * 60 * 1000)),
+    autoCancelAt: Timestamp.fromDate(
+      new Date(now.getTime() + AUTO_CANCEL_DELAY_MS),
+    ),
     items,
     amountPaise,
     currency: 'INR',
@@ -324,7 +327,7 @@ export async function createOrderForPaidIntent(input: {
   if (created) {
     try {
       const { enqueueAutoCancelTask } = await import('./orderTasks.js');
-      const deadline = now.getTime() + 10 * 60 * 1000;
+      const deadline = now.getTime() + AUTO_CANCEL_DELAY_MS;
       enqueueAutoCancelTask(claim.order.orderId, deadline).catch(
         (err: unknown) => {
           logger.error('[Order] Failed to enqueue auto-cancel task:', err);
@@ -856,7 +859,6 @@ export async function autoCancelUnacceptedOrders(): Promise<number> {
         );
       }
     }
-    // idempotent skips for missing/already-cancelled/conflict
   }
   return cancelled;
 }
