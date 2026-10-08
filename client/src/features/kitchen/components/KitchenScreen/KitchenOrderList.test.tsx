@@ -71,10 +71,12 @@ function testIdsFor(
 async function renderList({
   queue = [],
   delivered = [],
+  cancelled = [],
   queueTab = 'pending' as QueueTab,
 }: {
   queue?: OrderSummary[];
   delivered?: OrderSummary[];
+  cancelled?: OrderSummary[];
   queueTab?: QueueTab;
 } = {}) {
   let tree!: renderer.ReactTestRenderer;
@@ -88,8 +90,10 @@ async function renderList({
             queue={queue}
             doneOrders={[]}
             deliveredList={delivered}
+            cancelledList={cancelled}
             queueTestIds={testIdsFor(queue)}
             deliveredTestIds={testIdsFor(delivered)}
+            cancelledTestIds={testIdsFor(cancelled)}
             contacts={CONTACTS}
             markingInProgress={MARKING}
             acceptingInProgress={ACCEPTING}
