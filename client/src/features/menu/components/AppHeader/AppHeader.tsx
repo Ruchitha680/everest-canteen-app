@@ -106,9 +106,8 @@ export function AppHeader({
       createStyles(theme, {
         compact: isCompact ?? false,
         topInset: insets.top,
-        hasSearchBar: activeTab === 'menu' || activeTab === 'tickets',
       }),
-    [theme, isCompact, insets.top, activeTab],
+    [theme, isCompact, insets.top],
   );
   const router = useRouter();
   const pathname = usePathname();
