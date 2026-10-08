@@ -17,6 +17,10 @@ jest.mock('../PlaceOrderButton/PlaceOrderButton', () => ({
   PlaceOrderButton: () => null,
 }));
 
+jest.mock('../../../cart/context/CartContext', () => ({
+  useCart: () => ({ cookingRequest: '', setCookingRequest: jest.fn() }),
+}));
+
 function makeLine(overrides: Partial<CartLine> = {}): CartLine {
   return {
     id: 'line-1',
