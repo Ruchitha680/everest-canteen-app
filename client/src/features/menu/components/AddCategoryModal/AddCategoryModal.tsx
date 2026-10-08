@@ -110,38 +110,42 @@ export function AddCategoryModal({
             returnKeyType="done"
             onSubmitEditing={submit}
             selectTextOnFocus
+            style={styles.field}
+            labelStyle={styles.inputLabel}
             onChangeText={(text) => {
               setLabel(text);
               setSubmitted(false);
             }}
           />
 
-          <Text style={styles.label}>{strings.menu.pickIconLabel}</Text>
-          <View style={styles.iconGrid} testID="add-category-icon-grid">
-            {CATEGORY_ICONS.map((name) => {
-              const active = name === selectedIcon;
-              return (
-                <Pressable
-                  key={name}
-                  testID={`add-category-icon-${name}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => {
-                    setSelectedIcon(name);
-                  }}
-                  style={[styles.iconTile, active && styles.iconTileSelected]}
-                >
-                  <Text
-                    style={[
-                      styles.iconGlyph,
-                      active && styles.iconGlyphSelected,
-                    ]}
+          <View style={styles.fieldBlock}>
+            <Text style={styles.label}>{strings.menu.pickIconLabel}</Text>
+            <View style={styles.iconGrid} testID="add-category-icon-grid">
+              {CATEGORY_ICONS.map((name) => {
+                const active = name === selectedIcon;
+                return (
+                  <Pressable
+                    key={name}
+                    testID={`add-category-icon-${name}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      setSelectedIcon(name);
+                    }}
+                    style={[styles.iconTile, active && styles.iconTileSelected]}
                   >
-                    {name}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    <Text
+                      style={[
+                        styles.iconGlyph,
+                        active && styles.iconGlyphSelected,
+                      ]}
+                    >
+                      {name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </ScrollView>
 
