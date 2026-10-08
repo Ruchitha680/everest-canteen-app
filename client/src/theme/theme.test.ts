@@ -142,10 +142,18 @@ describe('theme', () => {
 
   it('exposes Poppins text weights and icon glyphs by exact loadable names', () => {
     const fontEntries = Object.entries(getTheme('light').fonts);
-    expect(fontEntries).toHaveLength(6);
+    expect(fontEntries).toHaveLength(8);
     fontEntries.forEach(([key, name]) => {
       if (key === 'icons') {
         expect(name).toBe('MaterialSymbols_400Regular');
+        return;
+      }
+      if (key === 'heading') {
+        expect(name).toBe('Fraunces_700Bold');
+        return;
+      }
+      if (key === 'label') {
+        expect(name).toBe('Fraunces_500Medium');
         return;
       }
       expect(['regular', 'medium', 'semibold', 'bold', 'extrabold']).toContain(
