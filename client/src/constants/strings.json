@@ -104,6 +104,20 @@
       "processing": "Verifying your email…",
       "backToVerify": "Back to verify"
     },
+
+    "signUp": {
+      "backToLogin": "< Back to login",
+      "title": "Create account",
+      "subtitle": "Enter your email to get started",
+      "emailLabel": "Email address",
+      "sending": "Sending…",
+      "errors": {
+        "emailRequired": "Email is required.",
+        "emailInvalid": "Enter a valid email address.",
+        "emailWrongDomain": "Only Everest Engineering emails are accepted."
+      }
+    },
+
     "passwordReset": {
       "backToSignIn": "Back to sign in",
       "forgotTitle": "Forgot password",
