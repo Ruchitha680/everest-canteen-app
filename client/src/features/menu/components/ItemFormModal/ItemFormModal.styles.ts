@@ -74,10 +74,12 @@ export const createStyles = ({
     },
     photoFrame: {
       width: '100%',
-      height: 150,
+      aspectRatio: 1,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
+      borderRadius: radius.control,
+      overflow: 'hidden',
     },
     photoDropTile: {
       width: '100%',
@@ -117,6 +119,59 @@ export const createStyles = ({
     },
     photoBusySpinner: {
       transform: [{ scale: 1.1 }],
+    },
+    photoUploadRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.md,
+      alignItems: 'stretch',
+    },
+    photoPreviewColumn: {
+      flexGrow: 1,
+      flexBasis: 140,
+      minWidth: 120,
+      maxWidth: 160,
+    },
+    photoInfoColumn: {
+      flexGrow: 1,
+      flexBasis: 160,
+      minWidth: 140,
+    },
+    photoInfoContent: {
+      gap: spacing.sm,
+      justifyContent: 'center',
+    },
+    photoDropFormats: {
+      fontFamily: fonts.medium,
+      fontSize: typography.size.xs,
+      color: colors.textSecondary,
+      textAlign: 'center',
+    },
+    photoNameText: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.sm,
+      color: colors.heading,
+    },
+    changePhotoButton: {
+      marginTop: spacing.xs,
+      alignSelf: 'flex-start',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.accent,
+      backgroundColor: colors.card,
+    },
+    changePhotoButtonPressed: {
+      opacity: 0.8,
+    },
+    changePhotoButtonText: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.xs,
+      color: colors.accent,
+    },
+    changePhotoButtonSpinner: {
+      marginLeft: spacing.sm,
     },
     errorText: {
       fontFamily: fonts.medium,
