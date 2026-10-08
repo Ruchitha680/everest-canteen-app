@@ -123,7 +123,6 @@ describe('api function secrets', () => {
     const options = httpsMock.getCapturedApiOptions() as Array<{
       secrets?: Array<{ key: string }>;
     }>;
-    // `api` is the first onRequest registered in functions.ts.
     return options[0]!;
   }
 
@@ -287,7 +286,6 @@ describe('functions exports', () => {
       const handlers = httpsMock.getCapturedApiHandlers() as Array<
         (req: unknown, res: unknown) => void
       >;
-      // `api` is the first onRequest registered in functions.ts.
       return handlers[0]!;
     }
 
@@ -309,7 +307,7 @@ describe('functions exports', () => {
     });
   });
 
-  describe('autoCancelOrderTask (10-minute auto-cancel HTTP target)', () => {
+  describe('autoCancelOrderTask (15-minute auto-cancel HTTP target)', () => {
     function taskHandler(): (req: unknown, res: unknown) => Promise<void> {
       const handlers = httpsMock.getCapturedApiHandlers() as Array<
         (req: unknown, res: unknown) => Promise<void>
