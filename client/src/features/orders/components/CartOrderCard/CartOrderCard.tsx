@@ -8,6 +8,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 import { InlineWarning } from '../../../../components/InlineWarning/InlineWarning';
 
+import { Tooltip } from '../../../../components/Tooltip/Tooltip';
+
 import strings from '../../../../constants/strings.json';
 
 import { motion } from '../../../../theme/motion';
@@ -112,17 +114,26 @@ export function CartOrderCard({
 
           <Text style={styles.requestText}>{cart.cookingRequest}</Text>
 
-          <Pressable
-            testID="cart-edit-cooking-request"
-            onPress={() => setCustomizeOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={
-              strings.orders.editCookingRequestAccessibilityLabel
-            }
-            hitSlop={10}
+          <Tooltip
+            content={strings.orders.editCookingRequestTooltip}
+            testID="cart-edit-cooking-request-tooltip"
           >
-            <MaterialIcons name="edit" size={16} color={theme.colors.accent} />
-          </Pressable>
+            <Pressable
+              testID="cart-edit-cooking-request"
+              onPress={() => setCustomizeOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={
+                strings.orders.editCookingRequestAccessibilityLabel
+              }
+              hitSlop={10}
+            >
+              <MaterialIcons
+                name="edit"
+                size={16}
+                color={theme.colors.accent}
+              />
+            </Pressable>
+          </Tooltip>
         </View>
       ) : (
         <Pressable
