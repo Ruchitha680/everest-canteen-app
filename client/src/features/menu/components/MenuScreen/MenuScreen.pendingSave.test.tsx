@@ -182,7 +182,13 @@ async function fillNewItem(
 
 async function pickPhoto(tree: renderer.ReactTestRenderer) {
   await act(async () => {
-    findOne(tree, 'form-item-photo-pick').props.onPress();
+    if (exists(tree, 'form-item-photo-pick')) {
+      findOne(tree, 'form-item-photo-pick').props.onPress();
+    } else if (exists(tree, 'form-item-photo-change')) {
+      findOne(tree, 'form-item-photo-change').props.onPress();
+    } else {
+      throw new Error('No photo picker found');
+    }
   });
   expect(exists(tree, 'form-item-photo-preview')).toBe(true);
 }
