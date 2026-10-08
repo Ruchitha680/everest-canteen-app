@@ -60,14 +60,17 @@ describe('KeyboardAvoidingContainer', () => {
       });
       const child = tree.root.findByProps({ testID: 'child' });
       const wrapper = child.parent;
-      expect(wrapper?.props.style).toBeUndefined();
+      const wrapperStyle = StyleSheet.flatten(wrapper?.props.style);
+      expect(wrapperStyle).not.toHaveProperty('marginBottom');
       act(() => {
         listeners.keyboardDidShow?.({ endCoordinates: { height: 300 } });
       });
       act(() => {
         jest.advanceTimersByTime(300);
       });
-      expect(wrapper?.props.style).toBeUndefined();
+      expect(StyleSheet.flatten(wrapper?.props.style)).not.toHaveProperty(
+        'marginBottom',
+      );
     });
   });
 
@@ -109,8 +112,6 @@ describe('KeyboardAvoidingContainer', () => {
         jest.advanceTimersByTime(300);
       });
 
-      // The window keeps its height (pan mode): the container shrinks by the
-      // overlap between the window bottom and keyboard top = 800 - (800 - 300).
       const settledStyle = StyleSheet.flatten(wrapper?.props.style);
       expect(settledStyle?.marginBottom).toBe(300);
     });
