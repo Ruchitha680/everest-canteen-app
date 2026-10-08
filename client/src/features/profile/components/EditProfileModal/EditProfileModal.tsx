@@ -60,7 +60,7 @@ export function EditProfileModal({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              <AppText variant="sectionHeading" style={styles.title}>
+              <AppText variant="modalHeading" style={styles.title}>
                 {strings.profile.editSheetTitle}
               </AppText>
 
@@ -74,6 +74,8 @@ export function EditProfileModal({
                   testID="edit-input-name"
                   error={fieldErrors.fullName}
                   returnKeyType="next"
+                  style={styles.field}
+                  labelStyle={styles.inputLabel}
                   selectTextOnFocus
                 />
               </View>
@@ -88,6 +90,8 @@ export function EditProfileModal({
                   testID="edit-input-phone"
                   error={fieldErrors.phoneNumber}
                   returnKeyType="done"
+                  style={styles.field}
+                  labelStyle={styles.inputLabel}
                   onSubmitEditing={() => {
                     void save();
                   }}
