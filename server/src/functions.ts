@@ -10,7 +10,10 @@ import { sendTicketRaisedNotification } from './services/notificationService';
 import { purgeExpiredDoneOrders } from './services/cleanupService';
 import { retryPendingRefunds as retryRefunds } from './services/refundService';
 import { purgeResolvedTickets } from './services/ticketService';
-import { handleAutoCancelTask } from './services/orderAutoCancelTask';
+import {
+  handleAutoCancelTask,
+  verifyTaskToken,
+} from './services/orderAutoCancelTask';
 import { logger } from './utils/logger';
 import type { TicketDocument } from './types/ticket';
 
@@ -108,6 +111,13 @@ export const onTicketCreated = onDocumentCreated(
 export const autoCancelOrderTask = onRequest(
   { secrets: [razorpayKeyId, razorpayKeySecret] },
   async (req, res) => {
+    const authorized = await verifyTaskToken(req.headers.authorization);
+    if (!authorized) {
+      logger.warn('[autoCancelOrderTask] Rejected unauthorized request');
+      res.status(401).json({ error: 'unauthorized' });
+      return;
+    }
+
     try {
       await handleAutoCancelTask(req.body);
       res.json({ status: 'ok' });
