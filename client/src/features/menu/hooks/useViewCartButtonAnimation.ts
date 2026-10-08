@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  runOnJS,
   useSharedValue,
   withSpring,
   withTiming,
@@ -31,21 +30,19 @@ export function useViewCartButtonAnimation(
       opacity.value = withTiming(1, {
         duration: motion.transition.cartBar.enter,
       });
-    } else if (mounted) {
-      const unmountBar = () => {
-        setMounted(false);
-      };
-      opacity.value = withTiming(
-        0,
-        { duration: motion.transition.cartBar.exit },
-        (finished) => {
-          if (finished) {
-            runOnJS(unmountBar)();
-          }
-        },
-      );
-      progress.value = withSpring(0, motion.spring.fast);
+      return;
     }
+    if (!mounted) {
+      return;
+    }
+    opacity.value = withTiming(0, {
+      duration: motion.transition.cartBar.exit,
+    });
+    progress.value = withSpring(0, motion.spring.fast);
+    const drop = setTimeout(() => {
+      setMounted(false);
+    }, motion.transition.cartBar.exit + 50);
+    return () => clearTimeout(drop);
   }, [show, mounted, progress, opacity]);
 
   return { mounted, progress, opacity, heightRef };
