@@ -76,9 +76,7 @@ export function CheckoutScreen({
         }
       : undefined;
 
-  const { orders, refreshOrders } = useOrdersHistory({
-    enableOngoingRefresh: true,
-  });
+  const { orders, refreshOrders } = useOrdersHistory({});
 
   const { ongoingOrderIds } = useOngoingOrders(orders);
 

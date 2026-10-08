@@ -6,15 +6,13 @@ import {
   loadUserOrders,
   subscribeToUserOrders,
 } from '../services/userOrdersStorage';
-import type { OrderSummary } from '../types';
+import type { OrderSummary, StatusTab } from '../types';
 
 interface UseOrdersHistoryOptions {
-  enableOngoingRefresh: boolean;
+  statusTab?: StatusTab;
 }
 
-export function useOrdersHistory({
-  enableOngoingRefresh,
-}: UseOrdersHistoryOptions): {
+export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
   orders: OrderSummary[];
   ordersLoaded: boolean;
   refreshOrders: () => void;
@@ -52,10 +50,6 @@ export function useOrdersHistory({
   }, [session.user?.uid]);
 
   useEffect(() => {
-    if (!enableOngoingRefresh) {
-      return;
-    }
-
     let cancelled = false;
 
     session
@@ -79,7 +73,7 @@ export function useOrdersHistory({
     return () => {
       cancelled = true;
     };
-  }, [enableOngoingRefresh, session.user?.uid, ordersRefresh]);
+  }, [statusTab, session.user?.uid, ordersRefresh]);
 
   const refreshOrders = useCallback(
     () => setOrdersRefresh((count) => count + 1),

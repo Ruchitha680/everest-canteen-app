@@ -48,7 +48,7 @@ export function OrdersScreen() {
   const { statusTab, setStatusTab } = useOrdersStatusTab();
 
   const { orders, ordersLoaded, refreshOrders } = useOrdersHistory({
-    enableOngoingRefresh: statusTab === 'ongoing',
+    statusTab,
   });
 
   const customerCancel = useCustomerCancel({ refreshOrders });
