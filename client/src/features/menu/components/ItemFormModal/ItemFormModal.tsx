@@ -262,6 +262,8 @@ export function ItemFormModal({
             error={errors.name}
             autoCapitalize="words"
             returnKeyType="next"
+            style={styles.field}
+            labelStyle={styles.inputLabel}
             onFocus={() => setCategoryOpen(false)}
             onChangeText={(text) => {
               setName(text);
@@ -276,6 +278,8 @@ export function ItemFormModal({
             error={errors.description}
             multiline
             returnKeyType="next"
+            style={styles.field}
+            labelStyle={styles.inputLabel}
             onFocus={() => setCategoryOpen(false)}
             onChangeText={(text) => {
               setDescription(text);
@@ -297,6 +301,8 @@ export function ItemFormModal({
                 inputStyle={{ paddingVertical: 0 }}
                 keyboardType="numeric"
                 returnKeyType="done"
+                style={styles.field}
+                labelStyle={styles.inputLabel}
                 onSubmitEditing={submit}
                 selectTextOnFocus
                 onFocus={() => setCategoryOpen(false)}
@@ -498,20 +504,22 @@ export function ItemFormModal({
             </Text>
           ) : null}
 
-          <Text style={styles.label}>{strings.menu.itemCategoryLabel}</Text>
-          <AppSelect
-            triggerTestID="form-category"
-            accessibilityLabel={strings.menu.itemCategoryLabel}
-            boundsRef={sheetRef}
-            value={categoryId}
-            options={selectableCategories.map((category: MenuCategory) => ({
-              id: category.id,
-              label: category.label,
-            }))}
-            open={categoryOpen}
-            onOpenChange={setCategoryOpen}
-            onSelect={chooseCategory}
-          />
+          <View style={styles.fieldBlock}>
+            <Text style={styles.label}>{strings.menu.itemCategoryLabel}</Text>
+            <AppSelect
+              triggerTestID="form-category"
+              accessibilityLabel={strings.menu.itemCategoryLabel}
+              boundsRef={sheetRef}
+              value={categoryId}
+              options={selectableCategories.map((category: MenuCategory) => ({
+                id: category.id,
+                label: category.label,
+              }))}
+              open={categoryOpen}
+              onOpenChange={setCategoryOpen}
+              onSelect={chooseCategory}
+            />
+          </View>
         </ScrollView>
         <View style={styles.actionsRow}>
           <Pressable
