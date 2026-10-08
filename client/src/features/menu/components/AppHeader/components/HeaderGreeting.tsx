@@ -11,8 +11,6 @@ import { useProfile } from '../../../../profile/hooks/useProfile';
 import { deriveInitial } from '../../../../profile/services/profileService';
 import { createStyles } from '../AppHeader.styles';
 
-const DUPLICATE_PRESS_WINDOW_MS = 800;
-
 function useSkeletonPulse() {
   const pulse = useRef(new Animated.Value(0.4)).current;
   useEffect(() => {

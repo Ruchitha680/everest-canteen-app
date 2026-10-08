@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { usePathname, useRouter } from 'expo-router';
 import { StatusToggle } from '../../StatusToggle/StatusToggle';
 import type { Role } from '../../../../auth/types';
-import type { MenuTab, ServiceStatus } from '../../../types';
+import type { ServiceStatus } from '../../../types';
 import strings from '../../../../../constants/strings.json';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { createStyles } from '../AppHeader.styles';

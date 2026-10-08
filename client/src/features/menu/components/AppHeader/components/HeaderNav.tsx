@@ -15,25 +15,19 @@ export function HeaderNav({
   activeTab,
   onSelectTab,
   disabled,
-  ordersDot,
-  ordersDotWarning,
   compact,
   topInset = 0,
-  hasSearchBar = false,
 }: {
   activeTab: MenuTab;
   onSelectTab?: (tab: MenuTab) => void;
   disabled: boolean;
-  ordersDot: boolean;
-  ordersDotWarning: boolean;
   compact: boolean;
   topInset?: number;
-  hasSearchBar?: boolean;
 }) {
   const theme = useTheme();
   const styles = useMemo(
-    () => createStyles(theme, { compact, topInset, hasSearchBar }),
-    [theme, compact, topInset, hasSearchBar],
+    () => createStyles(theme, { compact, topInset }),
+    [theme, compact, topInset],
   );
   return (
     <View style={styles.navRow} testID="desktop-nav">
@@ -65,15 +59,6 @@ export function HeaderNav({
             >
               {tab.label}
             </Text>
-            {tab.id === 'orders' && ordersDot ? (
-              <View
-                style={[
-                  styles.ordersDot,
-                  ordersDotWarning && styles.ordersDotWarning,
-                ]}
-                testID="orders-dot"
-              />
-            ) : null}
           </Pressable>
         );
       })}
