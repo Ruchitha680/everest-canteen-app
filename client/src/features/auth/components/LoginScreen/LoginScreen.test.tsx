@@ -18,7 +18,7 @@ import { radius } from '../../../../theme/radius';
 import { signIn } from '../../services/authService';
 import type { Role, SessionConflictInfo, SignInResult } from '../../types';
 import { LoginScreen } from './LoginScreen';
-import { FORM_MAX_WIDTH } from './LoginScreen.styles';
+import { FORM_MAX_WIDTH } from '../../utils/layoutConstants';
 import {
   DEFAULT_TOAST_DURATION_MS,
   TOAST_EXIT_DURATION_MS,
@@ -119,6 +119,15 @@ function textInputs(root: renderer.ReactTestInstance) {
   return root.findAllByType(TextInput);
 }
 
+function headerView(tree: renderer.ReactTestRenderer) {
+  return tree.root
+    .findAllByType(View)
+    .find(
+      (view) =>
+        StyleSheet.flatten(view.props.style).backgroundColor === '#ECA508',
+    )!;
+}
+
 async function submitWith(root: renderer.ReactTestInstance, email: string) {
   const [emailInput, passwordInput] = textInputs(root);
   await act(async () => {
@@ -161,7 +170,8 @@ describe('LoginScreen', () => {
   it('renders the brand logo badge like the verify screen header', async () => {
     const tree = await renderLoginScreen();
 
-    const header = tree.root.findByProps({ testID: 'login-header' });
+    const image = tree.root.findByType(Image);
+    const header = headerView(tree);
     const headerStyle = StyleSheet.flatten(header.props.style);
     expect(headerStyle.backgroundColor).toBe('#ECA508');
     expect(headerStyle.paddingTop).toBe(strings.styles.authHeader.paddingTop);
@@ -169,7 +179,6 @@ describe('LoginScreen', () => {
       strings.styles.authHeader.paddingBottom,
     );
 
-    const image = tree.root.findByType(Image);
     const imageStyle = StyleSheet.flatten(image.props.style);
     expect(imageStyle.width).toBe(strings.styles.authHeader.iconWidth);
     expect(imageStyle.height).toBe(strings.styles.authHeader.iconHeight);
@@ -895,7 +904,7 @@ describe('LoginScreen theming & responsiveness', () => {
     const screenStyle = StyleSheet.flatten(views[0]!.props.style);
     expect(screenStyle.backgroundColor).toBe(dark.colors.surface);
 
-    const header = tree.root.findByProps({ testID: 'login-header' });
+    const header = headerView(tree);
     expect(StyleSheet.flatten(header.props.style).backgroundColor).toBe(
       '#ECA508',
     );
@@ -932,7 +941,7 @@ describe('LoginScreen theming & responsiveness', () => {
     const narrow = await renderLoginScreen();
 
     for (const tree of [wide, narrow]) {
-      const header = tree.root.findByProps({ testID: 'login-header' });
+      const header = headerView(tree);
       const headerStyle = StyleSheet.flatten(header.props.style);
       expect(headerStyle.backgroundColor).toBe('#ECA508');
       expect(headerStyle.height).toBeUndefined();
