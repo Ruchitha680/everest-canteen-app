@@ -53,7 +53,7 @@ export const createStyles = (
     },
     priceRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'baseline',
       gap: spacing.sm,
     },
     price: {
