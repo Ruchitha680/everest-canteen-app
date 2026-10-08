@@ -5,7 +5,6 @@ import type { MenuItem } from '../../menu/types';
 import { useCart } from '../../cart/context/CartContext';
 import { useToast } from '../../toast/context/ToastContext';
 import strings from '../../../constants/strings.json';
-import type { StatusTab } from '../types';
 
 export const REMOVAL_MERGE_KEY = 'item-removal';
 
@@ -33,10 +32,10 @@ function formatRemovalMessage(hidden: string[], deleted: string[]): string {
 
 export function useOrderRemovalToast({
   items,
-  statusTab,
+  active,
 }: {
   items: MenuItem[];
-  statusTab: StatusTab;
+  active: boolean;
 }): void {
   const cart = useCart();
   const toast = useToast();
@@ -50,7 +49,7 @@ export function useOrderRemovalToast({
   });
 
   useEffect(() => {
-    if (isFocused && statusTab === 'ongoing') {
+    if (isFocused && active) {
       const prevItems = prevItemsRef.current;
       const cartItemIds = Object.keys(cart.quantities).filter(
         (id) => (cart.quantities[id] ?? 0) > 0,
@@ -115,12 +114,12 @@ export function useOrderRemovalToast({
 
       prevItemsRef.current = next;
     }
-  }, [items, cart, isFocused, statusTab]);
+  }, [items, cart, isFocused, active]);
 
   useEffect(() => {
-    if (statusTab !== 'ongoing') {
+    if (!active) {
       episodeNamesRef.current = { hidden: [], deleted: [] };
       toast.dismiss(REMOVAL_MERGE_KEY);
     }
-  }, [statusTab, toast]);
+  }, [active, toast]);
 }

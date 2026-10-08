@@ -28,6 +28,7 @@ export function useNotificationPreference(
   const userChoiceRef = useRef<boolean | null>(null);
   const lastDeviceRef = useRef<boolean | null>(null);
   const lastPersistedRef = useRef<boolean | null>(null);
+  const pendingDeviceOptOutRef = useRef(false);
 
   const recordChoice = useCallback(async (value: boolean) => {
     userChoiceRef.current = value;
@@ -67,7 +68,8 @@ export function useNotificationPreference(
       if (effective !== getNotificationsEnabledSync()) {
         await setNotificationPreference(effective);
       }
-      if (!device && choice !== false) {
+      if (!device && (choice === true || pendingDeviceOptOutRef.current)) {
+        pendingDeviceOptOutRef.current = false;
         await recordChoice(false);
       }
       if (persist) {
@@ -128,6 +130,7 @@ export function useNotificationPreference(
       }
       const run = async () => {
         if (Platform.OS === 'android' && !value) {
+          pendingDeviceOptOutRef.current = true;
           await markNotificationSettingsTrip();
           await openNotificationSettings();
           return;
@@ -180,10 +183,7 @@ export function useNotificationPreference(
       }
       inFlight = true;
       try {
-        const permission = await readNotificationsEnabled();
-        if (permission !== getNotificationsEnabledSync()) {
-          await setEnabled(permission);
-        }
+        await applyDeviceSample(true);
       } finally {
         inFlight = false;
       }
@@ -204,7 +204,7 @@ export function useNotificationPreference(
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('focus', onFocus);
     };
-  }, [setEnabled]);
+  }, [applyDeviceSample]);
 
   return { enabled, optedOut, setEnabled };
 }

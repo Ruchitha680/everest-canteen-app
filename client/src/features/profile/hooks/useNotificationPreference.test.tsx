@@ -449,6 +449,20 @@ describe('useNotificationPreference on Android (device settings sync)', () => {
 
   it('reports the explicit opt-out so the enable nag stays hidden', async () => {
     const optOuts: boolean[] = [];
+    const tree = await renderProbe(
+      () => undefined,
+      (optedOut) => optOuts.push(optedOut),
+    );
+    await press(tree, 'set-off');
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+
+    await resumeFromBackground();
+
+    expect(optOuts[optOuts.length - 1]).toBe(true);
+  });
+
+  it('never opts a member out just because the permission is off', async () => {
+    const optOuts: boolean[] = [];
     await renderProbe(
       () => undefined,
       (optedOut) => optOuts.push(optedOut),
@@ -457,7 +471,8 @@ describe('useNotificationPreference on Android (device settings sync)', () => {
 
     await resumeFromBackground();
 
-    expect(optOuts[optOuts.length - 1]).toBe(true);
+    expect(optOuts[optOuts.length - 1]).toBe(false);
+    expect(mockWriteChoice).not.toHaveBeenCalledWith(false);
   });
 
   it('starts opted out when the stored choice is a revocation', async () => {
@@ -476,10 +491,11 @@ describe('useNotificationPreference on Android (device settings sync)', () => {
   it('clears the opt-out once the permission is granted again', async () => {
     mockReadNotificationsEnabled.mockResolvedValue(false);
     const optOuts: boolean[] = [];
-    await renderProbe(
+    const tree = await renderProbe(
       () => undefined,
       (optedOut) => optOuts.push(optedOut),
     );
+    await press(tree, 'set-off');
     await resumeFromBackground();
     expect(optOuts[optOuts.length - 1]).toBe(true);
     mockReadNotificationsEnabled.mockResolvedValue(true);

@@ -250,7 +250,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
           opacity={viewCart.opacity}
           heightRef={viewCart.heightRef}
           onPress={() => {
-            router.navigate(`/orders?role=${role}&tab=ongoing`);
+            router.push(`/checkout?role=${role}`);
           }}
         />
       ) : null}

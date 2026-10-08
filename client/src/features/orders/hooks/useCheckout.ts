@@ -86,17 +86,22 @@ export function useCheckout({
 
   const clearProcessing = useCallback(() => setProcessingOrder(false), []);
 
-  const openSuccessPopup = useCallback(() => {
-    setPaymentPopup({
-      variant: 'success',
-      title: strings.payments.paymentSuccessTitle,
-      message: strings.payments.paymentSuccess,
-    });
-  }, []);
-
   const [pendingSuccessOrderId, setPendingSuccessOrderId] = useState<
     string | null
   >(null);
+
+  const openSuccessPopup = useCallback(() => {
+    setPendingSuccessOrderId(null);
+    setPaymentPopup((prev) =>
+      prev?.variant === 'success'
+        ? prev
+        : {
+            variant: 'success',
+            title: strings.payments.paymentSuccessTitle,
+            message: strings.payments.paymentSuccess,
+          },
+    );
+  }, []);
 
   const armSuccessPopup = useCallback((razorpayOrderId: string) => {
     setPendingSuccessOrderId(razorpayOrderId);

@@ -32,5 +32,5 @@ function OrdersGate() {
     return <KitchenScreen isCompact={isCompact} />;
   }
 
-  return <OrdersScreen isCompact={isCompact} />;
+  return <OrdersScreen />;
 }

@@ -23,10 +23,6 @@ export const createStyles = (
       flex: 1,
       gap: spacing.sm,
     },
-    lineDivider: {
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.cardBorderWarm,
-    },
     imageBox: {
       width: s(70),
       height: s(70),

@@ -14,10 +14,9 @@ import { createStyles, MAX_TOOLTIP_WIDTH } from './CartLineRow.styles';
 
 interface CartLineRowProps {
   item: CartLine;
-  showDivider: boolean;
 }
 
-export function CartLineRow({ item, showDivider }: CartLineRowProps) {
+export function CartLineRow({ item }: CartLineRowProps) {
   const theme = useTheme();
   const responsive = useResponsive();
   const styles = useMemo(
@@ -29,11 +28,7 @@ export function CartLineRow({ item, showDivider }: CartLineRowProps) {
   return (
     <View
       testID={`order-line-${item.id}`}
-      style={[
-        styles.lineRow,
-        showDivider && styles.lineDivider,
-        item.isUnavailable && styles.lineUnavailable,
-      ]}
+      style={[styles.lineRow, item.isUnavailable && styles.lineUnavailable]}
     >
       <View style={styles.imageBox}>
         <FoodImage uri={item.imageUrl} label={item.name} />

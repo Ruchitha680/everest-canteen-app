@@ -31,6 +31,12 @@ jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
 }));
 
+jest.mock('../../../cart/services/cartStorage', () => ({
+  loadCartQuantities: jest.fn().mockResolvedValue({}),
+  saveCartQuantities: jest.fn().mockResolvedValue(undefined),
+  clearCartQuantities: jest.fn().mockResolvedValue(undefined),
+}));
+
 jest.mock('../../../cart/services/cartApi', () => ({
   addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
   getCart: jest.fn().mockResolvedValue(null),
@@ -80,7 +86,6 @@ let mockPushUserOrders: (() => void) | undefined;
 jest.mock('../../services/userOrdersStorage', () => ({
   USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
   loadUserOrders: () => Promise.resolve(mockStoredUserOrders),
-  loadUserOrderCounts: () => Promise.resolve(null),
   saveUserOrders: () => Promise.resolve(),
   optimisticallySetUserOrderStatus: jest.fn().mockResolvedValue(undefined),
   fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
@@ -155,7 +160,7 @@ import {
 import { CartProvider, useCart } from '../../../cart/context/CartContext';
 import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
-import { OrdersScreen } from './OrdersScreen';
+import { CheckoutScreen } from './CheckoutScreen';
 
 const CONFIRMED_ORDER: OrderSummary = {
   orderId: 'ORD-1111',
@@ -167,7 +172,7 @@ const CONFIRMED_ORDER: OrderSummary = {
   currency: 'INR',
 };
 
-const BANNER_TEST_ID = 'orders-notification-banner';
+const BANNER_TEST_ID = 'checkout-notification-banner';
 
 function SessionRoleSetter() {
   const session = useSession();
@@ -179,7 +184,7 @@ function CartItemAdder() {
   return <Text onPress={() => increment('item-1')}>add</Text>;
 }
 
-async function renderOrdersScreen() {
+async function renderCheckoutScreen() {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
@@ -187,7 +192,7 @@ async function renderOrdersScreen() {
         <SessionProvider>
           <CartProvider>
             <PaymentLockProvider>
-              <OrdersScreen />
+              <CheckoutScreen role="user" />
               <SessionRoleSetter />
               <CartItemAdder />
             </PaymentLockProvider>
@@ -214,16 +219,7 @@ function addItem(tree: renderer.ReactTestRenderer): void {
   });
 }
 
-function switchTab(
-  tree: renderer.ReactTestRenderer,
-  key: 'ongoing' | 'delivered',
-): void {
-  act(() => {
-    tree.root.findByProps({ testID: `status-tab-${key}` }).props.onPress();
-  });
-}
-
-describe('OrdersScreen notification-off banner', () => {
+describe('CheckoutScreen notification-off banner', () => {
   beforeEach(() => {
     mockNotificationsEnabled = false;
     mockNotificationsOptedOut = false;
@@ -239,41 +235,29 @@ describe('OrdersScreen notification-off banner', () => {
   });
 
   it('is hidden while the cart is empty', async () => {
-    const tree = await renderOrdersScreen();
+    const tree = await renderCheckoutScreen();
     expect(bannerCount(tree)).toBe(0);
   });
 
   it('stays hidden after the user turns notifications off in app settings', async () => {
     mockNotificationsOptedOut = true;
-    const tree = await renderOrdersScreen();
+    const tree = await renderCheckoutScreen();
 
     addItem(tree);
 
     expect(bannerCount(tree)).toBe(0);
   });
 
-  it('appears on the Ongoing tab once the cart has items', async () => {
-    const tree = await renderOrdersScreen();
+  it('appears once the cart has items', async () => {
+    const tree = await renderCheckoutScreen();
     addItem(tree);
-    expect(bannerCount(tree)).toBe(1);
-  });
-
-  it('is hidden on the Delivered tab and returns on Ongoing', async () => {
-    const tree = await renderOrdersScreen();
-    addItem(tree);
-    expect(bannerCount(tree)).toBe(1);
-
-    switchTab(tree, 'delivered');
-    expect(bannerCount(tree)).toBe(0);
-
-    switchTab(tree, 'ongoing');
     expect(bannerCount(tree)).toBe(1);
   });
 
   it('runs the existing notification enablement flow from Enable', async () => {
     jest.useFakeTimers();
     try {
-      const tree = await renderOrdersScreen();
+      const tree = await renderCheckoutScreen();
       addItem(tree);
 
       const enable = tree.root.findByProps({
@@ -304,7 +288,7 @@ describe('OrdersScreen notification-off banner', () => {
           }),
       );
 
-      const tree = await renderOrdersScreen();
+      const tree = await renderCheckoutScreen();
       addItem(tree);
 
       const enable = tree.root.findByProps({
@@ -340,14 +324,34 @@ describe('OrdersScreen notification-off banner', () => {
 
   it('is hidden while notifications are enabled', async () => {
     mockNotificationsEnabled = true;
-    const tree = await renderOrdersScreen();
+    const tree = await renderCheckoutScreen();
     addItem(tree);
     expect(bannerCount(tree)).toBe(0);
   });
 
+  it('renders no banner anywhere in the tree for the empty-cart state', async () => {
+    const tree = await renderCheckoutScreen();
+
+    expect(bannerCount(tree)).toBe(0);
+    expect(
+      tree.root.findAll((node) => node.props?.testID === BANNER_TEST_ID),
+    ).toHaveLength(0);
+  });
+
+  it('renders no banner anywhere in the tree when notifications are enabled', async () => {
+    mockNotificationsEnabled = true;
+    const tree = await renderCheckoutScreen();
+    addItem(tree);
+
+    expect(bannerCount(tree)).toBe(0);
+    expect(
+      tree.root.findAll((node) => node.props?.testID === BANNER_TEST_ID),
+    ).toHaveLength(0);
+  });
+
   it('stays dismissed until a new order is placed and confirmed, then returns', async () => {
     mockStoredUserOrders = [];
-    const tree = await renderOrdersScreen();
+    const tree = await renderCheckoutScreen();
     addItem(tree);
     expect(bannerCount(tree)).toBe(1);
 
@@ -371,9 +375,52 @@ describe('OrdersScreen notification-off banner', () => {
     expect(bannerCount(tree)).toBe(1);
   });
 
+  it('sits directly below the header, pinned outside the scrolling body', async () => {
+    const tree = await renderCheckoutScreen();
+    addItem(tree);
+
+    const banner = tree.root
+      .findAllByProps({ testID: BANNER_TEST_ID })
+      .find((node) => typeof node.type === 'string');
+    expect(banner).toBeDefined();
+
+    const ancestorsOf = (node: renderer.ReactTestInstance) => {
+      const chain: renderer.ReactTestInstance[] = [];
+      let current = node.parent;
+      while (current) {
+        chain.push(current);
+        current = current.parent;
+      }
+      return chain;
+    };
+
+    const bannerChain = ancestorsOf(banner!);
+
+    expect(
+      bannerChain.some((node) => node.props?.testID === 'checkout-screen'),
+    ).toBe(false);
+    expect(
+      bannerChain.some((node) => node.props?.testID === 'checkout-shell'),
+    ).toBe(true);
+
+    const headerNode = tree.root
+      .findAllByProps({ testID: 'checkout-header' })
+      .find((node) => typeof node.type === 'string');
+    expect(headerNode).toBeDefined();
+
+    const hostOrder = tree.root.findAll(
+      (node) => typeof node.type === 'string',
+    );
+
+    expect(hostOrder.indexOf(headerNode!)).toBeGreaterThanOrEqual(0);
+    expect(hostOrder.indexOf(headerNode!)).toBeLessThan(
+      hostOrder.indexOf(banner!),
+    );
+  });
+
   it('ignores an already-ongoing order and only releases on a new confirmation', async () => {
     mockStoredUserOrders = [{ ...CONFIRMED_ORDER }];
-    const tree = await renderOrdersScreen();
+    const tree = await renderCheckoutScreen();
     addItem(tree);
     expect(bannerCount(tree)).toBe(1);
 

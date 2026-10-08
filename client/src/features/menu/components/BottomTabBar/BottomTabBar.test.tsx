@@ -1,24 +1,22 @@
 import { act } from 'react';
+import { StyleSheet } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { dimensions } from '../../../../theme/dimensions';
+import { spacing } from '../../../../theme/spacing';
 import { BottomTabBar } from './BottomTabBar';
 
 async function renderBar(
   activeTab: 'menu' | 'orders' | 'tickets',
   onSelect: (tab: 'menu' | 'orders' | 'tickets') => void,
-  ordersDot = false,
 ) {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
       <ThemeProvider>
-        <BottomTabBar
-          activeTab={activeTab}
-          onSelect={onSelect}
-          ordersDot={ordersDot}
-        />
+        <BottomTabBar activeTab={activeTab} onSelect={onSelect} />
       </ThemeProvider>,
     );
   });
@@ -44,20 +42,24 @@ describe('BottomTabBar', () => {
     ).toBe(false);
   });
 
-  it('shows the orders dot only on the orders tab while the cart has items', async () => {
-    const empty = await renderBar('menu', () => {});
-    expect(() => empty.root.findByProps({ testID: 'orders-dot' })).toThrow();
+  it('caps at the same content width and horizontal padding as the header and body', async () => {
+    const tree = await renderBar('menu', () => {});
 
-    const withDot = await renderBar('menu', () => {}, true);
-    const dot = withDot.root.findByProps({ testID: 'orders-dot' });
-    const flatStyle = Array.isArray(dot.props.style)
-      ? Object.assign({}, ...dot.props.style.filter(Boolean))
-      : dot.props.style;
-    expect(flatStyle).toEqual(
-      expect.objectContaining({
-        backgroundColor: expect.any(String),
-      }),
+    const bar = StyleSheet.flatten(
+      tree.root.findByProps({ testID: 'bottom-tab-bar' }).props.style,
     );
+
+    expect(bar.maxWidth).toBe(dimensions.menuCardMaxWidth);
+    expect(bar.alignSelf).toBe('center');
+    expect(bar.width).toBe('100%');
+    expect(bar.paddingHorizontal).toBe(spacing.xl);
+  });
+
+  it('never renders a cart indicator on the orders tab', async () => {
+    for (const activeTab of ['menu', 'orders', 'tickets'] as const) {
+      const tree = await renderBar(activeTab, () => {});
+      expect(() => tree.root.findByProps({ testID: 'orders-dot' })).toThrow();
+    }
   });
 
   it('reports tab presses for routing', async () => {

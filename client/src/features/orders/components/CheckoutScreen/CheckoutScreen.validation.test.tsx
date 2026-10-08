@@ -66,7 +66,6 @@ let mockStoredUserOrders: unknown[] | null;
 jest.mock('../../services/userOrdersStorage', () => ({
   USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
   loadUserOrders: () => Promise.resolve(mockStoredUserOrders),
-  loadUserOrderCounts: () => Promise.resolve(null),
   saveUserOrders: () => Promise.resolve(),
   optimisticallySetUserOrderStatus: jest.fn().mockResolvedValue(undefined),
   fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
@@ -110,7 +109,7 @@ import { CartProvider, useCart } from '../../../cart/context/CartContext';
 import { MenuDataProvider } from '../../../menu/context/MenuDataContext';
 import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
-import { OrdersScreen } from './OrdersScreen';
+import { CheckoutScreen } from './CheckoutScreen';
 
 function SessionRoleSetter() {
   const session = useSession();
@@ -136,7 +135,7 @@ async function renderWithValidation(
               <PaymentLockProvider>
                 <SessionRoleSetter />
                 <TapToAdd itemId="breakfast-aloo-paratha" />
-                <OrdersScreen />
+                <CheckoutScreen role="user" />
               </PaymentLockProvider>
             </CartProvider>
           </MenuDataProvider>
@@ -154,7 +153,7 @@ async function renderWithValidation(
   return tree;
 }
 
-describe('OrdersScreen — minimum quantity warnings', () => {
+describe('CheckoutScreen — minimum quantity warnings', () => {
   beforeEach(() => {
     mockStoredUserOrders = null;
   });

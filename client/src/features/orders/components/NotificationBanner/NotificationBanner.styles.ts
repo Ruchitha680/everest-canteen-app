@@ -11,6 +11,7 @@ export const createStyles = ({
   StyleSheet.create({
     shadowWrap: {
       ...shadow,
+      marginTop: spacing.md,
       marginBottom: spacing.lg,
     },
     card: {
@@ -26,7 +27,7 @@ export const createStyles = ({
     },
     content: {
       flex: 1,
-      paddingVertical: spacing.lg,
+      paddingVertical: spacing.md,
       paddingLeft: spacing.lg,
       paddingRight: spacing.xl + spacing.sm,
     },
@@ -70,7 +71,7 @@ export const createStyles = ({
     },
     enableButton: {
       alignSelf: 'flex-start',
-      marginTop: spacing.md,
+      marginTop: spacing.sm,
       minWidth: 96,
       minHeight: 38,
       paddingHorizontal: spacing.lg,

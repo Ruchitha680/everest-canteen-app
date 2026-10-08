@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 
-import type { Theme } from '../../../../theme/theme';
-import { dimensions } from '../../../../theme/dimensions';
+import type { Theme } from '../../theme/theme';
+import { dimensions } from '../../theme/dimensions';
 
 export function createStyles(theme: Theme, topInset: number = 0) {
   const { colors, spacing, typography } = theme;
@@ -13,15 +13,10 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       borderBottomColor: colors.border,
       paddingTop: spacing.m + topInset,
       paddingBottom: spacing.m,
-      alignSelf: 'center',
-      width: '100%',
-      maxWidth: dimensions.menuCardMaxWidth - spacing.l * 2,
-    },
-    headerInnerWrap: {
+      paddingHorizontal: spacing.lg,
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.l,
     },
     headerInner: {
       flexDirection: 'row',

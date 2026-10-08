@@ -1,0 +1,366 @@
+jest.mock('../../../profile/hooks/useProfile', () => ({
+  useProfile: () => ({ state: { status: 'loading' }, retry: jest.fn() }),
+}));
+
+jest.mock('../../../profile/hooks/useNotificationPreference', () => ({
+  useNotificationPreference: () => ({
+    enabled: true,
+    setEnabled: jest.fn(),
+  }),
+}));
+
+jest.mock('react-native-webview', () => ({
+  WebView: 'WebView',
+}));
+
+jest.mock('firebase/auth', () => ({
+  onAuthStateChanged: jest.fn(() => jest.fn()),
+  signOut: jest.fn(),
+}));
+
+import { act } from 'react';
+import { Text } from 'react-native';
+import renderer from 'react-test-renderer';
+
+jest.mock('expo-router', () => ({
+  Redirect: () => null,
+  useRouter: () => ({
+    back: jest.fn(),
+    replace: jest.fn(),
+    push: jest.fn(),
+    navigate: jest.fn(),
+    dismissTo: jest.fn(),
+    canGoBack: jest.fn(() => true),
+  }),
+  useIsFocused: () => true,
+  useLocalSearchParams: () => ({}),
+  useFocusEffect: () => {},
+}));
+
+jest.mock('../../../cart/services/cartApi', () => ({
+  addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+  getCart: jest.fn().mockResolvedValue(null),
+  removeCartItemLocally: jest
+    .fn()
+    .mockResolvedValue({ ok: true, synced: false }),
+  setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+}));
+
+jest.mock('../../../cart/services/cartStorage', () => ({
+  loadCartQuantities: jest.fn().mockResolvedValue({}),
+  saveCartQuantities: jest.fn().mockResolvedValue(undefined),
+  clearCartQuantities: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock('../../../../services/firebase/firebase', () => ({
+  getFirebaseAuth: () => ({
+    currentUser: { uid: 'user-1', getIdToken: async () => 'tok-1' },
+  }),
+  getFirebaseFirestore: () => ({}),
+}));
+jest.mock('../../../payments/services/paymentsApi', () => ({
+  createCheckoutSession: jest.fn(),
+  confirmAndCreateOrder: jest.fn(),
+  resolvePaymentStatus: jest.fn(),
+}));
+jest.mock('../../../payments/services/pendingPaymentStorage', () => ({
+  storePendingPayment: jest.fn(() => Promise.resolve()),
+  clearPendingPayment: jest.fn(() => Promise.resolve()),
+  readPendingPayment: jest.fn(() => Promise.resolve(null)),
+}));
+jest.mock('../../../payments/services/razorpayCheckout', () => ({
+  openCheckout: jest.fn(),
+  isNativeRazorpayAvailable: jest.fn(() => false),
+}));
+jest.mock('../../services/ordersApi', () => ({
+  listOrders: jest.fn().mockResolvedValue({ orders: [] }),
+}));
+
+jest.mock('../../services/userOrdersStorage', () => ({
+  USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
+  loadUserOrders: () => Promise.resolve(null),
+  saveUserOrders: () => Promise.resolve(),
+  optimisticallySetUserOrderStatus: jest.fn().mockResolvedValue(undefined),
+  fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
+  subscribeToUserOrders: () => jest.fn(),
+}));
+
+jest.mock('../../../cart/hooks/useCartValidation', () => ({
+  useCartValidation: () => ({
+    hasUnavailableItems: false,
+    hasQuantityViolations: false,
+    canPlaceOrder: true,
+    itemValidations: [],
+  }),
+}));
+
+jest.mock('../../../cart/hooks/useHasUnavailableInCart', () => ({
+  useHasUnavailableInCart: () => false,
+}));
+
+jest.mock('../../../cart/context/CartWarningContext', () => ({
+  CartWarningProvider: ({ children }: { children: React.ReactNode }) =>
+    children,
+  useCartWarning: () => ({
+    pendingRemovals: [],
+    recordRemoval: jest.fn(),
+    consumeRemovals: jest.fn(() => []),
+  }),
+}));
+
+jest.mock('../../../toast/context/ToastContext', () => ({
+  useToast: () => ({
+    show: jest.fn(),
+    dismiss: jest.fn(),
+    isActive: () => false,
+  }),
+  ToastProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+jest.mock('../../../menu/hooks/useAndroidBackToMenu', () => ({
+  useAndroidBackToMenu: jest.fn(),
+}));
+
+import strings from '../../../../constants/strings.json';
+import {
+  SessionProvider,
+  useSession,
+} from '../../../auth/context/SessionContext';
+import { CartProvider, useCart } from '../../../cart/context/CartContext';
+import { MenuDataProvider } from '../../../menu/context/MenuDataContext';
+import { PaymentLockProvider } from '../../context/PaymentLockContext';
+import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { CheckoutScreen } from './CheckoutScreen';
+import { darkColors, lightColors } from '../../../../theme/colors';
+import { dimensions } from '../../../../theme/dimensions';
+import { spacing } from '../../../../theme/spacing';
+
+function SessionRoleSetter() {
+  const session = useSession();
+  return <Text onPress={() => session.setRole('user')}>role</Text>;
+}
+
+function CartItemAdder({ itemId }: { itemId: string }) {
+  const { increment } = useCart();
+  return <Text onPress={() => increment(itemId)}>{`add-${itemId}`}</Text>;
+}
+
+async function renderCheckout(
+  colorScheme: 'light' | 'dark' = 'light',
+  isCompact = false,
+) {
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(
+      <ThemeProvider colorScheme={colorScheme}>
+        <SessionProvider>
+          <MenuDataProvider>
+            <CartProvider>
+              <PaymentLockProvider>
+                <SessionRoleSetter />
+                <CartItemAdder itemId="breakfast-aloo-paratha" />
+                <CartItemAdder itemId="snacks-samosa" />
+                <CheckoutScreen role="user" isCompact={isCompact} />
+              </PaymentLockProvider>
+            </CartProvider>
+          </MenuDataProvider>
+        </SessionProvider>
+      </ThemeProvider>,
+    );
+  });
+  act(() => {
+    tree.root.findByProps({ children: 'role' }).props.onPress();
+  });
+  for (const itemId of ['breakfast-aloo-paratha', 'snacks-samosa']) {
+    const add = tree.root.findByProps({ children: `add-${itemId}` });
+    await act(async () => {
+      add.props.onPress();
+    });
+  }
+  return tree;
+}
+
+function flatStyle(
+  node: renderer.ReactTestInstance | null | undefined,
+): Record<string, unknown> {
+  const style = node?.props?.style;
+  if (!style) {
+    return {};
+  }
+  return Array.isArray(style)
+    ? Object.assign({}, ...style.filter(Boolean))
+    : (style as Record<string, unknown>);
+}
+
+function bodyNode(tree: renderer.ReactTestRenderer) {
+  return tree.root.findByProps({ testID: 'checkout-screen' });
+}
+
+function shellNode(tree: renderer.ReactTestRenderer) {
+  return tree.root.findByProps({ testID: 'checkout-shell' });
+}
+
+function pressableStyle(
+  node: renderer.ReactTestInstance,
+): Record<string, unknown> {
+  const style = node.props.style;
+  const raw = typeof style === 'function' ? style({ pressed: false }) : style;
+  if (!raw) {
+    return {};
+  }
+  return Array.isArray(raw)
+    ? Object.assign({}, ...raw.filter(Boolean))
+    : (raw as Record<string, unknown>);
+}
+
+function cartCardStyle(tree: renderer.ReactTestRenderer) {
+  let node: renderer.ReactTestInstance | null = tree.root.findByProps({
+    testID: 'order-line-breakfast-aloo-paratha',
+  });
+
+  while (node) {
+    const style = flatStyle(node);
+    if (style.overflow === 'hidden' && style.backgroundColor) {
+      return style;
+    }
+    node = node.parent;
+  }
+
+  throw new Error('cart card not found');
+}
+
+function expectOutsideScrollingBody(
+  tree: renderer.ReactTestRenderer,
+  testID: string,
+) {
+  let node: renderer.ReactTestInstance | null = tree.root.findByProps({
+    testID,
+  });
+
+  expect(node).toBeDefined();
+
+  while (node) {
+    expect(node.props?.testID).not.toBe('checkout-screen');
+    expect(flatStyle(node).overflow).not.toBe('hidden');
+    node = node.parent;
+  }
+}
+
+describe('CheckoutScreen responsive layout and theming', () => {
+  it('caps the shell at the menu card max width, self-centres it and owns the gutter', async () => {
+    const tree = await renderCheckout();
+
+    const style = flatStyle(shellNode(tree)!);
+    expect(style.maxWidth).toBe(dimensions.menuCardMaxWidth);
+    expect(style.alignSelf).toBe('center');
+    expect(style.width).toBe('100%');
+    expect(style.paddingHorizontal).toBe(spacing.xl);
+  });
+
+  it('keeps the same cap when the palette is dark', async () => {
+    const tree = await renderCheckout('dark');
+
+    const style = flatStyle(shellNode(tree)!);
+    expect(style.maxWidth).toBe(dimensions.menuCardMaxWidth);
+    expect(style.alignSelf).toBe('center');
+  });
+
+  it('still sizes the Place Order button on a narrow viewport', async () => {
+    const tree = await renderCheckout('light', true);
+
+    expect(
+      pressableStyle(tree.root.findByProps({ testID: 'place-order-button' })),
+    ).toEqual(expect.objectContaining({ minHeight: 48, borderRadius: 18 }));
+  });
+
+  it('pins the Place Order bar outside the scrolling body so it cannot scroll away', async () => {
+    const tree = await renderCheckout();
+
+    expectOutsideScrollingBody(tree, 'place-order-footer');
+  });
+
+  it('pins the header outside the scrolling body so it cannot scroll away', async () => {
+    const tree = await renderCheckout();
+
+    expectOutsideScrollingBody(tree, 'checkout-header');
+  });
+
+  it('gives the header, the scrolling body and the Place Order bar one width', async () => {
+    const tree = await renderCheckout();
+
+    const shell = flatStyle(shellNode(tree)!);
+
+    for (const testID of ['checkout-header', 'place-order-footer']) {
+      const bar = flatStyle(tree.root.findByProps({ testID }));
+      expect(bar.maxWidth).toBe(shell.maxWidth);
+      expect(bar.alignSelf).toBe('center');
+      expect(bar.width).toBe('100%');
+    }
+
+    const body = flatStyle(bodyNode(tree)!);
+    expect(body.maxWidth).toBeUndefined();
+    expect(body.alignSelf).toBeUndefined();
+    expect(body.width).toBeUndefined();
+    expect(body.paddingHorizontal).toBeUndefined();
+  });
+
+  it('lets the Place Order button span the full bar', async () => {
+    const tree = await renderCheckout();
+
+    const footer = flatStyle(
+      tree.root.findByProps({ testID: 'place-order-footer' }),
+    );
+    expect(footer.paddingBottom).toBe(spacing.lg);
+  });
+
+  it('renders every cart line inside the body with no empty or loading branch', async () => {
+    const tree = await renderCheckout();
+
+    expect(
+      tree.root.findByProps({ testID: 'order-line-breakfast-aloo-paratha' }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'order-line-snacks-samosa' }),
+    ).toBeDefined();
+    expect(() => tree.root.findByProps({ testID: 'checkout-empty' })).toThrow();
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-processing' }),
+    ).toThrow();
+  });
+
+  it('drives the cart card and totals from the active palette', async () => {
+    const light = await renderCheckout('light');
+    const dark = await renderCheckout('dark');
+
+    expect(cartCardStyle(light).backgroundColor).toBe(lightColors.card);
+    expect(cartCardStyle(dark).backgroundColor).toBe(darkColors.card);
+    expect(cartCardStyle(light).backgroundColor).not.toBe(
+      cartCardStyle(dark).backgroundColor,
+    );
+
+    expect(
+      flatStyle(light.root.findByProps({ testID: 'orders-grand-total' })).color,
+    ).toBe(lightColors.orangeValue);
+    expect(
+      flatStyle(dark.root.findByProps({ testID: 'orders-grand-total' })).color,
+    ).toBe(darkColors.orangeValue);
+  });
+
+  it('drives the shared header title from the active palette', async () => {
+    for (const [colorScheme, colors] of [
+      ['light', lightColors],
+      ['dark', darkColors],
+    ] as const) {
+      const tree = await renderCheckout(colorScheme);
+      expect(
+        tree.root.findByProps({ children: strings.checkout.title }),
+      ).toBeDefined();
+      const title = tree.root.findAll(
+        (node) =>
+          typeof node.type === 'string' &&
+          node.props?.children === strings.checkout.title,
+      )[0]!;
+      expect(flatStyle(title).color).toBe(colors.heading);
+    }
+  });
+});

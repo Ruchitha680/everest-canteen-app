@@ -75,7 +75,6 @@ jest.mock('../../services/ordersApi', () => ({
 jest.mock('../../services/userOrdersStorage', () => ({
   USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
   loadUserOrders: () => Promise.resolve(null),
-  loadUserOrderCounts: () => Promise.resolve(null),
   saveUserOrders: () => Promise.resolve(),
   optimisticallySetUserOrderStatus: jest.fn().mockResolvedValue(undefined),
   fetchAndCacheRemoteUserOrders: jest.fn().mockResolvedValue(null),
@@ -151,9 +150,9 @@ import {
 import { CartProvider, useCart } from '../../../cart/context/CartContext';
 import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
-import { OrdersScreen } from './OrdersScreen';
+import { CheckoutScreen } from './CheckoutScreen';
 
-const BANNER_TEST_ID = 'orders-notification-banner';
+const BANNER_TEST_ID = 'checkout-notification-banner';
 const POPUP_TITLE = 'notification-popup-title';
 const POPUP_CLOSE = 'notification-popup-close';
 
@@ -167,7 +166,7 @@ function CartItemAdder() {
   return <Text onPress={() => increment('item-1')}>add</Text>;
 }
 
-async function renderOrdersScreen() {
+async function renderCheckoutScreen() {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
@@ -175,7 +174,7 @@ async function renderOrdersScreen() {
         <SessionProvider>
           <CartProvider>
             <PaymentLockProvider>
-              <OrdersScreen />
+              <CheckoutScreen role="user" />
               <SessionRoleSetter />
               <CartItemAdder />
             </PaymentLockProvider>
@@ -217,7 +216,7 @@ function pressEnable(tree: renderer.ReactTestRenderer): void {
   });
 }
 
-describe('OrdersScreen notification permission popup (web)', () => {
+describe('CheckoutScreen notification permission popup (web)', () => {
   const originalOS = Platform.OS;
 
   beforeEach(() => {
@@ -232,14 +231,14 @@ describe('OrdersScreen notification permission popup (web)', () => {
 
   it('does not show the popup while notifications are enabled', async () => {
     mockNotificationsEnabled = true;
-    const tree = await renderOrdersScreen();
+    const tree = await renderCheckoutScreen();
     addItem(tree);
     expect(bannerCount(tree)).toBe(0);
     expect(popupTitleCount(tree)).toBe(0);
   });
 
   it('shows the popup when Enable is pressed on web', async () => {
-    const tree = await renderOrdersScreen();
+    const tree = await renderCheckoutScreen();
     addItem(tree);
     expect(bannerCount(tree)).toBe(1);
 
@@ -252,7 +251,7 @@ describe('OrdersScreen notification permission popup (web)', () => {
   });
 
   it('does not directly enable notifications when Enable is pressed on web', async () => {
-    const tree = await renderOrdersScreen();
+    const tree = await renderCheckoutScreen();
     addItem(tree);
 
     pressEnable(tree);
@@ -261,7 +260,7 @@ describe('OrdersScreen notification permission popup (web)', () => {
   });
 
   it('dismisses the popup via the X button', async () => {
-    const tree = await renderOrdersScreen();
+    const tree = await renderCheckoutScreen();
     addItem(tree);
     pressEnable(tree);
     expect(popupTitleCount(tree)).toBe(1);

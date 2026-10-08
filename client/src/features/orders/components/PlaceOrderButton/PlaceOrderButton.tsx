@@ -10,6 +10,7 @@ interface PlaceOrderButtonProps {
   amount: string;
   disabled: boolean;
   onPress: () => void;
+  bottomInset?: number;
 }
 
 export function PlaceOrderButton({
@@ -17,16 +18,18 @@ export function PlaceOrderButton({
   amount,
   disabled,
   onPress,
+  bottomInset = 0,
 }: PlaceOrderButtonProps) {
   const theme = useTheme();
   const responsive = useResponsive();
+
   const styles = useMemo(
-    () => createStyles(theme, { scale: responsive.scale }),
-    [theme, responsive.width],
+    () => createStyles(theme, { scale: responsive.scale }, bottomInset),
+    [theme, responsive.scale, bottomInset],
   );
 
   return (
-    <View style={styles.area}>
+    <View style={styles.area} testID="place-order-footer">
       <Pressable
         testID="place-order-button"
         onPress={onPress}

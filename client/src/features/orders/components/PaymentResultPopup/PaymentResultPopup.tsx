@@ -23,13 +23,24 @@ export function PaymentResultPopup({
   const theme = useTheme();
   const responsive = useResponsive();
   const [cardVisible, setCardVisible] = useState(false);
+  const hadPopupRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   useEffect(() => {
+    const hadPopup = hadPopupRef.current;
+    hadPopupRef.current = popup !== null;
+
     if (!popup) {
+      setCardVisible(false);
       return;
     }
+
+    if (hadPopup) {
+      setCardVisible(true);
+      return;
+    }
+
     setCardVisible(false);
     const reveal = setTimeout(() => setCardVisible(true), 50);
     return () => clearTimeout(reveal);
