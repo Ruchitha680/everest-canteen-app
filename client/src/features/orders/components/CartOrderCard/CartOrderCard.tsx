@@ -111,25 +111,35 @@ export function CartOrderCard({
           </Text>
 
           <Text style={styles.requestText}>{cart.cookingRequest}</Text>
+
+          <Pressable
+            testID="cart-edit-cooking-request"
+            onPress={() => setCustomizeOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              strings.orders.editCookingRequestAccessibilityLabel
+            }
+            hitSlop={10}
+          >
+            <MaterialIcons name="edit" size={16} color={theme.colors.accent} />
+          </Pressable>
         </View>
-      ) : null}
+      ) : (
+        <Pressable
+          testID="cart-customize"
+          onPress={() => setCustomizeOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={strings.orders.customizeOrderAccessibilityLabel}
+          style={styles.customizeButton}
+          hitSlop={8}
+        >
+          <MaterialIcons name="notes" size={14} color={theme.colors.accent} />
 
-      <Pressable
-        testID="cart-customize"
-        onPress={() => setCustomizeOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={strings.orders.customizeOrderAccessibilityLabel}
-        style={styles.customizeButton}
-        hitSlop={8}
-      >
-        <MaterialIcons name="notes" size={14} color={theme.colors.accent} />
-
-        <Text style={styles.customizeLabel}>
-          {cart.cookingRequest
-            ? strings.orders.editCookingRequest
-            : strings.orders.customizeOrder}
-        </Text>
-      </Pressable>
+          <Text style={styles.customizeLabel}>
+            {strings.orders.customizeOrder}
+          </Text>
+        </Pressable>
+      )}
 
       <CartSalesFooter totals={totals} isCompact={isCompact} />
 
