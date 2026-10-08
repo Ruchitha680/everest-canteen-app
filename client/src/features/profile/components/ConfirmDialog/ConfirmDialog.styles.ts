@@ -1,13 +1,7 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  fonts,
-}: Theme) =>
+export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
     content: {
       alignItems: 'center',
@@ -24,9 +18,7 @@ export const createStyles = ({
       marginBottom: spacing.xs,
     },
     title: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.md + 2,
-      color: colors.heading,
+      ...typography.textStyles.modalHeading,
       textAlign: 'center',
     },
     message: {
