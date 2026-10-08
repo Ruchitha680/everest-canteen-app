@@ -126,11 +126,12 @@ export const createStyles = ({
     cookingRequest: {
       alignSelf: 'stretch',
       backgroundColor: colors.card,
-      borderRadius: radius.control,
-      borderWidth: 1.2,
+      borderRadius: radius.field,
+      borderWidth: 1.5,
       borderColor: colors.accent,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      justifyContent: 'center',
     },
     cookingRequestLabel: {
       fontFamily: typography.family.medium,
@@ -140,20 +141,8 @@ export const createStyles = ({
     cookingRequestText: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.xs,
-      color: colors.accent,
-      ...typography.wrap,
-    },
-    cookingRequestDisclaimer: {
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-      marginTop: spacing.xs,
-      paddingTop: spacing.xs,
-    },
-    cookingRequestDisclaimerText: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.xs,
       lineHeight: typography.size.xs + 4,
-      color: colors.error,
+      color: colors.accent,
       ...typography.wrap,
     },
     totalBand: {
