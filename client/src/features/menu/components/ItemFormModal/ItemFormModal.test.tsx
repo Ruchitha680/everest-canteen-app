@@ -140,7 +140,7 @@ describe('ItemFormModal', () => {
       'form-item-name',
       'form-item-description',
       'form-item-price',
-      'form-item-min-qty',
+      'form-item-qty',
       'form-category',
       'form-cancel',
       'form-save',
@@ -149,10 +149,10 @@ describe('ItemFormModal', () => {
     }
   });
 
-  it('defaults Min Qty to 1 and the category to the active tab', async () => {
+  it('defaults Quantity to 1 and the category to the active tab', async () => {
     const { tree } = await renderModal({ defaultCategoryId: 'lunch' });
 
-    expect(findOne(tree, 'form-item-min-qty-count').props.children).toBe(1);
+    expect(findOne(tree, 'form-item-qty-count').props.children).toBe(1);
     expect(findOne(tree, 'form-category').props.accessibilityLabel).toBe(
       strings.menu.itemCategoryLabel,
     );
@@ -206,7 +206,7 @@ describe('ItemFormModal', () => {
     }
   });
 
-  it('clamps Min Qty to the 1–20 stepper range', async () => {
+  it('clamps Quantity to the 1–20 stepper range', async () => {
     const drafts: ItemDraft[] = [];
     const { tree } = await renderModal({
       onSave: (draft) => {
@@ -214,8 +214,8 @@ describe('ItemFormModal', () => {
       },
     });
 
-    const increment = () => findOne(tree, 'form-item-min-qty-increment');
-    const decrement = () => findOne(tree, 'form-item-min-qty-decrement');
+    const increment = () => findOne(tree, 'form-item-qty-increment');
+    const decrement = () => findOne(tree, 'form-item-qty-decrement');
 
     expect(decrement().props.accessibilityState.disabled).toBe(true);
     for (
@@ -227,7 +227,7 @@ describe('ItemFormModal', () => {
         increment().props.onPress();
       });
     }
-    expect(findOne(tree, 'form-item-min-qty-count').props.children).toBe(20);
+    expect(findOne(tree, 'form-item-qty-count').props.children).toBe(20);
     expect(increment().props.accessibilityState.disabled).toBe(true);
 
     await act(async () => {
@@ -261,7 +261,7 @@ describe('ItemFormModal', () => {
     expect(findOne(tree, 'form-error-price').props.children).toBe(
       strings.menu.priceRequired,
     );
-    expect(() => findOne(tree, 'form-error-min-qty')).toThrow();
+    expect(findOne(tree, 'form-item-qty-count').props.children).toBe(1);
     expect(drafts).toHaveLength(0);
   });
   it('treats a whitespace-only name as empty', async () => {
@@ -410,7 +410,6 @@ describe('ItemFormModal', () => {
       description: 'Chilled',
       price: 60.49,
       minQuantity: 1,
-      maxQuantity: 20,
       categoryId: 'drinks',
       imagePreviewUri: undefined,
       removeImage: false,
@@ -457,9 +456,7 @@ describe('ItemFormModal', () => {
     expect(findOne(session.tree, 'form-item-name').props.value).toBe('');
     expect(findOne(session.tree, 'form-item-description').props.value).toBe('');
     expect(findOne(session.tree, 'form-item-price').props.value).toBe('');
-    expect(
-      findOne(session.tree, 'form-item-min-qty-count').props.children,
-    ).toBe(1);
+    expect(findOne(session.tree, 'form-item-qty-count').props.children).toBe(1);
     expect(() => findOne(session.tree, 'form-error-name')).toThrow();
   });
 
@@ -478,7 +475,7 @@ describe('ItemFormModal', () => {
 
     expect(findOne(tree, 'form-item-name').props.value).toBe('Masala Dosa');
     expect(findOne(tree, 'form-item-price').props.value).toBe('50');
-    expect(findOne(tree, 'form-item-min-qty-count').props.children).toBe(2);
+    expect(findOne(tree, 'form-item-qty-count').props.children).toBe(2);
     expect(
       tree.root.findByProps({ children: strings.menu.editItemTitle }),
     ).toBeDefined();
@@ -776,7 +773,7 @@ describe('ItemFormModal', () => {
       expect(drafts[0]?.imagePreviewUri).toBe(PREPARED_PHOTO.uri);
     });
 
-    it('keeps the pending photo out of the photo-less draft', async () => {
+    it('keeps the Add Item button disabled until a photo is chosen', async () => {
       const drafts: ItemDraft[] = [];
       const { tree } = await renderModal({
         onSave: (d) => {
@@ -785,11 +782,24 @@ describe('ItemFormModal', () => {
       });
 
       await fillValidItem(tree);
+
+      expect(findOne(tree, 'form-save').props.disabled).toBe(true);
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+      expect(drafts).toHaveLength(0);
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+
+      expect(findOne(tree, 'form-save').props.disabled).toBe(false);
       await act(async () => {
         findOne(tree, 'form-save').props.onPress();
       });
 
-      expect(drafts[0]?.imagePreviewUri).toBeUndefined();
+      expect(drafts).toHaveLength(1);
+      expect(drafts[0]?.imagePreviewUri).toBe(PREPARED_PHOTO.uri);
     });
 
     it('replaces an existing photo with the newly picked one', async () => {
@@ -834,7 +844,7 @@ describe('ItemFormModal', () => {
       expect(drafts[0]?.imagePreviewUri).toBeUndefined();
     });
 
-    it('shows an error and keeps saving enabled when the picker fails', async () => {
+    it('shows the picker error and blocks saving without a photo', async () => {
       mockPickMenuImage.mockRejectedValue(
         new Error(
           'Photo library permission is required to add or replace a photo.',
@@ -854,10 +864,11 @@ describe('ItemFormModal', () => {
 
       expect(findOne(tree, 'form-item-photo-error')).toBeDefined();
       expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
+      expect(findOne(tree, 'form-save').props.disabled).toBe(true);
       await act(async () => {
         findOne(tree, 'form-save').props.onPress();
       });
-      expect(drafts).toHaveLength(1);
+      expect(drafts).toHaveLength(0);
     });
 
     it('clears a stale photo error once a pick succeeds', async () => {
@@ -1059,7 +1070,11 @@ describe('ItemFormModal', () => {
       const onSave = jest.fn(() =>
         Promise.resolve({ photoUrl: null, photoError: null }),
       );
-      const { tree } = await renderModal({ onSave });
+      const { tree } = await renderModal({
+        onSave,
+        item: ITEM_WITH_PHOTO,
+        isEdit: true,
+      });
 
       await fillValidItem(tree);
       await act(async () => {

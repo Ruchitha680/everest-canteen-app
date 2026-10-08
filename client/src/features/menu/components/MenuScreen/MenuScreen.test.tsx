@@ -390,7 +390,7 @@ describe('MenuScreen', () => {
     await typeInto('form-item-description', 'Warm honey lemon tea');
     await typeInto('form-item-price', '45');
     await act(async () => {
-      findOne(tree, 'form-item-min-qty-increment').props.onPress();
+      findOne(tree, 'form-item-qty-increment').props.onPress();
     });
 
     await pressSelectTrigger(tree, 'form-category');

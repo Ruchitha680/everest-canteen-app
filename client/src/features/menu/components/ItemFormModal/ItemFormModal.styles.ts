@@ -40,7 +40,8 @@ export const createStyles = ({
     },
     fieldRow: {
       flexDirection: 'row',
-      gap: spacing.sm,
+      gap: spacing.xl,
+      width: '80%',
     },
     halfField: {
       flex: 1,
@@ -50,18 +51,48 @@ export const createStyles = ({
       flex: 0.85,
     },
     stepperShell: {
+      flexDirection: 'row',
+      alignItems: 'center',
       backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.inputBorder,
       borderRadius: radius.field,
       overflow: 'hidden',
       height: FIELD_BOX_HEIGHT,
-      paddingHorizontal: spacing.sm,
+    },
+    quantityValue: {
+      flex: 1.5,
+      minWidth: 44,
+      paddingLeft: spacing.lg,
+      paddingRight: spacing.sm,
+      fontFamily: fonts.regular,
+      fontSize: typography.size.md,
+      color: colors.text,
+    },
+    quantityDivider: {
+      width: 1,
+      alignSelf: 'stretch',
+      backgroundColor: colors.inputBorder,
+    },
+    quantityAction: {
+      flex: 1,
+      alignSelf: 'stretch',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    stepperSlot: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
+    quantityActionPressed: {
+      backgroundColor: colors.actionBg,
+    },
+    quantityActionDisabled: {
+      opacity: 0.4,
+    },
+    quantitySymbol: {
+      fontFamily: fonts.bold,
+      fontSize: typography.size.sm + 2,
+      color: colors.accent,
+    },
+    quantitySymbolDisabled: {
+      color: colors.disabled,
     },
     photoTile: {
       borderRadius: radius.control,
@@ -159,14 +190,13 @@ export const createStyles = ({
       textAlign: 'center',
     },
     changePhotoButton: {
-      alignSelf: 'flex-start',
+      alignSelf: 'stretch',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.sm,
       marginTop: 'auto',
-      minWidth: 320,
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: spacing.lg,
       paddingVertical: spacing.lg,
       borderRadius: radius.field,
       borderWidth: 1,

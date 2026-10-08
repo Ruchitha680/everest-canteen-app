@@ -155,6 +155,9 @@ export function validateDraft(
     description: validateDescription(fields.description),
     price: validatePrice(fields.price),
     minQty: validateMinQty(fields.minQuantity),
-    maxQty: validateMaxQty(fields.maxQuantity, fields.minQuantity),
+    maxQty:
+      fields.maxQuantity === undefined
+        ? null
+        : validateMaxQty(fields.maxQuantity, fields.minQuantity),
   };
 }

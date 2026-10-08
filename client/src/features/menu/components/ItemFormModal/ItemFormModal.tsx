@@ -11,7 +11,6 @@ import { Images, Upload } from 'lucide-react-native';
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
 import { AppSelect } from '../../../../components/AppSelect/AppSelect';
-import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { MenuCategory, MenuItem } from '../../types';
@@ -58,12 +57,9 @@ interface ItemFormModalProps {
   onClose: () => void;
 }
 
-const DEFAULT_MIN_QUANTITY = 1;
-const DEFAULT_MAX_QUANTITY = 20;
-const MIN_QTY_FLOOR = 1;
-const MIN_QTY_CEILING = 20;
-const MAX_QTY_FLOOR = 1;
-const MAX_QTY_CEILING = 50;
+const DEFAULT_QUANTITY = 1;
+const QUANTITY_FLOOR = 1;
+const QUANTITY_CEILING = 20;
 
 export function ItemFormModal({
   visible,
@@ -92,8 +88,7 @@ export function ItemFormModal({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
-  const [minQuantity, setMinQuantity] = useState(DEFAULT_MIN_QUANTITY);
-  const [maxQuantity, setMaxQuantity] = useState(DEFAULT_MAX_QUANTITY);
+  const [quantity, setQuantity] = useState(DEFAULT_QUANTITY);
   const [categoryId, setCategoryId] = useState(
     resolveCategoryId(item?.categoryId),
   );
@@ -123,8 +118,7 @@ export function ItemFormModal({
     setName(item?.name ?? '');
     setDescription(item?.description ?? '');
     setPrice(item ? String(item.price) : '');
-    setMinQuantity(item?.minQuantity ?? DEFAULT_MIN_QUANTITY);
-    setMaxQuantity(item?.maxQuantity ?? DEFAULT_MAX_QUANTITY);
+    setQuantity(item?.minQuantity ?? DEFAULT_QUANTITY);
     setCategoryId(resolveCategoryId(item?.categoryId));
     setCategoryOpen(false);
     setErrors({});
@@ -140,6 +134,7 @@ export function ItemFormModal({
   const previewUri = pendingPhoto?.uri ?? storedPhoto;
   const hasPhoto = previewUri !== null;
   const photoBusy = photoPhase === 'loading';
+  const photoRequired = photosEnabled && !hasPhoto;
 
   const numericPrice = Number(price.trim());
   const canSave =
@@ -147,7 +142,11 @@ export function ItemFormModal({
     Number.isFinite(numericPrice) &&
     numericPrice > 0 &&
     numericPrice <= 500 &&
-    categoryId.length > 0;
+    categoryId.length > 0 &&
+    !photoRequired;
+
+  const atMinQuantity = quantity <= QUANTITY_FLOOR;
+  const atMaxQuantity = quantity >= QUANTITY_CEILING;
 
   function chooseCategory(id: string): void {
     setCategoryId(id);
@@ -158,14 +157,8 @@ export function ItemFormModal({
     );
   }
 
-  function changeMinQuantity(next: number): void {
-    setMinQuantity(Math.min(MIN_QTY_CEILING, Math.max(MIN_QTY_FLOOR, next)));
-    setErrors((current) => ({ ...current, minQty: undefined }));
-  }
-
-  function changeMaxQuantity(next: number): void {
-    setMaxQuantity(Math.min(MAX_QTY_CEILING, Math.max(MAX_QTY_FLOOR, next)));
-    setErrors((current) => ({ ...current, maxQty: undefined }));
+  function changeQuantity(next: number): void {
+    setQuantity(Math.min(QUANTITY_CEILING, Math.max(QUANTITY_FLOOR, next)));
   }
 
   async function choosePhoto(): Promise<void> {
@@ -189,13 +182,15 @@ export function ItemFormModal({
     if (submittingRef.current) {
       return;
     }
+    if (photoRequired) {
+      return;
+    }
     const nextErrors = validateDraft(
       {
         name,
         description,
         price,
-        minQuantity: String(minQuantity),
-        maxQuantity: String(maxQuantity),
+        minQuantity: String(quantity),
         categoryId,
       },
       items,
@@ -211,8 +206,7 @@ export function ItemFormModal({
       name: name.trim(),
       description: description.trim(),
       price: Math.floor(numericPrice * 100) / 100,
-      minQuantity,
-      maxQuantity,
+      minQuantity: quantity,
       categoryId,
       imagePreviewUri: pendingPhoto?.uri,
       removeImage: false,
@@ -314,60 +308,82 @@ export function ItemFormModal({
             </View>
             <View style={styles.halfField}>
               <View style={styles.fieldBlock}>
-                <Text style={styles.label}>{strings.menu.itemMinQtyLabel}</Text>
-                <View style={styles.stepperShell}>
-                  <View style={styles.stepperSlot}>
-                    <QuantityStepper
-                      testID="form-item-min-qty"
-                      quantity={minQuantity}
-                      min={MIN_QTY_FLOOR}
-                      max={MIN_QTY_CEILING}
-                      styleOverrides={{
-                        pill: { paddingVertical: theme.spacing.sm - 2 },
-                      }}
-                      onIncrement={() => {
-                        changeMinQuantity(minQuantity + 1);
-                      }}
-                      onDecrement={() => {
-                        changeMinQuantity(minQuantity - 1);
-                      }}
-                    />
-                  </View>
-                </View>
-                {errors.minQty ? (
-                  <Text style={styles.errorText} testID="form-error-min-qty">
-                    {errors.minQty}
+                <Text style={styles.label}>
+                  {strings.menu.itemQuantityLabel}
+                </Text>
+                <View style={styles.stepperShell} testID="form-item-qty">
+                  <Text
+                    testID="form-item-qty-count"
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    style={styles.quantityValue}
+                  >
+                    {quantity}
                   </Text>
-                ) : null}
-              </View>
-            </View>
-            <View style={styles.halfField}>
-              <View style={styles.fieldBlock}>
-                <Text style={styles.label}>{strings.menu.itemMaxQtyLabel}</Text>
-                <View style={styles.stepperShell}>
-                  <View style={styles.stepperSlot}>
-                    <QuantityStepper
-                      testID="form-item-max-qty"
-                      quantity={maxQuantity}
-                      min={MAX_QTY_FLOOR}
-                      max={MAX_QTY_CEILING}
-                      styleOverrides={{
-                        pill: { paddingVertical: theme.spacing.sm - 2 },
-                      }}
-                      onIncrement={() => {
-                        changeMaxQuantity(maxQuantity + 1);
-                      }}
-                      onDecrement={() => {
-                        changeMaxQuantity(maxQuantity - 1);
-                      }}
-                    />
-                  </View>
+                  <View style={styles.quantityDivider} />
+                  <Pressable
+                    testID="form-item-qty-decrement"
+                    accessibilityRole="button"
+                    accessibilityLabel="Decrease quantity"
+                    accessibilityState={{ disabled: atMinQuantity }}
+                    disabled={atMinQuantity}
+                    onPress={
+                      atMinQuantity
+                        ? undefined
+                        : () => {
+                            changeQuantity(quantity - 1);
+                          }
+                    }
+                    style={({ pressed }) => [
+                      styles.quantityAction,
+                      atMinQuantity ? styles.quantityActionDisabled : null,
+                      pressed && !atMinQuantity
+                        ? styles.quantityActionPressed
+                        : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.quantitySymbol,
+                        atMinQuantity ? styles.quantitySymbolDisabled : null,
+                      ]}
+                    >
+                      −
+                    </Text>
+                  </Pressable>
+                  <View style={styles.quantityDivider} />
+                  <Pressable
+                    testID="form-item-qty-increment"
+                    accessibilityRole="button"
+                    accessibilityLabel="Increase quantity"
+                    accessibilityState={{ disabled: atMaxQuantity }}
+                    disabled={atMaxQuantity}
+                    onPress={
+                      atMaxQuantity
+                        ? undefined
+                        : () => {
+                            changeQuantity(quantity + 1);
+                          }
+                    }
+                    style={({ pressed }) => [
+                      styles.quantityAction,
+                      atMaxQuantity ? styles.quantityActionDisabled : null,
+                      pressed && !atMaxQuantity
+                        ? styles.quantityActionPressed
+                        : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.quantitySymbol,
+                        atMaxQuantity ? styles.quantitySymbolDisabled : null,
+                      ]}
+                    >
+                      +
+                    </Text>
+                  </Pressable>
                 </View>
-                {errors.maxQty ? (
-                  <Text style={styles.errorText} testID="form-error-max-qty">
-                    {errors.maxQty}
-                  </Text>
-                ) : null}
               </View>
             </View>
           </View>
