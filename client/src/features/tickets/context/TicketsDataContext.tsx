@@ -152,7 +152,6 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
             }
           }
         }
-<<<<<<< HEAD
 
         applyTicketList(() =>
           resolved.filter((ticket) => matchesFilters(ticket, filters)),
@@ -167,19 +166,6 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
           );
         }
       }
-=======
-        applyTicketList(() => resolved);
-      } catch (error) {
-        if (!warnedSnapshotApplyFailed) {
-          warnedSnapshotApplyFailed = true;
-          logger.warn(
-            'Ticket snapshot could not be applied: keeping the previous list ' +
-              'until the next snapshot succeeds.',
-            error,
-          );
-        }
-      }
->>>>>>> d1a3b93b (chore: log ticket refresh and name lookup failures)
     };
     void fetchTickets(filters)
       .then(async (remote) => {

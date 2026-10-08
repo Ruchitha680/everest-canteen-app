@@ -109,7 +109,6 @@ export async function saveUserOrders(
   } catch (error) {
     logger.warn(`Orders write failed for "${USER_ORDERS_STORAGE_KEY}"`, error);
   }
->>>>>>> b2e7cb89 (chore: log local save failures for canteen status, kitchen queue and orders)
 }
 
 export async function clearUserOrders(): Promise<void> {
