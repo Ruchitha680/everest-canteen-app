@@ -21,22 +21,25 @@ export const createStyles = ({
       flexShrink: 1,
     },
     sheetContent: {
-      gap: spacing.xs + 2,
+      gap: spacing.xs,
+    },
+    field: {
+      marginBottom: 0,
     },
     fieldBlock: {
       gap: spacing.sm,
       marginBottom: spacing.lg,
     },
     label: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.sm,
-      color: colors.heading,
+      ...typography.textStyles.fieldLabel,
+    },
+    inputLabel: {
+      ...typography.textStyles.fieldLabel,
+      marginBottom: spacing.xs,
     },
     title: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.lg,
-      color: colors.heading,
-      marginBottom: spacing.sm,
+      ...typography.textStyles.modalHeading,
+      marginBottom: 0,
     },
     fieldRow: {
       flexDirection: 'row',
