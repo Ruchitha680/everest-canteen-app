@@ -9,6 +9,7 @@ export const createStyles = ({
   spacing,
   typography,
   fonts,
+  palette,
 }: Theme) =>
   StyleSheet.create({
     sheet: {
@@ -76,8 +77,8 @@ export const createStyles = ({
       width: '100%',
       aspectRatio: 1,
       backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
+      borderWidth: 1.5,
+      borderColor: colors.accent,
       borderRadius: radius.control,
       overflow: 'hidden',
     },
@@ -120,6 +121,14 @@ export const createStyles = ({
     photoBusySpinner: {
       transform: [{ scale: 1.1 }],
     },
+    photoCard: {
+      borderWidth: 2,
+      borderColor: palette.white,
+      backgroundColor: colors.surface,
+      borderRadius: radius.card,
+      padding: spacing.md,
+      gap: spacing.md,
+    },
     photoUploadRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -127,19 +136,21 @@ export const createStyles = ({
       alignItems: 'stretch',
     },
     photoPreviewColumn: {
-      flexGrow: 1,
-      flexBasis: 140,
-      minWidth: 120,
-      maxWidth: 160,
+      flexGrow: 0,
+      flexBasis: 104,
+      minWidth: 96,
+      maxWidth: 116,
     },
     photoInfoColumn: {
       flexGrow: 1,
       flexBasis: 160,
       minWidth: 140,
+      justifyContent: 'space-between',
     },
-    photoInfoContent: {
-      gap: spacing.sm,
-      justifyContent: 'center',
+    photoNameText: {
+      fontFamily: fonts.semibold,
+      fontSize: typography.size.md,
+      color: colors.heading,
     },
     photoDropFormats: {
       fontFamily: fonts.medium,
@@ -147,17 +158,16 @@ export const createStyles = ({
       color: colors.textSecondary,
       textAlign: 'center',
     },
-    photoNameText: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.sm,
-      color: colors.heading,
-    },
     changePhotoButton: {
-      marginTop: spacing.xs,
       alignSelf: 'flex-start',
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.sm,
-      borderRadius: radius.control,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 'auto',
+      minWidth: 320,
+      paddingHorizontal: spacing.xl,
+      paddingVertical: spacing.lg,
+      borderRadius: radius.field,
       borderWidth: 1,
       borderColor: colors.accent,
       backgroundColor: colors.card,
@@ -166,8 +176,8 @@ export const createStyles = ({
       opacity: 0.8,
     },
     changePhotoButtonText: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.xs,
+      fontFamily: fonts.bold,
+      fontSize: typography.size.sm,
       color: colors.accent,
     },
     changePhotoButtonSpinner: {

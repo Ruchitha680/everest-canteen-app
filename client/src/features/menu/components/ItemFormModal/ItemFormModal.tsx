@@ -371,25 +371,25 @@ export function ItemFormModal({
           <Text style={styles.label}>{strings.menu.itemPhotoLabel}</Text>
           {photosEnabled ? (
             hasPhoto && previewUri ? (
-              <View style={styles.photoUploadRow}>
-                <View style={styles.photoPreviewColumn}>
-                  <View style={styles.photoFrame}>
-                    <Image
-                      testID="form-item-photo-preview"
-                      accessibilityLabel={strings.menu.itemPhotoLabel}
-                      source={{ uri: previewUri }}
-                      resizeMode="cover"
-                      style={styles.photoPreview}
-                    />
+              <View style={styles.photoCard}>
+                <View style={styles.photoUploadRow}>
+                  <View style={styles.photoPreviewColumn}>
+                    <View style={styles.photoFrame}>
+                      <Image
+                        testID="form-item-photo-preview"
+                        accessibilityLabel={strings.menu.itemPhotoLabel}
+                        source={{ uri: previewUri }}
+                        resizeMode="cover"
+                        style={styles.photoPreview}
+                      />
+                    </View>
                   </View>
-                </View>
-                <View style={styles.photoInfoColumn}>
-                  <View style={styles.photoInfoContent}>
+                  <View style={styles.photoInfoColumn}>
                     {name.trim() ? (
                       <Text
                         style={styles.photoNameText}
                         testID="form-item-photo-name"
-                        numberOfLines={1}
+                        numberOfLines={2}
                       >
                         {name.trim()}
                       </Text>
