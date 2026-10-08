@@ -973,7 +973,7 @@ describe('ItemFormModal', () => {
       return tree;
     }
 
-    it('shows the photo as uploading while the upload is in flight', async () => {
+    it('shows loading on the save button while the upload is in flight', async () => {
       let settle: ((result: ItemSaveResult) => void) | undefined;
       const tree = await pickAndSave(
         () => new Promise<ItemSaveResult>((resolve) => (settle = resolve)),
@@ -984,9 +984,11 @@ describe('ItemFormModal', () => {
       });
 
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
-      expect(findOne(tree, 'form-item-photo-busy')).toBeDefined();
-      expect(findOne(tree, 'form-item-photo-change').props.disabled).toBe(true);
-      expect(findOne(tree, 'form-save')).toBeDefined();
+      expect(findOne(tree, 'form-save').props.disabled).toBe(true);
+      expect(() => findOne(tree, 'form-item-photo-busy')).toThrow();
+      expect(findOne(tree, 'form-item-photo-change').props.disabled).toBe(
+        false,
+      );
 
       await act(async () => {
         settle?.({
@@ -995,6 +997,8 @@ describe('ItemFormModal', () => {
           photoError: null,
         });
       });
+
+      expect(findOne(tree, 'form-save').props.disabled).toBe(false);
     });
 
     it('closes as soon as the upload is confirmed', async () => {
@@ -1034,7 +1038,7 @@ describe('ItemFormModal', () => {
         'That photo could not be uploaded.',
       );
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
-      expect(findOne(tree, 'form-save')).toBeDefined();
+      expect(findOne(tree, 'form-save').props.disabled).toBe(false);
     });
 
     it('closes when nothing was stored remotely', async () => {

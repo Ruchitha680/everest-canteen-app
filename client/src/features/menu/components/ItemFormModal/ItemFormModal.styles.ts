@@ -163,6 +163,7 @@ export const createStyles = ({
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
+      gap: spacing.sm,
       marginTop: 'auto',
       minWidth: 320,
       paddingHorizontal: spacing.xl,
@@ -194,6 +195,8 @@ export const createStyles = ({
       gap: spacing.sm,
     },
     button: {
+      alignItems: 'center',
+      justifyContent: 'center',
       borderRadius: radius.statusPill,
       paddingVertical: spacing.sm + 2,
       paddingHorizontal: spacing.lg,

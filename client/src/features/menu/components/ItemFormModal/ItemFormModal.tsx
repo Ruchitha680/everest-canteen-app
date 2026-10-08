@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Upload } from 'lucide-react-native';
+import { Images, Upload } from 'lucide-react-native';
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
 import { AppSelect } from '../../../../components/AppSelect/AppSelect';
@@ -45,7 +45,7 @@ export interface ItemSaveResult {
   photoError: string | null;
 }
 
-type PhotoPhase = 'idle' | 'loading' | 'uploading';
+type PhotoPhase = 'idle' | 'loading';
 
 interface ItemFormModalProps {
   visible: boolean;
@@ -105,6 +105,7 @@ export function ItemFormModal({
   );
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoPhase, setPhotoPhase] = useState<PhotoPhase>('idle');
+  const [saving, setSaving] = useState(false);
   const submittingRef = useRef(false);
   const sheetRef = useRef<View>(null);
 
@@ -130,6 +131,7 @@ export function ItemFormModal({
     setPendingPhoto(null);
     setPhotoError(null);
     setPhotoPhase('idle');
+    setSaving(false);
     submittingRef.current = false;
   }, [visible, item, isEdit]);
 
@@ -137,7 +139,7 @@ export function ItemFormModal({
   const storedPhoto = item?.imageUrl ?? null;
   const previewUri = pendingPhoto?.uri ?? storedPhoto;
   const hasPhoto = previewUri !== null;
-  const photoBusy = photoPhase === 'loading' || photoPhase === 'uploading';
+  const photoBusy = photoPhase === 'loading';
 
   const numericPrice = Number(price.trim());
   const canSave =
@@ -221,24 +223,25 @@ export function ItemFormModal({
       return;
     }
 
-    setPhotoPhase('uploading');
+    setSaving(true);
     void (async () => {
       let result: ItemSaveResult | void;
       try {
         result = await onSave(draft);
       } catch (error) {
         submittingRef.current = false;
-        setPhotoPhase('idle');
+        setSaving(false);
         setPhotoError((error as Error).message);
         return;
       }
       if (result?.photoError) {
         submittingRef.current = false;
-        setPhotoPhase('idle');
+        setSaving(false);
         setPhotoError(result.photoError);
         return;
       }
       submittingRef.current = false;
+      setSaving(false);
       onClose();
     })();
   }
@@ -408,6 +411,7 @@ export function ItemFormModal({
                         photoBusy ? styles.photoTileBusy : null,
                       ]}
                     >
+                      <Images size={16} color={theme.colors.accent} />
                       <Text style={styles.changePhotoButtonText}>
                         {strings.menu.itemPhotoChange}
                       </Text>
@@ -503,18 +507,23 @@ export function ItemFormModal({
           </Pressable>
           <Pressable
             testID="form-save"
-            accessibilityState={{ disabled: !canSave }}
-            disabled={!canSave}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSave || saving, busy: saving }}
+            disabled={!canSave || saving}
             onPress={submit}
             style={[
               styles.button,
               styles.primaryButton,
-              !canSave ? styles.primaryButtonDisabled : null,
+              !canSave || saving ? styles.primaryButtonDisabled : null,
             ]}
           >
-            <Text style={[styles.buttonLabel, styles.primaryLabel]}>
-              {openedMode ? strings.menu.saveItem : strings.menu.createItem}
-            </Text>
+            {saving ? (
+              <ActivityIndicator color={theme.colors.textOnAccent} />
+            ) : (
+              <Text style={[styles.buttonLabel, styles.primaryLabel]}>
+                {openedMode ? strings.menu.saveItem : strings.menu.createItem}
+              </Text>
+            )}
           </Pressable>
         </View>
       </View>
