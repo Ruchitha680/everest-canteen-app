@@ -1,6 +1,8 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
+export const FIELD_BOX_HEIGHT = 46;
+
 export const createStyles = ({
   colors,
   radius,
@@ -21,7 +23,8 @@ export const createStyles = ({
       gap: spacing.xs + 2,
     },
     fieldBlock: {
-      gap: spacing.xs,
+      gap: spacing.sm,
+      marginBottom: spacing.lg,
     },
     label: {
       fontFamily: fonts.medium,
@@ -42,8 +45,22 @@ export const createStyles = ({
       flex: 1,
       gap: spacing.xs,
     },
+    priceField: {
+      flex: 0.85,
+    },
+    stepperShell: {
+      backgroundColor: colors.card,
+      borderRadius: radius.field,
+      overflow: 'hidden',
+      height: FIELD_BOX_HEIGHT,
+      paddingHorizontal: spacing.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     stepperSlot: {
       flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     photoTile: {
       borderRadius: radius.control,
