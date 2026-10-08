@@ -1,23 +1,27 @@
 import strings from '../../../../constants/strings.json';
-import type { DeleteAccountFlow } from '../../hooks/useDeleteAccountFlow';
 import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
 
 interface ProfileDeleteDialogsProps {
-  flow: DeleteAccountFlow;
+  deleteModalVisible: boolean;
+  deleteFinalVisible: boolean;
+  deleteLoading: boolean;
+  deleteError: string | null;
+  deleteBlocked: boolean;
+  onConfirmFirstStep: () => void;
+  onConfirmFinalStep: () => Promise<void>;
+  onReset: () => void;
 }
 
-export function ProfileDeleteDialogs({ flow }: ProfileDeleteDialogsProps) {
-  const {
-    deleteModalVisible,
-    deleteFinalVisible,
-    deleteLoading,
-    deleteError,
-    deleteBlocked,
-    resetDeleteFlow,
-    confirmFirstStep,
-    confirmFinalStep,
-  } = flow;
-
+export function ProfileDeleteDialogs({
+  deleteModalVisible,
+  deleteFinalVisible,
+  deleteLoading,
+  deleteError,
+  deleteBlocked,
+  onConfirmFirstStep,
+  onConfirmFinalStep,
+  onReset,
+}: ProfileDeleteDialogsProps) {
   return (
     <>
       <ConfirmDialog
@@ -26,9 +30,9 @@ export function ProfileDeleteDialogs({ flow }: ProfileDeleteDialogsProps) {
         message={strings.profile.deleteConfirmBody}
         confirmLabel={strings.profile.deleteConfirmAction}
         cancelLabel={strings.profile.deleteCancelAction}
-        onConfirm={confirmFirstStep}
-        onCancel={resetDeleteFlow}
-        onOk={resetDeleteFlow}
+        onConfirm={onConfirmFirstStep}
+        onCancel={onReset}
+        onOk={onReset}
       />
 
       <ConfirmDialog
@@ -45,10 +49,10 @@ export function ProfileDeleteDialogs({ flow }: ProfileDeleteDialogsProps) {
             : strings.profile.deleteErrorTitle
         }
         onConfirm={() => {
-          void confirmFinalStep();
+          void onConfirmFinalStep();
         }}
-        onCancel={resetDeleteFlow}
-        onOk={resetDeleteFlow}
+        onCancel={onReset}
+        onOk={onReset}
       />
     </>
   );

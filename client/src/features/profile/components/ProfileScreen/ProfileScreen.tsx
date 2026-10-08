@@ -48,7 +48,17 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   }, [router]);
 
   const loaded = isProfileLoaded(state);
-  const deleteFlow = useDeleteAccountFlow({
+  const {
+    deleteModalVisible,
+    deleteFinalVisible,
+    deleteLoading,
+    deleteError,
+    deleteBlocked,
+    openDeleteFlow,
+    resetDeleteFlow,
+    confirmFirstStep,
+    confirmFinalStep,
+  } = useDeleteAccountFlow({
     profileUid: loaded ? state.profile.uid : null,
     onDeleted: handleDeleted,
   });
@@ -80,7 +90,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
           <ProfileActions
             signOutPending={signOutPending}
             onSignOut={handleSignOut}
-            onDeleteAccount={deleteFlow.openDeleteFlow}
+            onDeleteAccount={openDeleteFlow}
           />
         ) : null}
       </View>
@@ -99,7 +109,16 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
 
       <ProfileNotificationPopups popup={popup} onClose={dismissPopup} />
 
-      <ProfileDeleteDialogs flow={deleteFlow} />
+      <ProfileDeleteDialogs
+        deleteModalVisible={deleteModalVisible}
+        deleteFinalVisible={deleteFinalVisible}
+        deleteLoading={deleteLoading}
+        deleteError={deleteError}
+        deleteBlocked={deleteBlocked}
+        onConfirmFirstStep={confirmFirstStep}
+        onConfirmFinalStep={confirmFinalStep}
+        onReset={resetDeleteFlow}
+      />
     </ScrollView>
   );
 }
