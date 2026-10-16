@@ -71,9 +71,7 @@ export function createStyles(
       justifyContent: 'center',
     },
     title: {
-      fontFamily: theme.fonts.bold,
-      fontSize: theme.typography.size.md,
-      color: theme.colors.heading,
+      ...theme.typography.textStyles.modalHeading,
       textAlign: 'center',
       marginTop: theme.spacing.sm,
     },

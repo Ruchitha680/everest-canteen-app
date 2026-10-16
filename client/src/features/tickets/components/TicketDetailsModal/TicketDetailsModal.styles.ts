@@ -15,9 +15,7 @@ export const createStyles = (
       flexShrink: 0.5,
     },
     heading: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.lg,
-      color: colors.heading,
+      ...typography.textStyles.modalHeading,
     },
     headerRow: {
       flexDirection: 'row',

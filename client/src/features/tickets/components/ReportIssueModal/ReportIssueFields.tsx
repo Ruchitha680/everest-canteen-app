@@ -46,6 +46,7 @@ export function ReportIssueFields({
         charLimitMessage={strings.tickets.charLimitReached}
         returnKeyType="next"
         selectTextOnFocus
+        labelStyle={styles.inputLabel}
         onChangeText={form.onTitleChange}
       />
       <TextInputField
@@ -58,6 +59,7 @@ export function ReportIssueFields({
         charCount
         charLimitMessage={strings.tickets.charLimitReached}
         returnKeyType="next"
+        labelStyle={styles.inputLabel}
         onChangeText={form.onLocationChange}
       />
       <TextInputField
@@ -68,6 +70,7 @@ export function ReportIssueFields({
         error={form.errors.description}
         multiline
         returnKeyType="done"
+        labelStyle={styles.inputLabel}
         onSubmitEditing={() => {
           void form.submit();
         }}

@@ -54,6 +54,16 @@ export function createTypography(colors: ColorTokenMap) {
         fontSize: 22,
         color: colors.heading,
       },
+      modalHeading: {
+        fontFamily: fonts.heading,
+        fontSize: 19.2,
+        color: colors.heading,
+      },
+      fieldLabel: {
+        fontFamily: fonts.label,
+        fontSize: 13,
+        color: colors.heading,
+      },
       itemTitle: {
         fontFamily: fonts.extrabold,
         fontSize: 21,
