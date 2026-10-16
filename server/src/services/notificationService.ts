@@ -141,24 +141,6 @@ function buildOrderAcceptedNotificationPayload(
   };
 }
 
-function buildOrderCancelledNotificationPayload(
-  order: OrderDocument,
-): NotificationPayload {
-  return {
-    title: 'Order cancelled 🚫',
-    body:
-      'Your refund of ₹' +
-      (order.amountPaise / 100).toFixed(2) +
-      ' has been initiated.',
-    data: {
-      orderId: order.orderId,
-      items: JSON.stringify(order.items),
-      total: String(order.amountPaise),
-      refundStatus: order.refundStatus ?? 'pending',
-    },
-  };
-}
-
 function buildOrderCompletedNotificationPayload(
   order: OrderDocument,
 ): NotificationPayload {
@@ -535,29 +517,6 @@ export async function sendOrderAcceptedNotification(
     );
   } catch (err) {
     logger.error('[Notification] Error sending accept notification:', err);
-  }
-}
-
-export async function sendOrderCancelledNotification(
-  order: OrderDocument,
-): Promise<void> {
-  try {
-    const records = await getTokenRecordsByUid(order.uid);
-    const target = await resolveSingleTarget(order.uid, records);
-
-    if (!target || !isFcmDeliverable(target)) {
-      return;
-    }
-
-    await sendWithRetry([
-      buildFcmMessage(
-        target.token,
-        buildOrderCancelledNotificationPayload(order),
-        `order-${order.orderId}-cancelled`,
-      ),
-    ]);
-  } catch (err) {
-    logger.error('[Notification] Error sending cancel notification:', err);
   }
 }
 
