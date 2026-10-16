@@ -18,8 +18,6 @@ import { useResponsive } from '../../../../utils/responsive';
 
 import { useCart } from '../../../cart/context/CartContext';
 
-import type { ServiceStatus } from '../../../menu/types';
-
 import type { CartLine, CartTotals } from '../../types';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -30,28 +28,18 @@ import { CartSalesFooter } from '../CartSalesFooter/CartSalesFooter';
 
 import { CustomizeOrderDialog } from '../CustomizeOrderDialog/CustomizeOrderDialog';
 
-import { PlaceOrderButton } from '../PlaceOrderButton/PlaceOrderButton';
-
 import { createStyles } from './CartOrderCard.styles';
 
 interface CartOrderCardProps {
   lines: CartLine[];
   totals: CartTotals;
   isCompact: boolean;
-  canPlaceOrder: boolean;
-  canteenStatus: ServiceStatus;
-  placing: boolean;
-  onPlaceOrder: () => void;
 }
 
 export function CartOrderCard({
   lines,
   totals,
   isCompact,
-  canPlaceOrder,
-  canteenStatus,
-  placing,
-  onPlaceOrder,
 }: CartOrderCardProps) {
   const theme = useTheme();
 
@@ -70,12 +58,6 @@ export function CartOrderCard({
   const cart = useCart();
 
   const [customizeOpen, setCustomizeOpen] = useState(false);
-
-  const disabled =
-    totals.totalItems === 0 ||
-    placing ||
-    !canPlaceOrder ||
-    canteenStatus === 'paused';
 
   return (
     <View style={styles.card}>
@@ -108,10 +90,6 @@ export function CartOrderCard({
 
       {cart.cookingRequest ? (
         <View testID="cart-cooking-request" style={styles.requestBlock}>
-          <Text style={styles.requestLabel}>
-            {strings.orders.cookingRequestLabel}
-          </Text>
-
           <Text style={styles.requestText}>{cart.cookingRequest}</Text>
 
           <Tooltip
@@ -153,13 +131,6 @@ export function CartOrderCard({
       )}
 
       <CartSalesFooter totals={totals} isCompact={isCompact} />
-
-      <PlaceOrderButton
-        label={strings.orders.placeOrder}
-        amount={totals.formattedTotal}
-        disabled={disabled}
-        onPress={onPlaceOrder}
-      />
 
       {customizeOpen ? (
         <CustomizeOrderDialog
