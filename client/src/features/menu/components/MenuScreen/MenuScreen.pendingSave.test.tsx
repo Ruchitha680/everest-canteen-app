@@ -155,6 +155,25 @@ function imageUriInCard(tree: renderer.ReactTestRenderer, id: string) {
   return image?.props.source?.uri as string | undefined;
 }
 
+function nameOccurrencesOutsideModal(
+  tree: renderer.ReactTestRenderer,
+  name: string,
+): number {
+  const modal = tree.root.findAll(
+    (node) => node.props.testID === 'item-form-modal',
+  )[0];
+  const matches = tree.root.findAllByProps({ children: name });
+  if (!modal) return matches.length;
+  return matches.filter((node) => {
+    let current: renderer.ReactTestInstance | null = node;
+    while (current) {
+      if (current === modal) return false;
+      current = current.parent;
+    }
+    return true;
+  }).length;
+}
+
 function listIds(tree: renderer.ReactTestRenderer): string[] {
   const data = tree.root.findByType(FlatList).props.data as Array<{
     id: string;
@@ -283,9 +302,7 @@ describe('MenuScreen pending photo save', () => {
     expect(exists(tree, 'item-form-modal')).toBe(true);
     expect(distinctCardIds(tree)).toEqual(before);
     expect(listIds(tree).some((id) => id.startsWith('custom-'))).toBe(false);
-    expect(tree.root.findAllByProps({ children: 'Mango Shake' })).toHaveLength(
-      0,
-    );
+    expect(nameOccurrencesOutsideModal(tree, 'Mango Shake')).toBe(0);
 
     await flushClose(resolveUpload, {
       imageUrl: UPLOADED_IMAGE_URL,
@@ -298,9 +315,7 @@ describe('MenuScreen pending photo save', () => {
     expect(added).toHaveLength(1);
     expect(added[0]).toMatch(/^menu-item-custom-/);
     expect(listIds(tree).some((id) => id.startsWith('custom-'))).toBe(true);
-    expect(
-      tree.root.findAllByProps({ children: 'Mango Shake' }).length,
-    ).toBeGreaterThan(0);
+    expect(nameOccurrencesOutsideModal(tree, 'Mango Shake')).toBeGreaterThan(0);
   });
 
   it('keeps the edited card untouched while its photo replace is uploading', async () => {
@@ -339,9 +354,7 @@ describe('MenuScreen pending photo save', () => {
     expect(
       tree.root.findAllByProps({ children: item.name }).length,
     ).toBeGreaterThan(0);
-    expect(
-      tree.root.findAllByProps({ children: 'Curd Rice Deluxe' }),
-    ).toHaveLength(0);
+    expect(nameOccurrencesOutsideModal(tree, 'Curd Rice Deluxe')).toBe(0);
 
     await flushClose(resolveUpload, {
       imageUrl: UPLOADED_IMAGE_URL,
@@ -351,7 +364,7 @@ describe('MenuScreen pending photo save', () => {
     expect(exists(tree, 'item-form-modal')).toBe(false);
     expect(imageUriInCard(tree, 'lunch-curd-rice')).toBe(UPLOADED_IMAGE_URL);
     expect(
-      tree.root.findAllByProps({ children: 'Curd Rice Deluxe' }).length,
+      nameOccurrencesOutsideModal(tree, 'Curd Rice Deluxe'),
     ).toBeGreaterThan(0);
   });
 });
