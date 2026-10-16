@@ -138,6 +138,7 @@ import { CartProvider, useCart } from '../../../cart/context/CartContext';
 import { ToastProvider } from '../../../toast/context/ToastContext';
 import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { CartRowShell } from '../CartOrderCard/CartRowShell';
 import { CheckoutScreen } from './CheckoutScreen';
 
 function SessionRoleSetter() {
@@ -186,12 +187,18 @@ function isItemInCart(
   tree: renderer.ReactTestRenderer,
   itemId: string,
 ): boolean {
-  try {
-    tree.root.findByProps({ testID: `order-line-${itemId}` });
-    return true;
-  } catch {
-    return false;
-  }
+  return tree.root
+    .findAllByProps({ testID: `order-line-${itemId}` })
+    .some((node) => {
+      let parent = node.parent;
+      while (parent) {
+        if (parent.type === CartRowShell && parent.props.removing === true) {
+          return false;
+        }
+        parent = parent.parent;
+      }
+      return true;
+    });
 }
 
 describe('CheckoutScreen reactive item removal', () => {

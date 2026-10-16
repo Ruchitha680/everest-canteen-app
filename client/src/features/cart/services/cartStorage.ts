@@ -99,7 +99,12 @@ export async function saveCookingRequest(
       cookingRequestStorageKey(userId),
       JSON.stringify(normalized),
     );
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Cooking request write failed for "${cookingRequestStorageKey(userId)}"`,
+      error,
+    );
+  }
 }
 
 function sweepFlagKey(userId: string | null): string {
