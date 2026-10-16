@@ -77,28 +77,6 @@ export const createStyles = (
       fontSize: typography.size.sm,
       color: colors.text,
     },
-    statusBadge: {
-      alignSelf: 'flex-start',
-      borderRadius: radius.statusPill,
-      paddingHorizontal: spacing.md + 2,
-      paddingVertical: spacing.xs + 2,
-    },
-    statusOpen: {
-      backgroundColor: colors.lightDelete,
-    },
-    statusResolved: {
-      backgroundColor: colors.lightGreen,
-    },
-    statusBadgeText: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.sm,
-    },
-    statusOpenText: {
-      color: colors.error,
-    },
-    statusResolvedText: {
-      color: colors.green,
-    },
     loadingOverlay: {
       flex: 1,
       alignItems: 'center',
@@ -121,3 +99,5 @@ export const createStyles = (
       borderRadius: radius.button,
     },
   });
+
+export type TicketDetailsStyles = ReturnType<typeof createStyles>;

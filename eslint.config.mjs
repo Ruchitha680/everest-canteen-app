@@ -17,6 +17,7 @@ export default [
   ...tseslint.configs.recommended,
   {
     rules: {
+      'no-empty': 'error',
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },

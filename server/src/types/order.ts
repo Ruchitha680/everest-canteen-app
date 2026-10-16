@@ -36,6 +36,7 @@ export interface OrderDocument {
   items: OrderLineItem[];
   amountPaise: number;
   currency: 'INR';
+  cookingRequest?: string;
   cancelledBy?: OrderCancelledBy;
   refundStatus?: RefundStatus;
   refundAmountPaise?: number;

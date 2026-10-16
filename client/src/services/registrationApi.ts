@@ -38,7 +38,9 @@ export async function requestRegistrationSession(
           if (body.error?.code === 'ALREADY_COMPLETED') {
             kind = 'alreadyCompleted';
           }
-        } catch {}
+        } catch {
+          // Error responses are not required to be JSON; keep the generic kind.
+        }
       }
       return { ok: false, kind };
     }
@@ -177,7 +179,9 @@ export async function saveUserProfile(input: {
         if (body.error?.code === 'EMAIL_ALREADY_REGISTERED') {
           return { ok: false, retryable: false, alreadyRegistered: true };
         }
-      } catch {}
+      } catch {
+        // Error responses are not required to be JSON; keep the generic result.
+      }
     }
 
     return { ok: false, retryable: response.status >= 500 };

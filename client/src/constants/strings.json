@@ -291,6 +291,16 @@
     "totalLabel": "Total",
     "feeDisclaimer": "A convenience charge (incl. GST) will be added to your total at checkout before payment.",
     "removeItem": "Remove from cart",
+    "customizeOrder": "Add special cooking instructions",
+    "customizeOrderTitle": "Cooking instructions for chef",
+    "customizeOrderPlaceholder": "Do you want to add cooking instructions?",
+    "customizeOrderSave": "Save",
+    "customizeOrderCancel": "Cancel",
+    "customizeOrderDisclaimer": "The chef will try their best to follow your instructions. However, no cancellation or refund will be possible if your request is not met. Please note - instructions once added can't be removed.",
+    "cookingRequestLabel": "Cooking request",
+    "customizeOrderAccessibilityLabel": "Add a cooking request for this order",
+    "editCookingRequestAccessibilityLabel": "Edit the cooking request for this order",
+    "editCookingRequestTooltip": "Edit cooking instruction",
     "itemsCountOne": "{count} item",
     "itemsCountOther": "{count} items",
     "placeOrder": "Place Order",
@@ -368,7 +378,9 @@
     "paymentFailedTitle": "Payment Failed",
     "paymentCancelledTitle": "Payment Failed",
     "checkoutFailedTitle": "Payment Couldn't Complete",
-    "signInRequiredTitle": "Sign in Required"
+    "signInRequiredTitle": "Sign in Required",
+    "paymentStatusCheckFailedTitle": "Payment Status Uncertain",
+    "paymentStatusCheckFailed": "We couldn't confirm your payment yet. We'll keep checking and update your orders shortly."
   },
 
   "profile": {

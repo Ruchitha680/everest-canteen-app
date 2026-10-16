@@ -4,6 +4,7 @@ import type { OrderSummary } from '../../orders/types';
 import { setCachedOrderStatus } from '../../orders/services/cachedOrderStatus';
 import { subscribeToOrderList } from '../../orders/services/orderListSubscription';
 import { isOrderSummary } from '../../orders/services/orderSummaryGuard';
+import { logger } from '../../../utils/logger';
 import { fetchPendingKitchenQueue } from './kitchenApi';
 import {
   realtimeKitchenSSESupported,
@@ -20,6 +21,10 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
+  logger.warn(
+    'Kitchen queue snapshot failed: showing the cached queue. ' +
+      'Live order updates may be stale until the connection recovers.',
+  );
 }
 
 export async function loadKitchenQueue(): Promise<OrderSummary[] | null> {
@@ -45,7 +50,12 @@ export async function saveKitchenQueue(orders: OrderSummary[]): Promise<void> {
       KITCHEN_QUEUE_STORAGE_KEY,
       JSON.stringify(orders),
     );
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Kitchen queue write failed for "${KITCHEN_QUEUE_STORAGE_KEY}"`,
+      error,
+    );
+  }
 }
 
 export async function fetchAndCacheRemoteKitchenQueue(

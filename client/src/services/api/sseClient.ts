@@ -49,7 +49,10 @@ export function subscribeToSseStream(options: SseStreamOptions): () => void {
           if (line.startsWith('data: ')) {
             try {
               onPayload(JSON.parse(line.slice(6)) as unknown);
-            } catch {}
+            } catch {
+              // One malformed frame must not kill the stream; drop it and
+              // keep reading the rest of the events.
+            }
           }
         }
       }

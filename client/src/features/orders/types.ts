@@ -47,6 +47,7 @@ export interface OrderSummary {
   items: OrderLineItem[];
   amountPaise: number;
   currency: 'INR';
+  cookingRequest?: string;
   razorpayPaymentId?: string;
   cancelledBy?: OrderCancelledBy;
   refundStatus?: RefundStatus;

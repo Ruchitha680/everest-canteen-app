@@ -60,7 +60,10 @@ async function readWebNotificationPermission(): Promise<boolean> {
         name: 'notifications',
       });
       return status.state === 'granted';
-    } catch {}
+    } catch {
+      // Permissions API is not implemented everywhere; fall back to the
+      // permission we were handed by the notification layer.
+    }
   }
   return permission === 'granted';
 }
@@ -176,7 +179,10 @@ export async function openNotificationSettings(): Promise<void> {
         if (await native.openAppNotificationSettings()) {
           return;
         }
-      } catch {}
+      } catch {
+        // The in-app settings page is optional; Linking below opens the
+        // system settings instead.
+      }
     }
   }
   await Linking.openSettings().catch(() => undefined);
@@ -255,7 +261,10 @@ export async function resolveAndroidNotificationRequest(
       if (!isNotificationStatusUndecided(status)) {
         return false;
       }
-    } catch {}
+    } catch {
+      // Reading the OS notification status failed; resolveCurrent() re-reads
+      // it through the permission layer below.
+    }
   }
   if (devicePermissionRequested) {
     return resolveCurrent();

@@ -1,13 +1,20 @@
 import { apiPost } from '../../../services/api/apiClient';
 import type { CheckoutConfirmation, CheckoutSession } from '../types';
 
+export interface CheckoutItemPayload {
+  itemId: string;
+  quantity: number;
+}
+
 export function createCheckoutSession(
-  items: { itemId: string; quantity: number }[],
+  items: CheckoutItemPayload[],
   authToken: string,
+  cookingRequest?: string,
 ): Promise<CheckoutSession> {
+  const trimmed = cookingRequest?.trim();
   return apiPost<CheckoutSession>(
     '/api/v1/payments/order',
-    { items },
+    { items, ...(trimmed ? { cookingRequest: trimmed } : {}) },
     { authToken },
   );
 }

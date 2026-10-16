@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { FeatureFlags } from './featureFlagsApi';
+import { logger } from '../../utils/logger';
 
 export const FEATURE_FLAGS_STORAGE_KEY = 'feature.flags.v1';
 
@@ -36,5 +37,10 @@ export async function saveFeatureFlags(flags: FeatureFlags): Promise<void> {
       FEATURE_FLAGS_STORAGE_KEY,
       JSON.stringify(flags),
     );
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Feature flags write failed for "${FEATURE_FLAGS_STORAGE_KEY}"`,
+      error,
+    );
+  }
 }

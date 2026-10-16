@@ -21,14 +21,17 @@ export function paymentsController(
   next: NextFunction,
 ): void {
   const { uid } = req as AuthenticatedRequest;
-  const { items } = (req.body ?? {}) as { items?: unknown };
+  const { items, cookingRequest } = (req.body ?? {}) as {
+    items?: unknown;
+    cookingRequest?: unknown;
+  };
 
   if (!uid) {
     failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
-  createCheckoutSession(uid, items)
+  createCheckoutSession(uid, items, cookingRequest)
     .then((session) => ok(res, session))
     .catch((err: unknown) => {
       if (err instanceof CheckoutValidationError) {

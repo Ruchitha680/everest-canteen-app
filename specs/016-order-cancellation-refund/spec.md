@@ -175,7 +175,9 @@ non-refundable.
 
 - Partial refunds or chef-entered refund amounts.
 - Cancelling an `Accepted` (Preparing) order.
-- A push notification when a refund is initiated or completed.
+- A push notification when a refund is **completed**. The cancellation push
+  announces that the refund has been initiated; reporting completion is a
+  separate signal driven by `refundStatus`, not by the cancellation itself.
 - A server-side kill switch on `REFUND_FEATURE`.
 - Rendering refund state on the order card (optional stretch).
 - Purging cancelled orders (they are currently retained indefinitely, which

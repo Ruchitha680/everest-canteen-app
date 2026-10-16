@@ -32,6 +32,17 @@ export function applyTicketUpdate(
   return next;
 }
 
+const MAX_LOCATION_WORDS = 12;
+
+export function truncateLocation(
+  location: string,
+  maxWords = MAX_LOCATION_WORDS,
+): string {
+  const words = location.trim().split(/\s+/);
+  if (words.length <= maxWords) return location;
+  return `${words.slice(0, maxWords).join(' ')}…`;
+}
+
 const UNKNOWN_MEMBER = 'Unknown member';
 
 export async function resolveUnknownNames(

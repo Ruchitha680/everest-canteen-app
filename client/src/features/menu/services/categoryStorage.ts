@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
 import type { MenuCategory } from '../types';
+import { logger } from '../../../utils/logger';
 import {
   ALL_CATEGORY_ID,
   MENU_CATEGORIES,
@@ -29,6 +30,10 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
+  logger.warn(
+    'Menu categories realtime snapshot failed: showing the cached categories. ' +
+      'Live category updates may be stale until the connection recovers.',
+  );
 }
 
 export const REMOTE_POLL_INTERVAL_MS = 2000;
@@ -122,7 +127,12 @@ export async function saveCategories(
     const baseIds = new Set(BASE_CATEGORIES.map((category) => category.id));
     const custom = categories.filter((category) => !baseIds.has(category.id));
     await AsyncStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(custom));
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Category cache write failed for "${CATEGORIES_STORAGE_KEY}"`,
+      error,
+    );
+  }
 }
 
 export async function syncCreatedCategory(

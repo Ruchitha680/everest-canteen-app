@@ -1,5 +1,5 @@
 import renderer, { act } from 'react-test-renderer';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { lightColors as colors } from '../../../../theme/colors';
@@ -75,6 +75,20 @@ async function renderCard(
     );
   });
   return tree;
+}
+
+function occurrencesOf(
+  tree: renderer.ReactTestRenderer,
+  value: string,
+): number {
+  return tree.root
+    .findAllByType(Text)
+    .flatMap((node) =>
+      Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children],
+    )
+    .filter((child): child is string => child === value).length;
 }
 
 beforeEach(() => {
@@ -688,5 +702,80 @@ describe('OrderCard', () => {
         tree.root.findByProps({ children: strings.orders.confirmed }),
       ).toBeDefined();
     });
+  });
+});
+
+describe('OrderCard cooking requests', () => {
+  const ORDER_WITH_REQUEST: OrderSummary = {
+    ...ORDER,
+    cookingRequest: 'less spicy, no onions',
+  };
+
+  function requestBlock(tree: renderer.ReactTestRenderer, testID?: string) {
+    return tree.root.findByProps({ testID: testID ?? 'cooking-request' });
+  }
+
+  it('shows the instructions below the items on the chef card', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST);
+
+    expect(
+      requestBlock(tree).findByProps({ children: 'less spicy, no onions' }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: '2× Aloo Paratha' }),
+    ).toBeDefined();
+  });
+
+  it('omits the no-refund disclaimer on the order card', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST);
+
+    expect(occurrencesOf(tree, strings.orders.customizeOrderDisclaimer)).toBe(
+      0,
+    );
+  });
+
+  it('omits the no-refund disclaimer on the customer card', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST, { showContact: false });
+
+    expect(occurrencesOf(tree, strings.orders.customizeOrderDisclaimer)).toBe(
+      0,
+    );
+  });
+
+  it('shows the instructions below the items on the customer card', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST, { showContact: false });
+
+    expect(
+      requestBlock(tree).findByProps({ children: 'less spicy, no onions' }),
+    ).toBeDefined();
+    expect(occurrencesOf(tree, strings.orders.cookingRequestLabel)).toBe(0);
+  });
+
+  it('shows no request block when the order carries none (FR-010)', async () => {
+    const tree = await renderCard(ORDER, { showContact: false });
+
+    expect(() => requestBlock(tree)).toThrow();
+  });
+
+  it('treats a whitespace-only request as no request', async () => {
+    const tree = await renderCard({
+      ...ORDER,
+      cookingRequest: '   ',
+    });
+
+    expect(() => requestBlock(tree)).toThrow();
+  });
+
+  it('keeps the legacy request-free order shape unchanged', async () => {
+    const tree = await renderCard(ORDER);
+
+    expect(occurrencesOf(tree, strings.orders.cookingRequestLabel)).toBe(0);
+    expect(
+      tree.root.findByProps({ children: '2× Aloo Paratha' }),
+    ).toBeDefined();
+    expect(tree.root.findByProps({ children: '1× Lassi' })).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.orders.totalLabel }),
+    ).toBeDefined();
   });
 });

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 
+import strings from '../../../constants/strings.json';
+import { logger } from '../../../utils/logger';
 import { useSession } from '../../auth/context/SessionContext';
 import { useCart } from '../../cart/context/CartContext';
+import { useToast } from '../../toast/context/ToastContext';
 import { resolvePaymentStatus } from '../services/paymentsApi';
 import {
   clearPendingPayment,
@@ -12,6 +15,9 @@ interface UsePaymentTrackingOptions {
   refreshOrders: () => void;
   onPaidConfirmed: (razorpayOrderId: string) => void;
 }
+
+const PAYMENT_STATUS_CHECK_FAILED_KEY = 'payment-status-check-failed';
+
 export function usePaymentTracking({
   refreshOrders,
   onPaidConfirmed,
@@ -20,6 +26,7 @@ export function usePaymentTracking({
 } {
   const session = useSession();
   const cart = useCart();
+  const toast = useToast();
   const [pendingConfirmOrderId, setPendingConfirmOrderId] = useState<
     string | null
   >(null);
@@ -54,7 +61,21 @@ export function usePaymentTracking({
             onPaidConfirmed(razorpayOrderId);
           }
         }
-      } catch {}
+      } catch (error) {
+        logger.warn(
+          `Payment status check failed for order "${razorpayOrderId}"`,
+          error,
+        );
+        // Only the first, mount-time run tells the user anything; the
+        // visibilitychange runs stay quiet so the popup never repeats.
+        if (showSuccessPopup) {
+          toast.show(strings.payments.paymentStatusCheckFailed, {
+            header: strings.payments.paymentStatusCheckFailedTitle,
+            type: 'warning',
+            mergeKey: PAYMENT_STATUS_CHECK_FAILED_KEY,
+          });
+        }
+      }
     };
 
     void reconcile(true);

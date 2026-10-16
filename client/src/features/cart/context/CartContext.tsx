@@ -22,6 +22,8 @@ import {
 import {
   loadCartQuantities,
   saveCartQuantities,
+  loadCookingRequest,
+  saveCookingRequest,
 } from '../services/cartStorage';
 import { useSession } from '../../auth/context/SessionContext';
 
@@ -43,6 +45,8 @@ function errorKeyFor(err: unknown): CartSyncErrorKey {
 interface CartValue {
   quantities: CartQuantities;
   quantityOf: (itemId: string) => number;
+  cookingRequest: string;
+  setCookingRequest: (text: string) => void;
   hasItems: boolean;
   hydrated: boolean;
   increment: (
@@ -85,12 +89,14 @@ function quantitiesFromServerCart(
 export function CartProvider({ children }: { children: ReactNode }) {
   const { uid } = useSession();
   const [quantities, setQuantities] = useState<CartQuantities>({});
+  const [cookingRequest, setCookingRequestState] = useState('');
   const [errorKey, setErrorKey] = useState<CartSyncErrorKey | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   const pendingAdds = useRef(0);
   const lastRemoved = useRef<{ itemId: string; qty: number } | null>(null);
   const lastPersistedRef = useRef<string | null>(null);
+  const lastPersistedRequestRef = useRef<string>('');
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSyncedRef = useRef<string>('{}');
   const hydratedUidRef = useRef<string | null | undefined>(undefined);
@@ -100,35 +106,45 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     hydratedUidRef.current = uid;
     lastSyncedRef.current = '{}';
-    loadCartQuantities(uid).then((loaded) => {
-      const localSnapshot = JSON.stringify(loaded);
-      lastPersistedRef.current = localSnapshot;
-      if (uid === null) {
-        setQuantities(loaded);
-        setHydrated(true);
-        return;
-      }
-      getCart()
-        .then((serverCart) => {
-          if (serverCart) {
-            const adopted = quantitiesFromServerCart(serverCart.items);
-            lastSyncedRef.current = JSON.stringify(adopted);
-            setQuantities(adopted);
+    Promise.all([loadCartQuantities(uid), loadCookingRequest(uid)]).then(
+      ([loaded, loadedRequest]) => {
+        const localSnapshot = JSON.stringify(loaded);
+        lastPersistedRef.current = localSnapshot;
+        const adoptRequest = () => {
+          lastPersistedRequestRef.current = loadedRequest;
+          setCookingRequestState(loadedRequest);
+        };
+        if (uid === null) {
+          setQuantities(loaded);
+          adoptRequest();
+          setHydrated(true);
+          return;
+        }
+        getCart()
+          .then((serverCart) => {
+            if (serverCart) {
+              const adopted = quantitiesFromServerCart(serverCart.items);
+              lastSyncedRef.current = JSON.stringify(adopted);
+              setQuantities(adopted);
+              adoptRequest();
+              setHydrated(true);
+              return;
+            }
+            if (Object.keys(loaded).length > 0) {
+              setQuantities(loaded);
+            }
+            adoptRequest();
             setHydrated(true);
-            return;
-          }
-          if (Object.keys(loaded).length > 0) {
-            setQuantities(loaded);
-          }
-          setHydrated(true);
-        })
-        .catch(() => {
-          if (Object.keys(loaded).length > 0) {
-            setQuantities(loaded);
-          }
-          setHydrated(true);
-        });
-    });
+          })
+          .catch(() => {
+            if (Object.keys(loaded).length > 0) {
+              setQuantities(loaded);
+            }
+            adoptRequest();
+            setHydrated(true);
+          });
+      },
+    );
   }, [uid]);
 
   const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -156,6 +172,31 @@ export function CartProvider({ children }: { children: ReactNode }) {
     };
   }, [quantities, uid]);
 
+  const persistRequestTimer = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const latestRequestRef = useRef(cookingRequest);
+  latestRequestRef.current = cookingRequest;
+  useEffect(() => {
+    const snapshot = cookingRequest;
+    if (snapshot === lastPersistedRequestRef.current) {
+      return;
+    }
+    if (persistRequestTimer.current) {
+      clearTimeout(persistRequestTimer.current);
+    }
+    persistRequestTimer.current = setTimeout(() => {
+      saveCookingRequest(uid, snapshot).then(() => {
+        lastPersistedRequestRef.current = snapshot;
+      });
+    }, CART_SYNC_DEBOUNCE_MS);
+    return () => {
+      if (persistRequestTimer.current) {
+        clearTimeout(persistRequestTimer.current);
+      }
+    };
+  }, [cookingRequest, uid]);
+
   useEffect(() => {
     if (Platform.OS !== 'web') {
       return undefined;
@@ -166,6 +207,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
         saveCartQuantities(latestUidRef.current, latestQuantitiesRef.current)
           .then(() => {
             lastPersistedRef.current = pendingSnapshot;
+          })
+          .catch(() => undefined);
+      }
+      const pendingRequest = latestRequestRef.current;
+      if (pendingRequest !== lastPersistedRequestRef.current) {
+        saveCookingRequest(latestUidRef.current, pendingRequest)
+          .then(() => {
+            lastPersistedRequestRef.current = pendingRequest;
           })
           .catch(() => undefined);
       }
@@ -196,6 +245,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       ...current,
       [itemId]: clampQuantity((current[itemId] ?? 0) + delta),
     }));
+  }, []);
+
+  const setCookingRequest = useCallback((text: string) => {
+    setCookingRequestState(text.trim());
   }, []);
 
   const handleIncrementFailure = useCallback((itemId: string, err: unknown) => {
@@ -321,6 +374,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     () => ({
       quantities,
       quantityOf: (itemId) => clampQuantity(quantities[itemId] ?? 0),
+      cookingRequest,
+      setCookingRequest,
       hasItems,
       hydrated,
       increment,
@@ -340,12 +395,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
       adjustMinQuantities,
       reset: () => {
         setQuantities({});
+        setCookingRequestState('');
       },
       errorKey,
       dismissError: () => setErrorKey(null),
     }),
     [
       quantities,
+      cookingRequest,
+      setCookingRequest,
       hasItems,
       hydrated,
       increment,

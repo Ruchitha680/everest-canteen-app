@@ -190,6 +190,8 @@ export function useLoginForm({
         setPendingNavigate(true);
       }
     } catch {
+      // continueHere() reports its own failures through the conflict error,
+      // so it never throws; this only guards the surrounding bookkeeping.
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);

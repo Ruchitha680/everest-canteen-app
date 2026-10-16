@@ -11,6 +11,7 @@ import {
 
 import { useSession } from '../../auth/context/SessionContext';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
+import { logger } from '../../../utils/logger';
 import {
   createTicketRequest,
   deleteTicketRequest,
@@ -46,6 +47,8 @@ interface TicketsDataContextValue {
 const TicketsDataContext = createContext<TicketsDataContextValue | undefined>(
   undefined,
 );
+
+let warnedSnapshotApplyFailed = false;
 
 export function TicketsDataProvider({ children }: { children: ReactNode }) {
   const { uid, getIdToken } = useSession();
@@ -153,7 +156,16 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
         applyTicketList(() =>
           resolved.filter((ticket) => matchesFilters(ticket, filters)),
         );
-      } catch {}
+      } catch (error) {
+        if (!warnedSnapshotApplyFailed) {
+          warnedSnapshotApplyFailed = true;
+          logger.warn(
+            'Ticket snapshot could not be applied: keeping the previous list ' +
+              'until the next snapshot succeeds.',
+            error,
+          );
+        }
+      }
     };
     void fetchTickets(filters)
       .then(async (remote) => {

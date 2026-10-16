@@ -91,6 +91,8 @@ jest.mock('../../../cart/services/cartStorage', () => ({
   loadCartQuantities: jest.fn().mockResolvedValue({}),
   saveCartQuantities: jest.fn().mockResolvedValue(undefined),
   clearCartQuantities: jest.fn().mockResolvedValue(undefined),
+  loadCookingRequest: jest.fn().mockResolvedValue(''),
+  saveCookingRequest: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock('../../../cart/hooks/useHasUnavailableInCart', () => ({

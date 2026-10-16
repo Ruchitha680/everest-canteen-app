@@ -1,5 +1,6 @@
 import { apiPost } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { logger } from '../../../utils/logger';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 
 export interface UserContact {
@@ -8,6 +9,10 @@ export interface UserContact {
 }
 
 const cache = new Map<string, UserContact>();
+
+let warnedContactResolveFailed = false;
+let warnedNamesBatchWithTokenFailed = false;
+let warnedNamesBatchFailed = false;
 
 async function resolveViaApi(uid: string): Promise<UserContact> {
   const currentUser = getFirebaseAuth().currentUser;
@@ -92,7 +97,15 @@ export async function resolveNamesBatch(
       }
 
       return result;
-    } catch {}
+    } catch (error) {
+      if (!warnedNamesBatchWithTokenFailed) {
+        warnedNamesBatchWithTokenFailed = true;
+        logger.warn(
+          'Ticket name batch lookup failed: showing only already-known names',
+          error,
+        );
+      }
+    }
 
     return new Map();
   }
@@ -104,7 +117,15 @@ export async function resolveNamesBatch(
     if (authToken) {
       await resolveContactsViaApi(uncached, authToken);
     }
-  } catch {}
+  } catch (error) {
+    if (!warnedNamesBatchFailed) {
+      warnedNamesBatchFailed = true;
+      logger.warn(
+        'Ticket name batch lookup failed: showing only already-known names',
+        error,
+      );
+    }
+  }
 
   const result = new Map<string, string>();
 
@@ -168,7 +189,15 @@ export async function resolveContactsViaApi(
       cache.set(uid, entry);
       result.set(uid, entry);
     }
-  } catch {}
+  } catch (error) {
+    if (!warnedContactResolveFailed) {
+      warnedContactResolveFailed = true;
+      logger.warn(
+        'Contact name lookup failed: tickets keep showing "Unknown member"',
+        error,
+      );
+    }
+  }
 
   return result;
 }

@@ -108,6 +108,7 @@ jest.mock('../../services/kitchenApi', () => ({
 }));
 
 let mockRefundFeature = false;
+
 jest.mock('../../../../services/featureFlags/FeatureFlagsContext', () => ({
   useFeatureFlags: () => ({
     flags: { refundFeature: mockRefundFeature },
@@ -166,6 +167,7 @@ function dialogTexts(tree: renderer.ReactTestRenderer): string[] {
 
 function SessionRoleSetter({ role }: { role: 'user' | 'chef' }) {
   const session = useSession();
+
   return (
     <Text
       onPress={() => {
@@ -182,6 +184,7 @@ async function renderKitchen(
   role: 'user' | 'chef' = 'chef',
 ) {
   let tree!: renderer.ReactTestRenderer;
+
   await act(async () => {
     tree = renderer.create(
       <ThemeProvider>
@@ -194,6 +197,7 @@ async function renderKitchen(
       </ThemeProvider>,
     );
   });
+
   return tree;
 }
 
@@ -202,8 +206,10 @@ beforeEach(() => {
   mockStoredQueue = null;
   mockPushOrders = undefined;
   mockRefundFeature = false;
+
   mockFetchCompleted.mockResolvedValue({ orders: [] });
   mockFetchCancelled.mockResolvedValue({ orders: [] });
+
   mockSessionUserRef.current = {
     uid: 'user-1',
     getIdToken: async () => 'tok-1',
@@ -221,7 +227,9 @@ describe('KitchenScreen (009 chef queue)', () => {
     expect(
       tree.root.findByProps({ children: strings.kitchen.title }),
     ).toBeDefined();
+
     expect(tree.root.findByProps({ testID: 'kitchen-empty' })).toBeDefined();
+
     expect(
       tree.root.findByProps({ children: strings.kitchen.empty }),
     ).toBeDefined();
@@ -229,9 +237,11 @@ describe('KitchenScreen (009 chef queue)', () => {
 
   it('renders one card per pending order newest-first without cart actions', async () => {
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
+
     await act(async () => {
       mockPushOrders?.([ORDER_B, ORDER_A]);
     });
@@ -247,56 +257,153 @@ describe('KitchenScreen (009 chef queue)', () => {
           .map((node) => node.props.testID),
       ),
     ];
+
     expect(cardIds).toStrictEqual([
       'kitchen-order-ORD-2222',
       'kitchen-order-ORD-1111',
     ]);
 
     expect(tree.root.findByProps({ children: 'ORD-1111' })).toBeDefined();
+
     expect(
-      tree.root.findByProps({ testID: `kitchen-amount-ORD-1111` }).props
-        .children,
+      tree.root.findByProps({
+        testID: 'kitchen-amount-ORD-1111',
+      }).props.children,
     ).toBe('₹20.00');
+
     expect(() =>
-      tree.root.findByProps({ testID: 'kitchen-status-ORD-1111' }),
+      tree.root.findByProps({
+        testID: 'kitchen-status-ORD-1111',
+      }),
     ).toThrow();
+
     expect(
-      tree.root.findByProps({ testID: 'mark-done-ORD-1111' }),
+      tree.root.findByProps({
+        testID: 'mark-done-ORD-1111',
+      }),
     ).toBeDefined();
+
     expect(() =>
-      tree.root.findByProps({ testID: 'accept-order-ORD-1111' }),
+      tree.root.findByProps({
+        testID: 'accept-order-ORD-1111',
+      }),
     ).toThrow();
+
     expect(() =>
-      tree.root.findByProps({ testID: 'cancel-order-ORD-1111' }),
+      tree.root.findByProps({
+        testID: 'cancel-order-ORD-1111',
+      }),
     ).toThrow();
+
     expect(() => tree.root.findByProps({ children: 'user-b' })).toThrow();
+
     expect(() =>
-      tree.root.findByProps({ testID: 'place-order-button' }),
+      tree.root.findByProps({
+        testID: 'place-order-button',
+      }),
     ).toThrow();
   });
 
   it('keeps cancelled orders off the Ongoing tab when the payload includes them', async () => {
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
+
     await act(async () => {
-      mockPushOrders?.([ORDER_A, { ...ORDER_B, status: 'Cancelled' }]);
+      mockPushOrders?.([
+        ORDER_A,
+        {
+          ...ORDER_B,
+          status: 'Cancelled',
+        },
+      ]);
     });
 
     expect(
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-2222',
+      }),
     ).toBeDefined();
+
     expect(() =>
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-1111' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-1111',
+      }),
+    ).toThrow();
+  });
+
+  it('shows the order-level cooking request on the chef card', async () => {
+    const tree = await renderKitchen();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      mockPushOrders?.([
+        {
+          ...ORDER_A,
+          cookingRequest: 'less spicy, no onions',
+        },
+      ]);
+    });
+
+    const card = tree.root.findByProps({
+      testID: 'kitchen-order-ORD-2222',
+    });
+
+    expect(() =>
+      card.findByProps({
+        children: strings.orders.cookingRequestLabel,
+      }),
+    ).toThrow();
+
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'kitchen-cooking-request-toggle-ORD-2222',
+      }),
+    ).toThrow();
+
+    expect(
+      tree.root.findByProps({
+        testID: 'kitchen-cooking-request-ORD-2222',
+      }),
+    ).toBeDefined();
+
+    expect(
+      card.findByProps({
+        children: 'less spicy, no onions',
+      }),
+    ).toBeDefined();
+  });
+
+  it('shows no cooking request block for orders placed without one', async () => {
+    const tree = await renderKitchen();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      mockPushOrders?.([ORDER_A]);
+    });
+
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'kitchen-cooking-request-ORD-2222',
+      }),
     ).toThrow();
   });
 
   it('updates live when the subscription pushes a new queue snapshot', async () => {
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
+
     await act(async () => {
       mockPushOrders?.([ORDER_A]);
     });
@@ -306,13 +413,21 @@ describe('KitchenScreen (009 chef queue)', () => {
     });
 
     expect(
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-1111' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-1111',
+      }),
     ).toBeDefined();
-    expect(() => tree.root.findByProps({ testID: 'kitchen-empty' })).toThrow();
+
+    expect(() =>
+      tree.root.findByProps({
+        testID: 'kitchen-empty',
+      }),
+    ).toThrow();
   });
 
   it('unsubscribes from queue updates on unmount', async () => {
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
@@ -326,7 +441,9 @@ describe('KitchenScreen (009 chef queue)', () => {
 
   it('asks signed-out visitors to sign in before seeing the kitchen', async () => {
     mockSessionUserRef.current = null;
+
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
@@ -340,24 +457,30 @@ describe('KitchenScreen (009 chef queue)', () => {
 
   it('denies non-chef users access to the kitchen view', async () => {
     const tree = await renderKitchen(false, 'user');
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
 
     expect(
-      tree.root.findByProps({ children: strings.kitchen.accessDenied }),
+      tree.root.findByProps({
+        children: strings.kitchen.accessDenied,
+      }),
     ).toBeDefined();
   });
 
   it('offers a Cancelled tab to the chef alongside On going and Delivered', async () => {
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
 
     for (const tab of ['ongoing', 'delivered', 'cancelled']) {
       expect(
-        tree.root.findByProps({ testID: `kitchen-tab-${tab}` }),
+        tree.root.findByProps({
+          testID: `kitchen-tab-${tab}`,
+        }),
       ).toBeDefined();
     }
   });
@@ -372,34 +495,51 @@ describe('KitchenScreen (009 chef queue)', () => {
         },
       ],
     });
+
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
 
     act(() => {
       tree.root
-        .findByProps({ testID: 'kitchen-tab-cancelled' })
+        .findByProps({
+          testID: 'kitchen-tab-cancelled',
+        })
         .props.onPress();
     });
+
     await act(async () => {});
 
     expect(mockFetchCancelled).toHaveBeenCalledWith('tok-1');
+
     expect(
-      tree.root.findByProps({ testID: 'kitchen-cancelled-heading' }).props
-        .children,
+      tree.root.findByProps({
+        testID: 'kitchen-cancelled-heading',
+      }).props.children,
     ).toBe(strings.orders.cancelled);
+
     expect(
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-2222',
+      }),
     ).toBeDefined();
+
     const statusBadge = tree.root.findByProps({
       testID: 'kitchen-status-ORD-2222',
     });
+
     expect(
-      statusBadge.findByProps({ children: strings.orders.cancelled }),
+      statusBadge.findByProps({
+        children: strings.orders.cancelled,
+      }),
     ).toBeDefined();
+
     expect(() =>
-      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'mark-done-ORD-2222',
+      }),
     ).toThrow();
   });
 
@@ -413,23 +553,33 @@ describe('KitchenScreen (009 chef queue)', () => {
         },
       ],
     });
+
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
 
     act(() => {
       tree.root
-        .findByProps({ testID: 'kitchen-tab-cancelled' })
+        .findByProps({
+          testID: 'kitchen-tab-cancelled',
+        })
         .props.onPress();
     });
+
     await act(async () => {});
 
     expect(
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-2222',
+      }),
     ).toBeDefined();
+
     expect(() =>
-      tree.root.findByProps({ testID: 'kitchen-cancelled-empty' }),
+      tree.root.findByProps({
+        testID: 'kitchen-cancelled-empty',
+      }),
     ).toThrow();
   });
 
@@ -442,29 +592,46 @@ describe('KitchenScreen (009 chef queue)', () => {
           cancelledAt: new Date().toISOString(),
         },
         ORDER_B,
-        { ...ORDER_A, orderId: 'ORD-3333', status: 'Done' },
+        {
+          ...ORDER_A,
+          orderId: 'ORD-3333',
+          status: 'Done',
+        },
       ],
     });
+
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
 
     act(() => {
       tree.root
-        .findByProps({ testID: 'kitchen-tab-cancelled' })
+        .findByProps({
+          testID: 'kitchen-tab-cancelled',
+        })
         .props.onPress();
     });
+
     await act(async () => {});
 
     expect(
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-2222',
+      }),
     ).toBeDefined();
+
     expect(() =>
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-1111' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-1111',
+      }),
     ).toThrow();
+
     expect(() =>
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-3333' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-3333',
+      }),
     ).toThrow();
   });
 
@@ -472,35 +639,53 @@ describe('KitchenScreen (009 chef queue)', () => {
     mockFetchCompleted.mockResolvedValue({
       orders: [{ ...ORDER_A, status: 'Done' }],
     });
+
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
 
     act(() => {
       tree.root
-        .findByProps({ testID: 'kitchen-tab-delivered' })
+        .findByProps({
+          testID: 'kitchen-tab-delivered',
+        })
         .props.onPress();
     });
+
     await act(async () => {});
 
     expect(mockFetchCompleted).toHaveBeenCalledWith('tok-1');
+
     expect(
-      tree.root.findByProps({ testID: 'kitchen-delivered-heading' }).props
-        .children,
+      tree.root.findByProps({
+        testID: 'kitchen-delivered-heading',
+      }).props.children,
     ).toBe(strings.orders.delivered);
+
     expect(
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-2222',
+      }),
     ).toBeDefined();
+
     const statusBadge = tree.root.findByProps({
       testID: 'kitchen-status-ORD-2222',
     });
+
     expect(
-      statusBadge.findByProps({ children: strings.orders.done }),
+      statusBadge.findByProps({
+        children: strings.orders.done,
+      }),
     ).toBeDefined();
+
     expect(statusBadge.props.style[1].backgroundColor).toBe(colors.lightGreen);
+
     expect(() =>
-      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'mark-done-ORD-2222',
+      }),
     ).toThrow();
   });
 
@@ -508,41 +693,57 @@ describe('KitchenScreen (009 chef queue)', () => {
     mockFetchCompleted.mockResolvedValue({
       orders: [{ ...ORDER_A, status: 'Done' }, ORDER_B],
     });
+
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
 
     act(() => {
       tree.root
-        .findByProps({ testID: 'kitchen-tab-delivered' })
+        .findByProps({
+          testID: 'kitchen-tab-delivered',
+        })
         .props.onPress();
     });
+
     await act(async () => {});
 
     expect(
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-2222',
+      }),
     ).toBeDefined();
+
     expect(() =>
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-1111' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-1111',
+      }),
     ).toThrow();
   });
 
   it('shows the delivered empty state when nothing is completed', async () => {
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
 
     act(() => {
       tree.root
-        .findByProps({ testID: 'kitchen-tab-delivered' })
+        .findByProps({
+          testID: 'kitchen-tab-delivered',
+        })
         .props.onPress();
     });
+
     await act(async () => {});
 
     expect(
-      tree.root.findByProps({ testID: 'kitchen-delivered-empty' }),
+      tree.root.findByProps({
+        testID: 'kitchen-delivered-empty',
+      }),
     ).toBeDefined();
   });
 });
@@ -550,12 +751,15 @@ describe('KitchenScreen (009 chef queue)', () => {
 describe('KitchenScreen mark-as-done (009 US2)', () => {
   async function renderWithQueue() {
     const tree = await renderKitchen();
+
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
+
     await act(async () => {
       mockPushOrders?.([ORDER_A]);
     });
+
     return tree;
   }
 
@@ -569,46 +773,72 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
     const button = tree.root.findByProps({
       testID: 'mark-done-ORD-2222',
     });
+
     expect(button.props.accessibilityLabel).toBe(
       `${strings.kitchen.markAsDone} ORD-2222`,
     );
+
     expect(
-      button.findByProps({ children: strings.kitchen.markAsDone }),
+      button.findByProps({
+        children: strings.kitchen.markAsDone,
+      }),
     ).toBeDefined();
   });
 
   it('optimistically removes the card, completes the order, and lists it under Delivered', async () => {
     jest.useFakeTimers();
+
     mockMarkOrderDone.mockResolvedValue({
-      order: { ...ORDER_A, status: 'Done' },
+      order: {
+        ...ORDER_A,
+        status: 'Done',
+      },
     });
+
     const tree = await renderWithQueue();
 
     await act(async () => {
-      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+      tree.root
+        .findByProps({
+          testID: 'mark-done-ORD-2222',
+        })
+        .props.onPress();
+
       await jest.advanceTimersByTimeAsync(500);
     });
 
     expect(mockMarkOrderDone).toHaveBeenCalledWith('tok-1', 'ORD-2222');
+
     expect(() =>
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-2222',
+      }),
     ).toThrow();
 
     act(() => {
       tree.root
-        .findByProps({ testID: 'kitchen-tab-delivered' })
+        .findByProps({
+          testID: 'kitchen-tab-delivered',
+        })
         .props.onPress();
     });
+
     await act(async () => {});
 
     const doneCard = tree.root.findByProps({
       testID: 'kitchen-order-ORD-2222',
     });
+
     expect(
-      doneCard.findByProps({ children: strings.orders.done }),
+      doneCard.findByProps({
+        children: strings.orders.done,
+      }),
     ).toBeDefined();
+
     expect(() =>
-      doneCard.findByProps({ testID: 'mark-done-ORD-2222' }),
+      doneCard.findByProps({
+        testID: 'mark-done-ORD-2222',
+      }),
     ).toThrow();
 
     jest.useRealTimers();
@@ -616,36 +846,59 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
 
   it('restores the card with a failure notice when the network fails', async () => {
     mockMarkOrderDone.mockRejectedValue(new ApiError(0, 'NETWORK', 'offline'));
+
     const tree = await renderWithQueue();
 
     await act(async () => {
-      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+      tree.root
+        .findByProps({
+          testID: 'mark-done-ORD-2222',
+        })
+        .props.onPress();
     });
 
     expect(
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-2222',
+      }),
     ).toBeDefined();
+
     expect(
-      tree.root.findByProps({ children: strings.kitchen.markDoneFailed }),
+      tree.root.findByProps({
+        children: strings.kitchen.markDoneFailed,
+      }),
     ).toBeDefined();
   });
 
   it('treats a CONFLICT rejection as silent convergence', async () => {
     jest.useFakeTimers();
+
     mockMarkOrderDone.mockRejectedValue(new ApiError(409, 'CONFLICT', 'done'));
+
     const tree = await renderWithQueue();
 
     await act(async () => {
-      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+      tree.root
+        .findByProps({
+          testID: 'mark-done-ORD-2222',
+        })
+        .props.onPress();
+
       await jest.advanceTimersByTimeAsync(500);
     });
 
     expect(() =>
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-2222',
+      }),
     ).toThrow();
+
     expect(() =>
-      tree.root.findByProps({ children: strings.kitchen.markDoneFailed }),
+      tree.root.findByProps({
+        children: strings.kitchen.markDoneFailed,
+      }),
     ).toThrow();
+
     jest.useRealTimers();
   });
 
@@ -653,17 +906,27 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
     mockMarkOrderDone.mockRejectedValue(
       new ApiError(401, 'UNAUTHORIZED', 'expired'),
     );
+
     const tree = await renderWithQueue();
 
     await act(async () => {
-      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+      tree.root
+        .findByProps({
+          testID: 'mark-done-ORD-2222',
+        })
+        .props.onPress();
     });
 
     expect(
-      tree.root.findByProps({ children: strings.kitchen.signInRequired }),
+      tree.root.findByProps({
+        children: strings.kitchen.signInRequired,
+      }),
     ).toBeDefined();
+
     expect(
-      tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'kitchen-order-ORD-2222',
+      }),
     ).toBeDefined();
   });
 
@@ -671,37 +934,59 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
     mockMarkOrderDone.mockRejectedValue(
       new ApiError(403, 'FORBIDDEN', 'not chef'),
     );
+
     const tree = await renderWithQueue();
 
     await act(async () => {
-      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+      tree.root
+        .findByProps({
+          testID: 'mark-done-ORD-2222',
+        })
+        .props.onPress();
     });
 
     expect(
-      tree.root.findByProps({ children: strings.kitchen.accessDenied }),
+      tree.root.findByProps({
+        children: strings.kitchen.accessDenied,
+      }),
     ).toBeDefined();
   });
 
   it('issues exactly one API call for a double tap while in flight', async () => {
     let resolveDone!: (value: unknown) => void;
+
     mockMarkOrderDone.mockReturnValue(
       new Promise((resolve) => {
         resolveDone = resolve;
       }) as never,
     );
+
     const tree = await renderWithQueue();
 
     const press = () =>
-      tree.root.findByProps({ testID: 'mark-done-ORD-2222' }).props.onPress();
+      tree.root
+        .findByProps({
+          testID: 'mark-done-ORD-2222',
+        })
+        .props.onPress();
+
     await act(async () => {
       press();
       press();
     });
-    resolveDone({ order: { ...ORDER_A, status: 'Done' } });
+
+    resolveDone({
+      order: {
+        ...ORDER_A,
+        status: 'Done',
+      },
+    });
+
     await act(async () => {});
 
     expect(mockMarkOrderDone).toHaveBeenCalledTimes(1);
   });
+
   describe('refund feature flag on', () => {
     beforeEach(() => {
       mockRefundFeature = true;
@@ -709,24 +994,37 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
 
     it('renders Cancel and Accept in the header slot and hides the Placed badge', async () => {
       const tree = await renderKitchen();
+
       act(() => {
         tree.root.findByProps({ children: 'role' }).props.onPress();
       });
+
       await act(async () => {
         mockPushOrders?.([ORDER_A, ORDER_B]);
       });
 
       expect(
-        tree.root.findByProps({ testID: 'accept-order-ORD-2222' }),
+        tree.root.findByProps({
+          testID: 'accept-order-ORD-2222',
+        }),
       ).toBeDefined();
+
       expect(
-        tree.root.findByProps({ testID: 'cancel-order-ORD-2222' }),
+        tree.root.findByProps({
+          testID: 'cancel-order-ORD-2222',
+        }),
       ).toBeDefined();
+
       expect(() =>
-        tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),
+        tree.root.findByProps({
+          testID: 'mark-done-ORD-2222',
+        }),
       ).toThrow();
+
       expect(() =>
-        tree.root.findByProps({ testID: 'kitchen-status-ORD-2222' }),
+        tree.root.findByProps({
+          testID: 'kitchen-status-ORD-2222',
+        }),
       ).toThrow();
     });
 
@@ -739,87 +1037,119 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
           refundAmountPaise: ORDER_A.amountPaise,
         },
       });
+
       const tree = await renderKitchen();
+
       act(() => {
         tree.root.findByProps({ children: 'role' }).props.onPress();
       });
+
       await act(async () => {
         mockPushOrders?.([ORDER_A]);
       });
 
       act(() => {
         tree.root
-          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .findByProps({
+            testID: 'cancel-order-ORD-2222',
+          })
           .props.onPress();
       });
+
       expect(mockCancelOrder).not.toHaveBeenCalled();
-      expect(tree.root.findByProps({ testID: 'confirm-dialog' })).toBeDefined();
+
+      expect(
+        tree.root.findByProps({
+          testID: 'confirm-dialog',
+        }),
+      ).toBeDefined();
 
       await act(async () => {
         tree.root
-          .findByProps({ testID: 'confirm-delete-accept' })
+          .findByProps({
+            testID: 'confirm-delete-accept',
+          })
           .props.onPress();
       });
+
       expect(mockCancelOrder).toHaveBeenCalledWith('tok-1', 'ORD-2222');
     });
 
     it('closes the dialog without calling the API when "Keep order" is pressed', async () => {
       const tree = await renderKitchen();
+
       act(() => {
         tree.root.findByProps({ children: 'role' }).props.onPress();
       });
+
       await act(async () => {
         mockPushOrders?.([ORDER_A]);
       });
 
       act(() => {
         tree.root
-          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .findByProps({
+            testID: 'cancel-order-ORD-2222',
+          })
           .props.onPress();
       });
+
       await act(async () => {});
 
       act(() => {
         tree.root
-          .findByProps({ testID: 'confirm-delete-cancel' })
+          .findByProps({
+            testID: 'confirm-delete-cancel',
+          })
           .props.onPress();
       });
+
       await act(async () => {});
 
       expect(() =>
-        tree.root.findByProps({ testID: 'confirm-dialog' }),
+        tree.root.findByProps({
+          testID: 'confirm-dialog',
+        }),
       ).toThrow();
+
       expect(mockCancelOrder).not.toHaveBeenCalled();
     });
 
     it('never renders the uninterpolated "{amount}" template after dismissing', async () => {
       const tree = await renderKitchen();
+
       act(() => {
         tree.root.findByProps({ children: 'role' }).props.onPress();
       });
+
       await act(async () => {
         mockPushOrders?.([ORDER_A]);
       });
 
       act(() => {
         tree.root
-          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .findByProps({
+            testID: 'cancel-order-ORD-2222',
+          })
           .props.onPress();
       });
+
       await act(async () => {});
 
       act(() => {
         tree.root
-          .findByProps({ testID: 'confirm-delete-cancel' })
+          .findByProps({
+            testID: 'confirm-delete-cancel',
+          })
           .props.onPress();
       });
+
       await act(async () => {});
 
-      // The modal keeps its children mounted through the exit animation, so
-      // the body prop is still readable after the order is cleared.
       const dialogs = tree.root.findAllByProps({
         title: strings.kitchen.cancelDialogTitle,
       });
+
       for (const dialog of dialogs) {
         expect(String(dialog.props.body)).not.toContain('{amount}');
       }
@@ -827,78 +1157,105 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
 
     it('accepts without a confirmation dialog', async () => {
       mockAcceptOrder.mockResolvedValue({
-        order: { ...ORDER_A, status: 'Accepted' },
+        order: {
+          ...ORDER_A,
+          status: 'Accepted',
+        },
       });
+
       const tree = await renderKitchen();
+
       act(() => {
         tree.root.findByProps({ children: 'role' }).props.onPress();
       });
+
       await act(async () => {
         mockPushOrders?.([ORDER_A]);
       });
 
       act(() => {
         tree.root
-          .findByProps({ testID: 'accept-order-ORD-2222' })
+          .findByProps({
+            testID: 'accept-order-ORD-2222',
+          })
           .props.onPress();
       });
+
       await act(async () => {});
 
       expect(() =>
-        tree.root.findByProps({ testID: 'confirm-dialog' }),
+        tree.root.findByProps({
+          testID: 'confirm-dialog',
+        }),
       ).toThrow();
+
       expect(mockAcceptOrder).toHaveBeenCalledWith('tok-1', 'ORD-2222');
     });
 
     it('names the exact refund amount in the chef dialog', async () => {
       const tree = await renderKitchen();
+
       act(() => {
         tree.root.findByProps({ children: 'role' }).props.onPress();
       });
+
       await act(async () => {
         mockPushOrders?.([ORDER_A]);
       });
 
       act(() => {
         tree.root
-          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .findByProps({
+            testID: 'cancel-order-ORD-2222',
+          })
           .props.onPress();
       });
+
       await act(async () => {});
 
       const texts = dialogTexts(tree);
+
       expect(texts).toContain(strings.kitchen.cancelDialogTitle);
+
       expect(texts).toContain(
         strings.kitchen.cancelDialogBody.replace(
           '{amount}',
           formatOrderAmount(ORDER_A.amountPaise),
         ),
       );
+
       expect(texts).not.toContain('{amount}');
     });
 
     it('labels the chef confirm action "Cancel & Refund"', async () => {
       const tree = await renderKitchen();
+
       act(() => {
         tree.root.findByProps({ children: 'role' }).props.onPress();
       });
+
       await act(async () => {
         mockPushOrders?.([ORDER_A]);
       });
 
       act(() => {
         tree.root
-          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .findByProps({
+            testID: 'cancel-order-ORD-2222',
+          })
           .props.onPress();
       });
+
       await act(async () => {});
 
       const confirmButton = tree.root.findByProps({
         testID: 'confirm-delete-accept',
       });
+
       expect(confirmButton.props.accessibilityLabel).toBe(
         strings.kitchen.cancelAndRefundAction,
       );
+
       expect(confirmButton.props.accessibilityLabel).toBe('Cancel & Refund');
     });
 
@@ -911,34 +1268,51 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
           refundAmountPaise: ORDER_A.amountPaise,
         },
       });
+
       const tree = await renderKitchen();
+
       act(() => {
         tree.root.findByProps({ children: 'role' }).props.onPress();
       });
+
       await act(async () => {
         mockPushOrders?.([ORDER_A]);
       });
 
       act(() => {
         tree.root
-          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .findByProps({
+            testID: 'cancel-order-ORD-2222',
+          })
           .props.onPress();
       });
+
       await act(async () => {
         tree.root
-          .findByProps({ testID: 'confirm-delete-accept' })
+          .findByProps({
+            testID: 'confirm-delete-accept',
+          })
           .props.onPress();
       });
 
       expect(
-        tree.root.findAllByProps({ testID: 'kitchen-notice' }),
+        tree.root.findAllByProps({
+          testID: 'kitchen-notice',
+        }),
       ).toHaveLength(0);
+
       expect(mockCancelOrder).toHaveBeenCalledTimes(1);
+
       expect(() =>
-        tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+        tree.root.findByProps({
+          testID: 'kitchen-order-ORD-2222',
+        }),
       ).toThrow();
+
       expect(() =>
-        tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),
+        tree.root.findByProps({
+          testID: 'mark-done-ORD-2222',
+        }),
       ).toThrow();
 
       mockFetchCancelled.mockResolvedValue({
@@ -950,24 +1324,37 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
           },
         ],
       });
+
       act(() => {
         tree.root
-          .findByProps({ testID: 'kitchen-tab-cancelled' })
+          .findByProps({
+            testID: 'kitchen-tab-cancelled',
+          })
           .props.onPress();
       });
+
       await act(async () => {});
 
       expect(
-        tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+        tree.root.findByProps({
+          testID: 'kitchen-order-ORD-2222',
+        }),
       ).toBeDefined();
+
       const statusBadge = tree.root.findByProps({
         testID: 'kitchen-status-ORD-2222',
       });
+
       expect(
-        statusBadge.findByProps({ children: strings.orders.cancelled }),
+        statusBadge.findByProps({
+          children: strings.orders.cancelled,
+        }),
       ).toBeDefined();
+
       expect(() =>
-        tree.root.findByProps({ testID: 'mark-done-ORD-2222' }),
+        tree.root.findByProps({
+          testID: 'mark-done-ORD-2222',
+        }),
       ).toThrow();
     });
 
@@ -975,30 +1362,43 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       mockCancelOrder.mockRejectedValue(
         new ApiError(409, 'CONFLICT', 'already accepted'),
       );
+
       const tree = await renderKitchen();
+
       act(() => {
         tree.root.findByProps({ children: 'role' }).props.onPress();
       });
+
       await act(async () => {
         mockPushOrders?.([ORDER_A]);
       });
 
       act(() => {
         tree.root
-          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .findByProps({
+            testID: 'cancel-order-ORD-2222',
+          })
           .props.onPress();
       });
+
       await act(async () => {
         tree.root
-          .findByProps({ testID: 'confirm-delete-accept' })
+          .findByProps({
+            testID: 'confirm-delete-accept',
+          })
           .props.onPress();
       });
 
       expect(
-        tree.root.findByProps({ testID: 'kitchen-notice' }).props.children,
+        tree.root.findByProps({
+          testID: 'kitchen-notice',
+        }).props.children,
       ).toBe(strings.kitchen.cancelNotAllowed);
+
       expect(
-        tree.root.findByProps({ testID: 'kitchen-order-ORD-2222' }),
+        tree.root.findByProps({
+          testID: 'kitchen-order-ORD-2222',
+        }),
       ).toBeDefined();
     });
 
@@ -1006,27 +1406,37 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       mockCancelOrder.mockRejectedValue(
         new ApiError(422, 'UNPROCESSABLE', 'no payment record'),
       );
+
       const tree = await renderKitchen();
+
       act(() => {
         tree.root.findByProps({ children: 'role' }).props.onPress();
       });
+
       await act(async () => {
         mockPushOrders?.([ORDER_A]);
       });
 
       act(() => {
         tree.root
-          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .findByProps({
+            testID: 'cancel-order-ORD-2222',
+          })
           .props.onPress();
       });
+
       await act(async () => {
         tree.root
-          .findByProps({ testID: 'confirm-delete-accept' })
+          .findByProps({
+            testID: 'confirm-delete-accept',
+          })
           .props.onPress();
       });
 
       expect(
-        tree.root.findByProps({ testID: 'kitchen-notice' }).props.children,
+        tree.root.findByProps({
+          testID: 'kitchen-notice',
+        }).props.children,
       ).toBe(strings.kitchen.cancelUnrefundable);
     });
 
@@ -1034,22 +1444,29 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       mockAcceptOrder.mockRejectedValue(
         new ApiError(400, 'VALIDATION', 'bad status'),
       );
+
       const tree = await renderKitchen();
+
       act(() => {
         tree.root.findByProps({ children: 'role' }).props.onPress();
       });
+
       await act(async () => {
         mockPushOrders?.([ORDER_A]);
       });
 
       await act(async () => {
         tree.root
-          .findByProps({ testID: 'accept-order-ORD-2222' })
+          .findByProps({
+            testID: 'accept-order-ORD-2222',
+          })
           .props.onPress();
       });
 
       expect(
-        tree.root.findByProps({ testID: 'kitchen-notice' }).props.children,
+        tree.root.findByProps({
+          testID: 'kitchen-notice',
+        }).props.children,
       ).toBe(strings.kitchen.acceptFailed);
     });
   });

@@ -1,4 +1,5 @@
 import type { VerifiedEmailSource } from '../types';
+import { logger } from '../../../utils/logger';
 
 const TEMPORARY_VERIFIED_EMAIL = 'verified.user@example.com';
 const PENDING_REGISTRATION_EMAIL_KEY = 'everest.pendingRegistrationEmail';
@@ -56,7 +57,12 @@ function writeStoredPendingRegistrationEmail(value: string | null): void {
     } else {
       globalThis.localStorage?.setItem(PENDING_REGISTRATION_EMAIL_KEY, value);
     }
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Pending registration email write failed for "${PENDING_REGISTRATION_EMAIL_KEY}"`,
+      error,
+    );
+  }
 }
 
 export function rememberPendingRegistrationEmail(email: string): void {
@@ -105,7 +111,12 @@ function writeStoredPendingAuthLink(value: string | null): void {
     } else {
       globalThis.localStorage?.setItem(PENDING_AUTH_LINK_KEY, value);
     }
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Pending auth link write failed for "${PENDING_AUTH_LINK_KEY}"`,
+      error,
+    );
+  }
 }
 
 export function rememberPendingAuthLink(linkUrl: string): void {
@@ -149,7 +160,12 @@ function writeStoredUnverifiedObservation(value: boolean): void {
     } else {
       globalThis.localStorage?.removeItem(UNVERIFIED_OBSERVATION_KEY);
     }
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Unverified observation write failed for "${UNVERIFIED_OBSERVATION_KEY}"`,
+      error,
+    );
+  }
 }
 
 export function markUnverifiedObservation(): void {

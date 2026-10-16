@@ -215,6 +215,7 @@ export function useCheckout({
             quantity: line.qty,
           })),
           token,
+          cart.cookingRequest,
         );
       } catch {
         showErrorPopup(

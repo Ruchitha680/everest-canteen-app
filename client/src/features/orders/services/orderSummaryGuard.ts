@@ -34,9 +34,13 @@ function isRefundStatus(value: unknown): value is RefundStatus {
   );
 }
 
-function areOptionalRefundFieldsValid(
-  record: Record<string, unknown>,
-): boolean {
+function areOptionalFieldsValid(record: Record<string, unknown>): boolean {
+  if (
+    record.cookingRequest !== undefined &&
+    typeof record.cookingRequest !== 'string'
+  ) {
+    return false;
+  }
   if (
     record.refundStatus !== undefined &&
     !isRefundStatus(record.refundStatus)
@@ -68,7 +72,7 @@ export function isOrderSummary(value: unknown): value is OrderSummary {
     Array.isArray(record.items) &&
     typeof record.amountPaise === 'number' &&
     record.currency === 'INR' &&
-    areOptionalRefundFieldsValid(record)
+    areOptionalFieldsValid(record)
   );
 }
 

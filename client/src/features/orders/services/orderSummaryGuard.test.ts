@@ -81,3 +81,56 @@ describe('isOrderSummary', () => {
     expect(cache.every(isOrderSummary)).toBe(true);
   });
 });
+
+describe('isOrderSummary cooking request compatibility (016)', () => {
+  const LINE = {
+    itemId: 'breakfast-aloo-paratha',
+    name: 'Aloo Paratha',
+    unitPriceRupees: 20,
+    quantity: 2,
+    lineAmountPaise: 4000,
+  };
+
+  it('accepts a legacy cached order with no order-level request', () => {
+    expect(isOrderSummary({ ...BASE, items: [LINE] })).toBe(true);
+  });
+
+  it('accepts an order carrying one order-level request', () => {
+    expect(
+      isOrderSummary({
+        ...BASE,
+        items: [LINE],
+        cookingRequest: 'less spicy, no onions',
+      }),
+    ).toBe(true);
+  });
+
+  it('accepts an empty-string order-level request', () => {
+    expect(isOrderSummary({ ...BASE, items: [LINE], cookingRequest: '' })).toBe(
+      true,
+    );
+  });
+
+  it('rejects a non-string order-level request', () => {
+    expect(
+      isOrderSummary({
+        ...BASE,
+        items: [LINE],
+        cookingRequest: { 'item-1': 'less spicy' },
+      }),
+    ).toBe(false);
+  });
+
+  it('tolerates a mixed cache of request and request-free orders', () => {
+    const cache = [
+      { ...BASE, items: [LINE] },
+      {
+        ...BASE,
+        orderId: 'ORD-2634',
+        items: [LINE],
+        cookingRequest: 'no onions',
+      },
+    ];
+    expect(cache.every(isOrderSummary)).toBe(true);
+  });
+});
