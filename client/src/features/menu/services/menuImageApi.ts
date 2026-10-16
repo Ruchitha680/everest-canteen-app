@@ -1,0 +1,177 @@
+import { Platform } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
+import { File as ExpoFile } from 'expo-file-system';
+
+import { apiBaseUrl } from '../../../services/registrationApi';
+import { logger } from '../../../utils/logger';
+import { authHeaders, remoteSyncEnabled } from './menuApi';
+
+const MAX_DIMENSION = 2048;
+
+const JPEG_QUALITY = 0.9;
+
+const UPLOAD_FILE_NAME = 'menu-photo.jpg';
+
+export interface PreparedMenuImage {
+  uri: string;
+  fileName: string;
+  mimeType: string;
+}
+
+export function preparedMenuImageFromUri(uri: string): PreparedMenuImage {
+  return { uri, fileName: UPLOAD_FILE_NAME, mimeType: 'image/jpeg' };
+}
+
+function itemImageUrl(itemId: string): string {
+  return `${apiBaseUrl()}/api/v1/menu/items/${encodeURIComponent(itemId)}/image`;
+}
+
+type ResizeAction = Parameters<typeof manipulateAsync>[1];
+
+function resizeActions(asset: {
+  width?: number | null;
+  height?: number | null;
+}): ResizeAction {
+  const width = asset.width ?? 0;
+  const height = asset.height ?? 0;
+  if (!width || !height || Math.max(width, height) <= MAX_DIMENSION) {
+    return [];
+  }
+  return [
+    {
+      resize:
+        width >= height ? { width: MAX_DIMENSION } : { height: MAX_DIMENSION },
+    },
+  ];
+}
+
+export async function pickMenuImage(): Promise<PreparedMenuImage | null> {
+  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permission.granted) {
+    throw new Error(
+      'Photo library permission is required to add or replace a photo.',
+    );
+  }
+
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsMultipleSelection: false,
+    allowsEditing: false,
+  });
+
+  if (result.canceled) {
+    return null;
+  }
+  const asset = result.assets[0];
+  if (!asset) {
+    return null;
+  }
+
+  let prepared: PreparedMenuImage;
+  try {
+    const resized = await manipulateAsync(asset.uri, resizeActions(asset), {
+      compress: JPEG_QUALITY,
+      format: SaveFormat.JPEG,
+    });
+    prepared = preparedMenuImageFromUri(resized.uri);
+  } catch (error) {
+    logger.warn(
+      `Menu photo could not be processed: ${(error as Error).message}`,
+    );
+    throw new Error('That photo could not be processed. Try another one.');
+  }
+
+  return prepared;
+}
+
+type MenuImageUploadPart = {
+  name: string;
+  type: string;
+  bytes: () => Promise<Uint8Array>;
+};
+
+export async function buildMenuImageUploadPart(
+  image: PreparedMenuImage,
+): Promise<MenuImageUploadPart | File> {
+  if (Platform.OS !== 'web') {
+    const file = new ExpoFile(image.uri);
+    const bytes = await file.bytes();
+    return {
+      name: image.fileName,
+      type: image.mimeType,
+      bytes: async () => bytes,
+    };
+  }
+  const blob = await (await fetch(image.uri)).blob();
+  return new File([blob], image.fileName, { type: image.mimeType });
+}
+
+function errorMessageFrom(payload: unknown): string | null {
+  const message = (payload as { error?: { message?: unknown } } | null)?.error
+    ?.message;
+  return typeof message === 'string' && message.trim() ? message : null;
+}
+
+export async function uploadMenuItemPhoto(
+  itemId: string,
+  image: PreparedMenuImage,
+): Promise<string | null> {
+  if (!remoteSyncEnabled()) {
+    return null;
+  }
+
+  const url = itemImageUrl(itemId);
+  let response: Response;
+  try {
+    const form = new FormData();
+    form.append(
+      'image',
+      (await buildMenuImageUploadPart(image)) as unknown as Blob,
+    );
+
+    response = await fetch(url, {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: form,
+    });
+  } catch (error) {
+    logger.warn(
+      `Menu photo upload for "${itemId}" failed: ${(error as Error).message}`,
+    );
+    throw new Error('That photo could not be uploaded. Try again.');
+  }
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(
+      errorMessageFrom(body) ??
+        `That photo could not be uploaded (error ${response.status}).`,
+    );
+  }
+
+  const uploaded = (await response.json()) as {
+    imageUrl?: unknown;
+    item?: { imageUrl?: unknown };
+  } | null;
+  const imageUrl = uploaded?.item?.imageUrl ?? uploaded?.imageUrl;
+  return typeof imageUrl === 'string' ? imageUrl : null;
+}
+
+export async function deleteMenuItemPhoto(itemId: string): Promise<boolean> {
+  if (!remoteSyncEnabled()) {
+    return false;
+  }
+  try {
+    const response = await fetch(itemImageUrl(itemId), {
+      method: 'DELETE',
+      headers: await authHeaders(),
+    });
+    return response.ok;
+  } catch (error) {
+    logger.warn(
+      `Menu photo removal for "${itemId}" failed: ${(error as Error).message}`,
+    );
+    return false;
+  }
+}

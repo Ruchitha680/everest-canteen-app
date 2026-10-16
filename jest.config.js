@@ -11,8 +11,11 @@ module.exports = {
       moduleNameMapper: {
         '^@react-native-async-storage/async-storage$':
           '@react-native-async-storage/async-storage/jest/async-storage-mock',
-        '^lucide-react-native$':
-          '<rootDir>/__mocks__/lucide-react-native.js',
+        '^lucide-react-native$': '<rootDir>/__mocks__/lucide-react-native.js',
+        '^expo-image-picker$': '<rootDir>/__mocks__/expo-image-picker.js',
+        '^expo-image-manipulator$':
+          '<rootDir>/__mocks__/expo-image-manipulator.js',
+        '^expo-file-system$': '<rootDir>/__mocks__/expo-file-system.js',
       },
       testPathIgnorePatterns: ['/node_modules/', '/dist/'],
       collectCoverageFrom: [

@@ -25,6 +25,8 @@ export const createStyles = (
     },
     thumb: {
       width: s(116),
+      height: s(116),
+      alignSelf: 'flex-start',
     },
     content: {
       gap: spacing.xs,
@@ -51,7 +53,7 @@ export const createStyles = (
     },
     priceRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'baseline',
       gap: spacing.sm,
     },
     price: {

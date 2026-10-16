@@ -57,7 +57,8 @@ const SAMPLE_ITEMS: MenuItem[] = [
     name: 'Aloo Paratha',
     description: 'Single piece, served with curd.',
     price: 20,
-    imageUrl: '/images/food/breakfast-aloo-paratha.jpg',
+    imageUrl:
+      'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fbreakfast-aloo-paratha.jpg?alt=media',
     isAvailable: true,
     minQuantity: null,
     maxQuantity: 20,
@@ -87,7 +88,7 @@ describe('menuStorage native SSE wiring', () => {
     await flushPromises();
 
     expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
+      'menu.items.v2',
       JSON.stringify(SAMPLE_ITEMS),
     );
     expect(handler).toHaveBeenCalledTimes(1);
@@ -108,7 +109,7 @@ describe('menuStorage native SSE wiring', () => {
 
       expect(mockFetchRemoteItems).toHaveBeenCalled();
       expect(mockSetItem).toHaveBeenCalledWith(
-        'menu.items.v1',
+        'menu.items.v2',
         JSON.stringify(SAMPLE_ITEMS),
       );
       expect(handler).toHaveBeenCalledTimes(1);
@@ -133,7 +134,7 @@ describe('menuStorage native SSE wiring', () => {
 
       expect(mockFetchRemoteItems).toHaveBeenCalled();
       expect(mockSetItem).toHaveBeenCalledWith(
-        'menu.items.v1',
+        'menu.items.v2',
         JSON.stringify(SAMPLE_ITEMS),
       );
       expect(handler).toHaveBeenCalledTimes(1);

@@ -46,6 +46,14 @@ import {
   updateMenuItemHandler,
 } from '../controllers/menuController';
 import {
+  deleteMenuItemImageHandler,
+  uploadMenuItemImageHandler,
+} from '../controllers/menuImageController';
+import {
+  handleMenuImageUploadError,
+  uploadMenuImage,
+} from '../middleware/uploadImage';
+import {
   createCategoryHandler,
   deleteCategoryHandler,
   listCategoriesHandler,
@@ -164,6 +172,20 @@ export function createRouter(): Router {
     requireAuth,
     requireChef,
     deleteMenuItemHandler,
+  );
+  router.post(
+    '/api/v1/menu/items/:id/image',
+    requireAuth,
+    requireChef,
+    uploadMenuImage,
+    uploadMenuItemImageHandler,
+    handleMenuImageUploadError,
+  );
+  router.delete(
+    '/api/v1/menu/items/:id/image',
+    requireAuth,
+    requireChef,
+    deleteMenuItemImageHandler,
   );
   router.post('/api/v1/menu/seed', requireAuth, requireChef, seedMenuHandler);
 

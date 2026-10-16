@@ -363,4 +363,35 @@ describe('TextInputField', () => {
     expect(shellStyle.borderColor).toBe(theme.colors.inputBorder);
     expect(shellStyle.borderWidth).toBe(1);
   });
+
+  it('merges shell and input style overrides and keeps the focus cue on top', async () => {
+    const theme = getTheme('light');
+    const root = await renderField({
+      shellStyle: { height: 46, justifyContent: 'center' },
+      inputStyle: { paddingVertical: 0 },
+    });
+
+    const shellStyle = StyleSheet.flatten(
+      root.findByProps({ testID: 'text-inputfield-shell' }).props.style,
+    );
+    expect(shellStyle.height).toBe(46);
+    expect(shellStyle.justifyContent).toBe('center');
+    expect(shellStyle.borderColor).toBe(theme.colors.inputBorder);
+
+    const inputStyle = StyleSheet.flatten(
+      root.findByType(TextInput).props.style,
+    );
+    expect(inputStyle.paddingVertical).toBe(0);
+    expect(inputStyle.color).toBe(theme.colors.text);
+
+    await act(async () => {
+      root.findByType(TextInput).props.onFocus();
+    });
+
+    const focusedStyle = StyleSheet.flatten(
+      root.findByProps({ testID: 'text-inputfield-shell' }).props.style,
+    );
+    expect(focusedStyle.height).toBe(46);
+    expect(focusedStyle.borderColor).toBe(theme.colors.inputFocus);
+  });
 });

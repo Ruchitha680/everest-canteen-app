@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ALL_CATEGORY_ID, DEFAULT_MAX_QUANTITY } from '../data/menuData';
-import type { ItemDraft } from '../components/ItemFormModal/ItemFormModal';
+import type {
+  ItemDraft,
+  ItemSaveResult,
+} from '../components/ItemFormModal/ItemFormModal';
 import { useCart } from '../../cart/context/CartContext';
 import type { MenuCategory, MenuItem } from '../types';
 
@@ -9,7 +12,10 @@ interface MenuManagementOptions {
   items: MenuItem[];
   categories: MenuCategory[];
   toggleItemAvailability: (itemId: string) => void;
-  saveItem: (draft: ItemDraft, existingItemId?: string) => void;
+  saveItem: (
+    draft: ItemDraft,
+    existingItemId?: string,
+  ) => Promise<ItemSaveResult>;
   deleteItem: (itemId: string) => void;
   addCategory: (label: string, emoji?: string) => void;
   deleteCategory: (categoryId: string) => boolean;
@@ -30,6 +36,7 @@ export function useMenuManagement({
 }: MenuManagementOptions) {
   const cart = useCart();
   const [formItem, setFormItem] = useState<'new' | null | string>(null);
+  const [scrollToItemId, setScrollToItemId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [addCategoryLabels, setAddCategoryLabels] = useState<string[]>([]);
@@ -118,12 +125,24 @@ export function useMenuManagement({
   }, []);
 
   const handleSaveDraft = useCallback(
-    (draft: ItemDraft) => {
-      saveItem(draft, formItem === 'new' ? undefined : (formItem as string));
-      setFormItem(null);
+    async (draft: ItemDraft) => {
+      const isNew = formItem === 'new';
+      const saved = saveItem(draft, isNew ? undefined : (formItem as string));
+      if (!draft.imagePreviewUri) {
+        setFormItem(null);
+      }
+      const result = await saved;
+      if (isNew && result?.itemId) {
+        setScrollToItemId(result.itemId);
+      }
+      return result;
     },
     [formItem, saveItem],
   );
+
+  const clearScrollToItemId = useCallback(() => {
+    setScrollToItemId(null);
+  }, []);
 
   const confirmDelete = useCallback(() => {
     if (pendingDeleteId === null) {
@@ -208,6 +227,8 @@ export function useMenuManagement({
     handleEdit,
     handleSaveDraft,
     closeForm,
+    scrollToItemId,
+    clearScrollToItemId,
     pendingDeleteId,
     handleDelete,
     confirmDelete,

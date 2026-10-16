@@ -204,13 +204,15 @@ describe('menuService in-memory store', () => {
   });
 
   it('honors an explicit id, imageUrl, min/max quantities and description', async () => {
+    const imageUrl =
+      'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fcustom-biryani.jpg?alt=media';
     const item = await createMenuItem({
       id: 'custom-biryani',
       categoryId: 'lunch',
       name: 'Veg Biryani',
       description: 'Aromatic.',
       price: 70,
-      imageUrl: '/images/x.jpg',
+      imageUrl,
       minQuantity: 2,
       maxQuantity: 30,
     });
@@ -218,10 +220,22 @@ describe('menuService in-memory store', () => {
     expect(item).toMatchObject({
       id: 'custom-biryani',
       description: 'Aromatic.',
-      imageUrl: '/images/x.jpg',
+      imageUrl,
       minQuantity: 2,
       maxQuantity: 30,
     });
+  });
+
+  it('rejects a former bundled image path', async () => {
+    await expect(
+      createMenuItem({
+        categoryId: 'lunch',
+        name: 'Veg Biryani',
+        description: 'Aromatic.',
+        price: 70,
+        imageUrl: '/images/food/lunch-veg-biryani.jpg',
+      }),
+    ).rejects.toThrow(/http\(s\)/);
   });
 
   it('updates only the given fields and keeps the rest', async () => {

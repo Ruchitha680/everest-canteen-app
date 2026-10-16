@@ -2,10 +2,13 @@ import type { NextFunction, Request, Response } from 'express';
 import {
   createMenuItem,
   deleteMenuItem,
+  findMenuItem,
   listMenuItems,
   seedMenuItems,
   updateMenuItem,
 } from '../services/menuService';
+import { deleteMenuItemImageByUrl } from '../services/menuImageService';
+import { logger } from '../utils/logger';
 import type {
   CreateMenuItemRequest,
   SeedMenuRequest,
@@ -91,10 +94,28 @@ export async function deleteMenuItemHandler(
       return;
     }
     const id = typeof req.params.id === 'string' ? req.params.id : '';
+
+    const existing = await findMenuItem(id);
+
     await deleteMenuItem(id);
+
+    if (existing) {
+      await deleteStoredItemImage(existing.imageUrl);
+    }
+
     ok(res, { deleted: true });
   } catch (error) {
     handleDomainError(error, res, next);
+  }
+}
+
+async function deleteStoredItemImage(
+  imageUrl: string | null | undefined,
+): Promise<void> {
+  try {
+    await deleteMenuItemImageByUrl(imageUrl);
+  } catch (error) {
+    logger.warn('menuController: menu item image cleanup failed', error);
   }
 }
 

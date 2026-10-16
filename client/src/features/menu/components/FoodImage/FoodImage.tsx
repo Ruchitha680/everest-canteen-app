@@ -1,15 +1,8 @@
-import { useCallback, useState } from 'react';
-import {
-  Image,
-  type ImageSourcePropType,
-  Platform,
-  StyleSheet,
-  View,
-} from 'react-native';
-import Constants from 'expo-constants';
+import { useCallback, useEffect, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 
-import localAssets from '../../data/foodImageAssets';
 import { SkeletonImage } from '../SkeletonImage/SkeletonImage';
+import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './FoodImage.styles';
 
 interface FoodImageProps {
@@ -18,33 +11,15 @@ interface FoodImageProps {
   desaturated?: boolean;
 }
 
-const FALLBACK_ORIGIN = 'http://localhost:8081';
-
-function resolveLocalAsset(uri: string): ImageSourcePropType | null {
-  if (Platform.OS === 'web' || !uri.startsWith('/')) {
-    return null;
-  }
-  return localAssets[uri] ?? null;
-}
-
-function resolveUri(uri: string): string {
-  if (Platform.OS === 'web' || !uri.startsWith('/')) {
-    return uri;
-  }
-  const hostUri = Constants.expoConfig?.hostUri ?? '';
-  const origin = hostUri
-    ? (hostUri.includes('://') ? hostUri : `http://${hostUri}`).replace(
-        /\/$/,
-        '',
-      )
-    : FALLBACK_ORIGIN;
-  return `${origin}${uri}`;
-}
-
 export function FoodImage({ uri, label, desaturated }: FoodImageProps) {
-  const styles = createStyles();
+  const theme = useTheme();
+  const styles = createStyles(theme);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [uri]);
 
   const onLoad = useCallback(() => setLoaded(true), []);
   const onError = useCallback(() => setFailed(true), []);
@@ -53,14 +28,12 @@ export function FoodImage({ uri, label, desaturated }: FoodImageProps) {
     return <SkeletonImage desaturated={desaturated} missing />;
   }
 
-  const localSource = resolveLocalAsset(uri);
-
   return (
     <View style={StyleSheet.absoluteFill}>
       {!loaded ? <SkeletonImage /> : null}
       <Image
         testID="food-image"
-        source={localSource ?? { uri: resolveUri(uri) }}
+        source={{ uri }}
         accessibilityLabel={label}
         accessibilityRole="image"
         resizeMode="cover"
