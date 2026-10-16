@@ -293,7 +293,6 @@
     "delivered": "Delivered",
     "deliveredEmpty": "No delivered orders yet.",
     "activeEmpty": "No active orders yet.",
-    "placedOrders": "Your orders",
     "totalLabel": "Total",
     "feeDisclaimer": "A convenience charge (incl. GST) will be added to your total at checkout before payment.",
     "removeItem": "Remove from cart",

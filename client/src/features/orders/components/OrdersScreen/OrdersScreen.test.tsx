@@ -387,12 +387,6 @@ describe('OrdersScreen live status sync (009 US3)', () => {
       }),
     ).toThrow();
 
-    expect(
-      tree.root.findByProps({
-        testID: 'orders-delivered-heading',
-      }).props.children,
-    ).toBe(strings.orders.delivered);
-
     const doneIds = [
       ...new Set(
         tree.root
@@ -597,15 +591,7 @@ describe('OrdersScreen cancelled status tab', () => {
     openCancelledTab(tree);
 
     expect(
-      tree.root.findByProps({
-        testID: 'orders-cancelled-heading',
-      }).props.children,
-    ).toBe(strings.orders.cancelled);
-
-    expect(
-      tree.root.findByProps({
-        testID: 'orders-cancelled-empty',
-      }),
+      tree.root.findByProps({ testID: 'orders-cancelled-empty' }),
     ).toBeDefined();
   });
 

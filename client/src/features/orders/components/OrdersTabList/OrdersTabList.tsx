@@ -1,67 +1,77 @@
 import { useMemo } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-
-import strings from '../../../../constants/strings.json';
 import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { OrderSummary } from '../../types';
 import { EmptyOrdersCard } from '../EmptyOrdersCard/EmptyOrdersCard';
 import { OrderCard } from '../OrderCard/OrderCard';
-import { createStyles } from './DeliveredOrdersList.styles';
+import { createStyles } from './OrdersTabList.styles';
 
-interface DeliveredOrdersListProps {
+interface OrdersTabListProps {
   orders: OrderSummary[];
   loaded: boolean;
-  idToken?: string | null;
+  emptyMessage: string;
+  testIDPrefix: string;
+  animateRows?: boolean;
+  onCancelOrder?: (order: OrderSummary) => void;
+  cancellingOrderId?: string | null;
 }
 
-export function DeliveredOrdersList({
+export function OrdersTabList({
   orders,
   loaded,
-  idToken,
-}: DeliveredOrdersListProps) {
+  emptyMessage,
+  testIDPrefix,
+  animateRows = false,
+  onCancelOrder,
+  cancellingOrderId,
+}: OrdersTabListProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <>
-      <Text style={styles.heading} testID="orders-delivered-heading">
-        {strings.orders.delivered}
-      </Text>
-
       {!loaded ? (
         <View style={styles.emptyScreen}>
           <ActivityIndicator
             size="large"
             color={theme.colors.orangeDeep}
             style={styles.loading}
-            testID="orders-delivered-loading"
+            testID={`${testIDPrefix}-loading`}
           />
         </View>
       ) : orders.length === 0 ? (
         <View style={styles.emptyScreen}>
           <EmptyOrdersCard
-            message={strings.orders.deliveredEmpty}
-            testID="orders-delivered-empty"
+            message={emptyMessage}
+            testID={`${testIDPrefix}-empty`}
           />
         </View>
       ) : (
         <View style={styles.activeOrders}>
-          {orders.map((order) => (
-            <Animated.View key={order.orderId}>
+          {orders.map((order) =>
+            animateRows ? (
               <Animated.View
+                key={order.orderId}
                 entering={FadeIn.duration(motion.transition.crossFade.enter)}
                 exiting={FadeOut.duration(motion.transition.crossFade.exit)}
               >
-                <OrderCard
-                  order={order}
-                  showContact={false}
-                  idToken={idToken}
-                />
+                <OrderCard order={order} showContact={false} />
               </Animated.View>
-            </Animated.View>
-          ))}
+            ) : (
+              <OrderCard
+                key={order.orderId}
+                order={order}
+                showContact={false}
+                showStatusActions={onCancelOrder !== undefined}
+                onCancel={
+                  onCancelOrder ? () => onCancelOrder(order) : undefined
+                }
+                cancelling={order.orderId === cancellingOrderId}
+              />
+            ),
+          )}
         </View>
       )}
     </>

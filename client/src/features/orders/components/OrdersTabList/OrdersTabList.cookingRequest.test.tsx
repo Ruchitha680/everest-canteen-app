@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { OrderSummary } from '../../types';
-import { PlacedOrdersList } from './PlacedOrdersList';
+import { OrdersTabList } from './OrdersTabList';
 
 jest.mock('../../../tickets/services/userNameResolver', () => ({
   resolveUserContact: jest.fn().mockResolvedValue({}),
@@ -54,7 +54,12 @@ async function renderList(orders: OrderSummary[]) {
   await act(async () => {
     tree = renderer.create(
       <ThemeProvider>
-        <PlacedOrdersList orders={orders} />
+        <OrdersTabList
+          orders={orders}
+          loaded
+          emptyMessage={strings.orders.activeEmpty}
+          testIDPrefix="orders-active"
+        />
       </ThemeProvider>,
     );
   });
@@ -78,7 +83,7 @@ function requestBlockCount(tree: renderer.ReactTestRenderer): number {
     .filter((node) => typeof node.type === 'string').length;
 }
 
-describe('PlacedOrdersList cooking request', () => {
+describe('OrdersTabList cooking request', () => {
   it('shows the request below the items right away', async () => {
     const tree = await renderList([
       { ...ORDER, cookingRequest: 'less spicy, no onions' },
@@ -115,10 +120,13 @@ describe('PlacedOrdersList cooking request', () => {
     await act(async () => {
       tree = renderer.create(
         <ThemeProvider>
-          <PlacedOrdersList
+          <OrdersTabList
             orders={[
               { ...ORDER, status: 'Confirmed', cookingRequest: 'no onions' },
             ]}
+            loaded
+            emptyMessage={strings.orders.activeEmpty}
+            testIDPrefix="orders-active"
             onCancelOrder={onCancelOrder}
           />
         </ThemeProvider>,
