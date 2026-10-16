@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import strings from '../../../constants/strings.json';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { logger } from '../../../utils/logger';
 import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import { generateSessionId } from '../services/authService';
 import { checkSession } from '../services/sessionService';
@@ -140,7 +141,12 @@ export function useSessionConflict(): UseSessionConflictReturn {
           if (uid) {
             try {
               await auth.currentUser.getIdToken(true);
-            } catch {}
+            } catch (error) {
+              logger.warn(
+                'Session takeover: id token refresh failed before retrying',
+                error,
+              );
+            }
           }
           result = await attempt();
         }

@@ -177,7 +177,9 @@ function resolveBootstrapScheme(
       return window.matchMedia('(prefers-color-scheme: dark)').matches
         ? 'dark'
         : 'light';
-    } catch {}
+    } catch {
+      // Older engines throw on the media query itself; fall back below.
+    }
   }
 
   return systemScheme ?? 'light';
@@ -276,7 +278,10 @@ export default function RootLayout() {
             }
           }
         }
-      } catch {}
+      } catch {
+        // Font-display is a best-effort render fix; a stylesheet that cannot
+        // be patched must not break app startup.
+      }
     };
 
     forceBlockDisplay();

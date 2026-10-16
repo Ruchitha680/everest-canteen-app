@@ -3,11 +3,14 @@ import { collection, onSnapshot, query } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '../../../services/firebase/firebase';
 import { subscribeToSseStream } from '../../../services/api/sseClient';
+import { logger } from '../../../utils/logger';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import { currentTokenOrNull, fetchTickets, toTicket } from './ticketApi';
 import type { Ticket, TicketFilters } from '../types';
 
 export const TICKETS_POLL_INTERVAL_MS = 5000;
+
+let warnedPollRefreshFailed = false;
 
 function streamPath(filters?: TicketFilters): string {
   if (!filters) {
@@ -75,7 +78,16 @@ export function subscribeToTicketUpdates(
       if (remote) {
         onTickets(remote);
       }
-    } catch {}
+    } catch (error) {
+      if (!warnedPollRefreshFailed) {
+        warnedPollRefreshFailed = true;
+        logger.warn(
+          'Ticket polling refresh failed: the ticket list stays on the last ' +
+            'known copy until a refresh succeeds.',
+          error,
+        );
+      }
+    }
   };
 
   const startPolling = (): void => {

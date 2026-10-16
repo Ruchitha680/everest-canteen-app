@@ -212,7 +212,10 @@ function addAndroidNotificationListeners(
         for (const unsub of applied) {
           try {
             unsub();
-          } catch {}
+          } catch {
+            // A listener that already threw on removal must not block the
+            // rest of the cleanup.
+          }
         }
 
         applied.clear();

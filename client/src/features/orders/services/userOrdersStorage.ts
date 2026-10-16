@@ -5,6 +5,7 @@ import { setCachedOrderStatus } from './cachedOrderStatus';
 import { subscribeToOrderList } from './orderListSubscription';
 import { isOrderCounts, isOrderSummary } from './orderSummaryGuard';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { logger } from '../../../utils/logger';
 import { listOrders } from './ordersApi';
 import {
   realtimeUserOrdersSSESupported,
@@ -38,6 +39,10 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
+  logger.warn(
+    'Orders snapshot failed: showing the cached orders. ' +
+      'Live order updates may be stale until the connection recovers.',
+  );
 }
 
 export async function loadUserOrders(): Promise<OrderSummary[] | null> {
@@ -80,21 +85,46 @@ export async function saveUserOrders(
       return;
     }
     if (counts === null) {
-      await AsyncStorage.removeItem(USER_ORDER_COUNTS_STORAGE_KEY);
+      try {
+        await AsyncStorage.removeItem(USER_ORDER_COUNTS_STORAGE_KEY);
+      } catch (error) {
+        logger.warn(
+          `Orders counts clear failed for "${USER_ORDER_COUNTS_STORAGE_KEY}"`,
+          error,
+        );
+      }
       return;
     }
-    await AsyncStorage.setItem(
-      USER_ORDER_COUNTS_STORAGE_KEY,
-      JSON.stringify(counts),
-    );
-  } catch {}
+    try {
+      await AsyncStorage.setItem(
+        USER_ORDER_COUNTS_STORAGE_KEY,
+        JSON.stringify(counts),
+      );
+    } catch (error) {
+      logger.warn(
+        `Orders counts write failed for "${USER_ORDER_COUNTS_STORAGE_KEY}"`,
+        error,
+      );
+    }
+  } catch (error) {
+    logger.warn(`Orders write failed for "${USER_ORDERS_STORAGE_KEY}"`, error);
+  }
 }
 
 export async function clearUserOrders(): Promise<void> {
   try {
     await AsyncStorage.removeItem(USER_ORDERS_STORAGE_KEY);
-    await AsyncStorage.removeItem(USER_ORDER_COUNTS_STORAGE_KEY);
-  } catch {}
+    try {
+      await AsyncStorage.removeItem(USER_ORDER_COUNTS_STORAGE_KEY);
+    } catch (error) {
+      logger.warn(
+        `Orders counts clear failed for "${USER_ORDER_COUNTS_STORAGE_KEY}"`,
+        error,
+      );
+    }
+  } catch (error) {
+    logger.warn(`Orders clear failed for "${USER_ORDERS_STORAGE_KEY}"`, error);
+  }
 }
 
 export async function fetchAndCacheRemoteUserOrders(

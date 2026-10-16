@@ -5,6 +5,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 import { useSession } from '../../auth/context/SessionContext';
 import { updateSessionFcmToken } from '../../auth/services/sessionService';
 import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
+import { logger } from '../../../utils/logger';
 import {
   registerFCMToken,
   rememberPushToken,
@@ -46,6 +47,9 @@ async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
 
 const WEB_TOKEN_CACHE_KEY = 'everest-canteen/fcm/web-token';
 
+let warnedWebTokenAcquireFailed = false;
+let warnedNativeTokenAcquireFailed = false;
+
 function readCachedWebToken(): string | null {
   try {
     return (
@@ -69,7 +73,12 @@ function writeCachedWebToken(token: string | null): void {
     } else {
       localStorage.removeItem(WEB_TOKEN_CACHE_KEY);
     }
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Web FCM token cache write failed for "${WEB_TOKEN_CACHE_KEY}"`,
+      error,
+    );
+  }
 }
 
 async function readWebFCMToken(
@@ -228,7 +237,16 @@ async function registerWebTokenCore(
       if (token && !isCancelled() && active) {
         await onToken(token, 'web');
       }
-    } catch {}
+    } catch (error) {
+      if (!warnedWebTokenAcquireFailed) {
+        warnedWebTokenAcquireFailed = true;
+        logger.warn(
+          'Web FCM token acquisition failed: push notifications stay off ' +
+            'until the next token refresh.',
+          error,
+        );
+      }
+    }
   };
 
   await acquire();
@@ -297,7 +315,16 @@ async function registerAndroidToken(
       if (token && !isCancelled()) {
         await onToken(token, 'web');
       }
-    } catch {}
+    } catch (error) {
+      if (!warnedNativeTokenAcquireFailed) {
+        warnedNativeTokenAcquireFailed = true;
+        logger.warn(
+          'Device FCM token acquisition failed: push notifications stay off ' +
+            'until the next token refresh.',
+          error,
+        );
+      }
+    }
   };
 
   await acquire();

@@ -7,6 +7,7 @@ import { hasOngoingOrders } from '../models/orderModel';
 import { deleteCart } from '../models/cartModel';
 import { deleteSession } from '../models/sessionModel';
 import { assertValidProfileEdits } from '../utils/validators';
+import { logger } from '../utils/logger';
 import { toCanonicalIndianPhone } from '../utils/phone';
 
 export interface SaveUserProfileInput {
@@ -257,5 +258,12 @@ export async function deleteUserProfile(uid: string): Promise<void> {
 
   try {
     await auth().deleteUser(uid);
-  } catch {}
+  } catch (error) {
+    // The profile, cart, session and orders are already gone, so the
+    // Auth account is now orphaned and needs manual cleanup.
+    logger.error('Profile deleted but the Auth account could not be removed', {
+      uid,
+      error,
+    });
+  }
 }

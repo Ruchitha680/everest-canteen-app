@@ -52,7 +52,12 @@ export async function loadMenuItems(): Promise<MenuItem[] | null> {
 export async function saveMenuItems(items: MenuItem[]): Promise<void> {
   try {
     await AsyncStorage.setItem(MENU_ITEMS_STORAGE_KEY, JSON.stringify(items));
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Menu cache write failed for "${MENU_ITEMS_STORAGE_KEY}"`,
+      error,
+    );
+  }
 }
 
 let warnedRemoteUnavailable = false;
@@ -87,6 +92,10 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
+  logger.warn(
+    'Menu realtime snapshot failed: falling back to the cached copy. ' +
+      'Live menu updates may be stale until the connection recovers.',
+  );
 }
 
 export async function fetchAndCacheRemoteItems(): Promise<MenuItem[] | null> {
@@ -141,7 +150,12 @@ export async function seedRemoteMenuIfFirstRun(
     if (result !== null) {
       await AsyncStorage.setItem(SEED_PUSHED_STORAGE_KEY, '1');
     }
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      `Menu seed flag update failed for "${SEED_PUSHED_STORAGE_KEY}"`,
+      error,
+    );
+  }
 }
 
 export function subscribeToMenuItems(handler: () => void): () => void {
