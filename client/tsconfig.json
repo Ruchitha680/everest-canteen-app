@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
-    "types": ["jest", "node"]
+    "types": ["jest", "node"],
+    "allowImportingTsExtensions": true
   },
   "extends": "expo/tsconfig.base"
 }
