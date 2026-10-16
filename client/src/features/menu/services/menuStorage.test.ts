@@ -125,6 +125,22 @@ describe('saveMenuItems', () => {
     );
   });
 
+  it('drops local file and blob image URIs before writing', async () => {
+    mockSetItem.mockResolvedValue(undefined);
+    const local: MenuItem[] = [
+      { ...(SAMPLE_ITEMS[0] as MenuItem), imageUrl: 'file:///tmp/photo.jpg' },
+      { ...(SAMPLE_ITEMS[0] as MenuItem), id: 'other', imageUrl: 'blob:abc' },
+    ];
+
+    await saveMenuItems(local);
+
+    const [, raw] = mockSetItem.mock.calls[0] as [string, string];
+    expect(JSON.parse(raw)).toEqual([
+      { ...local[0], imageUrl: null },
+      { ...local[1], imageUrl: null },
+    ]);
+  });
+
   it('does not throw when the write fails', async () => {
     mockSetItem.mockRejectedValue(new Error('storage full'));
 

@@ -60,7 +60,10 @@ function withoutLocalImageUris(items: MenuItem[]): MenuItem[] {
 
 export async function saveMenuItems(items: MenuItem[]): Promise<void> {
   try {
-    await AsyncStorage.setItem(MENU_ITEMS_STORAGE_KEY, JSON.stringify(items));
+    await AsyncStorage.setItem(
+      MENU_ITEMS_STORAGE_KEY,
+      JSON.stringify(withoutLocalImageUris(items)),
+    );
   } catch (error) {
     logger.warn(
       `Menu cache write failed for "${MENU_ITEMS_STORAGE_KEY}"`,
