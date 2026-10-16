@@ -39,7 +39,7 @@ async function renderRow(item: Partial<CartLine> = {}) {
   await act(async () => {
     tree = renderer.create(
       <ThemeProvider>
-        <CartLineRow item={line} showDivider />
+        <CartLineRow item={line} />
       </ThemeProvider>,
     );
   });
