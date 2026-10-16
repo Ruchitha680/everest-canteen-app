@@ -23,6 +23,7 @@ import { getCanteenFirestore } from '../config/firebase';
 import {
   sendNewOrderToChefs,
   sendOrderAcceptedNotification,
+  sendOrderCancelledNotification,
   sendOrderCompletedNotification,
   sendOrderPlacedUserNotification,
 } from './notificationService';
@@ -71,6 +72,7 @@ jest.mock('../config/firebase', () => ({
 jest.mock('./notificationService', () => ({
   sendNewOrderToChefs: jest.fn(),
   sendOrderAcceptedNotification: jest.fn(),
+  sendOrderCancelledNotification: jest.fn(),
   sendOrderCompletedNotification: jest.fn(),
   sendOrderPlacedUserNotification: jest.fn(),
 }));
@@ -160,6 +162,9 @@ const mockSendOrderAcceptedNotification = jest.mocked(
 );
 const mockSendOrderCompletedNotification = jest.mocked(
   sendOrderCompletedNotification,
+);
+const mockSendOrderCancelledNotification = jest.mocked(
+  sendOrderCancelledNotification,
 );
 const mockRequestRefund = jest.mocked(requestRefundForOrder);
 const mockWithinRetention = jest.mocked(orderWithinRetention);
@@ -1474,6 +1479,7 @@ describe('orderService.cancelOrder (016 refund cancellation)', () => {
     mockFindOrder.mockReset();
     mockTransitionToCancelled.mockReset();
     mockRequestRefund.mockReset();
+    mockSendOrderCancelledNotification.mockReset();
   });
 
   it('maps an unknown order to not-found without attempting a transition', async () => {
@@ -1583,6 +1589,129 @@ describe('orderService.cancelOrder (016 refund cancellation)', () => {
     await expect(
       cancelOrder('ORD-1234', 'user-1', false),
     ).resolves.toStrictEqual({ kind: 'not-found' });
+  });
+
+  describe('cancellation notification', () => {
+    it('tells the Chef once when the owner cancels, recording the actor', async () => {
+      mockFindOrder.mockResolvedValue({
+        id: 'doc-1',
+        data: CONFIRMED,
+      } as never);
+      mockTransitionToCancelled.mockResolvedValue('updated');
+      mockRequestRefund.mockResolvedValue({ kind: 'pending' } as never);
+
+      await cancelOrder('ORD-1234', 'user-1', false);
+
+      expect(mockSendOrderCancelledNotification).toHaveBeenCalledTimes(1);
+      const notified = mockSendOrderCancelledNotification.mock
+        .calls[0]![0] as OrderDocument;
+      expect(notified.orderId).toBe('ORD-1234');
+      expect(notified.uid).toBe('user-1');
+      expect(notified.status).toBe('Cancelled');
+      expect(notified.cancelledBy).toBe('user');
+      expect(notified.cancelledAt).toEqual(expect.any(String));
+    });
+
+    it('tells the customer once when a Chef cancels', async () => {
+      mockFindOrder.mockResolvedValue({
+        id: 'doc-1',
+        data: CONFIRMED,
+      } as never);
+      mockTransitionToCancelled.mockResolvedValue('updated');
+      mockRequestRefund.mockResolvedValue({ kind: 'pending' } as never);
+
+      await cancelOrder('ORD-1234', 'chef-1', true);
+
+      expect(mockSendOrderCancelledNotification).toHaveBeenCalledTimes(1);
+      const notified = mockSendOrderCancelledNotification.mock
+        .calls[0]![0] as OrderDocument;
+      expect(notified.cancelledBy).toBe('chef');
+      expect(notified.uid).toBe('user-1');
+    });
+
+    it('notifies before the refund is requested so the Chef is not blocked on Razorpay', async () => {
+      mockFindOrder.mockResolvedValue({
+        id: 'doc-1',
+        data: CONFIRMED,
+      } as never);
+      mockTransitionToCancelled.mockResolvedValue('updated');
+      const order: string[] = [];
+      mockSendOrderCancelledNotification.mockImplementation(async () => {
+        order.push('notify');
+      });
+      mockRequestRefund.mockImplementation(async () => {
+        order.push('refund');
+        return { kind: 'processed' } as never;
+      });
+
+      await cancelOrder('ORD-1234', 'user-1', false);
+
+      expect(order).toStrictEqual(['notify', 'refund']);
+    });
+
+    it.each([
+      ['missing', 'not-found'],
+      ['conflict', 'conflict'],
+      ['already-cancelled', 'conflict'],
+    ] as const)(
+      'sends nothing when the transition resolves to %s',
+      async (transition, expected) => {
+        mockFindOrder.mockResolvedValue({
+          id: 'doc-1',
+          data: CONFIRMED,
+        } as never);
+        mockTransitionToCancelled.mockResolvedValue(transition);
+
+        await expect(
+          cancelOrder('ORD-1234', 'user-1', false),
+        ).resolves.toStrictEqual({ kind: expected });
+
+        expect(mockSendOrderCancelledNotification).not.toHaveBeenCalled();
+      },
+    );
+
+    it('sends nothing when the caller is not the owner nor a Chef', async () => {
+      mockFindOrder.mockResolvedValue({
+        id: 'doc-1',
+        data: CONFIRMED,
+      } as never);
+
+      await cancelOrder('ORD-1234', 'other-user', false);
+
+      expect(mockSendOrderCancelledNotification).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when the order cannot be refunded', async () => {
+      mockFindOrder.mockResolvedValue({
+        id: 'doc-1',
+        data: { ...CONFIRMED, razorpayPaymentId: undefined },
+      } as never);
+
+      await cancelOrder('ORD-1234', 'user-1', false);
+
+      expect(mockSendOrderCancelledNotification).not.toHaveBeenCalled();
+    });
+
+    it('still cancels and refunds when the notification throws', async () => {
+      mockFindOrder.mockResolvedValueOnce({
+        id: 'doc-1',
+        data: CONFIRMED,
+      } as never);
+      mockTransitionToCancelled.mockResolvedValue('updated');
+      mockSendOrderCancelledNotification.mockRejectedValue(
+        new Error('fcm unavailable'),
+      );
+      mockRequestRefund.mockResolvedValue({ kind: 'processed' } as never);
+      mockFindOrder.mockResolvedValueOnce({
+        id: 'doc-1',
+        data: { ...CONFIRMED, status: 'Cancelled', cancelledBy: 'user' },
+      } as never);
+
+      const result = await cancelOrder('ORD-1234', 'user-1', false);
+
+      expect(result.kind).toBe('ok');
+      expect(mockRequestRefund).toHaveBeenCalledWith('ORD-1234');
+    });
   });
 });
 

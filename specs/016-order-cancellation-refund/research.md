@@ -137,14 +137,30 @@ an account for an order that no longer exists.
 
 ## 9. Notification on refund
 
-**Decision**: none.
+**Decision**: reversed — the cancellation push names the refund amount and window.
 
-The dialog names the exact amount and destination before the user confirms, and
-the `Cancelled` badge is the standing signal. A third notification channel for
-an action the user (or the chef, in the user's view) just took is noise. If
-support later needs a positive "your money is back" signal, the `refundStatus`
-field is already on the order document and can drive it without another
-provider integration.
+Originally **none**. That reasoning assumed the user always learned the outcome
+from the confirm dialog, which is true when they cancel their own order. It does
+not hold for a **chef-initiated** cancellation: the user never saw a dialog, so
+without a refund mention the only signal they get is "your order was cancelled"
+and no indication that money is on its way. That reads as a lost payment.
+
+The push is therefore the right home for it, and it is the same channel already
+carrying the cancellation — no new provider integration. Two constraints keep it
+honest:
+
+- The amount is quoted from `amountPaise`, which is always the full refund
+  (there are no partial refunds), so the figure cannot drift from what is
+  actually credited.
+- The body promises *initiation*, not settlement. The push is sent before
+  Razorpay is called, and a failed refund stays queued for
+  `retryPendingRefunds`, so "will be credited ... within 5-7 working days"
+  describes intent, not a confirmed bank transfer.
+
+The window is `5-7` working days, matching the refund policy page. The cancel
+dialog previously said `2-10`; the two are now unified on `5-7`. Reporting
+*completion* remains out of scope — `refundStatus` is on the order document and
+can drive a later signal without another provider integration.
 
 ## 10. Client copy: no new dialog props
 

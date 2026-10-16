@@ -1,13 +1,42 @@
+import { act, createElement } from 'react';
+import renderer from 'react-test-renderer';
 import { PermissionsAndroid, Platform } from 'react-native';
+import { getToken } from 'firebase/messaging';
 
 import {
   enableWebNotifications,
   requestDeviceNotificationPermission,
   requestWebNotificationPermission,
+  useFCMToken,
 } from './useFCMToken';
 
 jest.mock('../../../services/firebase/firebase', () => ({
   hasNativeFirebaseMessaging: jest.fn(),
+}));
+
+jest.mock('../services/fcmTokenService', () => ({
+  registerFCMToken: jest.fn(() => Promise.resolve({ ok: true })),
+  rememberPushToken: jest.fn(),
+}));
+
+jest.mock('../../auth/services/sessionService', () => ({
+  updateSessionFcmToken: jest.fn(() => Promise.resolve()),
+}));
+
+let mockSessionState: {
+  isAuthenticated: boolean;
+  uid: string | null;
+  idToken: string;
+} = { isAuthenticated: true, uid: 'customer-1', idToken: 'id-token-customer' };
+
+const mockGetIdToken = async (): Promise<string> => mockSessionState.idToken;
+
+jest.mock('../../auth/context/SessionContext', () => ({
+  useSession: () => ({
+    isAuthenticated: mockSessionState.isAuthenticated,
+    uid: mockSessionState.uid,
+    getIdToken: mockGetIdToken,
+  }),
 }));
 
 jest.mock('firebase/messaging', () => ({
@@ -177,5 +206,120 @@ describe('web notification permission helpers', () => {
     );
 
     expect(granted).toBe(true);
+  });
+});
+
+describe('useFCMToken', () => {
+  function Harness(): null {
+    useFCMToken();
+    return null;
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    Platform.OS = 'web';
+    setupServiceWorker();
+    setNotificationPermission('granted');
+    process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY =
+      'vapid-key-needed-by-registration';
+    (getToken as jest.Mock).mockResolvedValue('sw-token');
+    mockSessionState = {
+      isAuthenticated: true,
+      uid: 'customer-1',
+      idToken: 'id-token-customer',
+    };
+  });
+
+  afterEach(() => {
+    Platform.OS = originalOS;
+    Reflect.deleteProperty(globalThis, 'Notification');
+  });
+
+  afterAll(() => {
+    Platform.OS = originalOS;
+  });
+
+  async function flush(): Promise<void> {
+    await act(async () => {
+      for (let i = 0; i < 5; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    });
+  }
+
+  async function mount(): Promise<renderer.ReactTestRenderer> {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(createElement(Harness));
+    });
+    await flush();
+    return tree;
+  }
+
+  async function switchAccount(
+    tree: renderer.ReactTestRenderer,
+    uid: string,
+    idToken: string,
+  ): Promise<void> {
+    mockSessionState = { isAuthenticated: true, uid, idToken };
+    await act(async () => {
+      tree.update(createElement(Harness));
+    });
+    await flush();
+  }
+
+  function registrationAttempts(uid: string): unknown[][] {
+    return warnSpy.mock.calls.filter((call) =>
+      String(call[0]).includes(`push token for uid ${uid}`),
+    );
+  }
+
+  let warnSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    warnSpy = jest.spyOn(console, 'warn').mockImplementation();
+  });
+
+  afterEach(() => {
+    warnSpy.mockRestore();
+  });
+
+  it('reports the failure to register a token instead of discarding it', async () => {
+    await mount();
+
+    expect(registrationAttempts('customer-1')).toHaveLength(1);
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('[FCM] could not register a push token'),
+      expect.anything(),
+    );
+  });
+
+  it('does not attempt registration while signed out', async () => {
+    mockSessionState = { isAuthenticated: false, uid: null, idToken: '' };
+
+    await mount();
+
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it('retries registration when the signed-in account changes to a Chef', async () => {
+    const tree = await mount();
+    expect(registrationAttempts('customer-1')).toHaveLength(1);
+
+    await switchAccount(tree, 'chef-1', 'id-token-chef');
+
+    expect(registrationAttempts('chef-1')).toHaveLength(1);
+  });
+
+  it('does not retry when the same account re-renders', async () => {
+    const tree = await mount();
+    expect(registrationAttempts('customer-1')).toHaveLength(1);
+
+    await act(async () => {
+      tree.update(createElement(Harness));
+    });
+    await flush();
+
+    expect(registrationAttempts('customer-1')).toHaveLength(1);
   });
 });

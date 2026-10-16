@@ -22,6 +22,7 @@ import { timingSafeEquals } from '../utils/timingSafeEquals';
 import { logger } from '../utils/logger';
 import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
 import type {
+  OrderCancelledBy,
   OrderDocument,
   OrderLineItem,
   OrderResponse,
@@ -33,6 +34,7 @@ import type { UserDocument } from '../types/user';
 import {
   sendNewOrderToChefs,
   sendOrderAcceptedNotification,
+  sendOrderCancelledNotification,
   sendOrderCompletedNotification,
   sendOrderPlacedUserNotification,
 } from './notificationService';
@@ -768,10 +770,8 @@ export async function cancelOrder(
     return { kind: 'unrefundable' };
   }
 
-  const outcome = await transitionOrderToCancelled(
-    orderId,
-    isChef ? 'chef' : 'user',
-  );
+  const cancelledBy: OrderCancelledBy = isChef ? 'chef' : 'user';
+  const outcome = await transitionOrderToCancelled(orderId, cancelledBy);
 
   if (outcome === 'missing') {
     return { kind: 'not-found' };
@@ -784,6 +784,17 @@ export async function cancelOrder(
     emitOrdersChange({ uid: order.uid });
   } catch (err) {
     logger.error('[Order] Error emitting cancel change:', err);
+  }
+
+  try {
+    await sendOrderCancelledNotification({
+      ...order,
+      status: 'Cancelled',
+      cancelledAt: new Date().toISOString(),
+      cancelledBy,
+    });
+  } catch (err) {
+    logger.error('[Order] Error triggering cancellation notification:', err);
   }
 
   try {

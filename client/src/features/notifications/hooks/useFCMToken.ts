@@ -324,15 +324,23 @@ async function registerTokenWithBackend(
 }
 
 export function useFCMToken(): void {
-  const { getIdToken, isAuthenticated } = useSession();
+  const { getIdToken, isAuthenticated, uid } = useSession();
   const tokenRef = useRef<string | null>(null);
   const idTokenRef = useRef<string | null>(null);
+  const ownerUidRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !uid) {
       idTokenRef.current = null;
       tokenRef.current = null;
+      ownerUidRef.current = null;
       return;
+    }
+
+    if (ownerUidRef.current !== uid) {
+      ownerUidRef.current = uid;
+      tokenRef.current = null;
+      idTokenRef.current = null;
     }
 
     let cancelled = false;
@@ -365,7 +373,12 @@ export function useFCMToken(): void {
       .then((dispose) => {
         cleanup = dispose;
       })
-      .catch(() => undefined);
+      .catch((err: unknown) => {
+        console.warn(
+          `[FCM] could not register a push token for uid ${uid}:`,
+          err,
+        );
+      });
 
     let permissionCleanup: (() => void) | null = null;
     const onPermissionChange = () => {
@@ -389,7 +402,12 @@ export function useFCMToken(): void {
           cleanup?.();
           cleanup = dispose;
         })
-        .catch(() => undefined);
+        .catch((err: unknown) => {
+          console.warn(
+            `[FCM] could not re-register a push token for uid ${uid}:`,
+            err,
+          );
+        });
     };
 
     if (
@@ -416,7 +434,7 @@ export function useFCMToken(): void {
       permissionCleanup?.();
       cleanup?.();
     };
-  }, [getIdToken, isAuthenticated]);
+  }, [getIdToken, isAuthenticated, uid]);
 }
 
 export async function enableWebNotifications(

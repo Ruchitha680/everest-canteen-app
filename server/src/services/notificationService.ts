@@ -173,6 +173,39 @@ function buildOrderCompletedNotificationPayload(
   };
 }
 
+function buildChefOrderCancelledNotificationPayload(
+  order: OrderDocument,
+): NotificationPayload {
+  const safeUsername = String(order.userName ?? '').trim() || 'Customer';
+
+  return {
+    title: 'Order cancelled',
+    body: `${safeUsername} cancelled the order: ${getItemNames(order)} (${getTotalRupees(order)})`,
+    data: {
+      orderId: order.orderId,
+      cancelledBy: order.cancelledBy ?? 'user',
+      items: JSON.stringify(order.items),
+      total: String(order.amountPaise),
+      username: safeUsername,
+    },
+  };
+}
+
+function buildUserOrderCancelledNotificationPayload(
+  order: OrderDocument,
+): NotificationPayload {
+  return {
+    title: 'Order cancelled',
+    body: `Apologies — your order was cancelled. ${getTotalRupees(order)} will be credited to your account within 5-7 working days.`,
+    data: {
+      orderId: order.orderId,
+      cancelledBy: order.cancelledBy ?? 'chef',
+      items: JSON.stringify(order.items),
+      total: String(order.amountPaise),
+    },
+  };
+}
+
 function buildTicketRaisedPayload(ticket: TicketDocument): NotificationPayload {
   return {
     title: 'New ticket raised',
@@ -220,8 +253,11 @@ function buildFcmMessage(
   return { token, payload, tag };
 }
 
+type NotificationAudience = 'customer' | 'chefs';
+
 async function sendWithRetry(
   messages: FcmPushMessage[],
+  audience: NotificationAudience,
 ): Promise<{ successCount: number; failureCount: number }> {
   const app = ensureFirebaseAdminApp();
   const messaging = getMessaging(app);
@@ -305,6 +341,11 @@ async function sendWithRetry(
       await sleep(RETRY_DELAYS[attempt] ?? 1000);
     }
   }
+
+  const tag = messages[0]?.tag ?? 'unknown';
+  logger.info(
+    `[Notification] push tag=${tag} audience=${audience} delivered=${totalSuccess} failed=${totalFailures}`,
+  );
 
   return {
     successCount: totalSuccess,
@@ -430,7 +471,7 @@ export async function sendOrderPlacedUserNotification(
     }
 
     if (fcmMessages.length > 0) {
-      await sendWithRetry(fcmMessages);
+      await sendWithRetry(fcmMessages, 'customer');
     }
   } catch (err) {
     logger.error(
@@ -464,7 +505,7 @@ export async function sendNewOrderToChefs(
     }
 
     if (fcmMessages.length > 0) {
-      await sendWithRetry(fcmMessages);
+      await sendWithRetry(fcmMessages, 'chefs');
     }
   } catch (err) {
     logger.error('[Notification] Error sending notification:', err);
@@ -482,13 +523,16 @@ export async function sendOrderAcceptedNotification(
       return;
     }
 
-    await sendWithRetry([
-      buildFcmMessage(
-        target.token,
-        buildOrderAcceptedNotificationPayload(order),
-        `order-${order.orderId}-accepted`,
-      ),
-    ]);
+    await sendWithRetry(
+      [
+        buildFcmMessage(
+          target.token,
+          buildOrderAcceptedNotificationPayload(order),
+          `order-${order.orderId}-accepted`,
+        ),
+      ],
+      'customer',
+    );
   } catch (err) {
     logger.error('[Notification] Error sending accept notification:', err);
   }
@@ -528,15 +572,80 @@ export async function sendOrderCompletedNotification(
       return;
     }
 
-    await sendWithRetry([
-      buildFcmMessage(
-        target.token,
-        buildOrderCompletedNotificationPayload(order),
-        `order-${order.orderId}-done`,
-      ),
-    ]);
+    await sendWithRetry(
+      [
+        buildFcmMessage(
+          target.token,
+          buildOrderCompletedNotificationPayload(order),
+          `order-${order.orderId}-done`,
+        ),
+      ],
+      'customer',
+    );
   } catch (err) {
     logger.error('[Notification] Error sending completion notification:', err);
+  }
+}
+
+export async function sendOrderCancelledNotification(
+  order: OrderDocument,
+): Promise<void> {
+  try {
+    const toChef = order.cancelledBy !== 'chef';
+
+    const payload = toChef
+      ? buildChefOrderCancelledNotificationPayload(order)
+      : buildUserOrderCancelledNotificationPayload(order);
+
+    const tag = `order-${order.orderId}-cancelled`;
+
+    if (toChef) {
+      const chefRecords = await getChefUserRecords();
+      const fcmMessages: FcmPushMessage[] = [];
+
+      for (const chef of chefRecords) {
+        const target = await resolveSingleTarget(chef.uid, chef.records);
+
+        if (target && isFcmDeliverable(target)) {
+          fcmMessages.push(buildFcmMessage(target.token, payload, tag));
+        }
+      }
+
+      if (fcmMessages.length === 0) {
+        logger.warn(
+          `[Notification] cancellation SKIPPED tag=${tag} audience=chefs: ` +
+            `${chefRecords.length} Chef profile(s), 0 deliverable token(s)`,
+        );
+
+        return;
+      }
+
+      await sendWithRetry(fcmMessages, 'chefs');
+
+      return;
+    }
+
+    const records = await getTokenRecordsByUid(order.uid);
+    const target = await resolveSingleTarget(order.uid, records);
+
+    if (!target || !isFcmDeliverable(target)) {
+      logger.warn(
+        `[Notification] cancellation SKIPPED tag=${tag} audience=customer: ` +
+          `no deliverable token for uid ${order.uid}`,
+      );
+
+      return;
+    }
+
+    await sendWithRetry(
+      [buildFcmMessage(target.token, payload, tag)],
+      'customer',
+    );
+  } catch (err) {
+    logger.error(
+      '[Notification] Error sending cancellation notification:',
+      err,
+    );
   }
 }
 
@@ -571,7 +680,7 @@ export async function sendTicketRaisedNotification(
     }
 
     if (fcmMessages.length > 0) {
-      await sendWithRetry(fcmMessages);
+      await sendWithRetry(fcmMessages, 'chefs');
     }
 
     if (expoMessages.length > 0) {
@@ -599,7 +708,10 @@ export async function sendTicketResolvedNotification(
     const tag = `ticket-${ticket.ticketId}-resolved`;
 
     if (isFcmDeliverable(target)) {
-      await sendWithRetry([buildFcmMessage(target.token, payload, tag)]);
+      await sendWithRetry(
+        [buildFcmMessage(target.token, payload, tag)],
+        'customer',
+      );
     } else if (target.kind === 'expo') {
       await sendExpoPush([
         {

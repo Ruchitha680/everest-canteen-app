@@ -9,6 +9,7 @@ import { getActiveSessionFcmToken } from './sessionService';
 import {
   sendNewOrderToChefs,
   sendOrderAcceptedNotification,
+  sendOrderCancelledNotification,
   sendOrderCompletedNotification,
   sendOrderPlacedUserNotification,
   sendTicketRaisedNotification,
@@ -633,7 +634,6 @@ describe('sendTicketRaisedNotification', () => {
       'chef-android-token',
     ]);
     expect(messages[0]?.data.title).toBe('New ticket raised');
-    // Body carries the ticket title · location (the push UI contract).
     expect(messages[0]?.data.body).toBe(
       'New ticket: AC leaking · Block B / Room 204',
     );
@@ -1152,5 +1152,246 @@ describe('sendTicketResolvedNotification', () => {
     const messages = sendEach.mock.calls[0]![0] as Array<{ token: string }>;
     expect(messages).toHaveLength(1);
     expect(messages[0]!.token).toBe('user-web-2');
+  });
+});
+
+describe('notificationService.sendOrderCancelledNotification', () => {
+  let mockSendEach: jest.Mock;
+
+  function cancelledOrder(overrides: Record<string, unknown> = {}) {
+    return makeOrder({
+      status: 'Cancelled',
+      cancelledAt: '2026-08-29T03:00:00.000Z',
+      ...overrides,
+    });
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSendEach = jest.fn().mockResolvedValue({
+      responses: [{ success: true }],
+    });
+    mockGetMessaging.mockReturnValue({
+      sendEach: mockSendEach,
+    } as never);
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
+  });
+
+  describe('when the customer cancelled', () => {
+    beforeEach(() => {
+      mockGetChefUserRecords.mockResolvedValue([
+        { uid: 'chef-1', records: [webToken('chef-token-a')] },
+      ]);
+      mockGetActiveSessionFcmToken.mockResolvedValue('chef-token-a');
+    });
+
+    it('tells the Chef who cancelled, what, and for how much', async () => {
+      await sendOrderCancelledNotification(
+        cancelledOrder({
+          cancelledBy: 'user',
+          userName: 'Alice',
+          userPhone: '9876543210',
+        }),
+      );
+
+      expect(mockGetChefUserRecords).toHaveBeenCalled();
+      const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+      expect(messages).toHaveLength(1);
+      expect(messages[0]!.token).toBe('chef-token-a');
+      expect(messages[0]!.data.title).toBe('Order cancelled');
+      expect(messages[0]!.data.body).toBe(
+        'Alice cancelled the order: Idli (₹60.00)',
+      );
+      expect(messages[0]!.data.orderId).toBe('ORD-1234');
+      expect(messages[0]!.data.cancelledBy).toBe('user');
+      expect(messages[0]!.data.username).toBe('Alice');
+      expect(messages[0]!.data.total).toBe('6000');
+    });
+
+    it('falls back to "Customer" when the order has no name', async () => {
+      await sendOrderCancelledNotification(
+        cancelledOrder({ cancelledBy: 'user' }),
+      );
+
+      const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+      expect(messages[0]!.data.body).toBe(
+        'Customer cancelled the order: Idli (₹60.00)',
+      );
+      expect(messages[0]!.data.username).toBe('Customer');
+    });
+
+    it('tags the push separately from the placed, accepted and done notifications', async () => {
+      await sendOrderCancelledNotification(
+        cancelledOrder({ cancelledBy: 'user' }),
+      );
+
+      const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+      expect(messages[0]!.data.tag).toBe('order-ORD-1234-cancelled');
+    });
+
+    it('never notifies the customer about their own cancellation', async () => {
+      await sendOrderCancelledNotification(
+        cancelledOrder({ cancelledBy: 'user' }),
+      );
+
+      expect(mockGetTokenRecordsByUid).not.toHaveBeenCalled();
+    });
+
+    it('sends one push per Chef even when several are registered', async () => {
+      mockGetChefUserRecords.mockResolvedValue([
+        { uid: 'chef-1', records: [webToken('chef-token-a')] },
+        { uid: 'chef-2', records: [webToken('chef-token-b')] },
+      ]);
+      mockGetActiveSessionFcmToken.mockImplementation(
+        async (uid: string) => `${uid}-token`,
+      );
+
+      await sendOrderCancelledNotification(
+        cancelledOrder({ cancelledBy: 'user' }),
+      );
+
+      const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+      expect(messages.map((message) => message.token)).toStrictEqual([
+        'chef-1-token',
+        'chef-2-token',
+      ]);
+    });
+
+    it('sends nothing but warns loudly when no Chef profiles exist', async () => {
+      const consoleWarn = jest.spyOn(console, 'warn').mockImplementation();
+      mockGetChefUserRecords.mockResolvedValue([]);
+
+      await sendOrderCancelledNotification(
+        cancelledOrder({ cancelledBy: 'user' }),
+      );
+
+      expect(mockSendEach).not.toHaveBeenCalled();
+      expect(consoleWarn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'cancellation SKIPPED tag=order-ORD-1234-cancelled audience=chefs',
+        ),
+      );
+      consoleWarn.mockRestore();
+    });
+
+    it('skips a Chef whose only target is a legacy Expo token', async () => {
+      mockGetChefUserRecords.mockResolvedValue([
+        { uid: 'chef-1', records: [expoToken('ExponentPushToken[chef]')] },
+      ]);
+      mockGetActiveSessionFcmToken.mockResolvedValue('ExponentPushToken[chef]');
+
+      await sendOrderCancelledNotification(
+        cancelledOrder({ cancelledBy: 'user' }),
+      );
+
+      expect(mockSendEach).not.toHaveBeenCalled();
+    });
+
+    it('never throws to the caller on delivery failure', async () => {
+      mockSendEach.mockRejectedValue(new Error('fcm unavailable'));
+
+      await expect(
+        sendOrderCancelledNotification(cancelledOrder({ cancelledBy: 'user' })),
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('when the Chef cancelled', () => {
+    beforeEach(() => {
+      mockGetTokenRecordsByUid.mockResolvedValue([webToken('user-token-a')]);
+      mockGetActiveSessionFcmToken.mockResolvedValue('user-token-a');
+    });
+
+    it('tells the customer the order was cancelled and the refund credited', async () => {
+      await sendOrderCancelledNotification(
+        cancelledOrder({ cancelledBy: 'chef', userName: 'Alice' }),
+      );
+
+      expect(mockGetTokenRecordsByUid).toHaveBeenCalledWith('user-1');
+      const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+      expect(messages).toHaveLength(1);
+      expect(messages[0]!.token).toBe('user-token-a');
+      expect(messages[0]!.data.title).toBe('Order cancelled');
+      expect(messages[0]!.data.body).toBe(
+        'Apologies — your order was cancelled. ₹60.00 will be credited to your account within 5-7 working days.',
+      );
+      expect(messages[0]!.data.orderId).toBe('ORD-1234');
+      expect(messages[0]!.data.cancelledBy).toBe('chef');
+      expect(messages[0]!.data.tag).toBe('order-ORD-1234-cancelled');
+    });
+
+    it('never names the Chef in the customer-facing copy', async () => {
+      await sendOrderCancelledNotification(
+        cancelledOrder({ cancelledBy: 'chef', userName: 'Alice' }),
+      );
+
+      const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+      expect(messages[0]!.data.body).not.toContain('Alice');
+      expect(messages[0]!.data.username).toBeUndefined();
+    });
+
+    it('never notifies the Chef about the Chef own cancellation', async () => {
+      await sendOrderCancelledNotification(
+        cancelledOrder({ cancelledBy: 'chef' }),
+      );
+
+      expect(mockGetChefUserRecords).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing but warns loudly when the customer has no tokens at all', async () => {
+      const consoleWarn = jest.spyOn(console, 'warn').mockImplementation();
+      mockGetTokenRecordsByUid.mockResolvedValue([]);
+      mockGetActiveSessionFcmToken.mockResolvedValue(null);
+
+      await sendOrderCancelledNotification(
+        cancelledOrder({ cancelledBy: 'chef' }),
+      );
+
+      expect(mockGetTokenRecordsByUid).toHaveBeenCalledWith('user-1');
+      expect(mockSendEach).not.toHaveBeenCalled();
+      expect(consoleWarn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'cancellation SKIPPED tag=order-ORD-1234-cancelled audience=customer',
+        ),
+      );
+      consoleWarn.mockRestore();
+    });
+
+    it('never throws to the caller on delivery failure', async () => {
+      mockSendEach.mockRejectedValue(new Error('fcm unavailable'));
+
+      await expect(
+        sendOrderCancelledNotification(cancelledOrder({ cancelledBy: 'chef' })),
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  it('warns when a Chef profile exists but has no push token', async () => {
+    const consoleWarn = jest.spyOn(console, 'warn').mockImplementation();
+    mockGetChefUserRecords.mockResolvedValue([{ uid: 'chef-1', records: [] }]);
+    mockGetActiveSessionFcmToken.mockResolvedValue(null);
+
+    await sendOrderCancelledNotification(
+      cancelledOrder({ cancelledBy: 'user' }),
+    );
+
+    expect(mockSendEach).not.toHaveBeenCalled();
+    expect(consoleWarn).toHaveBeenCalledWith(
+      expect.stringContaining('1 Chef profile(s), 0 deliverable token(s)'),
+    );
+    consoleWarn.mockRestore();
+  });
+
+  it('defaults to notifying the Chef when the actor is missing', async () => {
+    mockGetChefUserRecords.mockResolvedValue([
+      { uid: 'chef-1', records: [webToken('chef-token-a')] },
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('chef-token-a');
+
+    await sendOrderCancelledNotification(cancelledOrder());
+
+    expect(mockGetChefUserRecords).toHaveBeenCalled();
+    expect(mockGetTokenRecordsByUid).not.toHaveBeenCalled();
+    expect(mockSendEach).toHaveBeenCalledTimes(1);
   });
 });
