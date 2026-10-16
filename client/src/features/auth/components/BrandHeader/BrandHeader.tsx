@@ -6,29 +6,30 @@ import strings from '../../../../constants/strings.json';
 import logoSource from '../../../../../assets/images/e-canteen-logo.png';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { scale as scaleByWidth } from '../../../../utils/responsive';
-import { createStyles } from './LoginHeader.styles';
+import { createStyles } from './BrandHeader.styles';
 
-export function LoginHeader() {
+export interface BrandHeaderProps {
+  variant?: 'login' | 'signup';
+  testID?: string;
+}
+
+export function BrandHeader({ variant = 'login', testID }: BrandHeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
   const styles = useMemo(
     () =>
-      createStyles(theme, insets.top, (base: number) =>
+      createStyles(theme, variant, insets.top, (base: number) =>
         scaleByWidth(width, base),
       ),
-    [theme, insets.top, width],
+    [theme, variant, insets.top, width],
   );
 
   return (
-    <View style={styles.header} testID="login-header">
-      <View style={styles.brandBadge}>
-        <Image
-          source={logoSource}
-          style={styles.brandIcon}
-          resizeMode="contain"
-        />
+    <View style={styles.header} testID={testID}>
+      <View style={styles.badge}>
+        <Image source={logoSource} style={styles.icon} resizeMode="contain" />
       </View>
       <Text style={styles.appName}>{strings.auth.appName}</Text>
     </View>

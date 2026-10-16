@@ -9,38 +9,41 @@ import {
   HEADER_ICON_WIDTH,
   HEADER_PADDING_TOP,
   HEADER_WORDMARK_SIZE,
-} from './LoginScreen.styles';
+} from '../../utils/layoutConstants';
 
 export const createStyles = (
   { colors, fonts, palette }: Theme,
+  variant: 'login' | 'signup',
   topInset: number = 0,
   scales?: (base: number) => number,
 ) => {
   const s = scales ?? ((base: number) => Math.round(base));
+  const isLogin = variant === 'login';
+
   return StyleSheet.create({
     header: {
-      backgroundColor: colors.brandHeader,
+      backgroundColor: isLogin ? colors.brandHeader : colors.accent,
       alignItems: 'center',
       paddingTop: s(HEADER_PADDING_TOP) + topInset,
       paddingBottom: s(HEADER_BOTTOM_PADDING),
       gap: s(HEADER_GAP),
     },
-    brandBadge: {
+    badge: {
       width: s(HEADER_BADGE_SIZE),
       height: s(HEADER_BADGE_SIZE),
       borderRadius: s(HEADER_BADGE_RADIUS),
-      backgroundColor: colors.badgeTint,
+      backgroundColor: isLogin ? colors.badgeTint : colors.focusE,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    brandIcon: {
+    icon: {
       width: s(HEADER_ICON_WIDTH),
       height: s(HEADER_ICON_HEIGHT),
     },
     appName: {
       fontFamily: fonts.semibold,
       fontSize: s(HEADER_WORDMARK_SIZE),
-      color: palette.white,
+      color: isLogin ? palette.white : colors.textOnAccent,
     },
   });
 };

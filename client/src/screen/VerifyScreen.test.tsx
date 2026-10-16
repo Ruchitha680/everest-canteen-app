@@ -12,7 +12,7 @@ import {
 import { subscribeToVerifyReturn } from '../features/auth/services/emailLinkHandoff';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { getTheme } from '../theme/theme';
-import { FORM_MAX_WIDTH } from '../features/auth/components/LoginScreen/LoginScreen.styles';
+import { FORM_MAX_WIDTH } from '../features/auth/utils/layoutConstants';
 import { createStyles } from './VerifyForm.styles';
 import type { SubmitState } from '../types';
 import { VerifyScreen } from './VerifyScreen';

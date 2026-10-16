@@ -8,6 +8,7 @@ import { requestPasswordLogin } from '../../../services/authApi';
 import { fetchProfileExists } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { logger } from '../../../utils/logger';
+import { EMAIL_PATTERN } from '../../../utils/validation';
 import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import type { Role, SignInResult, ValidationError } from '../types';
 import {
@@ -20,7 +21,6 @@ import { getDeviceId } from './deviceIdentity';
 
 export const SIGN_IN_LATENCY_MS = 500;
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DEFAULT_USER_DOMAIN = '@everest.engineering';
 
 function chefEmail(): string {

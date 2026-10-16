@@ -1,16 +1,15 @@
 import strings from '../../../constants/strings.json';
+import { EMAIL_PATTERN, NAME_MAX_LENGTH } from '../../../utils/validation';
 import type { RegistrationFormValues } from '../hooks/useRegistrationForm';
 
 export type RegistrationFieldErrors = Partial<
   Record<keyof RegistrationFormValues, string>
 >;
 
-export const NAME_MAX_LENGTH = 20;
 const MIN_PASSWORD_LENGTH = 8;
 const UPPERCASE_PATTERN = /[A-Z]/;
 const SPECIAL_CHARACTER_PATTERN = /[\p{P}\p{S}]/u;
 const PHONE_DIGITS = 10;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validateFullName(value: string): string | null {
   if (!value.trim()) {
