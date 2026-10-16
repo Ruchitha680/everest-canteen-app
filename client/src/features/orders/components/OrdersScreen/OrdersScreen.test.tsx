@@ -58,11 +58,14 @@ import type { OrderSummary } from '../../types';
 
 let mockStoredUserOrders: OrderSummary[] | null;
 let mockPushUserOrders: (() => void) | undefined;
+
 const mockStopUserOrders = jest.fn();
 
 jest.mock('../../services/userOrdersStorage', () => ({
   USER_ORDERS_STORAGE_KEY: 'orders.user.v1',
+
   loadUserOrders: () => Promise.resolve(mockStoredUserOrders),
+
   subscribeToUserOrders: (
     handler: () => void,
     _getAuthToken: () => Promise<string | null>,
@@ -85,6 +88,7 @@ beforeEach(() => {
   mockStoredUserOrders = null;
   mockPushUserOrders = undefined;
   mockStopUserOrders.mockClear();
+
   mockSessionUserRef.current = {
     uid: 'user-1',
     getIdToken: async () => 'tok-1',
@@ -157,7 +161,9 @@ describe('OrdersScreen', () => {
     });
 
     expect(
-      tree.root.findByProps({ testID: 'order-card-ORD-ONGOING-1' }),
+      tree.root.findByProps({
+        testID: 'order-card-ORD-ONGOING-1',
+      }),
     ).toBeDefined();
 
     act(() => {
@@ -171,7 +177,9 @@ describe('OrdersScreen', () => {
     ).toBeDefined();
 
     expect(() =>
-      tree.root.findByProps({ testID: 'order-card-ORD-ONGOING-1' }),
+      tree.root.findByProps({
+        testID: 'order-card-ORD-ONGOING-1',
+      }),
     ).toThrow();
 
     act(() => {
@@ -179,7 +187,9 @@ describe('OrdersScreen', () => {
     });
 
     expect(
-      tree.root.findByProps({ testID: 'order-card-ORD-ONGOING-1' }),
+      tree.root.findByProps({
+        testID: 'order-card-ORD-ONGOING-1',
+      }),
     ).toBeDefined();
   });
 
@@ -232,8 +242,9 @@ describe('OrdersScreen', () => {
     });
 
     expect(
-      tree.root.findByProps({ testID: 'status-tab-delivered' }).props
-        .accessibilityState.selected,
+      tree.root.findByProps({
+        testID: 'status-tab-delivered',
+      }).props.accessibilityState.selected,
     ).toBe(true);
 
     act(() => {
@@ -241,13 +252,15 @@ describe('OrdersScreen', () => {
     });
 
     expect(
-      tree.root.findByProps({ testID: 'status-tab-ongoing' }).props
-        .accessibilityState.selected,
+      tree.root.findByProps({
+        testID: 'status-tab-ongoing',
+      }).props.accessibilityState.selected,
     ).toBe(true);
 
     expect(
-      tree.root.findByProps({ testID: 'status-tab-delivered' }).props
-        .accessibilityState.selected,
+      tree.root.findByProps({
+        testID: 'status-tab-delivered',
+      }).props.accessibilityState.selected,
     ).toBe(false);
   });
 
@@ -267,12 +280,15 @@ describe('OrdersScreen', () => {
     });
 
     expect(
-      tree.root.findByProps({ testID: 'status-tab-ongoing' }).props
-        .accessibilityState.selected,
+      tree.root.findByProps({
+        testID: 'status-tab-ongoing',
+      }).props.accessibilityState.selected,
     ).toBe(true);
 
     expect(
-      tree.root.findByProps({ testID: 'orders-history-list' }),
+      tree.root.findByProps({
+        testID: 'orders-history-list',
+      }),
     ).toBeDefined();
   });
 
@@ -290,7 +306,9 @@ describe('OrdersScreen', () => {
     });
 
     expect(
-      tree.root.findByProps({ children: strings.orders.activeEmpty }),
+      tree.root.findByProps({
+        children: strings.orders.activeEmpty,
+      }),
     ).toBeDefined();
   });
 });
@@ -370,8 +388,9 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     ).toThrow();
 
     expect(
-      tree.root.findByProps({ testID: 'orders-delivered-heading' }).props
-        .children,
+      tree.root.findByProps({
+        testID: 'orders-delivered-heading',
+      }).props.children,
     ).toBe(strings.orders.delivered);
 
     const doneIds = [
@@ -416,11 +435,15 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     });
 
     expect(
-      tree.root.findByProps({ testID: 'order-card-ORD-5555' }),
+      tree.root.findByProps({
+        testID: 'order-card-ORD-5555',
+      }),
     ).toBeDefined();
 
     expect(() =>
-      tree.root.findByProps({ testID: 'order-card-ORD-4444' }),
+      tree.root.findByProps({
+        testID: 'order-card-ORD-4444',
+      }),
     ).toThrow();
   });
 
@@ -428,11 +451,15 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     const tree = await renderWithHistory([CONFIRMED_ORDER, DONE_EARLIER]);
 
     expect(
-      tree.root.findByProps({ testID: 'order-card-ORD-1111' }),
+      tree.root.findByProps({
+        testID: 'order-card-ORD-1111',
+      }),
     ).toBeDefined();
 
     expect(() =>
-      tree.root.findByProps({ testID: 'order-card-ORD-2222' }),
+      tree.root.findByProps({
+        testID: 'order-card-ORD-2222',
+      }),
     ).toThrow();
   });
 
@@ -440,8 +467,15 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     const tree = await renderWithHistory([CONFIRMED_ORDER]);
 
     await act(async () => {
-      mockStoredUserOrders = [{ ...CONFIRMED_ORDER, status: 'Done' }];
+      mockStoredUserOrders = [
+        {
+          ...CONFIRMED_ORDER,
+          status: 'Done',
+        },
+      ];
+
       mockPushUserOrders?.();
+
       await flushMicrotasks();
     });
 
@@ -450,7 +484,9 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     });
 
     expect(
-      tree.root.findByProps({ testID: 'order-card-ORD-1111' }),
+      tree.root.findByProps({
+        testID: 'order-card-ORD-1111',
+      }),
     ).toBeDefined();
 
     act(() => {
@@ -458,7 +494,9 @@ describe('OrdersScreen live status sync (009 US3)', () => {
     });
 
     expect(() =>
-      tree.root.findByProps({ testID: 'order-card-ORD-1111' }),
+      tree.root.findByProps({
+        testID: 'order-card-ORD-1111',
+      }),
     ).toThrow();
 
     expect(mockListOrders).not.toHaveBeenCalled();
@@ -509,7 +547,11 @@ describe('OrdersScreen cancelled status tab', () => {
 
   function openCancelledTab(tree: renderer.ReactTestRenderer): void {
     act(() => {
-      tree.root.findByProps({ testID: 'status-tab-cancelled' }).props.onPress();
+      tree.root
+        .findByProps({
+          testID: 'status-tab-cancelled',
+        })
+        .props.onPress();
     });
   }
 
@@ -531,15 +573,21 @@ describe('OrdersScreen cancelled status tab', () => {
     const tree = await renderWithHistory([CONFIRMED_ORDER]);
 
     expect(
-      tree.root.findByProps({ testID: 'status-tab-ongoing' }),
+      tree.root.findByProps({
+        testID: 'status-tab-ongoing',
+      }),
     ).toBeDefined();
 
     expect(
-      tree.root.findByProps({ testID: 'status-tab-delivered' }),
+      tree.root.findByProps({
+        testID: 'status-tab-delivered',
+      }),
     ).toBeDefined();
 
     expect(
-      tree.root.findByProps({ testID: 'status-tab-cancelled' }),
+      tree.root.findByProps({
+        testID: 'status-tab-cancelled',
+      }),
     ).toBeDefined();
   });
 
@@ -549,12 +597,15 @@ describe('OrdersScreen cancelled status tab', () => {
     openCancelledTab(tree);
 
     expect(
-      tree.root.findByProps({ testID: 'orders-cancelled-heading' }).props
-        .children,
+      tree.root.findByProps({
+        testID: 'orders-cancelled-heading',
+      }).props.children,
     ).toBe(strings.orders.cancelled);
 
     expect(
-      tree.root.findByProps({ testID: 'orders-cancelled-empty' }),
+      tree.root.findByProps({
+        testID: 'orders-cancelled-empty',
+      }),
     ).toBeDefined();
   });
 
@@ -580,7 +631,11 @@ describe('OrdersScreen cancelled status tab', () => {
     const tree = await renderWithHistory([CONFIRMED_ORDER]);
 
     act(() => {
-      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+      tree.root
+        .findByProps({
+          testID: 'status-tab-delivered',
+        })
+        .props.onPress();
     });
 
     const card = tree.root.findByProps({
@@ -600,21 +655,31 @@ describe('OrdersScreen cancelled status tab', () => {
     const tree = await renderWithHistory([]);
 
     expect(
-      tree.root.findByProps({ testID: 'orders-active-empty' }).props.message,
+      tree.root.findByProps({
+        testID: 'orders-active-empty',
+      }).props.message,
     ).toBe(strings.orders.activeEmpty);
 
     act(() => {
-      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+      tree.root
+        .findByProps({
+          testID: 'status-tab-delivered',
+        })
+        .props.onPress();
     });
 
     expect(tree.root.findAllByType(EmptyOrdersCard)).toHaveLength(1);
 
     expect(
-      tree.root.findByProps({ testID: 'orders-delivered-empty' }).props.message,
+      tree.root.findByProps({
+        testID: 'orders-delivered-empty',
+      }).props.message,
     ).toBe(strings.orders.deliveredEmpty);
 
     expect(() =>
-      tree.root.findByProps({ testID: 'orders-active-empty' }),
+      tree.root.findByProps({
+        testID: 'orders-active-empty',
+      }),
     ).toThrow();
 
     openCancelledTab(tree);
@@ -622,18 +687,26 @@ describe('OrdersScreen cancelled status tab', () => {
     expect(tree.root.findAllByType(EmptyOrdersCard)).toHaveLength(1);
 
     expect(
-      tree.root.findByProps({ testID: 'orders-cancelled-empty' }).props.message,
+      tree.root.findByProps({
+        testID: 'orders-cancelled-empty',
+      }).props.message,
     ).toBe(strings.orders.cancelledEmpty);
 
     expect(() =>
-      tree.root.findByProps({ testID: 'orders-delivered-empty' }),
+      tree.root.findByProps({
+        testID: 'orders-delivered-empty',
+      }),
     ).toThrow();
   });
 
   it('lists only Cancelled orders, newest-first', async () => {
     const tree = await renderWithHistory([
       CONFIRMED_ORDER,
-      { ...CONFIRMED_ORDER, orderId: 'ORD-9999', status: 'Done' },
+      {
+        ...CONFIRMED_ORDER,
+        orderId: 'ORD-9999',
+        status: 'Done',
+      },
       cancelledOrder('ORD-4001', HOUR_MS, '2026-08-24T02:00:00.000Z'),
       cancelledOrder('ORD-4002', HOUR_MS, '2026-08-24T06:00:00.000Z'),
     ]);
@@ -696,8 +769,12 @@ describe('OrdersScreen cancelled status tab', () => {
     openCancelledTab(tree);
 
     const badge = tree.root
-      .findByProps({ testID: 'order-card-ORD-4001' })
-      .findByProps({ testID: 'order-status-badge' });
+      .findByProps({
+        testID: 'order-card-ORD-4001',
+      })
+      .findByProps({
+        testID: 'order-status-badge',
+      });
 
     expect(
       badge.findByProps({
@@ -759,7 +836,11 @@ describe('OrdersScreen cancelled status tab', () => {
     mockListOrders.mockClear();
 
     act(() => {
-      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+      tree.root
+        .findByProps({
+          testID: 'status-tab-delivered',
+        })
+        .props.onPress();
     });
 
     await act(async () => {
@@ -767,5 +848,122 @@ describe('OrdersScreen cancelled status tab', () => {
     });
 
     expect(mockListOrders).toHaveBeenCalled();
+  });
+});
+
+describe('OrdersScreen cooking requests (016 US3/US4)', () => {
+  async function renderOngoing(orders: OrderSummary[]) {
+    mockListOrders.mockResolvedValue({ orders });
+
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    return tree;
+  }
+
+  it('renders the saved request once for the order on the customer Ongoing list', async () => {
+    const tree = await renderOngoing([
+      {
+        orderId: 'ORD-5555',
+        uid: 'user-1',
+        status: 'Confirmed',
+        createdAt: '2026-08-24T03:00:00.000Z',
+        items: [
+          {
+            itemId: 'breakfast-aloo-paratha',
+            name: 'Aloo Paratha',
+            unitPriceRupees: 20,
+            quantity: 2,
+            lineAmountPaise: 4000,
+          },
+          {
+            itemId: 'drinks-lassi',
+            name: 'Lassi',
+            unitPriceRupees: 30,
+            quantity: 1,
+            lineAmountPaise: 3000,
+          },
+        ],
+        amountPaise: 7000,
+        currency: 'INR',
+        cookingRequest: 'less spicy, no onions',
+      },
+    ]);
+
+    const block = tree.root.findByProps({
+      testID: 'cooking-request',
+    });
+
+    expect(
+      block.findByProps({
+        children: 'less spicy, no onions',
+      }),
+    ).toBeDefined();
+
+    expect(
+      tree.root
+        .findAll((node) => node.props.testID === 'cooking-request')
+        .filter((node) => typeof node.type === 'string'),
+    ).toHaveLength(1);
+
+    const requestLabels = tree.root
+      .findAllByType(Text)
+      .flatMap((node) =>
+        Array.isArray(node.props.children)
+          ? node.props.children
+          : [node.props.children],
+      )
+      .filter(
+        (child): child is string =>
+          child === strings.orders.cookingRequestLabel,
+      );
+
+    expect(requestLabels).toHaveLength(0);
+  });
+
+  it('renders no request placeholder for an order without a request', async () => {
+    const tree = await renderOngoing([
+      {
+        orderId: 'ORD-5556',
+        uid: 'user-1',
+        status: 'Confirmed',
+        createdAt: '2026-08-24T03:00:00.000Z',
+        items: [
+          {
+            itemId: 'drinks-lassi',
+            name: 'Lassi',
+            unitPriceRupees: 30,
+            quantity: 1,
+            lineAmountPaise: 3000,
+          },
+        ],
+        amountPaise: 3000,
+        currency: 'INR',
+      },
+    ]);
+
+    expect(
+      tree.root.findAllByProps({
+        testID: 'cooking-request',
+      }),
+    ).toHaveLength(0);
+
+    const labels = tree.root
+      .findAllByType(Text)
+      .flatMap((node) =>
+        Array.isArray(node.props.children)
+          ? node.props.children
+          : [node.props.children],
+      )
+      .filter((child): child is string => typeof child === 'string');
+
+    expect(labels).not.toContain(strings.orders.cookingRequestLabel);
   });
 });

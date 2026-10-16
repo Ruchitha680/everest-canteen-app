@@ -21,6 +21,7 @@ export interface OrderCardTestIds {
   markDone?: string;
   accept?: string;
   cancel?: string;
+  cookingRequest?: string;
 }
 
 interface OrderCardProps {
@@ -129,6 +130,9 @@ export const OrderCard = memo(function OrderCard({
   const showBadge = !showStatusActions || !hasActions;
 
   const HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
+
+  const cookingRequestText = (order.cookingRequest ?? '').trim();
+  const hasCookingRequest = cookingRequestText.length > 0;
 
   const actionButtons = showBadge ? null : (
     <View style={styles.headerActions}>
@@ -242,25 +246,29 @@ export const OrderCard = memo(function OrderCard({
             {formatOrderTimestamp(order.createdAt)}
           </Text>
         </View>
-        {showBadge ? (
-          <View
-            style={[styles.badgeRow, toneStyles.row]}
-            testID={testIDs?.status ?? 'order-status-badge'}
-          >
-            <View style={[styles.badgeDot, toneStyles.dot]} />
-            <Text style={[styles.badge, toneStyles.text]}>
-              {statusView.label}
-            </Text>
-          </View>
-        ) : (
-          actionButtons
-        )}
+        <View style={styles.headerEnd}>
+          {showBadge ? (
+            <View
+              style={[styles.badgeRow, toneStyles.row]}
+              testID={testIDs?.status ?? 'order-status-badge'}
+            >
+              <View style={[styles.badgeDot, toneStyles.dot]} />
+              <Text style={[styles.badge, toneStyles.text]}>
+                {statusView.label}
+              </Text>
+            </View>
+          ) : (
+            actionButtons
+          )}
+        </View>
       </View>
       <View style={styles.headerDivider} />
       {showContact ? (
         <View style={styles.userRow}>
-          <Text style={styles.userName}>{displayName}</Text>
-          <Text style={styles.userPhone}>{displayPhone}</Text>
+          <View style={styles.userIdentity}>
+            <Text style={styles.userName}>{displayName}</Text>
+            <Text style={styles.userPhone}>{displayPhone}</Text>
+          </View>
         </View>
       ) : null}
       <View style={styles.lines}>
@@ -275,6 +283,14 @@ export const OrderCard = memo(function OrderCard({
           </View>
         ))}
       </View>
+      {hasCookingRequest ? (
+        <View
+          testID={testIDs?.cookingRequest ?? 'cooking-request'}
+          style={styles.cookingRequest}
+        >
+          <Text style={styles.cookingRequestText}>{order.cookingRequest}</Text>
+        </View>
+      ) : null}
       <View style={styles.totalBand}>
         <Text style={styles.totalLabel}>{strings.orders.totalLabel}</Text>
         <Text

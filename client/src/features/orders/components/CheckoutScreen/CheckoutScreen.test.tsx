@@ -52,6 +52,8 @@ jest.mock('../../../cart/services/cartStorage', () => ({
   loadCartQuantities: jest.fn().mockResolvedValue({}),
   saveCartQuantities: jest.fn().mockResolvedValue(undefined),
   clearCartQuantities: jest.fn().mockResolvedValue(undefined),
+  loadCookingRequest: jest.fn().mockResolvedValue(''),
+  saveCookingRequest: jest.fn().mockResolvedValue(undefined),
 }));
 
 import strings from '../../../../constants/strings.json';
@@ -152,6 +154,7 @@ import type { OrderSummary } from '../../types';
 
 let mockStoredUserOrders: OrderSummary[] | null;
 let mockPushUserOrders: (() => void) | undefined;
+let mockCookingRequest = '';
 const mockStopUserOrders = jest.fn();
 
 jest.mock('../../services/userOrdersStorage', () => ({
@@ -217,6 +220,7 @@ beforeEach(() => {
   mockListOrders.mockReset();
   mockStoredUserOrders = null;
   mockPushUserOrders = undefined;
+  mockCookingRequest = '';
   mockStopUserOrders.mockClear();
   mockSessionUserRef.current = {
     uid: 'user-1',
@@ -272,6 +276,19 @@ function PauseCanteen() {
   return <Text onPress={toggleStatus}>pause</Text>;
 }
 
+function SetCookingRequest({ value }: { value: string }) {
+  const { setCookingRequest } = useCart();
+  return (
+    <Text
+      onPress={() => {
+        setCookingRequest(value);
+      }}
+    >
+      set-request
+    </Text>
+  );
+}
+
 async function renderCheckout(isCompact = false) {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
@@ -285,6 +302,7 @@ async function renderCheckout(isCompact = false) {
                 <TapToAdd itemId="breakfast-aloo-paratha" />
                 <TapToAdd itemId="snacks-samosa" label="add-samosa" />
                 <PauseCanteen />
+                <SetCookingRequest value={mockCookingRequest} />
                 <CheckoutScreen role="user" isCompact={isCompact} />
               </PaymentLockProvider>
             </CartProvider>
@@ -634,6 +652,7 @@ describe('CheckoutScreen', () => {
     expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
       [{ itemId: 'breakfast-aloo-paratha', quantity: 2 }],
       'tok-1',
+      '',
     );
     expect(mockOpenCheckout).toHaveBeenCalledWith(
       SESSION,
@@ -1353,5 +1372,167 @@ describe('CheckoutScreen live status sync (009 US3)', () => {
     ).toBeDefined();
     expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
     expect(tree.root.findByProps({ testID: 'checkout-empty' })).toBeDefined();
+  });
+});
+
+describe('CheckoutScreen cooking requests (016 US3/US4)', () => {
+  async function placeSingleItemOrder() {
+    const tree = await renderCheckout();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'success',
+      confirmation: CONFIRMATION,
+    });
+
+    mockConfirmAndCreateOrder.mockResolvedValue({
+      order: { orderId: 'ORD-2633' },
+    });
+
+    mockListOrders.mockResolvedValue({
+      orders: [],
+    });
+
+    await act(async () => {
+      tree.root
+        .findByProps({
+          testID: 'place-order-button',
+        })
+        .props.onPress();
+    });
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    return tree;
+  }
+
+  async function placeOrderWithRequest() {
+    mockCookingRequest = 'less spicy, no onions';
+
+    const tree = await renderCheckout();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    await act(async () => {
+      tree.root
+        .findByProps({
+          children: 'set-request',
+        })
+        .props.onPress();
+    });
+
+    mockCreateCheckoutSession.mockResolvedValue(SESSION);
+
+    mockOpenCheckout.mockResolvedValue({
+      kind: 'success',
+      confirmation: CONFIRMATION,
+    });
+
+    mockConfirmAndCreateOrder.mockResolvedValue({
+      order: { orderId: 'ORD-2633' },
+    });
+
+    mockListOrders.mockResolvedValue({
+      orders: [],
+    });
+
+    await act(async () => {
+      tree.root
+        .findByProps({
+          testID: 'place-order-button',
+        })
+        .props.onPress();
+    });
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    return tree;
+  }
+
+  it('places an order whose items lack the cookingRequest key when no requests are stored', async () => {
+    await placeSingleItemOrder();
+
+    expect(mockCreateCheckoutSession).toHaveBeenCalledTimes(1);
+
+    const items = mockCreateCheckoutSession.mock.calls[0]![0];
+
+    expect(items).toStrictEqual([
+      {
+        itemId: 'breakfast-aloo-paratha',
+        quantity: 1,
+      },
+    ]);
+
+    for (const item of items) {
+      expect(item).not.toHaveProperty('cookingRequest');
+    }
+  });
+
+  it('sends the single stored request alongside the checkout', async () => {
+    await placeOrderWithRequest();
+
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      [
+        {
+          itemId: 'breakfast-aloo-paratha',
+          quantity: 1,
+        },
+      ],
+      'tok-1',
+      'less spicy, no onions',
+    );
+  });
+
+  it('shows the saved request in the cart without a cooking request label', async () => {
+    mockCookingRequest = 'less spicy, no onions';
+
+    const tree = await renderCheckout();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    await act(async () => {
+      tree.root.findByProps({ children: 'set-request' }).props.onPress();
+    });
+
+    const block = tree.root.findByProps({
+      testID: 'cart-cooking-request',
+    });
+
+    expect(
+      block.findByProps({
+        children: 'less spicy, no onions',
+      }),
+    ).toBeDefined();
+
+    expect(() =>
+      block.findByProps({
+        children: strings.orders.cookingRequestLabel,
+      }),
+    ).toThrow();
   });
 });

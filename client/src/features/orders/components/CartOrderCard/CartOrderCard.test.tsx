@@ -13,8 +13,8 @@ jest.mock('../CartSalesFooter/CartSalesFooter', () => ({
   CartSalesFooter: () => null,
 }));
 
-jest.mock('../PlaceOrderButton/PlaceOrderButton', () => ({
-  PlaceOrderButton: () => null,
+jest.mock('../../../cart/context/CartContext', () => ({
+  useCart: () => ({ cookingRequest: '', setCookingRequest: jest.fn() }),
 }));
 
 function makeLine(overrides: Partial<CartLine> = {}): CartLine {

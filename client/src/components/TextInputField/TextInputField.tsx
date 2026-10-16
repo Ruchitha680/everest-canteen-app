@@ -12,7 +12,7 @@ import { Tooltip } from '../Tooltip/Tooltip';
 import { createStyles } from './TextInputField.styles';
 
 interface TextInputFieldProps {
-  label: string;
+  label?: string;
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
@@ -130,7 +130,7 @@ export function TextInputField({
 
   return (
     <View style={[styles.container, style]}>
-      <Text style={styles.label}>{label}</Text>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
 
       {charLimitMessage ? (
         <Tooltip

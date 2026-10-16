@@ -74,9 +74,29 @@ describe('paymentsController', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toStrictEqual(SESSION_RESPONSE);
-    expect(mockCreateCheckoutSession).toHaveBeenCalledWith('user-1', [
-      { itemId: 'x', quantity: 2 },
-    ]);
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      'user-1',
+      [{ itemId: 'x', quantity: 2 }],
+      undefined,
+    );
+  });
+
+  it('forwards an order-level cooking request from the body', async () => {
+    mockCreateCheckoutSession.mockResolvedValue(SESSION_RESPONSE);
+
+    const res = await request(app)
+      .post('/api/v1/payments/order')
+      .send({
+        items: [{ itemId: 'x', quantity: 2 }],
+        cookingRequest: 'less spicy',
+      });
+
+    expect(res.status).toBe(200);
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      'user-1',
+      [{ itemId: 'x', quantity: 2 }],
+      'less spicy',
+    );
   });
 
   it('maps domain errors to their contract statuses', async () => {
