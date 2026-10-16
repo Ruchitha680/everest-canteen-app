@@ -28,7 +28,7 @@ export const createStyles = ({ colors, spacing, typography, radius }: Theme) =>
     },
     input: {
       paddingHorizontal: spacing.lg,
-      paddingVertical: 14,
+      paddingVertical: 10,
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.text,
