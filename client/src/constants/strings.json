@@ -3,16 +3,13 @@
     "name": "E. Canteen",
     "tagline": "Your canteen simplified"
   },
-
   "common": {
     "backAccessibilityLabel": "Go back"
   },
-
   "checkout": {
     "title": "Checkout",
     "empty": "Your Cart is empty"
   },
-
   "auth": {
     "appName": "E. Canteen",
     "welcomeTitle": "Welcome back",
@@ -33,7 +30,6 @@
     "restoreErrorTitle": "We couldn't load your account",
     "restoreErrorMessage": "Check your connection and try again.",
     "retryAction": "Retry",
-
     "errors": {
       "emailRequired": "Email address is required.",
       "passwordRequired": "Password is required.",
@@ -47,7 +43,6 @@
       "networkError": "Check your connection and try again.",
       "unexpectedError": "Something went wrong. Please try again."
     },
-
     "session": {
       "conflictTitle": "Already logged in",
       "conflictMessage": "You are already logged in on another device. Would you like to continue here or go back?",
@@ -60,7 +55,6 @@
       "invalidatedNotice": "You logged in from another device.",
       "invalidatedDismiss": "OK"
     },
-
     "registration": {
       "back": "Back",
       "title": "Complete Profile",
@@ -104,14 +98,12 @@
       "emailAlreadyRegisteredHeader": "Already registered",
       "emailAlreadyRegisteredToast": "You already have an account — try signing in instead."
     },
-
     "emailVerified": {
       "title": "Email verified",
       "returnToPreviousTab": "Your email has been successfully verified. Please return to the previous tab to continue registration.",
       "processing": "Verifying your email…",
       "backToVerify": "Back to verify"
     },
-
     "passwordReset": {
       "backToSignIn": "Back to sign in",
       "forgotTitle": "Forgot password",
@@ -129,7 +121,6 @@
       "sentBody": "We sent a password reset link to your email. Please check your inbox and spam folder."
     }
   },
-
   "styles": {
     "authHeader": {
       "paddingTop": 24,
@@ -142,7 +133,6 @@
       "wordmarkSize": 42
     }
   },
-
   "menu": {
     "chefGreetingSubtitle": "Let's make it a great service today!",
     "userGreetingSubtitle": "What are you craving?",
@@ -217,7 +207,6 @@
     "minQuantityTooltip": "Min order is {minQty} units",
     "maxQuantityTooltip": "Max order is {maxQty} units"
   },
-
   "tickets": {
     "reportTitle": "Report an Issue",
     "editTitle": "Edit Ticket",
@@ -277,11 +266,9 @@
     "deleteSuccess": "Ticket deleted successfully",
     "deleteSuccessHeader": "Deleted"
   },
-
   "cart": {
     "viewCart": "View Cart"
   },
-
   "orders": {
     "ongoing": "On going",
     "delivered": "Delivered",
@@ -334,7 +321,6 @@
     "notificationPopupCloseLabel": "Close popup",
     "cancelledEmpty": "No cancelled orders yet."
   },
-
   "kitchen": {
     "title": "Incoming Orders",
     "empty": "No pending orders right now.",
@@ -356,14 +342,12 @@
     "accessDenied": "You don't have access to the kitchen queue.",
     "signInRequired": "Please sign in as the chef to view the kitchen queue."
   },
-
   "offline": {
     "title": "You're offline",
     "message": "No internet connection found. Check your Wi-Fi or mobile data and try again.",
     "tryAgain": "Try Again",
     "checking": "Checking…"
   },
-
   "payments": {
     "redirectingToPayment": "Redirecting to payment…",
     "paymentCancelledChecking": "Payment cancelled. Returning to checkout…",
@@ -382,14 +366,13 @@
     "paymentStatusCheckFailedTitle": "Payment Status Uncertain",
     "paymentStatusCheckFailed": "We couldn't confirm your payment yet. We'll keep checking and update your orders shortly."
   },
-
   "profile": {
     "title": "Profile",
-
+    "backAccessibilityLabel": "Go back",
+    "okLabel": "OK",
     "roleBadge": {
       "chef": "🧑‍🍳 Chef"
     },
-
     "editValidation": {
       "nameRequired": "Please enter your full name.",
       "nameInvalid": "Name should contain letters only.",
@@ -397,14 +380,12 @@
       "phoneRequired": "Please enter your mobile number.",
       "phoneInvalid": "Mobile number should start with 6-9 and be 10 digits (e.g. +91 98765 43210)."
     },
-
     "rows": {
       "fullName": "Full Name",
       "email": "Email",
       "phone": "Phone",
       "notifications": "Notifications"
     },
-
     "editAccessibilityLabel": "Edit profile",
     "errorTitle": "We couldn't load your profile",
     "errorRetry": "Retry",
@@ -437,7 +418,6 @@
     "notificationIOSAddToHomeScreenHint": "Add this app to your Home Screen to enable notifications. Tap the Share button at the bottom, then choose Add to Home Screen.",
     "notificationIOSUseSafariHint": "To receive notifications, open this app in Safari and add it to your Home Screen."
   },
-
   "legal": {
     "privacyPolicy": "Privacy Policy",
     "termsOfService": "Terms of Service",
@@ -445,7 +425,6 @@
     "contactSupport": "Contact & Support",
     "backAccessibilityLabel": "Go back"
   },
-
   "realtimeSync": {
     "unavailableBadge": "UNAVAILABLE",
     "minQuantityWarning": "{itemName} requires minimum {minQty} units"

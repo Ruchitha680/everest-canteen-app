@@ -1,29 +1,22 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import strings from '../../../../constants/strings.json';
-import { AppButton } from '../../../../components/AppButton/AppButton';
-import { AppText } from '../../../../components/AppText/AppText';
-import { Card } from '../../../../components/Card/Card';
-import { NotificationPermissionModal } from '../../../../components/NotificationPermissionModal/NotificationPermissionModal';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import { useProfile } from '../../hooks/useProfile';
-import { useNotificationPreference } from '../../hooks/useNotificationPreference';
+import { useNotificationToggle } from '../../hooks/useNotificationToggle';
 import { useDeleteAccountFlow } from '../../hooks/useDeleteAccountFlow';
-import { readNotificationsEnabled } from '../../services/notificationPreference';
 import { useSignOut } from '../../hooks/useSignOut';
-import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
+import { isProfileLoaded } from '../../types';
 import { EditProfileModal } from '../EditProfileModal/EditProfileModal';
-import { ProfileAccountCard } from './ProfileAccountCard';
+import { ProfileActions } from './ProfileActions';
+import { ProfileContent } from './ProfileContent';
+import { ProfileDeleteDialogs } from './ProfileDeleteDialogs';
 import { ProfileHeaderBar } from './ProfileHeaderBar';
-import { ProfileIdentityBlock } from './ProfileIdentityBlock';
-import { ProfileLegalSupportCard } from './ProfileLegalSupportCard';
-import { ProfileNotificationsCard } from './ProfileNotificationsCard';
+import { ProfileNotificationPopups } from './ProfileNotificationPopups';
 import { createStyles } from './ProfileScreen.styles';
 
 interface ProfileScreenProps {
@@ -31,35 +24,30 @@ interface ProfileScreenProps {
 }
 
 export function ProfileScreen({ role }: ProfileScreenProps) {
-  const { signOut, isPending } = useSignOut();
-
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const { state, retry } = useProfile(role);
   const { getIdToken } = useSession();
+  const { signOut, isPending: signOutPending } = useSignOut();
 
-  const { enabled: notificationsEnabled, setEnabled: setNotificationEnabled } =
-    useNotificationPreference(getIdToken);
+  const {
+    enabled: notificationsEnabled,
+    popup,
+    toggle,
+    dismissPopup,
+  } = useNotificationToggle(getIdToken);
 
   const [editVisible, setEditVisible] = useState(false);
-
-  const [disableNotificationPopupVisible, setDisableNotificationPopupVisible] =
-    useState(false);
-
-  const [enableNotificationPopupVisible, setEnableNotificationPopupVisible] =
-    useState(false);
+  const openEditProfile = useCallback(() => setEditVisible(true), []);
+  const closeEditProfile = useCallback(() => setEditVisible(false), []);
 
   const handleDeleted = useCallback(() => {
     router.replace('/sign-in');
   }, [router]);
 
-  const profileUid =
-    state.status === 'ready' || state.status === 'refreshing'
-      ? state.profile.uid
-      : null;
-
+  const loaded = isProfileLoaded(state);
   const {
     deleteModalVisible,
     deleteFinalVisible,
@@ -71,77 +59,13 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
     confirmFirstStep,
     confirmFinalStep,
   } = useDeleteAccountFlow({
-    profileUid,
+    profileUid: loaded ? state.profile.uid : null,
     onDeleted: handleDeleted,
   });
 
-  const handleToggleNotification = async (value: boolean) => {
-    if (Platform.OS === 'web') {
-      const browserAllows = await readNotificationsEnabled().catch(() => false);
-
-      if (!value && browserAllows) {
-        setDisableNotificationPopupVisible(true);
-        return;
-      }
-
-      if (value && !browserAllows) {
-        setEnableNotificationPopupVisible(true);
-        return;
-      }
-    }
-
-    await setNotificationEnabled(value);
-  };
-
-  let content: ReactNode;
-
-  if (state.status === 'ready' || state.status === 'refreshing') {
-    content = (
-      <>
-        <ProfileIdentityBlock
-          profile={state.profile}
-          onEditPress={
-            state.profile.uid ? () => setEditVisible(true) : undefined
-          }
-        />
-
-        <ProfileAccountCard profile={state.profile} />
-
-        <ProfileNotificationsCard
-          enabled={notificationsEnabled}
-          onToggle={(value) => {
-            void handleToggleNotification(value);
-          }}
-        />
-
-        <ProfileLegalSupportCard />
-      </>
-    );
-  } else if (state.status === 'error') {
-    content = (
-      <Card testID="profile-card-error">
-        <AppText variant="subtitle" style={styles.errorTitle}>
-          {strings.profile.errorTitle}
-        </AppText>
-
-        {__DEV__ && state.message ? (
-          <AppText variant="description" style={styles.errorDetail}>
-            {state.message}
-          </AppText>
-        ) : null}
-
-        <AppButton label={strings.profile.errorRetry} onPress={retry} />
-      </Card>
-    );
-  } else {
-    content = (
-      <Card testID="profile-loading">
-        <View style={styles.loadingArea}>
-          <ActivityIndicator size="large" color={theme.colors.accent} />
-        </View>
-      </Card>
-    );
-  }
+  const handleSignOut = useCallback(() => {
+    void signOut();
+  }, [signOut]);
 
   return (
     <ScrollView
@@ -154,92 +78,46 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
       <ProfileHeaderBar role={role} topInset={insets.top} />
 
       <View style={styles.content}>
-        {content}
+        <ProfileContent
+          state={state}
+          retry={retry}
+          notificationsEnabled={notificationsEnabled}
+          onToggleNotifications={toggle}
+          onEditProfile={openEditProfile}
+        />
 
-        {state.status === 'ready' || state.status === 'refreshing' ? (
-          <View style={styles.actions}>
-            <AppButton
-              label={strings.profile.signOut}
-              loading={isPending}
-              loadingLabel={strings.profile.signingOut}
-              onPress={() => {
-                void signOut();
-              }}
-              variant="destructiveSoft"
-            />
-
-            <AppButton
-              label={strings.profile.deleteAccount}
-              onPress={openDeleteFlow}
-              variant="destructiveOutline"
-            />
-          </View>
+        {loaded ? (
+          <ProfileActions
+            signOutPending={signOutPending}
+            onSignOut={handleSignOut}
+            onDeleteAccount={openDeleteFlow}
+          />
         ) : null}
       </View>
 
-      {state.status === 'ready' || state.status === 'refreshing' ? (
+      {loaded ? (
         <EditProfileModal
           visible={editVisible}
           profile={state.profile}
-          onClose={() => setEditVisible(false)}
+          onClose={closeEditProfile}
           onSaved={() => {
-            setEditVisible(false);
+            closeEditProfile();
             retry();
           }}
         />
       ) : null}
 
-      {Platform.OS === 'web' ? (
-        <NotificationPermissionModal
-          visible={enableNotificationPopupVisible}
-          onClose={() => setEnableNotificationPopupVisible(false)}
-          title={strings.profile.notificationEnablePopupTitle}
-          body={strings.profile.notificationEnablePopupBody}
-        />
-      ) : null}
+      <ProfileNotificationPopups popup={popup} onClose={dismissPopup} />
 
-      {Platform.OS === 'web' ? (
-        <NotificationPermissionModal
-          visible={disableNotificationPopupVisible}
-          onClose={() => setDisableNotificationPopupVisible(false)}
-          title={strings.profile.notificationDisablePopupTitle}
-          body={strings.profile.notificationDisablePopupBody}
-        />
-      ) : null}
-
-      <ConfirmDialog
-        visible={deleteModalVisible}
-        title={strings.profile.deleteConfirmTitle}
-        message={strings.profile.deleteConfirmBody}
-        confirmLabel={strings.profile.deleteConfirmAction}
-        cancelLabel={strings.profile.deleteCancelAction}
-        loading={false}
-        error={null}
-        icon="alert-circle"
-        onConfirm={confirmFirstStep}
-        onCancel={resetDeleteFlow}
-        onOk={resetDeleteFlow}
-      />
-
-      <ConfirmDialog
-        visible={deleteFinalVisible}
-        title={strings.profile.deleteFinalConfirmTitle}
-        message={strings.profile.deleteFinalConfirmBody}
-        confirmLabel={strings.profile.deleteFinalConfirmAction}
-        cancelLabel={strings.profile.deleteFinalCancelAction}
-        loading={deleteLoading}
-        error={deleteError}
-        errorTitle={
-          deleteBlocked
-            ? strings.profile.deleteOngoingOrdersTitle
-            : strings.profile.deleteErrorTitle
-        }
-        icon="alert-circle"
-        onConfirm={() => {
-          void confirmFinalStep();
-        }}
-        onCancel={resetDeleteFlow}
-        onOk={resetDeleteFlow}
+      <ProfileDeleteDialogs
+        deleteModalVisible={deleteModalVisible}
+        deleteFinalVisible={deleteFinalVisible}
+        deleteLoading={deleteLoading}
+        deleteError={deleteError}
+        deleteBlocked={deleteBlocked}
+        onConfirmFirstStep={confirmFirstStep}
+        onConfirmFinalStep={confirmFinalStep}
+        onReset={resetDeleteFlow}
       />
     </ScrollView>
   );

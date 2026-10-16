@@ -1,40 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
-import { DEFAULT_COUNTRY_CODE } from '../../../../constants/phone';
 import { AppText } from '../../../../components/AppText/AppText';
 import { AppButton } from '../../../../components/AppButton/AppButton';
 import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { NAME_MAX_LENGTH } from '../../../../utils/validation';
+import { useEditProfileForm } from '../../hooks/useEditProfileForm';
 import type { ProfileView } from '../../types';
-import { saveProfileEdits } from '../../services/profileService';
 import { createStyles } from './EditProfileModal.styles';
-import {
-  validatePersonName,
-  validateIndianMobile,
-  stripPhonePrefix,
-  NAME_MAX_LENGTH,
-} from '../../../../utils/validation';
-
-interface FieldErrors {
-  fullName?: string;
-  phoneNumber?: string;
-}
-
-function validateFullName(value: string): string | undefined {
-  return validatePersonName(value) ?? undefined;
-}
-
-function validatePhoneNumber(value: string): string | undefined {
-  const phone = value.trim();
-  if (phone.length === 0) {
-    return strings.profile.editValidation.phoneRequired;
-  }
-  const sharedError = validateIndianMobile(stripPhonePrefix(phone));
-  return sharedError ? strings.profile.editValidation.phoneInvalid : undefined;
-}
 
 interface EditProfileModalProps {
   visible: boolean;
@@ -52,95 +28,17 @@ export function EditProfileModal({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const [fullName, setFullName] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
-  const [saveFailed, setSaveFailed] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (visible) {
-      setFullName(profile.displayName);
-      const raw = profile.phoneNumber ?? '';
-      setPhoneNumber(raw ? stripPhonePrefix(raw) : '');
-      setFieldErrors({});
-      setInfoMessage(null);
-      setSaveFailed(false);
-      setSaving(false);
-    }
-  }, [visible, profile]);
-
-  function updateName(value: string): void {
-    setFullName(value);
-    if (fieldErrors.fullName) {
-      setFieldErrors((current) => ({ ...current, fullName: undefined }));
-    }
-    if (infoMessage) {
-      setInfoMessage(null);
-    }
-  }
-
-  function updatePhone(value: string): void {
-    const digits = value.replace(/\D+/g, '');
-    setPhoneNumber(
-      digits.length === DEFAULT_COUNTRY_CODE.length + 10 &&
-        digits.startsWith(DEFAULT_COUNTRY_CODE)
-        ? digits.slice(DEFAULT_COUNTRY_CODE.length)
-        : digits,
-    );
-    if (fieldErrors.phoneNumber) {
-      setFieldErrors((current) => ({ ...current, phoneNumber: undefined }));
-    }
-    if (infoMessage) {
-      setInfoMessage(null);
-    }
-  }
-
-  async function handleSave(): Promise<void> {
-    const originalPhone = profile.phoneNumber ?? '';
-    const normalizedOriginal = stripPhonePrefix(originalPhone);
-    const nameChanged = fullName.trim() !== (profile.displayName ?? '').trim();
-    const phoneChanged = phoneNumber.trim() !== normalizedOriginal.trim();
-    if (!nameChanged && !phoneChanged) {
-      setInfoMessage(strings.profile.editNoChanges);
-      return;
-    }
-
-    const nextErrors: FieldErrors = {};
-    const nameError = validateFullName(fullName);
-    if (nameError) {
-      nextErrors.fullName = nameError;
-    }
-    const phoneError = validatePhoneNumber(phoneNumber);
-    if (phoneError) {
-      nextErrors.phoneNumber = phoneError;
-    }
-    if (nameError || phoneError) {
-      setFieldErrors(nextErrors);
-      setSaveFailed(false);
-      return;
-    }
-    if (!profile.uid) {
-      setSaveFailed(true);
-      return;
-    }
-    setSaving(true);
-    setFieldErrors({});
-    setSaveFailed(false);
-    try {
-      await saveProfileEdits({
-        uid: profile.uid,
-        fullName,
-        phoneNumber,
-      });
-      onSaved();
-    } catch {
-      setSaveFailed(true);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const {
+    fullName,
+    phoneNumber,
+    fieldErrors,
+    infoMessage,
+    saveFailed,
+    saving,
+    updateName,
+    updatePhone,
+    save,
+  } = useEditProfileForm({ visible, profile, onSaved });
 
   return (
     <Modal
@@ -191,7 +89,7 @@ export function EditProfileModal({
                   error={fieldErrors.phoneNumber}
                   returnKeyType="done"
                   onSubmitEditing={() => {
-                    void handleSave();
+                    void save();
                   }}
                   selectTextOnFocus
                 />
@@ -223,7 +121,7 @@ export function EditProfileModal({
                   <AppButton
                     label={strings.profile.editSave}
                     onPress={() => {
-                      void handleSave();
+                      void save();
                     }}
                     disabled={saving}
                     testID="edit-save"
