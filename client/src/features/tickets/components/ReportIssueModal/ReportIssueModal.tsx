@@ -1,32 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { useMemo, useRef } from 'react';
+
+import { Text, View, useWindowDimensions } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
+
 import { AppModal } from '../../../../components/AppModal/AppModal';
-import { AppSelect } from '../../../../components/AppSelect/AppSelect';
-import { TextInputField } from '../../../../components/TextInputField/TextInputField';
+
 import { useTheme } from '../../../../theme/ThemeProvider';
-import {
-  ALL_CATEGORY_ID,
-  TICKET_CATEGORIES,
-  type TicketCategoryId,
-  type TicketDraft,
-  type TicketEditDraft,
-} from '../../types';
-import {
-  validateReportIssue,
-  MAX_TITLE_LENGTH,
-  MAX_LOCATION_LENGTH,
-  type ReportIssueErrors,
-} from '../../services/reportIssueValidation';
+
+import type { TicketDraft, TicketEditDraft } from '../../types';
+
+import { maxSheetHeight } from '../sheetLayout';
+
+import { ReportFormActions } from './ReportFormActions';
+
+import { ReportIssueFields } from './ReportIssueFields';
+
 import { createStyles } from './ReportIssueModal.styles';
+
+import { useReportIssueForm } from './useReportIssueForm';
 
 interface ReportIssueModalProps {
   visible: boolean;
@@ -34,16 +26,6 @@ interface ReportIssueModalProps {
   onSubmit: (draft: TicketDraft) => Promise<boolean>;
   mode?: 'report' | 'edit';
   initialValues?: TicketEditDraft;
-}
-
-const DEFAULT_CATEGORY: TicketCategoryId = 'electrician';
-
-/**
- * The sheet must never outgrow the viewport so its scroll area can take over.
- * The keyboard-aware shrink is handled by the shared AppModal wrapper.
- */
-function maxSheetHeight(windowHeight: number): number {
-  return Math.min(Math.round(windowHeight * 0.92), 680);
 }
 
 export function ReportIssueModal({
@@ -55,104 +37,21 @@ export function ReportIssueModal({
 }: ReportIssueModalProps) {
   const theme = useTheme();
   const { height: windowHeight } = useWindowDimensions();
+
   const styles = useMemo(
     () => createStyles(theme, maxSheetHeight(windowHeight)),
     [theme, windowHeight],
   );
 
-  const categoryOptions = useMemo(
-    () =>
-      TICKET_CATEGORIES.filter((c) => c.id !== ALL_CATEGORY_ID).map(
-        (option) => ({
-          id: option.id,
-          label: option.label,
-        }),
-      ),
-    [],
-  );
   const isEditMode = mode === 'edit';
-  const [title, setTitle] = useState('');
-  const [location, setLocation] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<TicketCategoryId>(DEFAULT_CATEGORY);
-  const [errors, setErrors] = useState<ReportIssueErrors>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const submittingRef = useRef(false);
   const sheetRef = useRef<View>(null);
 
-  const prevVisibleRef = useRef(false);
-  useEffect(() => {
-    if (visible) {
-      if (!prevVisibleRef.current) {
-        if (isEditMode && initialValues) {
-          setTitle(initialValues.title);
-          setLocation(initialValues.location);
-          setDescription(initialValues.description ?? '');
-          setCategory(initialValues.category);
-        } else {
-          setTitle('');
-          setLocation('');
-          setDescription('');
-          setCategory(DEFAULT_CATEGORY);
-        }
-        setErrors({});
-        setSubmitError(null);
-        submittingRef.current = false;
-      }
-    }
-    prevVisibleRef.current = visible;
-  }, [visible, isEditMode, initialValues]);
-
-  async function submit(): Promise<void> {
-    if (submittingRef.current) {
-      return;
-    }
-    const nextErrors = validateReportIssue({
-      title,
-      location,
-      description,
-      category,
-    });
-    if (Object.values(nextErrors).some(Boolean)) {
-      setErrors(nextErrors);
-      return;
-    }
-    if (
-      isEditMode &&
-      initialValues &&
-      title.trim() === initialValues.title &&
-      location.trim() === initialValues.location &&
-      category === initialValues.category &&
-      description.trim() === (initialValues.description ?? '').trim()
-    ) {
-      setSubmitError(strings.tickets.noChanges);
-      return;
-    }
-    submittingRef.current = true;
-    setSubmitting(true);
-    setSubmitError(null);
-    const succeeded = await onSubmit({
-      title: title.trim(),
-      location: location.trim(),
-      category,
-      description: description.trim(),
-    });
-    if (succeeded) {
-      setTitle('');
-      setLocation('');
-      setDescription('');
-      setCategory(DEFAULT_CATEGORY);
-    } else {
-      setSubmitError(
-        isEditMode
-          ? strings.tickets.updateFailed
-          : strings.tickets.reportFailed,
-      );
-    }
-    submittingRef.current = false;
-    setSubmitting(false);
-  }
+  const form = useReportIssueForm({
+    visible,
+    isEditMode,
+    initialValues,
+    onSubmit,
+  });
 
   return (
     <AppModal visible={visible} onClose={onClose} closeOnOutsidePress={false}>
@@ -160,125 +59,21 @@ export function ReportIssueModal({
         <Text style={styles.title}>
           {isEditMode ? strings.tickets.editTitle : strings.tickets.reportTitle}
         </Text>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.sheetContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <TextInputField
-            label={strings.tickets.titleLabel}
-            testID="report-title"
-            errorTestID="report-error-title"
-            value={title}
-            error={errors.title}
-            maxLength={MAX_TITLE_LENGTH}
-            charCount
-            charLimitMessage={strings.tickets.charLimitReached}
-            returnKeyType="next"
-            selectTextOnFocus
-            style={styles.field}
-            onChangeText={(text) => {
-              setTitle(text);
-              setErrors((current) => ({ ...current, title: undefined }));
-            }}
-          />
-          <TextInputField
-            label={strings.tickets.locationLabel}
-            testID="report-location"
-            errorTestID="report-error-location"
-            value={location}
-            error={errors.location}
-            maxLength={MAX_LOCATION_LENGTH}
-            charCount
-            charLimitMessage={strings.tickets.charLimitReached}
-            returnKeyType="next"
-            style={styles.field}
-            onChangeText={(text) => {
-              setLocation(text);
-              setErrors((current) => ({ ...current, location: undefined }));
-            }}
-          />
-          <TextInputField
-            label={strings.tickets.descriptionLabel}
-            testID="report-description"
-            errorTestID="report-error-description"
-            value={description}
-            error={errors.description}
-            multiline
-            returnKeyType="done"
-            style={styles.field}
-            onSubmitEditing={() => {
-              void submit();
-            }}
-            onChangeText={(text) => {
-              setDescription(text);
-              setErrors((current) => ({ ...current, description: undefined }));
-            }}
-          />
-          <View style={styles.fieldBlock}>
-            <Text style={styles.label}>{strings.tickets.categoryLabel}</Text>
-            <AppSelect
-              triggerTestID="report-category"
-              accessibilityLabel={strings.tickets.categoryLabel}
-              boundsRef={sheetRef}
-              value={category}
-              options={categoryOptions}
-              onSelect={(id) => {
-                setCategory(id as TicketCategoryId);
-                setErrors((current) => ({ ...current, category: undefined }));
-              }}
-            />
-            {errors.category ? (
-              <Text style={styles.errorText} testID="report-error-category">
-                {errors.category}
-              </Text>
-            ) : null}
-          </View>
-        </ScrollView>
-        {submitError ? (
+
+        <ReportIssueFields form={form} styles={styles} sheetRef={sheetRef} />
+
+        {form.submitError ? (
           <Text style={styles.errorText} testID="report-error-submit">
-            {submitError}
+            {form.submitError}
           </Text>
         ) : null}
-        <View style={styles.actionsRow}>
-          <Pressable
-            testID="report-cancel"
-            accessibilityRole="button"
-            accessibilityLabel={strings.tickets.cancel}
-            onPress={onClose}
-            style={styles.button}
-          >
-            <Text style={styles.buttonLabel}>{strings.tickets.cancel}</Text>
-          </Pressable>
-          <Pressable
-            testID="report-submit"
-            accessibilityRole="button"
-            accessibilityLabel={
-              isEditMode ? strings.tickets.saveChanges : strings.tickets.submit
-            }
-            accessibilityState={{ disabled: submitting }}
-            disabled={submitting}
-            onPress={() => {
-              void submit();
-            }}
-            style={[
-              styles.button,
-              styles.primaryButton,
-              submitting ? styles.primaryButtonDisabled : null,
-            ]}
-          >
-            {submitting ? (
-              <ActivityIndicator color={theme.colors.textOnAccent} />
-            ) : (
-              <Text style={[styles.buttonLabel, styles.primaryLabel]}>
-                {isEditMode
-                  ? strings.tickets.saveChanges
-                  : strings.tickets.submit}
-              </Text>
-            )}
-          </Pressable>
-        </View>
+
+        <ReportFormActions
+          form={form}
+          styles={styles}
+          isEditMode={isEditMode}
+          onClose={onClose}
+        />
       </View>
     </AppModal>
   );

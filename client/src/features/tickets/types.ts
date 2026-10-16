@@ -58,3 +58,6 @@ export const TICKET_CATEGORIES: TicketCategory[] = [
   { id: 'cleaner', label: 'Cleaner', emoji: '🧹' },
   { id: 'other', label: 'Other', emoji: '📦' },
 ];
+
+export const SELECTABLE_TICKET_CATEGORIES: TicketCategory[] =
+  TICKET_CATEGORIES.filter((category) => category.id !== ALL_CATEGORY_ID);
