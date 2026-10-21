@@ -40,6 +40,7 @@
     "release:preview": "firebase hosting:channel:deploy",
     "release:open": "firebase hosting:channel:open",
     "release:link": "sh scripts/link-version.sh",
+    "releases:versions": "node scripts/hosting-versions.mjs list",
     "releases:list": "firebase hosting:channel:list",
     "deploy:hosting": "firebase deploy --only hosting",
     "deploy": "firebase deploy",

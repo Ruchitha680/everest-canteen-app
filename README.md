@@ -225,20 +225,24 @@ Cut a release from a clean tree:
 preview channel named `v<major>-<minor>-<patch>`, promotes that exact snapshot to
 `live`, and prints the shareable preview link. Related helpers:
 
-    npm run releases:list    # list active preview channels and their URLs
+    npm run releases:versions   # list every version Hosting still retains
+    npm run releases:list       # list active preview channels and their URLs
     npm run release:open -- <channel>   # open a channel link
     npm run release:preview -- <channel> --expires 30d   # channel only, no live promote
 
+Version IDs live in **Firebase Hosting itself** — nothing is recorded in the
+repository. `releases:versions` reads them from the Hosting API. The Firebase
+console "Hash" for a release is the last 6 characters of its full VERSION_ID.
+
 **View a previous version without touching live** (view-only preview links):
 
-    npm run release:link -- @a947ba209f5a2001   # raw VERSION_ID from Firebase console
-    npm run release:link -- 1.0.0               # version recorded in releases.json
-    npm run release:link -- b0fcb10d             # git SHA recorded in releases.json
+    npm run release:link -- 5a2001               # console "Hash" of the version
+    npm run release:link -- @a947ba209f5a2001    # full Hosting VERSION_ID
 
 The script copies the exact saved snapshot to a preview channel `link-<slug>`
 (expires in 30 days). Run it again after expiry to get a fresh link. The live
-site is never modified. For releases that predate the versioning system, copy
-the VERSION_ID from the Firebase console Hosting dashboard.
+site is never modified. To find an older version, use the Firebase console
+Hosting dashboard or `npm run releases:versions`.
 
 Android versioning rides along: `scripts/build-apk.sh` and
 `scripts/build-android.sh` run `expo prebuild -p android` before Gradle so the
