@@ -13,6 +13,7 @@ export type RefundStatus =
 export type OrderCancelledBy = 'user' | 'chef' | 'system';
 
 export const AUTO_CANCEL_DELAY_MS = 15 * 60 * 1000;
+export const CHEF_ORDER_REMINDER_DELAY_MS = 10 * 60 * 1000;
 
 export interface OrderLineItem {
   itemId: string;
@@ -49,6 +50,7 @@ export interface OrderDocument {
   refundLastError?: string;
   autoCancelAt?: Timestamp;
   autoCancelTaskName?: string;
+  chefReminderSentAt?: string;
 }
 
 export interface OrderResponse {

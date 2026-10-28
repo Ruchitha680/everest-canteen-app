@@ -25,6 +25,7 @@ import { logger } from '../utils/logger';
 import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
 import {
   AUTO_CANCEL_DELAY_MS,
+  CHEF_ORDER_REMINDER_DELAY_MS,
   type OrderCancelledBy,
   type OrderDocument,
   type OrderLineItem,
@@ -326,13 +327,20 @@ export async function createOrderForPaidIntent(input: {
 
   if (created) {
     try {
-      const { enqueueAutoCancelTask } = await import('./orderTasks.js');
-      const deadline = now.getTime() + AUTO_CANCEL_DELAY_MS;
-      enqueueAutoCancelTask(claim.order.orderId, deadline).catch(
-        (err: unknown) => {
-          logger.error('[Order] Failed to enqueue auto-cancel task:', err);
-        },
-      );
+      const { enqueueAutoCancelTask, enqueueChefOrderReminderTask } =
+        await import('./orderTasks.js');
+      enqueueAutoCancelTask(
+        claim.order.orderId,
+        now.getTime() + AUTO_CANCEL_DELAY_MS,
+      ).catch((err: unknown) => {
+        logger.error('[Order] Failed to enqueue auto-cancel task:', err);
+      });
+      enqueueChefOrderReminderTask(
+        claim.order.orderId,
+        now.getTime() + CHEF_ORDER_REMINDER_DELAY_MS,
+      ).catch((err: unknown) => {
+        logger.error('[Order] Failed to enqueue chef reminder task:', err);
+      });
     } catch (err: unknown) {
       logger.error('[Order] Failed to load orderTasks module:', err);
     }
