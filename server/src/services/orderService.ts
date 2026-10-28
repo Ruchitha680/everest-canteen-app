@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 
+import { Timestamp } from 'firebase-admin/firestore';
 import { getCanteenFirestore } from '../config/firebase';
 import { getRazorpayKeySecret, refundFeatureEnabled } from '../config/env';
 import {
@@ -12,6 +13,7 @@ import {
   listDoneOrdersDescending,
   listKitchenOrdersNewestFirst,
   listOrdersByUid,
+  listOrdersForAutoCancel,
   orderWithinRetention,
   transitionOrderToAccepted,
   transitionOrderToCancelled,
@@ -21,14 +23,15 @@ import { normalizeIndianPhone } from '../utils/phone';
 import { timingSafeEquals } from '../utils/timingSafeEquals';
 import { logger } from '../utils/logger';
 import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
-import type {
-  OrderCancelledBy,
-  OrderDocument,
-  OrderLineItem,
-  OrderResponse,
-  OrderCounts,
-  OrdersListResponse,
-  OrderSummaryResponse,
+import {
+  AUTO_CANCEL_DELAY_MS,
+  type OrderCancelledBy,
+  type OrderDocument,
+  type OrderLineItem,
+  type OrderResponse,
+  type OrderCounts,
+  type OrdersListResponse,
+  type OrderSummaryResponse,
 } from '../types/order';
 import type { UserDocument } from '../types/user';
 import {
@@ -279,6 +282,7 @@ export async function createOrderForPaidIntent(input: {
     typeof input.customerPhone === 'string' ? input.customerPhone.trim() : '',
   );
 
+  const now = new Date();
   const buildOrder = (orderId: string): OrderDocument => ({
     orderId,
     uid: intent.uid,
@@ -300,7 +304,10 @@ export async function createOrderForPaidIntent(input: {
         : {}),
 
     status: 'Confirmed',
-    createdAt: new Date().toISOString(),
+    createdAt: now.toISOString(),
+    autoCancelAt: Timestamp.fromDate(
+      new Date(now.getTime() + AUTO_CANCEL_DELAY_MS),
+    ),
     items,
     amountPaise,
     currency: 'INR',
@@ -318,6 +325,17 @@ export async function createOrderForPaidIntent(input: {
   const created = claim.kind === 'created';
 
   if (created) {
+    try {
+      const { enqueueAutoCancelTask } = await import('./orderTasks.js');
+      const deadline = now.getTime() + AUTO_CANCEL_DELAY_MS;
+      enqueueAutoCancelTask(claim.order.orderId, deadline).catch(
+        (err: unknown) => {
+          logger.error('[Order] Failed to enqueue auto-cancel task:', err);
+        },
+      );
+    } catch (err: unknown) {
+      logger.error('[Order] Failed to load orderTasks module:', err);
+    }
     emitOrdersChange({ uid: intent.uid });
   }
 
@@ -812,4 +830,35 @@ export async function cancelOrder(
     kind: 'ok',
     order: cancelled?.data ?? { ...order, status: 'Cancelled' },
   };
+}
+
+export async function autoCancelUnacceptedOrders(): Promise<number> {
+  const candidates = await listOrdersForAutoCancel();
+  let cancelled = 0;
+  for (const candidate of candidates) {
+    const outcome = await transitionOrderToCancelled(
+      candidate.data.orderId,
+      'system',
+    );
+    if (outcome === 'updated') {
+      cancelled += 1;
+      try {
+        await requestRefundForOrder(candidate.data.orderId);
+      } catch (err) {
+        logger.error(
+          `[Order] Auto-cancel refund failed for ${candidate.data.orderId}:`,
+          err,
+        );
+      }
+      try {
+        emitOrdersChange({ uid: candidate.data.uid });
+      } catch (err) {
+        logger.error(
+          `[Order] Auto-cancel emit failed for ${candidate.data.orderId}:`,
+          err,
+        );
+      }
+    }
+  }
+  return cancelled;
 }
