@@ -432,33 +432,9 @@ describe('ticketsController', () => {
   });
 
   describe('cleanup', () => {
-    it('purges resolved tickets and reports the count', async () => {
-      mockPurge.mockResolvedValue(12);
-
+    it('route removed', async () => {
       const res = await request(app).post('/api/v1/tickets/cleanup');
-
-      expect(res.status).toBe(200);
-      expect(res.body).toStrictEqual({ deleted: 12 });
-      expect(mockPurge).toHaveBeenCalledWith();
-    });
-
-    it('rejects with 401 when no uid is present', async () => {
-      const anonApp = buildApp({ withUid: false });
-
-      const res = await request(anonApp).post('/api/v1/tickets/cleanup');
-
-      expect(res.status).toBe(401);
-      expect(res.body.error.code).toBe('UNAUTHORIZED');
-      expect(mockPurge).not.toHaveBeenCalled();
-    });
-
-    it('forwards unexpected failures to the error handler', async () => {
-      mockPurge.mockRejectedValue(new Error('firestore down'));
-
-      const res = await request(app).post('/api/v1/tickets/cleanup');
-
-      expect(res.status).toBe(500);
-      expect(res.body.error.code).toBe('INTERNAL');
+      expect(res.status).toBe(404);
     });
   });
 
