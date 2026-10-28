@@ -10,12 +10,11 @@ import {
   editOwnTicket,
   getTicketDetails,
   listTicketsForViewer,
-  purgeResolvedTickets,
   reportTicket,
   resolveTicketAsChef,
   resolveTicketMemberContacts,
-  type TicketListFilters,
 } from '../services/ticketService';
+import type { TicketListFilters } from '../services/ticketService';
 import { isChefIdentity } from '../middleware/requireChef';
 import { created, failure, ok } from '../utils/responses';
 import { writeSseStream } from '../utils/sse';
