@@ -494,6 +494,43 @@ export async function sendNewOrderToChefs(
   }
 }
 
+export async function sendOrderAcceptanceReminderToChefs(
+  order: OrderDocument,
+): Promise<void> {
+  try {
+    const chefUsers = await getChefUserRecords();
+    const username = String(order.userName ?? '').trim() || 'Customer';
+    const payload: NotificationPayload = {
+      title: 'Order awaiting acceptance',
+      body: `${username}'s order ${order.orderId} has been waiting for 10 minutes: ${getItemNames(order)} (${getTotalRupees(order)}). Please accept or cancel it.`,
+      data: {
+        orderId: order.orderId,
+        items: JSON.stringify(order.items),
+        total: String(order.amountPaise),
+        username,
+      },
+    };
+    const tag = `order-${order.orderId}-acceptance-reminder`;
+    const fcmMessages: FcmPushMessage[] = [];
+
+    for (const chef of chefUsers) {
+      const target = await resolveSingleTarget(chef.uid, chef.records);
+      if (target && isFcmDeliverable(target)) {
+        fcmMessages.push(buildFcmMessage(target.token, payload, tag));
+      }
+    }
+
+    if (fcmMessages.length > 0) {
+      await sendWithRetry(fcmMessages, 'chefs');
+    }
+  } catch (err) {
+    logger.error(
+      '[Notification] Error sending order acceptance reminder:',
+      err,
+    );
+  }
+}
+
 export async function sendOrderAcceptedNotification(
   order: OrderDocument,
 ): Promise<void> {

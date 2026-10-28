@@ -8,6 +8,7 @@ import {
 import { getActiveSessionFcmToken } from './sessionService';
 import {
   sendNewOrderToChefs,
+  sendOrderAcceptanceReminderToChefs,
   sendOrderAcceptedNotification,
   sendOrderCancelledNotification,
   sendOrderCompletedNotification,
@@ -580,6 +581,39 @@ describe('notificationService.sendNewOrderToChefs', () => {
       .data.body;
     expect(chefBody).toBe('Alice ordered: Idli (₹60.00)');
     expect(chefBody).not.toContain('| Phone:');
+  });
+});
+
+describe('notificationService.sendOrderAcceptanceReminderToChefs', () => {
+  let reminderSendEach: jest.Mock;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    reminderSendEach = jest.fn().mockResolvedValue({
+      responses: [{ success: true }],
+    });
+    mockGetMessaging.mockReturnValue({ sendEach: reminderSendEach } as never);
+    mockGetChefUserRecords.mockResolvedValue([
+      { uid: 'chef-1', records: [webToken('chef-token-a')] },
+    ]);
+    mockGetActiveSessionFcmToken.mockResolvedValue('chef-token-a');
+  });
+
+  it('sends the pending order reminder to the Chef through FCM', async () => {
+    await sendOrderAcceptanceReminderToChefs(
+      makeOrder({ status: 'Confirmed', userName: 'Alice' }),
+    );
+
+    const messages = reminderSendEach.mock.calls[0]![0] as Array<SentMessage>;
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.token).toBe('chef-token-a');
+    expect(messages[0]!.data.title).toBe('Order awaiting acceptance');
+    expect(messages[0]!.data.body).toContain('Alice');
+    expect(messages[0]!.data.body).toContain('ORD-1234');
+    expect(messages[0]!.data.body).toContain('waiting for 10 minutes');
+    expect(messages[0]!.data.body).toContain('Idli');
+    expect(messages[0]!.data.body).toContain('₹60.00');
+    expect(messages[0]!.data.tag).toBe('order-ORD-1234-acceptance-reminder');
   });
 });
 
