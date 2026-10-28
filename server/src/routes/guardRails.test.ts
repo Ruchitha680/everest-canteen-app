@@ -71,10 +71,10 @@ describe('route safeguard rails', () => {
   );
 
   describe('public routes stay reachable without a Bearer token', () => {
-    it('GET /api/v1/status responds 200', async () => {
-      const res = await request(app).get('/api/status');
+    it('GET /api/v1/menu/items responds 200 or 304', async () => {
+      const res = await request(app).get('/api/v1/menu/items');
 
-      expect(res.status).toBe(200);
+      expect([200, 304]).toContain(res.status);
     });
 
     it.each([

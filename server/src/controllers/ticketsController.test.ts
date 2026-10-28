@@ -21,7 +21,6 @@ import { writeSseStream } from '../utils/sse';
 import { emitTicketsChange } from '../services/ticketsEvents';
 import {
   resolveNamesController,
-  ticketsCleanupController,
   ticketsCreateController,
   ticketsDeleteController,
   ticketsGetController,
@@ -94,7 +93,6 @@ function buildApp(
   app.patch('/api/v1/tickets/:ticketId', ticketsUpdateController);
   app.delete('/api/v1/tickets/:ticketId', ticketsDeleteController);
   app.post('/api/v1/tickets/:ticketId/resolve', ticketsResolveController);
-  app.post('/api/v1/tickets/cleanup', ticketsCleanupController);
   app.post('/api/v1/users/resolve-names', resolveNamesController);
   app.use(errorHandler);
   return app;
