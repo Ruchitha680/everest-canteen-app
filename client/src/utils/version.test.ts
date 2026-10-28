@@ -73,6 +73,26 @@ describe('toAndroidVersionCode', () => {
     expect(toAndroidVersionCode('2.3.45')).toBe(2_030_045);
   });
 
+  it('rejects a patch version that overflows the minor slot', () => {
+    // 1.0.10000 previously encoded to 1010000, colliding with 1.1.0.
+    expect(() => toAndroidVersionCode('1.0.10000')).toThrow(
+      'Invalid app version',
+    );
+  });
+
+  it('rejects a minor version that overflows the major slot', () => {
+    // 1.100.0 would encode to 2000000, colliding with 2.0.0.
+    expect(() => toAndroidVersionCode('1.100.0')).toThrow(
+      'Invalid app version',
+    );
+  });
+
+  it('rejects a version code that exceeds the Android maximum', () => {
+    expect(() => toAndroidVersionCode('2148.0.0')).toThrow(
+      'Invalid app version',
+    );
+  });
+
   it('increases monotonically across consecutive patch releases', () => {
     const codes = ['1.0.0', '1.0.1', '1.0.2', '1.0.99', '1.1.0'].map(
       toAndroidVersionCode,
