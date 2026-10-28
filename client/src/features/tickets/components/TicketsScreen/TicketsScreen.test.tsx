@@ -23,11 +23,9 @@ import {
   createTicketRequest,
   deleteTicketRequest,
   fetchTicketDetails,
-  fetchTickets,
   resolveTicketRequest,
   updateTicketRequest,
 } from '../../services/ticketApi';
-import { matchesFilters } from '../../services/ticketService';
 import { subscribeToTicketUpdates } from '../../services/ticketsRealtime';
 import { remoteSyncEnabled } from '../../../menu/services/menuApi';
 
@@ -61,7 +59,6 @@ jest.mock('../../../menu/services/menuApi', () => ({
 jest.mock('../../services/ticketApi', () => ({
   createTicketRequest: jest.fn(),
   fetchTicketDetails: jest.fn(),
-  fetchTickets: jest.fn(),
   resolveTicketRequest: jest.fn(),
   deleteTicketRequest: jest.fn(),
   updateTicketRequest: jest.fn(),
@@ -126,7 +123,6 @@ const mockUseLocalSearchParams = jest.requireMock('expo-router')
 const mockUseNavigation = jest.requireMock('expo-router')
   .useNavigation as jest.Mock;
 const mockRemoteSyncEnabled = jest.mocked(remoteSyncEnabled);
-const mockFetchTickets = jest.mocked(fetchTickets);
 const mockFetchTicketDetails = jest.mocked(fetchTicketDetails);
 const mockCreateTicket = jest.mocked(createTicketRequest);
 const mockUpdateTicket = jest.mocked(updateTicketRequest);
@@ -262,22 +258,18 @@ describe('TicketsScreen', () => {
     makeSession('user-1', 'user');
 
     serverTickets = [...USER_LIST];
-    mockFetchTickets.mockImplementation((filters) =>
-      Promise.resolve(
-        serverTickets.filter((entry) => matchesFilters(entry, filters)),
-      ),
-    );
     mockFetchTicketDetails.mockResolvedValue(null);
     mockCreateTicket.mockResolvedValue(null);
     mockUpdateTicket.mockResolvedValue(null);
     mockResolveTicket.mockResolvedValue(null);
     mockDeleteTicket.mockResolvedValue(null);
 
-    mockSubscribe.mockImplementation((_filters, onTickets) => {
+    mockSubscribe.mockImplementation((onTickets) => {
       pushTickets = (tickets) => {
         serverTickets = [...tickets];
         onTickets(tickets);
       };
+      onTickets(serverTickets);
       return () => {};
     });
   });
@@ -1224,7 +1216,7 @@ describe('TicketsScreen', () => {
         }),
       ];
 
-      mockFetchTickets.mockResolvedValue(chefTickets);
+      serverTickets = chefTickets;
 
       const tree = await renderScreen('chef');
 

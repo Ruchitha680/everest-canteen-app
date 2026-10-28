@@ -4,6 +4,7 @@ import strings from '../../../constants/strings.json';
 import { logger } from '../../../utils/logger';
 import { useSession } from '../../auth/context/SessionContext';
 import { useCart } from '../../cart/context/CartContext';
+import type { OrderSummary } from '../../orders/types';
 import { useToast } from '../../toast/context/ToastContext';
 import { resolvePaymentStatus } from '../services/paymentsApi';
 import {
@@ -12,6 +13,7 @@ import {
 } from '../services/pendingPaymentStorage';
 
 interface UsePaymentTrackingOptions {
+  orders: OrderSummary[];
   refreshOrders: () => void;
   onPaidConfirmed: (razorpayOrderId: string) => void;
 }
@@ -19,6 +21,7 @@ interface UsePaymentTrackingOptions {
 const PAYMENT_STATUS_CHECK_FAILED_KEY = 'payment-status-check-failed';
 
 export function usePaymentTracking({
+  orders,
   refreshOrders,
   onPaidConfirmed,
 }: UsePaymentTrackingOptions): {
@@ -34,7 +37,7 @@ export function usePaymentTracking({
   useEffect(() => {
     let cancelled = false;
 
-    const reconcile = async (showSuccessPopup: boolean) => {
+    const reconcile = async () => {
       const razorpayOrderId = await readPendingPayment();
       if (!razorpayOrderId || cancelled) {
         return;
@@ -57,18 +60,14 @@ export function usePaymentTracking({
           setPendingConfirmOrderId(null);
           cart.reset();
           refreshOrders();
-          if (showSuccessPopup) {
-            onPaidConfirmed(razorpayOrderId);
-          }
+          onPaidConfirmed(razorpayOrderId);
         }
       } catch (error) {
         logger.warn(
           `Payment status check failed for order "${razorpayOrderId}"`,
           error,
         );
-        // Only the first, mount-time run tells the user anything; the
-        // visibilitychange runs stay quiet so the popup never repeats.
-        if (showSuccessPopup) {
+        if (!cancelled) {
           toast.show(strings.payments.paymentStatusCheckFailed, {
             header: strings.payments.paymentStatusCheckFailedTitle,
             type: 'warning',
@@ -78,85 +77,30 @@ export function usePaymentTracking({
       }
     };
 
-    void reconcile(true);
-
-    if (typeof document !== 'undefined') {
-      const onVisibilityChange = () => {
-        if (document.visibilityState === 'visible') {
-          void reconcile(false);
-        }
-      };
-      document.addEventListener('visibilitychange', onVisibilityChange);
-      return () => {
-        cancelled = true;
-        document.removeEventListener('visibilitychange', onVisibilityChange);
-      };
-    }
+    void reconcile();
 
     return () => {
       cancelled = true;
     };
-  }, [session, cart, refreshOrders, onPaidConfirmed]);
+  }, [session, cart, refreshOrders, onPaidConfirmed, toast]);
 
   useEffect(() => {
     if (!pendingConfirmOrderId) {
       return;
     }
 
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let attempts = 0;
-    const MAX_ATTEMPTS = 36;
-    const INTERVAL_MS = 5000;
+    const confirmed = orders.some(
+      (order) => order.razorpayOrderId === pendingConfirmOrderId,
+    );
+    if (!confirmed) {
+      return;
+    }
 
-    const poll = async () => {
-      if (cancelled) {
-        return;
-      }
-
-      let token: string | null = null;
-      try {
-        token = await session.getIdToken();
-      } catch {
-        token = null;
-      }
-      if (!token) {
-        if (attempts < MAX_ATTEMPTS) {
-          timer = setTimeout(poll, INTERVAL_MS);
-        }
-        return;
-      }
-
-      const response = await resolvePaymentStatus(
-        pendingConfirmOrderId,
-        token,
-      ).catch(() => undefined);
-      if (response && !cancelled && response.paid) {
-        setPendingConfirmOrderId(null);
-        void clearPendingPayment();
-        cart.reset();
-        refreshOrders();
-        return;
-      }
-
-      if (cancelled) {
-        return;
-      }
-      attempts += 1;
-      if (attempts < MAX_ATTEMPTS) {
-        timer = setTimeout(poll, INTERVAL_MS);
-      }
-    };
-
-    timer = setTimeout(poll, 2500);
-
-    return () => {
-      cancelled = true;
-      if (timer !== null) {
-        clearTimeout(timer);
-      }
-    };
-  }, [pendingConfirmOrderId, session, cart, refreshOrders]);
+    setPendingConfirmOrderId(null);
+    void clearPendingPayment();
+    cart.reset();
+    refreshOrders();
+  }, [pendingConfirmOrderId, orders, cart, refreshOrders]);
 
   return { setPendingConfirmOrderId };
 }
