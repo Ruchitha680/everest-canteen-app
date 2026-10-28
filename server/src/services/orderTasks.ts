@@ -18,9 +18,12 @@ function getServiceAccountEmail(): string {
   return `${process.env.CLOUD_TASKS_SERVICE_ACCOUNT?.trim() || `cloud-tasks-invoker@${projectId}.iam.gserviceaccount.com`}`;
 }
 
-export async function enqueueAutoCancelTask(
+type OrderTaskType = 'auto-cancel' | 'chef-reminder';
+
+async function enqueueOrderTask(
   orderId: string,
   deadlineMs: number,
+  taskType: OrderTaskType,
 ): Promise<string | null> {
   const projectId = getCloudTasksProjectId();
   const location = getCloudTasksLocation();
@@ -39,7 +42,9 @@ export async function enqueueAutoCancelTask(
     logger.error('[OrderTasks] Missing AUTO_CANCEL_TASK_URL; skipping enqueue');
     return null;
   }
-  const payload = Buffer.from(JSON.stringify({ orderId })).toString('base64');
+  const payload = Buffer.from(JSON.stringify({ orderId, taskType })).toString(
+    'base64',
+  );
 
   const task: protos.google.cloud.tasks.v2.ITask = {
     httpRequest: {
@@ -70,4 +75,18 @@ export async function enqueueAutoCancelTask(
     logger.error('[OrderTasks] Failed to enqueue auto-cancel task:', err);
     return null;
   }
+}
+
+export function enqueueAutoCancelTask(
+  orderId: string,
+  deadlineMs: number,
+): Promise<string | null> {
+  return enqueueOrderTask(orderId, deadlineMs, 'auto-cancel');
+}
+
+export function enqueueChefOrderReminderTask(
+  orderId: string,
+  deadlineMs: number,
+): Promise<string | null> {
+  return enqueueOrderTask(orderId, deadlineMs, 'chef-reminder');
 }

@@ -66,6 +66,7 @@ jest.mock('./services/notificationService', () => ({
   sendTicketRaisedNotification: jest.fn(),
 }));
 jest.mock('./services/orderAutoCancelTask', () => ({
+  handleChefOrderReminderTask: jest.fn(),
   handleAutoCancelTask: jest.fn(),
   verifyTaskToken: jest.fn(),
 }));
@@ -83,6 +84,7 @@ import {
   retryPendingRefunds,
 } from './functions';
 import {
+  handleChefOrderReminderTask,
   handleAutoCancelTask,
   verifyTaskToken,
 } from './services/orderAutoCancelTask';
@@ -105,6 +107,9 @@ const mockRetryPendingRefunds = jest.mocked(runRefundSweep);
 const mockPurgeResolvedTickets = jest.mocked(purgeResolvedTickets);
 const mockCreateApp = jest.mocked(createApp);
 const mockHandleAutoCancelTask = jest.mocked(handleAutoCancelTask);
+const mockHandleChefOrderReminderTask = jest.mocked(
+  handleChefOrderReminderTask,
+);
 const mockVerifyTaskToken = jest.mocked(verifyTaskToken);
 
 const TICKET: TicketDocument = {
@@ -330,6 +335,7 @@ describe('functions exports', () => {
 
     beforeEach(() => {
       mockHandleAutoCancelTask.mockReset();
+      mockHandleChefOrderReminderTask.mockReset();
       mockVerifyTaskToken.mockReset();
       mockVerifyTaskToken.mockResolvedValue(true);
     });
@@ -359,6 +365,26 @@ describe('functions exports', () => {
       expect(mockHandleAutoCancelTask).toHaveBeenCalledWith({
         orderId: 'ord_123',
       });
+      expect(res.json).toHaveBeenCalledWith({ status: 'ok' });
+    });
+
+    it('forwards chef reminder tasks to the reminder handler', async () => {
+      mockHandleChefOrderReminderTask.mockResolvedValue(undefined);
+      const res = mockRes();
+
+      await taskHandler()(
+        {
+          body: { orderId: 'ord_123', taskType: 'chef-reminder' },
+          headers: { authorization: 'Bearer ok' },
+        },
+        res,
+      );
+
+      expect(mockHandleChefOrderReminderTask).toHaveBeenCalledWith({
+        orderId: 'ord_123',
+        taskType: 'chef-reminder',
+      });
+      expect(mockHandleAutoCancelTask).not.toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith({ status: 'ok' });
     });
 

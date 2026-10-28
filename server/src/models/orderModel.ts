@@ -300,6 +300,22 @@ export async function transitionOrderToAccepted(
   })) as OrderAcceptedOutcome;
 }
 
+export type OrderReminderClaimOutcome = 'claimed' | 'missing' | 'not-eligible';
+
+export async function claimChefOrderReminder(
+  orderId: string,
+): Promise<OrderReminderClaimOutcome> {
+  return (await runOrderTransition(orderId, (current) => {
+    if (current.status !== 'Confirmed' || current.chefReminderSentAt) {
+      return { outcome: 'not-eligible' };
+    }
+    return {
+      outcome: 'claimed',
+      patch: { chefReminderSentAt: new Date().toISOString() },
+    };
+  })) as OrderReminderClaimOutcome;
+}
+
 export type OrderCancelledOutcome =
   'updated' | 'missing' | 'already-cancelled' | 'conflict';
 

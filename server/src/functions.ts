@@ -11,6 +11,7 @@ import { purgeExpiredDoneOrders } from './services/cleanupService';
 import { retryPendingRefunds as retryRefunds } from './services/refundService';
 import { purgeResolvedTickets } from './services/ticketService';
 import {
+  handleChefOrderReminderTask,
   handleAutoCancelTask,
   verifyTaskToken,
 } from './services/orderAutoCancelTask';
@@ -119,7 +120,16 @@ export const autoCancelOrderTask = onRequest(
     }
 
     try {
-      await handleAutoCancelTask(req.body);
+      if (
+        typeof req.body === 'object' &&
+        req.body !== null &&
+        'taskType' in req.body &&
+        req.body.taskType === 'chef-reminder'
+      ) {
+        await handleChefOrderReminderTask(req.body);
+      } else {
+        await handleAutoCancelTask(req.body);
+      }
       res.json({ status: 'ok' });
     } catch (err) {
       logger.error('[autoCancelOrderTask] task failed:', err);

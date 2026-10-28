@@ -1,13 +1,18 @@
 import type { Timestamp } from 'firebase-admin/firestore';
 import { OAuth2Client } from 'google-auth-library';
 import {
+  claimChefOrderReminder,
   findOrderByOrderId,
   transitionOrderToCancelled,
 } from '../models/orderModel';
 import { emitOrdersChange } from './ordersEvents';
 import { requestRefundForOrder } from './refundService';
+import { sendOrderAcceptanceReminderToChefs } from './notificationService';
 import { logger } from '../utils/logger';
-import { AUTO_CANCEL_DELAY_MS } from '../types/order';
+import {
+  AUTO_CANCEL_DELAY_MS,
+  CHEF_ORDER_REMINDER_DELAY_MS,
+} from '../types/order';
 
 export interface AutoCancelTaskPayload {
   orderId: string;
@@ -79,6 +84,36 @@ export async function handleAutoCancelTask(payload: unknown): Promise<void> {
   } catch (err) {
     logger.error(`[OrderAutoCancelTask] Emit failed for ${orderId}:`, err);
   }
+}
+
+export async function handleChefOrderReminderTask(
+  payload: unknown,
+): Promise<void> {
+  if (!isValidPayload(payload)) {
+    logger.warn('[OrderAutoCancelTask] Invalid chef reminder payload received');
+    return;
+  }
+
+  const orderId = payload.orderId.trim();
+  const found = await findOrderByOrderId(orderId);
+  if (!found || found.data.status !== 'Confirmed') {
+    return;
+  }
+
+  const createdAt = Date.parse(found.data.createdAt);
+  if (
+    Number.isNaN(createdAt) ||
+    Date.now() < createdAt + CHEF_ORDER_REMINDER_DELAY_MS
+  ) {
+    return;
+  }
+
+  const claim = await claimChefOrderReminder(orderId);
+  if (claim !== 'claimed') {
+    return;
+  }
+
+  await sendOrderAcceptanceReminderToChefs(found.data);
 }
 
 export async function verifyTaskToken(

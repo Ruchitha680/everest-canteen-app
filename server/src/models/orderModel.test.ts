@@ -1,5 +1,6 @@
 import {
   claimOrderRefundAttempt,
+  claimChefOrderReminder,
   deleteOrderById,
   findOrderByOrderId,
   listDoneOrdersDescending,
@@ -537,6 +538,30 @@ describe('orderModel', () => {
       expect([first, second].sort()).toStrictEqual(['conflict', 'updated']);
       expect(harness.txUpdate).toHaveBeenCalledTimes(1);
     });
+
+    it('claims a chef reminder only once while the order is Confirmed', async () => {
+      const harness = setupTransaction(ORDER);
+
+      await expect(claimChefOrderReminder('ORD-1234')).resolves.toBe('claimed');
+      await expect(claimChefOrderReminder('ORD-1234')).resolves.toBe(
+        'not-eligible',
+      );
+
+      expect(harness.state()?.chefReminderSentAt).toEqual(expect.any(String));
+      expect(harness.txUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['Accepted', 'Cancelled'] as const)(
+      'does not claim a reminder for a %s order',
+      async (status) => {
+        const harness = setupTransaction({ ...ORDER, status });
+
+        await expect(claimChefOrderReminder('ORD-1234')).resolves.toBe(
+          'not-eligible',
+        );
+        expect(harness.txUpdate).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('orderExpireAt (013 TTL helper)', () => {
