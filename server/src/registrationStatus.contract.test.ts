@@ -102,4 +102,41 @@ describe('GET /api/v1/auth/registration-status contract', () => {
 
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
+
+  describe('CORS with preview channel origins', () => {
+    const PREVIEW_ORIGIN =
+      'https://everest-canteen-71e5a--link-5063738d-kktbgzwe.web.app';
+
+    afterEach(() => {
+      delete process.env.CORS_ORIGIN;
+    });
+
+    it('allows a Firebase Hosting preview channel origin via wildcard pattern', async () => {
+      process.env.CORS_ORIGIN =
+        'https://everest-canteen-71e5a--*.web.app,https://everest-canteen-71e5a.web.app';
+      const previewApp = createApp();
+
+      const res = await request(previewApp)
+        .get('/api/status')
+        .set('Origin', PREVIEW_ORIGIN);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['access-control-allow-origin']).toBe(PREVIEW_ORIGIN);
+    });
+
+    it('answers CORS preflight for an allowed preview channel origin', async () => {
+      process.env.CORS_ORIGIN = 'https://everest-canteen-71e5a--*.web.app';
+      const previewApp = createApp();
+
+      const res = await request(previewApp)
+        .options('/api/v1/auth/login')
+        .set('Origin', PREVIEW_ORIGIN)
+        .set('Access-Control-Request-Method', 'POST')
+        .set('Access-Control-Request-Headers', 'content-type');
+
+      expect(res.status).toBe(204);
+      expect(res.headers['access-control-allow-origin']).toBe(PREVIEW_ORIGIN);
+      expect(res.headers['access-control-allow-methods']).toContain('POST');
+    });
+  });
 });

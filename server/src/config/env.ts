@@ -72,6 +72,29 @@ function parseCorsOrigins(rawOrigins: string | undefined): string[] {
     .filter((origin) => origin.length > 0);
 }
 
+/**
+ * Converts a configured origin (or origin pattern with `*` subdomain
+ * wildcards, e.g. `https://everest-canteen-71e5a--*.web.app`) into an anchored
+ * RegExp so preview-channel hosts can be allow-listed.
+ */
+export function originToRegExp(pattern: string): RegExp {
+  const source = pattern
+    .split('*')
+    .map((segment) => segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[^/]+');
+  return new RegExp(`^${source}$`);
+}
+
+export function isOriginAllowed(
+  origin: string | undefined,
+  corsOrigins: string[],
+): boolean {
+  if (!origin) {
+    return false;
+  }
+  return corsOrigins.some((pattern) => originToRegExp(pattern).test(origin));
+}
+
 export function loadEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): EnvironmentConfig {
