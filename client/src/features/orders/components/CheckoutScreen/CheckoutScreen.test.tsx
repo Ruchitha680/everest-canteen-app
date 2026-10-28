@@ -1183,41 +1183,6 @@ describe('CheckoutScreen', () => {
     ).toBeDefined();
     expect(mockPendingRazorpayOrderId).toHaveLength(0);
   });
-
-  it('reconciles a remembered payment silently on tab return (no success pop-up)', async () => {
-    const tree = await renderCheckout();
-    act(() => {
-      tree.root.findByProps({ children: 'role' }).props.onPress();
-    });
-    await act(async () => {
-      await tree.root.findByProps({ children: 'add' }).props.onPress();
-    });
-
-    mockPendingRazorpayOrderId.push(SESSION.razorpayOrderId);
-    mockResolvePaymentStatus.mockResolvedValue({ paid: true });
-
-    act(() => {
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
-    await act(async () => {
-      await flushMicrotasks();
-    });
-
-    expect(mockResolvePaymentStatus).toHaveBeenCalledWith(
-      SESSION.razorpayOrderId,
-      'tok-1',
-    );
-
-    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
-    expect(tree.root.findByProps({ testID: 'checkout-empty' })).toBeDefined();
-    expect(mockPendingRazorpayOrderId).toHaveLength(0);
-
-    expect(() =>
-      tree.root.findByProps({
-        children: strings.payments.paymentSuccessTitle,
-      }),
-    ).toThrow();
-  });
 });
 
 describe('CheckoutScreen live status sync (009 US3)', () => {

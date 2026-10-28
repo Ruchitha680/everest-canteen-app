@@ -1,7 +1,6 @@
 import { subscribeToOrderList } from './orderListSubscription';
 import type { SubscribeToOrderListConfig } from './orderListSubscription';
-import type { OrderCounts, OrderSummary } from '../types';
-import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
+import type { OrderSummary } from '../types';
 
 jest.mock('react-native', () => ({
   Platform: { OS: 'web' },
@@ -31,39 +30,22 @@ type Overrides = Partial<SubscribeToOrderListConfig>;
 
 interface TestConfig extends SubscribeToOrderListConfig {
   handler: jest.Mock;
-  load: jest.Mock;
   save: jest.Mock;
-  fetchAndCache: jest.Mock;
   warnSnapshotFailedOnce: jest.Mock;
-  sseSupported: jest.Mock;
   subscribeSnapshot: jest.Mock;
-  subscribeSse: jest.Mock;
 }
 
 function buildConfig(overrides: Overrides = {}): TestConfig {
   return {
     handler: jest.fn(),
-    getAuthToken: async () => 'tok-1',
     storageKey: 'orders.test.v1',
-    load: jest.fn(async (): Promise<OrderSummary[] | null> => null),
     save: jest.fn(async (_orders: OrderSummary[]): Promise<void> => {}),
-    fetchAndCache: jest.fn(
-      async (_token: string): Promise<OrderSummary[] | null> => [],
-    ),
     warnSnapshotFailedOnce: jest.fn(),
-    sseSupported: jest.fn(() => false),
     subscribeSnapshot: jest.fn(
       (
         _onOrders: (orders: OrderSummary[]) => void,
         _onError: () => void,
         _includeRefundStatuses: boolean,
-      ) => jest.fn(),
-    ),
-    subscribeSse: jest.fn(
-      (
-        _onOrders: (orders: OrderSummary[]) => void,
-        _onError: () => void,
-        _getAuthToken: () => Promise<string | null>,
       ) => jest.fn(),
     ),
     ...overrides,
@@ -76,14 +58,13 @@ beforeEach(() => {
 });
 
 describe('subscribeToOrderList', () => {
-  describe('channel selection on web', () => {
+  describe('snapshot subscription', () => {
     it('subscribes to the snapshot when no uid is required', () => {
       const config = buildConfig({});
 
       subscribeToOrderList(config);
 
       expect(config.subscribeSnapshot).toHaveBeenCalledTimes(1);
-      expect(config.subscribeSse).not.toHaveBeenCalled();
     });
 
     it('subscribes to the snapshot scoped to the available uid', () => {
@@ -92,7 +73,6 @@ describe('subscribeToOrderList', () => {
       subscribeToOrderList(config);
 
       expect(config.subscribeSnapshot).toHaveBeenCalledTimes(1);
-      expect(config.subscribeSse).not.toHaveBeenCalled();
     });
 
     it('never subscribes unfiltered when a required uid is unavailable', () => {
@@ -101,7 +81,6 @@ describe('subscribeToOrderList', () => {
       subscribeToOrderList(config);
 
       expect(config.subscribeSnapshot).not.toHaveBeenCalled();
-      expect(config.subscribeSse).not.toHaveBeenCalled();
     });
 
     it('forwards includeRefundStatuses to the snapshot', () => {
@@ -130,96 +109,13 @@ describe('subscribeToOrderList', () => {
   });
 
   describe('when remote sync is off', () => {
-    it('starts no channel and no poller', () => {
+    it('starts no snapshot', () => {
       mockRemoteSyncEnabled.mockReturnValue(false);
       const config = buildConfig({});
 
       subscribeToOrderList(config);
 
       expect(config.subscribeSnapshot).not.toHaveBeenCalled();
-      expect(config.subscribeSse).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('view scoping', () => {
-    it('passes the view to the SSE subscription', () => {
-      const config = buildConfig({
-        requireUid: () => null,
-        sseSupported: jest.fn(() => true),
-        view: 'ongoing',
-      });
-
-      subscribeToOrderList(config);
-
-      expect(config.subscribeSse).toHaveBeenCalledWith(
-        expect.any(Function),
-        expect.any(Function),
-        expect.any(Function),
-        'ongoing',
-      );
-    });
-
-    it('stores the counts that ride along with a scoped payload', async () => {
-      let pushSse:
-        ((orders: OrderSummary[], counts?: OrderCounts) => void) | undefined;
-      const config = buildConfig({
-        requireUid: () => null,
-        sseSupported: jest.fn(() => true),
-        view: 'ongoing',
-      });
-      config.subscribeSse.mockImplementation((onOrders) => {
-        pushSse = onOrders;
-        return jest.fn();
-      });
-
-      subscribeToOrderList(config);
-      (pushSse as (orders: OrderSummary[], counts?: OrderCounts) => void)(
-        [ORDER],
-        { ongoing: 1, delivered: 2 },
-      );
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(config.save).toHaveBeenCalledWith([ORDER], {
-        ongoing: 1,
-        delivered: 2,
-      });
-      expect(config.handler).toHaveBeenCalledTimes(1);
-    });
-
-    it('clears the stored counts when a payload carries none', async () => {
-      let pushSse: ((orders: OrderSummary[]) => void) | undefined;
-      const config = buildConfig({
-        requireUid: () => null,
-        sseSupported: jest.fn(() => true),
-        view: 'ongoing',
-      });
-      config.subscribeSse.mockImplementation((onOrders) => {
-        pushSse = onOrders as (orders: OrderSummary[]) => void;
-        return jest.fn();
-      });
-
-      subscribeToOrderList(config);
-      (pushSse as (orders: OrderSummary[]) => void)([ORDER]);
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(config.save).toHaveBeenCalledWith([ORDER], null);
-    });
-
-    it('forwards the view to the polling fetch', async () => {
-      jest.useFakeTimers();
-      const config = buildConfig({
-        requireUid: () => null,
-        view: 'delivered',
-      });
-
-      subscribeToOrderList(config);
-      await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 2);
-
-      expect(config.fetchAndCache).toHaveBeenCalledWith('tok-1', 'delivered');
-
-      jest.useRealTimers();
     });
   });
 
@@ -256,8 +152,7 @@ describe('subscribeToOrderList', () => {
       expect(config.handler).toHaveBeenCalledTimes(1);
     });
 
-    it('warns without polling when the snapshot reports an error', async () => {
-      jest.useFakeTimers();
+    it('warns when the snapshot reports an error', () => {
       let pushError: (() => void) | undefined;
       const config = buildConfig({});
       config.subscribeSnapshot.mockImplementation(
@@ -269,15 +164,11 @@ describe('subscribeToOrderList', () => {
 
       subscribeToOrderList(config);
       (pushError as () => void)();
-      await jest.advanceTimersByTimeAsync(10_000);
 
       expect(config.warnSnapshotFailedOnce).toHaveBeenCalledTimes(1);
-      expect(config.fetchAndCache).not.toHaveBeenCalled();
-
-      jest.useRealTimers();
     });
 
-    it('warns without polling when the snapshot throws', () => {
+    it('warns when the snapshot throws', () => {
       const config = buildConfig({});
       config.subscribeSnapshot.mockImplementation(() => {
         throw new Error('firestore unavailable');
@@ -286,7 +177,47 @@ describe('subscribeToOrderList', () => {
       subscribeToOrderList(config);
 
       expect(config.warnSnapshotFailedOnce).toHaveBeenCalledTimes(1);
-      expect(config.fetchAndCache).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('storage events', () => {
+    it('notifies the handler when another tab writes the orders key', () => {
+      const config = buildConfig({});
+
+      const unsubscribe = subscribeToOrderList(config);
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'orders.test.v1' }),
+      );
+
+      expect(config.handler).toHaveBeenCalledTimes(1);
+      unsubscribe();
+    });
+
+    it('keeps listening to storage events when remote sync is off', () => {
+      mockRemoteSyncEnabled.mockReturnValue(false);
+      const config = buildConfig({});
+
+      const unsubscribe = subscribeToOrderList(config);
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'orders.test.v1' }),
+      );
+
+      expect(config.handler).toHaveBeenCalledTimes(1);
+      unsubscribe();
+    });
+
+    it('ignores unrelated keys and stops after unsubscribing', () => {
+      const config = buildConfig({});
+
+      const unsubscribe = subscribeToOrderList(config);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'other.key' }));
+      expect(config.handler).not.toHaveBeenCalled();
+
+      unsubscribe();
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'orders.test.v1' }),
+      );
+      expect(config.handler).not.toHaveBeenCalled();
     });
   });
 });

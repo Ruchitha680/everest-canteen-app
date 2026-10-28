@@ -4,7 +4,6 @@ import { Platform } from 'react-native';
 import { useSession } from '../../auth/context/SessionContext';
 import { useCart } from '../../cart/context/CartContext';
 import { setCart } from '../../cart/services/cartApi';
-import { listOrders } from '../services/ordersApi';
 import type {
   CartLine,
   CartTotals,
@@ -112,40 +111,19 @@ export function useCheckout({
       return;
     }
 
-    let cancelled = false;
-
-    const hasOrder = (list: OrderSummary[] | undefined) =>
-      !!list?.some((order) => order.razorpayOrderId === pendingSuccessOrderId);
-
-    const reveal = () => {
-      if (cancelled) {
-        return;
-      }
-      setPendingSuccessOrderId(null);
-      openSuccessPopup();
-    };
-
-    if (hasOrder(orders)) {
-      reveal();
+    const hasOrder = orders.some(
+      (order) => order.razorpayOrderId === pendingSuccessOrderId,
+    );
+    if (!hasOrder) {
       return;
     }
 
-    void session
-      .getIdToken()
-      .then((token) => (token ? listOrders(token) : null))
-      .then((response) => {
-        if (hasOrder(response?.orders)) {
-          reveal();
-        }
-      })
-      .catch(() => undefined);
-
-    return () => {
-      cancelled = true;
-    };
-  }, [openSuccessPopup, orders, pendingSuccessOrderId, session]);
+    setPendingSuccessOrderId(null);
+    openSuccessPopup();
+  }, [openSuccessPopup, orders, pendingSuccessOrderId]);
 
   const { setPendingConfirmOrderId } = usePaymentTracking({
+    orders,
     refreshOrders,
     onPaidConfirmed: armSuccessPopup,
   });
