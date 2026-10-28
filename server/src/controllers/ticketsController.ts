@@ -198,19 +198,6 @@ export function ticketsResolveController(
     });
 }
 
-export function ticketsCleanupController(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
-  if (!requireUid(req, res)) {
-    return;
-  }
-  purgeResolvedTickets()
-    .then((deleted) => ok(res, { deleted }))
-    .catch(next);
-}
-
 export function ticketsStreamHandler(req: Request, res: Response): void {
   const uid = requireUid(req, res);
   if (!uid) {
