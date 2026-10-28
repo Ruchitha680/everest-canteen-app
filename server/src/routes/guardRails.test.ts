@@ -33,7 +33,6 @@ const AUTH_GUARDED_ROUTES = [
   ['patch', '/api/v1/tickets/TKT-1'],
   ['delete', '/api/v1/tickets/TKT-1'],
   ['post', '/api/v1/tickets/TKT-1/resolve'],
-  // ['post', '/api/v1/tickets/cleanup'],
   ['post', '/api/v1/users/resolve-names'],
   ['patch', '/api/v1/users/notification-preference'],
   ['post', '/api/v1/users/fcm-token'],
