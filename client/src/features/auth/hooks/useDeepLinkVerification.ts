@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { signInWithEmailLink } from 'firebase/auth';
+import strings from '../../../constants/strings.json';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { checkEmailAvailability } from '../../../services/registrationApi';
 import {
@@ -38,7 +39,7 @@ export function useDeepLinkVerification({
     if (mode !== 'signIn' || !oobCode) {
       settledRef.current = true;
       setIsProcessing(false);
-      setError('Invalid verification link');
+      setError(strings.auth.verify.invalidLink);
       return;
     }
 
@@ -47,7 +48,7 @@ export function useDeepLinkVerification({
     if (!pendingEmail) {
       settledRef.current = true;
       setIsProcessing(false);
-      setError('Session expired. Please try registering again.');
+      setError(strings.auth.verify.sessionExpired);
       return;
     }
 
@@ -67,7 +68,7 @@ export function useDeepLinkVerification({
         if (availability.status === 'alreadyRegistered') {
           settledRef.current = true;
           setIsProcessing(false);
-          setError('This email is already registered.');
+          setError(strings.auth.registration.emailAlreadyRegistered);
           return;
         }
 
@@ -93,7 +94,7 @@ export function useDeepLinkVerification({
             if (!cancelled) {
               settledRef.current = true;
               setIsProcessing(false);
-              setError('Session expired. Please try registering again.');
+              setError(strings.auth.verify.sessionExpired);
             }
             return;
           }
@@ -107,7 +108,7 @@ export function useDeepLinkVerification({
         if (!cancelled) {
           settledRef.current = true;
           setIsProcessing(false);
-          setError('Something went wrong. Please try registering again.');
+          setError(strings.auth.registration.genericError);
         }
       }
     }

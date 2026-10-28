@@ -76,16 +76,16 @@ export function VerifyForm({
               }}
             >
               <Text style={styles.backLink}>
-                {strings.auth.signUp.backToLogin}
+                {strings.auth.verify.backToLogin}
               </Text>
             </Pressable>
 
-            <Text style={styles.title}>{strings.auth.signUp.title}</Text>
+            <Text style={styles.title}>{strings.auth.verify.title}</Text>
 
-            <Text style={styles.subtitle}>{strings.auth.signUp.subtitle}</Text>
+            <Text style={styles.subtitle}>{strings.auth.verify.subtitle}</Text>
 
             <AppTextInput
-              label={strings.auth.signUp.emailLabel}
+              label={strings.auth.emailLabel}
               value={email}
               onChangeText={onEmailChange}
               error={emailError}
@@ -98,7 +98,7 @@ export function VerifyForm({
             <View style={styles.buttonContainer}>
               <AppButton
                 label={strings.auth.registration.sendLink}
-                loadingLabel={strings.auth.signUp.sending}
+                loadingLabel={strings.auth.verify.sending}
                 onPress={onSubmit}
                 disabled={submitDisabled}
                 loading={busy}
