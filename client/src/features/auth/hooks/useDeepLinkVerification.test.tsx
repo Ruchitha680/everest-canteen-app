@@ -1,6 +1,7 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
 import { signInWithEmailLink } from 'firebase/auth';
+import strings from '../../../constants/strings.json';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { checkEmailAvailability } from '../../../services/registrationApi';
 import {
@@ -111,7 +112,7 @@ describe('useDeepLinkVerification', () => {
     expect(mockSignInWithEmailLink).not.toHaveBeenCalled();
     expect(mockSetVerifiedEmail).not.toHaveBeenCalled();
     expect(latest.isProcessing).toBe(false);
-    expect(latest.error).toBe('Session expired. Please try registering again.');
+    expect(latest.error).toBe(strings.auth.verify.sessionExpired);
     expect(latest.verifiedEmail).toBeNull();
   });
 
@@ -157,7 +158,7 @@ describe('useDeepLinkVerification', () => {
     expect(mockRememberPendingAuthLink).not.toHaveBeenCalled();
     expect(mockSetVerifiedEmail).not.toHaveBeenCalled();
     expect(latest.isProcessing).toBe(false);
-    expect(latest.error).toBe('Session expired. Please try registering again.');
+    expect(latest.error).toBe(strings.auth.verify.sessionExpired);
     expect(latest.verifiedEmail).toBeNull();
   });
 });

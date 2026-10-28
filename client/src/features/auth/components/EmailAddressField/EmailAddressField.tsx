@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import strings from '../../../../constants/strings.json';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { createStyles } from './EmailAddressField.styles';
 
@@ -20,7 +21,7 @@ export function EmailAddressField({
       style={styles.container}
       pointerEvents="none"
       accessible
-      accessibilityLabel={`${label}, ${value}, read-only`}
+      accessibilityLabel={`${label}, ${value}, ${strings.common.readOnly}`}
     >
       <TextInputField
         label={label}

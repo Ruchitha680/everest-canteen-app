@@ -142,22 +142,22 @@ describe('VerifyScreen', () => {
 
     expect(
       root.findByProps({
-        children: 'Email address',
+        children: strings.auth.emailLabel,
       }),
     ).toBeTruthy();
-    expect(root.findByProps({ children: 'Send Verification Link' }));
+    expect(root.findByProps({ children: strings.auth.registration.sendLink }));
   });
 
   it('uses the sign-in page typography for heading, subtext, link, and CTA', async () => {
     const root = await renderScreen();
     const theme = getTheme('light');
 
-    const brand = root.findByProps({ children: 'E. Canteen' });
+    const brand = root.findByProps({ children: strings.auth.appName });
     const brandStyle = StyleSheet.flatten(brand.props.style);
     expect(brandStyle.fontFamily).toBe(theme.typography.family.semibold);
     expect(brandStyle.fontSize).toBe(strings.styles.authHeader.wordmarkSize);
 
-    const title = root.findByProps({ children: 'Create account' });
+    const title = root.findByProps({ children: strings.auth.verify.title });
     const titleStyle = StyleSheet.flatten(title.props.style);
     expect(titleStyle.fontFamily).toBe(theme.typography.family.display);
     expect(titleStyle.fontSize).toBe(26);
@@ -165,7 +165,7 @@ describe('VerifyScreen', () => {
     expect(titleStyle.color).toBe(theme.colors.introTitle);
 
     const subtitle = root.findByProps({
-      children: 'Enter your email to get started',
+      children: strings.auth.verify.subtitle,
     });
     const subtitleStyle = StyleSheet.flatten(subtitle.props.style);
     expect(subtitleStyle.fontFamily).toBe(theme.typography.family.regular);
@@ -180,7 +180,9 @@ describe('VerifyScreen', () => {
     expect(backLinkStyle.fontFamily).toBe(theme.typography.family.semibold);
     expect(backLinkStyle.fontSize).toBe(theme.typography.size.md);
 
-    const cta = root.findByProps({ children: 'Send Verification Link' });
+    const cta = root.findByProps({
+      children: strings.auth.registration.sendLink,
+    });
     const ctaStyle = StyleSheet.flatten(cta.props.style);
     expect(ctaStyle.fontFamily).toBe(theme.typography.family.semibold);
     expect(ctaStyle.fontSize).toBe(18);
@@ -314,7 +316,7 @@ describe('VerifyScreen', () => {
 
     expect(
       root.findByProps({
-        children: 'Only Everest Engineering emails are accepted.',
+        children: strings.auth.errors.organizationOnly,
       }),
     ).toBeTruthy();
   });

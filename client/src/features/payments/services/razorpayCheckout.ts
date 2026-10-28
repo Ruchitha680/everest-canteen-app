@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import strings from '../../../constants/strings.json';
 import { lightColors, palette } from '../../../theme/colors';
 import type {
   CheckoutConfirmation,
@@ -99,8 +100,7 @@ function nativeErrorToResult(err: unknown): CheckoutResult {
   ) {
     return {
       kind: 'failed',
-      message:
-        'Payment module is not available in Expo Go. Please use a development build to test payments.',
+      message: strings.payments.razorpayUnavailable,
     };
   }
   return {
@@ -122,8 +122,7 @@ async function openNativeCheckout(
     if (!RazorpayNative?.default) {
       return {
         kind: 'failed',
-        message:
-          'Payment module is not available in Expo Go. Please use a development build to test payments.',
+        message: strings.payments.razorpayUnavailable,
       };
     }
     const response = await RazorpayNative.default.open({
@@ -157,7 +156,7 @@ function loadCheckoutScript(): Promise<void> {
       script.onload = () => resolve();
       script.onerror = () => {
         checkoutScriptPromise = null;
-        reject(new Error('Failed to load Razorpay checkout'));
+        reject(new Error(strings.payments.checkoutUnavailable));
       };
       document.head.appendChild(script);
     });
@@ -179,13 +178,16 @@ async function openWebCheckout(
   }
 
   if (!window.Razorpay) {
-    return { kind: 'failed', message: 'Razorpay checkout unavailable' };
+    return { kind: 'failed', message: strings.payments.checkoutUnavailable };
   }
 
   return new Promise<CheckoutResult>((resolve) => {
     const RazorpayCtor = window.Razorpay;
     if (!RazorpayCtor) {
-      resolve({ kind: 'failed', message: 'Razorpay checkout unavailable' });
+      resolve({
+        kind: 'failed',
+        message: strings.payments.checkoutUnavailable,
+      });
       return;
     }
 
@@ -230,7 +232,7 @@ async function openWebCheckout(
             () =>
               settle({
                 kind: 'unconfirmed',
-                message: 'Payment status is being confirmed.',
+                message: strings.payments.paymentStatusBeingConfirmed,
               }),
             ONDISMISS_GRACE_MS,
           );
@@ -241,7 +243,7 @@ async function openWebCheckout(
       const res = response as { error?: { description?: string } };
       settle({
         kind: 'failed',
-        message: res.error?.description ?? 'Payment failed',
+        message: res.error?.description ?? strings.payments.paymentFailed,
       });
     });
     checkout.open();
@@ -249,7 +251,7 @@ async function openWebCheckout(
       () =>
         settle({
           kind: 'unconfirmed',
-          message: 'Payment status is being confirmed.',
+          message: strings.payments.paymentStatusBeingConfirmed,
         }),
       CHECKOUT_SETTLE_TIMEOUT_MS,
     );

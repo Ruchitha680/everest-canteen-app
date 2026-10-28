@@ -1,4 +1,5 @@
 import { apiGet } from '../../../services/api/apiClient';
+import strings from '../../../constants/strings.json';
 import { fetchTickets, toTicket } from './ticketApi';
 
 jest.mock('../../../services/api/apiClient', () => ({
@@ -127,7 +128,7 @@ describe('toTicket timestamp', () => {
   it('falls back to Just now when the server sends no createdAt', () => {
     const ticket = toTicket({ ...BASE });
 
-    expect(ticket?.time).toBe('Just now');
+    expect(ticket?.time).toBe(strings.common.justNow);
     expect(ticket?.createdAt).toBeNull();
   });
 
@@ -137,7 +138,7 @@ describe('toTicket timestamp', () => {
       createdAt: { seconds: 1, nanoseconds: 0 },
     });
 
-    expect(ticket?.time).toBe('Just now');
+    expect(ticket?.time).toBe(strings.common.justNow);
     expect(ticket?.createdAt).toBeNull();
   });
 });

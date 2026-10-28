@@ -1,6 +1,7 @@
 import { Component, type ReactNode, useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import strings from '../../constants/strings.json';
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './ErrorBoundary.styles';
 
@@ -55,7 +56,7 @@ function ErrorBoundaryMessage({
 
   return (
     <View style={styles.container} testID="error-boundary">
-      <Text style={styles.title}>Something went wrong</Text>
+      <Text style={styles.title}>{strings.common.errorTitle}</Text>
       <ScrollView
         style={styles.messageScroll}
         contentContainerStyle={styles.messageContent}
@@ -70,7 +71,9 @@ function ErrorBoundaryMessage({
         style={styles.button}
         onPress={onRetry}
       >
-        <Text style={styles.buttonLabel}>{retryLabel ?? 'Try again'}</Text>
+        <Text style={styles.buttonLabel}>
+          {retryLabel ?? strings.common.tryAgain}
+        </Text>
       </Pressable>
     </View>
   );

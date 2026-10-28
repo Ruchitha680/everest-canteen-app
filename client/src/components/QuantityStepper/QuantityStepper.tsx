@@ -15,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { motion } from '../../theme/motion';
+import strings from '../../constants/strings.json';
 import { useTheme } from '../../theme/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import { Tooltip } from '../Tooltip/Tooltip';
@@ -98,7 +99,7 @@ export function QuantityStepper({
         <Pressable
           testID={`${testID}-decrement`}
           accessibilityRole="button"
-          accessibilityLabel="Decrease quantity"
+          accessibilityLabel={strings.common.decreaseQuantity}
           accessibilityState={{ disabled: disabled || atMin }}
           disabled={disabled}
           onPress={
@@ -146,7 +147,7 @@ export function QuantityStepper({
           testID={`${testID}-increment`}
           ref={sharedAnchorRef}
           accessibilityRole="button"
-          accessibilityLabel="Increase quantity"
+          accessibilityLabel={strings.common.increaseQuantity}
           accessibilityState={{ disabled: disabled || atMax }}
           disabled={disabled}
           onPress={
