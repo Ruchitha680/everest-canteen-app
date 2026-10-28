@@ -6,6 +6,7 @@ import {
   apiPost,
 } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import strings from '../../../constants/strings.json';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import { formatOrderTimestamp } from '../../orders/components/OrderCard/formatOrderTimestamp';
 import type {
@@ -64,14 +65,14 @@ export function toTicket(doc: ServerTicket): Ticket | null {
     location,
     category,
     description: typeof doc.description === 'string' ? doc.description : '',
-    time: createdAt ? formatOrderTimestamp(createdAt) : 'Just now',
+    time: createdAt ? formatOrderTimestamp(createdAt) : strings.common.justNow,
     createdAt,
     raisedByUid: typeof doc.uid === 'string' ? doc.uid : '',
     raisedByRole: doc.raisedByRole === 'chef' ? 'chef' : 'user',
     raisedByName:
       typeof doc.raisedByName === 'string' && doc.raisedByName.length > 0
         ? doc.raisedByName
-        : 'Unknown member',
+        : strings.common.unknownCustomer,
     status: doc.status === 'Resolved' ? 'Resolved' : 'Open',
   };
 }

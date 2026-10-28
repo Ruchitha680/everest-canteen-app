@@ -42,7 +42,10 @@ export function StatusToggle({
       <Pressable
         testID="status-toggle"
         accessibilityRole="button"
-        accessibilityLabel={`Service ${label}`}
+        accessibilityLabel={strings.menu.serviceToggleAccessibilityLabel.replace(
+          '{status}',
+          label,
+        )}
         accessibilityState={{ busy: isSaving }}
         disabled={isSaving}
         onPress={handleRequestToggle}

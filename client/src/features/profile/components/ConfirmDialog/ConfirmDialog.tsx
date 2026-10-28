@@ -66,7 +66,7 @@ export function ConfirmDialog({
               onPress={onOk}
               hitSlop={8}
             >
-              <Text style={styles.confirmLabel}>{strings.profile.okLabel}</Text>
+              <Text style={styles.confirmLabel}>{strings.common.ok}</Text>
             </Pressable>
           ) : (
             <>

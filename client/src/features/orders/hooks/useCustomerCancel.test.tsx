@@ -2,6 +2,7 @@ import { act } from 'react';
 import renderer from 'react-test-renderer';
 
 import { ApiError } from '../../../services/api/apiClient';
+import strings from '../../../constants/strings.json';
 import { useCustomerCancel } from './useCustomerCancel';
 import type { OrderSummary } from '../types';
 
@@ -213,9 +214,7 @@ describe('useCustomerCancel', () => {
       await result().confirmCancel();
     });
 
-    expect(result().notice).toBe(
-      "This order can't be refunded, so it was left as it is. Please contact the canteen.",
-    );
+    expect(result().notice).toBe(strings.orders.cancelUnrefundable);
     expect(mockOptimistic).not.toHaveBeenCalled();
   });
 

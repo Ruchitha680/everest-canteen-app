@@ -4,6 +4,7 @@ import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
+import strings from '../../../../constants/strings.json';
 import type { CheckoutResult, CheckoutSession } from '../../types';
 
 interface Props {
@@ -30,6 +31,9 @@ function buildCheckoutHtml(
     theme: { color: brandColor },
   });
 
+  const loadingLabel = strings.payments.paymentWindowLoading;
+  const failureText = JSON.stringify(strings.payments.paymentFailed);
+
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -42,7 +46,7 @@ function buildCheckoutHtml(
 </style>
 </head>
 <body>
-<div class="loading">Loading payment...</div>
+<div class="loading">${loadingLabel}</div>
 <script>
 (function() {
   var options = ${escaped};
@@ -76,7 +80,7 @@ function buildCheckoutHtml(
   rzp.on('payment.failed', function(response) {
     settle({
       kind: 'failed',
-      message: response.error ? response.error.description : 'Payment failed'
+      message: response.error ? response.error.description : ${failureText}
     });
   });
   rzp.open();
@@ -123,7 +127,10 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
       } catch {
         if (!resolvedRef.current) {
           resolvedRef.current = true;
-          onResult({ kind: 'failed', message: 'Unexpected payment response' });
+          onResult({
+            kind: 'failed',
+            message: strings.payments.unexpectedPaymentResponse,
+          });
         }
       }
     },

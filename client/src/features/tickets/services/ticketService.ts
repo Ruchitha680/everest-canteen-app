@@ -1,4 +1,5 @@
 import { ALL_CATEGORY_ID, type Ticket, type TicketFilters } from '../types';
+import strings from '../../../constants/strings.json';
 import { resolveNamesBatch } from './userNameResolver';
 
 export function matchesFilters(
@@ -43,7 +44,7 @@ export function truncateLocation(
   return `${words.slice(0, maxWords).join(' ')}…`;
 }
 
-const UNKNOWN_MEMBER = 'Unknown member';
+const UNKNOWN_MEMBER = strings.common.unknownCustomer;
 
 export async function resolveUnknownNames(
   tickets: Ticket[],
