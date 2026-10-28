@@ -1,4 +1,4 @@
-import { loadEnv } from './env';
+import { isOriginAllowed, loadEnv } from './env';
 import {
   getChefEmail,
   getRazorpayKeyId,
@@ -59,6 +59,49 @@ describe('loadEnv', () => {
     withEnv({ PORT: 'not-a-port' });
 
     expect(() => loadEnv()).toThrow(/PORT/);
+  });
+});
+
+describe('CORS origin matching (preview channels)', () => {
+  const PRODUCTION_AND_PREVIEW_ORIGINS = [
+    'https://everest-canteen-71e5a.web.app',
+    'https://everest-canteen-71e5a--*.web.app',
+  ];
+
+  it('allows an exact production origin', () => {
+    expect(
+      isOriginAllowed(
+        'https://everest-canteen-71e5a.web.app',
+        PRODUCTION_AND_PREVIEW_ORIGINS,
+      ),
+    ).toBe(true);
+  });
+
+  it('allows a Firebase Hosting preview channel origin via wildcard pattern', () => {
+    expect(
+      isOriginAllowed(
+        'https://everest-canteen-71e5a--link-5063738d-kktbgzwe.web.app',
+        PRODUCTION_AND_PREVIEW_ORIGINS,
+      ),
+    ).toBe(true);
+  });
+
+  it('allows exact localhost dev origins', () => {
+    expect(
+      isOriginAllowed('http://localhost:8090', ['http://localhost:8090']),
+    ).toBe(true);
+  });
+
+  it('rejects unknown origins', () => {
+    expect(
+      isOriginAllowed('http://evil.example', PRODUCTION_AND_PREVIEW_ORIGINS),
+    ).toBe(false);
+  });
+
+  it('rejects missing origins', () => {
+    expect(isOriginAllowed(undefined, PRODUCTION_AND_PREVIEW_ORIGINS)).toBe(
+      false,
+    );
   });
 });
 

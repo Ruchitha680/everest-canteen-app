@@ -20,6 +20,8 @@ This project allows the user to order food from the canteen where user can able 
 
 - [Testing](#testing)
 
+- [Versioning & Releases](#versioning--releases)
+
 - [Contribution](#contribution)
 
 - [Contact](#contact)
@@ -198,6 +200,53 @@ Run from the repository root:
     npm run menu:images:migrate       # upload the seed photos to Cloud Storage + backfill imageUrl (spec 017)
     npm run menu:images:migrate:dev   # same, with credentials from the Infisical dev env
     npm run dev:proxy        # local API proxy for development
+    npm run version:check    # fail if client/server package versions drift from root
+    npm run version:sync     # propagate the root version to client/server packages
+
+## Versioning & Releases
+
+The root `package.json` `version` is the single source of truth (Semantic
+`Major.Minor.Patch`). Everything else is derived:
+
+- `client/app.config.ts` reads it and computes `expo.version` plus
+  `android.versionCode` (`major*1_000_000 + minor*10_000 + patch`).
+- `scripts/sync-version.mjs` (run automatically on `npm version` via the `version`
+  lifecycle script) copies it into `client/package.json` and `server/package.json`.
+- The web build writes `client/dist/version.json` with `{ version, gitSha, builtAt }`
+  so any deployed link can identify its build.
+
+Cut a release from a clean tree:
+
+    npm run release                 # patch bump + deploy + tag
+    npm run release -- --minor      # minor bump
+    npm run release -- --major      # major bump
+
+`release` bumps the version, deploys the web build to a 30-day Firebase Hosting
+preview channel named `v<major>-<minor>-<patch>`, promotes that exact snapshot to
+`live`, and prints the shareable preview link. Related helpers:
+
+    npm run releases:versions   # list every version Hosting still retains
+    npm run releases:list       # list active preview channels and their URLs
+    npm run release:open -- <channel>   # open a channel link
+    npm run release:preview -- <channel> --expires 30d   # channel only, no live promote
+
+Version IDs live in **Firebase Hosting itself** — nothing is recorded in the
+repository. `releases:versions` reads them from the Hosting API. The Firebase
+console "Hash" for a release is the last 6 characters of its full VERSION_ID.
+
+**View a previous version without touching live** (view-only preview links):
+
+    npm run release:link -- 5a2001               # console "Hash" of the version
+    npm run release:link -- @a947ba209f5a2001    # full Hosting VERSION_ID
+
+The script copies the exact saved snapshot to a preview channel `link-<slug>`
+(expires in 30 days). Run it again after expiry to get a fresh link. The live
+site is never modified. To find an older version, use the Firebase console
+Hosting dashboard or `npm run releases:versions`.
+
+Android versioning rides along: `scripts/build-apk.sh` and
+`scripts/build-android.sh` run `expo prebuild -p android` before Gradle so the
+generated `versionName`/`versionCode` match the current version.
 
 `menu:images:migrate` is one-time and idempotent. Add `-- --dry-run` to report
 without writing, or `-- --print-urls` to print the derived Storage URLs

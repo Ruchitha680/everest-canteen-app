@@ -2,7 +2,8 @@
 # Builds the Expo Android app as a release APK with Infisical secrets inlined.
 # Usage: sh scripts/build-android.sh
 set -e
-cd "$(dirname "$0")/../client/android"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT/client"
 
 # Locate the Android SDK for gradle when the shell didn't set ANDROID_HOME
 # (non-interactive shells often don't source the profile that sets it).
@@ -27,6 +28,8 @@ infisical run -- sh -c '
   export EXPO_PUBLIC_MENU_WRITE_TOKEN="${EXPO_PUBLIC_MENU_WRITE_TOKEN:-$MENU_WRITE_TOKEN}"
   export EXPO_PUBLIC_VERIFICATION_CONTINUE_URL="${EXPO_PUBLIC_VERIFICATION_CONTINUE_URL:-$EXPO_VERIFICATION_CONTINUE_URL}"
   export EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL="${EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL:-https://everest-canteen-71e5a.web.app/screen/reset-password}"
+  npx expo prebuild -p android
+  cd android
   ./gradlew assembleRelease \
     -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
     -Pandroid.enableMinifyInReleaseBuilds=true \
