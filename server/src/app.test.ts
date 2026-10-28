@@ -8,21 +8,6 @@ process.env.RAZORPAY_WEBHOOK_SECRET = 'webhook_secret_test';
 describe('HTTP contract', () => {
   const app = createApp();
 
-  describe('GET /api/status', () => {
-    it('returns 200 JSON matching the status contract', async () => {
-      const res = await request(app).get('/api/status');
-
-      expect(res.status).toBe(200);
-      expect(res.type).toBe('application/json');
-      expect(res.body).toMatchObject({
-        status: 'ok',
-        service: 'e-canteen-api',
-      });
-      expect(typeof res.body.timestamp).toBe('string');
-      expect(Number.isFinite(res.body.uptimeSeconds)).toBe(true);
-    });
-  });
-
   describe('POST /api/v1/cart/items', () => {
     it('answers 401 UNAUTHORIZED when no Bearer token is supplied', async () => {
       const res = await request(app)

@@ -79,9 +79,7 @@ describe('GET /api/v1/auth/registration-status contract', () => {
   it('leaves the existing /api/status contract untouched', async () => {
     const res = await request(app).get('/api/status');
 
-    expect(res.status).toBe(200);
-    expect(res.body.status).toBe('ok');
-    expect(res.body.service).toBe('e-canteen-api');
+    expect(res.status).toBe(404);
   });
 
   it('allows cross-origin web clients via CORS', async () => {
@@ -97,7 +95,8 @@ describe('GET /api/v1/auth/registration-status contract', () => {
 
   it('rejects unknown origins from CORS', async () => {
     const res = await request(app)
-      .get('/api/status')
+      .get('/api/v1/auth/registration-status')
+      .query({ email: 'alice@everest.engineering' })
       .set('Origin', 'http://evil.example');
 
     expect(res.headers['access-control-allow-origin']).toBeUndefined();

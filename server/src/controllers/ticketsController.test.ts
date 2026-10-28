@@ -21,7 +21,6 @@ import { writeSseStream } from '../utils/sse';
 import { emitTicketsChange } from '../services/ticketsEvents';
 import {
   resolveNamesController,
-  ticketsCleanupController,
   ticketsCreateController,
   ticketsDeleteController,
   ticketsGetController,
@@ -94,7 +93,6 @@ function buildApp(
   app.patch('/api/v1/tickets/:ticketId', ticketsUpdateController);
   app.delete('/api/v1/tickets/:ticketId', ticketsDeleteController);
   app.post('/api/v1/tickets/:ticketId/resolve', ticketsResolveController);
-  app.post('/api/v1/tickets/cleanup', ticketsCleanupController);
   app.post('/api/v1/users/resolve-names', resolveNamesController);
   app.use(errorHandler);
   return app;
@@ -434,33 +432,9 @@ describe('ticketsController', () => {
   });
 
   describe('cleanup', () => {
-    it('purges resolved tickets and reports the count', async () => {
-      mockPurge.mockResolvedValue(12);
-
+    it('route removed', async () => {
       const res = await request(app).post('/api/v1/tickets/cleanup');
-
-      expect(res.status).toBe(200);
-      expect(res.body).toStrictEqual({ deleted: 12 });
-      expect(mockPurge).toHaveBeenCalledWith();
-    });
-
-    it('rejects with 401 when no uid is present', async () => {
-      const anonApp = buildApp({ withUid: false });
-
-      const res = await request(anonApp).post('/api/v1/tickets/cleanup');
-
-      expect(res.status).toBe(401);
-      expect(res.body.error.code).toBe('UNAUTHORIZED');
-      expect(mockPurge).not.toHaveBeenCalled();
-    });
-
-    it('forwards unexpected failures to the error handler', async () => {
-      mockPurge.mockRejectedValue(new Error('firestore down'));
-
-      const res = await request(app).post('/api/v1/tickets/cleanup');
-
-      expect(res.status).toBe(500);
-      expect(res.body.error.code).toBe('INTERNAL');
+      expect(res.status).toBe(404);
     });
   });
 

@@ -1,5 +1,4 @@
 import { Router, type RequestHandler } from 'express';
-import { statusHandler } from '../controllers/statusController';
 import {
   loginHandler,
   setPasswordHandler,
@@ -66,7 +65,6 @@ import {
 } from '../controllers/canteenStatusController';
 import {
   resolveNamesController,
-  ticketsCleanupController,
   ticketsCreateController,
   ticketsDeleteController,
   ticketsGetController,
@@ -102,7 +100,6 @@ export function createRouter(): Router {
   router.use('/api/v1/auth/registration-status', noIdentityCache);
   router.use('/api/v1/auth/registration-session', noIdentityCache);
 
-  router.get('/api/status', statusHandler);
   router.get('/api/v1/auth/registration-status', registrationStatusHandler);
   router.post('/api/v1/auth/registration-session', registrationSessionHandler);
   router.post('/api/v1/auth/login', loginHandler);
@@ -239,12 +236,6 @@ export function createRouter(): Router {
     '/api/v1/tickets/:ticketId/resolve',
     requireAuth,
     ticketsResolveController,
-  );
-  router.post(
-    '/api/v1/tickets/cleanup',
-    requireAuth,
-    requireChef,
-    ticketsCleanupController,
   );
   router.post(
     '/api/v1/users/resolve-names',
