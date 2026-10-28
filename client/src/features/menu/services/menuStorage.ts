@@ -12,17 +12,10 @@ import {
   seedRemoteMenuItems,
 } from './menuApi';
 import { uploadMenuItemPhoto, type PreparedMenuImage } from './menuImageApi';
-import {
-  realtimeMenuItemsSSESupported,
-  realtimeMenuSupported,
-  subscribeRemoteMenu,
-  subscribeRemoteMenuItemsSSE,
-} from './menuRealtime';
+import { subscribeRemoteMenu } from './menuRealtime';
 
 const MENU_ITEMS_STORAGE_KEY = 'menu.items.v2';
 const SEED_PUSHED_STORAGE_KEY = 'menu.seedPushed.v1';
-
-export const REMOTE_POLL_INTERVAL_MS = 2000;
 
 const FALLBACK_MAX_QUANTITY = 20;
 
@@ -206,69 +199,24 @@ export function subscribeToMenuItems(handler: () => void): () => void {
     unsubscribers.push(() => window.removeEventListener('storage', listener));
   }
 
-  function startPolling(): () => void {
-    let stopped = false;
-    const timer = setInterval(() => {
-      void (async () => {
-        const remote = await fetchRemoteMenuItems();
-        if (stopped || remote === null) {
-          return;
-        }
-        const currentRaw = await AsyncStorage.getItem(MENU_ITEMS_STORAGE_KEY);
-        if (JSON.stringify(remote) !== currentRaw) {
-          await saveMenuItems(remote);
-          handler();
-        }
-      })();
-    }, REMOTE_POLL_INTERVAL_MS);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }
-
-  let stopPolling: (() => void) | null = null;
-
   if (remoteSyncEnabled()) {
-    if (realtimeMenuSupported()) {
-      try {
-        unsubscribers.push(
-          subscribeRemoteMenu(
-            (items) => {
-              void saveMenuItems(items).then(handler);
-            },
-            () => {
-              warnSnapshotFailedOnce();
-            },
-          ),
-        );
-      } catch {
-        warnSnapshotFailedOnce();
-      }
-    } else if (realtimeMenuItemsSSESupported()) {
-      let fellBack = false;
-      const startFallbackPolling = () => {
-        if (!fellBack) {
-          fellBack = true;
-          stopPolling = startPolling();
-        }
-      };
-      try {
-        unsubscribers.push(
-          subscribeRemoteMenuItemsSSE((items) => {
+    try {
+      unsubscribers.push(
+        subscribeRemoteMenu(
+          (items) => {
             void saveMenuItems(items).then(handler);
-          }, startFallbackPolling),
-        );
-      } catch {
-        startFallbackPolling();
-      }
-    } else {
-      stopPolling = startPolling();
+          },
+          () => {
+            warnSnapshotFailedOnce();
+          },
+        ),
+      );
+    } catch {
+      warnSnapshotFailedOnce();
     }
   }
 
   return () => {
-    stopPolling?.();
     unsubscribers.forEach((unsubscribe) => unsubscribe());
   };
 }

@@ -18,8 +18,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const mockAsyncGetItem = AsyncStorage.getItem as jest.Mock;
 const mockAsyncSetItem = AsyncStorage.setItem as jest.Mock;
 
-const mockRealtimeSupported = jest.fn(() => true);
-const mockSSESupported = jest.fn(() => false);
 const mockSubscribeMenuCategories = jest.fn(function (
   this: unknown,
   ...args: unknown[]
@@ -27,12 +25,10 @@ const mockSubscribeMenuCategories = jest.fn(function (
   errorCapture = args[1] as (() => void) | undefined;
   return jest.fn();
 });
-const mockSubscribeMenuCategoriesSSE = jest.fn((..._args: unknown[]) =>
-  jest.fn(),
-);
 const mockFetchRemoteCategories = jest.fn();
 const mockPushNewCategory = jest.fn();
 const mockPushCategoryDelete = jest.fn();
+const mockRemoteSyncEnabled = jest.fn(() => true);
 let errorCapture: (() => void) | undefined;
 
 jest.mock('react-native', () => ({
@@ -40,7 +36,7 @@ jest.mock('react-native', () => ({
 }));
 
 jest.mock('./menuApi', () => ({
-  remoteSyncEnabled: () => true,
+  remoteSyncEnabled: () => mockRemoteSyncEnabled(),
 }));
 
 jest.mock('./categoryApi', () => ({
@@ -51,12 +47,8 @@ jest.mock('./categoryApi', () => ({
 }));
 
 jest.mock('./menuRealtime', () => ({
-  realtimeMenuSupported: () => mockRealtimeSupported(),
   subscribeRemoteMenuCategories: (...args: unknown[]) =>
     mockSubscribeMenuCategories(...args),
-  realtimeMenuCategoriesSSESupported: () => mockSSESupported(),
-  subscribeRemoteMenuCategoriesSSE: (...args: unknown[]) =>
-    mockSubscribeMenuCategoriesSSE(...args),
 }));
 
 const DESSERTS: MenuCategory = {
@@ -241,24 +233,21 @@ describe('categoryStorage persistence helpers', () => {
   });
 });
 
-describe('subscribeToCategories (web)', () => {
+describe('subscribeToCategories', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     errorCapture = undefined;
+    mockRemoteSyncEnabled.mockReturnValue(true);
     mockAsyncGetItem.mockResolvedValue(null);
     mockAsyncSetItem.mockResolvedValue(undefined);
-    mockRealtimeSupported.mockReturnValue(true);
-    mockSSESupported.mockReturnValue(false);
   });
 
-  it('subscribes to the Firestore snapshot on web when realtime is supported', () => {
+  it('subscribes to the Firestore snapshot', () => {
     subscribeToCategories(jest.fn());
     expect(mockSubscribeMenuCategories).toHaveBeenCalledTimes(1);
   });
 
-  it('does NOT start an HTTP poll when the snapshot errors (no timer flood)', () => {
-    jest.useFakeTimers();
-    const setIntervalSpy = jest.spyOn(global, 'setInterval');
+  it('does NOT start an HTTP poll when the snapshot errors', () => {
     const handler = jest.fn();
     subscribeToCategories(handler);
 
@@ -266,10 +255,15 @@ describe('subscribeToCategories (web)', () => {
     errorCapture?.();
     errorCapture?.();
 
-    jest.advanceTimersByTime(100_000);
     expect(handler).not.toHaveBeenCalled();
-    setIntervalSpy.mockRestore();
-    jest.useRealTimers();
+  });
+
+  it('does not subscribe when remote sync is off', () => {
+    mockRemoteSyncEnabled.mockReturnValue(false);
+
+    subscribeToCategories(jest.fn());
+
+    expect(mockSubscribeMenuCategories).not.toHaveBeenCalled();
   });
 
   it('warns once when the snapshot subscription itself throws', () => {
@@ -283,14 +277,13 @@ describe('subscribeToCategories (web)', () => {
   });
 });
 
-describe('subscribeToCategories snapshot + storage events (web)', () => {
+describe('subscribeToCategories snapshot + storage events', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     errorCapture = undefined;
+    mockRemoteSyncEnabled.mockReturnValue(true);
     mockAsyncGetItem.mockResolvedValue(null);
     mockAsyncSetItem.mockResolvedValue(undefined);
-    mockRealtimeSupported.mockReturnValue(true);
-    mockSSESupported.mockReturnValue(false);
   });
 
   it('persists pushed categories and notifies only on real changes', async () => {
@@ -314,7 +307,7 @@ describe('subscribeToCategories snapshot + storage events (web)', () => {
       JSON.stringify([DESSERTS, GRILLS]),
     );
 
-    // Re-delivery of identical data must not notify again.
+  
     mockAsyncGetItem.mockResolvedValue(JSON.stringify([DESSERTS, GRILLS]));
     onCategories?.([DESSERTS, GRILLS]);
     await flush();
@@ -344,111 +337,5 @@ describe('subscribeToCategories snapshot + storage events (web)', () => {
       new StorageEvent('storage', { key: 'menu.categories.v1' }),
     );
     expect(handler).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('subscribeToCategories polling + SSE fallback (web, realtime off)', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    errorCapture = undefined;
-    mockAsyncGetItem.mockResolvedValue(null);
-    mockAsyncSetItem.mockResolvedValue(undefined);
-    mockRealtimeSupported.mockReturnValue(false);
-    mockSSESupported.mockReturnValue(false);
-  });
-
-  it('polls the remote API and saves when categories change', async () => {
-    jest.useFakeTimers();
-    mockFetchRemoteCategories.mockResolvedValue([DESSERTS, GRILLS]);
-    mockAsyncGetItem.mockResolvedValue(null);
-
-    const handler = jest.fn();
-    const unsubscribe = subscribeToCategories(handler);
-
-    await jest.advanceTimersByTimeAsync(2000);
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(mockAsyncSetItem).toHaveBeenCalledWith(
-      'menu.categories.v1',
-      JSON.stringify([DESSERTS, GRILLS]),
-    );
-
-    // Identical remote data on the next tick must not double-notify.
-    mockAsyncGetItem.mockResolvedValue(JSON.stringify([DESSERTS, GRILLS]));
-    await jest.advanceTimersByTimeAsync(2000);
-    expect(handler).toHaveBeenCalledTimes(1);
-
-    unsubscribe();
-    await jest.advanceTimersByTimeAsync(2000);
-    expect(handler).toHaveBeenCalledTimes(1);
-    jest.useRealTimers();
-  });
-
-  it('skips notification while the remote fetch is unavailable or stopped', async () => {
-    jest.useFakeTimers();
-    mockFetchRemoteCategories.mockResolvedValue(null);
-
-    const handler = jest.fn();
-    const unsubscribe = subscribeToCategories(handler);
-
-    await jest.advanceTimersByTimeAsync(2000);
-    mockFetchRemoteCategories.mockResolvedValue([DESSERTS]);
-    unsubscribe();
-    await jest.advanceTimersByTimeAsync(2000);
-
-    expect(handler).not.toHaveBeenCalled();
-    jest.useRealTimers();
-  });
-
-  it('uses SSE when available and falls back to polling on its failure', async () => {
-    jest.useFakeTimers();
-    mockSSESupported.mockReturnValue(true);
-    let sseOnCategories: ((categories: MenuCategory[]) => void) | undefined;
-    let sseOnError: (() => void) | undefined;
-    mockSubscribeMenuCategoriesSSE.mockImplementation(
-      (onList: unknown, onFail: unknown) => {
-        sseOnCategories = onList as (categories: MenuCategory[]) => void;
-        sseOnError = onFail as () => void;
-        return jest.fn();
-      },
-    );
-    mockFetchRemoteCategories.mockResolvedValue([DESSERTS]);
-
-    const handler = jest.fn();
-    const unsubscribe = subscribeToCategories(handler);
-
-    expect(mockSubscribeMenuCategoriesSSE).toHaveBeenCalledTimes(1);
-    sseOnCategories?.([DESSERTS]);
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(handler).toHaveBeenCalledTimes(1);
-
-    // SSE pushes again — identical data, no double notify.
-    expect(handler).toHaveBeenCalledTimes(1);
-
-    // SSE failure degrades to the HTTP poll fallback.
-    sseOnError?.();
-    await jest.advanceTimersByTimeAsync(2000);
-    expect(handler).toHaveBeenCalledTimes(2);
-
-    unsubscribe();
-    jest.useRealTimers();
-  });
-
-  it('falls back to polling when the SSE subscribe throws', async () => {
-    jest.useFakeTimers();
-    mockSSESupported.mockReturnValue(true);
-    mockSubscribeMenuCategoriesSSE.mockImplementation(() => {
-      throw new Error('sse down');
-    });
-    mockFetchRemoteCategories.mockResolvedValue([DESSERTS]);
-
-    const handler = jest.fn();
-    const unsubscribe = subscribeToCategories(handler);
-
-    await jest.advanceTimersByTimeAsync(2000);
-    expect(handler).toHaveBeenCalledTimes(1);
-
-    unsubscribe();
-    jest.useRealTimers();
   });
 });
