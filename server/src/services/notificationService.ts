@@ -75,6 +75,17 @@ async function resolveSingleTarget(
   return newest[0] ?? null;
 }
 
+async function resolveChefTargets(
+  chefUsers: Array<{ uid: string; records: NotificationTokenRecord[] }>,
+): Promise<NotificationTokenRecord[]> {
+  const targets = await Promise.all(
+    chefUsers.map((chef) => resolveSingleTarget(chef.uid, chef.records)),
+  );
+  return targets.filter(
+    (target): target is NotificationTokenRecord => target !== null,
+  );
+}
+
 function resolveDisplayName(user: UserDocument): string {
   const record = user as UserDocument & {
     fullName?: unknown;
@@ -478,10 +489,8 @@ export async function sendNewOrderToChefs(
     const tag = `order-${order.orderId}`;
     const fcmMessages: FcmPushMessage[] = [];
 
-    for (const chef of chefUsers) {
-      const target = await resolveSingleTarget(chef.uid, chef.records);
-
-      if (target && isFcmDeliverable(target)) {
+    for (const target of await resolveChefTargets(chefUsers)) {
+      if (isFcmDeliverable(target)) {
         fcmMessages.push(buildFcmMessage(target.token, chefPayload, tag));
       }
     }
@@ -513,9 +522,8 @@ export async function sendOrderAcceptanceReminderToChefs(
     const tag = `order-${order.orderId}-acceptance-reminder`;
     const fcmMessages: FcmPushMessage[] = [];
 
-    for (const chef of chefUsers) {
-      const target = await resolveSingleTarget(chef.uid, chef.records);
-      if (target && isFcmDeliverable(target)) {
+    for (const target of await resolveChefTargets(chefUsers)) {
+      if (isFcmDeliverable(target)) {
         fcmMessages.push(buildFcmMessage(target.token, payload, tag));
       }
     }
@@ -599,10 +607,8 @@ export async function sendOrderCancelledNotification(
       const chefRecords = await getChefUserRecords();
       const fcmMessages: FcmPushMessage[] = [];
 
-      for (const chef of chefRecords) {
-        const target = await resolveSingleTarget(chef.uid, chef.records);
-
-        if (target && isFcmDeliverable(target)) {
+      for (const target of await resolveChefTargets(chefRecords)) {
+        if (isFcmDeliverable(target)) {
           fcmMessages.push(buildFcmMessage(target.token, payload, tag));
         }
       }
@@ -655,13 +661,7 @@ export async function sendTicketRaisedNotification(
     const fcmMessages: FcmPushMessage[] = [];
     const expoMessages: ExpoPushMessage[] = [];
 
-    for (const chef of await getChefUserRecords()) {
-      const target = await resolveSingleTarget(chef.uid, chef.records);
-
-      if (!target) {
-        continue;
-      }
-
+    for (const target of await resolveChefTargets(await getChefUserRecords())) {
       if (isFcmDeliverable(target)) {
         fcmMessages.push(buildFcmMessage(target.token, payload, tag));
       } else if (target.kind === 'expo') {
