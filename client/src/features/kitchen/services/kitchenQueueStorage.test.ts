@@ -3,13 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { OrderSummary } from '../../orders/types';
 import {
   KITCHEN_QUEUE_STORAGE_KEY,
-  fetchAndCacheRemoteKitchenQueue,
   loadKitchenQueue,
   optimisticallySetOrderStatus,
   saveKitchenQueue,
   subscribeToKitchenQueue,
 } from './kitchenQueueStorage';
-import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(),
@@ -24,9 +22,6 @@ const mockSubscribeQueue = jest.fn((..._args: unknown[]) => jest.fn());
 
 jest.mock('./kitchenRealtime', () => ({
   subscribeRemotePendingOrders: (...args: unknown[]) =>
-    mockSubscribeQueue(...args),
-  realtimeKitchenSSESupported: () => false,
-  subscribeRemotePendingOrdersSSE: (...args: unknown[]) =>
     mockSubscribeQueue(...args),
 }));
 
@@ -82,59 +77,37 @@ describe('loadKitchenQueue / saveKitchenQueue', () => {
   });
 });
 
-describe('shared-store queue sync (remote sync on)', () => {
-  const ORIGINAL_ENV = { ...process.env };
-  const getAuthToken = async () => 'tok-1';
+describe('subscribeToKitchenQueue', () => {
+  const ORIGINAL_SYNC = process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env.EXPO_PUBLIC_API_BASE_URL = 'http://api.test';
     process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = 'on';
   });
 
   afterEach(() => {
-    process.env = ORIGINAL_ENV;
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    if (ORIGINAL_SYNC === undefined) {
+      delete process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
+    } else {
+      process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = ORIGINAL_SYNC;
+    }
   });
 
-  it('caches the fetched pending queue', async () => {
-    mockGetItem.mockResolvedValue(null);
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ orders: [ORDER_A, ORDER_B] }),
-    });
-
-    await expect(
-      fetchAndCacheRemoteKitchenQueue('tok-1'),
-    ).resolves.toStrictEqual([ORDER_A, ORDER_B]);
-    expect(mockSetItem).toHaveBeenCalledWith(
-      KITCHEN_QUEUE_STORAGE_KEY,
-      JSON.stringify([ORDER_A, ORDER_B]),
-    );
-  });
-
-  it('prefers the snapshot channel over polling on web', async () => {
-    jest.useFakeTimers();
+  it('caches live orders before notifying the handler', async () => {
     let pushOrders: ((orders: OrderSummary[]) => void) | undefined;
     const stopRealtime = jest.fn();
     mockSubscribeQueue.mockImplementation((onOrders: unknown) => {
       pushOrders = onOrders as (orders: OrderSummary[]) => void;
       return stopRealtime;
     });
-    mockGetItem.mockResolvedValue(null);
+    mockSetItem.mockResolvedValue(undefined);
 
-    global.fetch = jest.fn();
     const handler = jest.fn();
-    const unsubscribe = subscribeToKitchenQueue(handler, getAuthToken);
-
-    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 3);
-    expect(global.fetch).not.toHaveBeenCalled();
+    const unsubscribe = subscribeToKitchenQueue(handler);
 
     pushOrders?.([ORDER_A]);
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
     expect(handler).toHaveBeenCalledTimes(1);
     expect(mockSetItem).toHaveBeenCalledWith(
       KITCHEN_QUEUE_STORAGE_KEY,
@@ -145,38 +118,29 @@ describe('shared-store queue sync (remote sync on)', () => {
     expect(stopRealtime).toHaveBeenCalledTimes(1);
   });
 
-  it('does NOT start HTTP polling when the snapshot channel errors', async () => {
-    jest.useFakeTimers();
-    let signalError: (() => void) | undefined;
-    mockSubscribeQueue.mockImplementation(
-      (_onOrders: unknown, error: unknown) => {
-        signalError = error as (() => void) | undefined;
-        return jest.fn();
-      },
+  it('forwards the refund status flag to the snapshot', () => {
+    subscribeToKitchenQueue(jest.fn(), true);
+
+    expect(mockSubscribeQueue).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.any(Function),
+      true,
     );
-    mockGetItem.mockResolvedValue(JSON.stringify([ORDER_A]));
-    global.fetch = jest.fn();
-
-    const handler = jest.fn();
-    const unsubscribe = subscribeToKitchenQueue(handler, getAuthToken);
-
-    signalError?.();
-    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 10);
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(handler).not.toHaveBeenCalled();
-
-    unsubscribe();
   });
-});
 
-describe('subscribeToKitchenQueue storage events', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+  it('does not subscribe when remote sync is off', () => {
+    process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = 'off';
+
+    subscribeToKitchenQueue(jest.fn());
+
+    expect(mockSubscribeQueue).not.toHaveBeenCalled();
+
+    process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = 'on';
   });
 
   it('notifies the handler when another tab writes the queue key', () => {
     const handler = jest.fn();
-    const unsubscribe = subscribeToKitchenQueue(handler, async () => null);
+    const unsubscribe = subscribeToKitchenQueue(handler);
 
     window.dispatchEvent(
       new StorageEvent('storage', { key: KITCHEN_QUEUE_STORAGE_KEY }),
@@ -188,7 +152,7 @@ describe('subscribeToKitchenQueue storage events', () => {
 
   it('ignores unrelated keys and stops after unsubscribing', () => {
     const handler = jest.fn();
-    const unsubscribe = subscribeToKitchenQueue(handler, async () => null);
+    const unsubscribe = subscribeToKitchenQueue(handler);
 
     window.dispatchEvent(new StorageEvent('storage', { key: 'other.key' }));
     expect(handler).not.toHaveBeenCalled();

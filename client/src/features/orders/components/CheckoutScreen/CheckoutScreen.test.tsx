@@ -1184,7 +1184,7 @@ describe('CheckoutScreen', () => {
     expect(mockPendingRazorpayOrderId).toHaveLength(0);
   });
 
-  it('reconciles a remembered payment silently on tab return (no success pop-up)', async () => {
+  it('rechecks a remembered payment when the tab returns', async () => {
     const tree = await renderCheckout();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -1195,6 +1195,11 @@ describe('CheckoutScreen', () => {
 
     mockPendingRazorpayOrderId.push(SESSION.razorpayOrderId);
     mockResolvePaymentStatus.mockResolvedValue({ paid: true });
+    mockListOrders.mockResolvedValue({ orders: [PAID_ORDER] });
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
 
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
@@ -1207,16 +1212,12 @@ describe('CheckoutScreen', () => {
       SESSION.razorpayOrderId,
       'tok-1',
     );
-
-    expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
-    expect(tree.root.findByProps({ testID: 'checkout-empty' })).toBeDefined();
-    expect(mockPendingRazorpayOrderId).toHaveLength(0);
-
-    expect(() =>
+    expect(
       tree.root.findByProps({
         children: strings.payments.paymentSuccessTitle,
       }),
-    ).toThrow();
+    ).toBeDefined();
+    expect(mockPendingRazorpayOrderId).toHaveLength(0);
   });
 });
 

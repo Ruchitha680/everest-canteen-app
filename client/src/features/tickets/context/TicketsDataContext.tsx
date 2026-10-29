@@ -15,7 +15,6 @@ import { logger } from '../../../utils/logger';
 import {
   createTicketRequest,
   deleteTicketRequest,
-  fetchTickets,
   resolveTicketRequest,
   updateTicketRequest,
 } from '../services/ticketApi';
@@ -167,16 +166,9 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
         }
       }
     };
-    void fetchTickets(filters)
-      .then(async (remote) => {
-        if (active && remote) {
-          await applyRemote(remote);
-        }
-      })
-      .catch(() => undefined);
-    const unsubscribe = subscribeToTicketUpdates(filters, (next) => {
+    const unsubscribe = subscribeToTicketUpdates((next) => {
       void applyRemote(next);
-    });
+    }, filters);
     return () => {
       active = false;
       unsubscribe();

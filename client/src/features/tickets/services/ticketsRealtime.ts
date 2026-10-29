@@ -1,40 +1,14 @@
-import { Platform } from 'react-native';
 import { collection, onSnapshot, query } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '../../../services/firebase/firebase';
-import { subscribeToSseStream } from '../../../services/api/sseClient';
-import { logger } from '../../../utils/logger';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
-import { currentTokenOrNull, fetchTickets, toTicket } from './ticketApi';
+import { logger } from '../../../utils/logger';
+import {
+  REALTIME_INITIAL_TIMEOUT_MS,
+  subscribeWithRealtimeRecovery,
+} from '../../../services/realtimeRecovery';
+import { fetchTickets, toTicket } from './ticketApi';
 import type { Ticket, TicketFilters } from '../types';
-
-export const TICKETS_POLL_INTERVAL_MS = 5000;
-
-let warnedPollRefreshFailed = false;
-
-function streamPath(filters?: TicketFilters): string {
-  if (!filters) {
-    return '/api/v1/tickets/stream';
-  }
-  const params: string[] = [];
-  if (filters.status) {
-    params.push(`status=${encodeURIComponent(filters.status)}`);
-  }
-  if (filters.category) {
-    params.push(`category=${encodeURIComponent(filters.category)}`);
-  }
-  return params.length > 0
-    ? `/api/v1/tickets/stream?${params.join('&')}`
-    : '/api/v1/tickets/stream';
-}
-
-function realtimeTicketsSupported(): boolean {
-  return Platform.OS === 'web' && remoteSyncEnabled();
-}
-
-function realtimeTicketsSSESupported(): boolean {
-  return Platform.OS !== 'web' && remoteSyncEnabled();
-}
 
 function subscribeRemoteTickets(
   onTickets: (tickets: Ticket[]) => void,
@@ -56,99 +30,58 @@ function subscribeRemoteTickets(
 }
 
 export function subscribeToTicketUpdates(
-  filters: TicketFilters | undefined,
   onTickets: (tickets: Ticket[]) => void,
+  filters?: TicketFilters,
 ): () => void {
   if (!remoteSyncEnabled()) {
     return () => undefined;
   }
 
-  let pollTimer: ReturnType<typeof setInterval> | null = null;
+  let active = true;
+  let hasNewerData = false;
+  let initialFetchPending = true;
+  let initialFetchClaimedByRecovery = false;
+  const initialFetch = fetchTickets(filters);
 
-  const stopPolling = (): void => {
-    if (pollTimer !== null) {
-      clearInterval(pollTimer);
-      pollTimer = null;
-    }
-  };
-
-  const refreshOnce = async (): Promise<void> => {
-    try {
-      const remote = await fetchTickets(filters);
-      if (remote) {
-        onTickets(remote);
+  void initialFetch
+    .then((tickets) => {
+      initialFetchPending = false;
+      if (
+        active &&
+        !hasNewerData &&
+        !initialFetchClaimedByRecovery &&
+        tickets
+      ) {
+        hasNewerData = true;
+        onTickets(tickets);
       }
-    } catch (error) {
-      if (!warnedPollRefreshFailed) {
-        warnedPollRefreshFailed = true;
-        logger.warn(
-          'Ticket polling refresh failed: the ticket list stays on the last ' +
-            'known copy until a refresh succeeds.',
-          error,
-        );
+    })
+    .catch(() => {
+      initialFetchPending = false;
+    });
+
+  const unsubscribe = subscribeWithRealtimeRecovery<Ticket[]>({
+    subscribe: subscribeRemoteTickets,
+    refresh: () => {
+      if (initialFetchPending) {
+        initialFetchClaimedByRecovery = true;
+        return initialFetch;
       }
-    }
-  };
-
-  const startPolling = (): void => {
-    if (pollTimer === null) {
-      void refreshOnce();
-      pollTimer = setInterval(() => {
-        void refreshOnce();
-      }, TICKETS_POLL_INTERVAL_MS);
-    }
-  };
-
-  let unsubscribeLive: (() => void) | null = null;
-  if (realtimeTicketsSupported()) {
-    unsubscribeLive = subscribeRemoteTickets(onTickets, () => undefined);
-  } else if (realtimeTicketsSSESupported()) {
-    let fellBack = false;
-    const startFallbackPolling = (): void => {
-      if (!fellBack) {
-        fellBack = true;
-        startPolling();
-      }
-    };
-    try {
-      unsubscribeLive = subscribeRemoteTicketsSSE(
-        filters,
-        onTickets,
-        startFallbackPolling,
-      );
-    } catch {
-      startFallbackPolling();
-    }
-  } else {
-    startPolling();
-  }
-
-  return () => {
-    stopPolling();
-    unsubscribeLive?.();
-  };
-}
-
-function subscribeRemoteTicketsSSE(
-  filters: TicketFilters | undefined,
-  onTickets: (tickets: Ticket[]) => void,
-  onError?: () => void,
-): () => void {
-  return subscribeToSseStream({
-    path: streamPath(filters),
-    onPayload: (payload) => {
-      const raw = (payload as { tickets?: unknown } | null)?.tickets;
-      if (!Array.isArray(raw)) {
-        return;
-      }
-      const tickets = raw
-        .map((entry) =>
-          toTicket((entry ?? {}) as Parameters<typeof toTicket>[0]),
-        )
-        .filter((ticket): ticket is Ticket => ticket !== null);
+      return fetchTickets(filters);
+    },
+    onValue: (tickets) => {
+      hasNewerData = true;
       onTickets(tickets);
     },
-    onError,
-    getAuthToken: currentTokenOrNull,
+    onError: () =>
+      logger.warn(
+        'Ticket realtime listener failed; using a slower HTTP refresh until it recovers.',
+      ),
+    initialTimeoutMs: REALTIME_INITIAL_TIMEOUT_MS,
   });
+
+  return () => {
+    active = false;
+    unsubscribe();
+  };
 }

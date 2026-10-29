@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import {
   collection,
   onSnapshot,
@@ -8,14 +7,8 @@ import {
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '../../../services/firebase/firebase';
-import { subscribeToSseStream } from '../../../services/api/sseClient';
-import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import type { OrderSummary } from '../../orders/types';
 import { isOrderSummary } from '../../orders/services/orderSummaryGuard';
-
-export function realtimeKitchenSSESupported(): boolean {
-  return Platform.OS !== 'web' && remoteSyncEnabled();
-}
 
 function toOrderSummary(data: unknown): OrderSummary | null {
   return isOrderSummary(data) ? data : null;
@@ -47,26 +40,4 @@ export function subscribeRemotePendingOrders(
     },
     () => onError?.(),
   );
-}
-
-export function subscribeRemotePendingOrdersSSE(
-  onOrders: (orders: OrderSummary[]) => void,
-  onError?: () => void,
-  getAuthToken?: () => Promise<string | null>,
-): () => void {
-  return subscribeToSseStream({
-    path: '/api/v1/kitchen/orders/stream',
-    onPayload: (payload) => {
-      const raw = (payload as { orders?: unknown } | null)?.orders;
-      if (!Array.isArray(raw)) {
-        return;
-      }
-      const orders = raw
-        .map(toOrderSummary)
-        .filter((order): order is OrderSummary => order !== null);
-      onOrders(orders);
-    },
-    onError,
-    getAuthToken,
-  });
 }

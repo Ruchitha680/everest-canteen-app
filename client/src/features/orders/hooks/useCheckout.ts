@@ -4,7 +4,6 @@ import { Platform } from 'react-native';
 import { useSession } from '../../auth/context/SessionContext';
 import { useCart } from '../../cart/context/CartContext';
 import { setCart } from '../../cart/services/cartApi';
-import { listOrders } from '../services/ordersApi';
 import type {
   CartLine,
   CartTotals,
@@ -15,6 +14,7 @@ import {
   confirmAndCreateOrder,
   createCheckoutSession,
 } from '../../payments/services/paymentsApi';
+import { listOrders } from '../services/ordersApi';
 import {
   clearPendingPayment,
   storePendingPayment,
@@ -89,6 +89,11 @@ export function useCheckout({
   const [pendingSuccessOrderId, setPendingSuccessOrderId] = useState<
     string | null
   >(null);
+  const successCheckStateRef = useRef({
+    orderId: '',
+    attempts: 0,
+    lastCheckAt: 0,
+  });
 
   const openSuccessPopup = useCallback(() => {
     setPendingSuccessOrderId(null);
@@ -113,11 +118,17 @@ export function useCheckout({
     }
 
     let cancelled = false;
+    let checking = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    if (successCheckStateRef.current.orderId !== pendingSuccessOrderId) {
+      successCheckStateRef.current = {
+        orderId: pendingSuccessOrderId,
+        attempts: 0,
+        lastCheckAt: 0,
+      };
+    }
 
-    const hasOrder = (list: OrderSummary[] | undefined) =>
-      !!list?.some((order) => order.razorpayOrderId === pendingSuccessOrderId);
-
-    const reveal = () => {
+    const reveal = (): void => {
       if (cancelled) {
         return;
       }
@@ -125,27 +136,100 @@ export function useCheckout({
       openSuccessPopup();
     };
 
-    if (hasOrder(orders)) {
-      reveal();
-      return;
-    }
+    const scheduleRetry = (): void => {
+      if (
+        cancelled ||
+        successCheckStateRef.current.attempts >= 12 ||
+        retryTimer !== null
+      ) {
+        return;
+      }
+      const elapsed = Date.now() - successCheckStateRef.current.lastCheckAt;
+      retryTimer = setTimeout(
+        () => {
+          retryTimer = null;
+          void check();
+        },
+        Math.max(0, 30_000 - elapsed),
+      );
+    };
 
-    void session
-      .getIdToken()
-      .then((token) => (token ? listOrders(token) : null))
-      .then((response) => {
-        if (hasOrder(response?.orders)) {
-          reveal();
+    const check = async (force = false): Promise<void> => {
+      if (cancelled || checking) {
+        return;
+      }
+      if (
+        orders.some((order) => order.razorpayOrderId === pendingSuccessOrderId)
+      ) {
+        reveal();
+        return;
+      }
+      const elapsed = Date.now() - successCheckStateRef.current.lastCheckAt;
+      if (
+        !force &&
+        successCheckStateRef.current.lastCheckAt > 0 &&
+        elapsed < 30_000
+      ) {
+        scheduleRetry();
+        return;
+      }
+      checking = true;
+      successCheckStateRef.current.attempts += 1;
+      successCheckStateRef.current.lastCheckAt = Date.now();
+      try {
+        const token = await session.getIdToken();
+        if (token) {
+          const response = await listOrders(token);
+          if (
+            !cancelled &&
+            response.orders.some(
+              (order) => order.razorpayOrderId === pendingSuccessOrderId,
+            )
+          ) {
+            reveal();
+            return;
+          }
         }
-      })
-      .catch(() => undefined);
+      } catch {
+        // Keep the pending confirmation and retry at a slower interval.
+      } finally {
+        checking = false;
+      }
+      scheduleRetry();
+    };
 
+    const onReturn = (): void => {
+      if (
+        typeof document === 'undefined' ||
+        document.visibilityState === 'visible'
+      ) {
+        if (retryTimer !== null) {
+          clearTimeout(retryTimer);
+          retryTimer = null;
+        }
+        void check(true);
+      }
+    };
+
+    void check();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onReturn);
+      window.addEventListener('focus', onReturn);
+    }
     return () => {
       cancelled = true;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onReturn);
+        window.removeEventListener('focus', onReturn);
+      }
     };
   }, [openSuccessPopup, orders, pendingSuccessOrderId, session]);
 
   const { setPendingConfirmOrderId } = usePaymentTracking({
+    orders,
     refreshOrders,
     onPaidConfirmed: armSuccessPopup,
   });

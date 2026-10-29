@@ -6,7 +6,6 @@ import { TicketsDataProvider, useTicketsData } from './TicketsDataContext';
 import {
   createTicketRequest,
   deleteTicketRequest,
-  fetchTickets,
   resolveTicketRequest,
   updateTicketRequest,
 } from '../services/ticketApi';
@@ -19,7 +18,6 @@ jest.mock('../../menu/services/menuApi', () => ({
 }));
 jest.mock('../services/ticketApi', () => ({
   createTicketRequest: jest.fn(),
-  fetchTickets: jest.fn(),
   resolveTicketRequest: jest.fn(),
   updateTicketRequest: jest.fn(),
   deleteTicketRequest: jest.fn(),
@@ -32,7 +30,6 @@ jest.mock('../../auth/context/SessionContext', () => ({
 }));
 
 const mockRemoteSyncEnabled = jest.mocked(remoteSyncEnabled);
-const mockFetchTickets = jest.mocked(fetchTickets);
 const mockCreateTicket = jest.mocked(createTicketRequest);
 const mockUpdateTicket = jest.mocked(updateTicketRequest);
 const mockResolveTicket = jest.mocked(resolveTicketRequest);
@@ -77,6 +74,7 @@ const DRAFT: TicketDraft = {
 let snapshot: ReturnType<typeof useTicketsData> | null = null;
 
 let pushTickets: ((tickets: Ticket[]) => void) | null = null;
+let initialTickets: Ticket[] = [];
 
 function ctx() {
   if (!snapshot) {
@@ -97,6 +95,13 @@ async function renderTree(children: React.ReactNode) {
       <TicketsDataProvider>{children}</TicketsDataProvider>,
     );
   });
+  if (initialTickets.length > 0) {
+    const seeded = initialTickets;
+    initialTickets = [];
+    await act(async () => {
+      pushTickets?.(seeded);
+    });
+  }
   return tree;
 }
 
@@ -104,10 +109,10 @@ describe('TicketsDataContext', () => {
   beforeEach(() => {
     snapshot = null;
     pushTickets = null;
+    initialTickets = [];
     mockRemoteSyncEnabled.mockReturnValue(true);
     makeSession('user-1', 'user');
-    mockFetchTickets.mockResolvedValue([]);
-    mockSubscribe.mockImplementation((_options, onTickets) => {
+    mockSubscribe.mockImplementation((onTickets) => {
       pushTickets = onTickets;
       return () => {
         pushTickets = null;
@@ -119,33 +124,27 @@ describe('TicketsDataContext', () => {
     makeSession(null, null);
     await renderTree(<Reader />);
     expect(ctx().tickets).toEqual([]);
-    expect(mockFetchTickets).not.toHaveBeenCalled();
+    expect(mockSubscribe).not.toHaveBeenCalled();
   });
 
-  it('hydrates from the API scoped to the viewer and stays live', async () => {
+  it('hydrates from the live snapshot scoped to the viewer', async () => {
     const mine = makeTicket();
-    mockFetchTickets.mockResolvedValue([mine]);
+    initialTickets = [mine];
 
     await renderTree(<Reader />);
 
     expect(ctx().tickets).toEqual([mine]);
-    expect(mockFetchTickets).toHaveBeenCalledWith({
-      status: 'Open',
-      category: 'electrician',
-    });
     expect(mockSubscribe).toHaveBeenCalledWith(
-      { status: 'Open', category: 'electrician' },
       expect.any(Function),
+      expect.objectContaining({ status: 'Open', category: 'electrician' }),
     );
   });
 
-  it('does not resubscribe or refetch when a filter set changes nothing', async () => {
-    mockFetchTickets.mockClear();
+  it('does not resubscribe when a filter set changes nothing', async () => {
     mockSubscribe.mockClear();
 
     await renderTree(<Reader />);
 
-    expect(mockFetchTickets).toHaveBeenCalledTimes(1);
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
 
     await act(async () => {
@@ -153,7 +152,6 @@ describe('TicketsDataContext', () => {
       ctx().setFilters({ category: 'electrician' });
     });
 
-    expect(mockFetchTickets).toHaveBeenCalledTimes(1);
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
   });
 
@@ -186,7 +184,7 @@ describe('TicketsDataContext', () => {
 
   it('reportTicket keeps state intact and returns false on failure', async () => {
     const existing = makeTicket({ id: 'TKT-300003' });
-    mockFetchTickets.mockResolvedValue([existing]);
+    initialTickets = [existing];
     mockCreateTicket.mockRejectedValue(new Error('offline'));
 
     await renderTree(<Reader />);
@@ -294,7 +292,7 @@ describe('TicketsDataContext', () => {
   it('keeps an edited ticket at its old version while the edit form is open and reveals it on close', async () => {
     const existing = makeTicket({ title: 'Fan noisy' });
     const edited = makeTicket({ title: 'Rewired fan' });
-    mockFetchTickets.mockResolvedValue([existing]);
+    initialTickets = [existing];
     mockUpdateTicket.mockResolvedValue(edited);
 
     await renderTree(<Reader />);
@@ -326,7 +324,7 @@ describe('TicketsDataContext', () => {
   it('filters the edited ticket from realtime snapshots until the form closes', async () => {
     const existing = makeTicket({ title: 'Fan noisy' });
     const edited = makeTicket({ title: 'Rewired fan', category: 'plumber' });
-    mockFetchTickets.mockResolvedValue([existing]);
+    initialTickets = [existing];
 
     await renderTree(<Reader />);
 
@@ -351,7 +349,7 @@ describe('TicketsDataContext', () => {
     const existing = makeTicket({ title: 'Fan noisy' });
     const edited = makeTicket({ title: 'Rewired fan' });
     let resolveUpdate!: (ticket: Ticket) => void;
-    mockFetchTickets.mockResolvedValue([existing]);
+    initialTickets = [existing];
     mockUpdateTicket.mockImplementation(
       () =>
         new Promise<Ticket>((resolve) => {
@@ -408,7 +406,7 @@ describe('TicketsDataContext', () => {
   it('resolveTicket drops the ticket from the Open view and serves it under Resolved', async () => {
     const existing = makeTicket();
     const resolved = makeTicket({ status: 'Resolved' });
-    mockFetchTickets.mockResolvedValue([existing]);
+    initialTickets = [existing];
     mockResolveTicket.mockResolvedValue(resolved);
 
     await renderTree(<Reader />);
@@ -422,9 +420,11 @@ describe('TicketsDataContext', () => {
 
     expect(ctx().tickets).toEqual([]);
 
-    mockFetchTickets.mockResolvedValue([resolved]);
     await act(async () => {
       ctx().setFilters({ status: 'Resolved' });
+    });
+    await act(async () => {
+      pushTickets?.([resolved]);
     });
 
     expect(ctx().tickets[0]?.status).toBe('Resolved');
@@ -432,7 +432,7 @@ describe('TicketsDataContext', () => {
 
   it('deleteTicket removes the ticket from the collection on success', async () => {
     const existing = makeTicket();
-    mockFetchTickets.mockResolvedValue([existing]);
+    initialTickets = [existing];
     mockDeleteTicket.mockResolvedValue({ deleted: true });
 
     await renderTree(<Reader />);
@@ -450,7 +450,7 @@ describe('TicketsDataContext', () => {
 
   it('deleteTicket keeps the ticket and returns false on failure', async () => {
     const existing = makeTicket();
-    mockFetchTickets.mockResolvedValue([existing]);
+    initialTickets = [existing];
     mockDeleteTicket.mockResolvedValue(null);
 
     await renderTree(<Reader />);
