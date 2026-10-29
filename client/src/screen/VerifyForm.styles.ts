@@ -1,24 +1,12 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../theme/theme';
 import {
-  INTRO_SUBTITLE_LINE_HEIGHT,
-  INTRO_SUBTITLE_SIZE,
   INTRO_TITLE_FONT,
-  INTRO_TITLE_LINE_HEIGHT_COMPACT,
-  INTRO_TITLE_LINE_HEIGHT_WIDE,
-  INTRO_TITLE_SIZE_COMPACT,
-  INTRO_TITLE_SIZE_WIDE,
   FORM_MAX_WIDTH,
 } from '../features/auth/utils/layoutConstants';
 import { spacing } from '../theme/spacing';
-import { typography } from '../theme/typography';
 
-export const createStyles = (
-  theme: Theme,
-  isCompact: boolean,
-  scales?: (base: number) => number,
-) => {
-  const s = scales ?? ((base: number) => Math.round(base));
+export const createStyles = (theme: Theme, isCompact: boolean) => {
   return StyleSheet.create({
     content: {
       flex: 1,
@@ -34,27 +22,28 @@ export const createStyles = (
       maxWidth: FORM_MAX_WIDTH,
     },
     backLink: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
+      fontFamily: theme.typography.family.semibold,
+      fontSize: theme.typography.size.sm,
+      lineHeight: theme.typography.lineHeight[14],
       color: theme.colors.textSecondary,
       marginBottom: spacing.l,
     },
     title: {
       fontFamily: INTRO_TITLE_FONT,
-      fontSize: s(isCompact ? INTRO_TITLE_SIZE_COMPACT : INTRO_TITLE_SIZE_WIDE),
-      lineHeight: s(
-        isCompact
-          ? INTRO_TITLE_LINE_HEIGHT_COMPACT
-          : INTRO_TITLE_LINE_HEIGHT_WIDE,
-      ),
+      fontSize: isCompact
+        ? theme.typography.size[20]
+        : theme.typography.size[24],
+      lineHeight: isCompact
+        ? theme.typography.lineHeight[20]
+        : theme.typography.lineHeight[24],
       color: theme.colors.introTitle,
       textAlign: 'left',
       marginBottom: spacing.s,
     },
     subtitle: {
-      fontFamily: typography.family.regular,
-      fontSize: s(INTRO_SUBTITLE_SIZE),
-      lineHeight: s(INTRO_SUBTITLE_LINE_HEIGHT),
+      fontFamily: theme.typography.family.regular,
+      fontSize: theme.typography.size[14],
+      lineHeight: theme.typography.lineHeight[14],
       color: theme.colors.introMuted,
       textAlign: 'left',
       marginBottom: spacing.l,
@@ -67,16 +56,17 @@ export const createStyles = (
       marginTop: spacing.m,
     },
     hint: {
-      fontFamily: typography.family.regular,
-      fontSize: 11,
-      lineHeight: 20,
+      fontFamily: theme.typography.family.regular,
+      fontSize: theme.typography.size[12],
+      lineHeight: theme.typography.lineHeight[12],
       color: theme.colors.textSecondary,
       textAlign: 'center',
       marginTop: spacing.s,
     },
     recheckLink: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
+      fontFamily: theme.typography.family.semibold,
+      fontSize: theme.typography.size.sm,
+      lineHeight: theme.typography.lineHeight[14],
       color: theme.colors.error,
       textAlign: 'center',
       marginTop: spacing.m,

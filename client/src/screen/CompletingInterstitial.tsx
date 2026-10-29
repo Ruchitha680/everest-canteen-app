@@ -1,5 +1,6 @@
+import { AppText as Text } from '../components/AppText/AppText';
 import { useMemo } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import strings from '../constants/strings.json';
 import { useTheme } from '../theme/ThemeProvider';

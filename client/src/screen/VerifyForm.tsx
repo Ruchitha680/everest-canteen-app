@@ -1,11 +1,6 @@
+import { AppText as Text } from '../components/AppText/AppText';
 import { useMemo } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 
 import strings from '../constants/strings.json';
@@ -13,11 +8,9 @@ import { AppTextInput } from '../components/AppTextInput/AppTextInput';
 import { AppButton } from '../components/AppButton/AppButton';
 import { KeyboardAvoidingContainer } from '../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { BrandHeader } from '../features/auth/components/BrandHeader/BrandHeader';
-import { SUBMIT_LABEL_SIZE } from '../features/auth/utils/layoutConstants';
 import type { DetectionState } from '../features/auth/types';
 import { dimensions } from '../theme/dimensions';
 import { useTheme } from '../theme/ThemeProvider';
-import { scale as scaleByWidth } from '../utils/responsive';
 import { createStyles } from './VerifyForm.styles';
 
 export function VerifyForm({
@@ -46,10 +39,7 @@ export function VerifyForm({
   const isCompact = width <= dimensions.mobileMaxWidth;
 
   const styles = useMemo(
-    () =>
-      createStyles(theme, isCompact, (base: number) =>
-        scaleByWidth(width, base),
-      ),
+    () => createStyles(theme, isCompact),
     [theme, isCompact, width],
   );
 
@@ -102,7 +92,7 @@ export function VerifyForm({
                 onPress={onSubmit}
                 disabled={submitDisabled}
                 loading={busy}
-                labelStyle={{ fontSize: SUBMIT_LABEL_SIZE }}
+                labelStyle={{ fontSize: theme.typography.size.sm }}
               />
             </View>
 
@@ -137,7 +127,7 @@ export function VerifyForm({
                     label={strings.auth.signIn}
                     onPress={() => router.replace('/sign-in')}
                     testID="verify-go-signin"
-                    labelStyle={{ fontSize: SUBMIT_LABEL_SIZE }}
+                    labelStyle={{ fontSize: theme.typography.size.sm }}
                   />
                 </View>
               ) : null}

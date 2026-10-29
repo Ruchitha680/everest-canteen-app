@@ -1,6 +1,5 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../theme/theme';
-import { typography } from '../theme/typography';
 
 export const createStyles = (theme: Theme) =>
   StyleSheet.create({
@@ -10,8 +9,9 @@ export const createStyles = (theme: Theme) =>
       justifyContent: 'center',
     },
     completingText: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
+      fontFamily: theme.typography.family.semibold,
+      fontSize: theme.typography.size.md,
+      lineHeight: theme.typography.lineHeight[16],
       color: theme.colors.textSecondary,
       textAlign: 'center',
     },
