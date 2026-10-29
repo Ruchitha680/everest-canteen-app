@@ -9,6 +9,7 @@ import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
 import type { MenuItem } from '../../types';
+import type { Role } from '../../../auth/types';
 import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
 import { createStyles } from './MenuItemCard.styles';
 import { FoodImage } from '../FoodImage/FoodImage';
@@ -16,7 +17,7 @@ import { QuantityStepper } from '../../../../components/QuantityStepper/Quantity
 
 interface MenuItemCardProps {
   item: MenuItem;
-  role: 'chef' | 'user';
+  role: Role;
   quantity?: number;
   onIncrement?: (itemId: string) => void;
   onDecrement?: (itemId: string) => void;
@@ -47,7 +48,7 @@ export const MenuItemCard = memo(function MenuItemCard({
   return (
     <View style={styles.card} testID={`menu-item-${item.id}`}>
       <View style={styles.body}>
-        <View style={styles.thumb}>
+        <View style={styles.thumb} testID={`menu-thumb-${item.id}`}>
           <FoodImage
             uri={item.imageUrl}
             label={item.name}
