@@ -1,5 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';

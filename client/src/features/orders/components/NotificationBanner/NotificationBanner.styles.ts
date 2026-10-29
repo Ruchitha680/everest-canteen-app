@@ -7,6 +7,7 @@ export const createStyles = ({
   radius,
   spacing,
   shadow,
+  typography,
 }: Theme) =>
   StyleSheet.create({
     shadowWrap: {
@@ -48,7 +49,8 @@ export const createStyles = ({
     },
     iconLetter: {
       fontFamily: fonts.semibold,
-      fontSize: 16,
+      fontSize: typography.size[16],
+      lineHeight: typography.lineHeight[16],
       color: colors.muted,
     },
     textColumn: {
@@ -57,16 +59,15 @@ export const createStyles = ({
     },
     heading: {
       fontFamily: fonts.extrabold,
-      fontSize: 15,
-      lineHeight: 20,
+      fontSize: typography.size[16],
+      lineHeight: typography.lineHeight[16],
       color: colors.heading,
     },
     body: {
       fontFamily: fonts.regular,
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
       color: colors.textSecondary,
-      flexShrink: 1,
       minWidth: 0,
     },
     enableButton: {
@@ -84,7 +85,7 @@ export const createStyles = ({
     },
     enableLabel: {
       fontFamily: fonts.semibold,
-      fontSize: 15,
+      fontSize: typography.size[14],
       color: colors.muted,
     },
     closeButton: {

@@ -78,7 +78,7 @@ export function createStyles(
     message: {
       fontFamily: theme.typography.family.regular,
       fontSize: theme.typography.size.sm,
-      lineHeight: theme.typography.size.sm + 6,
+      lineHeight: theme.typography.lineHeight[14],
       color: theme.colors.textSecondary,
       textAlign: 'center',
       paddingHorizontal: theme.spacing.sm,

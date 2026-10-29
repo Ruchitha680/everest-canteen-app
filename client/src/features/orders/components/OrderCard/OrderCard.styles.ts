@@ -141,7 +141,7 @@ export const createStyles = ({
     cookingRequestText: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.xs,
-      lineHeight: typography.size.xs + 4,
+      lineHeight: typography.lineHeight[12],
       color: colors.accent,
       ...typography.wrap,
     },

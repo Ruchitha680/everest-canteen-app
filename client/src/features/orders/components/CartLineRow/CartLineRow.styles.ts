@@ -32,8 +32,8 @@ export const createStyles = (
     },
     name: {
       fontFamily: typography.family.regular,
-      fontSize: s(typography.size.sm),
-      lineHeight: s(typography.size.sm + 4),
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
       color: colors.heading,
       ...typography.wrap,
     },
@@ -87,7 +87,7 @@ export const createStyles = (
     },
     price: {
       fontFamily: fonts.bold,
-      fontSize: s(18),
+      fontSize: typography.size[18],
       color: colors.accent,
     },
   });

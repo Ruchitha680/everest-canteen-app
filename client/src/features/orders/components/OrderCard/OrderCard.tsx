@@ -1,5 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, View, Text } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import type { OrderSummary } from '../../types';
 import { useSession } from '../../../auth/context/SessionContext';

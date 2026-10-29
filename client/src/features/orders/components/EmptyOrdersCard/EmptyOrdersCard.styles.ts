@@ -24,7 +24,7 @@ export const createStyles = (
     },
     text: {
       fontFamily: fonts.regular,
-      fontSize: s(typography.size.md),
+      fontSize: typography.size.md,
       color: colors.muted,
       textAlign: 'center',
     },

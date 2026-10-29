@@ -39,12 +39,14 @@ export const createStyles = (
     },
     label: {
       fontFamily: fonts.semibold,
-      fontSize: 16,
+      fontSize: typography.size[16],
+      lineHeight: typography.lineHeight[16],
       color: colors.textOnAccent,
     },
     amount: {
       fontFamily: typography.family.medium,
-      fontSize: 14,
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
       color: colors.textOnAccent,
     },
     content: {

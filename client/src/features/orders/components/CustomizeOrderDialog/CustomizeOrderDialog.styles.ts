@@ -24,7 +24,7 @@ export const createStyles = ({
       ...typography.wrap,
       fontFamily: typography.family.regular,
       fontSize: typography.size.xs,
-      lineHeight: typography.size.xs + 4,
+      lineHeight: typography.lineHeight[12],
       color: colors.error,
       marginTop: spacing.xs,
       marginBottom: spacing.md,

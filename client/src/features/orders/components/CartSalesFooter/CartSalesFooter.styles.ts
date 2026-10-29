@@ -27,7 +27,7 @@ export const createStyles = (
     },
     totalValue: {
       fontFamily: fonts.bold,
-      fontSize: s(typography.size.lg),
+      fontSize: typography.size.lg,
       color: colors.orangeValue,
     },
     feeDisclaimer: {
@@ -49,7 +49,7 @@ export const createStyles = (
       ...typography.wrap,
       fontFamily: typography.family.regular,
       fontSize: typography.size.xs,
-      lineHeight: typography.size.xs + 4,
+      lineHeight: typography.lineHeight[12],
       color: colors.warningText,
     },
   });
