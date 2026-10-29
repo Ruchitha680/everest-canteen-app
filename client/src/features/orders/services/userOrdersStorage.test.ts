@@ -223,8 +223,11 @@ describe('order counts storage', () => {
   });
 
   it('drops the counts when a complete list is cached', async () => {
-    const AsyncStorage = await import('@react-native-async-storage/async-storage');
-    (AsyncStorage.getItem as jest.Mock).mockImplementation((key: string) => {
+    const AsyncStorage = jest.requireMock('@react-native-async-storage/async-storage') as {
+      getItem: jest.Mock;
+      removeItem: jest.Mock;
+    };
+    AsyncStorage.getItem.mockImplementation((key: string) => {
       if (key === 'orders.user.v1.uid') return Promise.resolve('user-1');
       return Promise.resolve(null);
     });
