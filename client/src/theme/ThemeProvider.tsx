@@ -12,6 +12,7 @@ import { getTheme, type Theme } from './theme';
 
 const ThemeContext = createContext<Theme | undefined>(undefined);
 const ActiveSchemeContext = createContext<ColorSchemeName | null>(null);
+const DEFAULT_THEME = getTheme('light');
 
 interface ThemeProviderProps {
   children: ReactNode;
@@ -67,6 +68,10 @@ export function useTheme(): Theme {
     throw new Error('useTheme must be used within a ThemeProvider');
   }
   return theme;
+}
+
+export function useThemeOrDefault(): Theme {
+  return useContext(ThemeContext) ?? DEFAULT_THEME;
 }
 
 export function useActiveColorScheme(): ColorSchemeName | null {

@@ -62,7 +62,6 @@
   },
   "devDependencies": {
     "@expo-google-fonts/material-symbols": "^0.4.44",
-    "@expo-google-fonts/playfair-display": "^0.4.2",
     "@expo-google-fonts/poppins": "^0.4.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.1",

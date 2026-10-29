@@ -16,10 +16,6 @@ import {
   Poppins_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/poppins';
-import {
-  Fraunces_700Bold,
-  Fraunces_500Medium,
-} from '@expo-google-fonts/fraunces';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { FontDisplay } from 'expo-font';
 import { Stack, router } from 'expo-router';
@@ -52,8 +48,6 @@ const WEB_FONT_FAMILIES = [
   'Poppins_600SemiBold',
   'Poppins_700Bold',
   'Poppins_800ExtraBold',
-  'Fraunces_700Bold',
-  'Fraunces_500Medium',
   'MaterialSymbols_400Regular',
 ] as const;
 
@@ -211,14 +205,6 @@ export default function RootLayout() {
     },
     Poppins_800ExtraBold: {
       uri: Poppins_800ExtraBold,
-      display: FontDisplay.BLOCK,
-    },
-    Fraunces_700Bold: {
-      uri: Fraunces_700Bold,
-      display: FontDisplay.BLOCK,
-    },
-    Fraunces_500Medium: {
-      uri: Fraunces_500Medium,
       display: FontDisplay.BLOCK,
     },
     MaterialSymbols_400Regular: {

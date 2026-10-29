@@ -47,7 +47,7 @@ This project allows the user to order food from the canteen where user can able 
 ## Tech Stack
 
 - **Frontend** — [React Native](https://reactnative.dev) with [Expo](https://expo.dev) ([React Native Web](https://necolas.github.io/react-native-web/) for the web build, [Expo Router](https://docs.expo.dev/router/introduction/) for navigation, [TypeScript](https://www.typescriptlang.org)), supporting Android & Web.
-    - **UI & styling** — custom theme (`client/src/theme/`), fonts via [@expo-google-fonts](https://www.npmjs.com/package/@expo-google-fonts/poppins) (Poppins, Playfair Display), icons via [lucide-react-native](https://lucide.dev) and [@expo/vector-icons](https://docs.expo.dev/guides/icons/).
+    - **UI & styling** — custom theme (`client/src/theme/`), Poppins fonts via [@expo-google-fonts](https://www.npmjs.com/package/@expo-google-fonts/poppins), icons via [lucide-react-native](https://lucide.dev) and [@expo/vector-icons](https://docs.expo.dev/guides/icons/).
     - **Local storage** — [@react-native-async-storage/async-storage](https://react-native-async-storage.github.io/async-storage/).
 
 - **Backend** — [Node.js](https://nodejs.org) + [Express](https://expressjs.com) hosted as [Firebase Cloud Functions](https://firebase.google.com/docs/functions), using the [Firebase Admin SDK](https://firebase.google.com/docs/reference/admin/node).

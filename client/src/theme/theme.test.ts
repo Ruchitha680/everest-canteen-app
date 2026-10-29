@@ -142,20 +142,13 @@ describe('theme', () => {
 
   it('exposes Poppins text weights and icon glyphs by exact loadable names', () => {
     const fontEntries = Object.entries(getTheme('light').fonts);
-    expect(fontEntries).toHaveLength(8);
+    expect(fontEntries).toHaveLength(6);
     fontEntries.forEach(([key, name]) => {
       if (key === 'icons') {
         expect(name).toBe('MaterialSymbols_400Regular');
         return;
       }
-      if (key === 'heading') {
-        expect(name).toBe('Fraunces_700Bold');
-        return;
-      }
-      if (key === 'label') {
-        expect(name).toBe('Fraunces_500Medium');
-        return;
-      }
+      if (key === 'icons') return;
       expect(['regular', 'medium', 'semibold', 'bold', 'extrabold']).toContain(
         key,
       );
@@ -169,16 +162,51 @@ describe('theme', () => {
     const schemes = ['light', 'dark'] as const;
     schemes.forEach((scheme) => {
       const theme = getTheme(scheme);
-      const fontNames = new Set(Object.values(theme.fonts));
+      const fontNames = new Set<string>(Object.values(theme.fonts));
       const colorValues = new Set<string>(Object.values(theme.colors));
       Object.values(theme.typography.textStyles).forEach((style) => {
         expect(fontNames.has(style.fontFamily)).toBe(true);
         expect(typeof style.fontSize).toBe('number');
+        expect(typeof style.lineHeight).toBe('number');
+        expect(typeof style.letterSpacing).toBe('number');
+        expect(style.fontFamily).not.toBe(theme.fonts.icons);
         if ('color' in style && style.color !== undefined) {
           expect(colorValues.has(style.color)).toBe(true);
         }
       });
     });
+  });
+
+  it('provides a compact shared size scale and named text roles', () => {
+    const { typography } = getTheme('light');
+    expect(
+      Object.values(typography.size).filter(
+        (value) => typeof value === 'number',
+      ),
+    ).toEqual(expect.arrayContaining([12, 14, 16, 18, 20, 24, 28, 32, 40, 48]));
+    expect(typography.textStyles).toEqual(
+      expect.objectContaining({
+        screenTitle: expect.any(Object),
+        screenTitleWide: expect.any(Object),
+        sectionTitle: expect.any(Object),
+        cardTitle: expect.any(Object),
+        body: expect.any(Object),
+        smallBody: expect.any(Object),
+        caption: expect.any(Object),
+        label: expect.any(Object),
+        button: expect.any(Object),
+        badge: expect.any(Object),
+        price: expect.any(Object),
+        input: expect.any(Object),
+        link: expect.any(Object),
+        error: expect.any(Object),
+        toastTitle: expect.any(Object),
+        toastBody: expect.any(Object),
+      }),
+    );
+    expect(typography.size[14]).toBe(14);
+    expect(typography.size[16]).toBe(16);
+    expect(typography.iconSize.md).toBe(20);
   });
 
   it('keeps mode-neutral numeric scales identical across modes', () => {
