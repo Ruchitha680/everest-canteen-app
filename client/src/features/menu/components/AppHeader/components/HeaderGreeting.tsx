@@ -1,5 +1,6 @@
+import { AppText as Text } from '../../../../../components/AppText/AppText';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Text, View } from 'react-native';
+import { Animated, View } from 'react-native';
 import strings from '../../../../../constants/strings.json';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import type { Role } from '../../../../auth/types';

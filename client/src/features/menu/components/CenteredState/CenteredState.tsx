@@ -1,5 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
-import { Text, type TextStyle, View } from 'react-native';
+import { type TextStyle, View } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './CenteredState.styles';

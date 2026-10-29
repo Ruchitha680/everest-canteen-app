@@ -32,9 +32,9 @@ export const createStyles = ({ colors, spacing, typography, fonts }: Theme) =>
     },
     addIcon: {
       fontFamily: fonts.medium,
-      fontSize: typography.size.md + 2,
+      fontSize: typography.size[18],
       color: colors.accent,
-      lineHeight: typography.size.md + 2,
+      lineHeight: typography.size[18],
       textAlign: 'center',
     },
   });

@@ -78,7 +78,7 @@ export const createStyles = (
       backgroundColor: colors.accentSoft,
     },
     iconGlyph: {
-      fontSize: typography.size.lg - 4,
+      fontSize: typography.size[16],
     },
     iconGlyphSelected: {
       fontSize: typography.size.lg,

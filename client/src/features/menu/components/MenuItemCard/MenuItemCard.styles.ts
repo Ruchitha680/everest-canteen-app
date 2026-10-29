@@ -42,14 +42,14 @@ export const createStyles = (
     },
     name: {
       fontFamily: fonts.bold,
-      fontSize: s(typography.size.md),
+      fontSize: typography.size.md,
       color: colors.heading,
     },
     description: {
       fontFamily: typography.family.regular,
-      fontSize: s(typography.size.sm),
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
-      lineHeight: s(typography.size.sm + 4),
+      lineHeight: typography.lineHeight[14],
     },
     priceRow: {
       flexDirection: 'row',
@@ -58,12 +58,12 @@ export const createStyles = (
     },
     price: {
       fontFamily: fonts.bold,
-      fontSize: s(typography.size.md),
+      fontSize: typography.size.md,
       color: colors.accent,
     },
     minNote: {
       fontFamily: typography.family.regular,
-      fontSize: s(typography.size.xs),
+      fontSize: typography.size.xs,
       color: colors.muted,
     },
     badgeRow: {
@@ -83,7 +83,7 @@ export const createStyles = (
     },
     unavailableText: {
       fontFamily: typography.family.semibold,
-      fontSize: s(typography.size.xs),
+      fontSize: typography.size.xs,
       color: colors.textSecondary,
     },
     footer: {
@@ -123,7 +123,7 @@ export const createStyles = (
       borderColor: colors.deleteBorder,
     },
     actionIcon: {
-      fontSize: s(typography.size.sm),
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
     deleteIcon: {
@@ -131,7 +131,7 @@ export const createStyles = (
     },
     actionLabel: {
       fontFamily: typography.family.medium,
-      fontSize: s(typography.size.xs),
+      fontSize: typography.size.xs,
       color: colors.textSecondary,
     },
     restoreLabel: {

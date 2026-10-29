@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { AppText as Text } from '../../../../../components/AppText/AppText';
+import { Pressable, View } from 'react-native';
 import type { MenuTab } from '../../../types';
 import strings from '../../../../../constants/strings.json';
 import { useTheme } from '../../../../../theme/ThemeProvider';

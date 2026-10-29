@@ -24,7 +24,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     body: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
-      lineHeight: typography.size.sm + 6,
+      lineHeight: typography.lineHeight[14],
       color: colors.textSecondary,
       textAlign: 'center',
     },

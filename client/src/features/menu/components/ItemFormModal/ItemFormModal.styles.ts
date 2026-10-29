@@ -91,7 +91,7 @@ export const createStyles = ({
     },
     quantitySymbol: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.sm + 2,
+      fontSize: typography.size[16],
       color: colors.accent,
     },
     quantitySymbolDisabled: {

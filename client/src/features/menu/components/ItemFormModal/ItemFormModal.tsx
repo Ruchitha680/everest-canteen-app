@@ -1,10 +1,10 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
-  Text,
   View,
 } from 'react-native';
 import { Images, Upload } from 'lucide-react-native';
