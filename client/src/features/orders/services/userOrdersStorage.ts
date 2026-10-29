@@ -7,6 +7,7 @@ import { isOrderCounts, isOrderSummary } from './orderSummaryGuard';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { logger } from '../../../utils/logger';
 import { subscribeRemoteUserOrders } from './orderRealtime';
+import { listOrders } from './ordersApi';
 
 export const USER_ORDERS_STORAGE_KEY = 'orders.user.v1';
 export const USER_ORDER_COUNTS_STORAGE_KEY = 'orders.user.v1.counts';
@@ -119,14 +120,8 @@ export async function saveUserOrders(
       return;
     }
     if (counts === null) {
-      try {
-        await AsyncStorage.removeItem(USER_ORDER_COUNTS_STORAGE_KEY);
-      } catch (error) {
-        logger.warn(
-          `Orders counts clear failed for "${USER_ORDER_COUNTS_STORAGE_KEY}"`,
-          error,
-        );
-      }
+      // Preserve existing counts when snapshot/list updates don't include them
+      // to avoid wiping totals due to partial realtime payloads.
       return;
     }
     try {
@@ -176,6 +171,17 @@ export function subscribeToUserOrders(handler: () => void): () => void {
     save: saveUserOrders,
     warnSnapshotFailedOnce,
     requireUid: readUid,
+    fallbackRefresh: async () => {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) {
+        return null;
+      }
+      try {
+        return (await listOrders(await user.getIdToken())).orders;
+      } catch {
+        return null;
+      }
+    },
     subscribeSnapshot: (onOrders, onError) =>
       subscribeRemoteUserOrders(readUidOrThrow(), onOrders, onError),
   });

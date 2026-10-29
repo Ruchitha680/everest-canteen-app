@@ -6,6 +6,8 @@ import { subscribeToOrderList } from '../../orders/services/orderListSubscriptio
 import { isOrderSummary } from '../../orders/services/orderSummaryGuard';
 import { logger } from '../../../utils/logger';
 import { subscribeRemotePendingOrders } from './kitchenRealtime';
+import { fetchPendingKitchenQueue } from './kitchenApi';
+import { getFirebaseAuth } from '../../../services/firebase/firebase';
 
 export const KITCHEN_QUEUE_STORAGE_KEY = 'kitchen.queue.v1';
 
@@ -89,6 +91,17 @@ export function subscribeToKitchenQueue(
     save: saveKitchenQueue,
     warnSnapshotFailedOnce,
     includeRefundStatuses,
+    fallbackRefresh: async () => {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) {
+        return null;
+      }
+      try {
+        return (await fetchPendingKitchenQueue(await user.getIdToken())).orders;
+      } catch {
+        return null;
+      }
+    },
     subscribeSnapshot: (onOrders, onError, statuses) =>
       subscribeRemotePendingOrders(onOrders, onError, statuses),
   });

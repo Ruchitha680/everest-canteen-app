@@ -9,6 +9,7 @@ import {
   remoteSyncEnabled,
 } from './menuApi';
 import { subscribeRemoteCanteenStatus } from './menuRealtime';
+import { subscribeWithRealtimeRecovery } from '../../../services/realtimeRecovery';
 
 const CANTEEN_STATUS_STORAGE_KEY = 'canteen.status.v1';
 
@@ -87,14 +88,13 @@ export function subscribeToCanteenStatus(handler: () => void): () => void {
   if (remoteSyncEnabled()) {
     try {
       unsubscribers.push(
-        subscribeRemoteCanteenStatus(
-          (status) => {
-            void saveCanteenStatus(status).then(handler);
-          },
-          () => {
-            warnSnapshotFailedOnce();
-          },
-        ),
+        subscribeWithRealtimeRecovery<ServiceStatus>({
+          subscribe: (onStatus, onError) =>
+            subscribeRemoteCanteenStatus(onStatus, onError),
+          refresh: fetchRemoteCanteenStatus,
+          onValue: (status) => void saveCanteenStatus(status).then(handler),
+          onError: warnSnapshotFailedOnce,
+        }),
       );
     } catch {
       warnSnapshotFailedOnce();

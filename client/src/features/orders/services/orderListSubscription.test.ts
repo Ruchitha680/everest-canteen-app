@@ -57,6 +57,10 @@ beforeEach(() => {
   mockRemoteSyncEnabled.mockReturnValue(true);
 });
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 describe('subscribeToOrderList', () => {
   describe('snapshot subscription', () => {
     it('subscribes to the snapshot when no uid is required', () => {
@@ -148,7 +152,7 @@ describe('subscribeToOrderList', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(config.save).toHaveBeenCalledWith([ORDER], null);
+      expect(config.save).toHaveBeenCalledWith([ORDER]);
       expect(config.handler).toHaveBeenCalledTimes(1);
     });
 
@@ -177,6 +181,48 @@ describe('subscribeToOrderList', () => {
       subscribeToOrderList(config);
 
       expect(config.warnSnapshotFailedOnce).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses the slower HTTP fallback after a listener error', async () => {
+      let pushError: (() => void) | undefined;
+      const fallbackRefresh = jest.fn().mockResolvedValue([ORDER]);
+      const config = buildConfig({ fallbackRefresh });
+      config.subscribeSnapshot.mockImplementation(
+        (_onOrders: (orders: OrderSummary[]) => void, onError: () => void) => {
+          pushError = onError;
+          return jest.fn();
+        },
+      );
+
+      const unsubscribe = subscribeToOrderList(config);
+      (pushError as () => void)();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(fallbackRefresh).toHaveBeenCalledTimes(1);
+      expect(config.save).toHaveBeenCalledWith([ORDER]);
+      expect(config.handler).toHaveBeenCalledTimes(1);
+      unsubscribe();
+    });
+
+    it('hydrates from HTTP only when the initial snapshot is delayed', async () => {
+      jest.useFakeTimers();
+      const fallbackRefresh = jest.fn().mockResolvedValue([ORDER]);
+      const config = buildConfig({ fallbackRefresh });
+      const unsubscribe = subscribeToOrderList(config);
+
+      jest.advanceTimersByTime(7_999);
+      expect(fallbackRefresh).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(1);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(fallbackRefresh).toHaveBeenCalledTimes(1);
+      expect(config.save).toHaveBeenCalledWith([ORDER]);
+      unsubscribe();
     });
   });
 

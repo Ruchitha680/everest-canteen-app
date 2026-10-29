@@ -134,7 +134,10 @@ describe('TicketsDataContext', () => {
     await renderTree(<Reader />);
 
     expect(ctx().tickets).toEqual([mine]);
-    expect(mockSubscribe).toHaveBeenCalledWith(expect.any(Function));
+    expect(mockSubscribe).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ status: 'Open', category: 'electrician' }),
+    );
   });
 
   it('does not resubscribe when a filter set changes nothing', async () => {

@@ -14,6 +14,7 @@ import {
   confirmAndCreateOrder,
   createCheckoutSession,
 } from '../../payments/services/paymentsApi';
+import { listOrders } from '../services/ordersApi';
 import {
   clearPendingPayment,
   storePendingPayment,
@@ -88,6 +89,11 @@ export function useCheckout({
   const [pendingSuccessOrderId, setPendingSuccessOrderId] = useState<
     string | null
   >(null);
+  const successCheckStateRef = useRef({
+    orderId: '',
+    attempts: 0,
+    lastCheckAt: 0,
+  });
 
   const openSuccessPopup = useCallback(() => {
     setPendingSuccessOrderId(null);
@@ -111,16 +117,116 @@ export function useCheckout({
       return;
     }
 
-    const hasOrder = orders.some(
-      (order) => order.razorpayOrderId === pendingSuccessOrderId,
-    );
-    if (!hasOrder) {
-      return;
+    let cancelled = false;
+    let checking = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    if (successCheckStateRef.current.orderId !== pendingSuccessOrderId) {
+      successCheckStateRef.current = {
+        orderId: pendingSuccessOrderId,
+        attempts: 0,
+        lastCheckAt: 0,
+      };
     }
 
-    setPendingSuccessOrderId(null);
-    openSuccessPopup();
-  }, [openSuccessPopup, orders, pendingSuccessOrderId]);
+    const reveal = (): void => {
+      if (cancelled) {
+        return;
+      }
+      setPendingSuccessOrderId(null);
+      openSuccessPopup();
+    };
+
+    const scheduleRetry = (): void => {
+      if (
+        cancelled ||
+        successCheckStateRef.current.attempts >= 12 ||
+        retryTimer !== null
+      ) {
+        return;
+      }
+      const elapsed = Date.now() - successCheckStateRef.current.lastCheckAt;
+      retryTimer = setTimeout(
+        () => {
+          retryTimer = null;
+          void check();
+        },
+        Math.max(0, 30_000 - elapsed),
+      );
+    };
+
+    const check = async (force = false): Promise<void> => {
+      if (cancelled || checking) {
+        return;
+      }
+      if (
+        orders.some((order) => order.razorpayOrderId === pendingSuccessOrderId)
+      ) {
+        reveal();
+        return;
+      }
+      const elapsed = Date.now() - successCheckStateRef.current.lastCheckAt;
+      if (
+        !force &&
+        successCheckStateRef.current.lastCheckAt > 0 &&
+        elapsed < 30_000
+      ) {
+        scheduleRetry();
+        return;
+      }
+      checking = true;
+      successCheckStateRef.current.attempts += 1;
+      successCheckStateRef.current.lastCheckAt = Date.now();
+      try {
+        const token = await session.getIdToken();
+        if (token) {
+          const response = await listOrders(token);
+          if (
+            !cancelled &&
+            response.orders.some(
+              (order) => order.razorpayOrderId === pendingSuccessOrderId,
+            )
+          ) {
+            reveal();
+            return;
+          }
+        }
+      } catch {
+        // Keep the pending confirmation and retry at a slower interval.
+      } finally {
+        checking = false;
+      }
+      scheduleRetry();
+    };
+
+    const onReturn = (): void => {
+      if (
+        typeof document === 'undefined' ||
+        document.visibilityState === 'visible'
+      ) {
+        if (retryTimer !== null) {
+          clearTimeout(retryTimer);
+          retryTimer = null;
+        }
+        void check(true);
+      }
+    };
+
+    void check();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onReturn);
+      window.addEventListener('focus', onReturn);
+    }
+    return () => {
+      cancelled = true;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onReturn);
+        window.removeEventListener('focus', onReturn);
+      }
+    };
+  }, [openSuccessPopup, orders, pendingSuccessOrderId, session]);
 
   const { setPendingConfirmOrderId } = usePaymentTracking({
     orders,

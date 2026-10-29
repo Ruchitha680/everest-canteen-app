@@ -168,7 +168,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
     };
     const unsubscribe = subscribeToTicketUpdates((next) => {
       void applyRemote(next);
-    });
+    }, filters);
     return () => {
       active = false;
       unsubscribe();

@@ -13,6 +13,7 @@ import {
 } from './menuApi';
 import { uploadMenuItemPhoto, type PreparedMenuImage } from './menuImageApi';
 import { subscribeRemoteMenu } from './menuRealtime';
+import { subscribeWithRealtimeRecovery } from '../../../services/realtimeRecovery';
 
 const MENU_ITEMS_STORAGE_KEY = 'menu.items.v2';
 const SEED_PUSHED_STORAGE_KEY = 'menu.seedPushed.v1';
@@ -202,14 +203,13 @@ export function subscribeToMenuItems(handler: () => void): () => void {
   if (remoteSyncEnabled()) {
     try {
       unsubscribers.push(
-        subscribeRemoteMenu(
-          (items) => {
-            void saveMenuItems(items).then(handler);
-          },
-          () => {
-            warnSnapshotFailedOnce();
-          },
-        ),
+        subscribeWithRealtimeRecovery<MenuItem[]>({
+          subscribe: (onItems, onError) =>
+            subscribeRemoteMenu(onItems, onError),
+          refresh: fetchRemoteMenuItems,
+          onValue: (items) => void saveMenuItems(items).then(handler),
+          onError: warnSnapshotFailedOnce,
+        }),
       );
     } catch {
       warnSnapshotFailedOnce();

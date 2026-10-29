@@ -1,6 +1,10 @@
 import { Platform } from 'react-native';
 
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
+import {
+  REALTIME_INITIAL_TIMEOUT_MS,
+  subscribeWithRealtimeRecovery,
+} from '../../../services/realtimeRecovery';
 import type { OrderCounts, OrderSummary } from '../types';
 
 export interface SubscribeToOrderListConfig {
@@ -13,6 +17,7 @@ export interface SubscribeToOrderListConfig {
     onError: () => void,
     includeRefundStatuses: boolean,
   ) => () => void;
+  fallbackRefresh?: () => Promise<OrderSummary[] | null>;
   requireUid?: () => string | null;
   includeRefundStatuses?: boolean;
 }
@@ -23,6 +28,7 @@ export function subscribeToOrderList({
   save,
   warnSnapshotFailedOnce,
   subscribeSnapshot,
+  fallbackRefresh,
   requireUid,
   includeRefundStatuses = false,
 }: SubscribeToOrderListConfig): () => void {
@@ -52,15 +58,21 @@ export function subscribeToOrderList({
 
   try {
     unsubscribers.push(
-      subscribeSnapshot(
-        (orders) => {
-          void save(orders, null).then(handler);
+      subscribeWithRealtimeRecovery<OrderSummary[]>({
+        subscribe: (onOrders, onError) =>
+          subscribeSnapshot(onOrders, onError, includeRefundStatuses),
+        refresh: fallbackRefresh,
+        onValue: (orders, source) => {
+          if (source === 'fallback') {
+            warnSnapshotFailedOnce();
+          }
+          void save(orders).then(handler);
         },
-        () => {
-          warnSnapshotFailedOnce();
-        },
-        includeRefundStatuses,
-      ),
+        onError: warnSnapshotFailedOnce,
+        initialTimeoutMs: fallbackRefresh
+          ? REALTIME_INITIAL_TIMEOUT_MS
+          : undefined,
+      }),
     );
   } catch {
     warnSnapshotFailedOnce();

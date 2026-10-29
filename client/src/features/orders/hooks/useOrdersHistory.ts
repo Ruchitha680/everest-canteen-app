@@ -25,6 +25,8 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
 
   useEffect(() => {
     let mounted = true;
+    setOrders([]);
+    setOrdersLoaded(false);
 
     const refresh = () => {
       void loadUserOrders().then((cached) => {
@@ -77,9 +79,7 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
 
   const refreshOrders = useCallback(() => {
     void loadUserOrders().then((cached) => {
-      if (cached) {
-        setOrders(cached);
-      }
+      setOrders(cached ?? []);
       setOrdersLoaded(true);
     });
     if (!remoteSyncEnabled()) {

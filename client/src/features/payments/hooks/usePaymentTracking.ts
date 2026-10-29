@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import strings from '../../../constants/strings.json';
 import { logger } from '../../../utils/logger';
@@ -19,6 +20,8 @@ interface UsePaymentTrackingOptions {
 }
 
 const PAYMENT_STATUS_CHECK_FAILED_KEY = 'payment-status-check-failed';
+const PAYMENT_RETRY_INTERVAL_MS = 30_000;
+const PAYMENT_MAX_RETRIES = 12;
 
 export function usePaymentTracking({
   orders,
@@ -33,15 +36,58 @@ export function usePaymentTracking({
   const [pendingConfirmOrderId, setPendingConfirmOrderId] = useState<
     string | null
   >(null);
+  const pendingIdRef = useRef<string | null>(null);
+  const reconcileRef = useRef<(() => void) | null>(null);
+
+  const setPendingId = useCallback((orderId: string | null) => {
+    pendingIdRef.current = orderId;
+    setPendingConfirmOrderId(orderId);
+    if (orderId) {
+      reconcileRef.current?.();
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
+    let checking = false;
+    let attempts = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const reconcile = async () => {
-      const razorpayOrderId = await readPendingPayment();
-      if (!razorpayOrderId || cancelled) {
+    const isForeground = (): boolean =>
+      Platform.OS === 'web' && typeof document !== 'undefined'
+        ? document.visibilityState === 'visible'
+        : AppState.currentState === 'active';
+
+    const scheduleRetry = (): void => {
+      if (
+        cancelled ||
+        retryTimer !== null ||
+        attempts >= PAYMENT_MAX_RETRIES ||
+        !pendingIdRef.current ||
+        !isForeground()
+      ) {
         return;
       }
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void reconcile();
+      }, PAYMENT_RETRY_INTERVAL_MS);
+    };
+
+    const reconcile = async () => {
+      if (cancelled || checking) {
+        return;
+      }
+      checking = true;
+      attempts += 1;
+      const razorpayOrderId =
+        pendingIdRef.current ?? (await readPendingPayment());
+      if (!razorpayOrderId || cancelled) {
+        checking = false;
+        return;
+      }
+      pendingIdRef.current = razorpayOrderId;
+      setPendingConfirmOrderId(razorpayOrderId);
 
       let token: string | null = null;
       try {
@@ -50,6 +96,8 @@ export function usePaymentTracking({
         token = null;
       }
       if (!token || cancelled) {
+        checking = false;
+        scheduleRetry();
         return;
       }
 
@@ -57,10 +105,13 @@ export function usePaymentTracking({
         const response = await resolvePaymentStatus(razorpayOrderId, token);
         if (!cancelled && response.paid) {
           await clearPendingPayment();
+          pendingIdRef.current = null;
           setPendingConfirmOrderId(null);
           cart.reset();
           refreshOrders();
           onPaidConfirmed(razorpayOrderId);
+        } else if (!cancelled) {
+          scheduleRetry();
         }
       } catch (error) {
         logger.warn(
@@ -74,13 +125,58 @@ export function usePaymentTracking({
             mergeKey: PAYMENT_STATUS_CHECK_FAILED_KEY,
           });
         }
+        scheduleRetry();
+      } finally {
+        checking = false;
       }
+    };
+
+    reconcileRef.current = () => {
+      attempts = 0;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      void reconcile();
     };
 
     void reconcile();
 
+    if (typeof document !== 'undefined') {
+      const onReturn = (): void => {
+        if (document.visibilityState === 'visible') {
+          reconcileRef.current?.();
+        }
+      };
+      document.addEventListener('visibilitychange', onReturn);
+      window.addEventListener('focus', onReturn);
+      return () => {
+        cancelled = true;
+        reconcileRef.current = null;
+        document.removeEventListener('visibilitychange', onReturn);
+        window.removeEventListener('focus', onReturn);
+        if (retryTimer !== null) {
+          clearTimeout(retryTimer);
+        }
+      };
+    }
+
+    let appState: AppStateStatus = AppState.currentState;
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const returning = appState !== 'active' && nextState === 'active';
+      appState = nextState;
+      if (returning) {
+        reconcileRef.current?.();
+      }
+    });
+
     return () => {
       cancelled = true;
+      reconcileRef.current = null;
+      subscription.remove();
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
     };
   }, [session, cart, refreshOrders, onPaidConfirmed, toast]);
 
@@ -96,11 +192,11 @@ export function usePaymentTracking({
       return;
     }
 
-    setPendingConfirmOrderId(null);
+    setPendingId(null);
     void clearPendingPayment();
     cart.reset();
     refreshOrders();
-  }, [pendingConfirmOrderId, orders, cart, refreshOrders]);
+  }, [pendingConfirmOrderId, orders, cart, refreshOrders, setPendingId]);
 
-  return { setPendingConfirmOrderId };
+  return { setPendingConfirmOrderId: setPendingId };
 }
