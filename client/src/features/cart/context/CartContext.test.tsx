@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, StrictMode } from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { ApiError } from '../../../services/api/apiClient';
@@ -111,19 +111,33 @@ async function flushDebounce() {
   });
 }
 
-async function renderStateProbe() {
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
+async function renderStateProbe(strict = false) {
   let latest!: ReturnType<typeof useCart>;
   function StateProbe() {
     latest = useCart();
     return null;
   }
-  let tree!: renderer.ReactTestRenderer;
-  await act(async () => {
-    tree = renderer.create(
+  const renderTree = () => {
+    const content = (
       <CartProvider>
         <StateProbe />
-      </CartProvider>,
+      </CartProvider>
     );
+    return strict ? <StrictMode>{content}</StrictMode> : content;
+  };
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(renderTree());
     jest.runAllTimers();
     await Promise.resolve();
   });
@@ -141,6 +155,13 @@ async function renderStateProbe() {
     async longPress() {
       await act(async () => {
         latest.decrement('item-1');
+      });
+    },
+    async rerender() {
+      await act(async () => {
+        tree.update(renderTree());
+        jest.runAllTimers();
+        await Promise.resolve();
       });
     },
     unmount: async () => {
@@ -724,6 +745,82 @@ describe('CartContext server restore', () => {
     const session = await renderStateProbe();
 
     expect(session.state().quantityOf('local-only')).toBe(2);
+  });
+
+  it('hydrates the server cart under StrictMode', async () => {
+    mockSessionUid = 'user-1';
+    mockLoadCart.mockResolvedValue({ 'local-only': 2 });
+    mockGetCart.mockResolvedValue(
+      serverCart([{ itemId: 'server-only', qty: 5 }]),
+    );
+
+    const session = await renderStateProbe(true);
+
+    expect(session.state().hydrated).toBe(true);
+    expect(session.state().quantityOf('server-only')).toBe(5);
+    expect(session.state().quantityOf('local-only')).toBe(0);
+
+    await session.unmount();
+  });
+
+  it('ignores a superseded uid hydration response', async () => {
+    mockSessionUid = 'user-a';
+    mockLoadCart.mockResolvedValue({});
+    const firstRequest = deferred<Awaited<ReturnType<typeof getCart>>>();
+    const secondRequest = deferred<Awaited<ReturnType<typeof getCart>>>();
+    mockGetCart
+      .mockReturnValueOnce(firstRequest.promise)
+      .mockReturnValueOnce(secondRequest.promise);
+
+    const session = await renderStateProbe();
+    expect(session.state().hydrated).toBe(false);
+
+    mockSessionUid = 'user-b';
+    await session.rerender();
+    expect(mockGetCart).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      secondRequest.resolve(serverCart([{ itemId: 'from-b', qty: 2 }]));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(session.state().quantityOf('from-b')).toBe(2);
+
+    await act(async () => {
+      firstRequest.resolve(serverCart([{ itemId: 'from-a', qty: 9 }]));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(session.state().quantityOf('from-a')).toBe(0);
+    expect(session.state().quantityOf('from-b')).toBe(2);
+
+    await session.unmount();
+  });
+
+  it('ignores a hydration response that resolves after unmount', async () => {
+    mockSessionUid = 'user-1';
+    mockLoadCart.mockResolvedValue({});
+    const pending = deferred<Awaited<ReturnType<typeof getCart>>>();
+    mockGetCart.mockReturnValue(pending.promise);
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    try {
+      const session = await renderStateProbe();
+      expect(session.state().hydrated).toBe(false);
+
+      await session.unmount();
+      await act(async () => {
+        pending.resolve(serverCart([{ itemId: 'late', qty: 1 }]));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it('persists the adopted server cart under the user key', async () => {

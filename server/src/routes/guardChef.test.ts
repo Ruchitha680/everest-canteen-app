@@ -35,7 +35,6 @@ const CHEF_ONLY_ROUTES = [
   ['post', '/api/v1/menu/categories'],
   ['delete', '/api/v1/menu/categories/x'],
   ['put', '/api/v1/canteen/status'],
-
 ] as const;
 
 describe('chef-gated routes reject verified non-chef callers', () => {
