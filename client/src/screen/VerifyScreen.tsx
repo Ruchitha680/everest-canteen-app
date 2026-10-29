@@ -1,11 +1,19 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
+import strings from '../constants/strings.json';
 import { useVerifyScreenFlow } from '../features/auth/hooks/useVerifyScreenFlow';
 import { useTheme } from '../theme/ThemeProvider';
+import type { ValidationMessageKey } from '../types';
 import { CompletingInterstitial } from './CompletingInterstitial';
 import { VerifyForm } from './VerifyForm';
 import { createStyles } from './VerifyScreen.styles';
+
+const EMAIL_ERROR_COPY: Partial<Record<ValidationMessageKey, string>> = {
+  errorRequired: strings.auth.signUp.errors.emailRequired,
+  errorInvalidFormat: strings.auth.signUp.errors.emailInvalid,
+  errorWrongDomain: strings.auth.errors.organizationOnly,
+};
 
 export function VerifyScreen() {
   const theme = useTheme();
@@ -29,13 +37,9 @@ export function VerifyScreen() {
           email={registration.email}
           onEmailChange={registration.onEmailChange}
           emailError={
-            registration.validationErrorKey === 'errorRequired'
-              ? 'Email is required.'
-              : registration.validationErrorKey === 'errorInvalidFormat'
-                ? 'Enter a valid email address.'
-                : registration.validationErrorKey === 'errorWrongDomain'
-                  ? 'Only Everest Engineering emails are accepted.'
-                  : undefined
+            registration.validationErrorKey
+              ? EMAIL_ERROR_COPY[registration.validationErrorKey]
+              : undefined
           }
           onSubmit={() => void registration.submit()}
           submitDisabled={busy || linkSent || !hasEmail}

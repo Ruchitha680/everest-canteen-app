@@ -9,6 +9,7 @@ import type { AuthFieldProps } from './AuthField';
 import { AuthField } from './AuthField';
 
 const theme = getTheme('light');
+const PLACEHOLDER = 'Enter email';
 
 async function renderAuthField(
   overrides: Partial<AuthFieldProps> = {},
@@ -16,7 +17,7 @@ async function renderAuthField(
   let tree!: renderer.ReactTestRenderer;
   const props: AuthFieldProps = {
     label: strings.auth.emailLabel,
-    placeholder: strings.auth.emailPlaceholder,
+    placeholder: PLACEHOLDER,
     value: '',
     onChangeText: () => {},
     ...overrides,
@@ -42,7 +43,7 @@ describe('AuthField', () => {
     ).toBeDefined();
 
     const input = tree.root.findByType(TextInput);
-    expect(input.props.placeholder).toBe(strings.auth.emailPlaceholder);
+    expect(input.props.placeholder).toBe(PLACEHOLDER);
     expect(input.props.value).toBe('chaitanya@everest.engineering');
   });
 

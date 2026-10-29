@@ -42,7 +42,8 @@ const SAMPLE_ITEMS: MenuItem[] = [
     name: 'Aloo Paratha',
     description: 'Single piece, served with curd.',
     price: 20,
-    imageUrl: '/images/food/breakfast-aloo-paratha.jpg',
+    imageUrl:
+      'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fbreakfast-aloo-paratha.jpg?alt=media',
     isAvailable: true,
     minQuantity: null,
     maxQuantity: 20,
@@ -119,9 +120,25 @@ describe('saveMenuItems', () => {
     await saveMenuItems(SAMPLE_ITEMS);
 
     expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
+      'menu.items.v2',
       JSON.stringify(SAMPLE_ITEMS),
     );
+  });
+
+  it('drops local file and blob image URIs before writing', async () => {
+    mockSetItem.mockResolvedValue(undefined);
+    const local: MenuItem[] = [
+      { ...(SAMPLE_ITEMS[0] as MenuItem), imageUrl: 'file:///tmp/photo.jpg' },
+      { ...(SAMPLE_ITEMS[0] as MenuItem), id: 'other', imageUrl: 'blob:abc' },
+    ];
+
+    await saveMenuItems(local);
+
+    const [, raw] = mockSetItem.mock.calls[0] as [string, string];
+    expect(JSON.parse(raw)).toEqual([
+      { ...local[0], imageUrl: null },
+      { ...local[1], imageUrl: null },
+    ]);
   });
 
   it('does not throw when the write fails', async () => {
@@ -136,7 +153,7 @@ describe('subscribeToMenuItems', () => {
     const handler = jest.fn();
     const unsubscribe = subscribeToMenuItems(handler);
 
-    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v1' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v2' }));
 
     expect(handler).toHaveBeenCalledTimes(1);
     unsubscribe();
@@ -150,7 +167,7 @@ describe('subscribeToMenuItems', () => {
     expect(handler).not.toHaveBeenCalled();
 
     unsubscribe();
-    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v1' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v2' }));
     expect(handler).not.toHaveBeenCalled();
   });
 
@@ -191,7 +208,7 @@ describe('shared-store sync (remote sync on)', () => {
 
     await expect(fetchAndCacheRemoteItems()).resolves.toEqual(SAMPLE_ITEMS);
     expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
+      'menu.items.v2',
       JSON.stringify(SAMPLE_ITEMS),
     );
   });
@@ -199,9 +216,9 @@ describe('shared-store sync (remote sync on)', () => {
   it('pushes created items to the API without throwing when offline', async () => {
     global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
 
-    await expect(
-      syncCreatedItem(SAMPLE_ITEMS[0] as MenuItem),
-    ).resolves.toBeUndefined();
+    await expect(syncCreatedItem(SAMPLE_ITEMS[0] as MenuItem)).resolves.toBe(
+      false,
+    );
     expect(global.fetch).toHaveBeenCalledWith(
       'http://api.test/api/v1/menu/items',
       expect.objectContaining({ method: 'POST' }),
@@ -231,7 +248,6 @@ describe('shared-store sync (remote sync on)', () => {
       expect.objectContaining({ method: 'POST' }),
     );
 
-    // The pushed flag now suppresses any further seeding.
     await seedRemoteMenuIfFirstRun(SAMPLE_ITEMS);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -244,7 +260,7 @@ describe('shared-store sync (remote sync on)', () => {
       json: async () => remotePayload,
     }));
     mockGetItem.mockImplementation(async (key: string) =>
-      key === 'menu.items.v1' ? JSON.stringify(SAMPLE_ITEMS) : null,
+      key === 'menu.items.v2' ? JSON.stringify(SAMPLE_ITEMS) : null,
     );
 
     const handler = jest.fn();
@@ -257,7 +273,7 @@ describe('shared-store sync (remote sync on)', () => {
     await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS);
     expect(handler).toHaveBeenCalledTimes(1);
     expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
+      'menu.items.v2',
       JSON.stringify([{ ...SAMPLE_ITEMS[0], price: 99 }]),
     );
 
@@ -290,7 +306,7 @@ describe('shared-store sync (remote sync on)', () => {
     await Promise.resolve();
     expect(handler).toHaveBeenCalledTimes(1);
     expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
+      'menu.items.v2',
       JSON.stringify(SAMPLE_ITEMS),
     );
 

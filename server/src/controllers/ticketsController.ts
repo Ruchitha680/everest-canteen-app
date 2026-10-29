@@ -10,12 +10,11 @@ import {
   editOwnTicket,
   getTicketDetails,
   listTicketsForViewer,
-  purgeResolvedTickets,
   reportTicket,
   resolveTicketAsChef,
   resolveTicketMemberContacts,
-  type TicketListFilters,
 } from '../services/ticketService';
+import type { TicketListFilters } from '../services/ticketService';
 import { isChefIdentity } from '../middleware/requireChef';
 import { created, failure, ok } from '../utils/responses';
 import { writeSseStream } from '../utils/sse';
@@ -196,19 +195,6 @@ export function ticketsResolveController(
         next(err);
       }
     });
-}
-
-export function ticketsCleanupController(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
-  if (!requireUid(req, res)) {
-    return;
-  }
-  purgeResolvedTickets()
-    .then((deleted) => ok(res, { deleted }))
-    .catch(next);
 }
 
 export function ticketsStreamHandler(req: Request, res: Response): void {

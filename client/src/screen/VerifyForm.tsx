@@ -1,27 +1,24 @@
 import { useMemo } from 'react';
 import {
-  Image,
-  Platform,
   Pressable,
   ScrollView,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
 import strings from '../constants/strings.json';
 import { AppTextInput } from '../components/AppTextInput/AppTextInput';
 import { AppButton } from '../components/AppButton/AppButton';
 import { KeyboardAvoidingContainer } from '../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
-import { SUBMIT_LABEL_SIZE } from '../features/auth/components/LoginScreen/LoginScreen.styles';
+import { BrandHeader } from '../features/auth/components/BrandHeader/BrandHeader';
+import { SUBMIT_LABEL_SIZE } from '../features/auth/utils/layoutConstants';
 import type { DetectionState } from '../features/auth/types';
 import { dimensions } from '../theme/dimensions';
 import { useTheme } from '../theme/ThemeProvider';
 import { scale as scaleByWidth } from '../utils/responsive';
 import { createStyles } from './VerifyForm.styles';
-import logoSource from '../../assets/images/e-canteen-logo.png';
 
 export function VerifyForm({
   email,
@@ -45,42 +42,22 @@ export function VerifyForm({
   blockedAsAlreadyRegistered: boolean;
 }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isCompact = width <= dimensions.mobileMaxWidth;
 
   const styles = useMemo(
     () =>
-      createStyles(theme, isCompact, insets.top, (base: number) =>
+      createStyles(theme, isCompact, (base: number) =>
         scaleByWidth(width, base),
       ),
-    [theme, isCompact, insets.top, width],
+    [theme, isCompact, width],
   );
 
   return (
     <>
-      <View style={styles.header}>
-        <View style={styles.brandBadge}>
-          <Image
-            source={logoSource}
-            style={styles.brandIcon}
-            resizeMode="contain"
-          />
-        </View>
+      <BrandHeader variant="signup" />
 
-        <Text style={styles.brandName}>{strings.auth.appName}</Text>
-      </View>
-
-      <KeyboardAvoidingContainer
-        style={styles.content}
-        behavior={
-          Platform.OS === 'web'
-            ? undefined
-            : Platform.OS === 'ios'
-              ? 'padding'
-              : 'height'
-        }
-      >
+      <KeyboardAvoidingContainer style={styles.content}>
         <ScrollView
           contentContainerStyle={styles.contentScroll}
           keyboardShouldPersistTaps="handled"
@@ -98,15 +75,17 @@ export function VerifyForm({
                 }
               }}
             >
-              <Text style={styles.backLink}>&lt; Back to login</Text>
+              <Text style={styles.backLink}>
+                {strings.auth.verify.backToLogin}
+              </Text>
             </Pressable>
 
-            <Text style={styles.title}>Create account</Text>
+            <Text style={styles.title}>{strings.auth.verify.title}</Text>
 
-            <Text style={styles.subtitle}>Enter your email to get started</Text>
+            <Text style={styles.subtitle}>{strings.auth.verify.subtitle}</Text>
 
             <AppTextInput
-              label="Email address"
+              label={strings.auth.emailLabel}
               value={email}
               onChangeText={onEmailChange}
               error={emailError}
@@ -119,7 +98,7 @@ export function VerifyForm({
             <View style={styles.buttonContainer}>
               <AppButton
                 label={strings.auth.registration.sendLink}
-                loadingLabel="Sending…"
+                loadingLabel={strings.auth.verify.sending}
                 onPress={onSubmit}
                 disabled={submitDisabled}
                 loading={busy}

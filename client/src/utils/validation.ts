@@ -1,12 +1,13 @@
 import type { EmailFormatErrorKey } from '../types';
 import { COUNTRY_CODE_PREFIX } from '../constants/phone';
+import strings from '../constants/strings.json';
 
 export interface EmailValidationResult {
   valid: boolean;
   errorKey?: EmailFormatErrorKey;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 const PERSON_NAME_PATTERN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
 export const NAME_MAX_LENGTH = 20;
@@ -64,10 +65,10 @@ export function validateChefOrEverestEmail(
 export function validateIndianMobile(rawNumber: string): string | null {
   const value = rawNumber.trim();
   if (value.length === 0) {
-    return 'Please enter your mobile number.';
+    return strings.profile.editValidation.phoneRequired;
   }
   if (!INDIAN_MOBILE_PATTERN.test(value)) {
-    return 'Enter a valid 10-digit mobile number starting with 6-9.';
+    return strings.profile.editValidation.phoneInvalid;
   }
   return null;
 }
@@ -75,16 +76,19 @@ export function validateIndianMobile(rawNumber: string): string | null {
 export function validatePersonName(rawName: string): string | null {
   const name = rawName.trim();
   if (name.length === 0) {
-    return 'Please enter your full name.';
+    return strings.profile.editValidation.nameRequired;
   }
   if (/ {2}/.test(name)) {
-    return 'Please remove extra spaces in the name.';
+    return strings.profile.editValidation.nameSpacing;
   }
   if (name.length > NAME_MAX_LENGTH) {
-    return `Name must be ${NAME_MAX_LENGTH} characters or fewer`;
+    return strings.profile.editValidation.nameTooLong.replace(
+      '{max}',
+      String(NAME_MAX_LENGTH),
+    );
   }
   if (!PERSON_NAME_PATTERN.test(name)) {
-    return 'Name should contain letters only.';
+    return strings.profile.editValidation.nameInvalid;
   }
   return null;
 }

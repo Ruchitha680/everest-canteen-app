@@ -1,80 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, Text, View } from 'react-native';
-import { useRouter, usePathname } from 'expo-router';
+import { useMemo } from 'react';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
-import {
-  peekCachedDisplayName,
-  subscribeProfileDisplay,
-} from '../../../profile/services/profileDisplayCache';
-import { useProfile } from '../../../profile/hooks/useProfile';
-import { deriveInitial } from '../../../profile/services/profileService';
 import type { MenuTab, ServiceStatus } from '../../types';
-import { StatusToggle } from '../StatusToggle/StatusToggle';
 import { createStyles } from './AppHeader.styles';
-
-const NAV_TABS: { id: MenuTab; label: string }[] = [
-  { id: 'menu', label: strings.menu.navMenu },
-  { id: 'orders', label: strings.menu.navOrders },
-  { id: 'tickets', label: strings.menu.navTickets },
-];
-
-const DUPLICATE_PRESS_WINDOW_MS = 800;
-
-function useSkeletonPulse() {
-  const pulse = useRef(new Animated.Value(0.4)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: 900,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 0.4,
-          duration: 900,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
-  return pulse;
-}
-
-function HeaderSkeleton({ compact }: { compact: boolean }) {
-  const theme = useTheme();
-  const styles = useMemo(
-    () => createStyles(theme, { compact, topInset: 0 }),
-    [theme, compact],
-  );
-  const pulse = useSkeletonPulse();
-
-  return (
-    <Animated.View style={[styles.skeletonNameShape, { opacity: pulse }]} />
-  );
-}
-
-function HeaderAvatarSkeleton() {
-  const theme = useTheme();
-  const styles = useMemo(
-    () => createStyles(theme, { compact: false, topInset: 0 }),
-    [theme],
-  );
-  const pulse = useSkeletonPulse();
-
-  return (
-    <Animated.View
-      style={[styles.skeletonAvatarShape, { opacity: pulse }]}
-      testID="header-avatar-skeleton"
-    />
-  );
-}
+import { HeaderGreeting } from './components/HeaderGreeting';
+import { HeaderNav } from './components/HeaderNav';
+import { HeaderRight } from './components/HeaderRight';
 
 interface AppHeaderProps {
   role: Role;
@@ -101,122 +35,47 @@ export function AppHeader({
 }: AppHeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const isChef = role === 'chef';
+  const compact = isCompact ?? false;
   const styles = useMemo(
     () =>
       createStyles(theme, {
-        compact: isCompact ?? false,
+        compact,
         topInset: insets.top,
-        hasSearchBar: activeTab === 'menu' || activeTab === 'tickets',
       }),
-    [theme, isCompact, insets.top, activeTab],
+    [theme, compact, insets.top],
   );
-  const router = useRouter();
-  const pathname = usePathname();
-  const { state } = useProfile(role, userEmail);
-  const isChef = role === 'chef';
-
-  const lastAvatarPressRef = useRef(0);
-  useEffect(() => {
-    if (pathname !== '/profile') {
-      lastAvatarPressRef.current = 0;
-    }
-  }, [pathname]);
-  function handleProfileAvatarPress(): void {
-    const now = Date.now();
-    if (now - lastAvatarPressRef.current < DUPLICATE_PRESS_WINDOW_MS) {
-      return;
-    }
-    lastAvatarPressRef.current = now;
-    router.push(`/profile?role=${role}`);
-  }
-
-  const [cachedName, setCachedName] = useState(peekCachedDisplayName());
-  useEffect(() => subscribeProfileDisplay(setCachedName), []);
-
-  const profileName =
-    state.status === 'ready' && state.profile.email !== null
-      ? state.profile.displayName
-      : null;
-  const displayName = cachedName ?? profileName;
-  const nameKnown = displayName !== null;
-  const avatarInitial = nameKnown ? deriveInitial(displayName, role) : null;
 
   return (
     <View style={styles.header} testID="app-header">
       <View style={[styles.row, styles.maxWidth]}>
-        <View style={styles.greetingBlock}>
-          {nameKnown ? (
-            <Text numberOfLines={1} style={styles.greeting}>
-              {strings.profile.greetingTemplate.replace('{name}', displayName)}
-            </Text>
-          ) : (
-            <HeaderSkeleton compact={isCompact ?? false} />
-          )}
-          <Text style={styles.subtitle}>
-            {isChef
-              ? strings.menu.chefGreetingSubtitle
-              : strings.menu.userGreetingSubtitle}
-          </Text>
-        </View>
-        {!isCompact ? (
-          <View style={styles.navRow} testID="desktop-nav">
-            {NAV_TABS.map((tab) => {
-              const active = tab.id === activeTab;
-              return (
-                <Pressable
-                  key={tab.id}
-                  testID={`nav-${tab.id}`}
-                  accessibilityRole="tab"
-                  accessibilityState={{
-                    selected: active,
-                    disabled,
-                  }}
-                  style={[
-                    styles.navPill,
-                    active && styles.navPillActive,
-                    disabled && styles.navPillDisabled,
-                  ]}
-                  onPress={
-                    onSelectTab && !active && !disabled
-                      ? () => onSelectTab(tab.id)
-                      : undefined
-                  }
-                >
-                  <Text
-                    style={[
-                      styles.navLabel,
-                      active && styles.navLabelActive,
-                      disabled && styles.navLabelDisabled,
-                    ]}
-                  >
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
-        {isChef && status ? (
-          <StatusToggle
-            status={status}
-            isSaving={isSavingStatus}
-            onToggle={onToggleStatus ?? (() => {})}
+        <HeaderGreeting
+          role={role}
+          userEmail={userEmail}
+          compact={compact}
+          isChef={isChef}
+          topInset={insets.top}
+        />
+        {!compact ? (
+          <HeaderNav
+            activeTab={activeTab}
+            onSelectTab={onSelectTab}
+            disabled={disabled}
+            compact={compact}
+            topInset={insets.top}
           />
         ) : null}
-        <Pressable
-          style={styles.avatar}
-          testID="header-profile-avatar"
-          accessibilityRole="button"
-          accessibilityLabel={strings.profile.avatarAccessibilityLabel}
-          accessibilityState={{ disabled }}
-          onPress={disabled ? undefined : handleProfileAvatarPress}
-        >
-          {avatarInitial ? (
-            <Text style={styles.avatarInitial}>{avatarInitial}</Text>
-          ) : (
-            <HeaderAvatarSkeleton />
-          )}
-        </Pressable>
+        <HeaderRight
+          role={role}
+          userEmail={userEmail}
+          isChef={isChef}
+          isCompact={compact}
+          status={status}
+          isSavingStatus={isSavingStatus}
+          onToggleStatus={onToggleStatus}
+          disabled={disabled}
+          topInset={insets.top}
+        />
       </View>
     </View>
   );

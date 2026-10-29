@@ -59,7 +59,6 @@ export function ReportIssueModal({
         <Text style={styles.title}>
           {isEditMode ? strings.tickets.editTitle : strings.tickets.reportTitle}
         </Text>
-
         <ReportIssueFields form={form} styles={styles} sheetRef={sheetRef} />
 
         {form.submitError ? (

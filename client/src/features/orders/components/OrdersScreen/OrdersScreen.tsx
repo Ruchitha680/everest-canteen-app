@@ -19,9 +19,7 @@ import { doneOrderWithinRetention } from '../../services/orderHistory';
 import { compareNewestFirst } from '../../services/compareNewestFirst';
 import { interpolateOrderAmount } from '../../services/formatOrderAmount';
 
-import { DeliveredOrdersList } from '../DeliveredOrdersList/DeliveredOrdersList';
-import { CancelledOrdersList } from '../CancelledOrdersList/CancelledOrdersList';
-import { PlacedOrdersList } from '../PlacedOrdersList/PlacedOrdersList';
+import { OrdersTabList } from '../OrdersTabList/OrdersTabList';
 
 import { useCustomerCancel } from '../../hooks/useCustomerCancel';
 import { useOngoingOrders } from '../../hooks/useOngoingOrders';
@@ -109,11 +107,19 @@ export function OrdersScreen() {
           }
         >
           {statusTab === 'delivered' ? (
-            <DeliveredOrdersList orders={doneOrders} loaded={ordersLoaded} />
+            <OrdersTabList
+              orders={doneOrders}
+              loaded={ordersLoaded}
+              emptyMessage={strings.orders.deliveredEmpty}
+              testIDPrefix="orders-delivered"
+              animateRows
+            />
           ) : statusTab === 'cancelled' ? (
-            <CancelledOrdersList
+            <OrdersTabList
               orders={cancelledOrders}
               loaded={ordersLoaded}
+              emptyMessage={strings.orders.cancelledEmpty}
+              testIDPrefix="orders-cancelled"
             />
           ) : (
             <>
@@ -132,8 +138,11 @@ export function OrdersScreen() {
                 </Text>
               ) : null}
 
-              <PlacedOrdersList
+              <OrdersTabList
                 orders={ongoingOrders}
+                loaded={ordersLoaded}
+                emptyMessage={strings.orders.activeEmpty}
+                testIDPrefix="orders-active"
                 onCancelOrder={
                   cancelEnabled ? customerCancel.requestCancel : undefined
                 }

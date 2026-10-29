@@ -11,6 +11,7 @@ import {
   remoteSyncEnabled,
   seedRemoteMenuItems,
 } from './menuApi';
+import { uploadMenuItemPhoto, type PreparedMenuImage } from './menuImageApi';
 import {
   realtimeMenuItemsSSESupported,
   realtimeMenuSupported,
@@ -18,7 +19,7 @@ import {
   subscribeRemoteMenuItemsSSE,
 } from './menuRealtime';
 
-const MENU_ITEMS_STORAGE_KEY = 'menu.items.v1';
+const MENU_ITEMS_STORAGE_KEY = 'menu.items.v2';
 const SEED_PUSHED_STORAGE_KEY = 'menu.seedPushed.v1';
 
 export const REMOTE_POLL_INTERVAL_MS = 2000;
@@ -49,9 +50,20 @@ export async function loadMenuItems(): Promise<MenuItem[] | null> {
   }
 }
 
+function withoutLocalImageUris(items: MenuItem[]): MenuItem[] {
+  return items.map((item) =>
+    item.imageUrl !== null && !/^https?:\/\//.test(item.imageUrl)
+      ? { ...item, imageUrl: null }
+      : item,
+  );
+}
+
 export async function saveMenuItems(items: MenuItem[]): Promise<void> {
   try {
-    await AsyncStorage.setItem(MENU_ITEMS_STORAGE_KEY, JSON.stringify(items));
+    await AsyncStorage.setItem(
+      MENU_ITEMS_STORAGE_KEY,
+      JSON.stringify(withoutLocalImageUris(items)),
+    );
   } catch (error) {
     logger.warn(
       `Menu cache write failed for "${MENU_ITEMS_STORAGE_KEY}"`,
@@ -110,11 +122,12 @@ export async function fetchAndCacheRemoteItems(): Promise<MenuItem[] | null> {
   return items;
 }
 
-export async function syncCreatedItem(item: MenuItem): Promise<void> {
+export async function syncCreatedItem(item: MenuItem): Promise<boolean> {
   const pushed = await pushNewMenuItem(item);
   if (!pushed) {
     logUnsynced('create', remoteSyncEnabled());
   }
+  return pushed;
 }
 
 export async function syncUpdatedItem(
@@ -131,6 +144,28 @@ export async function syncDeletedItem(id: string): Promise<void> {
   const pushed = await pushMenuItemDelete(id);
   if (!pushed) {
     logUnsynced(`delete of "${id}"`, remoteSyncEnabled());
+  }
+}
+
+interface ItemPhotoUploadResult {
+  imageUrl: string | null;
+  error: string | null;
+}
+
+export async function syncItemPhotoUpload(
+  id: string,
+  image: PreparedMenuImage,
+): Promise<ItemPhotoUploadResult> {
+  if (!remoteSyncEnabled()) {
+    return { imageUrl: null, error: null };
+  }
+  try {
+    return { imageUrl: await uploadMenuItemPhoto(id, image), error: null };
+  } catch (error) {
+    logUnsynced(`photo upload for "${id}"`, true);
+    const message = (error as Error).message;
+    logger.warn(`Menu photo upload for "${id}" was rejected: ${message}`);
+    return { imageUrl: null, error: message };
   }
 }
 

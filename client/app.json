@@ -2,7 +2,6 @@
   "expo": {
     "name": "Everest Canteen",
     "slug": "everest-canteen",
-    "version": "1.0.0",
     "platforms": ["android", "web"],
     "userInterfaceStyle": "automatic",
     "icon": "./assets/images/icon.png",
@@ -80,7 +79,13 @@
           }
         }
       ],
-      "@react-native-firebase/messaging"
+      "@react-native-firebase/messaging",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Everest Canteen needs access to your photos so you can add a picture to a menu item."
+        }
+      ]
     ],
     "scheme": "everestcanteen"
   }

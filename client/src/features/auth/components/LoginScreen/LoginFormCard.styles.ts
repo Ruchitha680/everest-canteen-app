@@ -10,7 +10,7 @@ import {
   INTRO_TITLE_SIZE_COMPACT,
   INTRO_TITLE_SIZE_WIDE,
   SUBMIT_LABEL_SIZE,
-} from './LoginScreen.styles';
+} from '../../utils/layoutConstants';
 
 const INTRO_SUBTITLE_GAP = 11;
 const SUBMIT_HEIGHT = 64;

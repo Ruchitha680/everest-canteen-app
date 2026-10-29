@@ -65,6 +65,11 @@ jest.mock('./models/ticketModel', () => ({
 jest.mock('./services/notificationService', () => ({
   sendTicketRaisedNotification: jest.fn(),
 }));
+jest.mock('./services/orderAutoCancelTask', () => ({
+  handleChefOrderReminderTask: jest.fn(),
+  handleAutoCancelTask: jest.fn(),
+  verifyTaskToken: jest.fn(),
+}));
 
 import { claimTicketNotification } from './models/ticketModel';
 import { purgeExpiredDoneOrders } from './services/cleanupService';
@@ -72,11 +77,17 @@ import { retryPendingRefunds as runRefundSweep } from './services/refundService'
 import {
   API_SECRET_NAMES,
   api,
+  autoCancelOrderTask,
   cleanupExpiredDoneOrders,
   cleanupResolvedTickets,
   onTicketCreated,
   retryPendingRefunds,
 } from './functions';
+import {
+  handleChefOrderReminderTask,
+  handleAutoCancelTask,
+  verifyTaskToken,
+} from './services/orderAutoCancelTask';
 import { sendTicketRaisedNotification } from './services/notificationService';
 import { purgeResolvedTickets } from './services/ticketService';
 import { createApp } from './app';
@@ -95,6 +106,11 @@ const mockPurgeExpiredDoneOrders = jest.mocked(purgeExpiredDoneOrders);
 const mockRetryPendingRefunds = jest.mocked(runRefundSweep);
 const mockPurgeResolvedTickets = jest.mocked(purgeResolvedTickets);
 const mockCreateApp = jest.mocked(createApp);
+const mockHandleAutoCancelTask = jest.mocked(handleAutoCancelTask);
+const mockHandleChefOrderReminderTask = jest.mocked(
+  handleChefOrderReminderTask,
+);
+const mockVerifyTaskToken = jest.mocked(verifyTaskToken);
 
 const TICKET: TicketDocument = {
   ticketId: 'TKT-123456',
@@ -117,7 +133,7 @@ describe('api function secrets', () => {
     const options = httpsMock.getCapturedApiOptions() as Array<{
       secrets?: Array<{ key: string }>;
     }>;
-    return options[options.length - 1]!;
+    return options[0]!;
   }
 
   it('injects every secret the encrypted-login flow needs', () => {
@@ -280,7 +296,7 @@ describe('functions exports', () => {
       const handlers = httpsMock.getCapturedApiHandlers() as Array<
         (req: unknown, res: unknown) => void
       >;
-      return handlers[handlers.length - 1]!;
+      return handlers[0]!;
     }
 
     beforeEach(() => {
@@ -298,6 +314,113 @@ describe('functions exports', () => {
 
       expect(mockCreateApp).toHaveBeenCalledTimes(1);
       expect(expressApp).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('autoCancelOrderTask (15-minute auto-cancel HTTP target)', () => {
+    function taskHandler(): (req: unknown, res: unknown) => Promise<void> {
+      const handlers = httpsMock.getCapturedApiHandlers() as Array<
+        (req: unknown, res: unknown) => Promise<void>
+      >;
+      return handlers[handlers.length - 1]!;
+    }
+
+    function mockRes() {
+      return {
+        json: jest.fn(),
+        send: jest.fn(),
+        status: jest.fn(),
+      };
+    }
+
+    beforeEach(() => {
+      mockHandleAutoCancelTask.mockReset();
+      mockHandleChefOrderReminderTask.mockReset();
+      mockVerifyTaskToken.mockReset();
+      mockVerifyTaskToken.mockResolvedValue(true);
+    });
+
+    it('is registered as an onRequest with the Razorpay secrets', () => {
+      expect(autoCancelOrderTask).toBeDefined();
+      expect(autoCancelOrderTask).toMatchObject({
+        options: {
+          secrets: [{ key: 'RAZORPAY_KEY_ID' }, { key: 'RAZORPAY_KEY_SECRET' }],
+        },
+      });
+    });
+
+    it('forwards the request body to the auto-cancel handler', async () => {
+      mockHandleAutoCancelTask.mockResolvedValue(undefined);
+      const res = mockRes();
+
+      await taskHandler()(
+        {
+          body: { orderId: 'ord_123' },
+          headers: { authorization: 'Bearer ok' },
+        },
+        res,
+      );
+
+      expect(mockVerifyTaskToken).toHaveBeenCalledWith('Bearer ok');
+      expect(mockHandleAutoCancelTask).toHaveBeenCalledWith({
+        orderId: 'ord_123',
+      });
+      expect(res.json).toHaveBeenCalledWith({ status: 'ok' });
+    });
+
+    it('forwards chef reminder tasks to the reminder handler', async () => {
+      mockHandleChefOrderReminderTask.mockResolvedValue(undefined);
+      const res = mockRes();
+
+      await taskHandler()(
+        {
+          body: { orderId: 'ord_123', taskType: 'chef-reminder' },
+          headers: { authorization: 'Bearer ok' },
+        },
+        res,
+      );
+
+      expect(mockHandleChefOrderReminderTask).toHaveBeenCalledWith({
+        orderId: 'ord_123',
+        taskType: 'chef-reminder',
+      });
+      expect(mockHandleAutoCancelTask).not.toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith({ status: 'ok' });
+    });
+
+    it('answers 401 and skips the handler when the token is invalid', async () => {
+      mockVerifyTaskToken.mockResolvedValue(false);
+      const res = mockRes();
+      res.status.mockReturnValue(res);
+
+      await taskHandler()(
+        {
+          body: { orderId: 'ord_123' },
+          headers: { authorization: 'Bearer bad' },
+        },
+        res,
+      );
+
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith({ error: 'unauthorized' });
+      expect(mockHandleAutoCancelTask).not.toHaveBeenCalled();
+    });
+
+    it('answers 500 when the auto-cancel handler throws', async () => {
+      mockHandleAutoCancelTask.mockRejectedValue(new Error('boom'));
+      const res = mockRes();
+      res.status.mockReturnValue(res);
+
+      await taskHandler()(
+        {
+          body: { orderId: 'ord_123' },
+          headers: { authorization: 'Bearer ok' },
+        },
+        res,
+      );
+
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({ error: 'internal' });
     });
   });
 

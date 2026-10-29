@@ -2,7 +2,8 @@
 # Builds the Expo web client with Infisical secrets inlined.
 # Usage: sh scripts/build-web.sh
 set -e
-cd "$(dirname "$0")/../client"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT/client"
 
 infisical run -- sh -c '
   export EXPO_PUBLIC_API_BASE_URL="${EXPO_PUBLIC_API_BASE_URL:-${EXPO_API_BASE_URL:-https://api-o6bdwpcrxq-uc.a.run.app}}"
@@ -22,3 +23,4 @@ infisical run -- sh -c '
   export EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL="${EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL:-https://everest-canteen-71e5a.web.app/screen/reset-password}"
   npx expo export --platform web --clear
 '
+node "$ROOT/scripts/write-web-version.mjs"

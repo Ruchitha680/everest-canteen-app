@@ -20,7 +20,11 @@ const RESIZE_TOLERANCE_DP = 24;
 
 export function KeyboardAvoidingContainer({
   style,
-  behavior,
+  behavior = Platform.OS === 'web'
+    ? undefined
+    : Platform.OS === 'ios'
+      ? 'padding'
+      : 'height',
   children,
 }: KeyboardAvoidingContainerProps) {
   const [bottomSpace, setBottomSpace] = useState(0);

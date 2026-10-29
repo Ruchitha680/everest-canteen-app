@@ -86,10 +86,10 @@ afterAll(() => {
 
 describe('AppHeader layout', () => {
   it.each([
-    ['menu', true, 0],
-    ['menu', false, 0],
-    ['tickets', true, 0],
-    ['tickets', false, 0],
+    ['menu', true, spacing.md],
+    ['menu', false, spacing.md],
+    ['tickets', true, spacing.md],
+    ['tickets', false, spacing.md],
     ['orders', true, spacing.md],
     ['orders', false, spacing.md],
   ] as const)(

@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   ensureFirebaseAdminApp,
   getCanteenFirestore,
+  getMenuImageBucket,
 } from '../config/firebase';
 import {
   isImplicitInMemory,
@@ -18,6 +21,13 @@ import type {
   UpdateMenuItemRequest,
 } from '../types/menu';
 import { emitMenuItemsChange } from './menuItemsEvents';
+import { publicUrlFor, storageObjectPathFor } from './menuImageService';
+
+const SEED_MENU_IDS = new Set<string>(
+  JSON.parse(
+    readFileSync(join(__dirname, '../../scripts/menu-items.json'), 'utf8'),
+  ).map((item: { id: string }) => item.id),
+);
 
 export class MenuItemNotFoundError extends Error {
   constructor(id: string) {
@@ -61,6 +71,10 @@ function trimmed(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function assertStorableImageUrl(value: string): void {
+  assert(/^https?:\/\//.test(value.trim()), 'imageUrl must be an http(s) URL');
+}
+
 export function validateCreateRequest(
   request: Partial<CreateMenuItemRequest>,
 ): asserts request is CreateMenuItemRequest {
@@ -95,6 +109,9 @@ export function validateCreateRequest(
       typeof request.imageUrl === 'string',
     'imageUrl must be null or a string',
   );
+  if (typeof request.imageUrl === 'string') {
+    assertStorableImageUrl(request.imageUrl);
+  }
   assert(
     request.minQuantity === undefined ||
       request.minQuantity === null ||
@@ -147,6 +164,9 @@ export function validateUpdateRequest(
       request.imageUrl === null || typeof request.imageUrl === 'string',
       'imageUrl must be null or a string',
     );
+    if (typeof request.imageUrl === 'string') {
+      assertStorableImageUrl(request.imageUrl);
+    }
     patch.imageUrl = request.imageUrl;
   }
   if (request.isAvailable !== undefined) {
@@ -185,8 +205,6 @@ function stripInternalFields(record: MenuRecord): ApiMenuItem {
     imageUrl: record.imageUrl ?? null,
     isAvailable: record.isAvailable,
     minQuantity: record.minQuantity ?? null,
-    // Legacy docs predating the maxQuantity field carry no value; default
-    // them to the standard ceiling so the "+" button is always bounded.
     maxQuantity:
       typeof record.maxQuantity === 'number'
         ? record.maxQuantity
@@ -242,6 +260,22 @@ export async function listMenuItems(): Promise<ApiMenuItem[]> {
       ? await firestoreList()
       : await memoryList();
   return records.map(stripInternalFields);
+}
+
+export async function findMenuItem(id: string): Promise<ApiMenuItem | null> {
+  if (resolveStoreMode() === 'firestore') {
+    return withFirestore(async () => {
+      const snapshot = await getCanteenFirestore()
+        .collection(COLLECTION_ID)
+        .doc(id)
+        .get();
+      return snapshot.exists
+        ? stripInternalFields(snapshot.data() as MenuRecord)
+        : null;
+    });
+  }
+  const record = memoryItems.get(id);
+  return record ? stripInternalFields(record) : null;
 }
 
 export async function createMenuItem(
@@ -375,9 +409,21 @@ export async function seedMenuItems(
           skipped += 1;
           continue;
         }
+        let derivedImageUrl = item.imageUrl ?? null;
+        if (!derivedImageUrl && item.id && SEED_MENU_IDS.has(item.id)) {
+          try {
+            const bucket = getMenuImageBucket().name;
+            derivedImageUrl = publicUrlFor(
+              bucket,
+              storageObjectPathFor(item.id, 'image/jpeg'),
+            );
+          } catch {
+            derivedImageUrl = null;
+          }
+        }
         await docRef.set({
           ...item,
-          imageUrl: item.imageUrl ?? null,
+          imageUrl: derivedImageUrl,
           minQuantity: item.minQuantity ?? null,
           maxQuantity: item.maxQuantity ?? DEFAULT_MAX_QUANTITY,
           isAvailable: item.isAvailable ?? true,

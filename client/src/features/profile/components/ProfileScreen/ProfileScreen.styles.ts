@@ -25,24 +25,5 @@ export function createStyles(theme: Theme) {
       paddingBottom: spacing.xxl,
       gap: spacing.md + 2,
     },
-    actions: {
-      alignSelf: 'stretch',
-      gap: spacing.md,
-    },
-    loadingArea: {
-      minHeight: 220,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    errorDetail: {
-      textAlign: 'center',
-      color: colors.textSecondary,
-      marginBottom: spacing.md,
-    },
-    errorTitle: {
-      textAlign: 'center',
-      marginBottom: spacing.lg,
-      color: colors.error,
-    },
   });
 }

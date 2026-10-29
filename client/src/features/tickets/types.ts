@@ -1,3 +1,5 @@
+import strings from '../../constants/strings.json';
+
 export type TicketStatus = 'Open' | 'Resolved';
 
 export interface TicketFilters {
@@ -19,8 +21,8 @@ export const OPEN_TAB_ID = 'open';
 export const RESOLVED_TAB_ID = 'resolved';
 
 export const STATUS_TABS: TicketCategory[] = [
-  { id: OPEN_TAB_ID, label: 'Open', emoji: '🕒' },
-  { id: RESOLVED_TAB_ID, label: 'Resolved', emoji: '✅' },
+  { id: OPEN_TAB_ID, label: strings.tickets.statusOpen, emoji: '🕒' },
+  { id: RESOLVED_TAB_ID, label: strings.tickets.statusResolved, emoji: '✅' },
 ];
 
 export interface Ticket {
@@ -52,11 +54,15 @@ export type TicketEditDraft = Pick<
 >;
 
 export const TICKET_CATEGORIES: TicketCategory[] = [
-  { id: ALL_CATEGORY_ID, label: 'All', emoji: '📋' },
-  { id: 'electrician', label: 'Electrician', emoji: '⚡' },
-  { id: 'plumber', label: 'Plumber', emoji: '🔧' },
-  { id: 'cleaner', label: 'Cleaner', emoji: '🧹' },
-  { id: 'other', label: 'Other', emoji: '📦' },
+  { id: ALL_CATEGORY_ID, label: strings.tickets.categoryAll, emoji: '📋' },
+  {
+    id: 'electrician',
+    label: strings.tickets.categoryElectrician,
+    emoji: '⚡',
+  },
+  { id: 'plumber', label: strings.tickets.categoryPlumber, emoji: '🔧' },
+  { id: 'cleaner', label: strings.tickets.categoryCleaner, emoji: '🧹' },
+  { id: 'other', label: strings.tickets.categoryOther, emoji: '📦' },
 ];
 
 export const SELECTABLE_TICKET_CATEGORIES: TicketCategory[] =

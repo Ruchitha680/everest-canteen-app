@@ -41,7 +41,7 @@ export function MenuCategoryHeading({
         <Pressable
           testID="category-heading-delete"
           accessibilityRole="button"
-          accessibilityLabel={`Delete ${selectedCategory.label}`}
+          accessibilityLabel={`${strings.menu.deleteItem} ${selectedCategory.label}`}
           hitSlop={10}
           style={({ pressed }) => [
             styles.headingDeleteButton,

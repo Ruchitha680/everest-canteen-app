@@ -22,7 +22,8 @@ const CHEF_ITEM: MenuItem = {
   name: 'Veg Biryani',
   description: 'Aromatic biryani with garden vegetables.',
   price: 70,
-  imageUrl: '/images/food/lunch-veg-biryani.jpg',
+  imageUrl:
+    'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Flunch-veg-biryani.jpg?alt=media',
   isAvailable: true,
   minQuantity: null,
 };
@@ -319,7 +320,7 @@ describe('chef changes reach an independent user tab via storage events', () => 
   async function deliverStorageEvent(): Promise<void> {
     await act(async () => {
       window.dispatchEvent(
-        new StorageEvent('storage', { key: 'menu.items.v1' }),
+        new StorageEvent('storage', { key: 'menu.items.v2' }),
       );
       await Promise.resolve();
       await Promise.resolve();

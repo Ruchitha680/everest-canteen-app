@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import { AppModal } from '../../../../components/AppModal/AppModal';
+import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './ConfirmDialog.styles';
 
@@ -12,8 +13,8 @@ interface ConfirmDialogProps {
   message: string;
   confirmLabel: string;
   cancelLabel: string;
-  loading: boolean;
-  error: string | null;
+  loading?: boolean;
+  error?: string | null;
   errorTitle?: string;
   icon?: string;
   onConfirm: () => void;
@@ -27,8 +28,8 @@ export function ConfirmDialog({
   message,
   confirmLabel,
   cancelLabel,
-  loading,
-  error,
+  loading = false,
+  error = null,
   errorTitle,
   icon = 'alert-circle',
   onConfirm,
@@ -65,7 +66,7 @@ export function ConfirmDialog({
               onPress={onOk}
               hitSlop={8}
             >
-              <Text style={styles.confirmLabel}>OK</Text>
+              <Text style={styles.confirmLabel}>{strings.common.ok}</Text>
             </Pressable>
           ) : (
             <>

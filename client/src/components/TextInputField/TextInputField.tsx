@@ -4,6 +4,7 @@ import {
   TextInput,
   View,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 
@@ -38,6 +39,9 @@ interface TextInputFieldProps {
   onSubmitEditing?: () => void;
   selectTextOnFocus?: boolean;
   style?: StyleProp<ViewStyle>;
+  shellStyle?: StyleProp<ViewStyle>;
+  inputStyle?: StyleProp<TextStyle>;
+  labelStyle?: StyleProp<TextStyle>;
 }
 
 export function TextInputField({
@@ -65,6 +69,9 @@ export function TextInputField({
   onSubmitEditing,
   selectTextOnFocus,
   style,
+  shellStyle,
+  inputStyle,
+  labelStyle,
 }: TextInputFieldProps) {
   const theme = useTheme();
 
@@ -87,6 +94,7 @@ export function TextInputField({
       testID="text-inputfield-shell"
       style={[
         styles.inputShell,
+        shellStyle,
         error ? styles.inputShellError : null,
         isFocused && !error ? styles.inputShellFocused : null,
       ]}
@@ -97,6 +105,7 @@ export function TextInputField({
           styles.input,
           trailing ? styles.inputWithTrailing : null,
           multiline ? styles.multilineInput : null,
+          inputStyle,
         ]}
         value={value}
         onChangeText={onChangeText}
@@ -130,7 +139,7 @@ export function TextInputField({
 
   return (
     <View style={[styles.container, style]}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+      {label ? <Text style={[styles.label, labelStyle]}>{label}</Text> : null}
 
       {charLimitMessage ? (
         <Tooltip

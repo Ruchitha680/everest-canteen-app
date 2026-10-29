@@ -1,4 +1,4 @@
-import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = ({
@@ -47,51 +47,3 @@ export const createStyles = ({
       marginTop: spacing.sm,
     },
   });
-
-export interface SegmentStyleOverrides {
-  track?: ViewStyle;
-  segment?: ViewStyle;
-  segmentActive?: ViewStyle;
-  label?: TextStyle;
-  labelActive?: TextStyle;
-}
-
-export function createSegmentOverrides({
-  colors,
-  shadow,
-  fonts,
-  radius,
-}: Pick<
-  Theme,
-  'colors' | 'shadow' | 'fonts' | 'radius'
->): SegmentStyleOverrides {
-  return {
-    track: {
-      height: 48,
-      borderRadius: radius.field,
-      borderWidth: 1,
-      borderColor: colors.borderSoft,
-      backgroundColor: colors.trackBg,
-      padding: 4,
-    },
-    segment: {
-      borderRadius: radius.field,
-    },
-    segmentActive: {
-      backgroundColor: colors.card,
-      shadowColor: shadow.shadowColor,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.06,
-      shadowRadius: 5,
-      elevation: 1,
-    },
-    label: {
-      fontFamily: fonts.semibold,
-      fontSize: 15,
-      color: colors.muted,
-    },
-    labelActive: {
-      color: colors.text,
-    },
-  };
-}

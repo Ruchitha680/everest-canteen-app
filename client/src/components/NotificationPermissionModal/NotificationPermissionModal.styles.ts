@@ -7,7 +7,7 @@ const HEADING_BODY_GAP = 10;
 const MOBILE_SIDE_MARGIN = 40;
 
 export const createStyles = (
-  { colors, fonts, spacing, shadow, dimensions }: Theme,
+  { colors, fonts, spacing, shadow, dimensions, typography }: Theme,
   viewportWidth: number,
 ) => {
   const isWide = viewportWidth >= dimensions.desktopBreakpoint;
@@ -42,9 +42,7 @@ export const createStyles = (
       justifyContent: 'center',
     },
     heading: {
-      fontFamily: fonts.extrabold,
-      fontSize: 15,
-      lineHeight: 20,
+      ...typography.textStyles.modalHeading,
       color: colors.textOnSurface,
       textAlign: 'left',
     },

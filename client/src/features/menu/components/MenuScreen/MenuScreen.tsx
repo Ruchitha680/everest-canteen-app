@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, useWindowDimensions, View } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
@@ -88,6 +87,8 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   const scrollRef = useRef<FlatList<MenuItem>>(null);
 
+  const [itemsSnapshot, setItemsSnapshot] = useState<MenuItem[] | null>(null);
+
   useEffect(() => {
     scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [selectedCategoryId]);
@@ -102,6 +103,8 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     handleEdit,
     handleSaveDraft,
     closeForm,
+    scrollToItemId,
+    clearScrollToItemId,
     pendingDeleteId,
     handleDelete,
     confirmDelete,
@@ -186,17 +189,84 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     },
     [handleIncrement, toast],
   );
+  useEffect(() => {
+    if (formItem !== null) {
+      setItemsSnapshot((previous) => previous ?? items);
+    } else {
+      setItemsSnapshot(null);
+    }
+  }, [formItem, items]);
+
+  const displayItems = itemsSnapshot ?? items;
 
   const visibleItems = useMemo(
-    () => itemsForCategory(items, selectedCategoryId, role),
-    [items, selectedCategoryId, role],
+    () => itemsForCategory(displayItems, selectedCategoryId, role),
+    [displayItems, selectedCategoryId, role],
   );
 
   const { query, setQuery, results } = useMenuSearch(visibleItems);
 
-  const selectedCategory = useMemo(
-    () => categories.find((category) => category.id === selectedCategoryId),
-    [categories, selectedCategoryId],
+  const scrollRetryIndexRef = useRef<number | null>(null);
+  const scrollRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  const clearPendingScrollRetry = useCallback(() => {
+    if (scrollRetryTimerRef.current !== null) {
+      clearTimeout(scrollRetryTimerRef.current);
+      scrollRetryTimerRef.current = null;
+    }
+    scrollRetryIndexRef.current = null;
+  }, []);
+
+  useEffect(() => clearPendingScrollRetry, [clearPendingScrollRetry]);
+
+  useEffect(() => {
+    if (scrollToItemId === null || itemsSnapshot !== null) {
+      return;
+    }
+    const index = results.findIndex((item) => item.id === scrollToItemId);
+    if (index >= 0) {
+      clearPendingScrollRetry();
+      scrollRef.current?.scrollToIndex({
+        index,
+        animated: true,
+        viewPosition: 0.5,
+      });
+    }
+    clearScrollToItemId();
+  }, [
+    clearPendingScrollRetry,
+    clearScrollToItemId,
+    itemsSnapshot,
+    results,
+    scrollToItemId,
+  ]);
+
+  const handleScrollToIndexFailed = useCallback(
+    (info: { index: number; averageItemLength: number }) => {
+      scrollRef.current?.scrollToOffset({
+        offset: Math.max(0, info.averageItemLength * (info.index - 1)),
+        animated: false,
+      });
+      if (scrollRetryIndexRef.current === info.index) {
+        return;
+      }
+      scrollRetryIndexRef.current = info.index;
+      scrollRetryTimerRef.current = setTimeout(() => {
+        scrollRetryTimerRef.current = null;
+        scrollRef.current?.scrollToIndex({
+          index: info.index,
+          animated: true,
+          viewPosition: 0.5,
+        });
+      }, 250);
+    },
+    [],
+  );
+
+  const selectedCategory = categories.find(
+    (category) => category.id === selectedCategoryId,
   );
 
   const showPaused = !isChef && status === ('paused' satisfies ServiceStatus);
@@ -270,6 +340,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
             renderItem={renderItem}
             ListHeaderComponent={listHeader}
             ListEmptyComponent={listEmpty}
+            onScrollToIndexFailed={handleScrollToIndexFailed}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           />

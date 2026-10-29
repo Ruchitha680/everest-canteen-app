@@ -24,6 +24,7 @@ infisical run --env="$ENV" -- sh -c '
   export EXPO_PUBLIC_MENU_WRITE_ALLOW_OPEN="${EXPO_PUBLIC_MENU_WRITE_ALLOW_OPEN:-on}"
   export EXPO_PUBLIC_MENU_WRITE_TOKEN="${EXPO_PUBLIC_MENU_WRITE_TOKEN:-$MENU_WRITE_TOKEN}"
   export EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL="${EXPO_PUBLIC_PASSWORD_RESET_CONTINUE_URL:-https://everest-canteen-71e5a.web.app/screen/reset-password}"
+  npx expo prebuild -p android
   cd android
   ./gradlew :app:assembleRelease \
     -PreactNativeArchitectures=arm64-v8a \

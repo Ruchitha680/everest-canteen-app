@@ -33,7 +33,6 @@ const AUTH_GUARDED_ROUTES = [
   ['patch', '/api/v1/tickets/TKT-1'],
   ['delete', '/api/v1/tickets/TKT-1'],
   ['post', '/api/v1/tickets/TKT-1/resolve'],
-  ['post', '/api/v1/tickets/cleanup'],
   ['post', '/api/v1/users/resolve-names'],
   ['patch', '/api/v1/users/notification-preference'],
   ['post', '/api/v1/users/fcm-token'],
@@ -71,10 +70,10 @@ describe('route safeguard rails', () => {
   );
 
   describe('public routes stay reachable without a Bearer token', () => {
-    it('GET /api/v1/status responds 200', async () => {
-      const res = await request(app).get('/api/status');
+    it('GET /api/v1/menu/items responds 200 or 304', async () => {
+      const res = await request(app).get('/api/v1/menu/items');
 
-      expect(res.status).toBe(200);
+      expect([200, 304]).toContain(res.status);
     });
 
     it.each([

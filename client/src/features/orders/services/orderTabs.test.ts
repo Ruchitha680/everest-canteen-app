@@ -5,7 +5,6 @@ import {
   isDeliveredOrder,
   isKitchenOngoingOrder,
   isOngoingOrder,
-  partitionOrders,
 } from './orderTabs';
 
 const BASE: OrderSummary = {
@@ -66,56 +65,6 @@ describe('orderTabs predicates', () => {
     expect(isDeliveredOrder(fresh, now)).toBe(true);
     expect(isDeliveredOrder(stale, now)).toBe(false);
     expect(isDeliveredOrder(order({ status: 'Confirmed' }), now)).toBe(false);
-  });
-});
-
-describe('partitionOrders', () => {
-  it('splits orders into the three tabs, newest-first on delivered and cancelled', () => {
-    const orders = [
-      order({ orderId: 'ORD-1', status: 'Confirmed' }),
-      order({
-        orderId: 'ORD-2',
-        status: 'Cancelled',
-        createdAt: BASE.createdAt,
-      }),
-      order({
-        orderId: 'ORD-3',
-        status: 'Done',
-        completedAt: new Date().toISOString(),
-        createdAt: '2026-08-24T05:00:00.000Z',
-      }),
-      order({ orderId: 'ORD-4', status: 'Accepted' }),
-      order({
-        orderId: 'ORD-0',
-        status: 'Cancelled',
-        createdAt: BASE.createdAt,
-      }),
-    ];
-
-    const tabs = partitionOrders(orders, true);
-
-    expect(tabs.ongoing.map((entry) => entry.orderId)).toStrictEqual([
-      'ORD-1',
-      'ORD-4',
-    ]);
-    expect(tabs.delivered.map((entry) => entry.orderId)).toStrictEqual([
-      'ORD-3',
-    ]);
-    expect(tabs.cancelled.map((entry) => entry.orderId)).toStrictEqual([
-      'ORD-2',
-      'ORD-0',
-    ]);
-  });
-
-  it('drops Accepted orders from ongoing when the refund feature is off', () => {
-    const tabs = partitionOrders(
-      [order({ status: 'Accepted' }), order({ status: 'Confirmed' })],
-      false,
-    );
-
-    expect(tabs.ongoing.map((entry) => entry.status)).toStrictEqual([
-      'Confirmed',
-    ]);
   });
 });
 

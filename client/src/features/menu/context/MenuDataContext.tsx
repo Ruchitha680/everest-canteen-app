@@ -8,7 +8,10 @@ import {
   type ReactNode,
 } from 'react';
 import { ALL_CATEGORY_ID, MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData';
-import type { ItemDraft } from '../components/ItemFormModal/ItemFormModal';
+import type {
+  ItemDraft,
+  ItemSaveResult,
+} from '../components/ItemFormModal/ItemFormModal';
 import type { MenuCategory, MenuItem, ServiceStatus } from '../types';
 import {
   fetchAndCacheRemoteItems,
@@ -18,8 +21,13 @@ import {
   subscribeToMenuItems,
   syncCreatedItem,
   syncDeletedItem,
+  syncItemPhotoUpload,
   syncUpdatedItem,
 } from '../services/menuStorage';
+import {
+  deleteMenuItemPhoto,
+  preparedMenuImageFromUri,
+} from '../services/menuImageApi';
 import {
   BASE_CATEGORIES,
   fetchAndCacheRemoteCategories,
@@ -51,7 +59,10 @@ export interface MenuDataContextValue {
   isSavingStatus: boolean;
   toggleStatus: () => void;
   toggleItemAvailability: (itemId: string) => void;
-  saveItem: (draft: ItemDraft, existingItemId?: string) => void;
+  saveItem: (
+    draft: ItemDraft,
+    existingItemId?: string,
+  ) => Promise<ItemSaveResult>;
   deleteItem: (itemId: string) => void;
   addCategory: (label: string, emoji?: string) => void;
   deleteCategory: (categoryId: string) => boolean;
@@ -68,13 +79,28 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [hasRestored, setHasRestored] = useState(false);
   const [isMenuReady, setIsMenuReady] = useState(false);
-  const dirtyRef = useRef(false);
+  const pendingWritesRef = useRef(0);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const categoriesRef = useRef(categories);
   categoriesRef.current = categories;
   const statusRef = useRef(status);
   statusRef.current = status;
+
+  function hasPendingWrites(): boolean {
+    return pendingWritesRef.current > 0;
+  }
+
+  function trackWrite<T>(work: Promise<T>): Promise<T> {
+    pendingWritesRef.current += 1;
+    return work.finally(() => {
+      pendingWritesRef.current -= 1;
+    });
+  }
+
+  function trackWriteVoid(work: Promise<unknown>): void {
+    void trackWrite(work);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -101,7 +127,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
 
       await seedRemoteMenuIfFirstRun(MENU_ITEMS);
       const remote = await fetchAndCacheRemoteItems();
-      if (!cancelled && remote !== null && !dirtyRef.current) {
+      if (!cancelled && remote !== null && !hasPendingWrites()) {
         setItems(remote.length > 0 ? remote : MENU_ITEMS);
       }
 
@@ -111,7 +137,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       }
 
       const remoteCategories = await fetchAndCacheRemoteCategories();
-      if (!cancelled && remoteCategories && !dirtyRef.current) {
+      if (!cancelled && remoteCategories && !hasPendingWrites()) {
         categoriesRef.current = remoteCategories;
         setCategories(remoteCategories);
       }
@@ -142,7 +168,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const unsubscribe = subscribeToMenuItems(() => {
       void loadMenuItems().then((stored) => {
-        if (stored && !dirtyRef.current) {
+        if (stored && !hasPendingWrites()) {
           itemsRef.current = stored;
           setItems(stored);
         }
@@ -154,7 +180,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const unsubscribe = subscribeToCanteenStatus(() => {
       void loadCanteenStatus().then((stored) => {
-        if (stored && !dirtyRef.current) {
+        if (stored && !hasPendingWrites()) {
           statusRef.current = stored;
           setStatus(stored);
         }
@@ -166,7 +192,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const unsubscribe = subscribeToCategories(() => {
       void loadCategories().then((stored) => {
-        if (stored && !dirtyRef.current) {
+        if (stored && !hasPendingWrites()) {
           const merged = mergeCategories(BASE_CATEGORIES, stored);
           if (!sameCategories(merged, categoriesRef.current)) {
             categoriesRef.current = merged;
@@ -187,61 +213,122 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     const nextItems = itemsRef.current.map((item) =>
       item.id === itemId ? { ...item, isAvailable: nextAvailable } : item,
     );
-    dirtyRef.current = true;
     itemsRef.current = nextItems;
     setItems(nextItems);
-    void syncUpdatedItem(itemId, { isAvailable: nextAvailable });
+    trackWriteVoid(syncUpdatedItem(itemId, { isAvailable: nextAvailable }));
   }
 
-  function saveItem(draft: ItemDraft, existingItemId?: string): void {
-    dirtyRef.current = true;
+  function saveItem(
+    draft: ItemDraft,
+    existingItemId?: string,
+  ): Promise<ItemSaveResult> {
+    const { imagePreviewUri, removeImage, ...fields } = draft;
+    const pendingPhoto = imagePreviewUri
+      ? preparedMenuImageFromUri(imagePreviewUri)
+      : null;
+    const nothingToUpload = (itemId: string): ItemSaveResult => ({
+      itemId,
+      photoUrl: null,
+      photoError: null,
+    });
+
     if (existingItemId === undefined) {
       const created: MenuItem = {
         id: `custom-${Date.now()}`,
-        categoryId: draft.categoryId,
-        name: draft.name,
-        description: draft.description,
-        price: draft.price,
-        imageUrl: null,
+        ...fields,
+        imageUrl: pendingPhoto?.uri ?? null,
         isAvailable: true,
-        minQuantity: draft.minQuantity,
-        maxQuantity: draft.maxQuantity,
       };
       setItems((current) => {
         const next = [...current, created];
         itemsRef.current = next;
         return next;
       });
-      void syncCreatedItem(created);
-      return;
+      return (async () => {
+        const pushed = await trackWrite(
+          syncCreatedItem({ ...created, imageUrl: null }),
+        );
+        if (!pendingPhoto || !pushed) {
+          return nothingToUpload(created.id);
+        }
+        const upload = await trackWrite(
+          syncItemPhotoUpload(created.id, pendingPhoto),
+        );
+        applyImageUrl(created.id, upload.imageUrl);
+        return {
+          itemId: created.id,
+          photoUrl: upload.imageUrl,
+          photoError: upload.error,
+        };
+      })();
     }
+
+    const previousImageUrl =
+      itemsRef.current.find((item) => item.id === existingItemId)?.imageUrl ??
+      null;
+
     setItems((current) => {
       const next = current.map((item) =>
-        item.id === existingItemId ? { ...item, ...draft } : item,
+        item.id === existingItemId
+          ? {
+              ...item,
+              ...fields,
+              imageUrl: pendingPhoto?.uri ?? item.imageUrl,
+            }
+          : item,
       );
       itemsRef.current = next;
       return next;
     });
-    void syncUpdatedItem(existingItemId, draft);
+
+    if (!pendingPhoto) {
+      if (removeImage) {
+        applyImageUrl(existingItemId, null);
+        trackWriteVoid(deleteMenuItemPhoto(existingItemId));
+        return Promise.resolve(nothingToUpload(existingItemId));
+      }
+      trackWriteVoid(syncUpdatedItem(existingItemId, fields));
+      return Promise.resolve(nothingToUpload(existingItemId));
+    }
+    return (async () => {
+      await trackWrite(syncUpdatedItem(existingItemId, fields));
+      const upload = await trackWrite(
+        syncItemPhotoUpload(existingItemId, pendingPhoto),
+      );
+      applyImageUrl(existingItemId, upload.imageUrl ?? previousImageUrl);
+      return {
+        itemId: existingItemId,
+        photoUrl: upload.imageUrl,
+        photoError: upload.error,
+      };
+    })();
+  }
+
+  function applyImageUrl(itemId: string, imageUrl: string | null): void {
+    setItems((current) => {
+      const next = current.map((item) =>
+        item.id === itemId ? { ...item, imageUrl } : item,
+      );
+      itemsRef.current = next;
+      return next;
+    });
   }
 
   function deleteItem(itemId: string): void {
-    dirtyRef.current = true;
     setItems((current) => {
       const next = current.filter((item) => item.id !== itemId);
       itemsRef.current = next;
       return next;
     });
-    void syncDeletedItem(itemId);
+    trackWriteVoid(syncDeletedItem(itemId));
   }
 
   function addCategory(label: string, emoji?: string): void {
-    dirtyRef.current = true;
     const created = makeCategory(label, emoji);
     const next = orderCategories([...categoriesRef.current, created]);
     categoriesRef.current = next;
     setCategories(next);
-    void syncCreatedCategory(created);
+    trackWriteVoid(syncCreatedCategory(created));
   }
 
   function deleteCategory(categoryId: string): boolean {
@@ -253,11 +340,10 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     if (itemsRef.current.some((item) => item.categoryId === categoryId)) {
       return false;
     }
-    dirtyRef.current = true;
     const next = categoriesRef.current.filter((c) => c.id !== categoryId);
     categoriesRef.current = next;
     setCategories(next);
-    void syncDeletedCategory(categoryId);
+    trackWriteVoid(syncDeletedCategory(categoryId));
     return true;
   }
 

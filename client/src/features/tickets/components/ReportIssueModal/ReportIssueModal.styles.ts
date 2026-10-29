@@ -19,7 +19,7 @@ export const createStyles = (
       flexShrink: 1,
     },
     sheetContent: {
-      gap: spacing.md,
+      gap: spacing.xs,
     },
     field: {
       marginBottom: 0,
@@ -28,15 +28,15 @@ export const createStyles = (
       gap: spacing.xs,
     },
     label: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.sm,
-      color: colors.heading,
+      ...typography.textStyles.fieldLabel,
+    },
+    inputLabel: {
+      ...typography.textStyles.fieldLabel,
+      marginBottom: spacing.xs,
     },
     title: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.lg,
-      color: colors.heading,
-      marginBottom: spacing.xs,
+      ...typography.textStyles.modalHeading,
+      marginBottom: 0,
       flexShrink: 0,
     },
     errorText: {

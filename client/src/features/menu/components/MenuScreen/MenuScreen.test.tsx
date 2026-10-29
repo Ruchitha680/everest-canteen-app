@@ -3,7 +3,7 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
 }));
 
 import { act } from 'react';
-import { Pressable, Text } from 'react-native';
+import { FlatList, Pressable, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import renderer from 'react-test-renderer';
 import { router } from 'expo-router';
@@ -19,6 +19,7 @@ import {
 import { TicketsDataProvider } from '../../../tickets/context/TicketsDataContext';
 import { ToastProvider } from '../../../toast/context/ToastContext';
 import { MENU_ITEMS } from '../../data/menuData';
+import { saveMenuItems } from '../../services/menuStorage';
 import { MenuScreen } from './MenuScreen';
 import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 
@@ -74,6 +75,23 @@ jest.mock('../../../cart/services/cartStorage', () => ({
   loadCookingRequest: jest.fn().mockResolvedValue(''),
   saveCookingRequest: jest.fn().mockResolvedValue(undefined),
 }));
+
+const mockRenderCounts: Record<string, number> = {};
+
+jest.mock('../MenuItemCard/MenuItemCard', () => {
+  const actual = jest.requireActual(
+    '../MenuItemCard/MenuItemCard',
+  ) as typeof import('../MenuItemCard/MenuItemCard');
+  const ReactModule = jest.requireActual('react') as typeof import('react');
+  const CountingMenuItemCard = ReactModule.memo(function CountingMenuItemCard(
+    props: import('react').ComponentProps<typeof actual.MenuItemCard>,
+  ) {
+    mockRenderCounts[props.item.id] =
+      (mockRenderCounts[props.item.id] ?? 0) + 1;
+    return ReactModule.createElement(actual.MenuItemCard, props);
+  });
+  return { MenuItemCard: CountingMenuItemCard };
+});
 
 const mockPush = router.push as jest.Mock;
 
@@ -244,9 +262,37 @@ function cardsById(tree: renderer.ReactTestRenderer, id: string) {
   return tree.root.findAll((node) => node.props.testID === `menu-item-${id}`);
 }
 
+async function fillNewItem(
+  tree: renderer.ReactTestRenderer,
+  name: string,
+  price: string,
+) {
+  await act(async () => {
+    findOne(tree, 'form-item-name').props.onChangeText(name);
+  });
+  await act(async () => {
+    findOne(tree, 'form-item-description').props.onChangeText(
+      `${name} description`,
+    );
+  });
+  await act(async () => {
+    findOne(tree, 'form-item-price').props.onChangeText(price);
+  });
+}
+
+function skeletonsInCard(tree: renderer.ReactTestRenderer, id: string): number {
+  const card = cardsById(tree, id)[0];
+  return card
+    ? card.findAll((node) => node.props.testID === 'skeleton-image').length
+    : -1;
+}
+
 describe('MenuScreen', () => {
   beforeEach(async () => {
     mockPush.mockClear();
+    for (const key of Object.keys(mockRenderCounts)) {
+      delete mockRenderCounts[key];
+    }
     await AsyncStorage.clear();
   });
 
@@ -381,7 +427,7 @@ describe('MenuScreen', () => {
     await typeInto('form-item-description', 'Warm honey lemon tea');
     await typeInto('form-item-price', '45');
     await act(async () => {
-      findOne(tree, 'form-item-min-qty-increment').props.onPress();
+      findOne(tree, 'form-item-qty-increment').props.onPress();
     });
 
     await pressSelectTrigger(tree, 'form-category');
@@ -403,6 +449,168 @@ describe('MenuScreen', () => {
     const breakfastIds = distinctCardIds(tree);
     expect(breakfastIds).toHaveLength(1);
     expect(breakfastIds[0]).toMatch(/^menu-item-custom-/);
+  });
+
+  it('shows the newly added card as soon as the popup closes', async () => {
+    const tree = await renderMenu('chef');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-lunch').props.onPress('lunch');
+    });
+    const before = distinctCardIds(tree);
+    expect(before.length).toBeGreaterThan(0);
+
+    await act(async () => {
+      findOne(tree, 'fab-add-item').props.onPress();
+    });
+    await fillNewItem(tree, 'Sweet Lassi', '60');
+
+    const countsBeforeSave = { ...mockRenderCounts };
+
+    await act(async () => {
+      findOne(tree, 'form-save').props.onPress();
+    });
+
+    expect(exists(tree, 'item-form-modal')).toBe(false);
+
+    const after = distinctCardIds(tree);
+    const added = after.filter((id) => !before.includes(id));
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatch(/^menu-item-custom-/);
+    for (const id of before) {
+      expect(after).toContain(id);
+    }
+
+    const data = tree.root.findByType(FlatList).props.data as Array<{
+      id: string;
+    }>;
+    expect(data.some((entry) => entry.id.startsWith('custom-'))).toBe(true);
+
+    const reRendered = Object.entries(countsBeforeSave).filter(
+      ([id, count]) => mockRenderCounts[id] !== count,
+    );
+    expect(reRendered).toEqual([]);
+  });
+
+  it('shows the edited card as soon as the popup closes', async () => {
+    const tree = await renderMenu('chef');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-lunch').props.onPress('lunch');
+    });
+    const before = distinctCardIds(tree);
+
+    await act(async () => {
+      findOne(tree, 'edit-lunch-curd-rice').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'form-item-name').props.onChangeText('Curd Rice Special');
+    });
+
+    const countsBeforeSave = { ...mockRenderCounts };
+
+    await act(async () => {
+      findOne(tree, 'form-save').props.onPress();
+    });
+
+    expect(exists(tree, 'item-form-modal')).toBe(false);
+    expect(
+      tree.root.findAllByProps({ children: 'Curd Rice Special' }).length,
+    ).toBeGreaterThan(0);
+    expect(distinctCardIds(tree)).toEqual(before);
+
+    const reRendered = Object.entries(countsBeforeSave).filter(
+      ([id, count]) => mockRenderCounts[id] !== count,
+    );
+    expect(reRendered.map(([id]) => id)).toEqual(['lunch-curd-rice']);
+  });
+
+  it('leaves untouched cards exactly as they were when the popup closes', async () => {
+    const untouchedId = 'breakfast-aloo-paratha';
+    const storedPhotoUrl = `https://cdn.example.com/menu-items%2F${untouchedId}.jpg?alt=media`;
+    await saveMenuItems(
+      MENU_ITEMS.map((entry) =>
+        entry.id === untouchedId
+          ? { ...entry, imageUrl: storedPhotoUrl }
+          : entry,
+      ),
+    );
+    const tree = await renderMenu('chef');
+
+    expect(skeletonsInCard(tree, untouchedId)).toBeGreaterThan(0);
+    await act(async () => {
+      const card = cardsById(tree, untouchedId)[0]!;
+      const image = card.findAll(
+        (node) => node.props.testID === 'food-image',
+      )[0]!;
+      image.props.onLoad();
+    });
+    expect(skeletonsInCard(tree, untouchedId)).toBe(0);
+
+    await act(async () => {
+      findOne(tree, 'fab-add-item').props.onPress();
+    });
+    expect(exists(tree, 'item-form-modal')).toBe(true);
+    await act(async () => {
+      findOne(tree, 'form-cancel').props.onPress();
+    });
+    expect(exists(tree, 'item-form-modal')).toBe(false);
+    expect(skeletonsInCard(tree, untouchedId)).toBe(0);
+
+    await act(async () => {
+      findOne(tree, 'fab-add-item').props.onPress();
+    });
+    await fillNewItem(tree, 'Sweet Lassi', '60');
+    await act(async () => {
+      findOne(tree, 'form-save').props.onPress();
+    });
+
+    expect(exists(tree, 'item-form-modal')).toBe(false);
+    expect(skeletonsInCard(tree, untouchedId)).toBe(0);
+    expect(exists(tree, `menu-item-${untouchedId}`)).toBe(true);
+  });
+
+  it('scrolls the freshly added card into view after the popup closes', async () => {
+    const tree = await renderMenu('chef');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-lunch').props.onPress('lunch');
+    });
+
+    const list = tree.root.findByType(FlatList);
+    const scrollToIndexSpy = jest.fn();
+    (
+      list.instance as unknown as { scrollToIndex: (params: unknown) => void }
+    ).scrollToIndex = scrollToIndexSpy;
+
+    await act(async () => {
+      findOne(tree, 'fab-add-item').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'form-cancel').props.onPress();
+    });
+    expect(scrollToIndexSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      findOne(tree, 'fab-add-item').props.onPress();
+    });
+    await fillNewItem(tree, 'Sweet Lassi', '60');
+    await act(async () => {
+      findOne(tree, 'form-save').props.onPress();
+    });
+
+    const data = tree.root.findByType(FlatList).props.data as Array<{
+      id: string;
+    }>;
+    const newIndex = data.findIndex((entry) => entry.id.startsWith('custom-'));
+    expect(newIndex).toBeGreaterThan(0);
+    expect(scrollToIndexSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        index: newIndex,
+        animated: true,
+        viewPosition: 0.5,
+      }),
+    );
   });
 
   it('shows Save button when opening the edit modal via the card pill', async () => {

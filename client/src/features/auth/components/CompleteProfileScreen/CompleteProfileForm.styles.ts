@@ -10,7 +10,7 @@ import {
   INTRO_TITLE_SIZE_COMPACT,
   INTRO_TITLE_SIZE_WIDE,
   MOBILE_MAX_WIDTH,
-} from '../LoginScreen/LoginScreen.styles';
+} from '../../utils/layoutConstants';
 
 const CONTENT_MAX_WIDTH = 640;
 

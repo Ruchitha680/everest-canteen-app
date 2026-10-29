@@ -366,13 +366,13 @@ describe('OrderCard', () => {
     ).toHaveLength(0);
   });
 
-  it('shows a "No phone on file" fallback when resolution finds no phone', async () => {
+  it('shows a phone fallback when resolution finds no phone', async () => {
     mockResolveUserContact.mockResolvedValue({ name: 'Only A Name' });
     const tree = await renderCard({ ...ORDER, userName: 'Only A Name' });
 
     expect(tree.root.findByProps({ children: 'Only A Name' })).toBeDefined();
     expect(
-      tree.root.findByProps({ children: 'No phone on file' }),
+      tree.root.findByProps({ children: strings.orders.noPhoneOnFile }),
     ).toBeDefined();
   });
 
@@ -388,7 +388,7 @@ describe('OrderCard', () => {
       tree.root.findByProps({ children: strings.orders.unknownCustomer }),
     ).toBeDefined();
     expect(
-      tree.root.findByProps({ children: 'No phone on file' }),
+      tree.root.findByProps({ children: strings.orders.noPhoneOnFile }),
     ).toBeDefined();
   });
 

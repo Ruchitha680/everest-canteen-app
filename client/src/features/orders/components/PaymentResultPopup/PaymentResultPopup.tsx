@@ -3,6 +3,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
+import strings from '../../../../constants/strings.json';
 import { useResponsive } from '../../../../utils/responsive';
 import type { PaymentPopup } from '../../types';
 import { createStyles } from './PaymentResultPopup.styles';
@@ -86,7 +87,7 @@ export function PaymentResultPopup({
                 onPress={onClose}
                 style={styles.dismissButton}
                 accessibilityRole="button"
-                accessibilityLabel="Dismiss"
+                accessibilityLabel={strings.common.dismiss}
                 hitSlop={8}
                 testID={`${testID}-dismiss`}
               >

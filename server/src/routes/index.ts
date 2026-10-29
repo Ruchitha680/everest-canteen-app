@@ -1,5 +1,4 @@
 import { Router, type RequestHandler } from 'express';
-import { statusHandler } from '../controllers/statusController';
 import {
   loginHandler,
   setPasswordHandler,
@@ -46,6 +45,14 @@ import {
   updateMenuItemHandler,
 } from '../controllers/menuController';
 import {
+  deleteMenuItemImageHandler,
+  uploadMenuItemImageHandler,
+} from '../controllers/menuImageController';
+import {
+  handleMenuImageUploadError,
+  uploadMenuImage,
+} from '../middleware/uploadImage';
+import {
   createCategoryHandler,
   deleteCategoryHandler,
   listCategoriesHandler,
@@ -58,7 +65,6 @@ import {
 } from '../controllers/canteenStatusController';
 import {
   resolveNamesController,
-  ticketsCleanupController,
   ticketsCreateController,
   ticketsDeleteController,
   ticketsGetController,
@@ -94,7 +100,6 @@ export function createRouter(): Router {
   router.use('/api/v1/auth/registration-status', noIdentityCache);
   router.use('/api/v1/auth/registration-session', noIdentityCache);
 
-  router.get('/api/status', statusHandler);
   router.get('/api/v1/auth/registration-status', registrationStatusHandler);
   router.post('/api/v1/auth/registration-session', registrationSessionHandler);
   router.post('/api/v1/auth/login', loginHandler);
@@ -165,6 +170,20 @@ export function createRouter(): Router {
     requireChef,
     deleteMenuItemHandler,
   );
+  router.post(
+    '/api/v1/menu/items/:id/image',
+    requireAuth,
+    requireChef,
+    uploadMenuImage,
+    uploadMenuItemImageHandler,
+    handleMenuImageUploadError,
+  );
+  router.delete(
+    '/api/v1/menu/items/:id/image',
+    requireAuth,
+    requireChef,
+    deleteMenuItemImageHandler,
+  );
   router.post('/api/v1/menu/seed', requireAuth, requireChef, seedMenuHandler);
 
   router.get('/api/v1/menu/categories', listCategoriesHandler);
@@ -217,12 +236,6 @@ export function createRouter(): Router {
     '/api/v1/tickets/:ticketId/resolve',
     requireAuth,
     ticketsResolveController,
-  );
-  router.post(
-    '/api/v1/tickets/cleanup',
-    requireAuth,
-    requireChef,
-    ticketsCleanupController,
   );
   router.post(
     '/api/v1/users/resolve-names',

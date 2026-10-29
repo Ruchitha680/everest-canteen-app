@@ -1,6 +1,7 @@
 import { Image, NativeModules, Platform } from 'react-native';
 
 import { getNotificationsEnabledSync } from '../../profile/services/notificationPreference';
+import strings from '../../../constants/strings.json';
 
 import appLogoSrc from '../../../../assets/images/e-canteen-logo.png';
 
@@ -80,7 +81,9 @@ async function displayAndroidNotification(
   const data = (remoteMessage.data ?? {}) as Record<string, string>;
 
   const title =
-    remoteMessage.notification?.title ?? data.title ?? 'New Notification';
+    remoteMessage.notification?.title ??
+    data.title ??
+    strings.common.newNotification;
 
   const body = remoteMessage.notification?.body ?? data.body ?? '';
 

@@ -72,6 +72,29 @@ function parseCorsOrigins(rawOrigins: string | undefined): string[] {
     .filter((origin) => origin.length > 0);
 }
 
+/**
+ * Converts a configured origin (or origin pattern with `*` subdomain
+ * wildcards, e.g. `https://everest-canteen-71e5a--*.web.app`) into an anchored
+ * RegExp so preview-channel hosts can be allow-listed.
+ */
+export function originToRegExp(pattern: string): RegExp {
+  const source = pattern
+    .split('*')
+    .map((segment) => segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[^/]+');
+  return new RegExp(`^${source}$`);
+}
+
+export function isOriginAllowed(
+  origin: string | undefined,
+  corsOrigins: string[],
+): boolean {
+  if (!origin) {
+    return false;
+  }
+  return corsOrigins.some((pattern) => originToRegExp(pattern).test(origin));
+}
+
 export function loadEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): EnvironmentConfig {
@@ -162,4 +185,20 @@ export function getRefundRetryMaxAttempts(): number {
     min: 1,
     hint: '(expected a positive integer)',
   });
+}
+
+export function getCloudTasksLocation(): string {
+  return process.env.CLOUD_TASKS_LOCATION?.trim() || 'asia-south1';
+}
+
+export function getCloudTasksQueue(): string {
+  return process.env.CLOUD_TASKS_QUEUE?.trim() || 'auto-cancel-orders';
+}
+
+export function getCloudTasksProjectId(): string {
+  return (
+    process.env.GOOGLE_CLOUD_PROJECT?.trim() ||
+    process.env.GCLOUD_PROJECT?.trim() ||
+    ''
+  );
 }

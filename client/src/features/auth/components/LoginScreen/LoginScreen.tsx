@@ -1,18 +1,18 @@
 import { useMemo } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
 import type { Role } from '../../types';
 import { Toast } from '../../../toast/components/Toast/Toast';
+import { BrandHeader } from '../BrandHeader/BrandHeader';
 import { SessionConflictPrompt } from '../SessionConflictPrompt/SessionConflictPrompt';
 import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useLoginForm } from '../../hooks/useLoginForm';
 import { createStyles } from './LoginScreen.styles';
 import { LoginFormCard } from './LoginFormCard';
-import { LoginHeader } from './LoginHeader';
 
 interface LoginScreenProps {
   onSignIn?: (role: Role) => void;
@@ -54,18 +54,9 @@ export function LoginScreen({
     <View style={styles.screen}>
       <StatusBar style="light" />
 
-      <LoginHeader />
+      <BrandHeader testID="login-header" />
 
-      <KeyboardAvoidingContainer
-        style={styles.scroll}
-        behavior={
-          Platform.OS === 'web'
-            ? undefined
-            : Platform.OS === 'ios'
-              ? 'padding'
-              : 'height'
-        }
-      >
+      <KeyboardAvoidingContainer style={styles.scroll}>
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.formContainer}

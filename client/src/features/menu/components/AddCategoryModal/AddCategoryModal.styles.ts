@@ -39,18 +39,24 @@ export const createStyles = (
       flexShrink: 1,
     },
     sheetContent: {
-      gap: spacing.sm,
+      gap: spacing.xs,
+    },
+    field: {
+      marginBottom: 0,
+    },
+    fieldBlock: {
+      gap: spacing.xs,
     },
     title: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.lg,
-      color: colors.heading,
-      marginBottom: spacing.sm,
+      ...typography.textStyles.modalHeading,
+      marginBottom: 0,
     },
     label: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.sm,
-      color: colors.heading,
+      ...typography.textStyles.fieldLabel,
+    },
+    inputLabel: {
+      ...typography.textStyles.fieldLabel,
+      marginBottom: spacing.xs,
     },
     iconGrid: {
       flexDirection: 'row',
@@ -81,7 +87,6 @@ export const createStyles = (
       flexDirection: 'row',
       justifyContent: 'flex-end',
       gap: spacing.sm,
-      marginTop: spacing.sm,
     },
     button: {
       flex: 1,

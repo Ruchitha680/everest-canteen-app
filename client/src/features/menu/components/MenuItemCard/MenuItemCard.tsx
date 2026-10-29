@@ -70,8 +70,6 @@ export const MenuItemCard = memo(function MenuItemCard({
             </Animated.View>
           ) : null}
         </View>
-        {/* Copy + actions live in one column so the photo above stays
-          flush with the card's top and bottom edges. */}
         <View style={[styles.side, unavailable && styles.contentMuted]}>
           <View style={styles.content}>
             <Text numberOfLines={1} style={styles.name}>
@@ -83,7 +81,12 @@ export const MenuItemCard = memo(function MenuItemCard({
             <View style={styles.priceRow}>
               <Text style={styles.price}>{`₹${item.price}`}</Text>
               {item.minQuantity !== null ? (
-                <Text style={styles.minNote}>{`Min. ${item.minQuantity}`}</Text>
+                <Text style={styles.minNote}>
+                  {strings.menu.minQuantityNote.replace(
+                    '{minQty}',
+                    String(item.minQuantity),
+                  )}
+                </Text>
               ) : null}
             </View>
           </View>

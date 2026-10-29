@@ -1,11 +1,14 @@
 import { cert, getApps, type App, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { getStorage, type Storage } from 'firebase-admin/storage';
 
 interface ServiceAccountJson {
   project_id?: string;
   client_email?: string;
   private_key?: string;
 }
+
+export class MenuImageStorageNotConfiguredError extends Error {}
 
 function serviceAccountCredential():
   { credential: ReturnType<typeof cert>; projectId?: string } | undefined {
@@ -44,22 +47,40 @@ export function ensureFirebaseAdminApp(): App {
   return initializeApp(projectId ? { projectId } : {});
 }
 
-/**
- * Every canteen document lives in the project's named `canteen` Firestore
- * database — never in `(default)`. The client hard-codes the same fallback
- * (EXPO_PUBLIC_FIRESTORE_DATABASE_ID), so both sides always meet in one
- * database.
- */
 export const FIRESTORE_DATABASE_ID =
   process.env.FIRESTORE_DATABASE_ID ?? 'canteen';
 
 let cachedFirestore: Firestore | undefined;
 
-/** Admin handle for the named `canteen` Firestore database. */
 export function getCanteenFirestore(): Firestore {
   cachedFirestore ??= getFirestore(
     ensureFirebaseAdminApp(),
     FIRESTORE_DATABASE_ID,
   );
   return cachedFirestore;
+}
+
+let cachedStorage: Storage | undefined;
+
+export function getCanteenStorage(): Storage {
+  cachedStorage ??= getStorage(ensureFirebaseAdminApp());
+  return cachedStorage;
+}
+
+function configuredBucketName(): string | undefined {
+  return (
+    process.env.FIREBASE_STORAGE_BUCKET?.trim() ||
+    process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim() ||
+    undefined
+  );
+}
+
+export function getMenuImageBucket(): ReturnType<Storage['bucket']> {
+  const bucketName = configuredBucketName();
+  if (!bucketName) {
+    throw new MenuImageStorageNotConfiguredError(
+      'Photo storage is not configured: set FIREBASE_STORAGE_BUCKET to the bucket that holds the menu photos.',
+    );
+  }
+  return getCanteenStorage().bucket(bucketName);
 }

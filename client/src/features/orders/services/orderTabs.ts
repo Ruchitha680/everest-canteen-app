@@ -1,5 +1,4 @@
 import type { OrderSummary } from '../types';
-import { compareNewestFirst } from './compareNewestFirst';
 import { doneOrderWithinRetention } from './orderHistory';
 
 export function isCancelledOrder(order: Pick<OrderSummary, 'status'>): boolean {
@@ -39,26 +38,4 @@ export function dedupeOrders(orders: OrderSummary[]): OrderSummary[] {
     }
   }
   return deduped;
-}
-
-export interface OrderTabs {
-  ongoing: OrderSummary[];
-  delivered: OrderSummary[];
-  cancelled: OrderSummary[];
-}
-
-export function partitionOrders(
-  orders: OrderSummary[],
-  refundFeatureEnabled: boolean,
-  now: Date = new Date(),
-): OrderTabs {
-  return {
-    ongoing: orders.filter((order) =>
-      isOngoingOrder(order, refundFeatureEnabled),
-    ),
-    delivered: orders
-      .filter((order) => isDeliveredOrder(order, now))
-      .sort(compareNewestFirst),
-    cancelled: orders.filter(isCancelledOrder).sort(compareNewestFirst),
-  };
 }

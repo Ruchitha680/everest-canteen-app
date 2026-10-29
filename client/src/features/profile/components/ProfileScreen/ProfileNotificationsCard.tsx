@@ -52,9 +52,7 @@ export function ProfileNotificationsCard({
         <View style={styles.switchControl}>
           <ToggleSwitch
             value={enabled}
-            onValueChange={(value) => {
-              onToggle(value);
-            }}
+            onValueChange={onToggle}
             accessibilityLabel={strings.profile.rows.notifications}
             testID="profile-notifications-toggle"
           />

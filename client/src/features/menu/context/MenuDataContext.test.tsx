@@ -3,6 +3,29 @@ import { Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import renderer from 'react-test-renderer';
 
+jest.mock('../../../services/firebase/firebase', () => ({
+  getAuthenticatedIdToken: jest.fn(async () => null),
+}));
+
+const mockRealtimeCallbacks: ((items: unknown[]) => void)[] = [];
+type RealtimeOnItems = (items: unknown[]) => void;
+
+jest.mock('../services/menuRealtime', () => ({
+  realtimeMenuSupported: () => true,
+  subscribeRemoteMenu: (onItems: unknown) => {
+    mockRealtimeCallbacks.push(onItems as RealtimeOnItems);
+    return jest.fn();
+  },
+  realtimeMenuItemsSSESupported: () => false,
+  subscribeRemoteMenuItemsSSE: (onItems: unknown) => {
+    mockRealtimeCallbacks.push(onItems as RealtimeOnItems);
+    return jest.fn();
+  },
+  realtimeMenuCategoriesSSESupported: () => false,
+  subscribeRemoteMenuCategoriesSSE: jest.fn(() => jest.fn()),
+  subscribeRemoteCanteenStatus: jest.fn(() => jest.fn()),
+}));
+
 import { MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData';
 import {
   MenuDataProvider,
@@ -10,6 +33,7 @@ import {
   useMenuData,
   type MenuDataContextValue,
 } from './MenuDataContext';
+import type { ItemSaveResult } from '../components/ItemFormModal/ItemFormModal';
 
 function Probe({
   onState,
@@ -156,6 +180,19 @@ describe('MenuDataContext persistence', () => {
   });
 });
 
+function restoreEnvKeys(original: NodeJS.ProcessEnv): void {
+  for (const key of Object.keys(process.env)) {
+    if (!(key in original)) {
+      delete process.env[key];
+    }
+  }
+  for (const [key, value] of Object.entries(original)) {
+    if (value !== undefined && process.env[key] !== value) {
+      process.env[key] = value;
+    }
+  }
+}
+
 describe('MenuDataContext shared-store pushes (remote sync on)', () => {
   const ORIGINAL_ENV = { ...process.env };
 
@@ -170,7 +207,7 @@ describe('MenuDataContext shared-store pushes (remote sync on)', () => {
   });
 
   afterEach(() => {
-    process.env = ORIGINAL_ENV;
+    restoreEnvKeys(ORIGINAL_ENV);
     jest.restoreAllMocks();
   });
 
@@ -606,7 +643,7 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
   });
 
   afterEach(() => {
-    process.env = ORIGINAL_ENV;
+    restoreEnvKeys(ORIGINAL_ENV);
     jest.restoreAllMocks();
   });
 
@@ -650,6 +687,388 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
 
     await act(async () => {
       tree.unmount();
+    });
+  });
+
+  describe('photos', () => {
+    const REMOTE_PHOTO = 'https://cdn.test/menu-items/custom-1/menu-photo.jpg';
+
+    function routeFetch(
+      overrides: {
+        imageUrl?: string | null;
+        uploadOk?: boolean;
+        createOk?: boolean;
+      } = {},
+    ) {
+      const imageUrl =
+        overrides.imageUrl === undefined ? REMOTE_PHOTO : overrides.imageUrl;
+      global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        if (String(url).endsWith('/image')) {
+          if (method === 'POST') {
+            if (overrides.uploadOk === false) {
+              return {
+                ok: false,
+                status: 500,
+                json: async () => ({ error: { message: 'upload failed' } }),
+              };
+            }
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({ item: { id: 'x', imageUrl } }),
+            };
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ imageUrl: null }),
+          };
+        }
+        if (method === 'POST' && String(url).endsWith('/api/v1/menu/items')) {
+          if (overrides.createOk === false) {
+            return { ok: false, status: 500, json: async () => ({}) };
+          }
+          return { ok: true, status: 201, json: async () => ({ item: {} }) };
+        }
+        return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      }) as unknown as typeof fetch;
+    }
+
+    async function flush(turns = 6): Promise<void> {
+      for (let i = 0; i < turns; i += 1) {
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+      }
+    }
+
+    async function waitFor(
+      predicate: () => boolean,
+      description: string,
+      maxAttempts = 40,
+    ): Promise<void> {
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        if (predicate()) {
+          return;
+        }
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+      }
+      throw new Error(`Timed out waiting for ${description}`);
+    }
+
+    afterEach(async () => {
+      await flush();
+    });
+
+    function customItem(state: MenuDataContextValue) {
+      return state.items.find((item) => item.id.startsWith('custom-'));
+    }
+
+    let latestCachedMenu: string | null = null;
+
+    function cacheSettledWithout(needle: string): boolean {
+      return latestCachedMenu !== null && !latestCachedMenu.includes(needle);
+    }
+
+    beforeEach(() => {
+      latestCachedMenu = null;
+      jest
+        .spyOn(AsyncStorage, 'setItem')
+        .mockImplementation(async (key: string, value: string) => {
+          if (key === 'menu.items.v2') {
+            latestCachedMenu = value;
+          }
+          return AsyncStorage.multiSet([[key, value]]);
+        });
+    });
+
+    async function stateWith(
+      save: (state: MenuDataContextValue) => void,
+    ): Promise<{
+      getState: () => MenuDataContextValue;
+      tree: renderer.ReactTestRenderer;
+    }> {
+      let state!: MenuDataContextValue;
+      const tree = await mountProbe((value) => {
+        state = value;
+      });
+      await waitFor(() => state.isMenuReady, 'the initial menu load');
+      act(() => {
+        save(state);
+      });
+      return { getState: () => state, tree };
+    }
+
+    async function saveAndAwait(
+      draft: Parameters<MenuDataContextValue['saveItem']>[0],
+    ): Promise<ItemSaveResult> {
+      let state!: MenuDataContextValue;
+      await mountProbe((value) => {
+        state = value;
+      });
+      await waitFor(() => state.isMenuReady, 'the initial menu load');
+      let result!: ItemSaveResult;
+      await act(async () => {
+        result = await state.saveItem(draft);
+      });
+      return result;
+    }
+
+    const NEW_DRAFT = {
+      name: 'Paneer Tikka',
+      description: 'Charred.',
+      price: 90,
+      minQuantity: null,
+      categoryId: 'snacks',
+    };
+
+    const NEW_WITH_PHOTO = {
+      ...NEW_DRAFT,
+      imagePreviewUri: 'file:///tmp/new.jpg',
+    };
+    const REPLACE_PHOTO = {
+      ...NEW_DRAFT,
+      imagePreviewUri: 'file:///tmp/replace.jpg',
+    };
+    const PHOTO_ITEM_ID = 'breakfast-aloo-paratha';
+
+    it('shows the local photo straight away for a new item', async () => {
+      routeFetch();
+      const { getState } = await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
+
+      expect(customItem(getState())?.imageUrl).toBe('file:///tmp/new.jpg');
+    });
+
+    it('uploads the photo after the item is created and swaps in the remote url', async () => {
+      routeFetch();
+      const { getState } = await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
+
+      await waitFor(
+        () => customItem(getState())?.imageUrl === REMOTE_PHOTO,
+        'the uploaded photo to replace the local preview',
+      );
+
+      const createdId = customItem(getState())?.id;
+      expect(callsTo('POST', `/items/${createdId}/image`)).toHaveLength(1);
+    });
+
+    it('creates the item without a photo so no local uri is ever stored', async () => {
+      routeFetch();
+      await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
+
+      await waitFor(
+        () => callsTo('POST', '/image').length === 1,
+        'the photo upload',
+      );
+
+      const create = (global.fetch as jest.Mock).mock.calls.find(
+        ([url, init]: [string, RequestInit]) =>
+          init?.method === 'POST' &&
+          String(url ?? '').endsWith('/api/v1/menu/items'),
+      );
+      expect(JSON.parse(String(create?.[1]?.body)).imageUrl).toBeNull();
+    });
+
+    it('keeps the local preview out of the cached copy', async () => {
+      routeFetch({ uploadOk: false });
+      await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
+
+      await waitFor(
+        () => cacheSettledWithout('file:///tmp/new.jpg'),
+        'the cached menu to settle without the local preview',
+      );
+    });
+
+    it('resolves the save with the stored photo url', async () => {
+      routeFetch();
+      await expect(saveAndAwait(NEW_WITH_PHOTO)).resolves.toEqual({
+        itemId: expect.any(String),
+        photoUrl: REMOTE_PHOTO,
+        photoError: null,
+      });
+    });
+
+    it('resolves the save with the reason the server rejected the photo', async () => {
+      routeFetch({ uploadOk: false });
+      await expect(saveAndAwait(NEW_WITH_PHOTO)).resolves.toEqual({
+        itemId: expect.any(String),
+        photoUrl: null,
+        photoError: 'upload failed',
+      });
+    });
+
+    it('creates before uploading so the server can resolve the item', async () => {
+      routeFetch();
+      const { getState } = await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
+
+      await waitFor(
+        () => callsTo('POST', '/image').length === 1,
+        'the photo upload',
+      );
+
+      const createdId = customItem(getState())?.id;
+      const writes = (global.fetch as jest.Mock).mock.calls
+        .map(([url, init]: [string, RequestInit]): [string, string] => [
+          String(url ?? ''),
+          init?.method ?? 'GET',
+        ])
+        .filter(
+          ([url, method]) =>
+            method === 'POST' &&
+            (url.endsWith('/api/v1/menu/items') || url.endsWith('/image')),
+        );
+      expect(writes).toEqual([
+        ['http://api.test/api/v1/menu/items', 'POST'],
+        [`http://api.test/api/v1/menu/items/${createdId}/image`, 'POST'],
+      ]);
+    });
+
+    it('does not upload when the create push was rejected', async () => {
+      routeFetch({ createOk: false });
+      await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
+      await flush();
+
+      expect(callsTo('POST', '/image')).toHaveLength(0);
+    });
+
+    it('keeps the photo local when the create push was rejected', async () => {
+      routeFetch({ createOk: false });
+      const { getState } = await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
+      await flush();
+
+      expect(customItem(getState())?.imageUrl).toBe('file:///tmp/new.jpg');
+    });
+
+    it('clears the local preview when the upload is rejected', async () => {
+      routeFetch({ uploadOk: false });
+      const { getState } = await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
+
+      await waitFor(
+        () => customItem(getState())?.imageUrl === null,
+        'the rejected upload to drop the local preview',
+      );
+      expect(customItem(getState())?.name).toBe('Paneer Tikka');
+    });
+
+    it('uploads a replacement photo for an existing item', async () => {
+      routeFetch();
+      const { getState } = await stateWith((s) =>
+        s.saveItem(REPLACE_PHOTO, PHOTO_ITEM_ID),
+      );
+
+      await waitFor(
+        () =>
+          getState().items.find((item) => item.id === PHOTO_ITEM_ID)
+            ?.imageUrl === REMOTE_PHOTO,
+        'the replacement photo to land',
+      );
+      expect(callsTo('POST', `/items/${PHOTO_ITEM_ID}/image`)).toHaveLength(1);
+    });
+
+    it('keeps the local preview visible until the replacement lands', async () => {
+      routeFetch();
+      const { getState } = await stateWith((s) =>
+        s.saveItem(REPLACE_PHOTO, PHOTO_ITEM_ID),
+      );
+
+      expect(
+        getState().items.find((item) => item.id === PHOTO_ITEM_ID)?.imageUrl,
+      ).toBe('file:///tmp/replace.jpg');
+    });
+
+    it('never leaks the photo draft keys onto the item or the patch', async () => {
+      routeFetch();
+      await stateWith((s) => s.saveItem(REPLACE_PHOTO, PHOTO_ITEM_ID));
+
+      await waitFor(
+        () => callsTo('PATCH', `/items/${PHOTO_ITEM_ID}`).length === 1,
+        'the item patch',
+      );
+      await flush();
+
+      const patch = callsTo('PATCH', `/items/${PHOTO_ITEM_ID}`)[0];
+      const body = JSON.parse(String((patch?.[1] as RequestInit).body));
+      expect(body).not.toHaveProperty('imagePreviewUri');
+      expect(body).not.toHaveProperty('removeImage');
+
+      const stored = JSON.parse(
+        (await AsyncStorage.getItem('menu.items.v2')) ?? '[]',
+      ) as Record<string, unknown>[];
+      for (const item of stored) {
+        expect(item).not.toHaveProperty('imagePreviewUri');
+        expect(item).not.toHaveProperty('removeImage');
+      }
+    });
+
+    it('removes a stored photo through the image endpoint', async () => {
+      routeFetch();
+      const { getState } = await stateWith((s) =>
+        s.saveItem({ ...NEW_DRAFT, removeImage: true }, PHOTO_ITEM_ID),
+      );
+      await flush();
+
+      expect(callsTo('DELETE', `/items/${PHOTO_ITEM_ID}/image`)).toHaveLength(
+        1,
+      );
+      expect(
+        getState().items.find((item) => item.id === PHOTO_ITEM_ID)?.imageUrl,
+      ).toBeNull();
+    });
+
+    it('does not send a PATCH for a removal-only edit', async () => {
+      routeFetch();
+      await stateWith((s) =>
+        s.saveItem({ ...NEW_DRAFT, removeImage: true }, PHOTO_ITEM_ID),
+      );
+      await flush();
+
+      expect(callsTo('PATCH', `/items/${PHOTO_ITEM_ID}`)).toHaveLength(0);
+    });
+
+    it('touches no image endpoint when the photo is untouched', async () => {
+      routeFetch();
+      await stateWith((s) => s.saveItem(NEW_DRAFT, PHOTO_ITEM_ID));
+      await flush();
+
+      expect(callsTo('POST', `/items/${PHOTO_ITEM_ID}/image`)).toHaveLength(0);
+      expect(callsTo('DELETE', `/items/${PHOTO_ITEM_ID}/image`)).toHaveLength(
+        0,
+      );
+    });
+
+    it('keeps the local preview and skips the upload when sync is off', async () => {
+      process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = 'off';
+      routeFetch();
+      const { getState } = await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
+      await flush();
+
+      expect(callsTo('POST', '/image')).toHaveLength(0);
+      expect(customItem(getState())?.imageUrl).toBe('file:///tmp/new.jpg');
+    });
+
+    it('accepts the server echo of its own photo after the write settles', async () => {
+      routeFetch();
+      const { getState } = await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
+
+      await waitFor(
+        () => customItem(getState())?.imageUrl === REMOTE_PHOTO,
+        'the uploaded photo to replace the local preview',
+      );
+
+      const optimistic = customItem(getState());
+      expect(optimistic).toBeDefined();
+      const serverItem = {
+        ...optimistic!,
+        imageUrl: `${REMOTE_PHOTO}?v=2`,
+      };
+      const onItems = mockRealtimeCallbacks[mockRealtimeCallbacks.length - 1];
+      onItems?.([serverItem]);
+      await flush();
+
+      expect(customItem(getState())?.imageUrl).toBe(`${REMOTE_PHOTO}?v=2`);
     });
   });
 });
