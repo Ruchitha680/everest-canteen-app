@@ -7,6 +7,7 @@ import {
   markPaymentIntentFailed,
 } from '../models/paymentIntentModel';
 import { createOrderForPaidIntent } from './orderService';
+import { verifyCapturedPayment } from './razorpayPayments';
 import { markOrderRefundByPaymentId } from '../models/orderModel';
 
 jest.mock('../config/env', () => ({
@@ -22,11 +23,15 @@ jest.mock('../models/orderModel', () => ({
 jest.mock('./orderService', () => ({
   createOrderForPaidIntent: jest.fn(),
 }));
+jest.mock('./razorpayPayments', () => ({
+  verifyCapturedPayment: jest.fn(),
+}));
 
 const mockGetSecret = jest.mocked(getRazorpayWebhookSecret);
 const mockGetPaymentIntent = jest.mocked(getPaymentIntent);
 const mockMarkFailed = jest.mocked(markPaymentIntentFailed);
 const mockCreateOrderForPaidIntent = jest.mocked(createOrderForPaidIntent);
+const mockVerifyCapturedPayment = jest.mocked(verifyCapturedPayment);
 const mockMarkRefundByPaymentId = jest.mocked(markOrderRefundByPaymentId);
 
 const SECRET = 'rzp_webhook_secret_test';
@@ -367,9 +372,10 @@ describe('webhookService.handleRazorpayWebhook', () => {
     });
   });
 
-  it('creates the order immediately for an authorized UPI payment (funds debited at authorize)', async () => {
+  it('captures an authorized UPI payment before creating the order', async () => {
     const body = authorizedBody({ method: 'upi' });
     mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockVerifyCapturedPayment.mockResolvedValue({ kind: 'paid' });
     mockCreateOrderForPaidIntent.mockResolvedValue({
       order: CREATED_ORDER,
       created: true,
@@ -378,10 +384,29 @@ describe('webhookService.handleRazorpayWebhook', () => {
     await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
 
     expect(mockGetPaymentIntent).toHaveBeenCalledWith('order_RB58MiP5SPFYyM');
+    expect(mockVerifyCapturedPayment).toHaveBeenCalledWith({
+      razorpayOrderId: 'order_RB58MiP5SPFYyM',
+      razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+      expectedAmountPaise: 4000,
+    });
     expect(mockCreateOrderForPaidIntent).toHaveBeenCalledWith({
       intent: INTENT,
       razorpayPaymentId: 'pay_29QQoUBi66xm2f',
     });
+  });
+
+  it('does not create an order when an authorized UPI payment cannot be captured', async () => {
+    const body = authorizedBody({ method: 'upi' });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockVerifyCapturedPayment.mockResolvedValue({
+      kind: 'not-paid',
+      reason: 'payment is authorized but could not be captured',
+    });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+    expect(mockMarkFailed).not.toHaveBeenCalled();
   });
 
   it('does not create an order for a non-UPI payment.authorized (still awaiting capture)', async () => {
@@ -402,6 +427,7 @@ describe('webhookService.handleRazorpayWebhook', () => {
     await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
 
     expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+    expect(mockVerifyCapturedPayment).not.toHaveBeenCalled();
     expect(mockMarkFailed).toHaveBeenCalledWith(
       'order_RB58MiP5SPFYyM',
       'pay_29QQoUBi66xm2f',
@@ -421,6 +447,7 @@ describe('webhookService.handleRazorpayWebhook', () => {
   it('tolerates a small authorized-amount delta and still creates the order', async () => {
     const body = authorizedBody({ method: 'upi', amount: 4099 });
     mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockVerifyCapturedPayment.mockResolvedValue({ kind: 'paid' });
     mockCreateOrderForPaidIntent.mockResolvedValue({
       order: CREATED_ORDER,
       created: true,

@@ -84,6 +84,7 @@ jest.mock('./notificationService', () => ({
 
 import {
   OrderValidationError,
+  PaymentNotCapturedError,
   cancelOrder,
   confirmPaymentAndCreateOrder,
   createOrderForPaidIntent,
@@ -541,7 +542,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     expect(mockGetPaymentIntent).not.toHaveBeenCalled();
   });
 
-  it('proceeds on signature authority when the payment verification HTTP call fails', async () => {
+  it('does not create an order when the payment verification HTTP call fails', async () => {
     setupHappyPath();
 
     global.fetch = jest.fn().mockResolvedValue({
@@ -550,18 +551,20 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
       json: async () => ({}),
     }) as unknown as typeof fetch;
 
-    const result = await confirmPaymentAndCreateOrder('user-1', {
-      ...CONFIRMATION,
-      razorpaySignature: signatureFor(
-        CONFIRMATION.razorpayOrderId,
-        CONFIRMATION.razorpayPaymentId,
-      ),
-    });
+    await expect(
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: signatureFor(
+          CONFIRMATION.razorpayOrderId,
+          CONFIRMATION.razorpayPaymentId,
+        ),
+      }),
+    ).rejects.toBeInstanceOf(PaymentNotCapturedError);
 
-    expect(result.order.status).toBe('Confirmed');
+    expect(mockClaimIntent).not.toHaveBeenCalled();
   });
 
-  it('warns and proceeds when the verification reports a non-captured status', async () => {
+  it('does not create an order when the verification reports a non-captured status', async () => {
     setupHappyPath();
 
     global.fetch = jest.fn().mockResolvedValue({
@@ -569,6 +572,38 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
       json: async () => ({ status: 'created' }),
     }) as unknown as typeof fetch;
 
+    await expect(
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: signatureFor(
+          CONFIRMATION.razorpayOrderId,
+          CONFIRMATION.razorpayPaymentId,
+        ),
+      }),
+    ).rejects.toBeInstanceOf(PaymentNotCapturedError);
+
+    expect(mockClaimIntent).not.toHaveBeenCalled();
+  });
+
+  it('captures an authorized payment before creating the order', async () => {
+    setupHappyPath();
+
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: 'pay_29QQoUBi66xm2f',
+          order_id: 'order_RB58MiP5SPFYyM',
+          amount: 7000,
+          status: 'authorized',
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ status: 'captured' }),
+      }) as unknown as typeof fetch;
+
     const result = await confirmPaymentAndCreateOrder('user-1', {
       ...CONFIRMATION,
       razorpaySignature: signatureFor(
@@ -578,27 +613,93 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     });
 
     expect(result.order.status).toBe('Confirmed');
+    expect(mockClaimIntent).toHaveBeenCalledTimes(1);
   });
 
-  it('proceeds when the payment verification request is unreachable', async () => {
+  it('does not create an order when an authorized payment cannot be captured', async () => {
+    setupHappyPath();
+
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: 'pay_29QQoUBi66xm2f',
+          order_id: 'order_RB58MiP5SPFYyM',
+          amount: 7000,
+          status: 'authorized',
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        json: async () => ({}),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ status: 'authorized' }),
+      }) as unknown as typeof fetch;
+
+    await expect(
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: signatureFor(
+          CONFIRMATION.razorpayOrderId,
+          CONFIRMATION.razorpayPaymentId,
+        ),
+      }),
+    ).rejects.toBeInstanceOf(PaymentNotCapturedError);
+
+    expect(mockClaimIntent).not.toHaveBeenCalled();
+  });
+
+  it('does not create an order when the verification request is unreachable', async () => {
     setupHappyPath();
 
     global.fetch = jest
       .fn()
       .mockRejectedValue(new Error('network down')) as unknown as typeof fetch;
 
-    const result = await confirmPaymentAndCreateOrder('user-1', {
-      ...CONFIRMATION,
-      razorpaySignature: signatureFor(
-        CONFIRMATION.razorpayOrderId,
-        CONFIRMATION.razorpayPaymentId,
-      ),
-    });
+    await expect(
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: signatureFor(
+          CONFIRMATION.razorpayOrderId,
+          CONFIRMATION.razorpayPaymentId,
+        ),
+      }),
+    ).rejects.toBeInstanceOf(PaymentNotCapturedError);
 
-    expect(result.order.status).toBe('Confirmed');
+    expect(mockClaimIntent).not.toHaveBeenCalled();
   });
 
-  it('proceeds without soft verification when razorpay keys are unavailable', async () => {
+  it('does not create an order when the captured amount does not match the intent', async () => {
+    setupHappyPath();
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: 'pay_29QQoUBi66xm2f',
+        order_id: 'order_RB58MiP5SPFYyM',
+        amount: 9999,
+        status: 'captured',
+      }),
+    }) as unknown as typeof fetch;
+
+    await expect(
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: signatureFor(
+          CONFIRMATION.razorpayOrderId,
+          CONFIRMATION.razorpayPaymentId,
+        ),
+      }),
+    ).rejects.toBeInstanceOf(PaymentNotCapturedError);
+
+    expect(mockClaimIntent).not.toHaveBeenCalled();
+  });
+
+  it('does not create an order when razorpay keys are unavailable', async () => {
     mockGetKeySecret.mockReturnValue(SECRET);
     mockGetKeyId.mockImplementation(() => {
       throw new Error('credentials unavailable');
@@ -628,16 +729,18 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
 
     global.fetch = jest.fn();
 
-    const result = await confirmPaymentAndCreateOrder('user-1', {
-      ...CONFIRMATION,
-      razorpaySignature: signatureFor(
-        CONFIRMATION.razorpayOrderId,
-        CONFIRMATION.razorpayPaymentId,
-      ),
-    });
+    await expect(
+      confirmPaymentAndCreateOrder('user-1', {
+        ...CONFIRMATION,
+        razorpaySignature: signatureFor(
+          CONFIRMATION.razorpayOrderId,
+          CONFIRMATION.razorpayPaymentId,
+        ),
+      }),
+    ).rejects.toBeInstanceOf(PaymentNotCapturedError);
 
-    expect(result.order.status).toBe('Confirmed');
     expect(global.fetch).not.toHaveBeenCalled();
+    expect(mockClaimIntent).not.toHaveBeenCalled();
   });
 
   it('uses the stored profile name and phone when resolving the order customer', async () => {
