@@ -13,6 +13,7 @@ import type {
   ItemSaveResult,
 } from '../components/ItemFormModal/ItemFormModal';
 import type { MenuCategory, MenuItem, ServiceStatus } from '../types';
+import { logger } from '../../../utils/logger';
 import {
   fetchAndCacheRemoteItems,
   loadMenuItems,
@@ -51,8 +52,15 @@ import {
 
 export const STATUS_SAVE_LATENCY_MS = 500;
 
-function valueIfFulfilled<T>(result: PromiseSettledResult<T>): T | null {
-  return result.status === 'fulfilled' ? result.value : null;
+function valueIfFulfilled<T>(
+  result: PromiseSettledResult<T>,
+  label: string,
+): T | null {
+  if (result.status === 'fulfilled') {
+    return result.value;
+  }
+  logger.warn(`[Menu] ${label} remote read failed:`, result.reason);
+  return null;
 }
 
 export interface MenuDataContextValue {
@@ -147,17 +155,20 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const itemsResult = valueIfFulfilled(remoteItems);
+      const itemsResult = valueIfFulfilled(remoteItems, 'menu items');
       if (itemsResult !== null && !hasPendingWrites()) {
         setItems(itemsResult.length > 0 ? itemsResult : MENU_ITEMS);
       }
 
-      const statusResult = valueIfFulfilled(remoteStatus);
+      const statusResult = valueIfFulfilled(remoteStatus, 'canteen status');
       if (statusResult) {
         setStatus(statusResult);
       }
 
-      const categoriesResult = valueIfFulfilled(remoteCategories);
+      const categoriesResult = valueIfFulfilled(
+        remoteCategories,
+        'menu categories',
+      );
       if (categoriesResult && !hasPendingWrites()) {
         categoriesRef.current = categoriesResult;
         setCategories(categoriesResult);

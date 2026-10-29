@@ -75,15 +75,30 @@ async function resolveSingleTarget(
   return newest[0] ?? null;
 }
 
+const CHEF_TARGET_BATCH_SIZE = 10;
+
 async function resolveChefTargets(
   chefUsers: Array<{ uid: string; records: NotificationTokenRecord[] }>,
 ): Promise<NotificationTokenRecord[]> {
-  const targets = await Promise.all(
-    chefUsers.map((chef) => resolveSingleTarget(chef.uid, chef.records)),
-  );
-  return targets.filter(
-    (target): target is NotificationTokenRecord => target !== null,
-  );
+  const targets: NotificationTokenRecord[] = [];
+
+  for (
+    let index = 0;
+    index < chefUsers.length;
+    index += CHEF_TARGET_BATCH_SIZE
+  ) {
+    const batch = chefUsers.slice(index, index + CHEF_TARGET_BATCH_SIZE);
+    const resolved = await Promise.all(
+      batch.map((chef) => resolveSingleTarget(chef.uid, chef.records)),
+    );
+    targets.push(
+      ...resolved.filter(
+        (target): target is NotificationTokenRecord => target !== null,
+      ),
+    );
+  }
+
+  return targets;
 }
 
 function resolveDisplayName(user: UserDocument): string {
@@ -660,8 +675,9 @@ export async function sendTicketRaisedNotification(
 
     const fcmMessages: FcmPushMessage[] = [];
     const expoMessages: ExpoPushMessage[] = [];
+    const chefRecords = await getChefUserRecords();
 
-    for (const target of await resolveChefTargets(await getChefUserRecords())) {
+    for (const target of await resolveChefTargets(chefRecords)) {
       if (isFcmDeliverable(target)) {
         fcmMessages.push(buildFcmMessage(target.token, payload, tag));
       } else if (target.kind === 'expo') {

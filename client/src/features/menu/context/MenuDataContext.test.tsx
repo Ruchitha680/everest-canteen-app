@@ -34,6 +34,10 @@ import {
   type MenuDataContextValue,
 } from './MenuDataContext';
 import type { ItemSaveResult } from '../components/ItemFormModal/ItemFormModal';
+import { logger } from '../../../utils/logger';
+import * as menuStorage from '../services/menuStorage';
+import * as categoryStorage from '../services/categoryStorage';
+import * as canteenStatusStorage from '../services/canteenStatusStorage';
 
 function Probe({
   onState,
@@ -173,6 +177,62 @@ describe('MenuDataContext persistence', () => {
 
     const after = state.items.find((i) => i.id === targetId);
     expect(after?.isAvailable).toBe(true);
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+});
+
+describe('MenuDataContext remote fallback', () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('logs rejected remote reads and still becomes ready with local data', async () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const failure = new Error('remote unavailable');
+    jest
+      .spyOn(menuStorage, 'seedRemoteMenuIfFirstRun')
+      .mockRejectedValue(failure);
+    jest
+      .spyOn(menuStorage, 'fetchAndCacheRemoteItems')
+      .mockRejectedValue(failure);
+    jest
+      .spyOn(canteenStatusStorage, 'fetchAndCacheRemoteCanteenStatus')
+      .mockRejectedValue(failure);
+    jest
+      .spyOn(categoryStorage, 'fetchAndCacheRemoteCategories')
+      .mockRejectedValue(failure);
+
+    let state!: MenuDataContextValue;
+    const tree = await mountProbe((value) => {
+      state = value;
+    });
+
+    for (let attempt = 0; attempt < 20 && !state.isMenuReady; attempt += 1) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+
+    expect(state.isMenuReady).toBe(true);
+    expect(state.items).toEqual(MENU_ITEMS);
+    expect(state.categories).toEqual(MENU_CATEGORIES);
+    expect(state.status).toBe('open');
+
+    const warnings = warn.mock.calls.map(([message]) => String(message));
+    expect(warnings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('menu items remote read failed'),
+        expect.stringContaining('canteen status remote read failed'),
+        expect.stringContaining('menu categories remote read failed'),
+      ]),
+    );
 
     await act(async () => {
       tree.unmount();

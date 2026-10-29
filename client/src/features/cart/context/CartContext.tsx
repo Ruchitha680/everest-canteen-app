@@ -99,12 +99,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const lastPersistedRequestRef = useRef<string>('');
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSyncedRef = useRef<string>('{}');
-  const hydratedUidRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (hydratedUidRef.current === uid) {
-      return;
-    }
-    hydratedUidRef.current = uid;
     lastSyncedRef.current = '{}';
     let cancelled = false;
     const serverCart =
