@@ -10,6 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { CartProvider } from '../../../cart/context/CartContext';
+import { ToastProvider } from '../../../toast/context/ToastContext';
 import { MenuDataProvider } from '../../context/MenuDataContext';
 import { TicketsDataProvider } from '../../../tickets/context/TicketsDataContext';
 import { MENU_ITEMS } from '../../data/menuData';
@@ -112,13 +113,15 @@ async function renderChef() {
         }}
       >
         <ThemeProvider>
-          <CartProvider>
-            <MenuDataProvider>
-              <TicketsDataProvider>
-                <MenuScreen role="chef" isCompact={false} />
-              </TicketsDataProvider>
-            </MenuDataProvider>
-          </CartProvider>
+          <ToastProvider>
+            <CartProvider>
+              <MenuDataProvider>
+                <TicketsDataProvider>
+                  <MenuScreen role="chef" isCompact={false} />
+                </TicketsDataProvider>
+              </MenuDataProvider>
+            </CartProvider>
+          </ToastProvider>
         </ThemeProvider>
       </SafeAreaProvider>,
     );
