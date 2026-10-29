@@ -989,3 +989,76 @@ describe('CartContext cooking request', () => {
     expect(mockSaveRequest).toHaveBeenCalledWith(null, '');
   });
 });
+
+describe('CartContext ordering', () => {
+  async function renderProbe() {
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+    return {
+      state: () => latest,
+      async increment(itemId: string) {
+        await act(async () => {
+          latest.increment(itemId);
+        });
+      },
+      async decrement(itemId: string) {
+        await act(async () => {
+          latest.decrement(itemId);
+        });
+      },
+    };
+  }
+
+  beforeEach(() => {
+    mockLoadCart.mockResolvedValue({});
+  });
+
+  it('places the most recently added item first', async () => {
+    const session = await renderProbe();
+
+    await session.increment('item-1');
+    await session.increment('item-2');
+
+    expect(Object.keys(session.state().quantities)).toEqual([
+      'item-2',
+      'item-1',
+    ]);
+  });
+
+  it('moves an existing item back to the front when it changes', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 1, 'item-2': 1 });
+    const session = await renderProbe();
+
+    expect(Object.keys(session.state().quantities)).toEqual([
+      'item-1',
+      'item-2',
+    ]);
+
+    await session.increment('item-2');
+
+    expect(Object.keys(session.state().quantities)).toEqual([
+      'item-2',
+      'item-1',
+    ]);
+  });
+
+  it('drops a line from the ordering once it reaches zero', async () => {
+    const session = await renderProbe();
+
+    await session.increment('item-1');
+    await session.increment('item-2');
+    await session.decrement('item-1');
+
+    expect(Object.keys(session.state().quantities)).toEqual(['item-2']);
+  });
+});
