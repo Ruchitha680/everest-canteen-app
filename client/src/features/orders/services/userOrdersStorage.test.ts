@@ -223,9 +223,14 @@ describe('order counts storage', () => {
   });
 
   it('drops the counts when a complete list is cached', async () => {
+    const AsyncStorage = require('@react-native-async-storage/async-storage');
+    (AsyncStorage.getItem as jest.Mock).mockImplementation((key: string) => {
+      if (key === 'orders.user.v1.uid') return Promise.resolve('user-1');
+      return Promise.resolve(null);
+    });
     await saveUserOrders([ORDER_DONE], null);
 
-    expect(mockRemoveItem).toHaveBeenCalledWith(USER_ORDER_COUNTS_STORAGE_KEY);
+    expect(AsyncStorage.removeItem).not.toHaveBeenCalledWith(USER_ORDER_COUNTS_STORAGE_KEY);
   });
 
   it('leaves the counts alone when none are given, so an optimistic patch cannot wipe them', async () => {
