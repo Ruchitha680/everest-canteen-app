@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, useWindowDimensions, View } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,10 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
 import type { MenuItem, ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
+import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
 import { useCart } from '../../../cart/context/CartContext';
+import { useCartLines } from '../../../orders/hooks/useCartLines';
+import { useToast } from '../../../toast/context/ToastContext';
 import { useMenuData } from '../../context/MenuDataContext';
 import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
 import { MenuItemCard } from '../MenuItemCard/MenuItemCard';
@@ -143,6 +146,47 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     [navigation, scrollRef],
   );
 
+  const { lines } = useCartLines();
+  const toast = useToast();
+
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const cartRef = useRef(cart);
+  cartRef.current = cart;
+
+  const handleAddToCart = useCallback(
+    (itemId: string) => {
+      const item = itemsRef.current.find(
+        (candidate) => candidate.id === itemId,
+      );
+      if (!item) {
+        return;
+      }
+
+      const current = cartRef.current.quantityOf(itemId);
+      const max = item.maxQuantity ?? DEFAULT_MAX_QUANTITY;
+      const target = current === 0 ? (item.minQuantity ?? 1) : current + 1;
+      const quantity = Math.min(max, Math.max(target, current));
+      if (quantity <= current) {
+        return;
+      }
+
+      handleIncrement(itemId);
+
+      toast.show(
+        strings.cart.addedMessage
+          .replace('{qty}', String(quantity))
+          .replace('{name}', item.name),
+        {
+          header: strings.cart.addedHeader,
+          type: 'success',
+          mergeKey: `cart-add-${itemId}`,
+        },
+      );
+    },
+    [handleIncrement, toast],
+  );
+
   const visibleItems = useMemo(
     () => itemsForCategory(items, selectedCategoryId, role),
     [items, selectedCategoryId, role],
@@ -163,7 +207,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         item={item}
         role={role}
         quantity={cart.quantityOf(item.id)}
-        onIncrement={handleIncrement}
+        onIncrement={handleAddToCart}
         onDecrement={handleDecrement}
         onEdit={handleEdit}
         onHideToggle={handleHideToggle}
@@ -245,10 +289,11 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         <ViewCartButton
           compact={isCompact}
           bottomInset={bottomInset}
-          show={showCartButton}
+          show={true}
           progress={viewCart.progress}
           opacity={viewCart.opacity}
           heightRef={viewCart.heightRef}
+          lines={lines}
           onPress={() => {
             router.push(`/checkout?role=${role}`);
           }}
