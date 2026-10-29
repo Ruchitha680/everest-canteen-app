@@ -1,9 +1,5 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
-import {
-  INTRO_SUBTITLE_LINE_HEIGHT,
-  INTRO_SUBTITLE_SIZE,
-} from '../../utils/layoutConstants';
 
 export const createStyles = ({ colors, spacing, typography }: Theme) =>
   StyleSheet.create({
@@ -13,8 +9,8 @@ export const createStyles = ({ colors, spacing, typography }: Theme) =>
     },
     subtitle: {
       fontFamily: typography.family.regular,
-      fontSize: INTRO_SUBTITLE_SIZE,
-      lineHeight: INTRO_SUBTITLE_LINE_HEIGHT,
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
       color: colors.introMuted,
       textAlign: 'left',
       marginTop: spacing.xs,

@@ -2,13 +2,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 import { dimensions } from '../../../../theme/dimensions';
 import {
-  INTRO_SUBTITLE_LINE_HEIGHT,
-  INTRO_SUBTITLE_SIZE,
   INTRO_TITLE_FONT,
-  INTRO_TITLE_LINE_HEIGHT_COMPACT,
-  INTRO_TITLE_LINE_HEIGHT_WIDE,
-  INTRO_TITLE_SIZE_COMPACT,
-  INTRO_TITLE_SIZE_WIDE,
   MOBILE_MAX_WIDTH,
 } from '../../utils/layoutConstants';
 
@@ -39,17 +33,17 @@ export const createStyles = (
     },
     title: {
       fontFamily: INTRO_TITLE_FONT,
-      fontSize: isWide ? INTRO_TITLE_SIZE_WIDE : INTRO_TITLE_SIZE_COMPACT,
+      fontSize: isWide ? typography.size[24] : typography.size[20],
       lineHeight: isWide
-        ? INTRO_TITLE_LINE_HEIGHT_WIDE
-        : INTRO_TITLE_LINE_HEIGHT_COMPACT,
+        ? typography.lineHeight[24]
+        : typography.lineHeight[20],
       color: colors.introTitle,
       textAlign: 'left',
     },
     subtitle: {
       fontFamily: typography.family.regular,
-      fontSize: INTRO_SUBTITLE_SIZE,
-      lineHeight: INTRO_SUBTITLE_LINE_HEIGHT,
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
       color: colors.introMuted,
       textAlign: 'left',
       marginTop: spacing.xs,
@@ -73,8 +67,8 @@ export const createStyles = (
     },
     backChevron: {
       fontFamily: fonts.icons,
-      fontSize: typography.size.md,
-      lineHeight: typography.size.md,
+      fontSize: typography.iconSize.md,
+      lineHeight: typography.iconSize.md,
       color: colors.muted,
       marginRight: spacing.xs,
     },

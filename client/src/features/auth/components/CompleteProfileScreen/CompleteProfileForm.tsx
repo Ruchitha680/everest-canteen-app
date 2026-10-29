@@ -1,11 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -142,7 +137,7 @@ export function CompleteProfileForm({
               onPress={onSubmit}
               loading={form.isSubmitting}
               disabled={!canCreateAccount}
-              titleStyle={{ fontSize: 18 }}
+              titleStyle={{ fontSize: theme.typography.size[18] }}
             />
           </View>
         </ScrollView>

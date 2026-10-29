@@ -1,16 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
-import {
-  FORM_MAX_WIDTH,
-  INTRO_SUBTITLE_LINE_HEIGHT,
-  INTRO_SUBTITLE_SIZE,
-  INTRO_TITLE_FONT,
-  INTRO_TITLE_LINE_HEIGHT_COMPACT,
-  INTRO_TITLE_LINE_HEIGHT_WIDE,
-  INTRO_TITLE_SIZE_COMPACT,
-  INTRO_TITLE_SIZE_WIDE,
-  SUBMIT_LABEL_SIZE,
-} from '../../utils/layoutConstants';
+import { FORM_MAX_WIDTH, INTRO_TITLE_FONT } from '../../utils/layoutConstants';
 
 const INTRO_SUBTITLE_GAP = 11;
 const SUBMIT_HEIGHT = 64;
@@ -29,19 +19,17 @@ export const createStyles = (
     },
     welcomeTitle: {
       fontFamily: INTRO_TITLE_FONT,
-      fontSize: s(isCompact ? INTRO_TITLE_SIZE_COMPACT : INTRO_TITLE_SIZE_WIDE),
-      lineHeight: s(
-        isCompact
-          ? INTRO_TITLE_LINE_HEIGHT_COMPACT
-          : INTRO_TITLE_LINE_HEIGHT_WIDE,
-      ),
+      fontSize: isCompact ? typography.size[20] : typography.size[24],
+      lineHeight: isCompact
+        ? typography.lineHeight[20]
+        : typography.lineHeight[24],
       color: colors.introTitle,
       textAlign: 'left',
     },
     welcomeSubtitle: {
       fontFamily: fonts.regular,
-      fontSize: s(INTRO_SUBTITLE_SIZE),
-      lineHeight: s(INTRO_SUBTITLE_LINE_HEIGHT),
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
       color: colors.introMuted,
       textAlign: 'left',
       marginTop: INTRO_SUBTITLE_GAP,
@@ -94,7 +82,7 @@ export const createStyles = (
     },
     submitLabel: {
       fontFamily: fonts.semibold,
-      fontSize: SUBMIT_LABEL_SIZE,
+      fontSize: typography.size[14],
       color: palette.white,
     },
   });

@@ -26,7 +26,7 @@ export const createStyles = ({
       alignItems: 'center',
     },
     icon: {
-      fontSize: 48,
+      fontSize: typography.iconSize.xl,
       marginBottom: spacing.md,
     },
     title: {

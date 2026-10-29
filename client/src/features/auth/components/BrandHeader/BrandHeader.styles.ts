@@ -8,11 +8,10 @@ import {
   HEADER_ICON_HEIGHT,
   HEADER_ICON_WIDTH,
   HEADER_PADDING_TOP,
-  HEADER_WORDMARK_SIZE,
 } from '../../utils/layoutConstants';
 
 export const createStyles = (
-  { colors, fonts, palette }: Theme,
+  { colors, fonts, palette, typography }: Theme,
   variant: 'login' | 'signup',
   topInset: number = 0,
   scales?: (base: number) => number,
@@ -42,7 +41,8 @@ export const createStyles = (
     },
     appName: {
       fontFamily: fonts.semibold,
-      fontSize: s(HEADER_WORDMARK_SIZE),
+      fontSize: typography.size[40],
+      lineHeight: typography.lineHeight[40],
       color: isLogin ? palette.white : colors.textOnAccent,
     },
   });

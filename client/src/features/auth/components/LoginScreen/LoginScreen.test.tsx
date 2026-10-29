@@ -164,7 +164,7 @@ describe('LoginScreen', () => {
 
     expect(style.color).toBe(theme.palette.white);
     expect(style.fontFamily).toBe(theme.fonts.semibold);
-    expect(style.fontSize).toBe(strings.styles.authHeader.wordmarkSize);
+    expect(style.fontSize).toBe(theme.typography.size[40]);
   }, 15000);
 
   it('renders the brand logo badge like the verify screen header', async () => {
@@ -931,7 +931,7 @@ describe('LoginScreen theming & responsiveness', () => {
       children: strings.auth.appName,
     });
     expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(
-      strings.styles.authHeader.wordmarkSize,
+      theme.typography.size[40],
     );
   });
 
@@ -982,7 +982,7 @@ describe('LoginScreen intro typography', () => {
     return currentTree!.root;
   }
 
-  it('styles the heading as a bold left-aligned Poppins at 34px #4A4A4A', async () => {
+  it('styles the heading as a compact, wide-layout Poppins title', async () => {
     currentTree = await renderLoginScreen('light');
 
     const style = StyleSheet.flatten(
@@ -990,8 +990,8 @@ describe('LoginScreen intro typography', () => {
     );
 
     expect(style.fontFamily).toBe('Poppins_700Bold');
-    expect(style.fontSize).toBe(34);
-    expect(style.lineHeight).toBe(41);
+    expect(style.fontSize).toBe(24);
+    expect(style.lineHeight).toBe(32);
     expect(style.color).toBe('#4A4A4A');
     expect(style.textAlign).toBe('left');
   });
@@ -1006,7 +1006,7 @@ describe('LoginScreen intro typography', () => {
     expect(contentStyle.alignItems).toBe('center');
   });
 
-  it('styles the subtitle as a light sans-serif at 19px #A5A5A5, 11px under the heading', async () => {
+  it('styles the subtitle as readable Poppins body text under the heading', async () => {
     currentTree = await renderLoginScreen('light');
 
     const style = StyleSheet.flatten(
@@ -1014,7 +1014,8 @@ describe('LoginScreen intro typography', () => {
     );
 
     expect(style.fontFamily).toBe(theme.fonts.regular);
-    expect(style.fontSize).toBe(19);
+    expect(style.fontSize).toBe(14);
+    expect(style.lineHeight).toBe(20);
     expect(style.color).toBe('#A5A5A5');
     expect(style.marginTop).toBe(11);
     expect(style.textAlign).toBe('left');

@@ -627,12 +627,12 @@ describe('CompleteProfileScreen', () => {
       const compact = createStyles(getTheme('light'), 390);
       const wide = createStyles(getTheme('light'), 1280);
 
-      expect(StyleSheet.flatten(compact.title).fontSize).toBe(26);
-      expect(StyleSheet.flatten(wide.title).fontSize).toBe(34);
-      expect(StyleSheet.flatten(compact.title).lineHeight).toBe(31);
-      expect(StyleSheet.flatten(wide.title).lineHeight).toBe(41);
-      expect(StyleSheet.flatten(compact.subtitle).fontSize).toBe(19);
-      expect(StyleSheet.flatten(compact.subtitle).lineHeight).toBe(24);
+      expect(StyleSheet.flatten(compact.title).fontSize).toBe(20);
+      expect(StyleSheet.flatten(wide.title).fontSize).toBe(24);
+      expect(StyleSheet.flatten(compact.title).lineHeight).toBe(26);
+      expect(StyleSheet.flatten(wide.title).lineHeight).toBe(32);
+      expect(StyleSheet.flatten(compact.subtitle).fontSize).toBe(14);
+      expect(StyleSheet.flatten(compact.subtitle).lineHeight).toBe(20);
     });
 
     function findCardPanels(
