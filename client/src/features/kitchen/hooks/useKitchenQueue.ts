@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { OrderSummary } from '../../orders/types';
 import { compareNewestFirst } from '../../orders/services/compareNewestFirst';
@@ -7,16 +7,11 @@ import {
   subscribeToKitchenQueue,
 } from '../services/kitchenQueueStorage';
 
-export function useKitchenQueue(
-  getAuthToken: () => Promise<string | null>,
-  includeRefundStatuses = false,
-): {
+export function useKitchenQueue(includeRefundStatuses = false): {
   orders: OrderSummary[];
   refresh: () => void;
 } {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
-  const getTokenRef = useRef(getAuthToken);
-  getTokenRef.current = getAuthToken;
 
   const refresh = useCallback(() => {
     void loadKitchenQueue().then((queue) => {
@@ -26,11 +21,7 @@ export function useKitchenQueue(
 
   useEffect(() => {
     refresh();
-    return subscribeToKitchenQueue(
-      refresh,
-      () => getTokenRef.current(),
-      includeRefundStatuses,
-    );
+    return subscribeToKitchenQueue(refresh, includeRefundStatuses);
   }, [refresh, includeRefundStatuses]);
 
   return { orders, refresh };

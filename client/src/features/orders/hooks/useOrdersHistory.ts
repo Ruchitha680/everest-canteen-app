@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { useSession } from '../../auth/context/SessionContext';
+import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import { listOrders } from '../services/ordersApi';
 import {
   loadUserOrders,
@@ -24,14 +25,13 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
 
   useEffect(() => {
     let mounted = true;
+    setOrders([]);
+    setOrdersLoaded(false);
 
     const refresh = () => {
       void loadUserOrders().then((cached) => {
         if (mounted) {
-          if (cached) {
-            setOrders(cached);
-          }
-
+          setOrders(cached ?? []);
           setOrdersLoaded(true);
         }
       });
@@ -39,9 +39,7 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
 
     refresh();
 
-    const unsubscribe = subscribeToUserOrders(refresh, () =>
-      session.getIdToken(),
-    );
+    const unsubscribe = subscribeToUserOrders(refresh);
 
     return () => {
       mounted = false;
@@ -50,6 +48,10 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
   }, [session.user?.uid]);
 
   useEffect(() => {
+    if (remoteSyncEnabled()) {
+      return undefined;
+    }
+
     let cancelled = false;
 
     session
@@ -75,10 +77,15 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
     };
   }, [statusTab, session.user?.uid, ordersRefresh]);
 
-  const refreshOrders = useCallback(
-    () => setOrdersRefresh((count) => count + 1),
-    [],
-  );
+  const refreshOrders = useCallback(() => {
+    void loadUserOrders().then((cached) => {
+      setOrders(cached ?? []);
+      setOrdersLoaded(true);
+    });
+    if (!remoteSyncEnabled()) {
+      setOrdersRefresh((count) => count + 1);
+    }
+  }, []);
 
   return { orders, ordersLoaded, refreshOrders };
 }

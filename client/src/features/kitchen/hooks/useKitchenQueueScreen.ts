@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-
 import strings from '../../../constants/strings.json';
 import { ApiError } from '../../../services/api/apiClient';
 import { useFeatureFlags } from '../../../services/featureFlags/FeatureFlagsContext';
@@ -146,10 +145,7 @@ export function useKitchenQueueScreen() {
     [doneOrders, localDone],
   );
 
-  const { orders: rawQueue, refresh } = useKitchenQueue(
-    () => session.getIdToken(),
-    refundFeatureEnabled,
-  );
+  const { orders: rawQueue, refresh } = useKitchenQueue(refundFeatureEnabled);
 
   const queue = useMemo(
     () => rawQueue.filter(isKitchenOngoingOrder),

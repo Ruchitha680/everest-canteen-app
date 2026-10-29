@@ -44,11 +44,12 @@ import {
 } from './notificationService';
 import { emitOrdersChange } from './ordersEvents';
 import {
-  RAZORPAY_ORDERS_URL,
-  RAZORPAY_PAYMENTS_URL,
-  razorpayAuthHeader,
-} from './razorpayClient';
-import type { RazorpayOrderPayment } from './razorpayClient';
+  captureRazorpayPayment,
+  fetchRazorpayOrderPayments,
+  paymentMatchesIntent,
+  verifyCapturedPayment,
+  type RazorpayPaymentRecord,
+} from './razorpayPayments';
 import { requestRefundForOrder } from './refundService';
 
 export class OrderValidationError extends Error {
@@ -58,99 +59,16 @@ export class OrderValidationError extends Error {
   }
 }
 
-async function fetchRazorpayOrderPayments(
-  razorpayOrderId: string,
-): Promise<RazorpayOrderPayment[]> {
-  const auth = await razorpayAuthHeader();
-  if (!auth) {
-    return [];
-  }
-
-  try {
-    const response = await fetch(
-      `${RAZORPAY_ORDERS_URL}/${encodeURIComponent(razorpayOrderId)}/payments`,
-      {
-        headers: {
-          Authorization: auth,
-        },
-      },
-    );
-
-    if (!response.ok) {
-      logger.warn(
-        `[orderService] Razorpay payments fetch HTTP ${response.status} ` +
-          `for order ${razorpayOrderId}`,
-      );
-      return [];
-    }
-
-    const payload = (await response.json()) as { items?: unknown };
-    return Array.isArray(payload.items)
-      ? (payload.items as RazorpayOrderPayment[])
-      : [];
-  } catch (err) {
-    logger.warn(
-      `[orderService] Razorpay payments fetch unreachable for order ` +
-        `${razorpayOrderId}:`,
-      err,
-    );
-    return [];
-  }
-}
-
-async function captureRazorpayPayment(
-  paymentId: string,
-  amountPaise: number,
-): Promise<boolean> {
-  const auth = await razorpayAuthHeader();
-  if (!auth) {
-    return false;
-  }
-
-  try {
-    const response = await fetch(
-      `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(paymentId)}/capture`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: auth,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          amount: amountPaise,
-          currency: 'INR',
-        }),
-      },
-    );
-
-    if (!response.ok) {
-      logger.warn(
-        `[orderService] Razorpay capture HTTP ${response.status} ` +
-          `for payment ${paymentId}`,
-      );
-      return false;
-    }
-
-    const payload = (await response.json()) as { status?: unknown };
-    const captured = payload.status === 'captured';
-    logger.info(
-      `[orderService] Razorpay capture ${paymentId}: ` +
-        `status=${payload.status}`,
-    );
-    return captured;
-  } catch (err) {
-    logger.warn(
-      `[orderService] Razorpay capture unreachable for payment ` +
-        `${paymentId}:`,
-      err,
-    );
-    return false;
+export class PaymentNotCapturedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PaymentNotCapturedError';
   }
 }
 
 function selectCaptureablePayment(
-  payments: RazorpayOrderPayment[],
-): RazorpayOrderPayment | null {
+  payments: RazorpayPaymentRecord[],
+): RazorpayPaymentRecord | null {
   const captured = payments.find((payment) => payment.status === 'captured');
   if (captured) {
     return captured;
@@ -201,50 +119,6 @@ async function getUserProfileForOrder(
         ? (normalizeIndianPhone(phoneNumber.trim()) ?? phoneNumber.trim())
         : undefined,
   };
-}
-
-async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
-  const auth = await razorpayAuthHeader();
-  if (!auth) {
-    return;
-  }
-
-  try {
-    const response = await fetch(
-      `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(razorpayPaymentId)}`,
-      {
-        headers: {
-          Authorization: auth,
-        },
-      },
-    );
-
-    if (!response.ok) {
-      logger.warn(
-        `[orderService] Razorpay verification HTTP ${response.status} ` +
-          `for ${razorpayPaymentId}; proceeding on signature authority`,
-      );
-
-      return;
-    }
-
-    const payload = (await response.json()) as {
-      status?: unknown;
-    };
-
-    if (payload.status !== 'captured') {
-      logger.warn(
-        `[orderService] Payment ${razorpayPaymentId} reports status ` +
-          `${JSON.stringify(payload.status)}; proceeding on signature authority`,
-      );
-    }
-  } catch (err) {
-    logger.warn(
-      `[orderService] Razorpay verification unreachable for ` +
-        `${razorpayPaymentId}; proceeding on signature authority`,
-      err,
-    );
-  }
 }
 
 export async function createOrderForPaidIntent(input: {
@@ -438,9 +312,7 @@ export async function confirmPaymentAndCreateOrder(
     );
   }
 
-  await verifyPaymentSoft(razorpayPaymentId);
-
-  const { order } = await createOrderForPaidIntent({
+  const orderInput = {
     intent,
     razorpayPaymentId,
     email,
@@ -448,7 +320,32 @@ export async function confirmPaymentAndCreateOrder(
     customerPhone: body.customerPhone,
     fcmToken: body.fcmToken,
     notifyUser: true,
+  };
+
+  if (intent.status === 'fulfilled') {
+    const { order } = await createOrderForPaidIntent(orderInput);
+    return { order };
+  }
+
+  const verification = await verifyCapturedPayment({
+    razorpayOrderId,
+    razorpayPaymentId,
+    expectedAmountPaise: intent.amountPaise,
   });
+
+  if (verification.kind !== 'paid') {
+    logger.warn(
+      `[orderService] Refusing to create an order for ${razorpayOrderId}: ` +
+        `${verification.kind} (${verification.reason})`,
+    );
+    throw new PaymentNotCapturedError(
+      verification.kind === 'unavailable'
+        ? 'Payment could not be verified yet; please retry in a moment'
+        : 'Payment has not been captured yet',
+    );
+  }
+
+  const { order } = await createOrderForPaidIntent(orderInput);
 
   return { order };
 }
@@ -511,10 +408,27 @@ export async function resolvePaymentStatus(
     return { paid: false };
   }
 
+  const match = paymentMatchesIntent({
+    payment,
+    razorpayOrderId: orderId,
+    expectedAmountPaise: intent.amountPaise,
+  });
+  if (!match.ok) {
+    logger.warn(
+      `[orderService] Razorpay payment ${paymentId} for order ${orderId} ` +
+        `was refused: ${match.reason}; resolving as not paid`,
+    );
+    return { paid: false };
+  }
+
   if (payment.status === 'authorized') {
+    const authorizedAmountPaise =
+      typeof payment.amount === 'number' && Number.isFinite(payment.amount)
+        ? Math.round(payment.amount)
+        : intent.amountPaise;
     const captured = await captureRazorpayPayment(
       paymentId,
-      intent.amountPaise,
+      authorizedAmountPaise,
     );
     if (!captured) {
       return { paid: false };

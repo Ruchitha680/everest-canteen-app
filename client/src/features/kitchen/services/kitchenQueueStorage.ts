@@ -5,12 +5,9 @@ import { setCachedOrderStatus } from '../../orders/services/cachedOrderStatus';
 import { subscribeToOrderList } from '../../orders/services/orderListSubscription';
 import { isOrderSummary } from '../../orders/services/orderSummaryGuard';
 import { logger } from '../../../utils/logger';
+import { subscribeRemotePendingOrders } from './kitchenRealtime';
 import { fetchPendingKitchenQueue } from './kitchenApi';
-import {
-  realtimeKitchenSSESupported,
-  subscribeRemotePendingOrders,
-  subscribeRemotePendingOrdersSSE,
-} from './kitchenRealtime';
+import { getFirebaseAuth } from '../../../services/firebase/firebase';
 
 export const KITCHEN_QUEUE_STORAGE_KEY = 'kitchen.queue.v1';
 
@@ -58,18 +55,6 @@ export async function saveKitchenQueue(orders: OrderSummary[]): Promise<void> {
   }
 }
 
-export async function fetchAndCacheRemoteKitchenQueue(
-  authToken: string,
-): Promise<OrderSummary[] | null> {
-  try {
-    const result = await fetchPendingKitchenQueue(authToken);
-    await saveKitchenQueue(result.orders);
-    return result.orders;
-  } catch {
-    return null;
-  }
-}
-
 export async function optimisticallyRemoveOrder(
   orderId: string,
 ): Promise<OrderSummary | null> {
@@ -98,21 +83,26 @@ export async function optimisticallySetOrderStatus(
 
 export function subscribeToKitchenQueue(
   handler: () => void,
-  getAuthToken: () => Promise<string | null>,
   includeRefundStatuses = false,
 ): () => void {
   return subscribeToOrderList({
     handler,
-    getAuthToken,
     storageKey: KITCHEN_QUEUE_STORAGE_KEY,
-    load: loadKitchenQueue,
     save: saveKitchenQueue,
-    fetchAndCache: fetchAndCacheRemoteKitchenQueue,
     warnSnapshotFailedOnce,
-    sseSupported: realtimeKitchenSSESupported,
     includeRefundStatuses,
+    fallbackRefresh: async () => {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) {
+        return null;
+      }
+      try {
+        return (await fetchPendingKitchenQueue(await user.getIdToken())).orders;
+      } catch {
+        return null;
+      }
+    },
     subscribeSnapshot: (onOrders, onError, statuses) =>
       subscribeRemotePendingOrders(onOrders, onError, statuses),
-    subscribeSse: subscribeRemotePendingOrdersSSE,
   });
 }

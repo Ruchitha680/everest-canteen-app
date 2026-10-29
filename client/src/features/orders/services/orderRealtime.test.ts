@@ -1,16 +1,5 @@
-import { Platform } from 'react-native';
-
 import type { OrderSummary } from '../types';
-import {
-  realtimeUserOrdersSSESupported,
-  subscribeRemoteUserOrders,
-  subscribeRemoteUserOrdersSSE,
-} from './orderRealtime';
-import { subscribeToSseStream } from '../../../services/api/sseClient';
-
-jest.mock('react-native', () => ({
-  Platform: { OS: 'web' },
-}));
+import { subscribeRemoteUserOrders } from './orderRealtime';
 
 type SnapshotHandler = (snapshot: {
   docs: Array<{ id: string; data: () => unknown }>;
@@ -43,12 +32,6 @@ jest.mock('../../../services/firebase/firebase', () => ({
   getFirebaseFirestore: () => mockGetFirebaseFirestore(),
 }));
 
-jest.mock('../../../services/api/sseClient', () => ({
-  subscribeToSseStream: jest.fn(() => jest.fn()),
-}));
-
-const mockSubscribeToSseStream = jest.mocked(subscribeToSseStream);
-
 const DOC = {
   orderId: 'ORD-2633',
   uid: 'user-1',
@@ -60,19 +43,8 @@ const DOC = {
 };
 
 describe('orderRealtime (009 customer channel)', () => {
-  const ORIGINAL_ENV = { ...process.env };
-
   beforeEach(() => {
-    Platform.OS = 'web';
-    process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = 'on';
-  });
-
-  afterEach(() => {
-    process.env = ORIGINAL_ENV;
-  });
-
-  it('is not supported for the SSE channel on web', () => {
-    expect(realtimeUserOrdersSSESupported()).toBe(false);
+    jest.clearAllMocks();
   });
 
   it('scopes the snapshot to the signed-in uid, newest first', () => {
@@ -110,7 +82,7 @@ describe('orderRealtime (009 customer channel)', () => {
     ]);
   });
 
-  it('passes unsubscribe through and surfaces errors to the fallback hook', () => {
+  it('passes unsubscribe through and surfaces errors', () => {
     const onError = jest.fn();
     const unsubscribe = subscribeRemoteUserOrders('user-1', jest.fn(), onError);
 
@@ -118,73 +90,5 @@ describe('orderRealtime (009 customer channel)', () => {
 
     capturedError?.();
     expect(onError).toHaveBeenCalledTimes(1);
-  });
-
-  describe('SSE view scoping', () => {
-    beforeEach(() => {
-      Platform.OS = 'android';
-      mockSubscribeToSseStream.mockClear();
-    });
-
-    function lastStreamOptions(): {
-      path: string;
-      onPayload: (payload: unknown) => void;
-    } {
-      const calls = mockSubscribeToSseStream.mock.calls;
-      return calls[calls.length - 1]![0];
-    }
-
-    it('opens the stream for the requested view only', () => {
-      subscribeRemoteUserOrdersSSE(
-        jest.fn(),
-        undefined,
-        undefined,
-        'delivered',
-      );
-
-      expect(mockSubscribeToSseStream).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: '/api/v1/orders/stream?view=delivered',
-        }),
-      );
-    });
-
-    it('keeps the plain stream when no view is asked for', () => {
-      subscribeRemoteUserOrdersSSE(jest.fn());
-
-      expect(mockSubscribeToSseStream).toHaveBeenCalledWith(
-        expect.objectContaining({ path: '/api/v1/orders/stream' }),
-      );
-    });
-
-    it('forwards the counts that ride along with the payload', () => {
-      const onOrders = jest.fn();
-      subscribeRemoteUserOrdersSSE(onOrders, undefined, undefined, 'ongoing');
-
-      lastStreamOptions().onPayload({
-        orders: [DOC],
-        counts: { ongoing: 2, delivered: 5 },
-      });
-
-      expect(onOrders).toHaveBeenCalledWith(
-        [expect.objectContaining({ orderId: 'ORD-2633' })],
-        { ongoing: 2, delivered: 5 },
-      );
-    });
-
-    it('drops malformed counts instead of trusting them', () => {
-      const onOrders = jest.fn();
-      subscribeRemoteUserOrdersSSE(onOrders, undefined, undefined, 'ongoing');
-
-      lastStreamOptions().onPayload({
-        orders: [DOC],
-        counts: { ongoing: '2' },
-      });
-
-      expect(onOrders).toHaveBeenCalledWith(
-        [expect.objectContaining({ orderId: 'ORD-2633' })],
-        undefined,
-      );
-    });
   });
 });

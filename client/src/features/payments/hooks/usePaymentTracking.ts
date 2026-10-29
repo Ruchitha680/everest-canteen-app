@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import strings from '../../../constants/strings.json';
 import { logger } from '../../../utils/logger';
 import { useSession } from '../../auth/context/SessionContext';
 import { useCart } from '../../cart/context/CartContext';
+import type { OrderSummary } from '../../orders/types';
 import { useToast } from '../../toast/context/ToastContext';
 import { resolvePaymentStatus } from '../services/paymentsApi';
 import {
@@ -12,13 +14,17 @@ import {
 } from '../services/pendingPaymentStorage';
 
 interface UsePaymentTrackingOptions {
+  orders: OrderSummary[];
   refreshOrders: () => void;
   onPaidConfirmed: (razorpayOrderId: string) => void;
 }
 
 const PAYMENT_STATUS_CHECK_FAILED_KEY = 'payment-status-check-failed';
+const PAYMENT_RETRY_INTERVAL_MS = 30_000;
+const PAYMENT_MAX_RETRIES = 12;
 
 export function usePaymentTracking({
+  orders,
   refreshOrders,
   onPaidConfirmed,
 }: UsePaymentTrackingOptions): {
@@ -30,15 +36,58 @@ export function usePaymentTracking({
   const [pendingConfirmOrderId, setPendingConfirmOrderId] = useState<
     string | null
   >(null);
+  const pendingIdRef = useRef<string | null>(null);
+  const reconcileRef = useRef<(() => void) | null>(null);
+
+  const setPendingId = useCallback((orderId: string | null) => {
+    pendingIdRef.current = orderId;
+    setPendingConfirmOrderId(orderId);
+    if (orderId) {
+      reconcileRef.current?.();
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
+    let checking = false;
+    let attempts = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const reconcile = async (showSuccessPopup: boolean) => {
-      const razorpayOrderId = await readPendingPayment();
-      if (!razorpayOrderId || cancelled) {
+    const isForeground = (): boolean =>
+      Platform.OS === 'web' && typeof document !== 'undefined'
+        ? document.visibilityState === 'visible'
+        : AppState.currentState === 'active';
+
+    const scheduleRetry = (): void => {
+      if (
+        cancelled ||
+        retryTimer !== null ||
+        attempts >= PAYMENT_MAX_RETRIES ||
+        !pendingIdRef.current ||
+        !isForeground()
+      ) {
         return;
       }
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void reconcile();
+      }, PAYMENT_RETRY_INTERVAL_MS);
+    };
+
+    const reconcile = async () => {
+      if (cancelled || checking) {
+        return;
+      }
+      checking = true;
+      attempts += 1;
+      const razorpayOrderId =
+        pendingIdRef.current ?? (await readPendingPayment());
+      if (!razorpayOrderId || cancelled) {
+        checking = false;
+        return;
+      }
+      pendingIdRef.current = razorpayOrderId;
+      setPendingConfirmOrderId(razorpayOrderId);
 
       let token: string | null = null;
       try {
@@ -47,6 +96,8 @@ export function usePaymentTracking({
         token = null;
       }
       if (!token || cancelled) {
+        checking = false;
+        scheduleRetry();
         return;
       }
 
@@ -54,109 +105,98 @@ export function usePaymentTracking({
         const response = await resolvePaymentStatus(razorpayOrderId, token);
         if (!cancelled && response.paid) {
           await clearPendingPayment();
+          pendingIdRef.current = null;
           setPendingConfirmOrderId(null);
           cart.reset();
           refreshOrders();
-          if (showSuccessPopup) {
-            onPaidConfirmed(razorpayOrderId);
-          }
+          onPaidConfirmed(razorpayOrderId);
+        } else if (!cancelled) {
+          scheduleRetry();
         }
       } catch (error) {
         logger.warn(
           `Payment status check failed for order "${razorpayOrderId}"`,
           error,
         );
-        // Only the first, mount-time run tells the user anything; the
-        // visibilitychange runs stay quiet so the popup never repeats.
-        if (showSuccessPopup) {
+        if (!cancelled) {
           toast.show(strings.payments.paymentStatusCheckFailed, {
             header: strings.payments.paymentStatusCheckFailedTitle,
             type: 'warning',
             mergeKey: PAYMENT_STATUS_CHECK_FAILED_KEY,
           });
         }
+        scheduleRetry();
+      } finally {
+        checking = false;
       }
     };
 
-    void reconcile(true);
+    reconcileRef.current = () => {
+      attempts = 0;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      void reconcile();
+    };
+
+    void reconcile();
 
     if (typeof document !== 'undefined') {
-      const onVisibilityChange = () => {
+      const onReturn = (): void => {
         if (document.visibilityState === 'visible') {
-          void reconcile(false);
+          reconcileRef.current?.();
         }
       };
-      document.addEventListener('visibilitychange', onVisibilityChange);
+      document.addEventListener('visibilitychange', onReturn);
+      window.addEventListener('focus', onReturn);
       return () => {
         cancelled = true;
-        document.removeEventListener('visibilitychange', onVisibilityChange);
+        reconcileRef.current = null;
+        document.removeEventListener('visibilitychange', onReturn);
+        window.removeEventListener('focus', onReturn);
+        if (retryTimer !== null) {
+          clearTimeout(retryTimer);
+        }
       };
     }
 
+    let appState: AppStateStatus = AppState.currentState;
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const returning = appState !== 'active' && nextState === 'active';
+      appState = nextState;
+      if (returning) {
+        reconcileRef.current?.();
+      }
+    });
+
     return () => {
       cancelled = true;
+      reconcileRef.current = null;
+      subscription.remove();
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
     };
-  }, [session, cart, refreshOrders, onPaidConfirmed]);
+  }, [session, cart, refreshOrders, onPaidConfirmed, toast]);
 
   useEffect(() => {
     if (!pendingConfirmOrderId) {
       return;
     }
 
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let attempts = 0;
-    const MAX_ATTEMPTS = 36;
-    const INTERVAL_MS = 5000;
+    const confirmed = orders.some(
+      (order) => order.razorpayOrderId === pendingConfirmOrderId,
+    );
+    if (!confirmed) {
+      return;
+    }
 
-    const poll = async () => {
-      if (cancelled) {
-        return;
-      }
+    setPendingId(null);
+    void clearPendingPayment();
+    cart.reset();
+    refreshOrders();
+  }, [pendingConfirmOrderId, orders, cart, refreshOrders, setPendingId]);
 
-      let token: string | null = null;
-      try {
-        token = await session.getIdToken();
-      } catch {
-        token = null;
-      }
-      if (!token) {
-        if (attempts < MAX_ATTEMPTS) {
-          timer = setTimeout(poll, INTERVAL_MS);
-        }
-        return;
-      }
-
-      const response = await resolvePaymentStatus(
-        pendingConfirmOrderId,
-        token,
-      ).catch(() => undefined);
-      if (response && !cancelled && response.paid) {
-        setPendingConfirmOrderId(null);
-        void clearPendingPayment();
-        cart.reset();
-        refreshOrders();
-        return;
-      }
-
-      if (cancelled) {
-        return;
-      }
-      attempts += 1;
-      if (attempts < MAX_ATTEMPTS) {
-        timer = setTimeout(poll, INTERVAL_MS);
-      }
-    };
-
-    timer = setTimeout(poll, 2500);
-
-    return () => {
-      cancelled = true;
-      if (timer !== null) {
-        clearTimeout(timer);
-      }
-    };
-  }, [pendingConfirmOrderId, session, cart, refreshOrders]);
-
-  return { setPendingConfirmOrderId };
+  return { setPendingConfirmOrderId: setPendingId };
 }

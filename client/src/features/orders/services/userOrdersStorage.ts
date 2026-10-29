@@ -1,20 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { OrderCounts, OrderSummary, StatusTab } from '../types';
+import type { OrderCounts, OrderSummary } from '../types';
 import { setCachedOrderStatus } from './cachedOrderStatus';
 import { subscribeToOrderList } from './orderListSubscription';
 import { isOrderCounts, isOrderSummary } from './orderSummaryGuard';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { logger } from '../../../utils/logger';
+import { subscribeRemoteUserOrders } from './orderRealtime';
 import { listOrders } from './ordersApi';
-import {
-  realtimeUserOrdersSSESupported,
-  subscribeRemoteUserOrders,
-  subscribeRemoteUserOrdersSSE,
-} from './orderRealtime';
 
 export const USER_ORDERS_STORAGE_KEY = 'orders.user.v1';
 export const USER_ORDER_COUNTS_STORAGE_KEY = 'orders.user.v1.counts';
+export const USER_ORDERS_UID_STORAGE_KEY = 'orders.user.v1.uid';
 
 let warnedSnapshotFailed = false;
 
@@ -34,6 +31,32 @@ function readUidOrThrow(): string {
   return uid;
 }
 
+async function ensureUserOrdersScope(): Promise<string | null> {
+  const uid = readUid();
+  if (uid === null) {
+    return null;
+  }
+
+  try {
+    const marker = await AsyncStorage.getItem(USER_ORDERS_UID_STORAGE_KEY);
+    if (marker === uid) {
+      return uid;
+    }
+    if (marker !== null) {
+      await AsyncStorage.removeItem(USER_ORDERS_STORAGE_KEY);
+      await AsyncStorage.removeItem(USER_ORDER_COUNTS_STORAGE_KEY);
+    }
+    await AsyncStorage.setItem(USER_ORDERS_UID_STORAGE_KEY, uid);
+  } catch (error) {
+    logger.warn(
+      `Orders cache scope check failed for "${USER_ORDERS_UID_STORAGE_KEY}"`,
+      error,
+    );
+  }
+
+  return uid;
+}
+
 function warnSnapshotFailedOnce(): void {
   if (warnedSnapshotFailed) {
     return;
@@ -46,6 +69,10 @@ function warnSnapshotFailedOnce(): void {
 }
 
 export async function loadUserOrders(): Promise<OrderSummary[] | null> {
+  if ((await ensureUserOrdersScope()) === null) {
+    return null;
+  }
+
   try {
     const raw = await AsyncStorage.getItem(USER_ORDERS_STORAGE_KEY);
     if (raw === null) {
@@ -63,6 +90,10 @@ export async function loadUserOrders(): Promise<OrderSummary[] | null> {
 }
 
 export async function loadUserOrderCounts(): Promise<OrderCounts | null> {
+  if ((await ensureUserOrdersScope()) === null) {
+    return null;
+  }
+
   try {
     const raw = await AsyncStorage.getItem(USER_ORDER_COUNTS_STORAGE_KEY);
     if (raw === null) {
@@ -79,20 +110,18 @@ export async function saveUserOrders(
   orders: OrderSummary[],
   counts?: OrderCounts | null,
 ): Promise<void> {
+  if ((await ensureUserOrdersScope()) === null) {
+    return;
+  }
+
   try {
     await AsyncStorage.setItem(USER_ORDERS_STORAGE_KEY, JSON.stringify(orders));
     if (counts === undefined) {
       return;
     }
     if (counts === null) {
-      try {
-        await AsyncStorage.removeItem(USER_ORDER_COUNTS_STORAGE_KEY);
-      } catch (error) {
-        logger.warn(
-          `Orders counts clear failed for "${USER_ORDER_COUNTS_STORAGE_KEY}"`,
-          error,
-        );
-      }
+      // Preserve existing counts when snapshot/list updates don't include them
+      // to avoid wiping totals due to partial realtime payloads.
       return;
     }
     try {
@@ -122,21 +151,9 @@ export async function clearUserOrders(): Promise<void> {
         error,
       );
     }
+    await AsyncStorage.removeItem(USER_ORDERS_UID_STORAGE_KEY);
   } catch (error) {
     logger.warn(`Orders clear failed for "${USER_ORDERS_STORAGE_KEY}"`, error);
-  }
-}
-
-export async function fetchAndCacheRemoteUserOrders(
-  authToken: string,
-  view?: StatusTab,
-): Promise<OrderSummary[] | null> {
-  try {
-    const result = await listOrders(authToken, view);
-    await saveUserOrders(result.orders, result.counts ?? null);
-    return result.orders;
-  } catch {
-    return null;
   }
 }
 
@@ -147,24 +164,25 @@ export async function optimisticallySetUserOrderStatus(
   await setCachedOrderStatus(loadUserOrders, saveUserOrders, orderId, status);
 }
 
-export function subscribeToUserOrders(
-  handler: () => void,
-  getAuthToken: () => Promise<string | null>,
-  view?: StatusTab,
-): () => void {
+export function subscribeToUserOrders(handler: () => void): () => void {
   return subscribeToOrderList({
     handler,
-    getAuthToken,
-    view,
     storageKey: USER_ORDERS_STORAGE_KEY,
-    load: loadUserOrders,
     save: saveUserOrders,
-    fetchAndCache: fetchAndCacheRemoteUserOrders,
     warnSnapshotFailedOnce,
-    sseSupported: realtimeUserOrdersSSESupported,
     requireUid: readUid,
+    fallbackRefresh: async () => {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) {
+        return null;
+      }
+      try {
+        return (await listOrders(await user.getIdToken())).orders;
+      } catch {
+        return null;
+      }
+    },
     subscribeSnapshot: (onOrders, onError) =>
       subscribeRemoteUserOrders(readUidOrThrow(), onOrders, onError),
-    subscribeSse: subscribeRemoteUserOrdersSSE,
   });
 }

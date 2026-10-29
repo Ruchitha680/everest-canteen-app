@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import {
   collection,
   onSnapshot,
@@ -8,14 +7,8 @@ import {
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '../../../services/firebase/firebase';
-import { subscribeToSseStream } from '../../../services/api/sseClient';
-import { remoteSyncEnabled } from '../../menu/services/menuApi';
-import type { OrderCounts, OrderSummary, StatusTab } from '../types';
-import { isOrderCounts, isOrderSummary } from './orderSummaryGuard';
-
-export function realtimeUserOrdersSSESupported(): boolean {
-  return Platform.OS !== 'web' && remoteSyncEnabled();
-}
+import type { OrderSummary } from '../types';
+import { isOrderSummary } from './orderSummaryGuard';
 
 export function subscribeRemoteUserOrders(
   uid: string,
@@ -38,34 +31,4 @@ export function subscribeRemoteUserOrders(
     },
     () => onError?.(),
   );
-}
-
-function ordersStreamPath(view?: StatusTab): string {
-  return view === undefined
-    ? '/api/v1/orders/stream'
-    : `/api/v1/orders/stream?view=${encodeURIComponent(view)}`;
-}
-
-export function subscribeRemoteUserOrdersSSE(
-  onOrders: (orders: OrderSummary[], counts?: OrderCounts) => void,
-  onError?: () => void,
-  getAuthToken?: () => Promise<string | null>,
-  view?: StatusTab,
-): () => void {
-  return subscribeToSseStream({
-    path: ordersStreamPath(view),
-    onPayload: (payload) => {
-      const raw = (payload as { orders?: unknown } | null)?.orders;
-      if (!Array.isArray(raw)) {
-        return;
-      }
-      const orders = raw
-        .filter(isOrderSummary)
-        .map((entry) => entry as OrderSummary);
-      const counts = (payload as { counts?: unknown } | null)?.counts;
-      onOrders(orders, isOrderCounts(counts) ? counts : undefined);
-    },
-    onError,
-    getAuthToken,
-  });
 }

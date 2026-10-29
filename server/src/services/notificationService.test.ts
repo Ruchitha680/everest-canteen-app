@@ -531,6 +531,50 @@ describe('notificationService.sendNewOrderToChefs', () => {
     );
   });
 
+  it('resolves multiple chef targets in profile order and skips chefs with no target', async () => {
+    mockGetChefUserRecords.mockResolvedValue([
+      { uid: 'chef-1', records: [webToken('chef-1-local')] },
+      { uid: 'chef-2', records: [] },
+      { uid: 'chef-3', records: [webToken('chef-3-local')] },
+    ]);
+    mockGetActiveSessionFcmToken.mockImplementation(async (uid: string) =>
+      uid === 'chef-2' ? null : `active-${uid}`,
+    );
+
+    await sendNewOrderToChefs(makeOrder(), makeUser());
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+    expect(messages.map((message) => message.token)).toStrictEqual([
+      'active-chef-1',
+      'active-chef-3',
+    ]);
+  });
+
+  it('caps concurrent chef target lookups while preserving order', async () => {
+    const chefs = Array.from({ length: 12 }, (_, index) => ({
+      uid: `chef-${index}`,
+      records: [webToken(`chef-${index}-local`)],
+    }));
+    mockGetChefUserRecords.mockResolvedValue(chefs);
+    let active = 0;
+    let maxActive = 0;
+    mockGetActiveSessionFcmToken.mockImplementation(async (uid: string) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await Promise.resolve();
+      active -= 1;
+      return `active-${uid}`;
+    });
+
+    await sendNewOrderToChefs(makeOrder(), makeUser());
+
+    const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
+    expect(maxActive).toBe(10);
+    expect(messages.map((message) => message.token)).toStrictEqual(
+      chefs.map((chef) => `active-${chef.uid}`),
+    );
+  });
+
   it('never throws to the caller on delivery failure', async () => {
     mockSendEach.mockRejectedValue(new Error('fcm unavailable'));
     await expect(

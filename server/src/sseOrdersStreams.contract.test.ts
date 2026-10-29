@@ -15,6 +15,7 @@ jest.mock('./services/orderService', () => ({
   listPendingOrders: jest.fn(),
   listCompletedOrders: jest.fn(),
   OrderValidationError: class OrderValidationError extends Error {},
+  PaymentNotCapturedError: class PaymentNotCapturedError extends Error {},
 }));
 
 const mockVerifyIdToken = jest.fn();

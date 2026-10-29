@@ -9,11 +9,7 @@ import {
   remoteSyncEnabled,
 } from './menuApi';
 import { subscribeRemoteCanteenStatus } from './menuRealtime';
-import {
-  realtimeCanteenStatusSupported,
-  subscribeRemoteCanteenStatusSSE,
-} from './canteenStatusRealtime';
-import { REMOTE_POLL_INTERVAL_MS } from './menuStorage';
+import { subscribeWithRealtimeRecovery } from '../../../services/realtimeRecovery';
 
 const CANTEEN_STATUS_STORAGE_KEY = 'canteen.status.v1';
 
@@ -89,63 +85,23 @@ export function subscribeToCanteenStatus(handler: () => void): () => void {
     unsubscribers.push(() => window.removeEventListener('storage', listener));
   }
 
-  function startPolling(): () => void {
-    let stopped = false;
-    const timer = setInterval(() => {
-      void (async () => {
-        const previous = await loadCanteenStatus();
-        const remote = await fetchAndCacheRemoteCanteenStatus();
-        if (!stopped && remote !== null && remote !== previous) {
-          handler();
-        }
-      })();
-    }, REMOTE_POLL_INTERVAL_MS);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }
-
-  let stopPolling: (() => void) | null = null;
-
   if (remoteSyncEnabled()) {
-    if (Platform.OS === 'web') {
-      try {
-        unsubscribers.push(
-          subscribeRemoteCanteenStatus(
-            (status) => {
-              void saveCanteenStatus(status).then(handler);
-            },
-            () => {
-              warnSnapshotFailedOnce();
-            },
-          ),
-        );
-      } catch {
-        warnSnapshotFailedOnce();
-      }
-    } else if (realtimeCanteenStatusSupported()) {
-      try {
-        unsubscribers.push(
-          subscribeRemoteCanteenStatusSSE(
-            (status) => {
-              void saveCanteenStatus(status).then(handler);
-            },
-            () => {
-              stopPolling = stopPolling ?? startPolling();
-            },
-          ),
-        );
-      } catch {
-        stopPolling = startPolling();
-      }
-    } else {
-      stopPolling = startPolling();
+    try {
+      unsubscribers.push(
+        subscribeWithRealtimeRecovery<ServiceStatus>({
+          subscribe: (onStatus, onError) =>
+            subscribeRemoteCanteenStatus(onStatus, onError),
+          refresh: fetchRemoteCanteenStatus,
+          onValue: (status) => void saveCanteenStatus(status).then(handler),
+          onError: warnSnapshotFailedOnce,
+        }),
+      );
+    } catch {
+      warnSnapshotFailedOnce();
     }
   }
 
   return () => {
-    stopPolling?.();
     unsubscribers.forEach((unsubscribe) => unsubscribe());
   };
 }

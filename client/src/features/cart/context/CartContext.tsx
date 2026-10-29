@@ -99,52 +99,51 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const lastPersistedRequestRef = useRef<string>('');
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSyncedRef = useRef<string>('{}');
-  const hydratedUidRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (hydratedUidRef.current === uid) {
-      return;
-    }
-    hydratedUidRef.current = uid;
     lastSyncedRef.current = '{}';
-    Promise.all([loadCartQuantities(uid), loadCookingRequest(uid)]).then(
-      ([loaded, loadedRequest]) => {
-        const localSnapshot = JSON.stringify(loaded);
-        lastPersistedRef.current = localSnapshot;
-        const adoptRequest = () => {
-          lastPersistedRequestRef.current = loadedRequest;
-          setCookingRequestState(loadedRequest);
-        };
-        if (uid === null) {
-          setQuantities(loaded);
-          adoptRequest();
-          setHydrated(true);
-          return;
-        }
-        getCart()
-          .then((serverCart) => {
-            if (serverCart) {
-              const adopted = quantitiesFromServerCart(serverCart.items);
-              lastSyncedRef.current = JSON.stringify(adopted);
-              setQuantities(adopted);
-              adoptRequest();
-              setHydrated(true);
-              return;
-            }
-            if (Object.keys(loaded).length > 0) {
-              setQuantities(loaded);
-            }
-            adoptRequest();
-            setHydrated(true);
-          })
-          .catch(() => {
-            if (Object.keys(loaded).length > 0) {
-              setQuantities(loaded);
-            }
-            adoptRequest();
-            setHydrated(true);
-          });
-      },
-    );
+    let cancelled = false;
+    const serverCart =
+      uid === null ? Promise.resolve(null) : getCart().catch(() => null);
+
+    Promise.all([
+      loadCartQuantities(uid),
+      loadCookingRequest(uid),
+      serverCart,
+    ]).then(([loaded, loadedRequest, restoredCart]) => {
+      if (cancelled) {
+        return;
+      }
+
+      const localSnapshot = JSON.stringify(loaded);
+      lastPersistedRef.current = localSnapshot;
+      const adoptRequest = () => {
+        lastPersistedRequestRef.current = loadedRequest;
+        setCookingRequestState(loadedRequest);
+      };
+      if (uid === null) {
+        setQuantities(loaded);
+        adoptRequest();
+        setHydrated(true);
+        return;
+      }
+      if (restoredCart) {
+        const adopted = quantitiesFromServerCart(restoredCart.items);
+        lastSyncedRef.current = JSON.stringify(adopted);
+        setQuantities(adopted);
+        adoptRequest();
+        setHydrated(true);
+        return;
+      }
+      if (Object.keys(loaded).length > 0) {
+        setQuantities(loaded);
+      }
+      adoptRequest();
+      setHydrated(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [uid]);
 
   const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

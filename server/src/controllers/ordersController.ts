@@ -7,6 +7,7 @@ import {
 } from '../models/paymentIntentModel';
 import {
   OrderValidationError,
+  PaymentNotCapturedError,
   cancelOrder,
   confirmPaymentAndCreateOrder,
   listCancelledOrders,
@@ -38,6 +39,10 @@ export function ordersCreateController(
     .catch((err: unknown) => {
       if (err instanceof OrderValidationError) {
         failure(res, 400, 'VALIDATION', err.message);
+        return;
+      }
+      if (err instanceof PaymentNotCapturedError) {
+        failure(res, 409, 'PAYMENT_NOT_CAPTURED', err.message);
         return;
       }
       if (err instanceof PaymentIntentRejectedError) {

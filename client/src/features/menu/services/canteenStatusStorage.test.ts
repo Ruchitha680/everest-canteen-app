@@ -8,7 +8,6 @@ import {
   subscribeToCanteenStatus,
   syncCanteenStatusChange,
 } from './canteenStatusStorage';
-import { REMOTE_POLL_INTERVAL_MS } from './menuStorage';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(),
@@ -24,11 +23,6 @@ const mockSubscribeStatus = jest.fn((..._args: unknown[]) => jest.fn());
 jest.mock('./menuRealtime', () => ({
   subscribeRemoteCanteenStatus: (...args: unknown[]) =>
     mockSubscribeStatus(...args),
-}));
-
-jest.mock('./canteenStatusRealtime', () => ({
-  realtimeCanteenStatusSupported: jest.fn(() => false),
-  subscribeRemoteCanteenStatusSSE: jest.fn(() => jest.fn()),
 }));
 
 const mockGetItem = AsyncStorage.getItem as jest.Mock;
@@ -68,7 +62,8 @@ describe('loadCanteenStatus / saveCanteenStatus', () => {
 });
 
 describe('shared-store status sync (remote sync on)', () => {
-  const ORIGINAL_ENV = { ...process.env };
+  const ORIGINAL_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
+  const ORIGINAL_SYNC = process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -77,12 +72,21 @@ describe('shared-store status sync (remote sync on)', () => {
   });
 
   afterEach(() => {
-    process.env = ORIGINAL_ENV;
+    if (ORIGINAL_BASE_URL === undefined) {
+      delete process.env.EXPO_PUBLIC_API_BASE_URL;
+    } else {
+      process.env.EXPO_PUBLIC_API_BASE_URL = ORIGINAL_BASE_URL;
+    }
+    if (ORIGINAL_SYNC === undefined) {
+      delete process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
+    } else {
+      process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = ORIGINAL_SYNC;
+    }
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
-  it('caches the fetched shared status', async () => {
+  it('caches the fetched shared status once at startup', async () => {
     mockGetItem.mockResolvedValue(null);
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
@@ -106,27 +110,23 @@ describe('shared-store status sync (remote sync on)', () => {
     );
   });
 
-  it('prefers the snapshot channel over polling on web', async () => {
-    jest.useFakeTimers();
+  it('caches live status before notifying the handler', async () => {
     let pushStatus: ((status: ServiceStatus) => void) | undefined;
     const stopRealtime = jest.fn();
     mockSubscribeStatus.mockImplementation((onStatus: unknown) => {
       pushStatus = onStatus as (status: ServiceStatus) => void;
       return stopRealtime;
     });
-    mockGetItem.mockResolvedValue(null);
+    mockSetItem.mockResolvedValue(undefined);
 
-    global.fetch = jest.fn();
     const handler = jest.fn();
     const unsubscribe = subscribeToCanteenStatus(handler);
-
-    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 3);
-    expect(global.fetch).not.toHaveBeenCalled();
 
     pushStatus?.('paused');
     await Promise.resolve();
     await Promise.resolve();
     await Promise.resolve();
+
     expect(handler).toHaveBeenCalledTimes(1);
     expect(mockSetItem).toHaveBeenCalledWith(
       'canteen.status.v1',
@@ -137,40 +137,12 @@ describe('shared-store status sync (remote sync on)', () => {
     expect(stopRealtime).toHaveBeenCalledTimes(1);
   });
 
-  it('does NOT start HTTP polling when the snapshot channel errors', async () => {
-    jest.useFakeTimers();
-    let signalError: (() => void) | undefined;
-    mockSubscribeStatus.mockImplementation(
-      (_onStatus: unknown, error: unknown) => {
-        signalError = error as (() => void) | undefined;
-        return jest.fn();
-      },
-    );
-    mockGetItem.mockResolvedValue(JSON.stringify('open'));
-    global.fetch = jest.fn();
-
-    const handler = jest.fn();
-    const unsubscribe = subscribeToCanteenStatus(handler);
-
-    signalError?.();
-    signalError?.();
-    // Advance well past the poll interval: a failed web snapshot must not spin
-    // up a 2s HTTP poll.
-    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 10);
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(handler).not.toHaveBeenCalled();
-
-    unsubscribe();
-  });
-
-  it('warns once when the web snapshot subscription itself throws', () => {
+  it('warns when the snapshot subscription itself throws', () => {
     mockSubscribeStatus.mockImplementation(() => {
       throw new Error('firebase down');
     });
-    mockGetItem.mockResolvedValue(null);
 
     expect(() => subscribeToCanteenStatus(jest.fn())).not.toThrow();
-    expect(global.fetch).not.toHaveBeenCalled();
   });
 });
 

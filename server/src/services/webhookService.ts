@@ -7,6 +7,8 @@ import {
 } from '../models/paymentIntentModel';
 import { markOrderRefundByPaymentId } from '../models/orderModel';
 import { createOrderForPaidIntent } from './orderService';
+import { verifyCapturedPayment } from './razorpayPayments';
+import type { PaymentIntent } from '../types/payments';
 import { asNonEmptyString, asRoundedAmount } from '../utils/coercion';
 import { timingSafeEquals } from '../utils/timingSafeEquals';
 import { logger } from '../utils/logger';
@@ -124,7 +126,7 @@ export async function handleRazorpayWebhook(
     }
 
     if (entity.method === 'upi') {
-      await handlePaidPayment(razorpayOrderId, razorpayPaymentId, entity);
+      await handleAuthorizedPayment(razorpayOrderId, razorpayPaymentId, entity);
       return;
     }
 
@@ -178,23 +180,23 @@ async function handleRefundSettled(
   );
 }
 
-async function handlePaidPayment(
+async function pendingIntentForPayment(
   razorpayOrderId: string,
   razorpayPaymentId: string,
   entity: RazorpayPaymentEntity,
-): Promise<void> {
+): Promise<PaymentIntent | null> {
   const intent = await getPaymentIntent(razorpayOrderId);
   if (!intent) {
     logger.warn(
       `[Webhook] No payment intent for order ${razorpayOrderId}; ignoring`,
     );
-    return;
+    return null;
   }
   if (intent.status !== 'pending') {
     logger.info(
       `[Webhook] paymentIntent ${razorpayOrderId} already ${intent.status}; ignoring duplicate delivery`,
     );
-    return;
+    return null;
   }
 
   const paidAmount = asRoundedAmount(entity.amount);
@@ -216,6 +218,23 @@ async function handlePaidPayment(
     } catch (err) {
       logger.error('[Webhook] Failed to mark mismatched intent failed:', err);
     }
+    return null;
+  }
+
+  return intent;
+}
+
+async function handlePaidPayment(
+  razorpayOrderId: string,
+  razorpayPaymentId: string,
+  entity: RazorpayPaymentEntity,
+): Promise<void> {
+  const intent = await pendingIntentForPayment(
+    razorpayOrderId,
+    razorpayPaymentId,
+    entity,
+  );
+  if (!intent) {
     return;
   }
 
@@ -225,6 +244,45 @@ async function handlePaidPayment(
   });
   logger.info(
     `[Webhook] paid ${razorpayOrderId}: ` +
+      `${created ? 'created' : 'already exists'} order ${order.orderId}`,
+  );
+}
+
+async function handleAuthorizedPayment(
+  razorpayOrderId: string,
+  razorpayPaymentId: string,
+  entity: RazorpayPaymentEntity,
+): Promise<void> {
+  const intent = await pendingIntentForPayment(
+    razorpayOrderId,
+    razorpayPaymentId,
+    entity,
+  );
+  if (!intent) {
+    return;
+  }
+
+  const verification = await verifyCapturedPayment({
+    razorpayOrderId,
+    razorpayPaymentId,
+    expectedAmountPaise: intent.amountPaise,
+  });
+
+  if (verification.kind !== 'paid') {
+    logger.info(
+      `[Webhook] payment.authorized for order ${razorpayOrderId} ` +
+        `(payment ${razorpayPaymentId}); awaiting capture ` +
+        `(${verification.kind}: ${verification.reason})`,
+    );
+    return;
+  }
+
+  const { order, created } = await createOrderForPaidIntent({
+    intent,
+    razorpayPaymentId,
+  });
+  logger.info(
+    `[Webhook] captured ${razorpayOrderId}: ` +
       `${created ? 'created' : 'already exists'} order ${order.orderId}`,
   );
 }

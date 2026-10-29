@@ -13,13 +13,9 @@ import {
   pushCategoryDelete,
   pushNewCategory,
 } from './categoryApi';
-import {
-  realtimeMenuCategoriesSSESupported,
-  realtimeMenuSupported,
-  subscribeRemoteMenuCategories,
-  subscribeRemoteMenuCategoriesSSE,
-} from './menuRealtime';
+import { subscribeRemoteMenuCategories } from './menuRealtime';
 import { remoteSyncEnabled } from './menuApi';
+import { subscribeWithRealtimeRecovery } from '../../../services/realtimeRecovery';
 
 const CATEGORIES_STORAGE_KEY = 'menu.categories.v1';
 
@@ -35,8 +31,6 @@ function warnSnapshotFailedOnce(): void {
       'Live category updates may be stale until the connection recovers.',
   );
 }
-
-export const REMOTE_POLL_INTERVAL_MS = 2000;
 
 export const BASE_CATEGORIES: MenuCategory[] = MENU_CATEGORIES;
 
@@ -184,76 +178,24 @@ export function subscribeToCategories(handler: () => void): () => void {
     unsubscribers.push(() => window.removeEventListener('storage', listener));
   }
 
-  function startPolling(): () => void {
-    let stopped = false;
-    const timer = setInterval(() => {
-      void (async () => {
-        const remote = await fetchRemoteCategories();
-        if (stopped || remote === null) {
-          return;
-        }
-        const currentRaw = await AsyncStorage.getItem(CATEGORIES_STORAGE_KEY);
-        if (JSON.stringify(remote) !== currentRaw) {
-          await saveCategories(remote);
-          handler();
-        }
-      })();
-    }, REMOTE_POLL_INTERVAL_MS);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }
-
-  let stopPolling: (() => void) | null = null;
-
   if (remoteSyncEnabled()) {
-    if (realtimeMenuSupported()) {
-      try {
-        unsubscribers.push(
-          subscribeRemoteMenuCategories(
-            (categories) => {
-              const currentRaw = AsyncStorage.getItem(CATEGORIES_STORAGE_KEY);
-              void Promise.all([saveCategories(categories), currentRaw]).then(
-                ([, raw]) => {
-                  if (JSON.stringify(categories) !== raw) {
-                    handler();
-                  }
-                },
-              );
-            },
-            () => {
-              warnSnapshotFailedOnce();
-            },
-          ),
-        );
-      } catch {
-        warnSnapshotFailedOnce();
-      }
-    } else if (realtimeMenuCategoriesSSESupported()) {
-      let fellBack = false;
-      const startFallbackPolling = () => {
-        if (!fellBack) {
-          fellBack = true;
-          stopPolling = startPolling();
-        }
-      };
-      try {
-        unsubscribers.push(
-          subscribeRemoteMenuCategoriesSSE((categories) => {
-            void saveCategories(categories).then(handler);
-          }, startFallbackPolling),
-        );
-      } catch {
-        startFallbackPolling();
-      }
-    } else {
-      stopPolling = startPolling();
+    try {
+      unsubscribers.push(
+        subscribeWithRealtimeRecovery<MenuCategory[]>({
+          subscribe: (onCategories, onError) =>
+            subscribeRemoteMenuCategories(onCategories, onError),
+          refresh: fetchRemoteCategories,
+          onValue: (categories) =>
+            void saveCategories(categories).then(handler),
+          onError: warnSnapshotFailedOnce,
+        }),
+      );
+    } catch {
+      warnSnapshotFailedOnce();
     }
   }
 
   return () => {
-    stopPolling?.();
     unsubscribers.forEach((unsubscribe) => unsubscribe());
   };
 }

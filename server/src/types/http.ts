@@ -34,7 +34,8 @@ export type ApiErrorCode =
   | 'INVALID_ENCRYPTED_PASSWORD'
   | 'ACCOUNT_DISABLED'
   | 'WEAK_PASSWORD'
-  | 'UNPROCESSABLE';
+  | 'UNPROCESSABLE'
+  | 'PAYMENT_NOT_CAPTURED';
 
 export interface ApiErrorResponse {
   error: {
