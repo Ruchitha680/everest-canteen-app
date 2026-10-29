@@ -360,7 +360,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         <ViewCartButton
           compact={isCompact}
           bottomInset={bottomInset}
-          show={true}
+          show={showCartButton}
           progress={viewCart.progress}
           opacity={viewCart.opacity}
           heightRef={viewCart.heightRef}

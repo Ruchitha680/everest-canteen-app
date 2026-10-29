@@ -361,6 +361,24 @@ describe('MenuScreen', () => {
     }
   });
 
+  it('disables the View Cart button as soon as the cart is emptied', async () => {
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'quantity-stepper-increment').props.onPress();
+    });
+
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        findOne(tree, 'quantity-stepper-decrement').props.onPress();
+      });
+      expect(findOne(tree, 'view-cart-anim').props.pointerEvents).toBe('none');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('keeps the add-to-cart toast quantity in sync with the cart', async () => {
     const tree = await renderMenu('user');
     const itemId = distinctCardIds(tree)[0]!.replace('menu-item-', '');
