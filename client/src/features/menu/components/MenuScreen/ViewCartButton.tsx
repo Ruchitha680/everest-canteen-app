@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Animated, {
   useAnimatedStyle,
@@ -9,7 +9,17 @@ import Animated, {
 import strings from '../../../../constants/strings.json';
 import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { createStyles } from './ViewCartButton.styles';
+import type { CartLine } from '../../../orders/types';
+import { FoodImage } from '../FoodImage/FoodImage';
+import {
+  createStyles,
+  STACK_OFFSET,
+  STACK_THUMB,
+} from './ViewCartButton.styles';
+
+const MAX_STACK = 3;
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function ViewCartButton({
   compact,
@@ -18,6 +28,7 @@ export function ViewCartButton({
   progress,
   opacity,
   heightRef,
+  lines = [],
   onPress,
 }: {
   compact: boolean;
@@ -26,6 +37,7 @@ export function ViewCartButton({
   progress: SharedValue<number>;
   opacity: SharedValue<number>;
   heightRef: { current: number };
+  lines?: CartLine[];
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -45,6 +57,13 @@ export function ViewCartButton({
     opacity: opacity.value,
   }));
 
+  const stack = useMemo(
+    () => lines.slice(0, MAX_STACK).map((line, index) => ({ line, index })),
+    [lines],
+  );
+
+  const hasMore = lines.length > MAX_STACK;
+
   return (
     <Animated.View
       testID="view-cart-anim"
@@ -54,7 +73,7 @@ export function ViewCartButton({
         heightRef.current = e.nativeEvent.layout.height;
       }}
     >
-      <Pressable
+      <AnimatedPressable
         testID="view-cart-button"
         accessibilityRole="button"
         accessibilityLabel={strings.cart.viewCart}
@@ -67,7 +86,33 @@ export function ViewCartButton({
           color={styles.cartButtonIcon.color}
         />
         <Text style={styles.cartButtonLabel}>{strings.cart.viewCart}</Text>
-      </Pressable>
+
+        {stack.length > 0 ? (
+          <View
+            testID="view-cart-stack"
+            style={[
+              styles.stack,
+              { width: STACK_THUMB + (stack.length - 1) * STACK_OFFSET },
+            ]}
+          >
+            {[...stack].reverse().map(({ line, index }) => (
+              <View
+                key={line.id}
+                testID={`view-cart-thumb-${line.id}`}
+                style={[styles.stackThumb, { left: index * STACK_OFFSET }]}
+              >
+                <FoodImage uri={line.imageUrl} label={line.name} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {hasMore ? (
+          <View style={styles.moreChip} testID="view-cart-more">
+            <Text style={styles.moreChipText}>{strings.cart.moreItems}</Text>
+          </View>
+        ) : null}
+      </AnimatedPressable>
     </Animated.View>
   );
 }

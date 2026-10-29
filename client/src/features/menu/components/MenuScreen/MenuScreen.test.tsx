@@ -17,6 +17,7 @@ import {
   useMenuData,
 } from '../../context/MenuDataContext';
 import { TicketsDataProvider } from '../../../tickets/context/TicketsDataContext';
+import { ToastProvider } from '../../../toast/context/ToastContext';
 import { MENU_ITEMS } from '../../data/menuData';
 import { saveMenuItems } from '../../services/menuStorage';
 import { MenuScreen } from './MenuScreen';
@@ -144,14 +145,16 @@ async function renderTree(
         }}
       >
         <ThemeProvider>
-          <CartProvider>
-            <MenuDataProvider>
-              <TicketsDataProvider>
-                <MenuScreen role={role} isCompact={isCompact} />
-                {withFlipper ? <StatusFlipper /> : null}
-              </TicketsDataProvider>
-            </MenuDataProvider>
-          </CartProvider>
+          <ToastProvider>
+            <CartProvider>
+              <MenuDataProvider>
+                <TicketsDataProvider>
+                  <MenuScreen role={role} isCompact={isCompact} />
+                  {withFlipper ? <StatusFlipper /> : null}
+                </TicketsDataProvider>
+              </MenuDataProvider>
+            </CartProvider>
+          </ToastProvider>
         </ThemeProvider>
       </SafeAreaProvider>,
     );
@@ -173,14 +176,16 @@ async function renderBothRoles() {
         }}
       >
         <ThemeProvider>
-          <CartProvider>
-            <MenuDataProvider>
-              <TicketsDataProvider>
-                <MenuScreen role="chef" isCompact={false} />
-                <MenuScreen role="user" isCompact={false} />
-              </TicketsDataProvider>
-            </MenuDataProvider>
-          </CartProvider>
+          <ToastProvider>
+            <CartProvider>
+              <MenuDataProvider>
+                <TicketsDataProvider>
+                  <MenuScreen role="chef" isCompact={false} />
+                  <MenuScreen role="user" isCompact={false} />
+                </TicketsDataProvider>
+              </MenuDataProvider>
+            </CartProvider>
+          </ToastProvider>
         </ThemeProvider>
       </SafeAreaProvider>,
     );
@@ -199,14 +204,16 @@ async function renderWithRemover(role: 'chef' | 'user' = 'chef') {
         }}
       >
         <ThemeProvider>
-          <CartProvider>
-            <MenuDataProvider>
-              <TicketsDataProvider>
-                <MenuScreen role={role} isCompact={false} />
-                <ItemRemover />
-              </TicketsDataProvider>
-            </MenuDataProvider>
-          </CartProvider>
+          <ToastProvider>
+            <CartProvider>
+              <MenuDataProvider>
+                <TicketsDataProvider>
+                  <MenuScreen role={role} isCompact={false} />
+                  <ItemRemover />
+                </TicketsDataProvider>
+              </MenuDataProvider>
+            </CartProvider>
+          </ToastProvider>
         </ThemeProvider>
       </SafeAreaProvider>,
     );
@@ -349,6 +356,54 @@ describe('MenuScreen', () => {
         jest.advanceTimersByTime(400);
       });
       expect(exists(tree, 'view-cart-button')).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('disables the View Cart button as soon as the cart is emptied', async () => {
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findOne(tree, 'quantity-stepper-increment').props.onPress();
+    });
+
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        findOne(tree, 'quantity-stepper-decrement').props.onPress();
+      });
+      expect(findOne(tree, 'view-cart-anim').props.pointerEvents).toBe('none');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps the add-to-cart toast quantity in sync with the cart', async () => {
+    const tree = await renderMenu('user');
+    const itemId = distinctCardIds(tree)[0]!.replace('menu-item-', '');
+    const item = MENU_ITEMS.find((entry) => entry.id === itemId)!;
+    const messageFor = (quantity: number) =>
+      strings.cart.addedMessage
+        .replace('{qty}', String(quantity))
+        .replace('{name}', item.name);
+
+    await act(async () => {
+      findOne(tree, 'quantity-stepper-increment').props.onPress();
+    });
+    expect(texts(tree)).toContain(messageFor(1));
+
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+      });
+      await act(async () => {
+        findOne(tree, 'quantity-stepper-increment').props.onPress();
+      });
+
+      expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(2);
+      expect(texts(tree)).toContain(messageFor(2));
     } finally {
       jest.useRealTimers();
     }
@@ -926,14 +981,16 @@ describe('MenuScreen category management', () => {
           }}
         >
           <ThemeProvider>
-            <CartProvider>
-              <MenuDataProvider>
-                <TicketsDataProvider>
-                  <MenuScreen role="chef" isCompact={false} />
-                  <CategoryAdder />
-                </TicketsDataProvider>
-              </MenuDataProvider>
-            </CartProvider>
+            <ToastProvider>
+              <CartProvider>
+                <MenuDataProvider>
+                  <TicketsDataProvider>
+                    <MenuScreen role="chef" isCompact={false} />
+                    <CategoryAdder />
+                  </TicketsDataProvider>
+                </MenuDataProvider>
+              </CartProvider>
+            </ToastProvider>
           </ThemeProvider>
         </SafeAreaProvider>,
       );

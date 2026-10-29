@@ -240,10 +240,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const mutate = useCallback((itemId: string, delta: number) => {
-    setQuantities((current) => ({
-      ...current,
-      [itemId]: clampQuantity((current[itemId] ?? 0) + delta),
-    }));
+    setQuantities((current) => {
+      const next = clampQuantity((current[itemId] ?? 0) + delta);
+      const { [itemId]: _prev, ...rest } = current;
+      if (next === 0) {
+        return rest;
+      }
+      return { [itemId]: next, ...rest };
+    });
   }, []);
 
   const setCookingRequest = useCallback((text: string) => {
