@@ -5,6 +5,7 @@ import { errorHandler } from '../middleware/errorHandler';
 import type { OrderResponse } from '../types/order';
 import {
   OrderValidationError,
+  PaymentNotCapturedError,
   confirmPaymentAndCreateOrder,
   listCancelledOrders,
   listCompletedOrders,
@@ -35,6 +36,7 @@ jest.mock('../services/orderService', () => ({
   listCompletedOrders: jest.fn(),
   updateOrderStatus: jest.fn(),
   OrderValidationError: class OrderValidationError extends Error {},
+  PaymentNotCapturedError: class PaymentNotCapturedError extends Error {},
 }));
 jest.mock('../models/paymentIntentModel', () => ({
   PaymentIntentRejectedError: class PaymentIntentRejectedError extends Error {},
@@ -105,6 +107,17 @@ describe('ordersCreateController', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION');
+  });
+
+  it('maps PaymentNotCapturedError to 409 PAYMENT_NOT_CAPTURED', async () => {
+    mockConfirmPayment.mockRejectedValue(
+      new PaymentNotCapturedError('Payment has not been captured yet'),
+    );
+
+    const res = await request(app).post('/api/v1/orders').send({});
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PAYMENT_NOT_CAPTURED');
   });
 
   it('rejects with 401 when no uid is present', async () => {
