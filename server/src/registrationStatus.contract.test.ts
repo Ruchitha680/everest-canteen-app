@@ -113,10 +113,12 @@ describe('GET /api/v1/auth/registration-status contract', () => {
     it('allows a Firebase Hosting preview channel origin via wildcard pattern', async () => {
       process.env.CORS_ORIGIN =
         'https://everest-canteen-71e5a--*.web.app,https://everest-canteen-71e5a.web.app';
+      mockGetRegistrationStatus.mockResolvedValue('unknown');
       const previewApp = createApp();
 
       const res = await request(previewApp)
-        .get('/api/status')
+        .get('/api/v1/auth/registration-status')
+        .query({ email: 'alice@everest.engineering' })
         .set('Origin', PREVIEW_ORIGIN);
 
       expect(res.status).toBe(200);
