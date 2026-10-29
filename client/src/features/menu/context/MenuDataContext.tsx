@@ -51,6 +51,10 @@ import {
 
 export const STATUS_SAVE_LATENCY_MS = 500;
 
+function valueIfFulfilled<T>(result: PromiseSettledResult<T>): T | null {
+  return result.status === 'fulfilled' ? result.value : null;
+}
+
 export interface MenuDataContextValue {
   items: MenuItem[];
   categories: MenuCategory[];
@@ -104,48 +108,64 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+
+    const localMenu = loadMenuItems().then((stored) => {
+      if (!cancelled && stored) {
+        setItems(stored);
+      }
+    });
+    const localStatus = loadCanteenStatus().then((stored) => {
+      if (!cancelled && stored) {
+        setStatus(stored);
+      }
+    });
+    const localCategories = loadCategories().then((stored) => {
+      if (!cancelled && stored && stored.length > 0) {
+        categoriesRef.current = stored;
+        setCategories(stored);
+      }
+    });
+
+    const remoteReads = Promise.allSettled([
+      (async () => {
+        await seedRemoteMenuIfFirstRun(MENU_ITEMS);
+        return fetchAndCacheRemoteItems();
+      })(),
+      fetchAndCacheRemoteCanteenStatus(),
+      fetchAndCacheRemoteCategories(),
+    ]);
+
     void (async () => {
-      const stored = await loadMenuItems();
+      await Promise.allSettled([localMenu, localStatus, localCategories]);
       if (cancelled) {
         return;
       }
-      if (stored) {
-        setItems(stored);
-      }
       setHasRestored(true);
 
-      const storedStatus = await loadCanteenStatus();
-      if (!cancelled && storedStatus) {
-        setStatus(storedStatus);
+      const [remoteItems, remoteStatus, remoteCategories] = await remoteReads;
+      if (cancelled) {
+        return;
       }
 
-      const storedCategories = await loadCategories();
-      if (!cancelled && storedCategories && storedCategories.length > 0) {
-        categoriesRef.current = storedCategories;
-        setCategories(storedCategories);
+      const itemsResult = valueIfFulfilled(remoteItems);
+      if (itemsResult !== null && !hasPendingWrites()) {
+        setItems(itemsResult.length > 0 ? itemsResult : MENU_ITEMS);
       }
 
-      await seedRemoteMenuIfFirstRun(MENU_ITEMS);
-      const remote = await fetchAndCacheRemoteItems();
-      if (!cancelled && remote !== null && !hasPendingWrites()) {
-        setItems(remote.length > 0 ? remote : MENU_ITEMS);
+      const statusResult = valueIfFulfilled(remoteStatus);
+      if (statusResult) {
+        setStatus(statusResult);
       }
 
-      const remoteStatus = await fetchAndCacheRemoteCanteenStatus();
-      if (!cancelled && remoteStatus) {
-        setStatus(remoteStatus);
+      const categoriesResult = valueIfFulfilled(remoteCategories);
+      if (categoriesResult && !hasPendingWrites()) {
+        categoriesRef.current = categoriesResult;
+        setCategories(categoriesResult);
       }
 
-      const remoteCategories = await fetchAndCacheRemoteCategories();
-      if (!cancelled && remoteCategories && !hasPendingWrites()) {
-        categoriesRef.current = remoteCategories;
-        setCategories(remoteCategories);
-      }
-
-      if (!cancelled) {
-        setIsMenuReady(true);
-      }
+      setIsMenuReady(true);
     })();
+
     return () => {
       cancelled = true;
     };
