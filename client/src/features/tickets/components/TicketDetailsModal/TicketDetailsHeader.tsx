@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { Pressable, View } from 'react-native';
 import { Trash2 } from 'lucide-react-native';
 
 import strings from '../../../../constants/strings.json';

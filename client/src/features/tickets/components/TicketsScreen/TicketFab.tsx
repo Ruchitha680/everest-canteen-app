@@ -1,5 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
-import { Pressable, Text, useWindowDimensions } from 'react-native';
+import { Pressable, useWindowDimensions } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';

@@ -65,8 +65,8 @@ export const createStyles = (
     title: {
       ...typography.wrap,
       fontFamily: fonts.bold,
-      fontSize: s(typography.size.md),
-      lineHeight: s(typography.size.md + 6),
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
       color: colors.heading,
     },
     metaStack: {
@@ -88,8 +88,8 @@ export const createStyles = (
     location: {
       ...typography.wrap,
       fontFamily: fonts.regular,
-      fontSize: s(typography.size.sm),
-      lineHeight: s(typography.size.sm + 4),
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
       color: colors.muted,
       flex: 1,
     },
@@ -102,8 +102,8 @@ export const createStyles = (
     },
     time: {
       fontFamily: fonts.regular,
-      fontSize: s(typography.size.sm),
-      lineHeight: s(typography.size.sm + 4),
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
       color: colors.muted,
       flexShrink: 0,
     },
@@ -125,7 +125,7 @@ export const createStyles = (
       flexShrink: 1,
       minWidth: 0,
       fontFamily: fonts.semibold,
-      fontSize: s(typography.size.sm),
+      fontSize: typography.size.sm,
       color: colors.green,
       textAlign: 'center',
     },
@@ -147,7 +147,7 @@ export const createStyles = (
       flexShrink: 1,
       minWidth: 0,
       fontFamily: fonts.semibold,
-      fontSize: s(typography.size.sm),
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
       textAlign: 'center',
     },
@@ -158,7 +158,7 @@ export const createStyles = (
     },
     raisedByText: {
       fontFamily: fonts.regular,
-      fontSize: s(typography.size.sm),
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
   });

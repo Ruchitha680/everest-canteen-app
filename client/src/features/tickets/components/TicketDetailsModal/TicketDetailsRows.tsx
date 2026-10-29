@@ -1,5 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { Fragment } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { formatOrderTimestamp } from '../../../orders/components/OrderCard/formatOrderTimestamp';

@@ -48,7 +48,7 @@ export const createStyles = (
           flexShrink: 1,
           minWidth: 0,
           fontFamily: fonts.semibold,
-          fontSize: s(typography.size.xs),
+          fontSize: typography.size.xs,
           textAlign: 'center',
         }
       : {
