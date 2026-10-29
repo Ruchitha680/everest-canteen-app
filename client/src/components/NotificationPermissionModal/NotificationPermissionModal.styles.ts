@@ -48,12 +48,11 @@ export const createStyles = (
     },
     body: {
       fontFamily: fonts.regular,
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
       color: colors.text,
       textAlign: 'left',
       marginTop: isWide ? HEADING_BODY_GAP : spacing.sm,
-      flexShrink: 1,
       minWidth: 0,
     },
   });

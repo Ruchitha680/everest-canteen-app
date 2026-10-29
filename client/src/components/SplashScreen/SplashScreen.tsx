@@ -1,5 +1,6 @@
+import { AppText as Text } from '../AppText/AppText';
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../../constants/strings.json';

@@ -33,9 +33,9 @@ export const createStyles = ({
     },
     symbol: {
       fontFamily: fonts.bold,
-      fontSize: typography.size.sm + 2,
+      fontSize: typography.size[16],
       color: colors.accent,
-      lineHeight: typography.size.md + 4,
+      lineHeight: typography.lineHeight[16],
     },
     textDisabled: {
       color: colors.disabled,

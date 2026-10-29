@@ -35,4 +35,36 @@ describe('AppText', () => {
 
     expect(tree.root.findByProps({ children: 'Hello' })).toBeTruthy();
   });
+
+  it('uses the compact body role and keeps font scaling enabled', async () => {
+    const tree = await renderText(undefined);
+    const text = tree.root.findByType(RNText);
+    const styles = Array.isArray(text.props.style)
+      ? text.props.style
+      : [text.props.style];
+    const flattened = Object.assign({}, ...styles.filter(Boolean));
+
+    expect(flattened.fontSize).toBe(14);
+    expect(flattened.lineHeight).toBe(20);
+    expect(text.props.allowFontScaling).toBe(true);
+  });
+
+  it('matches a style override font size to its shared line height', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <AppText style={{ fontSize: 18 }}>Heading</AppText>
+        </ThemeProvider>,
+      );
+    });
+    const text = tree.root.findByType(RNText);
+    const styles = Array.isArray(text.props.style)
+      ? text.props.style
+      : [text.props.style];
+    const flattened = Object.assign({}, ...styles.filter(Boolean));
+
+    expect(flattened.fontSize).toBe(18);
+    expect(flattened.lineHeight).toBe(24);
+  });
 });

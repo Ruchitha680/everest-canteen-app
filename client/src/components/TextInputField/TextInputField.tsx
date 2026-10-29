@@ -1,6 +1,6 @@
+import { AppText as Text } from '../AppText/AppText';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
-  Text,
   TextInput,
   View,
   type StyleProp,

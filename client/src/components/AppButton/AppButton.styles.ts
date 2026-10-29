@@ -1,7 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 import { spacing } from '../../theme/spacing';
-import { typography } from '../../theme/typography';
 
 export const createStyles = (theme: Theme) =>
   StyleSheet.create({
@@ -28,16 +27,18 @@ export const createStyles = (theme: Theme) =>
       borderColor: theme.colors.deleteBorder,
     },
     label: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      fontFamily: theme.typography.family.semibold,
+      fontSize: theme.typography.size.sm,
+      lineHeight: theme.typography.lineHeight[14],
       color: theme.colors.textOnAccent,
     },
     labelDestructive: {
       color: theme.colors.delete,
     },
     labelDisabled: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
+      fontFamily: theme.typography.family.semibold,
+      fontSize: theme.typography.size.sm,
+      lineHeight: theme.typography.lineHeight[14],
       color: theme.colors.textSecondary,
     },
   });

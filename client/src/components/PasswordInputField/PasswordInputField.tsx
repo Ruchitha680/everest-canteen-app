@@ -1,5 +1,6 @@
+import { AppText as Text } from '../AppText/AppText';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import strings from '../../constants/strings.json';
 import { useTheme } from '../../theme/ThemeProvider';
 import { TextInputField } from '../TextInputField/TextInputField';

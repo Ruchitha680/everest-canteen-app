@@ -63,7 +63,7 @@ export function createStyles(theme: Theme) {
     text: {
       color: bubbleText,
       fontSize: theme.typography.size.xs,
-      lineHeight: theme.typography.size.sm + 2,
+      lineHeight: theme.typography.size[16],
       textAlign: 'center',
       fontFamily: theme.fonts.medium,
     },
