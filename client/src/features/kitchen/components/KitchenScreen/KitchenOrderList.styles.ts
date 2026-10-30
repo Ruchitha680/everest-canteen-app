@@ -15,7 +15,7 @@ export const createStyles = (
     },
     heading: {
       fontFamily: typography.family.extrabold,
-      fontSize: typography.size[14],
+      fontSize: typography.size.sm,
       color: colors.heading,
       marginBottom: spacing.lg,
     },
@@ -33,10 +33,9 @@ export const createStyles = (
       minHeight: s(160),
     },
     emptyText: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.md,
       color: colors.muted,
       textAlign: 'center',
+      fontSize: typography.size.md,
     },
     notice: {
       fontFamily: typography.family.medium,

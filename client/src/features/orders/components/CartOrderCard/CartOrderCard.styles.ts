@@ -37,11 +37,10 @@ export const createStyles = (
     },
     requestText: {
       flex: 1,
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.xs,
-      lineHeight: typography.lineHeight[12],
       color: colors.accent,
       ...typography.wrap,
+      fontSize: typography.size.xs,
+      lineHeight: typography.lineHeight[12],
     },
     customizeButton: {
       flexDirection: 'row',

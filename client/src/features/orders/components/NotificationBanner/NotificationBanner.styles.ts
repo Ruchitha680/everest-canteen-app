@@ -48,7 +48,7 @@ export const createStyles = ({
     },
     iconLetter: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size[16],
+      fontSize: typography.size.md,
       lineHeight: typography.lineHeight[16],
       color: colors.muted,
     },
@@ -57,15 +57,9 @@ export const createStyles = ({
       gap: spacing.xs,
     },
     heading: {
-      fontFamily: typography.family.extrabold,
-      fontSize: typography.size[16],
-      lineHeight: typography.lineHeight[16],
       color: colors.heading,
     },
     body: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size[14],
-      lineHeight: typography.lineHeight[14],
       color: colors.textSecondary,
       minWidth: 0,
     },
@@ -84,7 +78,7 @@ export const createStyles = ({
     },
     enableLabel: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size[14],
+      fontSize: typography.size.sm,
       color: colors.muted,
     },
     closeButton: {

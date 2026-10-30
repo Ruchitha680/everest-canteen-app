@@ -105,6 +105,17 @@ export function createTypography(colors: ColorTokenMap) {
     appTagline: role(fonts.medium, 16, colors.onSplash),
     greeting: screenTitle,
     categoryTab: role(fonts.semibold, 14, colors.text),
+    introTitle: role(
+      fonts.bold,
+      24,
+      colors.introTitle ?? colors.heading,
+      -0.25,
+    ),
+    introSubtitle: role(fonts.regular, 14, colors.introMuted ?? colors.muted),
+    formLabel: role(fonts.regular, 14, colors.text),
+    formValue: role(fonts.regular, 14, colors.text),
+    cardMeta: role(fonts.regular, 12, colors.muted),
+    tableHeader: role(fonts.semibold, 12, colors.muted, 0.1),
   } as const;
 
   return {

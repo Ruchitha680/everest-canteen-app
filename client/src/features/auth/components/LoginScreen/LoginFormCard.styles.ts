@@ -18,18 +18,10 @@ export const createStyles = (
       marginTop: spacing.md,
     },
     welcomeTitle: {
-      fontFamily: typography.family.bold,
-      fontSize: isCompact ? typography.size[20] : typography.size[24],
-      lineHeight: isCompact
-        ? typography.lineHeight[20]
-        : typography.lineHeight[24],
       color: colors.introTitle,
       textAlign: 'left',
     },
     welcomeSubtitle: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size[14],
-      lineHeight: typography.lineHeight[14],
       color: colors.introMuted,
       textAlign: 'left',
       marginTop: INTRO_SUBTITLE_GAP,
@@ -45,10 +37,9 @@ export const createStyles = (
       backgroundColor: colors.badgeTint,
     },
     sessionNoticeText: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.sm,
       color: colors.accent,
       textAlign: 'center',
+      fontSize: typography.size.sm,
     },
     registerRow: {
       flexDirection: 'row',
@@ -58,9 +49,8 @@ export const createStyles = (
       marginTop: spacing.lg,
     },
     registerPrompt: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.md,
       color: colors.introMuted,
+      fontSize: typography.size.md,
     },
     registerAction: {
       fontFamily: typography.family.semibold,
@@ -82,7 +72,7 @@ export const createStyles = (
     },
     submitLabel: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size[14],
+      fontSize: typography.size.sm,
       color: palette.white,
     },
   });

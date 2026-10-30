@@ -47,10 +47,9 @@ export const createStyles = (
     },
     feeDisclaimerText: {
       ...typography.wrap,
-      fontFamily: typography.family.regular,
+      color: colors.warningText,
       fontSize: typography.size.xs,
       lineHeight: typography.lineHeight[12],
-      color: colors.warningText,
     },
   });
 };

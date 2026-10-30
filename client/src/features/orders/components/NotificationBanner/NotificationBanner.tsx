@@ -35,10 +35,18 @@ export function NotificationBanner({
             </View>
 
             <View style={styles.textColumn}>
-              <Text style={styles.heading} testID="notification-banner-title">
+              <Text
+                variant="toastTitle"
+                style={styles.heading}
+                testID="notification-banner-title"
+              >
                 {strings.orders.notificationBannerTitle}
               </Text>
-              <Text style={styles.body} testID="notification-banner-body">
+              <Text
+                variant="body"
+                style={styles.body}
+                testID="notification-banner-body"
+              >
                 {strings.orders.notificationBannerBody}
               </Text>
 

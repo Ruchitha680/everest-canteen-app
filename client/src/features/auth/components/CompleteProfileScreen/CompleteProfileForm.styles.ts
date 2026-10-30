@@ -12,7 +12,7 @@ export const createStyles = (
   bottomInset: number = 0,
 ) => {
   const isDesktop = windowWidth >= dimensions.desktopBreakpoint;
-  const isWide = windowWidth > MOBILE_MAX_WIDTH;
+  const _isWide = windowWidth > MOBILE_MAX_WIDTH;
 
   return StyleSheet.create({
     container: {
@@ -29,18 +29,10 @@ export const createStyles = (
       alignItems: 'flex-start',
     },
     title: {
-      fontFamily: typography.family.bold,
-      fontSize: isWide ? typography.size[24] : typography.size[20],
-      lineHeight: isWide
-        ? typography.lineHeight[24]
-        : typography.lineHeight[20],
       color: colors.introTitle,
       textAlign: 'left',
     },
     subtitle: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size[14],
-      lineHeight: typography.lineHeight[14],
       color: colors.introMuted,
       textAlign: 'left',
       marginTop: spacing.xs,
@@ -70,9 +62,8 @@ export const createStyles = (
       marginRight: spacing.xs,
     },
     backText: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.md,
       color: colors.muted,
+      fontSize: typography.size.md,
     },
     errorBanner: {
       backgroundColor: colors.lightDelete,
