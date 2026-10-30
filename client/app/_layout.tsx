@@ -1,12 +1,7 @@
 import './global.css';
 
 import { useEffect, useState } from 'react';
-import {
-  AppState,
-  Platform,
-  useColorScheme,
-  type ColorSchemeName,
-} from 'react-native';
+import { Platform, useColorScheme, type ColorSchemeName } from 'react-native';
 
 import {
   Poppins_400Regular,
@@ -36,7 +31,11 @@ import { TicketsDataProvider } from '../src/features/tickets/context/TicketsData
 import { FeatureFlagsProvider } from '../src/services/featureFlags/FeatureFlagsContext';
 import { OfflineProvider } from '../src/features/offline/context/OfflineContext';
 import { OfflineGate } from '../src/features/offline/components/OfflineGate/OfflineGate';
-import { useFCMToken } from '../src/features/notifications/hooks/useFCMToken';
+import {
+  requestDeviceNotificationPermission,
+  useFCMToken,
+} from '../src/features/notifications/hooks/useFCMToken';
+import { claimAndroidNotificationLaunchPrompt } from '../src/features/profile/services/notificationPreference';
 import {
   configureNotificationHandler,
   addNotificationListeners,
@@ -111,25 +110,21 @@ function RootLayoutInner(): React.ReactElement {
       return;
     }
 
-    void (async () => {
-      const { requestDeviceNotificationPermission } =
-        await import('../src/features/notifications/hooks/useFCMToken');
+    let cancelled = false;
 
-      void requestDeviceNotificationPermission();
+    void (async () => {
+      // The OS dialog pauses and resumes the activity. Only ask once, and only
+      // when the claim succeeds, so the resume can never re-open the dialog.
+      if (!(await claimAndroidNotificationLaunchPrompt()) || cancelled) {
+        return;
+      }
+
+      await requestDeviceNotificationPermission();
     })();
 
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        void (async () => {
-          const { requestDeviceNotificationPermission } =
-            await import('../src/features/notifications/hooks/useFCMToken');
-
-          void requestDeviceNotificationPermission();
-        })();
-      }
-    });
-
-    return () => subscription.remove();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
