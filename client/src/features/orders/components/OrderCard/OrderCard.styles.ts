@@ -33,7 +33,7 @@ export const createStyles = ({
     },
     orderId: {
       fontFamily: typography.family.bold,
-      fontSize: typography.size.md,
+      fontSize: typography.size.sm + 1,
       color: colors.heading,
     },
     timestamp: {

@@ -230,6 +230,41 @@ describe('OrdersScreen', () => {
     expect(options.find((option) => option.key === 'ongoing')?.badge).toBe(2);
   });
 
+  it('does not show badge counts for delivered and cancelled tabs', async () => {
+    const baseOrder: OrderSummary = {
+      orderId: 'ORD-1',
+      uid: 'user-1',
+      status: 'Confirmed',
+      createdAt: '2026-08-24T03:00:00.000Z',
+      items: [],
+      amountPaise: 2000,
+      currency: 'INR',
+    };
+
+    mockStoredUserOrders = [
+      baseOrder,
+      { ...baseOrder, orderId: 'ORD-2', status: 'Done' },
+      { ...baseOrder, orderId: 'ORD-3', status: 'Cancelled' },
+      { ...baseOrder, orderId: 'ORD-4', status: 'Cancelled' },
+    ];
+
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    const options = tree.root.findByType(SegmentedToggle).props
+      .options as Array<{ key: string; badge?: number }>;
+
+    expect(
+      options.find((option) => option.key === 'delivered')?.badge,
+    ).toBeUndefined();
+    expect(
+      options.find((option) => option.key === 'cancelled')?.badge,
+    ).toBeUndefined();
+  });
+
   it('resets to the Ongoing tab when the screen regains focus', async () => {
     const tree = await renderOrders();
 

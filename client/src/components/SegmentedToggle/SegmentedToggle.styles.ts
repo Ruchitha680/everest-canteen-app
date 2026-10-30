@@ -55,6 +55,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     },
     segment: {
       flex: 1,
+      minWidth: 0,
       alignItems: 'center',
       justifyContent: 'center',
       paddingVertical: spacing.sm,
@@ -64,11 +65,16 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       backgroundColor: colors.accent,
     },
     labelRow: {
+      width: '100%',
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: 0,
       gap: spacing.xs,
     },
     label: {
+      flexShrink: 1,
+      minWidth: 0,
       fontFamily: typography.family.medium,
       fontSize: typography.size.md,
       color: colors.muted,
@@ -78,6 +84,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       color: colors.onPrimary,
     },
     badge: {
+      flexShrink: 0,
       backgroundColor: colors.pillCream,
       borderRadius: 10,
       minWidth: 18,

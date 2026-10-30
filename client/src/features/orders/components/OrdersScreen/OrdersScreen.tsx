@@ -1,7 +1,9 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
 
-import { ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Redirect } from 'expo-router';
 
@@ -13,6 +15,7 @@ import { SegmentedToggle } from '../../../../components/SegmentedToggle/Segmente
 import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { motion } from '../../../../theme/motion';
 
 import type { StatusTab } from '../../types';
 
@@ -27,18 +30,29 @@ import { useOngoingOrders } from '../../hooks/useOngoingOrders';
 import { useOrdersHistory } from '../../hooks/useOrdersHistory';
 import { useOrdersStatusTab } from '../../hooks/useOrdersStatusTab';
 
-import { createSegmentOverrides } from '../../../../components/SegmentedToggle/SegmentedToggle.styles';
-import { createStyles } from './OrdersScreen.styles';
+import {
+  createOrdersSegmentOverrides,
+  createStyles,
+} from './OrdersScreen.styles';
 
 const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered', 'cancelled'];
+const TABS_COMPACT_WIDTH = 400;
 
 export function OrdersScreen() {
   const session = useSession();
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const compactTabs = width < TABS_COMPACT_WIDTH;
 
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(
+    () => createStyles(theme, { compact: compactTabs }),
+    [theme, compactTabs],
+  );
 
-  const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
+  const segmentStyles = useMemo(
+    () => createOrdersSegmentOverrides(theme, { compact: compactTabs }),
+    [theme, compactTabs],
+  );
 
   useAndroidBackToMenu(session.role);
 
@@ -82,11 +96,7 @@ export function OrdersScreen() {
             options={STATUS_TABS.map((tab) => ({
               key: tab,
               label: strings.orders[tab],
-              ...(tab === 'ongoing'
-                ? {
-                    badge: ongoingOrders.length,
-                  }
-                : {}),
+              badge: tab === 'ongoing' ? ongoingOrders.length : undefined,
             }))}
             activeKey={statusTab}
             onChange={(key) => setStatusTab(key as StatusTab)}
@@ -95,63 +105,71 @@ export function OrdersScreen() {
           />
         </View>
 
-        <ScrollView
+        <Animated.View
           key={statusTab}
           style={styles.list}
-          showsVerticalScrollIndicator={false}
-          testID={
-            statusTab === 'delivered'
-              ? 'orders-delivered-list'
-              : statusTab === 'cancelled'
-                ? 'orders-cancelled-list'
-                : 'orders-history-list'
-          }
+          entering={FadeIn.duration(motion.transition.crossFade.enter)}
         >
-          {statusTab === 'delivered' ? (
-            <OrdersTabList
-              orders={doneOrders}
-              loaded={ordersLoaded}
-              emptyMessage={strings.orders.deliveredEmpty}
-              testIDPrefix="orders-delivered"
-              animateRows
-            />
-          ) : statusTab === 'cancelled' ? (
-            <OrdersTabList
-              orders={cancelledOrders}
-              loaded={ordersLoaded}
-              emptyMessage={strings.orders.cancelledEmpty}
-              testIDPrefix="orders-cancelled"
-            />
-          ) : (
-            <>
-              {canteenStatus === 'paused' ? (
-                <Text
-                  style={styles.pausedMessage}
-                  testID="orders-paused-message"
-                >
-                  {strings.orders.servicePausedMessage}
-                </Text>
-              ) : null}
-
-              {customerCancel.notice ? (
-                <Text style={styles.cancelNotice} testID="orders-cancel-notice">
-                  {customerCancel.notice}
-                </Text>
-              ) : null}
-
+          <ScrollView
+            style={styles.list}
+            showsVerticalScrollIndicator={false}
+            testID={
+              statusTab === 'delivered'
+                ? 'orders-delivered-list'
+                : statusTab === 'cancelled'
+                  ? 'orders-cancelled-list'
+                  : 'orders-history-list'
+            }
+          >
+            {statusTab === 'delivered' ? (
               <OrdersTabList
-                orders={ongoingOrders}
+                orders={doneOrders}
                 loaded={ordersLoaded}
-                emptyMessage={strings.orders.activeEmpty}
-                testIDPrefix="orders-active"
-                onCancelOrder={
-                  cancelEnabled ? customerCancel.requestCancel : undefined
-                }
-                cancellingOrderId={cancellingOrderId}
+                emptyMessage={strings.orders.deliveredEmpty}
+                testIDPrefix="orders-delivered"
+                animateRows
               />
-            </>
-          )}
-        </ScrollView>
+            ) : statusTab === 'cancelled' ? (
+              <OrdersTabList
+                orders={cancelledOrders}
+                loaded={ordersLoaded}
+                emptyMessage={strings.orders.cancelledEmpty}
+                testIDPrefix="orders-cancelled"
+              />
+            ) : (
+              <>
+                {canteenStatus === 'paused' ? (
+                  <Text
+                    style={styles.pausedMessage}
+                    testID="orders-paused-message"
+                  >
+                    {strings.orders.servicePausedMessage}
+                  </Text>
+                ) : null}
+
+                {customerCancel.notice ? (
+                  <Text
+                    style={styles.cancelNotice}
+                    testID="orders-cancel-notice"
+                  >
+                    {customerCancel.notice}
+                  </Text>
+                ) : null}
+
+                <OrdersTabList
+                  orders={ongoingOrders}
+                  loaded={ordersLoaded}
+                  emptyMessage={strings.orders.activeEmpty}
+                  testIDPrefix="orders-active"
+                  onCancelOrder={
+                    cancelEnabled ? customerCancel.requestCancel : undefined
+                  }
+                  cancellingOrderId={cancellingOrderId}
+                />
+              </>
+            )}
+          </ScrollView>
+        </Animated.View>
       </View>
 
       <ConfirmDialog
