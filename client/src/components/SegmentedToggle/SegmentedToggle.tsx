@@ -20,6 +20,7 @@ export interface SegmentedToggleStyleOverrides {
   track?: StyleProp<ViewStyle>;
   segment?: StyleProp<ViewStyle>;
   segmentActive?: StyleProp<ViewStyle>;
+  labelRow?: StyleProp<ViewStyle>;
   label?: StyleProp<TextStyle>;
   labelActive?: StyleProp<TextStyle>;
   badge?: StyleProp<ViewStyle>;
@@ -69,7 +70,7 @@ export function SegmentedToggle({
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
           >
-            <View style={styles.labelRow}>
+            <View style={[styles.labelRow, styleOverrides?.labelRow]}>
               <Text
                 numberOfLines={1}
                 style={[
