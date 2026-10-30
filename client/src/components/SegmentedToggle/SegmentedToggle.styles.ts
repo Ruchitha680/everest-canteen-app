@@ -66,9 +66,12 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     labelRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: 0,
       gap: spacing.xs,
     },
     label: {
+      flexShrink: 1,
       fontFamily: typography.family.medium,
       fontSize: typography.size.md,
       color: colors.muted,

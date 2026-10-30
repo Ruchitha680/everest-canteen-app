@@ -22,6 +22,10 @@ export interface SegmentedToggleStyleOverrides {
   segmentActive?: StyleProp<ViewStyle>;
   label?: StyleProp<TextStyle>;
   labelActive?: StyleProp<TextStyle>;
+  badge?: StyleProp<ViewStyle>;
+  badgeActive?: StyleProp<ViewStyle>;
+  badgeText?: StyleProp<TextStyle>;
+  badgeTextActive?: StyleProp<TextStyle>;
 }
 
 interface SegmentedToggleProps {
@@ -67,6 +71,7 @@ export function SegmentedToggle({
           >
             <View style={styles.labelRow}>
               <Text
+                numberOfLines={1}
                 style={[
                   styles.label,
                   isActive && styles.labelActive,
@@ -79,11 +84,23 @@ export function SegmentedToggle({
               </Text>
 
               {option.badge != null && option.badge >= 1 ? (
-                <View style={[styles.badge, isActive && styles.badgeActive]}>
+                <View
+                  style={[
+                    styles.badge,
+                    isActive && styles.badgeActive,
+                    isActive
+                      ? styleOverrides?.badgeActive
+                      : styleOverrides?.badge,
+                  ]}
+                >
                   <Text
+                    numberOfLines={1}
                     style={[
                       styles.badgeText,
                       isActive && styles.badgeTextActive,
+                      isActive
+                        ? styleOverrides?.badgeTextActive
+                        : styleOverrides?.badgeText,
                     ]}
                   >
                     {option.badge}
