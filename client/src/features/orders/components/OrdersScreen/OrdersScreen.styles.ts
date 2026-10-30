@@ -2,29 +2,41 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 import type { SegmentedToggleStyleOverrides } from '../../../../components/SegmentedToggle/SegmentedToggle';
 
-export function createOrdersSegmentOverrides({
-  colors,
-  shadow,
-  radius,
-  spacing,
-  typography,
-}: Pick<
-  Theme,
-  'colors' | 'shadow' | 'radius' | 'spacing' | 'typography'
->): SegmentedToggleStyleOverrides {
+const TABS_MAX_WIDTH = 560;
+
+interface ResponsiveOptions {
+  compact: boolean;
+}
+
+export function createOrdersSegmentOverrides(
+  {
+    colors,
+    shadow,
+    radius,
+    spacing,
+    typography,
+  }: Pick<Theme, 'colors' | 'shadow' | 'radius' | 'spacing' | 'typography'>,
+  { compact }: ResponsiveOptions,
+): SegmentedToggleStyleOverrides {
+  const innerGap = compact ? spacing.xs / 2 : spacing.xs;
+
   return {
     track: {
-      height: 52,
+      minHeight: compact ? 44 : 52,
+      width: '100%',
+      maxWidth: TABS_MAX_WIDTH,
+      alignSelf: 'center',
       borderRadius: radius.field,
       borderWidth: 1,
       borderColor: colors.borderSoft,
       backgroundColor: colors.trackBg,
-      padding: spacing.xs,
-      gap: spacing.xs,
+      padding: innerGap,
+      gap: innerGap,
     },
     segment: {
+      minWidth: 0,
       borderRadius: radius.field,
-      paddingHorizontal: spacing.sm,
+      paddingHorizontal: compact ? spacing.xs / 2 : spacing.sm,
     },
     segmentActive: {
       backgroundColor: colors.card,
@@ -36,9 +48,15 @@ export function createOrdersSegmentOverrides({
       shadowRadius: 5,
       elevation: 1,
     },
+    labelRow: {
+      gap: innerGap,
+    },
     label: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      fontSize: compact ? typography.size[12] : typography.size.sm,
+      lineHeight: compact
+        ? typography.lineHeight[12]
+        : typography.lineHeight[14],
       color: colors.textSecondary,
     },
     labelActive: {
@@ -47,9 +65,10 @@ export function createOrdersSegmentOverrides({
     },
     badge: {
       backgroundColor: colors.pillCream,
-      minWidth: 20,
-      height: 20,
-      paddingHorizontal: 5,
+      minWidth: compact ? 18 : 20,
+      height: compact ? 18 : 20,
+      borderRadius: compact ? 9 : 10,
+      paddingHorizontal: compact ? 3 : 5,
     },
     badgeActive: {
       backgroundColor: colors.pillCream,
@@ -63,12 +82,10 @@ export function createOrdersSegmentOverrides({
   };
 }
 
-export const createStyles = ({
-  colors,
-  dimensions,
-  spacing,
-  typography,
-}: Theme) =>
+export const createStyles = (
+  { colors, dimensions, spacing, typography }: Theme,
+  { compact }: ResponsiveOptions,
+) =>
   StyleSheet.create({
     screen: {
       flex: 1,
@@ -79,7 +96,7 @@ export const createStyles = ({
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: compact ? spacing.lg : spacing.xl,
       paddingTop: spacing.xl + 4,
     },
     headerBar: {

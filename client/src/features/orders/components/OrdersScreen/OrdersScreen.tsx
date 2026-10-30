@@ -1,7 +1,7 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
 
-import { ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -36,16 +36,22 @@ import {
 } from './OrdersScreen.styles';
 
 const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered', 'cancelled'];
+const TABS_COMPACT_WIDTH = 400;
 
 export function OrdersScreen() {
   const session = useSession();
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const compactTabs = width < TABS_COMPACT_WIDTH;
 
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(
+    () => createStyles(theme, { compact: compactTabs }),
+    [theme, compactTabs],
+  );
 
   const segmentStyles = useMemo(
-    () => createOrdersSegmentOverrides(theme),
-    [theme],
+    () => createOrdersSegmentOverrides(theme, { compact: compactTabs }),
+    [theme, compactTabs],
   );
 
   useAndroidBackToMenu(session.role);
