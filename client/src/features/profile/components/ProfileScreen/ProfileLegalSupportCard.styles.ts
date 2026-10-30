@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export function createStyles(theme: Theme) {
-  const { colors, fonts, spacing, typography } = theme;
+  const { colors, spacing, typography } = theme;
 
   return StyleSheet.create({
     rowLast: {
@@ -16,7 +16,7 @@ export function createStyles(theme: Theme) {
     },
     legalText: {
       flex: 1,
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: colors.heading,
     },

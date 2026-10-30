@@ -4,7 +4,7 @@ import type { Theme } from '../../../../theme/theme';
 import { dimensions } from '../../../../theme/dimensions';
 
 export function createStyles(theme: Theme) {
-  const { colors, fonts, spacing, typography } = theme;
+  const { colors, spacing, typography } = theme;
 
   return StyleSheet.create({
     identity: {
@@ -21,7 +21,7 @@ export function createStyles(theme: Theme) {
       marginBottom: spacing.sm,
     },
     circleInitial: {
-      fontFamily: fonts.extrabold,
+      fontFamily: typography.family.extrabold,
       fontSize: typography.size.xxl,
       color: colors.textOnAccent,
     },
@@ -45,7 +45,7 @@ export function createStyles(theme: Theme) {
       marginTop: spacing.sm,
     },
     identityName: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.lg,
       color: colors.heading,
       flexShrink: 1,

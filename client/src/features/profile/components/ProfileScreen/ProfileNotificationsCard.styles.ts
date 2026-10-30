@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export function createStyles(theme: Theme) {
-  const { colors, fonts, spacing, typography } = theme;
+  const { colors, spacing, typography } = theme;
 
   return StyleSheet.create({
     notificationRow: {
@@ -19,7 +19,7 @@ export function createStyles(theme: Theme) {
       alignSelf: 'center',
     },
     notificationLabel: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
       color: colors.muted,
     },
@@ -38,7 +38,7 @@ export function createStyles(theme: Theme) {
     notificationHintText: {
       fontSize: typography.size.sm,
       color: colors.muted,
-      lineHeight: 18,
+      lineHeight: typography.lineHeight[14],
     },
   });
 }
