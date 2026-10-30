@@ -140,6 +140,23 @@ describe('requestDeviceNotificationPermission', () => {
 
     await expect(requestDeviceNotificationPermission()).resolves.toBeNull();
   });
+
+  it('shares one in-flight request between concurrent callers', async () => {
+    Platform.OS = 'android';
+    requestPermissionSpy.mockImplementation(async () => {
+      await Promise.resolve();
+      return 'granted';
+    });
+
+    await expect(
+      Promise.all([
+        requestDeviceNotificationPermission(),
+        requestDeviceNotificationPermission(),
+      ]),
+    ).resolves.toEqual(['granted', 'granted']);
+
+    expect(requestPermissionSpy).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('web notification permission helpers', () => {

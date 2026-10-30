@@ -281,18 +281,25 @@ async function registerWebToken(
   return registerWebTokenCore(onToken, isCancelled);
 }
 
-export async function requestDeviceNotificationPermission(): Promise<
-  'granted' | 'denied' | 'never_ask_again' | null
-> {
+type DevicePermissionRequestResult =
+  'granted' | 'denied' | 'never_ask_again' | null;
+
+let pendingDevicePermissionRequest: Promise<DevicePermissionRequestResult> | null =
+  null;
+
+export async function requestDeviceNotificationPermission(): Promise<DevicePermissionRequestResult> {
   if (Platform.OS !== 'android') {
     return null;
   }
+  // Two overlapping requests launch the OS dialog twice and can leave the
+  // permission result racing the resume event. Share one request per burst.
+  pendingDevicePermissionRequest ??= PermissionsAndroid.request(
+    PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+  ).catch(() => null);
   try {
-    return await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-    );
-  } catch {
-    return null;
+    return await pendingDevicePermissionRequest;
+  } finally {
+    pendingDevicePermissionRequest = null;
   }
 }
 

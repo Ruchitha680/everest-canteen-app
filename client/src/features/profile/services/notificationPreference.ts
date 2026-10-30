@@ -5,6 +5,7 @@ import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase'
 const PREFERENCE_STORAGE_KEY = 'profile.notifications-enabled.v1';
 const CHOICE_STORAGE_KEY = 'profile.notifications-choice.v3';
 const SETTINGS_TRIP_STORAGE_KEY = 'profile.notification-settings-trip.v1';
+const LAUNCH_PROMPT_STORAGE_KEY = 'profile.notifications-launch-prompt.v1';
 const SETTINGS_TRIP_TTL_MS = 10 * 60 * 1000;
 
 const NOTIFICATION_NOT_DETERMINED = -1;
@@ -16,6 +17,14 @@ const NOTIFICATION_EPHEMERAL = 3;
 type Listener = (enabled: boolean) => void;
 
 let devicePermissionRequested = false;
+
+/**
+ * The OS permission dialog pauses and resumes the host activity. Requesting on
+ * every resume therefore re-opens the dialog forever, which used to make the
+ * app blink and then crash. This latch is memory-only: it stops even a late
+ * resume from prompting twice while the app is running.
+ */
+let launchPromptAttempted = false;
 
 let cachedPreference: boolean | null =
   typeof Notification !== 'undefined' && Notification.permission === 'granted'
@@ -156,6 +165,33 @@ export async function writeNotificationChoice(enabled: boolean): Promise<void> {
   await AsyncStorage.setItem(CHOICE_STORAGE_KEY, String(enabled)).catch(
     () => {},
   );
+}
+
+/**
+ * Claims the single Android launch prompt. Returns true at most once per
+ * install (and at most once per app process) so the OS dialog cannot be
+ * re-opened by the pause/resume the dialog itself triggers.
+ */
+export async function claimAndroidNotificationLaunchPrompt(): Promise<boolean> {
+  if (Platform.OS !== 'android' || launchPromptAttempted) {
+    return false;
+  }
+  launchPromptAttempted = true;
+
+  const alreadyPrompted = await AsyncStorage.getItem(
+    LAUNCH_PROMPT_STORAGE_KEY,
+  ).catch(() => null);
+  if (alreadyPrompted !== null) {
+    return false;
+  }
+
+  // Never override an explicit "off" choice the user already made.
+  if ((await readNotificationChoice()) === false) {
+    return false;
+  }
+
+  await AsyncStorage.setItem(LAUNCH_PROMPT_STORAGE_KEY, '1').catch(() => {});
+  return true;
 }
 
 export async function markNotificationSettingsTrip(): Promise<void> {
@@ -317,6 +353,7 @@ export type ActionNotificationState = 'granted' | 'denied';
 
 export function resetNotificationPermissionLatch(): void {
   devicePermissionRequested = false;
+  launchPromptAttempted = false;
 }
 
 export async function ensureNotificationsForAction(): Promise<ActionNotificationState> {
