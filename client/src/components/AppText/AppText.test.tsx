@@ -63,6 +63,16 @@ describe('AppText', () => {
     expect(flattened.lineHeight).toBe(24);
   });
 
+  it('keeps the variant font size and line height for unrelated overrides', async () => {
+    const tree = await renderText(undefined, { color: '#111111' });
+    const text = tree.root.findByType(RNText);
+    const flattened = flattenStyle(text.props.style);
+
+    expect(flattened.fontSize).toBe(14);
+    expect(flattened.lineHeight).toBe(20);
+    expect(flattened.color).toBe('#111111');
+  });
+
   it('keeps an explicit line height override', async () => {
     const tree = await renderText(undefined, {
       fontSize: 18,

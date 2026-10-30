@@ -47,14 +47,25 @@ export default [
             'Use the shared typography line-height scale instead of a raw line height.',
         },
         {
+          selector:
+            "JSXAttribute[name.name='fontSize'] JSXExpressionContainer Literal",
+          message:
+            'Use the shared typography size scale instead of a raw font size.',
+        },
+        {
+          selector:
+            "JSXAttribute[name.name='lineHeight'] JSXExpressionContainer Literal",
+          message:
+            'Use the shared typography line-height scale instead of a raw line height.',
+        },
+        {
           selector: "MemberExpression[object.name='fonts']",
           message:
             'Use typography.family tokens instead of importing theme/fonts.',
         },
         {
           selector: "MemberExpression[object.property.name='fonts']",
-          message:
-            'Use theme.typography.family tokens instead of theme.fonts.',
+          message: 'Use theme.typography.family tokens instead of theme.fonts.',
         },
       ],
     },
