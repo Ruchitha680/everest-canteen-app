@@ -3,7 +3,7 @@ import { Platform, StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, fonts, spacing, radius, typography, palette }: Theme,
+  { colors, spacing, radius, typography, palette }: Theme,
   sheetMaxHeight?: number,
 ) =>
   StyleSheet.create({
@@ -24,12 +24,12 @@ export const createStyles = (
       flexShrink: 0,
     },
     message: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.muted,
     },
     errorText: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
       color: colors.error,
     },
@@ -64,14 +64,14 @@ export const createStyles = (
     detailLabel: {
       ...typography.wrap,
       flex: 1,
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
       color: colors.muted,
     },
     detailValue: {
       ...typography.wrap,
       flex: 2,
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.text,
     },
@@ -83,7 +83,7 @@ export const createStyles = (
       backgroundColor: colors.overlay,
     },
     loadingLabel: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
       color: colors.muted,
     },

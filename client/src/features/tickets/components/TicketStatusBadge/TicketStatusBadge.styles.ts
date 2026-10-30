@@ -11,7 +11,7 @@ interface TicketStatusBadgeStyleParams {
 }
 
 export const createStyles = (
-  { colors, fonts, spacing, radius, typography }: Theme,
+  { colors, spacing, radius, typography }: Theme,
   { variant, width }: TicketStatusBadgeStyleParams,
 ) => {
   const card = variant === 'card';
@@ -47,12 +47,12 @@ export const createStyles = (
       ? {
           flexShrink: 1,
           minWidth: 0,
-          fontFamily: fonts.semibold,
+          fontFamily: typography.family.semibold,
           fontSize: typography.size.xs,
           textAlign: 'center',
         }
       : {
-          fontFamily: fonts.semibold,
+          fontFamily: typography.family.semibold,
           fontSize: typography.size.sm,
         },
     badgeOpenText: {
