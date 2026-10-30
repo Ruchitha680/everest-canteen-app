@@ -34,7 +34,7 @@ export const createStyles = ({ colors, spacing, typography }: Theme) =>
       fontFamily: typography.family.medium,
       fontSize: typography.size[18],
       color: colors.accent,
-      lineHeight: typography.size[18],
+      lineHeight: typography.lineHeight[18],
       textAlign: 'center',
     },
   });

@@ -5,6 +5,7 @@ jest.mock('react-native-webview', () => ({
 jest.mock('../../../../theme/ThemeProvider', () => ({
   useTheme: () => ({
     colors: { accent: '#EAB308', card: '#FFFFFF', textSecondary: '#666666' },
+    typography: { size: { md: 18 } },
   }),
 }));
 
@@ -53,6 +54,13 @@ describe('RazorpayWebViewCheckout', () => {
     expect(html).toContain(
       'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2',
     );
+  });
+
+  it('uses the shared typography scale for the payment loading label', () => {
+    const tree = renderWebView();
+    const html = getInjectedHtml(tree);
+
+    expect(html).toContain('font-size: 18px');
   });
 
   it('posts success last-writer-wins via a settled guard so a late handler beats a dismissal', () => {
