@@ -96,12 +96,7 @@ export function OrdersScreen() {
             options={STATUS_TABS.map((tab) => ({
               key: tab,
               label: strings.orders[tab],
-              badge:
-                tab === 'ongoing'
-                  ? ongoingOrders.length
-                  : tab === 'delivered'
-                    ? doneOrders.length
-                    : cancelledOrders.length,
+              badge: tab === 'ongoing' ? ongoingOrders.length : undefined,
             }))}
             activeKey={statusTab}
             onChange={(key) => setStatusTab(key as StatusTab)}

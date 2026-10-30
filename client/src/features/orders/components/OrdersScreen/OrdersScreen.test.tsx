@@ -230,7 +230,7 @@ describe('OrdersScreen', () => {
     expect(options.find((option) => option.key === 'ongoing')?.badge).toBe(2);
   });
 
-  it('derives delivered and cancelled badge counts from the lists', async () => {
+  it('does not show badge counts for delivered and cancelled tabs', async () => {
     const baseOrder: OrderSummary = {
       orderId: 'ORD-1',
       uid: 'user-1',
@@ -257,8 +257,12 @@ describe('OrdersScreen', () => {
     const options = tree.root.findByType(SegmentedToggle).props
       .options as Array<{ key: string; badge?: number }>;
 
-    expect(options.find((option) => option.key === 'delivered')?.badge).toBe(1);
-    expect(options.find((option) => option.key === 'cancelled')?.badge).toBe(2);
+    expect(
+      options.find((option) => option.key === 'delivered')?.badge,
+    ).toBeUndefined();
+    expect(
+      options.find((option) => option.key === 'cancelled')?.badge,
+    ).toBeUndefined();
   });
 
   it('resets to the Ongoing tab when the screen regains focus', async () => {
