@@ -2,13 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  fonts,
-}: Theme) =>
+export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
     content: {
       alignSelf: 'stretch',
@@ -16,7 +10,7 @@ export const createStyles = ({
       paddingBottom: 0,
     },
     title: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.md,
       color: colors.heading,
     },

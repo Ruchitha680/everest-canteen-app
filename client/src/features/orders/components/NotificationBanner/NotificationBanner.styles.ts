@@ -3,7 +3,6 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = ({
   colors,
-  fonts,
   radius,
   spacing,
   shadow,
@@ -48,7 +47,7 @@ export const createStyles = ({
       flexShrink: 0,
     },
     iconLetter: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size[16],
       lineHeight: typography.lineHeight[16],
       color: colors.muted,
@@ -58,13 +57,13 @@ export const createStyles = ({
       gap: spacing.xs,
     },
     heading: {
-      fontFamily: fonts.extrabold,
+      fontFamily: typography.family.extrabold,
       fontSize: typography.size[16],
       lineHeight: typography.lineHeight[16],
       color: colors.heading,
     },
     body: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size[14],
       lineHeight: typography.lineHeight[14],
       color: colors.textSecondary,
@@ -84,7 +83,7 @@ export const createStyles = ({
       borderRadius: radius.control,
     },
     enableLabel: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size[14],
       color: colors.muted,
     },

@@ -5,7 +5,7 @@ import type { Theme } from '../../../../theme/theme';
 export const MAX_TOOLTIP_WIDTH = 150;
 
 export const createStyles = (
-  { colors, radius, spacing, typography, fonts }: Theme,
+  { colors, radius, spacing, typography }: Theme,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
   },
@@ -86,7 +86,7 @@ export const createStyles = (
       justifyContent: 'center',
     },
     price: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size[18],
       color: colors.accent,
     },

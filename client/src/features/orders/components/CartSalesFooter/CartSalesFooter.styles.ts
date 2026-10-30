@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, fonts, spacing, typography }: Theme,
+  { colors, spacing, typography }: Theme,
   isCompact = false,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
@@ -26,7 +26,7 @@ export const createStyles = (
       color: colors.textSecondary,
     },
     totalValue: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.lg,
       color: colors.orangeValue,
     },

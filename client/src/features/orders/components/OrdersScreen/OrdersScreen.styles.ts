@@ -6,7 +6,6 @@ export const createStyles = ({
   dimensions,
   spacing,
   typography,
-  fonts,
 }: Theme) =>
   StyleSheet.create({
     screen: {
@@ -32,7 +31,7 @@ export const createStyles = ({
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.sm,
       textAlign: 'center',
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.delete,
       marginTop: spacing.sm,
@@ -41,7 +40,7 @@ export const createStyles = ({
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.sm,
       textAlign: 'center',
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.textSecondary,
       marginTop: spacing.sm,
