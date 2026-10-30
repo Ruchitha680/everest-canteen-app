@@ -51,16 +51,16 @@ export function createStyles(theme: Theme, topInset: number) {
       gap: theme.spacing.xs,
     },
     header: {
-      fontFamily: theme.fonts.bold,
+      fontFamily: theme.typography.family.bold,
       fontSize: theme.typography.size.md,
-      lineHeight: 21,
+      lineHeight: theme.typography.lineHeight[16],
       letterSpacing: 0.6,
       textTransform: 'uppercase',
     },
     message: {
-      fontFamily: theme.fonts.regular,
+      fontFamily: theme.typography.family.regular,
       fontSize: theme.typography.size.sm,
-      lineHeight: 19,
+      lineHeight: theme.typography.lineHeight[14],
       flexShrink: 1,
     },
   });
