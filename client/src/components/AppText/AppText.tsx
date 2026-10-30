@@ -4,9 +4,12 @@ import type { StyleProp, TextProps, TextStyle } from 'react-native';
 import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 
 import { useThemeOrDefault } from '../../theme/ThemeProvider';
-import type { Typography } from '../../theme/typography';
+import {
+  SCREEN_TITLE_WIDE_BREAKPOINT,
+  type Typography,
+} from '../../theme/typography';
 
-type AppTextVariant = keyof Typography['textStyles'];
+export type AppTextVariant = keyof Typography['textStyles'];
 
 interface AppTextProps extends Omit<TextProps, 'children' | 'style'> {
   variant?: AppTextVariant;
@@ -15,6 +18,27 @@ interface AppTextProps extends Omit<TextProps, 'children' | 'style'> {
   numberOfLines?: number;
   testID?: string;
   allowFontScaling?: boolean;
+}
+
+interface ResolveAppTextStyleParams {
+  variantStyle: TextStyle;
+  override?: StyleProp<TextStyle>;
+  lineHeightFor: (fontSize: number) => number;
+}
+
+export function resolveAppTextStyle({
+  variantStyle,
+  override,
+  lineHeightFor,
+}: ResolveAppTextStyleParams): TextStyle {
+  const overrideStyle = StyleSheet.flatten(override) ?? {};
+  const fontSize = overrideStyle.fontSize ?? variantStyle.fontSize ?? 14;
+
+  return {
+    ...variantStyle,
+    ...overrideStyle,
+    lineHeight: overrideStyle.lineHeight ?? lineHeightFor(Number(fontSize)),
+  };
 }
 
 export function AppText({
@@ -28,26 +52,22 @@ export function AppText({
 }: AppTextProps) {
   const theme = useThemeOrDefault();
   const { width } = useWindowDimensions();
-  const customStyle = StyleSheet.flatten(style);
   const variantStyle = useMemo(
     () =>
-      variant === 'screenTitle' && width > 900
+      variant === 'screenTitle' && width >= SCREEN_TITLE_WIDE_BREAKPOINT
         ? theme.typography.textStyles.screenTitleWide
         : theme.typography.textStyles[variant],
     [theme, variant, width],
   );
-  const fontSize = customStyle?.fontSize ?? variantStyle.fontSize;
-  const size = ([12, 14, 16, 18, 20, 24, 28, 32, 40, 48] as const).find(
-    (candidate) => candidate === fontSize,
+  const textStyle = useMemo(
+    () =>
+      resolveAppTextStyle({
+        variantStyle,
+        override: style,
+        lineHeightFor: theme.typography.lineHeightFor,
+      }),
+    [variantStyle, style, theme.typography.lineHeightFor],
   );
-  const lineHeight =
-    customStyle?.lineHeight ??
-    (size === undefined
-      ? Math.ceil(Number(fontSize ?? 14) * 1.4)
-      : theme.typography.lineHeight[size]);
-  const textStyle = Array.isArray(style)
-    ? [variantStyle, { lineHeight }, ...style]
-    : StyleSheet.flatten([variantStyle, { lineHeight }, style]);
 
   return (
     <Text

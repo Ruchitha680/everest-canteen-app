@@ -89,9 +89,10 @@ describe('AppButton', () => {
     expect(flattened.borderWidth).toBe(0);
 
     const text = root.findByType(Text);
-    expect(text.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ color: '#DE615D' })]),
-    );
+    const textStyle = Array.isArray(text.props.style)
+      ? Object.assign({}, ...text.props.style.filter(Boolean))
+      : text.props.style;
+    expect(textStyle.color).toBe('#DE615D');
   });
 
   it('uses the orange warning loader color for destructive variants while loading', async () => {
