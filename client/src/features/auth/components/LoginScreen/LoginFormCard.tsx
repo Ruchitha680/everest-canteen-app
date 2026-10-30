@@ -70,12 +70,8 @@ export function LoginFormCard({
           </Text>
         </View>
       ) : null}
-      <Text variant="introTitle" style={styles.welcomeTitle}>
-        {strings.auth.welcomeTitle}
-      </Text>
-      <Text variant="introSubtitle" style={styles.welcomeSubtitle}>
-        {strings.auth.welcomeSubtitle}
-      </Text>
+      <Text style={styles.welcomeTitle}>{strings.auth.welcomeTitle}</Text>
+      <Text style={styles.welcomeSubtitle}>{strings.auth.welcomeSubtitle}</Text>
       <AuthField
         testID="login-email-input"
         label={strings.auth.emailLabel}

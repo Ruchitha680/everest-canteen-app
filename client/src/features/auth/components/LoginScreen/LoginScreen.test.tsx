@@ -989,10 +989,10 @@ describe('LoginScreen intro typography', () => {
       findText(strings.auth.welcomeTitle).props.style,
     );
 
-    expect(style.fontFamily).toBe('Poppins_700Bold');
-    expect(style.fontSize).toBe(24);
-    expect(style.lineHeight).toBe(32);
-    expect(style.color).toBe('#4A4A4A');
+    expect(style.fontFamily).toBe(theme.typography.family.bold);
+    expect(style.fontSize).toBe(theme.typography.size[24]);
+    expect(style.lineHeight).toBe(theme.typography.lineHeight[24]);
+    expect(style.color).toBe(theme.colors.introTitle);
     expect(style.textAlign).toBe('left');
   });
 
@@ -1014,9 +1014,9 @@ describe('LoginScreen intro typography', () => {
     );
 
     expect(style.fontFamily).toBe(theme.typography.family.regular);
-    expect(style.fontSize).toBe(14);
-    expect(style.lineHeight).toBe(20);
-    expect(style.color).toBe('#A5A5A5');
+    expect(style.fontSize).toBe(theme.typography.size[14]);
+    expect(style.lineHeight).toBe(theme.typography.lineHeight[14]);
+    expect(style.color).toBe(theme.colors.introMuted);
     expect(style.marginTop).toBe(11);
     expect(style.textAlign).toBe('left');
   });

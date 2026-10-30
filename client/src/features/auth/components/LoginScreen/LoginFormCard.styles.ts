@@ -18,14 +18,22 @@ export const createStyles = (
       marginTop: spacing.md,
     },
     welcomeTitle: {
+      fontFamily: typography.family.bold,
       color: colors.introTitle,
       textAlign: 'left',
+      fontSize: isCompact ? typography.size[20] : typography.size[24],
+      lineHeight: isCompact
+        ? typography.lineHeight[20]
+        : typography.lineHeight[24],
     },
     welcomeSubtitle: {
+      fontFamily: typography.family.regular,
       color: colors.introMuted,
       textAlign: 'left',
       marginTop: INTRO_SUBTITLE_GAP,
       marginBottom: spacing.m,
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
     },
     sessionNotice: {
       alignItems: 'center',
