@@ -2,8 +2,6 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 import type { SegmentedToggleStyleOverrides } from '../../../../components/SegmentedToggle/SegmentedToggle';
 
-const TABS_MAX_WIDTH = 560;
-
 interface ResponsiveOptions {
   compact: boolean;
 }
@@ -22,10 +20,8 @@ export function createOrdersSegmentOverrides(
 
   return {
     track: {
-      minHeight: compact ? 44 : 52,
       width: '100%',
-      maxWidth: TABS_MAX_WIDTH,
-      alignSelf: 'center',
+      minHeight: compact ? 44 : 52,
       borderRadius: radius.field,
       borderWidth: 1,
       borderColor: colors.borderSoft,

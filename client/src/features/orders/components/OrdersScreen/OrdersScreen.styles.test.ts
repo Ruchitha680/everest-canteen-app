@@ -17,8 +17,9 @@ describe('OrdersScreen responsive styles', () => {
       createStyles(theme, { compact: true }).body,
     );
 
+    expect(track.width).toBe('100%');
+    expect(track.maxWidth).toBeUndefined();
     expect(track.minHeight).toBe(44);
-    expect(track.maxWidth).toBe(560);
     expect(label.fontSize).toBe(theme.typography.size[12]);
     expect(body.paddingHorizontal).toBe(theme.spacing.lg);
   });
