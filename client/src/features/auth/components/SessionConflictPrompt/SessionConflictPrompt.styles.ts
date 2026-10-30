@@ -3,7 +3,6 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = ({
   colors,
-  fonts,
   palette,
   radius,
   spacing,
@@ -26,19 +25,19 @@ export const createStyles = ({
       alignItems: 'center',
     },
     title: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.lg,
       color: colors.text,
       textAlign: 'center',
       marginBottom: spacing.sm,
     },
     message: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: spacing.xl,
-      lineHeight: 22,
+      lineHeight: typography.lineHeight[16],
     },
     buttonContainer: {
       width: '100%',
@@ -54,7 +53,7 @@ export const createStyles = ({
       backgroundColor: colors.accent,
     },
     primaryButtonText: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: palette.white,
     },
@@ -64,7 +63,7 @@ export const createStyles = ({
       borderColor: colors.border,
     },
     secondaryButtonText: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: colors.text,
     },
@@ -79,7 +78,7 @@ export const createStyles = ({
       paddingVertical: spacing.l,
     },
     loadingText: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.textSecondary,
     },
@@ -91,7 +90,7 @@ export const createStyles = ({
       width: '100%',
     },
     errorText: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.delete,
       textAlign: 'center',

@@ -163,7 +163,7 @@ describe('LoginScreen', () => {
     const style = StyleSheet.flatten(appName.props.style);
 
     expect(style.color).toBe(theme.palette.white);
-    expect(style.fontFamily).toBe(theme.fonts.semibold);
+    expect(style.fontFamily).toBe(theme.typography.family.semibold);
     expect(style.fontSize).toBe(theme.typography.size[40]);
   }, 15000);
 
@@ -1013,7 +1013,7 @@ describe('LoginScreen intro typography', () => {
       findText(strings.auth.welcomeSubtitle).props.style,
     );
 
-    expect(style.fontFamily).toBe(theme.fonts.regular);
+    expect(style.fontFamily).toBe(theme.typography.family.regular);
     expect(style.fontSize).toBe(14);
     expect(style.lineHeight).toBe(20);
     expect(style.color).toBe('#A5A5A5');

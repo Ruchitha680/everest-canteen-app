@@ -1,12 +1,12 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
-import { FORM_MAX_WIDTH, INTRO_TITLE_FONT } from '../../utils/layoutConstants';
+import { FORM_MAX_WIDTH } from '../../utils/layoutConstants';
 
 const INTRO_SUBTITLE_GAP = 11;
 const SUBMIT_HEIGHT = 64;
 
 export const createStyles = (
-  { colors, fonts, palette, radius, spacing, typography }: Theme,
+  { colors, palette, radius, spacing, typography }: Theme,
   isCompact: boolean,
   scales?: (base: number) => number,
 ) => {
@@ -18,7 +18,7 @@ export const createStyles = (
       marginTop: spacing.md,
     },
     welcomeTitle: {
-      fontFamily: INTRO_TITLE_FONT,
+      fontFamily: typography.family.bold,
       fontSize: isCompact ? typography.size[20] : typography.size[24],
       lineHeight: isCompact
         ? typography.lineHeight[20]
@@ -27,7 +27,7 @@ export const createStyles = (
       textAlign: 'left',
     },
     welcomeSubtitle: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size[14],
       lineHeight: typography.lineHeight[14],
       color: colors.introMuted,
@@ -45,7 +45,7 @@ export const createStyles = (
       backgroundColor: colors.badgeTint,
     },
     sessionNoticeText: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.accent,
       textAlign: 'center',
@@ -58,12 +58,12 @@ export const createStyles = (
       marginTop: spacing.lg,
     },
     registerPrompt: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.introMuted,
     },
     registerAction: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: colors.accent,
     },
@@ -81,7 +81,7 @@ export const createStyles = (
       opacity: 0.7,
     },
     submitLabel: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size[14],
       color: palette.white,
     },

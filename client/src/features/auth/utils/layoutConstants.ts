@@ -1,5 +1,4 @@
 import strings from '../../../constants/strings.json';
-import { fonts } from '../../../theme/fonts';
 
 export const MOBILE_MAX_WIDTH = 900;
 export const FORM_MAX_WIDTH = 460;
@@ -21,4 +20,3 @@ export const HEADER_BADGE_SIZE = badgeSize;
 export const HEADER_BADGE_RADIUS = badgeRadius;
 export const HEADER_ICON_WIDTH = iconWidth;
 export const HEADER_ICON_HEIGHT = iconHeight;
-export const INTRO_TITLE_FONT = fonts.bold;

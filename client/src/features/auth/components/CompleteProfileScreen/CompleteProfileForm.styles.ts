@@ -1,15 +1,12 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 import { dimensions } from '../../../../theme/dimensions';
-import {
-  INTRO_TITLE_FONT,
-  MOBILE_MAX_WIDTH,
-} from '../../utils/layoutConstants';
+import { MOBILE_MAX_WIDTH } from '../../utils/layoutConstants';
 
 const CONTENT_MAX_WIDTH = 640;
 
 export const createStyles = (
-  { colors, fonts, spacing, typography, radius }: Theme,
+  { colors, spacing, typography, radius }: Theme,
   windowWidth: number,
   topInset: number = 0,
   bottomInset: number = 0,
@@ -32,7 +29,7 @@ export const createStyles = (
       alignItems: 'flex-start',
     },
     title: {
-      fontFamily: INTRO_TITLE_FONT,
+      fontFamily: typography.family.bold,
       fontSize: isWide ? typography.size[24] : typography.size[20],
       lineHeight: isWide
         ? typography.lineHeight[24]
@@ -66,7 +63,7 @@ export const createStyles = (
       marginBottom: spacing.md,
     },
     backChevron: {
-      fontFamily: fonts.icons,
+      fontFamily: typography.family.icon,
       fontSize: typography.iconSize.md,
       lineHeight: typography.iconSize.md,
       color: colors.muted,

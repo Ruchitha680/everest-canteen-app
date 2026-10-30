@@ -1,9 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../theme/theme';
-import {
-  INTRO_TITLE_FONT,
-  FORM_MAX_WIDTH,
-} from '../features/auth/utils/layoutConstants';
+import { FORM_MAX_WIDTH } from '../features/auth/utils/layoutConstants';
 import { spacing } from '../theme/spacing';
 
 export const createStyles = (theme: Theme, isCompact: boolean) => {
@@ -29,7 +26,7 @@ export const createStyles = (theme: Theme, isCompact: boolean) => {
       marginBottom: spacing.l,
     },
     title: {
-      fontFamily: INTRO_TITLE_FONT,
+      fontFamily: theme.typography.family.bold,
       fontSize: isCompact
         ? theme.typography.size[20]
         : theme.typography.size[24],
