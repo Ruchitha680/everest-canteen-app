@@ -41,12 +41,14 @@ export function AppModal({
   closeOnOutsidePress = true,
 }: AppModalProps) {
   const theme = useTheme();
+  const isAndroid = Platform.OS === 'android';
   const { width } = useWindowDimensions();
   const styles = useMemo(() => createStyles(theme, width), [theme, width]);
   const insets = useSafeAreaInsets();
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [avoidHeight, setAvoidHeight] = useState(0);
   const [closing, setClosing] = useState(false);
+  const [sheetReady, setSheetReady] = useState(!isAndroid);
   const lastKeyboardHeightRef = useRef(0);
   const keyboardActiveRef = useRef(false);
   const avoidLayoutRef = useRef({ y: 0, height: 0 });
@@ -70,6 +72,9 @@ export function AppModal({
       const { y, height } = event.nativeEvent.layout;
       avoidLayoutRef.current = { y, height };
       setAvoidHeight(height);
+      if (isAndroid && height >= Dimensions.get('screen').height - 1) {
+        setSheetReady(true);
+      }
       if (
         keyboardActiveRef.current &&
         lastKeyboardHeightRef.current > 0 &&
@@ -78,7 +83,7 @@ export function AppModal({
         recomputeInset(lastKeyboardHeightRef.current);
       }
     },
-    [recomputeInset],
+    [recomputeInset, isAndroid],
   );
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -122,12 +127,29 @@ export function AppModal({
     if (!openedNow || Platform.OS === 'web') {
       return;
     }
+    const readyTimer = isAndroid
+      ? setTimeout(() => setSheetReady(true), SETTLE_DELAY_MS)
+      : null;
+    if (!isAndroid) {
+      setSheetReady(true);
+    }
     if (lastKeyboardHeightRef.current > 0) {
       recomputeInset(lastKeyboardHeightRef.current);
     } else {
       setKeyboardInset(0);
     }
-  }, [visible, recomputeInset]);
+    return () => {
+      if (readyTimer) {
+        clearTimeout(readyTimer);
+      }
+    };
+  }, [visible, recomputeInset, isAndroid]);
+
+  useEffect(() => {
+    if (!visible) {
+      setSheetReady(!isAndroid);
+    }
+  }, [visible, isAndroid]);
 
   const isDialog = Platform.OS === 'web' || width > dimensions.mobileMaxWidth;
   const panelLayout = useRef({ x: 0, y: 0, width: 0, height: 0 });
@@ -247,19 +269,22 @@ export function AppModal({
           onLayout={handleAvoidLayout}
           style={[styles.avoid, styles.avoidSheet]}
         >
-          <Animated.View
-            entering={SlideInDown.duration(motion.transition.screen.enter)}
-            exiting={SlideOutDown.duration(motion.transition.screen.exit)}
-            style={styles.sheetSlide}
-          >
-            <View
-              testID="bottom-sheet-panel"
-              style={panelStyle}
-              onLayout={handlePanelLayout}
+          {sheetReady ? (
+            <Animated.View
+              entering={SlideInDown.duration(motion.transition.screen.enter)}
+              exiting={SlideOutDown.duration(motion.transition.screen.exit)}
+              style={styles.sheetSlide}
+              testID="bottom-sheet-slide"
             >
-              {children}
-            </View>
-          </Animated.View>
+              <View
+                testID="bottom-sheet-panel"
+                style={panelStyle}
+                onLayout={handlePanelLayout}
+              >
+                {children}
+              </View>
+            </Animated.View>
+          ) : null}
         </View>
       </Pressable>
     </Animated.View>
@@ -270,6 +295,8 @@ export function AppModal({
       transparent
       visible={visible}
       animationType={isDialog ? 'fade' : 'none'}
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'}
       onRequestClose={requestClose}
     >
       {visible && !closing ? (isDialog ? dialogContent : sheetContent) : null}
