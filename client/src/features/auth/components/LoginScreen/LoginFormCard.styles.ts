@@ -1,22 +1,12 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
-import {
-  FORM_MAX_WIDTH,
-  INTRO_SUBTITLE_LINE_HEIGHT,
-  INTRO_SUBTITLE_SIZE,
-  INTRO_TITLE_FONT,
-  INTRO_TITLE_LINE_HEIGHT_COMPACT,
-  INTRO_TITLE_LINE_HEIGHT_WIDE,
-  INTRO_TITLE_SIZE_COMPACT,
-  INTRO_TITLE_SIZE_WIDE,
-  SUBMIT_LABEL_SIZE,
-} from '../../utils/layoutConstants';
+import { FORM_MAX_WIDTH } from '../../utils/layoutConstants';
 
 const INTRO_SUBTITLE_GAP = 11;
 const SUBMIT_HEIGHT = 64;
 
 export const createStyles = (
-  { colors, fonts, palette, radius, spacing, typography }: Theme,
+  { colors, palette, radius, spacing, typography }: Theme,
   isCompact: boolean,
   scales?: (base: number) => number,
 ) => {
@@ -28,24 +18,22 @@ export const createStyles = (
       marginTop: spacing.md,
     },
     welcomeTitle: {
-      fontFamily: INTRO_TITLE_FONT,
-      fontSize: s(isCompact ? INTRO_TITLE_SIZE_COMPACT : INTRO_TITLE_SIZE_WIDE),
-      lineHeight: s(
-        isCompact
-          ? INTRO_TITLE_LINE_HEIGHT_COMPACT
-          : INTRO_TITLE_LINE_HEIGHT_WIDE,
-      ),
+      fontFamily: typography.family.bold,
       color: colors.introTitle,
       textAlign: 'left',
+      fontSize: isCompact ? typography.size[20] : typography.size[24],
+      lineHeight: isCompact
+        ? typography.lineHeight[20]
+        : typography.lineHeight[24],
     },
     welcomeSubtitle: {
-      fontFamily: fonts.regular,
-      fontSize: s(INTRO_SUBTITLE_SIZE),
-      lineHeight: s(INTRO_SUBTITLE_LINE_HEIGHT),
+      fontFamily: typography.family.regular,
       color: colors.introMuted,
       textAlign: 'left',
       marginTop: INTRO_SUBTITLE_GAP,
       marginBottom: spacing.m,
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
     },
     sessionNotice: {
       alignItems: 'center',
@@ -57,10 +45,9 @@ export const createStyles = (
       backgroundColor: colors.badgeTint,
     },
     sessionNoticeText: {
-      fontFamily: fonts.regular,
-      fontSize: typography.size.sm,
       color: colors.accent,
       textAlign: 'center',
+      fontSize: typography.size.sm,
     },
     registerRow: {
       flexDirection: 'row',
@@ -70,12 +57,11 @@ export const createStyles = (
       marginTop: spacing.lg,
     },
     registerPrompt: {
-      fontFamily: fonts.regular,
-      fontSize: typography.size.md,
       color: colors.introMuted,
+      fontSize: typography.size.md,
     },
     registerAction: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: colors.accent,
     },
@@ -93,8 +79,8 @@ export const createStyles = (
       opacity: 0.7,
     },
     submitLabel: {
-      fontFamily: fonts.semibold,
-      fontSize: SUBMIT_LABEL_SIZE,
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
       color: palette.white,
     },
   });

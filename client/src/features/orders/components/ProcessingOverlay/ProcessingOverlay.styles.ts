@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({ colors, fonts, spacing, typography }: Theme) =>
+export const createStyles = ({ colors, spacing, typography }: Theme) =>
   StyleSheet.create({
     overlay: {
       flex: 1,
@@ -11,7 +11,7 @@ export const createStyles = ({ colors, fonts, spacing, typography }: Theme) =>
       gap: spacing.lg,
     },
     text: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.md,
       color: colors.muted,
       textAlign: 'center',

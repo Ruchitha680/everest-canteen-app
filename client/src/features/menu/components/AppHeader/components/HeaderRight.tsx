@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { AppText as Text } from '../../../../../components/AppText/AppText';
+import { Pressable, View } from 'react-native';
 import { useEffect, useMemo, useRef } from 'react';
 import { usePathname, useRouter } from 'expo-router';
 import { StatusToggle } from '../../StatusToggle/StatusToggle';

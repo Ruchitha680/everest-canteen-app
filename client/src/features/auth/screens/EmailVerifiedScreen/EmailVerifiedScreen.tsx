@@ -1,5 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useEffect, useMemo, useRef } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../../../../constants/strings.json';

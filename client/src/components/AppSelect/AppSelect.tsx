@@ -1,5 +1,6 @@
+import { AppText as Text } from '../AppText/AppText';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import { dimensions } from '../../theme/dimensions';

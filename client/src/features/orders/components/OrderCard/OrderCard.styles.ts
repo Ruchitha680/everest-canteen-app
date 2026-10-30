@@ -7,7 +7,6 @@ export const createStyles = ({
   radius,
   spacing,
   typography,
-  fonts,
   shadow,
 }: Theme) =>
   StyleSheet.create({
@@ -33,7 +32,7 @@ export const createStyles = ({
       minWidth: 0,
     },
     orderId: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.md,
       color: colors.heading,
     },
@@ -141,7 +140,7 @@ export const createStyles = ({
     cookingRequestText: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.xs,
-      lineHeight: typography.size.xs + 4,
+      lineHeight: typography.lineHeight[12],
       color: colors.accent,
       ...typography.wrap,
     },
@@ -155,12 +154,12 @@ export const createStyles = ({
       minHeight: 56,
     },
     totalLabel: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
     totalValue: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.md,
       color: colors.orangeValue,
     },
@@ -187,7 +186,7 @@ export const createStyles = ({
       opacity: 0.85,
     },
     headerActionSolidLabel: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.textOnAccent,
     },
@@ -200,7 +199,7 @@ export const createStyles = ({
       opacity: 0.7,
     },
     headerActionOutlineLabel: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.delete,
     },

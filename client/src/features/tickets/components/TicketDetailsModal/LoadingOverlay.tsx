@@ -1,5 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
-import { ActivityIndicator, Modal, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, View } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './TicketDetailsModal.styles';

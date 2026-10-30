@@ -1,4 +1,5 @@
-import { Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { AppText as Text } from '../AppText/AppText';
+import { View, type StyleProp, type TextStyle } from 'react-native';
 import type { LayoutChangeEvent, MouseEvent } from 'react-native';
 
 import type { VerticalSide } from './positioning';

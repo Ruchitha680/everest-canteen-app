@@ -1,5 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useEffect, useMemo, useRef } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { TicketCategory } from '../../types';

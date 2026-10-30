@@ -8,7 +8,6 @@ export const createStyles = ({
   radius,
   spacing,
   typography,
-  fonts,
   palette,
 }: Theme) =>
   StyleSheet.create({
@@ -68,7 +67,7 @@ export const createStyles = ({
       minWidth: 44,
       paddingLeft: spacing.lg,
       paddingRight: spacing.sm,
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.text,
     },
@@ -90,8 +89,8 @@ export const createStyles = ({
       opacity: 0.4,
     },
     quantitySymbol: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.sm + 2,
+      fontFamily: typography.family.bold,
+      fontSize: typography.size[16],
       color: colors.accent,
     },
     quantitySymbolDisabled: {
@@ -130,13 +129,13 @@ export const createStyles = ({
       paddingHorizontal: spacing.md,
     },
     photoDropHint: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
       color: colors.textSecondary,
       textAlign: 'center',
     },
     photoNotice: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
       color: colors.textSecondary,
     },
@@ -182,12 +181,12 @@ export const createStyles = ({
       justifyContent: 'space-between',
     },
     photoNameText: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: colors.heading,
     },
     photoDropFormats: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
       color: colors.textSecondary,
       textAlign: 'center',
@@ -210,7 +209,7 @@ export const createStyles = ({
       opacity: 0.8,
     },
     changePhotoButtonText: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.sm,
       color: colors.accent,
     },
@@ -218,7 +217,7 @@ export const createStyles = ({
       marginLeft: spacing.sm,
     },
     errorText: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
       color: colors.error,
     },
@@ -246,7 +245,7 @@ export const createStyles = ({
       borderColor: colors.disabledSurface,
     },
     buttonLabel: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.textSecondary,
     },

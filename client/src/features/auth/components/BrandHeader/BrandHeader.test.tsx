@@ -47,8 +47,8 @@ describe('BrandHeader', () => {
     });
     const appNameStyle = StyleSheet.flatten(appName.props.style);
     expect(appNameStyle.color).toBe(theme.palette.white);
-    expect(appNameStyle.fontFamily).toBe(theme.fonts.semibold);
-    expect(appNameStyle.fontSize).toBe(strings.styles.authHeader.wordmarkSize);
+    expect(appNameStyle.fontFamily).toBe(theme.typography.family.semibold);
+    expect(appNameStyle.fontSize).toBe(theme.typography.size[40]);
 
     const iconStyle = StyleSheet.flatten(image.props.style);
     expect(iconStyle.width).toBe(strings.styles.authHeader.iconWidth);

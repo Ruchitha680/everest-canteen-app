@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, radius, spacing, typography, fonts }: Theme,
+  { colors, radius, spacing, typography }: Theme,
   sheetMaxHeight: number,
 ) =>
   StyleSheet.create({
@@ -40,7 +40,7 @@ export const createStyles = (
       flexShrink: 0,
     },
     errorText: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
       color: colors.error,
     },
@@ -70,7 +70,7 @@ export const createStyles = (
       borderColor: colors.disabledSurface,
     },
     buttonLabel: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.textSecondary,
     },

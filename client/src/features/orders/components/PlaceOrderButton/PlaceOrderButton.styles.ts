@@ -3,7 +3,7 @@ import { Platform, StyleSheet, type ViewStyle } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, dimensions, spacing, typography, fonts }: Theme,
+  { colors, dimensions, spacing, typography }: Theme,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
   },
@@ -38,13 +38,15 @@ export const createStyles = (
       backgroundColor: colors.disabled,
     },
     label: {
-      fontFamily: fonts.semibold,
-      fontSize: 16,
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
       color: colors.textOnAccent,
     },
     amount: {
       fontFamily: typography.family.medium,
-      fontSize: 14,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
       color: colors.textOnAccent,
     },
     content: {

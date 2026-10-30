@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, radius, spacing, typography, shadow, fonts, dimensions }: Theme,
+  { colors, radius, spacing, typography, shadow, dimensions }: Theme,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
   },
@@ -41,15 +41,15 @@ export const createStyles = (
       opacity: 0.55,
     },
     name: {
-      fontFamily: fonts.bold,
-      fontSize: s(typography.size.md),
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.md,
       color: colors.heading,
     },
     description: {
       fontFamily: typography.family.regular,
-      fontSize: s(typography.size.sm),
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
-      lineHeight: s(typography.size.sm + 4),
+      lineHeight: typography.lineHeight[14],
     },
     priceRow: {
       flexDirection: 'row',
@@ -57,13 +57,13 @@ export const createStyles = (
       gap: spacing.sm,
     },
     price: {
-      fontFamily: fonts.bold,
-      fontSize: s(typography.size.md),
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.md,
       color: colors.accent,
     },
     minNote: {
       fontFamily: typography.family.regular,
-      fontSize: s(typography.size.xs),
+      fontSize: typography.size.xs,
       color: colors.muted,
     },
     badgeRow: {
@@ -83,7 +83,7 @@ export const createStyles = (
     },
     unavailableText: {
       fontFamily: typography.family.semibold,
-      fontSize: s(typography.size.xs),
+      fontSize: typography.size.xs,
       color: colors.textSecondary,
     },
     footer: {
@@ -123,7 +123,7 @@ export const createStyles = (
       borderColor: colors.deleteBorder,
     },
     actionIcon: {
-      fontSize: s(typography.size.sm),
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
     deleteIcon: {
@@ -131,7 +131,7 @@ export const createStyles = (
     },
     actionLabel: {
       fontFamily: typography.family.medium,
-      fontSize: s(typography.size.xs),
+      fontSize: typography.size.xs,
       color: colors.textSecondary,
     },
     restoreLabel: {

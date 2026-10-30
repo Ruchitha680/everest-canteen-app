@@ -1,11 +1,6 @@
+import { AppText as Text } from '../AppText/AppText';
 import { useMemo } from 'react';
-import {
-  Modal,
-  Pressable,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import strings from '../../constants/strings.json';

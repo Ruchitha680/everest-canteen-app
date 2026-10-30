@@ -1,7 +1,7 @@
+import { AppText as Text } from '../AppText/AppText';
 import { useMemo, useRef } from 'react';
 import {
   Pressable,
-  Text,
   View,
   type StyleProp,
   type TextStyle,

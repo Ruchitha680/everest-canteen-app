@@ -2,7 +2,7 @@ import { Platform, StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, radius, spacing, typography, fonts, dimensions }: Theme,
+  { colors, radius, spacing, typography, dimensions }: Theme,
   viewportWidth: number,
 ) => {
   const isDialog =
@@ -78,7 +78,7 @@ export const createStyles = (
       backgroundColor: colors.accentSoft,
     },
     iconGlyph: {
-      fontSize: typography.size.lg - 4,
+      fontSize: typography.size[16],
     },
     iconGlyphSelected: {
       fontSize: typography.size.lg,
@@ -103,7 +103,7 @@ export const createStyles = (
       borderColor: colors.accent,
     },
     buttonLabel: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.textSecondary,
     },

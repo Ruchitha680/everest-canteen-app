@@ -9,7 +9,7 @@ interface TicketFabStyleParams {
 const FLOAT_BOTTOM_OFFSET = 20;
 
 export const createStyles = (
-  { colors, spacing, typography, fonts, dimensions, shadow }: Theme,
+  { colors, spacing, typography, dimensions, shadow }: Theme,
   _params: TicketFabStyleParams,
 ) =>
   StyleSheet.create({
@@ -30,9 +30,9 @@ export const createStyles = (
       elevation: 5,
     },
     fabIcon: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.lg,
-      lineHeight: 20,
+      lineHeight: typography.lineHeight[14],
       color: colors.textOnAccent,
     },
   });

@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({ colors, spacing, typography, fonts }: Theme) =>
+export const createStyles = ({ colors, spacing, typography }: Theme) =>
   StyleSheet.create({
     container: {
       flexDirection: 'row',
@@ -31,10 +31,10 @@ export const createStyles = ({ colors, spacing, typography, fonts }: Theme) =>
       opacity: 0.75,
     },
     addIcon: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.md + 2,
+      fontFamily: typography.family.medium,
+      fontSize: typography.size[18],
       color: colors.accent,
-      lineHeight: typography.size.md + 2,
+      lineHeight: typography.lineHeight[18],
       textAlign: 'center',
     },
   });

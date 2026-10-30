@@ -1,5 +1,6 @@
+import { AppText as Text } from '../AppText/AppText';
 import { useMemo, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './AppTextInput.styles';
 

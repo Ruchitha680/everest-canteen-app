@@ -21,6 +21,7 @@ function buildCheckoutHtml(
   brandColor: string,
   bgColor: string,
   textColor: string,
+  loadingFontSize: number,
 ): string {
   const escaped = JSON.stringify({
     key: session.keyId,
@@ -42,7 +43,7 @@ function buildCheckoutHtml(
 <script src="${CHECKOUT_JS_URL}"></script>
 <style>
   body { margin: 0; background: ${bgColor}; display: flex; justify-content: center; align-items: center; height: 100vh; font-family: -apple-system, sans-serif; }
-  .loading { color: ${textColor}; font-size: 16px; }
+  .loading { color: ${textColor}; font-size: ${loadingFontSize}px; }
 </style>
 </head>
 <body>
@@ -153,6 +154,7 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
         theme.colors.accent,
         theme.colors.card,
         theme.colors.textSecondary,
+        theme.typography.size.md,
       ),
     [session, theme],
   );

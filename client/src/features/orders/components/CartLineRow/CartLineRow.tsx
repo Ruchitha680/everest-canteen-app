@@ -1,5 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { FoodImage } from '../../../menu/components/FoodImage/FoodImage';

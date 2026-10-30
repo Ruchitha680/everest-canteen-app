@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, fonts, spacing, typography }: Theme,
+  { colors, spacing, typography }: Theme,
   isCompact = false,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
@@ -26,8 +26,8 @@ export const createStyles = (
       color: colors.textSecondary,
     },
     totalValue: {
-      fontFamily: fonts.bold,
-      fontSize: s(typography.size.lg),
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.lg,
       color: colors.orangeValue,
     },
     feeDisclaimer: {
@@ -47,10 +47,9 @@ export const createStyles = (
     },
     feeDisclaimerText: {
       ...typography.wrap,
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.xs,
-      lineHeight: typography.size.xs + 4,
       color: colors.warningText,
+      fontSize: typography.size.xs,
+      lineHeight: typography.lineHeight[12],
     },
   });
 };

@@ -15,7 +15,6 @@ describe('theme', () => {
     [getTheme('light'), getTheme('dark')].forEach((theme) => {
       expect(theme.palette).toBeDefined();
       expect(theme.colors).toBeDefined();
-      expect(theme.fonts).toBeDefined();
       expect(theme.typography).toBeDefined();
       expect(theme.typography.family).toBeDefined();
       expect(theme.typography.size).toBeDefined();
@@ -99,11 +98,11 @@ describe('theme', () => {
     [getTheme('light'), getTheme('dark')].forEach((theme) => {
       const { appTitle, appTagline } = theme.typography.textStyles;
 
-      expect(appTitle.fontFamily).toBe(theme.fonts.extrabold);
+      expect(appTitle.fontFamily).toBe(theme.typography.family.extrabold);
       expect(appTitle.fontSize).toBe(48);
       expect(appTitle.color).toBe(theme.colors.onSplash);
 
-      expect(appTagline.fontFamily).toBe(theme.fonts.medium);
+      expect(appTagline.fontFamily).toBe(theme.typography.family.medium);
       expect(appTagline.fontSize).toBe(16);
       expect(appTagline.color).toBe(theme.colors.onSplash);
     });
@@ -141,39 +140,29 @@ describe('theme', () => {
   });
 
   it('exposes Poppins text weights and icon glyphs by exact loadable names', () => {
-    const fontEntries = Object.entries(getTheme('light').fonts);
-    expect(fontEntries).toHaveLength(8);
-    fontEntries.forEach(([key, name]) => {
-      if (key === 'icons') {
-        expect(name).toBe('MaterialSymbols_400Regular');
-        return;
-      }
-      if (key === 'heading') {
-        expect(name).toBe('Fraunces_700Bold');
-        return;
-      }
-      if (key === 'label') {
-        expect(name).toBe('Fraunces_500Medium');
-        return;
-      }
-      expect(['regular', 'medium', 'semibold', 'bold', 'extrabold']).toContain(
-        key,
-      );
-      expect(name).toMatch(
-        /^Poppins_(400|500|600|700|800)(Regular|Medium|SemiBold|Bold|ExtraBold)$/,
-      );
-    });
+    const family = getTheme('light').typography.family;
+
+    expect(family.regular).toBe('Poppins_400Regular');
+    expect(family.medium).toBe('Poppins_500Medium');
+    expect(family.semibold).toBe('Poppins_600SemiBold');
+    expect(family.bold).toBe('Poppins_700Bold');
+    expect(family.extrabold).toBe('Poppins_800ExtraBold');
+    expect(family.icon).toBe('MaterialSymbols_400Regular');
+    expect(family.display).toBe(family.bold);
   });
 
   it('builds text styles only from active-mode fonts and colors', () => {
     const schemes = ['light', 'dark'] as const;
     schemes.forEach((scheme) => {
       const theme = getTheme(scheme);
-      const fontNames = new Set(Object.values(theme.fonts));
+      const fontNames = new Set<string>(Object.values(theme.typography.family));
       const colorValues = new Set<string>(Object.values(theme.colors));
       Object.values(theme.typography.textStyles).forEach((style) => {
         expect(fontNames.has(style.fontFamily)).toBe(true);
         expect(typeof style.fontSize).toBe('number');
+        expect(typeof style.lineHeight).toBe('number');
+        expect(typeof style.letterSpacing).toBe('number');
+        expect(style.fontFamily).not.toBe(theme.typography.family.icon);
         if ('color' in style && style.color !== undefined) {
           expect(colorValues.has(style.color)).toBe(true);
         }
@@ -181,10 +170,42 @@ describe('theme', () => {
     });
   });
 
+  it('provides a compact shared size scale and named text roles', () => {
+    const { typography } = getTheme('light');
+    expect(
+      Object.values(typography.size).filter(
+        (value) => typeof value === 'number',
+      ),
+    ).toEqual(expect.arrayContaining([12, 14, 16, 18, 20, 24, 28, 32, 40, 48]));
+    expect(typography.textStyles).toEqual(
+      expect.objectContaining({
+        screenTitle: expect.any(Object),
+        screenTitleWide: expect.any(Object),
+        sectionTitle: expect.any(Object),
+        cardTitle: expect.any(Object),
+        body: expect.any(Object),
+        smallBody: expect.any(Object),
+        caption: expect.any(Object),
+        label: expect.any(Object),
+        button: expect.any(Object),
+        badge: expect.any(Object),
+        price: expect.any(Object),
+        input: expect.any(Object),
+        link: expect.any(Object),
+        error: expect.any(Object),
+        toastTitle: expect.any(Object),
+        toastBody: expect.any(Object),
+      }),
+    );
+    expect(typography.size[14]).toBe(14);
+    expect(typography.size[16]).toBe(16);
+    expect(typography.iconSize.md).toBe(20);
+  });
+
   it('keeps mode-neutral numeric scales identical across modes', () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
-    expect(dark.fonts).toEqual(light.fonts);
+    expect(dark.typography.family).toEqual(light.typography.family);
     expect(dark.spacing).toEqual(light.spacing);
     expect(dark.radius).toEqual(light.radius);
     expect(dark.dimensions).toEqual(light.dimensions);
@@ -193,6 +214,22 @@ describe('theme', () => {
       expect(step).toBeGreaterThan(0),
     );
     expect(Object.keys(light.spacing).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('keeps every text role on the shared scale with a safe line height', () => {
+    const { typography } = getTheme('light');
+    const scaleSizes = new Set(
+      Object.values(typography.size).filter(
+        (value) => typeof value === 'number',
+      ),
+    );
+
+    Object.values(typography.textStyles).forEach((style) => {
+      expect(scaleSizes.has(style.fontSize)).toBe(true);
+      expect(Number.isInteger(style.lineHeight)).toBe(true);
+      expect(style.lineHeight).toBeGreaterThanOrEqual(style.fontSize);
+      expect(style.lineHeight).toBe(typography.lineHeightFor(style.fontSize));
+    });
   });
 
   it('renders shadows on both supported platforms', () => {

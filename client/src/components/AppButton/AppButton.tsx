@@ -1,8 +1,8 @@
+import { AppText as Text } from '../AppText/AppText';
 import { useMemo } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  Text,
   type StyleProp,
   type TextStyle,
 } from 'react-native';

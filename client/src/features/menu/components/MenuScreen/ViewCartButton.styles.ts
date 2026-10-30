@@ -11,7 +11,7 @@ export const STACK_THUMB = 18;
 export const STACK_OFFSET = 7;
 
 export const createStyles = (
-  { colors, spacing, typography, fonts, radius, shadow }: Theme,
+  { colors, spacing, typography, radius, shadow }: Theme,
   { compact, bottomInset = 0 }: ViewCartButtonStyleParams,
 ) =>
   StyleSheet.create({
@@ -38,7 +38,7 @@ export const createStyles = (
       color: colors.textOnAccent,
     },
     cartButtonLabel: {
-      fontFamily: fonts.extrabold,
+      fontFamily: typography.family.extrabold,
       fontSize: typography.size.sm,
       color: colors.textOnAccent,
     },
@@ -68,7 +68,7 @@ export const createStyles = (
       borderColor: colors.card,
     },
     moreChipText: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.xs,
       color: colors.textOnAccent,
     },

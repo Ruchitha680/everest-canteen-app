@@ -3,7 +3,6 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = ({
   colors,
-  fonts,
   palette,
   radius,
   spacing,
@@ -26,23 +25,23 @@ export const createStyles = ({
       alignItems: 'center',
     },
     icon: {
-      fontSize: 48,
+      fontSize: typography.iconSize.xl,
       marginBottom: spacing.md,
     },
     title: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.lg,
       color: colors.text,
       textAlign: 'center',
       marginBottom: spacing.sm,
     },
     message: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: spacing.xl,
-      lineHeight: 22,
+      lineHeight: typography.lineHeight[16],
     },
     dismissButton: {
       width: '100%',
@@ -56,7 +55,7 @@ export const createStyles = ({
       opacity: 0.8,
     },
     dismissButtonText: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: palette.white,
     },

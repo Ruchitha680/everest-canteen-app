@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, Text } from 'react-native';
+import { AppText as Text } from '../AppText/AppText';
+import { ActivityIndicator, Pressable } from 'react-native';
 import { useMemo } from 'react';
 import type { StyleProp, TextStyle } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';

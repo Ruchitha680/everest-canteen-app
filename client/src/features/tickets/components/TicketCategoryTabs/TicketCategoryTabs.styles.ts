@@ -1,13 +1,7 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  fonts,
-  typography,
-}: Theme) =>
+export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
     row: {
       flexDirection: 'row',
@@ -42,7 +36,7 @@ export const createStyles = ({
       color: colors.textSecondary,
     },
     labelActive: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       color: colors.textOnAccent,
     },
   });

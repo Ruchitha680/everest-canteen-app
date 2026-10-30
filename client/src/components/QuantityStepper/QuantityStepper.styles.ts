@@ -1,13 +1,7 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  fonts,
-}: Theme) =>
+export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
     pill: {
       flexDirection: 'row',
@@ -32,10 +26,10 @@ export const createStyles = ({
       opacity: 0.4,
     },
     symbol: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.sm + 2,
+      fontFamily: typography.family.bold,
+      fontSize: typography.size[16],
       color: colors.accent,
-      lineHeight: typography.size.md + 4,
+      lineHeight: typography.lineHeight[16],
     },
     textDisabled: {
       color: colors.disabled,
@@ -43,7 +37,7 @@ export const createStyles = ({
     count: {
       minWidth: 17,
       textAlign: 'center',
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.sm,
       color: colors.accent,
     },

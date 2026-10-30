@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, fonts, radius, spacing, typography }: Theme,
+  { colors, radius, spacing, typography }: Theme,
   _isCompact = false,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
@@ -14,8 +14,8 @@ export const createStyles = (
       flex: 1,
     },
     heading: {
-      fontFamily: fonts.extrabold,
-      fontSize: 15,
+      fontFamily: typography.family.extrabold,
+      fontSize: typography.size.sm,
       color: colors.heading,
       marginBottom: spacing.lg,
     },
@@ -33,14 +33,13 @@ export const createStyles = (
       minHeight: s(160),
     },
     emptyText: {
-      fontFamily: fonts.regular,
-      fontSize: s(typography.size.md),
       color: colors.muted,
       textAlign: 'center',
+      fontSize: typography.size.md,
     },
     notice: {
-      fontFamily: fonts.medium,
-      fontSize: s(typography.size.md),
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.md,
       color: colors.heading,
       textAlign: 'center',
       paddingHorizontal: spacing.xl,

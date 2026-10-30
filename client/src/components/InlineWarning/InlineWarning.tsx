@@ -1,5 +1,6 @@
+import { AppText as Text } from '../AppText/AppText';
 import { useMemo } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { useTheme } from '../../theme/ThemeProvider';

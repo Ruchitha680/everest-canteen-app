@@ -50,12 +50,16 @@ describe('Toast component', () => {
     expect(header).toBeTruthy();
     const headerStyle = textStyle(header);
     expect(headerStyle.textTransform).toBe('uppercase');
-    expect(headerStyle.fontFamily).toBe(getTheme('light').fonts.bold);
+    expect(headerStyle.fontFamily).toBe(
+      getTheme('light').typography.family.bold,
+    );
 
     const message = tree.root.findByProps({ children: 'Item removed' });
     expect(message).toBeTruthy();
     const messageStyle = textStyle(message);
-    expect(messageStyle.fontFamily).toBe(getTheme('light').fonts.regular);
+    expect(messageStyle.fontFamily).toBe(
+      getTheme('light').typography.family.regular,
+    );
     expect(messageStyle.fontSize).toBeLessThan(headerStyle.fontSize as number);
   });
 

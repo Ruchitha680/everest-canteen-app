@@ -10,6 +10,7 @@ export const createStyles = ({ colors, spacing, typography, radius }: Theme) =>
     label: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
       color: colors.heading,
       marginBottom: spacing.sm,
     },
@@ -31,6 +32,7 @@ export const createStyles = ({ colors, spacing, typography, radius }: Theme) =>
       paddingVertical: 10,
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
       color: colors.text,
       outlineWidth: 0,
       outlineColor: 'transparent',
@@ -51,7 +53,8 @@ export const createStyles = ({ colors, spacing, typography, radius }: Theme) =>
     },
     error: {
       fontFamily: typography.family.regular,
-      fontSize: typography.size.xs,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
       color: colors.error,
       marginTop: spacing.sm,
     },
@@ -64,6 +67,7 @@ export const createStyles = ({ colors, spacing, typography, radius }: Theme) =>
     charCount: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.xs,
+      lineHeight: typography.lineHeight[12],
       color: colors.muted,
       marginLeft: 'auto',
     },

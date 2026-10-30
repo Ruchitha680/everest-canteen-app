@@ -1,11 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -13,6 +8,7 @@ import strings from '../../../../constants/strings.json';
 import { PasswordInputField } from '../../../../components/PasswordInputField/PasswordInputField';
 import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButton';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
+import { MOBILE_MAX_WIDTH } from '../../utils/layoutConstants';
 import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { EmailAddressField } from '../EmailAddressField/EmailAddressField';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -43,14 +39,17 @@ export function CompleteProfileForm({
     () => createStyles(theme, width, insets.top, insets.bottom),
     [theme, width, insets.top, insets.bottom],
   );
+  const isWide = width > MOBILE_MAX_WIDTH;
   const router = useRouter();
 
   return (
     <>
       <View style={styles.header}>
-        <Text style={styles.title}>{strings.auth.registration.title}</Text>
+        <Text variant={isWide ? 'introTitle' : 'greeting'} style={styles.title}>
+          {strings.auth.registration.title}
+        </Text>
 
-        <Text style={styles.subtitle}>
+        <Text variant="introSubtitle" style={styles.subtitle}>
           {strings.auth.registration.subtitle}
         </Text>
       </View>
@@ -142,7 +141,7 @@ export function CompleteProfileForm({
               onPress={onSubmit}
               loading={form.isSubmitting}
               disabled={!canCreateAccount}
-              titleStyle={{ fontSize: 18 }}
+              titleStyle={{ fontSize: theme.typography.size[18] }}
             />
           </View>
         </ScrollView>

@@ -1,5 +1,6 @@
+import { AppText as Text } from '../AppText/AppText';
 import { Component, type ReactNode, useMemo } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import strings from '../../constants/strings.json';
 import { useTheme } from '../../theme/ThemeProvider';

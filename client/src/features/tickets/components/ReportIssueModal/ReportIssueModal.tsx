@@ -1,6 +1,7 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo, useRef } from 'react';
 
-import { Text, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 

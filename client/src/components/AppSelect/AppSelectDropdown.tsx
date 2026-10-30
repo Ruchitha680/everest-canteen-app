@@ -1,8 +1,8 @@
+import { AppText as Text } from '../AppText/AppText';
 import { useMemo } from 'react';
 import {
   Pressable,
   ScrollView,
-  Text,
   View,
   type StyleProp,
   type ViewStyle,

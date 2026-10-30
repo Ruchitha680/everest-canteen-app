@@ -5,10 +5,6 @@ import {
   Poppins_700Bold,
   Poppins_800ExtraBold,
 } from '@expo-google-fonts/poppins';
-import {
-  Fraunces_700Bold,
-  Fraunces_500Medium,
-} from '@expo-google-fonts/fraunces';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { ScrollViewStyleReset } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
@@ -38,16 +34,6 @@ const FONT_FACES: { family: string; src: string | number; weight: number }[] = [
     family: 'Poppins_800ExtraBold',
     src: Poppins_800ExtraBold,
     weight: 800,
-  },
-  {
-    family: 'Fraunces_700Bold',
-    src: Fraunces_700Bold,
-    weight: 700,
-  },
-  {
-    family: 'Fraunces_500Medium',
-    src: Fraunces_500Medium,
-    weight: 500,
   },
   {
     family: 'MaterialSymbols_400Regular',

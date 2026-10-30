@@ -2,8 +2,7 @@ import { act } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import renderer from 'react-test-renderer';
 
-import { fonts } from '../../theme/fonts';
-import { typography } from '../../theme/typography';
+import { getTheme } from '../../theme/theme';
 import { dimensions } from '../../theme/dimensions';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { AppSelect, resolvePlacement, type AppSelectOption } from './AppSelect';
@@ -197,8 +196,8 @@ describe('AppSelect', () => {
       .find((node) => node.props.children === 'Lunch')!;
     expect(label.props.style).toEqual(
       expect.objectContaining({
-        fontFamily: fonts.regular,
-        fontSize: typography.size.sm,
+        fontFamily: getTheme('light').typography.family.regular,
+        fontSize: getTheme('light').typography.size.sm,
       }),
     );
   });

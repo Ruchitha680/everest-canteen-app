@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, dimensions, fonts, spacing, radius, typography }: Theme,
+  { colors, dimensions, spacing, radius, typography }: Theme,
   sizes: { scale: (base: number) => number; phone: boolean } = {
     scale: (base: number) => Math.round(base),
     phone: false,
@@ -64,9 +64,9 @@ export const createStyles = (
     },
     title: {
       ...typography.wrap,
-      fontFamily: fonts.bold,
-      fontSize: s(typography.size.md),
-      lineHeight: s(typography.size.md + 6),
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
       color: colors.heading,
     },
     metaStack: {
@@ -87,9 +87,9 @@ export const createStyles = (
     },
     location: {
       ...typography.wrap,
-      fontFamily: fonts.regular,
-      fontSize: s(typography.size.sm),
-      lineHeight: s(typography.size.sm + 4),
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
       color: colors.muted,
       flex: 1,
     },
@@ -101,9 +101,9 @@ export const createStyles = (
       ...(sizes.phone ? { flexBasis: '100%' } : {}),
     },
     time: {
-      fontFamily: fonts.regular,
-      fontSize: s(typography.size.sm),
-      lineHeight: s(typography.size.sm + 4),
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
       color: colors.muted,
       flexShrink: 0,
     },
@@ -124,8 +124,8 @@ export const createStyles = (
     resolveLabel: {
       flexShrink: 1,
       minWidth: 0,
-      fontFamily: fonts.semibold,
-      fontSize: s(typography.size.sm),
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
       color: colors.green,
       textAlign: 'center',
     },
@@ -146,8 +146,8 @@ export const createStyles = (
     actionLabel: {
       flexShrink: 1,
       minWidth: 0,
-      fontFamily: fonts.semibold,
-      fontSize: s(typography.size.sm),
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
       textAlign: 'center',
     },
@@ -157,8 +157,8 @@ export const createStyles = (
       gap: spacing.xs,
     },
     raisedByText: {
-      fontFamily: fonts.regular,
-      fontSize: s(typography.size.sm),
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
   });

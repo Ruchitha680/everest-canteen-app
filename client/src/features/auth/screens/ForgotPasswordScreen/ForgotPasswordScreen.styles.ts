@@ -3,7 +3,7 @@ import type { Theme } from '../../../../theme/theme';
 import { spacing } from '../../../../theme/spacing';
 
 export const createStyles = (
-  { colors, fonts, radius, typography }: Theme,
+  { colors, radius, typography }: Theme,
   topInset: number = 0,
   bottomInset: number = 0,
 ) =>
@@ -26,13 +26,13 @@ export const createStyles = (
       marginBottom: 'auto',
     },
     title: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.lg,
       color: colors.heading,
       marginBottom: spacing.s,
     },
     subtitle: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.textSecondary,
       marginBottom: spacing.xl,
@@ -41,15 +41,15 @@ export const createStyles = (
       marginTop: spacing.m,
     },
     failure: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
-      lineHeight: 20,
+      lineHeight: typography.lineHeight[14],
       color: colors.danger,
       marginTop: spacing.m,
       textAlign: 'center',
     },
     backLink: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: colors.accent,
       textAlign: 'center',
@@ -63,13 +63,13 @@ export const createStyles = (
       width: '100%',
     },
     sentTitle: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.lg,
       color: colors.heading,
       textAlign: 'center',
     },
     sentBody: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.textSecondary,
       textAlign: 'center',

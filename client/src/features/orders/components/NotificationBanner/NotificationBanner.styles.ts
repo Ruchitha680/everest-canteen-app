@@ -3,10 +3,10 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = ({
   colors,
-  fonts,
   radius,
   spacing,
   shadow,
+  typography,
 }: Theme) =>
   StyleSheet.create({
     shadowWrap: {
@@ -47,8 +47,9 @@ export const createStyles = ({
       flexShrink: 0,
     },
     iconLetter: {
-      fontFamily: fonts.semibold,
-      fontSize: 16,
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
       color: colors.muted,
     },
     textColumn: {
@@ -56,17 +57,10 @@ export const createStyles = ({
       gap: spacing.xs,
     },
     heading: {
-      fontFamily: fonts.extrabold,
-      fontSize: 15,
-      lineHeight: 20,
       color: colors.heading,
     },
     body: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      lineHeight: 18,
       color: colors.textSecondary,
-      flexShrink: 1,
       minWidth: 0,
     },
     enableButton: {
@@ -83,8 +77,8 @@ export const createStyles = ({
       borderRadius: radius.control,
     },
     enableLabel: {
-      fontFamily: fonts.semibold,
-      fontSize: 15,
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
       color: colors.muted,
     },
     closeButton: {

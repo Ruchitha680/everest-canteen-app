@@ -1,8 +1,8 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';

@@ -163,8 +163,8 @@ describe('LoginScreen', () => {
     const style = StyleSheet.flatten(appName.props.style);
 
     expect(style.color).toBe(theme.palette.white);
-    expect(style.fontFamily).toBe(theme.fonts.semibold);
-    expect(style.fontSize).toBe(strings.styles.authHeader.wordmarkSize);
+    expect(style.fontFamily).toBe(theme.typography.family.semibold);
+    expect(style.fontSize).toBe(theme.typography.size[40]);
   }, 15000);
 
   it('renders the brand logo badge like the verify screen header', async () => {
@@ -931,7 +931,7 @@ describe('LoginScreen theming & responsiveness', () => {
       children: strings.auth.appName,
     });
     expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(
-      strings.styles.authHeader.wordmarkSize,
+      theme.typography.size[40],
     );
   });
 
@@ -982,17 +982,17 @@ describe('LoginScreen intro typography', () => {
     return currentTree!.root;
   }
 
-  it('styles the heading as a bold left-aligned Poppins at 34px #4A4A4A', async () => {
+  it('styles the heading as a compact, wide-layout Poppins title', async () => {
     currentTree = await renderLoginScreen('light');
 
     const style = StyleSheet.flatten(
       findText(strings.auth.welcomeTitle).props.style,
     );
 
-    expect(style.fontFamily).toBe('Poppins_700Bold');
-    expect(style.fontSize).toBe(34);
-    expect(style.lineHeight).toBe(41);
-    expect(style.color).toBe('#4A4A4A');
+    expect(style.fontFamily).toBe(theme.typography.family.bold);
+    expect(style.fontSize).toBe(theme.typography.size[24]);
+    expect(style.lineHeight).toBe(theme.typography.lineHeight[24]);
+    expect(style.color).toBe(theme.colors.introTitle);
     expect(style.textAlign).toBe('left');
   });
 
@@ -1006,16 +1006,17 @@ describe('LoginScreen intro typography', () => {
     expect(contentStyle.alignItems).toBe('center');
   });
 
-  it('styles the subtitle as a light sans-serif at 19px #A5A5A5, 11px under the heading', async () => {
+  it('styles the subtitle as readable Poppins body text under the heading', async () => {
     currentTree = await renderLoginScreen('light');
 
     const style = StyleSheet.flatten(
       findText(strings.auth.welcomeSubtitle).props.style,
     );
 
-    expect(style.fontFamily).toBe(theme.fonts.regular);
-    expect(style.fontSize).toBe(19);
-    expect(style.color).toBe('#A5A5A5');
+    expect(style.fontFamily).toBe(theme.typography.family.regular);
+    expect(style.fontSize).toBe(theme.typography.size[14]);
+    expect(style.lineHeight).toBe(theme.typography.lineHeight[14]);
+    expect(style.color).toBe(theme.colors.introMuted);
     expect(style.marginTop).toBe(11);
     expect(style.textAlign).toBe('left');
   });

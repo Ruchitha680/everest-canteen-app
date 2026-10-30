@@ -1,7 +1,7 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
 import {
   ActivityIndicator,
-  Text,
   View,
   type StyleProp,
   type TextStyle,

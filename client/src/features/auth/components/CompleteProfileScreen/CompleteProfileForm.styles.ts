@@ -1,27 +1,18 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 import { dimensions } from '../../../../theme/dimensions';
-import {
-  INTRO_SUBTITLE_LINE_HEIGHT,
-  INTRO_SUBTITLE_SIZE,
-  INTRO_TITLE_FONT,
-  INTRO_TITLE_LINE_HEIGHT_COMPACT,
-  INTRO_TITLE_LINE_HEIGHT_WIDE,
-  INTRO_TITLE_SIZE_COMPACT,
-  INTRO_TITLE_SIZE_WIDE,
-  MOBILE_MAX_WIDTH,
-} from '../../utils/layoutConstants';
+import { MOBILE_MAX_WIDTH } from '../../utils/layoutConstants';
 
 const CONTENT_MAX_WIDTH = 640;
 
 export const createStyles = (
-  { colors, fonts, spacing, typography, radius }: Theme,
+  { colors, spacing, typography, radius }: Theme,
   windowWidth: number,
   topInset: number = 0,
   bottomInset: number = 0,
 ) => {
   const isDesktop = windowWidth >= dimensions.desktopBreakpoint;
-  const isWide = windowWidth > MOBILE_MAX_WIDTH;
+  const _isWide = windowWidth > MOBILE_MAX_WIDTH;
 
   return StyleSheet.create({
     container: {
@@ -38,18 +29,10 @@ export const createStyles = (
       alignItems: 'flex-start',
     },
     title: {
-      fontFamily: INTRO_TITLE_FONT,
-      fontSize: isWide ? INTRO_TITLE_SIZE_WIDE : INTRO_TITLE_SIZE_COMPACT,
-      lineHeight: isWide
-        ? INTRO_TITLE_LINE_HEIGHT_WIDE
-        : INTRO_TITLE_LINE_HEIGHT_COMPACT,
       color: colors.introTitle,
       textAlign: 'left',
     },
     subtitle: {
-      fontFamily: typography.family.regular,
-      fontSize: INTRO_SUBTITLE_SIZE,
-      lineHeight: INTRO_SUBTITLE_LINE_HEIGHT,
       color: colors.introMuted,
       textAlign: 'left',
       marginTop: spacing.xs,
@@ -72,16 +55,15 @@ export const createStyles = (
       marginBottom: spacing.md,
     },
     backChevron: {
-      fontFamily: fonts.icons,
-      fontSize: typography.size.md,
-      lineHeight: typography.size.md,
+      fontFamily: typography.family.icon,
+      fontSize: typography.iconSize.md,
+      lineHeight: typography.iconSize.md,
       color: colors.muted,
       marginRight: spacing.xs,
     },
     backText: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.md,
       color: colors.muted,
+      fontSize: typography.size.md,
     },
     errorBanner: {
       backgroundColor: colors.lightDelete,

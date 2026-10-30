@@ -1,6 +1,5 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
-import { fonts } from '../../theme/fonts';
 
 export const createStyles = ({
   colors,
@@ -27,7 +26,7 @@ export const createStyles = ({
     },
     value: {
       flex: 1,
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.text,
     },
@@ -78,7 +77,7 @@ export const createStyles = ({
     },
     optionLabel: {
       flex: 1,
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.text,
     },

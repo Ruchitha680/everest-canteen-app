@@ -155,13 +155,13 @@ describe('VerifyScreen', () => {
     const brand = root.findByProps({ children: strings.auth.appName });
     const brandStyle = StyleSheet.flatten(brand.props.style);
     expect(brandStyle.fontFamily).toBe(theme.typography.family.semibold);
-    expect(brandStyle.fontSize).toBe(strings.styles.authHeader.wordmarkSize);
+    expect(brandStyle.fontSize).toBe(theme.typography.size[40]);
 
     const title = root.findByProps({ children: strings.auth.verify.title });
     const titleStyle = StyleSheet.flatten(title.props.style);
     expect(titleStyle.fontFamily).toBe(theme.typography.family.display);
-    expect(titleStyle.fontSize).toBe(26);
-    expect(titleStyle.lineHeight).toBe(31);
+    expect(titleStyle.fontSize).toBe(20);
+    expect(titleStyle.lineHeight).toBe(26);
     expect(titleStyle.color).toBe(theme.colors.introTitle);
 
     const subtitle = root.findByProps({
@@ -169,8 +169,8 @@ describe('VerifyScreen', () => {
     });
     const subtitleStyle = StyleSheet.flatten(subtitle.props.style);
     expect(subtitleStyle.fontFamily).toBe(theme.typography.family.regular);
-    expect(subtitleStyle.fontSize).toBe(19);
-    expect(subtitleStyle.lineHeight).toBe(24);
+    expect(subtitleStyle.fontSize).toBe(14);
+    expect(subtitleStyle.lineHeight).toBe(20);
     expect(subtitleStyle.color).toBe(theme.colors.introMuted);
 
     const backLink = root.findByProps({ testID: 'verify-back-to-login' });
@@ -178,14 +178,14 @@ describe('VerifyScreen', () => {
       backLink.findByType(Text).props.style,
     );
     expect(backLinkStyle.fontFamily).toBe(theme.typography.family.semibold);
-    expect(backLinkStyle.fontSize).toBe(theme.typography.size.md);
+    expect(backLinkStyle.fontSize).toBe(theme.typography.size.sm);
 
     const cta = root.findByProps({
       children: strings.auth.registration.sendLink,
     });
     const ctaStyle = StyleSheet.flatten(cta.props.style);
     expect(ctaStyle.fontFamily).toBe(theme.typography.family.semibold);
-    expect(ctaStyle.fontSize).toBe(18);
+    expect(ctaStyle.fontSize).toBe(theme.typography.size.sm);
   });
 
   it('constrains the form to the same max width as the sign-in page', () => {
