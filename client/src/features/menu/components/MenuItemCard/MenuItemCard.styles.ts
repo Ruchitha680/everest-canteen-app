@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, radius, spacing, typography, shadow, fonts, dimensions }: Theme,
+  { colors, radius, spacing, typography, shadow, dimensions }: Theme,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
   },
@@ -41,7 +41,7 @@ export const createStyles = (
       opacity: 0.55,
     },
     name: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.md,
       color: colors.heading,
     },
@@ -57,7 +57,7 @@ export const createStyles = (
       gap: spacing.sm,
     },
     price: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.md,
       color: colors.accent,
     },

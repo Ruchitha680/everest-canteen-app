@@ -7,7 +7,7 @@ interface AppHeaderStyleParams {
 }
 
 export const createStyles = (
-  { colors, radius, spacing, typography, fonts, dimensions }: Theme,
+  { colors, radius, spacing, typography, dimensions }: Theme,
   { compact, topInset }: AppHeaderStyleParams,
 ) =>
   StyleSheet.create({
@@ -26,7 +26,7 @@ export const createStyles = (
       gap: 2,
     },
     greeting: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: compact ? typography.size.lg : typography.size.xl,
       color: colors.heading,
     },
@@ -72,7 +72,7 @@ export const createStyles = (
       backgroundColor: colors.danger,
     },
     navLabelActive: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       color: colors.accent,
     },
     navLabelDisabled: {
@@ -87,7 +87,7 @@ export const createStyles = (
       justifyContent: 'center',
     },
     avatarInitial: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.md,
       color: colors.textOnAccent,
     },

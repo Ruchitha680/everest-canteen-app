@@ -7,7 +7,7 @@ interface MenuCategoryHeadingStyleParams {
 }
 
 export const createStyles = (
-  { colors, spacing, typography, fonts, radius }: Theme,
+  { colors, spacing, typography, radius }: Theme,
   { compact }: MenuCategoryHeadingStyleParams,
 ) =>
   StyleSheet.create({
@@ -22,7 +22,7 @@ export const createStyles = (
     },
     sectionTitle: {
       flexShrink: 1,
-      fontFamily: fonts.extrabold,
+      fontFamily: typography.family.extrabold,
       fontSize: compact ? typography.size.md : typography.size.lg,
       color: colors.heading,
     },
@@ -45,7 +45,7 @@ export const createStyles = (
       fontSize: typography.size.sm,
     },
     headingDeleteLabel: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
       color: colors.delete,
     },

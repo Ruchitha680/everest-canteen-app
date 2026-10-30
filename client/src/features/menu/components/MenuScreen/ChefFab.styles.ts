@@ -7,7 +7,7 @@ interface ChefFabStyleParams {
 }
 
 export const createStyles = (
-  { colors, spacing, typography, fonts, dimensions, shadow }: Theme,
+  { colors, spacing, typography, dimensions, shadow }: Theme,
   { compact, bottomInset = 0 }: ChefFabStyleParams,
 ) =>
   StyleSheet.create({
@@ -28,9 +28,9 @@ export const createStyles = (
       elevation: 6,
     },
     fabIcon: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.lg,
       color: colors.textOnAccent,
-      lineHeight: 20,
+      lineHeight: typography.lineHeight[14],
     },
   });

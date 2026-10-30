@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, radius, spacing, typography, shadow, fonts, dimensions }: Theme,
+  { colors, radius, spacing, typography, shadow, dimensions }: Theme,
   bottomInset: number = 0,
 ) =>
   StyleSheet.create({
@@ -58,7 +58,7 @@ export const createStyles = (
       color: colors.muted,
     },
     labelActive: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.bold,
       color: colors.accent,
     },
     labelDisabled: {

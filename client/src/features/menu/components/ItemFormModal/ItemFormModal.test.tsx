@@ -3,7 +3,7 @@ import { TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import strings from '../../../../constants/strings.json';
-import { fonts } from '../../../../theme/fonts';
+import { getTheme } from '../../../../theme/theme';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { MENU_CATEGORIES } from '../../data/menuData';
 import {
@@ -135,7 +135,7 @@ describe('ItemFormModal', () => {
     expect(
       tree.root.findByProps({ children: strings.menu.addItemTitle }).props.style
         .fontFamily,
-    ).toBe(fonts.semibold);
+    ).toBe(getTheme('light').typography.family.semibold);
     for (const testID of [
       'form-item-name',
       'form-item-description',
