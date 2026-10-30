@@ -65,7 +65,7 @@ export function createStyles(theme: Theme) {
       fontSize: theme.typography.size.xs,
       lineHeight: theme.typography.size[16],
       textAlign: 'center',
-      fontFamily: theme.fonts.medium,
+      fontFamily: theme.typography.family.medium,
     },
   });
 }

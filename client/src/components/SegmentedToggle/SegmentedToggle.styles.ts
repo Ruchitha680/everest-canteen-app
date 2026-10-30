@@ -5,12 +5,11 @@ import type { SegmentedToggleStyleOverrides } from './SegmentedToggle';
 export function createSegmentOverrides({
   colors,
   shadow,
-  fonts,
   radius,
   typography,
 }: Pick<
   Theme,
-  'colors' | 'shadow' | 'fonts' | 'radius' | 'typography'
+  'colors' | 'shadow' | 'radius' | 'typography'
 >): SegmentedToggleStyleOverrides {
   return {
     track: {
@@ -33,7 +32,7 @@ export function createSegmentOverrides({
       elevation: 1,
     },
     label: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size[14],
       color: colors.muted,
     },

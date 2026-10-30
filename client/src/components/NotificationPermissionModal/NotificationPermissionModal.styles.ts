@@ -7,7 +7,7 @@ const HEADING_BODY_GAP = 10;
 const MOBILE_SIDE_MARGIN = 40;
 
 export const createStyles = (
-  { colors, fonts, spacing, shadow, dimensions, typography }: Theme,
+  { colors, spacing, shadow, dimensions, typography }: Theme,
   viewportWidth: number,
 ) => {
   const isWide = viewportWidth >= dimensions.desktopBreakpoint;
@@ -47,7 +47,7 @@ export const createStyles = (
       textAlign: 'left',
     },
     body: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size[14],
       lineHeight: typography.lineHeight[14],
       color: colors.text,

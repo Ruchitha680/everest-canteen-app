@@ -39,7 +39,7 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       justifyContent: 'center',
     },
     screenTitle: {
-      fontFamily: theme.fonts.bold,
+      fontFamily: theme.typography.family.bold,
       fontSize: typography.size.lg,
       color: colors.heading,
     },
