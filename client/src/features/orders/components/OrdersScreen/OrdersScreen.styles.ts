@@ -1,5 +1,67 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
+import type { SegmentedToggleStyleOverrides } from '../../../../components/SegmentedToggle/SegmentedToggle';
+
+export function createOrdersSegmentOverrides({
+  colors,
+  shadow,
+  fonts,
+  radius,
+  spacing,
+}: Pick<
+  Theme,
+  'colors' | 'shadow' | 'fonts' | 'radius' | 'spacing'
+>): SegmentedToggleStyleOverrides {
+  return {
+    track: {
+      height: 52,
+      borderRadius: radius.field,
+      borderWidth: 1,
+      borderColor: colors.borderSoft,
+      backgroundColor: colors.trackBg,
+      padding: spacing.xs,
+      gap: spacing.xs,
+    },
+    segment: {
+      borderRadius: radius.field,
+      paddingHorizontal: spacing.sm,
+    },
+    segmentActive: {
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.borderSoft,
+      shadowColor: shadow.shadowColor,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.06,
+      shadowRadius: 5,
+      elevation: 1,
+    },
+    label: {
+      fontFamily: fonts.semibold,
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    labelActive: {
+      fontFamily: fonts.bold,
+      color: colors.text,
+    },
+    badge: {
+      backgroundColor: colors.pillCream,
+      minWidth: 20,
+      height: 20,
+      paddingHorizontal: 5,
+    },
+    badgeActive: {
+      backgroundColor: colors.pillCream,
+    },
+    badgeText: {
+      color: colors.orangeValue,
+    },
+    badgeTextActive: {
+      color: colors.orangeValue,
+    },
+  };
+}
 
 export const createStyles = ({
   colors,
