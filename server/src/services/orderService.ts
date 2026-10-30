@@ -8,6 +8,7 @@ import {
   getPaymentIntent,
 } from '../models/paymentIntentModel';
 import {
+  claimOrderPlacedNotification,
   findOrderByOrderId,
   listCancelledOrdersDescending,
   listDoneOrdersDescending,
@@ -236,15 +237,14 @@ export async function createOrderForPaidIntent(input: {
         }
 
         if (input.notifyUser && !claim.order.userNotifiedAt) {
-          await sendOrderPlacedUserNotification(
-            claim.order,
-            typeof input.fcmToken === 'string' ? input.fcmToken : undefined,
+          const notificationClaim = await claimOrderPlacedNotification(
+            claim.order.orderId,
           );
-          if (claim.orderDocId) {
-            await getCanteenFirestore()
-              .collection('orders')
-              .doc(claim.orderDocId)
-              .update({ userNotifiedAt: new Date().toISOString() });
+          if (notificationClaim === 'claimed') {
+            await sendOrderPlacedUserNotification(
+              claim.order,
+              typeof input.fcmToken === 'string' ? input.fcmToken : undefined,
+            );
           }
         }
       } else {
