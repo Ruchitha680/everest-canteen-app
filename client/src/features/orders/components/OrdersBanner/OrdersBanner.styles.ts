@@ -6,10 +6,10 @@ export type OrdersBannerTone = 'info' | 'warning' | 'error';
 
 export const createStyles = ({
   colors,
-  fonts,
   radius,
   shadow,
   spacing,
+  typography,
 }: Theme) =>
   StyleSheet.create({
     wrapper: {
@@ -49,9 +49,9 @@ export const createStyles = ({
     message: {
       flex: 1,
       minWidth: 0,
-      fontFamily: fonts.semibold,
-      fontSize: 13,
-      lineHeight: 18,
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeightFor(typography.size.sm),
       color: colors.heading,
     },
   });

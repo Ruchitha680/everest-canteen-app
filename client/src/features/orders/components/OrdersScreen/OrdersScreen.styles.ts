@@ -79,7 +79,7 @@ export function createOrdersSegmentOverrides(
 }
 
 export const createStyles = (
-  { colors, dimensions, spacing, typography }: Theme,
+  { colors, dimensions, spacing }: Theme,
   { compact }: ResponsiveOptions,
 ) =>
   StyleSheet.create({
@@ -101,23 +101,5 @@ export const createStyles = (
     },
     list: {
       flex: 1,
-    },
-    pausedMessage: {
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.sm,
-      textAlign: 'center',
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
-      color: colors.delete,
-      marginTop: spacing.sm,
-    },
-    cancelNotice: {
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.sm,
-      textAlign: 'center',
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
-      color: colors.textSecondary,
-      marginTop: spacing.sm,
     },
   });
