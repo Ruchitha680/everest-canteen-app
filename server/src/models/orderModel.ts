@@ -302,6 +302,20 @@ export async function transitionOrderToAccepted(
 
 export type OrderReminderClaimOutcome = 'claimed' | 'missing' | 'not-eligible';
 
+export async function claimOrderPlacedNotification(
+  orderId: string,
+): Promise<OrderReminderClaimOutcome> {
+  return (await runOrderTransition(orderId, (current) => {
+    if (current.userNotifiedAt) {
+      return { outcome: 'not-eligible' };
+    }
+    return {
+      outcome: 'claimed',
+      patch: { userNotifiedAt: new Date().toISOString() },
+    };
+  })) as OrderReminderClaimOutcome;
+}
+
 export async function claimChefOrderReminder(
   orderId: string,
 ): Promise<OrderReminderClaimOutcome> {

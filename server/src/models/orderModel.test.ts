@@ -1,4 +1,5 @@
 import {
+  claimOrderPlacedNotification,
   claimOrderRefundAttempt,
   claimChefOrderReminder,
   deleteOrderById,
@@ -537,6 +538,29 @@ describe('orderModel', () => {
 
       expect([first, second].sort()).toStrictEqual(['conflict', 'updated']);
       expect(harness.txUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('claims the order-placed notification only once', async () => {
+      const harness = setupTransaction(ORDER);
+
+      await expect(claimOrderPlacedNotification('ORD-1234')).resolves.toBe(
+        'claimed',
+      );
+      await expect(claimOrderPlacedNotification('ORD-1234')).resolves.toBe(
+        'not-eligible',
+      );
+
+      expect(harness.state()?.userNotifiedAt).toEqual(expect.any(String));
+      expect(harness.txUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports missing when claiming the order-placed notification for an unknown order', async () => {
+      const harness = setupTransaction(null);
+
+      await expect(claimOrderPlacedNotification('ORD-9999')).resolves.toBe(
+        'missing',
+      );
+      expect(harness.txUpdate).not.toHaveBeenCalled();
     });
 
     it('claims a chef reminder only once while the order is Confirmed', async () => {

@@ -4,6 +4,7 @@ import {
   getPaymentIntent,
 } from '../models/paymentIntentModel';
 import {
+  claimOrderPlacedNotification,
   findOrderByOrderId,
   listCancelledOrdersDescending,
   listDoneOrdersDescending,
@@ -35,6 +36,7 @@ jest.mock('../models/paymentIntentModel', () => ({
 }));
 
 jest.mock('../models/orderModel', () => ({
+  claimOrderPlacedNotification: jest.fn(),
   findOrderByOrderId: jest.fn(),
   listCancelledOrdersDescending: jest.fn(),
   listDoneOrdersDescending: jest.fn(),
@@ -150,6 +152,9 @@ function cancelledOrderDocument(
 
 const mockGetPaymentIntent = jest.mocked(getPaymentIntent);
 const mockClaimIntent = jest.mocked(claimPaymentIntentAndCreateOrder);
+const mockClaimOrderPlacedNotification = jest.mocked(
+  claimOrderPlacedNotification,
+);
 const mockFindOrder = jest.mocked(findOrderByOrderId);
 const mockListKitchen = jest.mocked(listKitchenOrdersNewestFirst);
 const mockListDone = jest.mocked(listDoneOrdersDescending);
@@ -226,6 +231,7 @@ function setupHappyPath(): void {
     },
   );
 
+  mockClaimOrderPlacedNotification.mockResolvedValue('claimed');
   mockSendOrderPlacedUserNotification.mockResolvedValue(undefined);
   mockSendNewOrderToChefs.mockResolvedValue(undefined);
 
@@ -300,6 +306,7 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
     mockGetKeyId.mockReset();
     mockGetKeySecret.mockReset();
     mockGetCanteenFirestore.mockReset();
+    mockClaimOrderPlacedNotification.mockReset();
     mockSendOrderPlacedUserNotification.mockReset();
     mockSendNewOrderToChefs.mockReset();
 
@@ -393,6 +400,22 @@ describe('orderService.confirmPaymentAndCreateOrder', () => {
         uid: 'user-1',
       }),
     );
+  });
+
+  it('skips the user notification when another request already claimed it', async () => {
+    setupHappyPath();
+    mockClaimOrderPlacedNotification.mockResolvedValueOnce('not-eligible');
+
+    await confirmPaymentAndCreateOrder('user-1', {
+      ...CONFIRMATION,
+      razorpaySignature: signatureFor(
+        CONFIRMATION.razorpayOrderId,
+        CONFIRMATION.razorpayPaymentId,
+      ),
+    });
+
+    expect(mockSendOrderPlacedUserNotification).not.toHaveBeenCalled();
+    expect(mockSendNewOrderToChefs).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the order successful when notification sending throws (FR-008)', async () => {
@@ -839,6 +862,7 @@ describe('orderService.resolvePaymentStatus', () => {
     mockGetKeyId.mockReset();
     mockGetKeySecret.mockReset();
     mockGetCanteenFirestore.mockReset();
+    mockClaimOrderPlacedNotification.mockReset();
     mockSendOrderPlacedUserNotification.mockReset();
     mockSendNewOrderToChefs.mockReset();
 
@@ -863,6 +887,7 @@ describe('orderService.resolvePaymentStatus', () => {
       },
     );
 
+    mockClaimOrderPlacedNotification.mockResolvedValue('claimed');
     mockSendOrderPlacedUserNotification.mockResolvedValue(undefined);
     mockSendNewOrderToChefs.mockResolvedValue(undefined);
 
@@ -2304,6 +2329,7 @@ describe('orderService.createOrderForPaidIntent cooking requests', () => {
     mockGetKeyId.mockReset();
     mockGetKeySecret.mockReset();
     mockGetCanteenFirestore.mockReset();
+    mockClaimOrderPlacedNotification.mockReset();
     mockSendOrderPlacedUserNotification.mockReset();
     mockSendNewOrderToChefs.mockReset();
   });

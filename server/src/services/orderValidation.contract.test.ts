@@ -7,6 +7,7 @@ import {
 import { getMenuItem } from '../models/menuModel';
 import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
 import { getCanteenFirestore } from '../config/firebase';
+import { claimOrderPlacedNotification } from '../models/orderModel';
 import {
   sendNewOrderToChefs,
   sendOrderPlacedUserNotification,
@@ -17,6 +18,10 @@ jest.mock('../models/paymentIntentModel', () => ({
   getPaymentIntent: jest.fn(),
 }));
 jest.mock('../models/menuModel', () => ({ getMenuItem: jest.fn() }));
+jest.mock('../models/orderModel', () => ({
+  ...jest.requireActual('../models/orderModel'),
+  claimOrderPlacedNotification: jest.fn(),
+}));
 jest.mock('../config/env', () => ({
   getRazorpayKeyId: jest.fn(),
   getRazorpayKeySecret: jest.fn(),
@@ -48,6 +53,9 @@ const mockGetMenuItem = jest.mocked(getMenuItem);
 const mockGetKeyId = jest.mocked(getRazorpayKeyId);
 const mockGetKeySecret = jest.mocked(getRazorpayKeySecret);
 const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
+const mockClaimOrderPlacedNotification = jest.mocked(
+  claimOrderPlacedNotification,
+);
 const mockSendOrderPlacedUserNotification = jest.mocked(
   sendOrderPlacedUserNotification,
 );
@@ -114,6 +122,8 @@ beforeEach(() => {
   mockGetKeyId.mockReset();
   mockGetKeySecret.mockReset();
   mockGetCanteenFirestore.mockReset();
+  mockClaimOrderPlacedNotification.mockReset();
+  mockClaimOrderPlacedNotification.mockResolvedValue('claimed');
   mockSendOrderPlacedUserNotification.mockReset();
   mockSendNewOrderToChefs.mockReset();
 
