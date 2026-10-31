@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { dimensions } from '../../theme/dimensions';
 import { motion } from '../../theme/motion';
-import { createStyles } from './AppModal.styles';
+import { createStyles, resolveDialogMaxWidth } from './AppModal.styles';
 
 interface AppModalProps {
   visible: boolean;
@@ -29,6 +29,7 @@ interface AppModalProps {
   children: React.ReactNode;
   maxWidth?: number;
   closeOnOutsidePress?: boolean;
+  presentation?: 'auto' | 'dialog';
 }
 
 const SETTLE_DELAY_MS = 300;
@@ -39,6 +40,7 @@ export function AppModal({
   children,
   maxWidth,
   closeOnOutsidePress = true,
+  presentation = 'auto',
 }: AppModalProps) {
   const theme = useTheme();
   const isAndroid = Platform.OS === 'android';
@@ -151,7 +153,10 @@ export function AppModal({
     }
   }, [visible, isAndroid]);
 
-  const isDialog = Platform.OS === 'web' || width > dimensions.mobileMaxWidth;
+  const isDialog =
+    presentation === 'dialog' ||
+    Platform.OS === 'web' ||
+    width > dimensions.mobileMaxWidth;
   const panelLayout = useRef({ x: 0, y: 0, width: 0, height: 0 });
 
   const panelMaxHeight = useMemo(() => {
@@ -217,10 +222,14 @@ export function AppModal({
     [],
   );
 
+  const resolvedMaxWidth = isDialog
+    ? resolveDialogMaxWidth(theme, width, maxWidth)
+    : maxWidth;
+
   const panelStyle = [
     styles.panel,
     isDialog ? styles.dialog : styles.sheet,
-    maxWidth !== undefined ? { maxWidth } : null,
+    resolvedMaxWidth !== undefined ? { maxWidth: resolvedMaxWidth } : null,
     !isDialog && {
       paddingBottom: Math.max(insets.bottom, theme.spacing.lg),
     },

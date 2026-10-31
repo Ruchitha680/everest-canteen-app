@@ -1,8 +1,10 @@
 import { act } from 'react';
+import { Dimensions } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { spacing } from '../../../../theme/spacing';
 import { CustomizeOrderDialog } from './CustomizeOrderDialog';
 
 interface RenderOverrides {
@@ -132,5 +134,39 @@ describe('CustomizeOrderDialog', () => {
     const { tree } = await renderDialog();
 
     expect(findInput(tree).props.accessibilityLabel).toBeUndefined();
+  });
+
+  it('presents as an inset dialog on a phone-sized viewport', async () => {
+    const originalWindow = Dimensions.get('window');
+    const viewportWidth = 393;
+    act(() => {
+      Dimensions.set({
+        window: { ...originalWindow, width: viewportWidth },
+      });
+    });
+    try {
+      const { tree } = await renderDialog();
+
+      expect(
+        tree.root.findByProps({ testID: 'bottom-sheet-avoid' }).props.style,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ justifyContent: 'center' }),
+        ]),
+      );
+      expect(
+        tree.root.findByProps({ testID: 'bottom-sheet-panel' }).props.style,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            maxWidth: viewportWidth - spacing.xl * 2,
+          }),
+        ]),
+      );
+    } finally {
+      act(() => {
+        Dimensions.set({ window: originalWindow });
+      });
+    }
   });
 });

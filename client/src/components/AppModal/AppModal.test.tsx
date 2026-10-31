@@ -235,4 +235,70 @@ describe('AppModal', () => {
       });
     }
   });
+
+  it('centres a requested dialog with edge gutters on a phone viewport', async () => {
+    const originalWindow = Dimensions.get('window');
+    const viewportWidth = 393;
+    act(() => {
+      Dimensions.set({
+        window: { ...originalWindow, width: viewportWidth },
+      });
+    });
+    try {
+      const tree = await renderModal(
+        { presentation: 'dialog', maxWidth: 420 },
+        viewportWidth,
+      );
+
+      expect(
+        tree.root.findByProps({ testID: 'bottom-sheet-avoid' }).props.style,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ justifyContent: 'center' }),
+        ]),
+      );
+      expect(panelOf(tree).props.style).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            maxWidth: viewportWidth - spacing.xl * 2,
+          }),
+        ]),
+      );
+    } finally {
+      act(() => {
+        Dimensions.set({ window: originalWindow });
+      });
+    }
+  });
+
+  it('keeps an explicit dialog width inside the viewport gutters', async () => {
+    const originalWindow = Dimensions.get('window');
+    const originalOS = Platform.OS;
+    const viewportWidth = 393;
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    act(() => {
+      Dimensions.set({
+        window: { ...originalWindow, width: viewportWidth },
+      });
+    });
+    try {
+      const tree = await renderModal({ maxWidth: 420 }, viewportWidth);
+
+      expect(panelOf(tree).props.style).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            maxWidth: viewportWidth - spacing.xl * 2,
+          }),
+        ]),
+      );
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        value: originalOS,
+        configurable: true,
+      });
+      act(() => {
+        Dimensions.set({ window: originalWindow });
+      });
+    }
+  });
 });
