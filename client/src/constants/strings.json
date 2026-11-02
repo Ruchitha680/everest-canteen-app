@@ -25,8 +25,8 @@
     "unavailableDismissLabel": "Dismiss unavailable items warning",
     "addMoreItems": "Add more items",
     "addMoreItemsAccessibilityLabel": "Add more items",
-    "editNote": "Edit note",
-    "editNoteAccessibilityLabel": "Edit cooking note"
+    "addNote": "Add note",
+    "addNoteAccessibilityLabel": "Add cooking note"
   },
   "auth": {
     "appName": "E. Canteen",

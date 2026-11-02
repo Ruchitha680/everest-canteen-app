@@ -117,6 +117,8 @@ export function CartOrderCard({
 
   const cart = useCart();
 
+  const hasRequest = cart.cookingRequest.trim().length > 0;
+
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
   return (
@@ -190,24 +192,26 @@ export function CartOrderCard({
           </Text>
         </Pressable>
 
-        <Pressable
-          testID="cart-customize"
-          onPress={() => setCustomizeOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={strings.checkout.editNoteAccessibilityLabel}
-          style={styles.editNoteButton}
-          hitSlop={8}
-        >
-          <MaterialIcons
-            name="edit-note"
-            size={16}
-            color={theme.colors.accent}
-          />
+        {hasRequest ? null : (
+          <Pressable
+            testID="cart-customize"
+            onPress={() => setCustomizeOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={strings.checkout.addNoteAccessibilityLabel}
+            style={styles.noteButton}
+            hitSlop={8}
+          >
+            <MaterialIcons
+              name="note-add"
+              size={16}
+              color={theme.colors.accent}
+            />
 
-          <Text style={styles.editNoteLabel} numberOfLines={1}>
-            {strings.checkout.editNote}
-          </Text>
-        </Pressable>
+            <Text style={styles.noteLabel} numberOfLines={1}>
+              {strings.checkout.addNote}
+            </Text>
+          </Pressable>
+        )}
       </View>
 
       <CartSalesFooter totals={totals} isCompact={isCompact} />

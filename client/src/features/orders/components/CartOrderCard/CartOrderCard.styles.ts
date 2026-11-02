@@ -66,7 +66,7 @@ export const createStyles = (
       color: colors.accent,
       flexShrink: 1,
     },
-    editNoteButton: {
+    noteButton: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -79,7 +79,7 @@ export const createStyles = (
       borderRadius: radius.field,
       backgroundColor: colors.actionBg,
     },
-    editNoteLabel: {
+    noteLabel: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
       lineHeight: typography.lineHeight[14],
