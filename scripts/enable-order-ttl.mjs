@@ -18,6 +18,7 @@ import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 
 const TTL_HOURS = 72;
+const CANCELLED_REFUND_TTL_DAYS = 7;
 const BATCH_SIZE = 500;
 const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID ?? 'canteen';
 
@@ -131,6 +132,54 @@ async function main() {
 
   console.log(
     `✔ Done: TTL ACTIVE on orders.expireAt, ${backfilled} legacy order(s) backfilled`,
+  );
+
+  let cancelledBackfilled = 0;
+  cursor = undefined;
+
+  for (;;) {
+    const queryRef = db
+      .collection('orders')
+      .where('status', '==', 'Cancelled')
+      .where('refundStatus', '==', 'processed')
+      .limit(BATCH_SIZE);
+    const snapshot = await (
+      cursor ? queryRef.startAfter(cursor) : queryRef
+    ).get();
+
+    const docs = snapshot.docs.filter(
+      (doc) => !(doc.data().expireAt instanceof Timestamp),
+    );
+    if (docs.length > 0) {
+      const now = Date.now();
+      const batch = db.batch();
+      for (const doc of docs) {
+        const data = doc.data();
+        const processedMs = Date.parse(data.refundProcessedAt ?? '');
+        const cancelledMs = Date.parse(data.cancelledAt ?? '');
+        const baseMs = Number.isNaN(processedMs)
+          ? Number.isNaN(cancelledMs)
+            ? now
+            : cancelledMs
+          : processedMs;
+        const expireAt = Timestamp.fromDate(
+          new Date(baseMs + CANCELLED_REFUND_TTL_DAYS * 24 * 60 * 60 * 1000),
+        );
+        batch.update(doc.ref, { expireAt });
+      }
+      await batch.commit();
+      cancelledBackfilled += docs.length;
+      console.log(`✔ Backfilled ${docs.length} processed Cancelled order(s)`);
+    }
+
+    if (snapshot.size < BATCH_SIZE) {
+      break;
+    }
+    cursor = snapshot.docs[snapshot.docs.length - 1];
+  }
+
+  console.log(
+    `✔ Cancelled: ${cancelledBackfilled} processed order(s) received a 7-day expireAt`,
   );
 }
 
