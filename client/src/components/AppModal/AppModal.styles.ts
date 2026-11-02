@@ -1,6 +1,17 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
+export function resolveDialogMaxWidth(
+  { dimensions, spacing }: Pick<Theme, 'dimensions' | 'spacing'>,
+  viewportWidth: number,
+  requestedMaxWidth: number = dimensions.modalDialogMaxWidth,
+): number {
+  return Math.min(
+    requestedMaxWidth,
+    Math.max(0, viewportWidth - spacing.xl * 2),
+  );
+}
+
 export const createStyles = (
   { colors, radius, spacing, shadow, dimensions }: Theme,
   viewportWidth: number,
@@ -41,10 +52,7 @@ export const createStyles = (
       paddingHorizontal: spacing.xl,
     },
     dialog: {
-      maxWidth: Math.min(
-        dimensions.modalDialogMaxWidth,
-        Math.max(0, viewportWidth - spacing.xl * 2),
-      ),
+      maxWidth: resolveDialogMaxWidth({ dimensions, spacing }, viewportWidth),
       borderRadius: radius.card,
       paddingTop: spacing.xl,
       paddingHorizontal: spacing.xl,

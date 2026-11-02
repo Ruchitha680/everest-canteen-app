@@ -241,12 +241,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const mutate = useCallback((itemId: string, delta: number) => {
     setQuantities((current) => {
-      const next = clampQuantity((current[itemId] ?? 0) + delta);
-      const { [itemId]: _prev, ...rest } = current;
+      const currentQty = current[itemId] ?? 0;
+      const next = clampQuantity(currentQty + delta);
+      const existed = Object.prototype.hasOwnProperty.call(current, itemId);
+      if (!existed) {
+        if (next === 0) {
+          return current;
+        }
+        return { [itemId]: next, ...current };
+      }
       if (next === 0) {
+        const { [itemId]: _previous, ...rest } = current;
         return rest;
       }
-      return { [itemId]: next, ...rest };
+      if (next === currentQty) {
+        return current;
+      }
+      const updated: CartQuantities = {};
+      for (const key of Object.keys(current)) {
+        updated[key] = key === itemId ? next : (current[key] ?? 0);
+      }
+      return updated;
     });
   }, []);
 

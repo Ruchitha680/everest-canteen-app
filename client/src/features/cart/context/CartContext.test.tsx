@@ -1132,7 +1132,7 @@ describe('CartContext ordering', () => {
     ]);
   });
 
-  it('moves an existing item back to the front when it changes', async () => {
+  it('keeps an existing item in place when its quantity increases', async () => {
     mockLoadCart.mockResolvedValue({ 'item-1': 1, 'item-2': 1 });
     const session = await renderProbe();
 
@@ -1144,9 +1144,27 @@ describe('CartContext ordering', () => {
     await session.increment('item-2');
 
     expect(Object.keys(session.state().quantities)).toEqual([
-      'item-2',
       'item-1',
+      'item-2',
     ]);
+  });
+
+  it('keeps an existing item in place when its quantity decreases', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 2, 'item-2': 3 });
+    const session = await renderProbe();
+
+    expect(Object.keys(session.state().quantities)).toEqual([
+      'item-1',
+      'item-2',
+    ]);
+
+    await session.decrement('item-2');
+
+    expect(Object.keys(session.state().quantities)).toEqual([
+      'item-1',
+      'item-2',
+    ]);
+    expect(session.state().quantities['item-2']).toBe(2);
   });
 
   it('drops a line from the ordering once it reaches zero', async () => {

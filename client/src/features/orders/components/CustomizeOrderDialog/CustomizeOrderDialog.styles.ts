@@ -6,10 +6,12 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
     content: {
       alignSelf: 'stretch',
+      minWidth: 0,
       gap: spacing.sm,
       paddingBottom: 0,
     },
     title: {
+      ...typography.wrap,
       fontFamily: typography.family.bold,
       fontSize: typography.size.md,
       color: colors.heading,

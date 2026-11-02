@@ -41,6 +41,7 @@ export function CustomizeOrderDialog({
       onClose={onCancel}
       maxWidth={theme.dimensions.modalConfirmMaxWidth}
       closeOnOutsidePress={false}
+      presentation="dialog"
     >
       <View style={styles.content} testID="customize-order-dialog">
         <Text style={styles.title}>{strings.orders.customizeOrderTitle}</Text>
