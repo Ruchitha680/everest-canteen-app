@@ -43,9 +43,14 @@ export function useCartLines(): { lines: CartLine[]; totals: CartTotals } {
   );
 
   const totals = useMemo(() => {
-    const totalItems = lines.reduce((sum, line) => sum + line.qty, 0);
+    const payableLines = lines.filter((line) => !line.isUnavailable);
 
-    const amount = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+    const totalItems = payableLines.reduce((sum, line) => sum + line.qty, 0);
+
+    const amount = payableLines.reduce(
+      (sum, line) => sum + line.price * line.qty,
+      0,
+    );
 
     const countLabel =
       totalItems === 1
@@ -54,7 +59,7 @@ export function useCartLines(): { lines: CartLine[]; totals: CartTotals } {
 
     return {
       totalItems,
-      formattedTotal: `₹${amount.toFixed(2)}`,
+      formattedTotal: amount % 1 === 0 ? `₹${amount}` : `₹${amount.toFixed(2)}`,
       countLabel,
     };
   }, [lines]);

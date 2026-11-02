@@ -25,7 +25,7 @@ export function CartSalesFooter({ totals, isCompact }: CartSalesFooterProps) {
   return (
     <>
       <View style={styles.totalBand}>
-        <Text style={styles.totalLabel}>
+        <Text style={styles.totalLabel} testID="orders-total-count">
           {`${strings.orders.totalLabel} · ${totals.countLabel}`}
         </Text>
 

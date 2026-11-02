@@ -366,7 +366,7 @@ describe('CheckoutScreen', () => {
     ).toBeDefined();
     expect(
       tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
-    ).toBe('₹40.00');
+    ).toBe('₹40');
   });
 
   it('updates the grand total from the stepper and removes at minimum quantity', async () => {
@@ -388,7 +388,7 @@ describe('CheckoutScreen', () => {
     });
     expect(
       tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
-    ).toBe('₹40.00');
+    ).toBe('₹40');
 
     act(() => {
       tree.root
@@ -397,7 +397,7 @@ describe('CheckoutScreen', () => {
     });
     expect(
       tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
-    ).toBe('₹20.00');
+    ).toBe('₹20');
 
     act(() => {
       tree.root
@@ -456,7 +456,7 @@ describe('CheckoutScreen', () => {
     ).toBeDefined();
     expect(
       tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
-    ).toBe('₹55.00');
+    ).toBe('₹55');
   });
 
   it('uses singular wording when exactly one item is in the cart', async () => {
@@ -516,7 +516,7 @@ describe('CheckoutScreen', () => {
     expect(
       tree.root.findByProps({
         testID: 'place-order-amount',
-        children: '₹35.00',
+        children: '₹35',
       }),
     ).toBeDefined();
   });

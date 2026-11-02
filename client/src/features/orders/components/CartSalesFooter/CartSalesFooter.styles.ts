@@ -19,6 +19,8 @@ export const createStyles = (
       paddingHorizontal: spacing.lg,
       minHeight: 56,
       gap: spacing.sm,
+      borderTopWidth: 1,
+      borderTopColor: colors.cardBorderWarm,
     },
     totalLabel: {
       fontFamily: typography.family.medium,

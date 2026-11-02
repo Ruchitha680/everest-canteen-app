@@ -233,7 +233,7 @@ describe('CheckoutScreen reactive item removal', () => {
     expect(isItemInCart(tree, 'item-1')).toBe(true);
     expect(
       tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
-    ).toBe('₹40.00');
+    ).toBe('₹40');
 
     mockMenuItems = [
       {
