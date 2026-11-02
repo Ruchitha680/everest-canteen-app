@@ -42,6 +42,8 @@ This project allows the user to order food from the canteen where user can able 
 
 - Completed orders are automatically cleaned up after 72 hours (Firestore TTL).
 
+- Cancelled orders are automatically cleaned up 7 days after their refund is processed (Firestore TTL). Orders awaiting or retrying a refund are kept.
+
 - Admin can manage menu items, view all orders, and control the canteen's open/closed status.
 
 ## Tech Stack
@@ -52,7 +54,7 @@ This project allows the user to order food from the canteen where user can able 
 
 - **Backend** — [Node.js](https://nodejs.org) + [Express](https://expressjs.com) hosted as [Firebase Cloud Functions](https://firebase.google.com/docs/functions), using the [Firebase Admin SDK](https://firebase.google.com/docs/reference/admin/node).
 
-- **Database** — [Cloud Firestore](https://firebase.google.com/docs/firestore) with realtime menu/order sync; native TTL cleans up completed orders after 72 hours (spec 013).
+- **Database** — [Cloud Firestore](https://firebase.google.com/docs/firestore) with realtime menu/order sync; native TTL cleans up completed orders after 72 hours and processed cancelled orders after 7 days (specs 013 and 018).
 
 - **Authentication** — [Firebase Authentication](https://firebase.google.com/docs/auth) (email/password sign-up & sign-in, password reset).
 
@@ -194,7 +196,7 @@ Other quality gates:
 
 Run from the repository root:
 
-    npm run ttl:enable:dev   # activate the 72h Firestore TTL on orders + backfill legacy done orders
+    npm run ttl:enable:dev   # activate Firestore TTL on orders + backfill legacy done and processed cancelled orders
     npm run seed:menu        # seed the menu from server/scripts/menu-items.json
     npm run menu:export-seed # regenerate menu-items.json from the live menu
     npm run menu:images:migrate       # upload the seed photos to Cloud Storage + backfill imageUrl (spec 017)
