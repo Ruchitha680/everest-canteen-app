@@ -22,6 +22,8 @@ import { useMenuData } from '../../src/features/menu/context/MenuDataContext';
 
 import { usePaymentLock } from '../../src/features/orders/context/PaymentLockContext';
 
+import { useOngoingOrderCount } from '../../src/features/orders/hooks/useOngoingOrderCount';
+
 import { AppHeader } from '../../src/features/menu/components/AppHeader/AppHeader';
 
 import { BottomTabBar } from '../../src/features/menu/components/BottomTabBar/BottomTabBar';
@@ -81,6 +83,7 @@ const MemoizedAppHeader = memo(
     prev.activeTab === next.activeTab &&
     prev.status === next.status &&
     prev.isSavingStatus === next.isSavingStatus &&
+    prev.ordersCount === next.ordersCount &&
     prev.disabled === next.disabled,
 );
 
@@ -89,7 +92,10 @@ const MemoizedBottomTabBar = memo(
   (
     prev: React.ComponentProps<typeof BottomTabBar>,
     next: React.ComponentProps<typeof BottomTabBar>,
-  ) => prev.activeTab === next.activeTab && prev.disabled === next.disabled,
+  ) =>
+    prev.activeTab === next.activeTab &&
+    prev.ordersCount === next.ordersCount &&
+    prev.disabled === next.disabled,
 );
 
 export default function TabsLayout() {
@@ -113,10 +119,12 @@ export default function TabsLayout() {
 
   const { isLocked } = usePaymentLock();
 
+  const ongoingOrderCount = useOngoingOrderCount();
+
   const colorScheme = useActiveColorScheme();
 
   const showStatusToggle = role === 'chef';
-
+  const ordersCount = role === 'chef' ? 0 : ongoingOrderCount;
   const headerBackdrop =
     activeTab === 'orders' ? theme.colors.pageBg : theme.colors.surface;
 
@@ -150,6 +158,7 @@ export default function TabsLayout() {
         status={status}
         isSavingStatus={showStatusToggle ? isSavingStatus : false}
         onToggleStatus={toggleStatus}
+        ordersCount={ordersCount}
         disabled={isLocked}
       />
 
@@ -161,6 +170,7 @@ export default function TabsLayout() {
         <MemoizedBottomTabBar
           activeTab={activeTab}
           onSelect={handleSelectTab}
+          ordersCount={ordersCount}
           disabled={isLocked}
         />
       ) : null}
