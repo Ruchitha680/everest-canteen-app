@@ -88,10 +88,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
             permission and push delivery are actually allowed. */}
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta
-          name="apple-mobile-web-app-status-bar-style"
-          content="black-translucent"
-        />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="E. Canteen" />
         <script
           dangerouslySetInnerHTML={{
