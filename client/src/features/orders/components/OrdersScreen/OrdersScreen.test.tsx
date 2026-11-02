@@ -193,44 +193,7 @@ describe('OrdersScreen', () => {
     ).toBeDefined();
   });
 
-  it('derives the ongoing badge from the list when no counts arrive', async () => {
-    const paidOrder: OrderSummary = {
-      orderId: 'ORD-1',
-      uid: 'user-1',
-      status: 'Confirmed',
-      createdAt: '2026-08-24T03:00:00.000Z',
-      items: [],
-      amountPaise: 2000,
-      currency: 'INR',
-    };
-
-    mockStoredUserOrders = [
-      paidOrder,
-      {
-        ...paidOrder,
-        orderId: 'ORD-2',
-        razorpayOrderId: undefined,
-      },
-      {
-        ...paidOrder,
-        orderId: 'ORD-3',
-        status: 'Done',
-      },
-    ];
-
-    const tree = await renderOrders();
-
-    act(() => {
-      tree.root.findByProps({ children: 'role' }).props.onPress();
-    });
-
-    const options = tree.root.findByType(SegmentedToggle).props
-      .options as Array<{ key: string; badge?: number }>;
-
-    expect(options.find((option) => option.key === 'ongoing')?.badge).toBe(2);
-  });
-
-  it('does not show badge counts for delivered and cancelled tabs', async () => {
+  it('does not render badge counts on any status tab', async () => {
     const baseOrder: OrderSummary = {
       orderId: 'ORD-1',
       uid: 'user-1',
@@ -243,8 +206,8 @@ describe('OrdersScreen', () => {
 
     mockStoredUserOrders = [
       baseOrder,
-      { ...baseOrder, orderId: 'ORD-2', status: 'Done' },
-      { ...baseOrder, orderId: 'ORD-3', status: 'Cancelled' },
+      { ...baseOrder, orderId: 'ORD-2' },
+      { ...baseOrder, orderId: 'ORD-3', status: 'Done' },
       { ...baseOrder, orderId: 'ORD-4', status: 'Cancelled' },
     ];
 
@@ -257,12 +220,7 @@ describe('OrdersScreen', () => {
     const options = tree.root.findByType(SegmentedToggle).props
       .options as Array<{ key: string; badge?: number }>;
 
-    expect(
-      options.find((option) => option.key === 'delivered')?.badge,
-    ).toBeUndefined();
-    expect(
-      options.find((option) => option.key === 'cancelled')?.badge,
-    ).toBeUndefined();
+    expect(options.every((option) => option.badge === undefined)).toBe(true);
   });
 
   it('resets to the Ongoing tab when the screen regains focus', async () => {
