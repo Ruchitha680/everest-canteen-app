@@ -1,6 +1,5 @@
 import renderer, { act } from 'react-test-renderer';
 import { StyleSheet, Text } from 'react-native';
-
 import strings from '../../../../constants/strings.json';
 import { lightColors as colors } from '../../../../theme/colors';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
@@ -253,18 +252,16 @@ describe('OrderCard', () => {
   });
 
   it('renders a past order timestamp with both date and time', async () => {
-    const placedAt = new Date();
-    placedAt.setFullYear(placedAt.getFullYear() - 1);
-    placedAt.setMonth(5, 1);
-    placedAt.setHours(18, 42, 0, 0);
-    const expected = `1 Jun ${placedAt.getFullYear()} · 6:42 PM`;
+    const placedAt = new Date(2020, 5, 1, 18, 42, 0, 0);
 
     const tree = await renderCard({
       ...ORDER,
       createdAt: placedAt.toISOString(),
     });
 
-    expect(tree.root.findByProps({ children: expected })).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: '1 Jun 2020 · 6:42 PM' }),
+    ).toBeDefined();
   });
 
   it('renders quantity-prefixed lines with rupee amounts', async () => {
