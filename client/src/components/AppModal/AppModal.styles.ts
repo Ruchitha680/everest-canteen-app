@@ -15,6 +15,7 @@ export const createStyles = (
     },
     sheetSlide: {
       width: '100%',
+      maxHeight: '100%',
     },
     avoid: {
       flex: 1,
