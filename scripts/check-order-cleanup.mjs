@@ -139,6 +139,70 @@ async function main() {
         'them on its next run once PR #186 is merged and deployed.',
     );
   }
+
+  let cancelledTotal = 0;
+  let cancelledStale = 0;
+  let cancelledPending = 0;
+  let cancelledMissingExpireAt = 0;
+  let cancelledMissingProcessedAt = 0;
+  const cancelledSamples = [];
+  cursor = undefined;
+
+  for (;;) {
+    const queryRef = db
+      .collection('orders')
+      .where('status', '==', 'Cancelled')
+      .where('refundStatus', '==', 'processed')
+      .limit(BATCH_SIZE);
+    const snapshot = await (
+      cursor ? queryRef.startAfter(cursor) : queryRef
+    ).get();
+    if (snapshot.empty) {
+      break;
+    }
+
+    for (const doc of snapshot.docs) {
+      const data = doc.data();
+      cancelledTotal += 1;
+      const expire = data.expireAt instanceof Timestamp ? data.expireAt : null;
+      if (!expire) {
+        cancelledMissingExpireAt += 1;
+      } else if (expire.toMillis() < now) {
+        cancelledStale += 1;
+        if (cancelledSamples.length < 5) {
+          cancelledSamples.push({
+            id: doc.id,
+            refundProcessedAt: data.refundProcessedAt ?? null,
+            expireAt: expire.toDate().toISOString(),
+          });
+        }
+      } else {
+        cancelledPending += 1;
+      }
+      if (!data.refundProcessedAt) {
+        cancelledMissingProcessedAt += 1;
+      }
+    }
+
+    cursor = snapshot.docs[snapshot.docs.length - 1];
+    if (snapshot.size < BATCH_SIZE) {
+      break;
+    }
+  }
+
+  console.log(`✔ Processed Cancelled orders scanned: ${cancelledTotal}`);
+  console.log(`✔ Still stale (expireAt in the past): ${cancelledStale}`);
+  console.log(`✔ Within window (expireAt in the future): ${cancelledPending}`);
+  console.log(`✔ Missing expireAt: ${cancelledMissingExpireAt}`);
+  console.log(`✔ Missing refundProcessedAt: ${cancelledMissingProcessedAt}`);
+  if (cancelledSamples.length > 0) {
+    console.log('✔ Sample of stale processed Cancelled docs still present:');
+    for (const sample of cancelledSamples) {
+      console.log(
+        `   - ${sample.id} refundProcessedAt=${sample.refundProcessedAt} expireAt=${sample.expireAt}`,
+      );
+    }
+  }
 }
 
 main().catch((error) => {
