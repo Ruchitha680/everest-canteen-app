@@ -249,7 +249,7 @@ function expectOutsideScrollingBody(
 }
 
 describe('CheckoutScreen responsive layout and theming', () => {
-  it('lets the shell span the full width so the header reaches both screen edges', async () => {
+  it('lets the shell span the full page width', async () => {
     const tree = await renderCheckout();
 
     const style = flatStyle(shellNode(tree)!);
@@ -259,26 +259,36 @@ describe('CheckoutScreen responsive layout and theming', () => {
     expect(style.paddingHorizontal).toBeUndefined();
   });
 
-  it('keeps the header edge to edge when the palette is dark', async () => {
+  it('matches the body card width when the palette is dark', async () => {
     const tree = await renderCheckout('dark');
 
     const header = flatStyle(
       tree.root.findByProps({ testID: 'checkout-header' }),
     );
+    expect(header.maxWidth).toBe(dimensions.menuCardMaxWidth - spacing.xl * 2);
+    expect(header.alignSelf).toBe('center');
     expect(header.width).toBe('100%');
-    expect(header.maxWidth).toBeUndefined();
   });
 
-  it('caps the header content and the checkout content at the menu card width', async () => {
+  it('makes the header exactly as wide as the body cards', async () => {
     const tree = await renderCheckout();
 
-    for (const testID of ['checkout-header-inner', 'checkout-content-inner']) {
-      const inner = flatStyle(tree.root.findByProps({ testID }));
-      expect(inner.maxWidth).toBe(dimensions.menuCardMaxWidth);
-      expect(inner.alignSelf).toBe('center');
-      expect(inner.width).toBe('100%');
-      expect(inner.paddingHorizontal).toBe(spacing.xl);
-    }
+    const header = flatStyle(
+      tree.root.findByProps({ testID: 'checkout-header' }),
+    );
+    const content = flatStyle(
+      tree.root.findByProps({ testID: 'checkout-content-inner' }),
+    );
+    const footer = flatStyle(
+      tree.root.findByProps({ testID: 'place-order-footer' }),
+    );
+
+    expect(header.maxWidth).toBe(
+      (content.maxWidth as number) - (content.paddingHorizontal as number) * 2,
+    );
+    expect(header.maxWidth).toBe(
+      (footer.maxWidth as number) - (footer.paddingHorizontal as number) * 2,
+    );
   });
 
   it('still sizes the Place Order button on a narrow viewport', async () => {
@@ -301,18 +311,22 @@ describe('CheckoutScreen responsive layout and theming', () => {
     expectOutsideScrollingBody(tree, 'checkout-header');
   });
 
-  it('gives the header content, the scrolling content and the Place Order bar one width', async () => {
+  it('gives the header the same width as the cart and Place Order content', async () => {
     const tree = await renderCheckout();
 
-    for (const testID of [
-      'checkout-header-inner',
-      'checkout-content-inner',
-      'place-order-footer',
-    ]) {
+    const header = flatStyle(
+      tree.root.findByProps({ testID: 'checkout-header' }),
+    );
+    expect(header.maxWidth).toBe(dimensions.menuCardMaxWidth - spacing.xl * 2);
+    expect(header.alignSelf).toBe('center');
+    expect(header.width).toBe('100%');
+
+    for (const testID of ['checkout-content-inner', 'place-order-footer']) {
       const bar = flatStyle(tree.root.findByProps({ testID }));
       expect(bar.maxWidth).toBe(dimensions.menuCardMaxWidth);
       expect(bar.alignSelf).toBe('center');
       expect(bar.width).toBe('100%');
+      expect(bar.paddingHorizontal).toBe(spacing.xl);
     }
 
     const body = flatStyle(bodyNode(tree)!);
