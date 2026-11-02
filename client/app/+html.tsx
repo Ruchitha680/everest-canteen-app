@@ -70,7 +70,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
         />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/app-icon-192.png" />
-        <meta name="theme-color" content="#065F46" />
+        <meta name="theme-color" content="#E3A73B" />
         {FONT_FACES.map(({ family, src }) => (
           <link
             key={`preload-${family}`}
@@ -96,7 +96,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var color=dark?'#1C1C1E':'#E3A73B';var d=document.documentElement;d.style.backgroundColor=color;if(document.body){document.body.style.backgroundColor=color;}}catch(e){}})();",
+              "(function(){try{var mq=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)');function apply(){var color=mq&&mq.matches?'#1C1C1E':'#E3A73B';var d=document.documentElement;d.style.backgroundColor=color;if(document.body){document.body.style.backgroundColor=color;}var metas=document.querySelectorAll('meta[name=\"theme-color\"]');for(var i=0;i<metas.length;i++){metas[i].setAttribute('content',color);}}apply();if(mq){if(mq.addEventListener){mq.addEventListener('change',apply);}else if(mq.addListener){mq.addListener(apply);}}}catch(e){}})();",
           }}
         />
         <ScrollViewStyleReset />
