@@ -133,13 +133,13 @@ describe('ScreenBackHeader', () => {
     expect(icon.props.size).toBe(20);
   });
 
-  it('spans the full screen width while the inner content caps at the menu card width', async () => {
+  it('matches the width of the body content while padding its own content to the body column', async () => {
     const { tree } = await renderHeader();
 
     const bar = flatStyle(tree.root.findByProps({ testID: 'profile-header' }));
+    expect(bar.maxWidth).toBe(dimensions.menuCardMaxWidth - spacing.xl * 2);
+    expect(bar.alignSelf).toBe('center');
     expect(bar.width).toBe('100%');
-    expect(bar.maxWidth).toBeUndefined();
-    expect(bar.paddingHorizontal).toBeUndefined();
 
     const inner = flatStyle(
       tree.root.findByProps({ testID: 'profile-header-inner' }),
