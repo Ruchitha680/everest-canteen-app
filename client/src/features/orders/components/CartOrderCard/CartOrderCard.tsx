@@ -37,6 +37,7 @@ interface CartOrderCardProps {
   lines: CartLine[];
   totals: CartTotals;
   isCompact: boolean;
+  onAddMoreItems?: () => void;
 }
 
 interface GhostLine {
@@ -53,6 +54,7 @@ export function CartOrderCard({
   lines,
   totals,
   isCompact,
+  onAddMoreItems,
 }: CartOrderCardProps) {
   const theme = useTheme();
 
@@ -170,22 +172,43 @@ export function CartOrderCard({
             </Pressable>
           </Tooltip>
         </View>
-      ) : (
+      ) : null}
+
+      <View style={styles.actionsRow}>
+        <Pressable
+          testID="checkout-add-more-items"
+          onPress={onAddMoreItems}
+          accessibilityRole="button"
+          accessibilityLabel={strings.checkout.addMoreItemsAccessibilityLabel}
+          style={styles.addMoreButton}
+          hitSlop={8}
+        >
+          <MaterialIcons name="add" size={18} color={theme.colors.accent} />
+
+          <Text style={styles.addMoreLabel} numberOfLines={1}>
+            {strings.checkout.addMoreItems}
+          </Text>
+        </Pressable>
+
         <Pressable
           testID="cart-customize"
           onPress={() => setCustomizeOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={strings.orders.customizeOrderAccessibilityLabel}
-          style={styles.customizeButton}
+          accessibilityLabel={strings.checkout.editNoteAccessibilityLabel}
+          style={styles.editNoteButton}
           hitSlop={8}
         >
-          <MaterialIcons name="notes" size={14} color={theme.colors.accent} />
+          <MaterialIcons
+            name="edit-note"
+            size={16}
+            color={theme.colors.accent}
+          />
 
-          <Text style={styles.customizeLabel}>
-            {strings.orders.customizeOrder}
+          <Text style={styles.editNoteLabel} numberOfLines={1}>
+            {strings.checkout.editNote}
           </Text>
         </Pressable>
-      )}
+      </View>
 
       <CartSalesFooter totals={totals} isCompact={isCompact} />
 

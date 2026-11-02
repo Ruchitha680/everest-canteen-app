@@ -268,6 +268,31 @@ describe('CheckoutScreen unavailable cart lines', () => {
     expect(flatStyle(row).opacity).toBeLessThan(1);
   });
 
+  it('keeps the unavailable banner until it is explicitly dismissed', async () => {
+    const tree = await renderWithUnavailableLine();
+
+    expect(
+      tree.root.findByProps({ testID: 'checkout-unavailable-banner-body' })
+        .props.children,
+    ).toBe(strings.checkout.unavailableBodyOne.replace('{name}', 'Maggie'));
+
+    removeLine(tree, 'item-1');
+
+    expect(
+      tree.root.findByProps({ testID: 'checkout-unavailable-banner' }),
+    ).toBeDefined();
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'checkout-unavailable-banner-close' })
+        .props.onPress();
+    });
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'checkout-unavailable-banner' }),
+    ).toThrow();
+  });
+
   it('blocks the stepper but not removal for an unavailable line', async () => {
     const tree = await renderWithUnavailableLine();
 

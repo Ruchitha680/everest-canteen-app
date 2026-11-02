@@ -18,7 +18,15 @@
   },
   "checkout": {
     "title": "Checkout",
-    "empty": "Your cart is empty"
+    "empty": "Your cart is empty",
+    "unavailableTitle": "Some items aren't available today",
+    "unavailableBodyOne": "{name} is unavailable today. We've left them out of your total. Remove them or add something else.",
+    "unavailableBodyMany": "{names} are unavailable today. We've left them out of your total. Remove them or add something else.",
+    "unavailableDismissLabel": "Dismiss unavailable items warning",
+    "addMoreItems": "Add more items",
+    "addMoreItemsAccessibilityLabel": "Add more items",
+    "editNote": "Edit note",
+    "editNoteAccessibilityLabel": "Edit cooking note"
   },
   "auth": {
     "appName": "E. Canteen",
@@ -326,7 +334,7 @@
     "editCookingRequestTooltip": "Edit cooking instructions",
     "itemsCountOne": "{count} item",
     "itemsCountOther": "{count} items",
-    "placeOrder": "Place Order",
+    "placeOrder": "Place order",
     "servicePausedMessage": "Service is paused right now. We'll be back soon!",
     "confirmed": "Placed",
     "accepted": "Preparing",

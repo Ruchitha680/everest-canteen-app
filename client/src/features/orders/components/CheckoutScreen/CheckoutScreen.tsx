@@ -1,5 +1,5 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
-import { useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -24,12 +24,13 @@ import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
 import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 import { PlaceOrderButton } from '../PlaceOrderButton/PlaceOrderButton';
 import { ProcessingOverlay } from '../ProcessingOverlay/ProcessingOverlay';
+import { UnavailableItemsBanner } from '../UnavailableItemsBanner/UnavailableItemsBanner';
 
 import { useCartLines } from '../../hooks/useCartLines';
 import { useCheckout } from '../../hooks/useCheckout';
 import { useNotificationBanner } from '../../hooks/useNotificationBanner';
-import { useOrderRemovalToast } from '../../hooks/useOrderRemovalToast';
 import { useOngoingOrders } from '../../hooks/useOngoingOrders';
+import { useOrderRemovalToast } from '../../hooks/useOrderRemovalToast';
 import { useOrdersHistory } from '../../hooks/useOrdersHistory';
 
 import { createStyles } from './CheckoutScreen.styles';
@@ -64,6 +65,40 @@ export function CheckoutScreen({
   const { lines, totals } = useCartLines();
 
   const hasLines = lines.length > 0;
+
+  const unavailableNames = useMemo(
+    () => lines.filter((line) => line.isUnavailable).map((line) => line.name),
+    [lines],
+  );
+
+  const currentUnavailableKey = unavailableNames.join('|');
+
+  const [bannerNames, setBannerNames] = useState<string[]>([]);
+
+  const [dismissedUnavailableKey, setDismissedUnavailableKey] = useState<
+    string | null
+  >(null);
+
+  const unavailableKey = bannerNames.join('|');
+
+  if (
+    unavailableNames.length > 0 &&
+    currentUnavailableKey !== unavailableKey &&
+    currentUnavailableKey !== dismissedUnavailableKey
+  ) {
+    setBannerNames(unavailableNames);
+  }
+
+  const showUnavailableBanner =
+    bannerNames.length > 0 && dismissedUnavailableKey !== unavailableKey;
+
+  const handleAddMoreItems = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.push(`/menu?role=${role}`);
+    }
+  };
 
   const ownContact =
     profileState.status === 'ready' && profileState.profile
@@ -167,11 +202,23 @@ export function CheckoutScreen({
               testID="checkout-screen"
             >
               <View style={styles.inner} testID="checkout-content-inner">
+                {showUnavailableBanner ? (
+                  <UnavailableItemsBanner
+                    names={bannerNames}
+                    onDismiss={() => {
+                      setDismissedUnavailableKey(unavailableKey);
+                      setBannerNames([]);
+                    }}
+                    testID="checkout-unavailable-banner"
+                  />
+                ) : null}
+
                 {hasLines ? (
                   <CartOrderCard
                     lines={lines}
                     totals={totals}
                     isCompact={isCompact}
+                    onAddMoreItems={handleAddMoreItems}
                   />
                 ) : (
                   <View
