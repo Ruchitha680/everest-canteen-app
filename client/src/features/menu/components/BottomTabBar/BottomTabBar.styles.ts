@@ -28,7 +28,7 @@ export const createStyles = (
       borderRadius: radius.statusPill,
     },
     tabActive: {
-      backgroundColor: colors.accentSoft,
+      backgroundColor: colors.accent,
     },
     tabDisabled: {
       opacity: 0.5,
@@ -40,17 +40,23 @@ export const createStyles = (
     emoji: {
       fontSize: typography.size.md,
     },
-    ordersDot: {
+    ordersBadge: {
       position: 'absolute',
-      top: -2,
-      right: -8,
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-      backgroundColor: colors.accent,
+      top: -6,
+      right: -12,
+      minWidth: 18,
+      height: 18,
+      paddingHorizontal: 4,
+      borderRadius: 9,
+      backgroundColor: colors.onSplash,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    ordersDotWarning: {
-      backgroundColor: colors.danger,
+    ordersBadgeText: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size[12],
+      lineHeight: typography.lineHeight[12],
+      color: colors.card,
     },
     label: {
       fontFamily: typography.family.medium,
@@ -59,7 +65,7 @@ export const createStyles = (
     },
     labelActive: {
       fontFamily: typography.family.bold,
-      color: colors.accent,
+      color: colors.onPrimary,
     },
     labelDisabled: {
       color: colors.muted,
