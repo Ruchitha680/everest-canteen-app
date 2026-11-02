@@ -254,10 +254,10 @@ describe('OrderCard', () => {
 
   it('renders a past order timestamp with both date and time', async () => {
     const placedAt = new Date();
-    placedAt.setDate(placedAt.getDate() - 2);
+    placedAt.setFullYear(placedAt.getFullYear() - 1);
+    placedAt.setMonth(5, 1);
     placedAt.setHours(18, 42, 0, 0);
-    placedAt.setMonth(5);
-    const expected = `${placedAt.getDate()} Jun ${placedAt.getFullYear()} · 6:42 PM`;
+    const expected = `1 Jun ${placedAt.getFullYear()} · 6:42 PM`;
 
     const tree = await renderCard({
       ...ORDER,
