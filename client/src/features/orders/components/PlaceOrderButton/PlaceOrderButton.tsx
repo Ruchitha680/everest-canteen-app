@@ -1,7 +1,9 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 
+import strings from '../../../../constants/strings.json';
 import { useResponsive } from '../../../../utils/responsive';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './PlaceOrderButton.styles';
@@ -31,34 +33,46 @@ export function PlaceOrderButton({
 
   return (
     <View style={styles.area} testID="place-order-footer">
-      <Pressable
-        testID="place-order-button"
-        onPress={onPress}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={`${label} · ${amount}`}
-        accessibilityState={{ disabled }}
-        style={(state) => {
-          const { pressed, hovered } = state as typeof state & {
-            hovered?: boolean;
-          };
-
-          return [
-            styles.button,
-            (hovered || pressed) && styles.buttonHovered,
-            disabled && styles.buttonDisabled,
-          ];
-        }}
-      >
-        <View style={styles.content}>
-          <Text style={styles.label} testID="place-order-label">
-            {label}
-          </Text>
-          <Text style={styles.amount} testID="place-order-amount">
+      <View style={styles.row}>
+        <View style={styles.totalBlock}>
+          <Text style={styles.totalLabel}>{strings.orders.totalLabel}</Text>
+          <Text style={styles.totalAmount} testID="place-order-amount">
             {amount}
           </Text>
         </View>
-      </Pressable>
+
+        <Pressable
+          testID="place-order-button"
+          onPress={onPress}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} · ${amount}`}
+          accessibilityState={{ disabled }}
+          style={(state) => {
+            const { pressed, hovered } = state as typeof state & {
+              hovered?: boolean;
+            };
+
+            return [
+              styles.button,
+              (hovered || pressed) && styles.buttonHovered,
+              disabled && styles.buttonDisabled,
+            ];
+          }}
+        >
+          <View style={styles.content}>
+            <Text style={styles.label} testID="place-order-label">
+              {label}
+            </Text>
+            <MaterialIcons
+              name="arrow-forward"
+              size={18}
+              color={theme.colors.onPrimary}
+              testID="place-order-arrow"
+            />
+          </View>
+        </Pressable>
+      </View>
     </View>
   );
 }
