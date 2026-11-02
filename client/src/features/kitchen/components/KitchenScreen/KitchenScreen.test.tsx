@@ -179,6 +179,18 @@ function SessionRoleSetter({ role }: { role: 'user' | 'chef' }) {
   );
 }
 
+const mountedTrees: renderer.ReactTestRenderer[] = [];
+
+function unmountKitchen(tree: renderer.ReactTestRenderer): void {
+  const index = mountedTrees.indexOf(tree);
+  if (index >= 0) {
+    mountedTrees.splice(index, 1);
+  }
+  act(() => {
+    tree.unmount();
+  });
+}
+
 async function renderKitchen(
   isCompact = false,
   role: 'user' | 'chef' = 'chef',
@@ -198,8 +210,16 @@ async function renderKitchen(
     );
   });
 
+  mountedTrees.push(tree);
+
   return tree;
 }
+
+afterEach(() => {
+  for (const tree of mountedTrees.splice(0)) {
+    unmountKitchen(tree);
+  }
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -432,9 +452,7 @@ describe('KitchenScreen (009 chef queue)', () => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
     });
 
-    act(() => {
-      tree.unmount();
-    });
+    unmountKitchen(tree);
 
     expect(mockStopQueue).toHaveBeenCalledTimes(1);
   });
