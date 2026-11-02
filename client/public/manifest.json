@@ -6,8 +6,14 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#FFFFFF",
+  "background_color": "#E3A73B",
   "theme_color": "#E3A73B",
+  "user_preferences": {
+    "color_scheme_dark": {
+      "background_color": "#1C1C1E",
+      "theme_color": "#1C1C1E"
+    }
+  },
   "icons": [
     {
       "src": "/app-icon-192.png",
