@@ -4,6 +4,7 @@ import renderer from 'react-test-renderer';
 
 import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { darkColors, lightColors } from '../../../../theme/colors';
 import { dimensions } from '../../../../theme/dimensions';
 import { spacing } from '../../../../theme/spacing';
 import { BottomTabBar } from './BottomTabBar';
@@ -11,12 +12,18 @@ import { BottomTabBar } from './BottomTabBar';
 async function renderBar(
   activeTab: 'menu' | 'orders' | 'tickets',
   onSelect: (tab: 'menu' | 'orders' | 'tickets') => void,
+  ordersCount?: number,
+  colorScheme: 'light' | 'dark' = 'light',
 ) {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
-      <ThemeProvider>
-        <BottomTabBar activeTab={activeTab} onSelect={onSelect} />
+      <ThemeProvider colorScheme={colorScheme}>
+        <BottomTabBar
+          activeTab={activeTab}
+          onSelect={onSelect}
+          ordersCount={ordersCount}
+        />
       </ThemeProvider>,
     );
   });
@@ -60,6 +67,44 @@ describe('BottomTabBar', () => {
       const tree = await renderBar(activeTab, () => {});
       expect(() => tree.root.findByProps({ testID: 'orders-dot' })).toThrow();
     }
+  });
+
+  it('shows the ongoing order count on the orders tab', async () => {
+    const tree = await renderBar('menu', () => {}, 3);
+    const badge = tree.root.findByProps({ testID: 'tab-orders-badge' });
+
+    expect(badge.findByProps({ children: 3 })).toBeDefined();
+  });
+
+  it('hides the order count when it is zero or missing', async () => {
+    for (const ordersCount of [0, undefined] as const) {
+      const tree = await renderBar('menu', () => {}, ordersCount);
+      expect(() =>
+        tree.root.findByProps({ testID: 'tab-orders-badge' }),
+      ).toThrow();
+    }
+  });
+
+  it('inverts the order count badge colors per theme', async () => {
+    const light = await renderBar('menu', () => {}, 3, 'light');
+    const lightBadge = light.root.findByProps({ testID: 'tab-orders-badge' });
+    expect(StyleSheet.flatten(lightBadge.props.style).backgroundColor).toBe(
+      lightColors.onSplash,
+    );
+    expect(
+      StyleSheet.flatten(lightBadge.findByProps({ children: 3 }).props.style)
+        .color,
+    ).toBe(lightColors.card);
+
+    const dark = await renderBar('menu', () => {}, 3, 'dark');
+    const darkBadge = dark.root.findByProps({ testID: 'tab-orders-badge' });
+    expect(StyleSheet.flatten(darkBadge.props.style).backgroundColor).toBe(
+      darkColors.onSplash,
+    );
+    expect(
+      StyleSheet.flatten(darkBadge.findByProps({ children: 3 }).props.style)
+        .color,
+    ).toBe(darkColors.card);
   });
 
   it('reports tab presses for routing', async () => {
