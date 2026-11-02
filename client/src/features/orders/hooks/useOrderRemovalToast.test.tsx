@@ -85,7 +85,7 @@ describe('useOrderRemovalToast active flag', () => {
     expect(mockShow).not.toHaveBeenCalled();
   });
 
-  it('removes and announces once active turns true', () => {
+  it('leaves an unavailable item in the cart without announcing it', () => {
     mockItems = [MAGGIE];
     mockQuantities.value = { 'item-1': 1 };
 
@@ -95,15 +95,12 @@ describe('useOrderRemovalToast active flag', () => {
     mockItems = [{ ...MAGGIE, isAvailable: false }];
     setActive(tree, true);
 
-    expect(mockRemove).toHaveBeenCalledWith('item-1');
-    expect(mockShow).toHaveBeenCalledWith(
-      strings.orders.itemHidden.replace('{name}', 'Maggie'),
-      expect.objectContaining({ mergeKey: 'item-removal' }),
-    );
+    expect(mockRemove).not.toHaveBeenCalled();
+    expect(mockShow).not.toHaveBeenCalled();
   });
 
   it('dismisses an already-shown toast when active turns false', () => {
-    mockItems = [{ ...MAGGIE, isAvailable: false }];
+    mockItems = [];
     mockQuantities.value = { 'item-1': 1 };
 
     const tree = renderProbe(true);
@@ -121,12 +118,12 @@ describe('useOrderRemovalToast active flag', () => {
     const tree = renderProbe(true);
     expect(mockShow).not.toHaveBeenCalled();
 
-    // First episode: item-1 becomes hidden while item-2 stays available.
-    mockItems = [{ ...MAGGIE, isAvailable: false }, PANEER];
+    // First episode: item-1 is deleted while item-2 stays available.
+    mockItems = [PANEER];
     setActive(tree, true);
 
     expect(mockShow).toHaveBeenCalledWith(
-      strings.orders.itemHidden.replace('{name}', 'Maggie'),
+      strings.orders.itemDeleted.replace('{name}', 'Maggie'),
       expect.objectContaining({ mergeKey: 'item-removal' }),
     );
 
@@ -136,12 +133,12 @@ describe('useOrderRemovalToast active flag', () => {
     mockIsActive.mockReturnValue(false);
 
     // A later, separate removal must not merge with the closed episode.
-    mockItems = [{ ...PANEER, isAvailable: false }];
     mockQuantities.value = { 'item-2': 1 };
+    mockItems = [];
     setActive(tree, true);
 
     expect(mockShow).toHaveBeenCalledWith(
-      strings.orders.itemHidden.replace('{name}', 'Paneer'),
+      strings.orders.itemDeleted.replace('{name}', 'Paneer'),
       expect.objectContaining({ mergeKey: 'item-removal' }),
     );
   });
