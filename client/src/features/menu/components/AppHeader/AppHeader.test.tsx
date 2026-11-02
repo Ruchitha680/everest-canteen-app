@@ -223,3 +223,23 @@ describe('AppHeader avatar navigation', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 });
+
+describe('AppHeader order count', () => {
+  it('renders the ongoing order count on the Orders nav pill', async () => {
+    const tree = await renderHeader('user', { ordersCount: 2 });
+    const badges = tree.root.findAllByProps({ testID: 'nav-orders-badge' });
+
+    expect(badges.length).toBeGreaterThan(0);
+    expect(
+      badges.some((badge) => badge.findAllByProps({ children: 2 }).length > 0),
+    ).toBe(true);
+  });
+
+  it('hides the count when it is zero', async () => {
+    const tree = await renderHeader('user', { ordersCount: 0 });
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'nav-orders-badge' }),
+    ).toThrow();
+  });
+});
