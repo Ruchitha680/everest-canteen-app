@@ -40,6 +40,7 @@ export const createStyles = (
       gap: spacing.sm,
     },
     navPill: {
+      position: 'relative',
       borderRadius: radius.statusPill,
       paddingVertical: spacing.sm - 2,
       paddingHorizontal: spacing.md,
@@ -48,8 +49,8 @@ export const createStyles = (
       borderColor: colors.border,
     },
     navPillActive: {
-      backgroundColor: colors.accentSoft,
-      borderColor: colors.accentSoft,
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
     },
     navPillDisabled: {
       opacity: 0.5,
@@ -59,21 +60,27 @@ export const createStyles = (
       fontSize: typography.size.sm,
       color: colors.muted,
     },
-    ordersDot: {
+    ordersBadge: {
       position: 'absolute',
-      top: 4,
-      right: 6,
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-      backgroundColor: colors.accent,
+      top: -7,
+      right: -7,
+      minWidth: 18,
+      height: 18,
+      paddingHorizontal: 4,
+      borderRadius: 9,
+      backgroundColor: colors.onSplash,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    ordersDotWarning: {
-      backgroundColor: colors.danger,
+    ordersBadgeText: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size[12],
+      lineHeight: typography.lineHeight[12],
+      color: colors.card,
     },
     navLabelActive: {
       fontFamily: typography.family.bold,
-      color: colors.accent,
+      color: colors.onPrimary,
     },
     navLabelDisabled: {
       color: colors.muted,
