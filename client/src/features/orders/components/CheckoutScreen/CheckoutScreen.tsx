@@ -151,12 +151,14 @@ export function CheckoutScreen({
             />
 
             {showBanner ? (
-              <NotificationBanner
-                testID="checkout-notification-banner"
-                onEnable={banner.handleEnableNotifications}
-                onDismiss={banner.handleDismissNotificationBanner}
-                enabling={banner.enablingNotifications}
-              />
+              <View style={styles.inner}>
+                <NotificationBanner
+                  testID="checkout-notification-banner"
+                  onEnable={banner.handleEnableNotifications}
+                  onDismiss={banner.handleDismissNotificationBanner}
+                  enabling={banner.enablingNotifications}
+                />
+              </View>
             ) : null}
 
             <ScrollView
@@ -164,7 +166,7 @@ export function CheckoutScreen({
               showsVerticalScrollIndicator={false}
               testID="checkout-screen"
             >
-              <>
+              <View style={styles.inner} testID="checkout-content-inner">
                 {hasLines ? (
                   <CartOrderCard
                     lines={lines}
@@ -198,7 +200,7 @@ export function CheckoutScreen({
                     {strings.orders.servicePausedMessage}
                   </Text>
                 ) : null}
-              </>
+              </View>
             </ScrollView>
 
             {hasLines ? (

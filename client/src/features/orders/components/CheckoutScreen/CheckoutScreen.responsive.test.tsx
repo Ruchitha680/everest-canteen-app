@@ -249,22 +249,36 @@ function expectOutsideScrollingBody(
 }
 
 describe('CheckoutScreen responsive layout and theming', () => {
-  it('caps the shell at the menu card max width, self-centres it and owns the gutter', async () => {
+  it('lets the shell span the full width so the header reaches both screen edges', async () => {
     const tree = await renderCheckout();
 
     const style = flatStyle(shellNode(tree)!);
-    expect(style.maxWidth).toBe(dimensions.menuCardMaxWidth);
-    expect(style.alignSelf).toBe('center');
     expect(style.width).toBe('100%');
-    expect(style.paddingHorizontal).toBe(spacing.xl);
+    expect(style.maxWidth).toBeUndefined();
+    expect(style.alignSelf).toBeUndefined();
+    expect(style.paddingHorizontal).toBeUndefined();
   });
 
-  it('keeps the same cap when the palette is dark', async () => {
+  it('keeps the header edge to edge when the palette is dark', async () => {
     const tree = await renderCheckout('dark');
 
-    const style = flatStyle(shellNode(tree)!);
-    expect(style.maxWidth).toBe(dimensions.menuCardMaxWidth);
-    expect(style.alignSelf).toBe('center');
+    const header = flatStyle(
+      tree.root.findByProps({ testID: 'checkout-header' }),
+    );
+    expect(header.width).toBe('100%');
+    expect(header.maxWidth).toBeUndefined();
+  });
+
+  it('caps the header content and the checkout content at the menu card width', async () => {
+    const tree = await renderCheckout();
+
+    for (const testID of ['checkout-header-inner', 'checkout-content-inner']) {
+      const inner = flatStyle(tree.root.findByProps({ testID }));
+      expect(inner.maxWidth).toBe(dimensions.menuCardMaxWidth);
+      expect(inner.alignSelf).toBe('center');
+      expect(inner.width).toBe('100%');
+      expect(inner.paddingHorizontal).toBe(spacing.xl);
+    }
   });
 
   it('still sizes the Place Order button on a narrow viewport', async () => {
@@ -287,14 +301,16 @@ describe('CheckoutScreen responsive layout and theming', () => {
     expectOutsideScrollingBody(tree, 'checkout-header');
   });
 
-  it('gives the header, the scrolling body and the Place Order bar one width', async () => {
+  it('gives the header content, the scrolling content and the Place Order bar one width', async () => {
     const tree = await renderCheckout();
 
-    const shell = flatStyle(shellNode(tree)!);
-
-    for (const testID of ['checkout-header', 'place-order-footer']) {
+    for (const testID of [
+      'checkout-header-inner',
+      'checkout-content-inner',
+      'place-order-footer',
+    ]) {
       const bar = flatStyle(tree.root.findByProps({ testID }));
-      expect(bar.maxWidth).toBe(shell.maxWidth);
+      expect(bar.maxWidth).toBe(dimensions.menuCardMaxWidth);
       expect(bar.alignSelf).toBe('center');
       expect(bar.width).toBe('100%');
     }
