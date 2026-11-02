@@ -10,6 +10,16 @@ import type {
 import { ONGOING_ORDER_STATUSES } from '../types/order';
 
 export const ORDER_TTL_HOURS = 72;
+export const CANCELLED_ORDER_REFUND_TTL_DAYS = 7;
+
+export function cancelledOrderRefundExpireAt(processedAt: Date): Timestamp {
+  return Timestamp.fromDate(
+    new Date(
+      processedAt.getTime() +
+        CANCELLED_ORDER_REFUND_TTL_DAYS * 24 * 60 * 60 * 1000,
+    ),
+  );
+}
 
 const MAX_ORDER_ID_ATTEMPTS = 5;
 
@@ -369,12 +379,16 @@ export async function markOrderRefundProcessed(
     return;
   }
   const db = getCanteenFirestore();
+  const processedAt = new Date();
   await db
     .collection('orders')
     .doc(found.id)
     .update({
       refundStatus: 'processed',
-      refundProcessedAt: new Date().toISOString(),
+      refundProcessedAt: processedAt.toISOString(),
+      ...(found.data.status === 'Cancelled'
+        ? { expireAt: cancelledOrderRefundExpireAt(processedAt) }
+        : {}),
       ...(refundId ? { refundId } : {}),
     });
 }
@@ -424,13 +438,21 @@ export async function markOrderRefundByPaymentId(
     return;
   }
   const data = entry.data() as OrderDocument | undefined;
-  if (!data || data.refundStatus === refundStatus) {
+  if (
+    !data ||
+    data.refundStatus === 'processed' ||
+    data.refundStatus === refundStatus
+  ) {
     return;
   }
   if (refundStatus === 'processed') {
+    const processedAt = new Date();
     await entry.ref.update({
       refundStatus: 'processed',
-      refundProcessedAt: new Date().toISOString(),
+      refundProcessedAt: processedAt.toISOString(),
+      ...(data.status === 'Cancelled'
+        ? { expireAt: cancelledOrderRefundExpireAt(processedAt) }
+        : {}),
       ...(refundId ? { refundId } : {}),
     });
     return;
