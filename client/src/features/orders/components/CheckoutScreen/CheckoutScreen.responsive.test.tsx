@@ -322,12 +322,13 @@ describe('CheckoutScreen responsive layout and theming', () => {
     expect(body.paddingHorizontal).toBeUndefined();
   });
 
-  it('lets the Place Order button span the full bar', async () => {
+  it('lines the Place Order bar up with the content gutters', async () => {
     const tree = await renderCheckout();
 
     const footer = flatStyle(
       tree.root.findByProps({ testID: 'place-order-footer' }),
     );
+    expect(footer.paddingHorizontal).toBe(spacing.xl);
     expect(footer.paddingBottom).toBe(spacing.lg);
   });
 
