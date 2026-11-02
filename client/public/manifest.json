@@ -7,7 +7,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FFFFFF",
-  "theme_color": "#065F46",
+  "theme_color": "#E3A73B",
   "icons": [
     {
       "src": "/app-icon-192.png",
