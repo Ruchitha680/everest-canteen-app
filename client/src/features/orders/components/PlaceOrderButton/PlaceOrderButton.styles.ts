@@ -45,7 +45,7 @@ export const createStyles = (
       color: colors.heading,
     },
     button: {
-      flex: 1,
+      flex: 1.5,
       minHeight: s(48),
       alignItems: 'center',
       justifyContent: 'center',
