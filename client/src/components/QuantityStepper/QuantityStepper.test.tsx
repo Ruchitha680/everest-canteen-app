@@ -1,8 +1,10 @@
 import { act } from 'react';
+import { StyleSheet } from 'react-native';
 import renderer from 'react-test-renderer';
 import { TooltipHostProvider } from '../Tooltip/context/TooltipHost';
 import { Tooltip } from '../Tooltip/Tooltip';
 import { ThemeProvider } from '../../theme/ThemeProvider';
+import { getTheme } from '../../theme/theme';
 import { QuantityStepper } from './QuantityStepper';
 
 async function renderStepper(disabled = false, quantity = 0) {
@@ -43,6 +45,39 @@ describe('QuantityStepper', () => {
       tree.root.findByProps({ testID: 'quantity-stepper-count' }).props
         .children,
     ).toBe(0);
+  });
+
+  it('renders both stepper symbols in white for the dark theme', async () => {
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        <TooltipHostProvider>
+          <ThemeProvider colorScheme="dark">
+            <QuantityStepper
+              quantity={1}
+              onIncrement={() => {}}
+              onDecrement={() => {}}
+            />
+          </ThemeProvider>
+        </TooltipHostProvider>,
+      );
+    });
+
+    const white = getTheme('dark').palette.white;
+    const decrementStyle = StyleSheet.flatten(
+      tree.root.findByProps({
+        testID: 'quantity-stepper-decrement-symbol',
+      }).props.style,
+    );
+    const incrementStyle = StyleSheet.flatten(
+      tree.root.findByProps({
+        testID: 'quantity-stepper-increment-symbol',
+      }).props.style,
+    );
+
+    expect(decrementStyle.color).toBe(white);
+    expect(incrementStyle.color).toBe(white);
   });
 
   it('fires increment and decrement callbacks', async () => {

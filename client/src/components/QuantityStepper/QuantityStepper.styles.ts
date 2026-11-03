@@ -1,7 +1,10 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
-export const createStyles = ({ colors, radius, typography }: Theme) =>
+export const createStyles = (
+  { colors, palette, radius, typography }: Theme,
+  isDark = false,
+) =>
   StyleSheet.create({
     pill: {
       flexDirection: 'row',
@@ -28,11 +31,11 @@ export const createStyles = ({ colors, radius, typography }: Theme) =>
     symbol: {
       fontFamily: typography.family.medium,
       fontSize: typography.size[16],
-      color: colors.text,
+      color: isDark ? palette.white : colors.text,
       lineHeight: typography.lineHeight[16],
     },
     incrementSymbol: {
-      color: colors.accent,
+      color: isDark ? palette.white : colors.accent,
     },
     textDisabled: {
       color: colors.disabled,
