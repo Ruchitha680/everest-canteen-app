@@ -86,7 +86,7 @@ export function OrdersScreen() {
       cart.replace(next);
       cart.setCookingRequest('');
       const role = isRole(session.role) ? session.role : 'user';
-      router.navigate(`/menu?role=${role}`);
+      router.push(`/checkout?role=${role}`);
     },
     [cart, router, session.role],
   );

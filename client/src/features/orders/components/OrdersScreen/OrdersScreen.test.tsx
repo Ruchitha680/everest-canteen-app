@@ -341,7 +341,7 @@ describe('OrdersScreen', () => {
     ).toBeDefined();
   });
 
-  it('reorders a delivered order into the cart and opens the menu', async () => {
+  it('reorders a delivered order into the cart and opens checkout', async () => {
     const delivered: OrderSummary = {
       orderId: 'ORD-REORDER',
       uid: 'user-1',
@@ -401,7 +401,8 @@ describe('OrdersScreen', () => {
       'snacks-samosa': 2,
       'drinks-lassi': 1,
     });
-    expect(mockRouterNavigate).toHaveBeenCalledWith('/menu?role=user');
+    expect(mockRouterPush).toHaveBeenCalledWith('/checkout?role=user');
+    expect(mockRouterNavigate).not.toHaveBeenCalled();
   });
 });
 
