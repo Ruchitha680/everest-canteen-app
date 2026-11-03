@@ -4,6 +4,7 @@ import strings from '../../../constants/strings.json';
 import { lightColors, palette } from '../../../theme/colors';
 import type {
   CheckoutConfirmation,
+  CheckoutPrefill,
   CheckoutResult,
   CheckoutSession,
 } from '../types';
@@ -30,6 +31,7 @@ type WebRazorpayOptions = {
   amount: number;
   currency: string;
   name: string;
+  prefill?: CheckoutPrefill;
   theme: { color: string; backdrop_color: string };
   handler: (response: CheckoutConfirmation) => void;
   modal: { ondismiss: () => void };
@@ -131,6 +133,7 @@ async function openNativeCheckout(
       amount: session.amountPaise,
       currency: session.currency,
       name: 'E-Canteen',
+      ...(session.prefill ? { prefill: session.prefill } : {}),
       theme: { color: palette.brandYellow },
     });
     return {
@@ -216,6 +219,7 @@ async function openWebCheckout(
       amount: session.amountPaise,
       currency: session.currency,
       name: 'E-Canteen',
+      ...(session.prefill ? { prefill: session.prefill } : {}),
       theme: {
         color: palette.brandYellow,
         backdrop_color: WEB_CHECKOUT_BACKDROP_COLOR,

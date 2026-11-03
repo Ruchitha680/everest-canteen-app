@@ -47,6 +47,14 @@ function normalizeCookingRequest(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+function normalizePrefillEmail(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.includes('@') ? trimmed : undefined;
+}
+
 function mergeAndValidateItems(
   rawItems: unknown,
 ): Map<string, MergedCheckoutItem> {
@@ -87,9 +95,11 @@ export async function createCheckoutSession(
   uid: string,
   rawItems: unknown,
   rawCookingRequest?: unknown,
+  rawEmail?: unknown,
 ): Promise<CheckoutSessionResponse> {
   const merged = mergeAndValidateItems(rawItems);
   const cookingRequest = normalizeCookingRequest(rawCookingRequest);
+  const prefillEmail = normalizePrefillEmail(rawEmail);
 
   const intentItems: PaymentIntentItem[] = [];
   let amountPaise = 0;
@@ -169,5 +179,6 @@ export async function createCheckoutSession(
     amountPaise,
     currency: 'INR',
     displayTotal: `₹${(amountPaise / 100).toFixed(2)}`,
+    ...(prefillEmail ? { prefill: { email: prefillEmail } } : {}),
   };
 }

@@ -29,6 +29,7 @@ function buildCheckoutHtml(
     amount: session.amountPaise,
     currency: session.currency,
     name: 'E-Canteen',
+    ...(session.prefill ? { prefill: session.prefill } : {}),
     theme: { color: brandColor },
   });
 
