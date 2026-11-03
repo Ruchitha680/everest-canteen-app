@@ -48,6 +48,7 @@ describe('isOrderSummary', () => {
         refundStatus: 'pending',
         refundAmountPaise: 2000,
         refundId: 'rfnd_123',
+        refundBankReferenceNumber: 'UTR408712345678',
         refundAttempts: 1,
         refundLastError: 'provider unreachable',
         refundNextRetryAt: '2026-08-24T04:15:00.000Z',
@@ -60,6 +61,7 @@ describe('isOrderSummary', () => {
     ['refundStatus null', { refundStatus: null }],
     ['refundAmountPaise', { refundAmountPaise: '2000' }],
     ['refundId', { refundId: 7 }],
+    ['refundBankReferenceNumber', { refundBankReferenceNumber: 42 }],
   ])('rejects a bad %s', (_field, override) => {
     expect(isOrderSummary({ ...BASE, ...override })).toBe(false);
   });

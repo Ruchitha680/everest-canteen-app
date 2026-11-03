@@ -56,6 +56,12 @@ function areOptionalFieldsValid(record: Record<string, unknown>): boolean {
   if (record.refundId !== undefined && typeof record.refundId !== 'string') {
     return false;
   }
+  if (
+    record.refundBankReferenceNumber !== undefined &&
+    typeof record.refundBankReferenceNumber !== 'string'
+  ) {
+    return false;
+  }
   return true;
 }
 
