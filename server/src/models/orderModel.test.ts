@@ -601,12 +601,12 @@ describe('orderModel', () => {
   });
 
   describe('cancelledOrderRefundExpireAt (refund TTL helper)', () => {
-    it('stamps a Timestamp 7 days after the refund processing instant', () => {
+    it('stamps a Timestamp 15 days after the refund processing instant', () => {
       const processedAt = new Date('2026-08-25T10:00:00.000Z');
       const ttl = cancelledOrderRefundExpireAt(processedAt);
-      expect(CANCELLED_ORDER_REFUND_TTL_DAYS).toBe(7);
+      expect(CANCELLED_ORDER_REFUND_TTL_DAYS).toBe(15);
       expect(ttl.seconds).toBe(
-        Math.floor(Date.UTC(2026, 8, 1, 10, 0, 0) / 1000),
+        Math.floor(Date.UTC(2026, 8, 9, 10, 0, 0) / 1000),
       );
     });
   });
@@ -816,7 +816,7 @@ describe('orderModel', () => {
         expect(patch).not.toHaveProperty('refundId');
       });
 
-      it('markOrderRefundProcessed sets a 7-day expireAt from the processed time', async () => {
+      it('markOrderRefundProcessed sets a 15-day expireAt from the processed time', async () => {
         const { update } = setupDocUpdate({ ...ORDER, status: 'Cancelled' });
 
         await markOrderRefundProcessed('ORD-1234', 'rfnd_1');
@@ -904,7 +904,7 @@ describe('orderModel', () => {
         );
       });
 
-      it('markOrderRefundByPaymentId sets a 7-day expireAt for a cancelled refund', async () => {
+      it('markOrderRefundByPaymentId sets a 15-day expireAt for a cancelled refund', async () => {
         const update = jest.fn();
         const where = jest.fn().mockReturnThis();
         const limit = jest.fn().mockReturnThis();
