@@ -24,6 +24,7 @@ const SESSION: CheckoutSession = {
   amountPaise: 4000,
   currency: 'INR',
   displayTotal: '₹40.00',
+  prefill: { email: 'customer@example.com' },
 };
 
 function renderWebView() {
@@ -54,6 +55,13 @@ describe('RazorpayWebViewCheckout', () => {
     expect(html).toContain(
       'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2',
     );
+  });
+
+  it('passes the checkout prefill email to Razorpay', () => {
+    const tree = renderWebView();
+    const html = getInjectedHtml(tree);
+
+    expect(html).toContain('"prefill":{"email":"customer@example.com"}');
   });
 
   it('uses the shared typography scale for the payment loading label', () => {
