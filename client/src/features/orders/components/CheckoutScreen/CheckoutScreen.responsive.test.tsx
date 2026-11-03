@@ -19,7 +19,7 @@ jest.mock('firebase/auth', () => ({
 }));
 
 import { act } from 'react';
-import { Text } from 'react-native';
+import { Dimensions, Platform, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
 jest.mock('expo-router', () => ({
@@ -341,6 +341,93 @@ describe('CheckoutScreen responsive layout and theming', () => {
     );
     expect(footer.paddingHorizontal).toBe(spacing.xl);
     expect(footer.paddingBottom).toBe(spacing.lg);
+    expect(footer.backgroundColor).toBe(lightColors.card);
+    expect(footer.borderTopWidth).toBe(1);
+  });
+
+  it('keeps the Place Order footer within the body content on wide web', async () => {
+    const originalOS = Platform.OS;
+    const originalWindow = Dimensions.get('window');
+    Platform.OS = 'web';
+
+    try {
+      for (const width of [700, 1200]) {
+        act(() => {
+          Dimensions.set({ window: { ...originalWindow, width } });
+        });
+        const tree = await renderCheckout();
+
+        const content = flatStyle(
+          tree.root.findByProps({ testID: 'checkout-content-inner' }),
+        );
+        const footer = flatStyle(
+          tree.root.findByProps({ testID: 'place-order-footer' }),
+        );
+        const bar = flatStyle(
+          tree.root.findByProps({ testID: 'place-order-footer-bar' }),
+        );
+
+        expect(footer.width).toBe(content.width);
+        expect(footer.maxWidth).toBe(content.maxWidth);
+        expect(footer.paddingHorizontal).toBe(content.paddingHorizontal);
+        expect(footer.backgroundColor).toBeUndefined();
+        expect(footer.borderTopWidth).toBeUndefined();
+        expect(bar.width).toBe('100%');
+        expect(bar.paddingHorizontal).toBe(spacing.lg);
+        expect(bar.backgroundColor).toBe(lightColors.card);
+        expect(bar.borderTopWidth).toBe(1);
+        expect(
+          tree.root.findByProps({ testID: 'place-order-amount' }),
+        ).toBeDefined();
+        expect(
+          tree.root.findByProps({ testID: 'place-order-button' }),
+        ).toBeDefined();
+
+        act(() => {
+          tree.unmount();
+        });
+      }
+    } finally {
+      Platform.OS = originalOS;
+      act(() => {
+        Dimensions.set({ window: originalWindow });
+      });
+    }
+  });
+
+  it('keeps the mobile footer layout on narrow web', async () => {
+    const originalOS = Platform.OS;
+    const originalWindow = Dimensions.get('window');
+    Platform.OS = 'web';
+    let tree: renderer.ReactTestRenderer | undefined;
+
+    try {
+      act(() => {
+        Dimensions.set({ window: { ...originalWindow, width: 390 } });
+      });
+      tree = await renderCheckout();
+      const footer = flatStyle(
+        tree.root.findByProps({ testID: 'place-order-footer' }),
+      );
+
+      expect(() =>
+        tree!.root.findByProps({ testID: 'place-order-footer-bar' }),
+      ).toThrow();
+      expect(footer.paddingHorizontal).toBe(spacing.xl);
+      expect(footer.paddingBottom).toBe(spacing.lg);
+      expect(footer.backgroundColor).toBe(lightColors.card);
+      expect(footer.borderTopWidth).toBe(1);
+    } finally {
+      if (tree) {
+        act(() => {
+          tree!.unmount();
+        });
+      }
+      Platform.OS = originalOS;
+      act(() => {
+        Dimensions.set({ window: originalWindow });
+      });
+    }
   });
 
   it('renders every cart line inside the body with no empty or loading branch', async () => {

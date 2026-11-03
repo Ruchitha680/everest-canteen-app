@@ -8,6 +8,7 @@ export const createStyles = (
     scale: (base: number) => Math.round(base),
   },
   bottomInset: number = 0,
+  isWideWeb: boolean = false,
 ) => {
   const s = sizes.scale;
   return StyleSheet.create({
@@ -16,11 +17,24 @@ export const createStyles = (
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
       paddingHorizontal: spacing.xl,
-      paddingTop: spacing.sm,
-      paddingBottom: spacing.lg + bottomInset,
-      backgroundColor: colors.card,
-      borderTopWidth: 1,
-      borderTopColor: colors.cardBorderWarm,
+      ...(!isWideWeb && {
+        paddingTop: spacing.sm,
+        paddingBottom: spacing.lg + bottomInset,
+        backgroundColor: colors.card,
+        borderTopWidth: 1,
+        borderTopColor: colors.cardBorderWarm,
+      }),
+    },
+    bar: {
+      width: '100%',
+      ...(isWideWeb && {
+        paddingHorizontal: spacing.lg,
+        paddingTop: spacing.sm,
+        paddingBottom: spacing.lg + bottomInset,
+        backgroundColor: colors.card,
+        borderTopWidth: 1,
+        borderTopColor: colors.cardBorderWarm,
+      }),
     },
     row: {
       flexDirection: 'row',
