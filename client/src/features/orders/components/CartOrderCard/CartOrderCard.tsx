@@ -193,7 +193,7 @@ export function CartOrderCard({
             style={styles.addMoreButton}
             hitSlop={8}
           >
-            <MaterialIcons name="add" size={18} color={theme.colors.accent} />
+            <MaterialIcons name="add" size={18} color={theme.colors.heading} />
 
             <Text style={styles.addMoreLabel} numberOfLines={1}>
               {strings.checkout.addMoreItems}

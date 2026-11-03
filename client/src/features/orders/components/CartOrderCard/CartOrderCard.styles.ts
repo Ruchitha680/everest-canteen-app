@@ -75,7 +75,7 @@ export const createStyles = (
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       lineHeight: typography.lineHeight[14],
-      color: colors.accent,
+      color: colors.heading,
       flexShrink: 1,
     },
     noteButton: {
