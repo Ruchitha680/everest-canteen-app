@@ -60,7 +60,15 @@ export function HeaderRight({
   }
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexShrink: 0,
+        flexWrap: 'nowrap',
+        gap: 10,
+      }}
+    >
       {isChef && status ? (
         <StatusToggle
           status={status}
