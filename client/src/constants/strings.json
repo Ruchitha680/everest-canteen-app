@@ -320,7 +320,7 @@
     "deliveredEmpty": "No delivered orders yet.",
     "activeEmpty": "No active orders yet.",
     "totalLabel": "Total",
-    "feeDisclaimer": "A convenience fee (including GST) will be added to your total at checkout before payment.",
+    "feeDisclaimer": "A convenience fee, inclusive of GST, will be added to your total at checkout before payment.",
     "removeItem": "Remove from cart",
     "customizeOrder": "Add special cooking instructions",
     "customizeOrderTitle": "Cooking instructions for the chef",

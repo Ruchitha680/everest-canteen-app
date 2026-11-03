@@ -358,7 +358,7 @@ describe('CheckoutScreen responsive layout and theming', () => {
     ).toThrow();
   });
 
-  it('drives the cart card and totals from the active palette', async () => {
+  it('drives the cart card and sticky total from the active palette', async () => {
     const light = await renderCheckout('light');
     const dark = await renderCheckout('dark');
 
@@ -369,11 +369,11 @@ describe('CheckoutScreen responsive layout and theming', () => {
     );
 
     expect(
-      flatStyle(light.root.findByProps({ testID: 'orders-grand-total' })).color,
-    ).toBe(lightColors.orangeValue);
+      flatStyle(light.root.findByProps({ testID: 'place-order-amount' })).color,
+    ).toBe(lightColors.heading);
     expect(
-      flatStyle(dark.root.findByProps({ testID: 'orders-grand-total' })).color,
-    ).toBe(darkColors.orangeValue);
+      flatStyle(dark.root.findByProps({ testID: 'place-order-amount' })).color,
+    ).toBe(darkColors.heading);
   });
 
   it('drives the shared header title from the active palette', async () => {

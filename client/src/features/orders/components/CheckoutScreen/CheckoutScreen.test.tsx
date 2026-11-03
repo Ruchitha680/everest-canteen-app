@@ -334,7 +334,7 @@ describe('CheckoutScreen', () => {
     ).toBeDefined();
   });
 
-  it('lists items with a stepper, unique-item count and grand total', async () => {
+  it('lists items with a stepper and the sticky checkout total', async () => {
     const tree = await renderCheckout();
 
     act(() => {
@@ -360,16 +360,11 @@ describe('CheckoutScreen', () => {
       tree.root.findAllByProps({ children: '₹20' }).length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      tree.root.findByProps({
-        children: `Total · ${strings.orders.itemsCountOther.replace('{count}', '2')}`,
-      }),
-    ).toBeDefined();
-    expect(
-      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
+      tree.root.findByProps({ testID: 'place-order-amount' }).props.children,
     ).toBe('₹40');
   });
 
-  it('updates the grand total from the stepper and removes at minimum quantity', async () => {
+  it('updates the sticky total from the stepper and removes at minimum quantity', async () => {
     const tree = await renderCheckout();
 
     act(() => {
@@ -387,7 +382,7 @@ describe('CheckoutScreen', () => {
         .props.onPress();
     });
     expect(
-      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
+      tree.root.findByProps({ testID: 'place-order-amount' }).props.children,
     ).toBe('₹40');
 
     act(() => {
@@ -396,7 +391,7 @@ describe('CheckoutScreen', () => {
         .props.onPress();
     });
     expect(
-      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
+      tree.root.findByProps({ testID: 'place-order-amount' }).props.children,
     ).toBe('₹20');
 
     act(() => {
@@ -427,11 +422,11 @@ describe('CheckoutScreen', () => {
 
     expect(tree.root.findByProps({ testID: 'checkout-empty' })).toBeDefined();
     expect(() =>
-      tree.root.findByProps({ testID: 'orders-grand-total' }),
+      tree.root.findByProps({ testID: 'place-order-amount' }),
     ).toThrow();
   });
 
-  it('sums quantities across products for the total item count', async () => {
+  it('sums quantities across products for the sticky total', async () => {
     const tree = await renderCheckout();
 
     act(() => {
@@ -450,16 +445,11 @@ describe('CheckoutScreen', () => {
     });
 
     expect(
-      tree.root.findByProps({
-        children: `Total · ${strings.orders.itemsCountOther.replace('{count}', '3')}`,
-      }),
-    ).toBeDefined();
-    expect(
-      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
+      tree.root.findByProps({ testID: 'place-order-amount' }).props.children,
     ).toBe('₹55');
   });
 
-  it('uses singular wording when exactly one item is in the cart', async () => {
+  it('does not render a separate in-page total summary', async () => {
     const tree = await renderCheckout();
 
     act(() => {
@@ -469,11 +459,15 @@ describe('CheckoutScreen', () => {
       tree.root.findByProps({ children: 'add' }).props.onPress();
     });
 
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-total-count' }),
+    ).toThrow();
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-grand-total' }),
+    ).toThrow();
     expect(
-      tree.root.findByProps({
-        children: `Total · ${strings.orders.itemsCountOne.replace('{count}', '1')}`,
-      }),
-    ).toBeDefined();
+      tree.root.findByProps({ testID: 'place-order-amount' }).props.children,
+    ).toBe('₹20');
   });
 
   it('renders a place order button whose amount matches the cart total', async () => {
