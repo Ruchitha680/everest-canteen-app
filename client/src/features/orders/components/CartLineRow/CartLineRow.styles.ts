@@ -16,7 +16,7 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md + 8,
+      paddingVertical: spacing.md + 4,
       gap: spacing.md,
     },
     lineInfo: {
@@ -34,9 +34,9 @@ export const createStyles = (
       opacity: 0.4,
     },
     name: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.sm,
-      lineHeight: typography.lineHeight[14],
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
       color: colors.heading,
       ...typography.wrap,
     },
@@ -78,6 +78,7 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
+      transform: [{ translateY: -spacing.lg }],
     },
     metaStepper: {
       justifyContent: 'center',
