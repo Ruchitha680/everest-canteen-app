@@ -87,4 +87,56 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     confirmButtonDisabled: {
       opacity: 0.6,
     },
+    serviceContent: {
+      gap: spacing.sm,
+    },
+    serviceIconCircle: {
+      width: spacing.xl * 2,
+      height: spacing.xl * 2,
+      borderRadius: spacing.xl,
+      backgroundColor: 'transparent',
+      borderWidth: 1,
+      marginBottom: spacing.xs,
+    },
+    serviceTitle: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.lg,
+      lineHeight: typography.lineHeight[20],
+      color: colors.heading,
+      textAlign: 'center',
+    },
+    serviceActions: {
+      gap: spacing.md,
+      marginTop: spacing.md,
+    },
+    serviceButton: {
+      flex: 1,
+      minWidth: 0,
+      height: spacing.xl * 2,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.md,
+    },
+    serviceCancelButton: {
+      backgroundColor: 'transparent',
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    openButton: {
+      backgroundColor: colors.accent,
+    },
+    pauseButton: {
+      backgroundColor: colors.delete,
+    },
+    serviceButtonLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
+    },
+    serviceCancelLabel: {
+      color: colors.textSecondary,
+    },
+    serviceConfirmLabel: {
+      color: colors.dialogButtonText,
+    },
   });
