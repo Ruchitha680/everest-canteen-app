@@ -160,7 +160,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
         onDelete={openDeleteForm}
       />
 
-      <TicketFab isCompact={isCompact} onPress={openRaiseForm} />
+      <TicketFab onPress={openRaiseForm} />
 
       <ReportIssueModal
         visible={isFormModalVisible}
