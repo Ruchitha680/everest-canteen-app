@@ -152,7 +152,7 @@ jest.mock('../../../menu/context/MenuDataContext', () => ({
 }));
 
 import { act } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import {
@@ -418,6 +418,18 @@ describe('CheckoutScreen notification-off banner', () => {
     expect(hostOrder.indexOf(headerNode!)).toBeLessThan(
       hostOrder.indexOf(banner!),
     );
+  });
+
+  it('removes the scroll-content top gap while the banner is shown', async () => {
+    const tree = await renderCheckoutScreen();
+    addItem(tree);
+
+    const screen = tree.root
+      .findAllByProps({ testID: 'checkout-screen' })
+      .find((node) => typeof node.type === 'string');
+    const style = StyleSheet.flatten(screen?.props.style);
+
+    expect(style?.paddingTop).toBe(0);
   });
 
   it('ignores an already-ongoing order and only releases on a new confirmation', async () => {

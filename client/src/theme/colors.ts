@@ -48,6 +48,7 @@ export const palette = {
   dangerSoftDark: '#F2B8B5',
 
   ordersPageBgLight: '#F8F8F7',
+  checkoutPageBgLight: '#FFF8EC',
   ordersBorderWarmLight: '#E9E3DC',
   ordersBorderSoftLight: '#EDE8E1',
   ordersPillCreamLight: '#FFF1DC',
@@ -110,6 +111,7 @@ export const lightColors = {
   danger: palette.errorText,
 
   pageBg: palette.ordersPageBgLight,
+  checkoutBg: palette.checkoutPageBgLight,
   cardBorderWarm: palette.ordersBorderWarmLight,
   borderSoft: palette.ordersBorderSoftLight,
   pillCream: palette.ordersPillCreamLight,
@@ -172,6 +174,7 @@ export const darkColors = {
   danger: palette.dangerSoftDark,
 
   pageBg: palette.darkSurface,
+  checkoutBg: palette.darkSurface,
   cardBorderWarm: palette.darkBorder,
   borderSoft: palette.darkBorder,
   pillCream: palette.darkAccentSoft,

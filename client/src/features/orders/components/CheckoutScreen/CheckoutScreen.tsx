@@ -175,6 +175,8 @@ export function CheckoutScreen({
               title={strings.checkout.title}
               backAccessibilityLabel={strings.common.backAccessibilityLabel}
               topInset={insets.top}
+              headerBackgroundColor={theme.colors.checkoutBg}
+              showHeaderBorder={false}
               onBack={() => {
                 if (router.canGoBack()) {
                   router.back();
@@ -197,7 +199,7 @@ export function CheckoutScreen({
             ) : null}
 
             <ScrollView
-              style={styles.content}
+              style={[styles.content, showBanner && styles.contentWithBanner]}
               showsVerticalScrollIndicator={false}
               testID="checkout-screen"
             >

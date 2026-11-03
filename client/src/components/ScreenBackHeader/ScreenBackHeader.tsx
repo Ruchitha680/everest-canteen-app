@@ -12,6 +12,8 @@ export interface ScreenBackHeaderProps {
   topInset: number;
   onBack: () => void;
   testIDPrefix: string;
+  headerBackgroundColor?: string;
+  showHeaderBorder?: boolean;
 }
 
 export function ScreenBackHeader({
@@ -20,6 +22,8 @@ export function ScreenBackHeader({
   topInset,
   onBack,
   testIDPrefix,
+  headerBackgroundColor,
+  showHeaderBorder = true,
 }: ScreenBackHeaderProps) {
   const theme = useTheme();
   const styles = useMemo(
@@ -28,7 +32,16 @@ export function ScreenBackHeader({
   );
 
   return (
-    <View style={styles.headerBar} testID={`${testIDPrefix}-header`}>
+    <View
+      style={[
+        styles.headerBar,
+        headerBackgroundColor
+          ? { backgroundColor: headerBackgroundColor }
+          : null,
+        !showHeaderBorder && styles.headerBarBorderless,
+      ]}
+      testID={`${testIDPrefix}-header`}
+    >
       <View style={styles.headerInner} testID={`${testIDPrefix}-header-inner`}>
         <View
           style={styles.headerGroup}

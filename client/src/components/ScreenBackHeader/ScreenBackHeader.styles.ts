@@ -15,6 +15,9 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       paddingBottom: spacing.m,
       width: '100%',
     },
+    headerBarBorderless: {
+      borderBottomWidth: 0,
+    },
     headerInner: {
       flexDirection: 'row',
       alignItems: 'center',
