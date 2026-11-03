@@ -44,6 +44,7 @@ export interface OrderDocument {
   refundStatus?: RefundStatus;
   refundAmountPaise?: number;
   refundId?: string;
+  refundBankReferenceNumber?: string;
   refundRequestedAt?: string;
   refundProcessedAt?: string;
   refundAttempts?: number;
@@ -68,6 +69,8 @@ export interface OrderSummaryResponse {
   cancelledAt?: string;
   cancelledBy?: OrderCancelledBy;
   refundStatus?: RefundStatus;
+  refundAmountPaise?: number;
+  refundBankReferenceNumber?: string;
   items: OrderLineItem[];
   amountPaise: number;
   currency: 'INR';
