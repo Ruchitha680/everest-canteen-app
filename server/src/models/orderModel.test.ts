@@ -10,6 +10,8 @@ import {
   listOrdersAwaitingRefund,
   listOrdersByUid,
   hasOngoingOrders,
+  CANCELLED_ORDER_REFUND_TTL_DAYS,
+  cancelledOrderRefundExpireAt,
   markOrderRefundByPaymentId,
   markOrderRefundFailed,
   markOrderRefundProcessed,
@@ -598,6 +600,17 @@ describe('orderModel', () => {
     });
   });
 
+  describe('cancelledOrderRefundExpireAt (refund TTL helper)', () => {
+    it('stamps a Timestamp 15 days after the refund processing instant', () => {
+      const processedAt = new Date('2026-08-25T10:00:00.000Z');
+      const ttl = cancelledOrderRefundExpireAt(processedAt);
+      expect(CANCELLED_ORDER_REFUND_TTL_DAYS).toBe(15);
+      expect(ttl.seconds).toBe(
+        Math.floor(Date.UTC(2026, 8, 9, 10, 0, 0) / 1000),
+      );
+    });
+  });
+
   describe('016 refund-aware order transitions', () => {
     interface TxHarness {
       where: jest.Mock;
@@ -781,7 +794,7 @@ describe('orderModel', () => {
 
     describe('refund state persistence', () => {
       it('markOrderRefundProcessed stamps the refund id and processed time', async () => {
-        const { update } = setupDocUpdate(ORDER);
+        const { update } = setupDocUpdate({ ...ORDER, status: 'Cancelled' });
 
         await markOrderRefundProcessed('ORD-1234', 'rfnd_1');
 
@@ -789,17 +802,44 @@ describe('orderModel', () => {
           expect.objectContaining({
             refundStatus: 'processed',
             refundId: 'rfnd_1',
+            expireAt: expect.any(Object),
           }),
         );
       });
 
       it('markOrderRefundProcessed omits the refund id when unknown', async () => {
-        const { update } = setupDocUpdate(ORDER);
+        const { update } = setupDocUpdate({ ...ORDER, status: 'Cancelled' });
 
         await markOrderRefundProcessed('ORD-1234');
 
         const patch = update.mock.calls[0]![0] as Record<string, unknown>;
         expect(patch).not.toHaveProperty('refundId');
+      });
+
+      it('markOrderRefundProcessed sets a 15-day expireAt from the processed time', async () => {
+        const { update } = setupDocUpdate({ ...ORDER, status: 'Cancelled' });
+
+        await markOrderRefundProcessed('ORD-1234', 'rfnd_1');
+
+        const patch = update.mock.calls[0]![0] as {
+          refundProcessedAt: string;
+          expireAt: { seconds: number };
+        };
+        const processedSeconds = Math.floor(
+          Date.parse(patch.refundProcessedAt) / 1000,
+        );
+        expect(patch.expireAt.seconds - processedSeconds).toBe(
+          CANCELLED_ORDER_REFUND_TTL_DAYS * 24 * 60 * 60,
+        );
+      });
+
+      it('markOrderRefundProcessed does not set expireAt for a non-cancelled order', async () => {
+        const { update } = setupDocUpdate(ORDER);
+
+        await markOrderRefundProcessed('ORD-1234', 'rfnd_1');
+
+        const patch = update.mock.calls[0]![0] as Record<string, unknown>;
+        expect(patch).not.toHaveProperty('expireAt');
       });
 
       it('markOrderRefundFailed truncates a long provider error', async () => {
@@ -809,6 +849,7 @@ describe('orderModel', () => {
 
         const patch = update.mock.calls[0]![0] as Record<string, unknown>;
         expect(patch.refundStatus).toBe('failed');
+        expect(patch).not.toHaveProperty('expireAt');
         expect((patch.refundLastError as string).length).toBe(300);
       });
 
@@ -838,7 +879,11 @@ describe('orderModel', () => {
           docs: [
             {
               ref: entryRef,
-              data: () => ({ ...ORDER, refundStatus: 'pending' }),
+              data: () => ({
+                ...ORDER,
+                status: 'Cancelled',
+                refundStatus: 'pending',
+              }),
             },
           ],
         };
@@ -854,8 +899,66 @@ describe('orderModel', () => {
           expect.objectContaining({
             refundStatus: 'processed',
             refundId: 'rfnd_9',
+            expireAt: expect.any(Object),
           }),
         );
+      });
+
+      it('markOrderRefundByPaymentId sets a 15-day expireAt for a cancelled refund', async () => {
+        const update = jest.fn();
+        const where = jest.fn().mockReturnThis();
+        const limit = jest.fn().mockReturnThis();
+        const get = jest.fn().mockResolvedValue({
+          empty: false,
+          docs: [
+            {
+              ref: { update },
+              data: () => ({
+                ...ORDER,
+                status: 'Cancelled',
+                refundStatus: 'pending',
+              }),
+            },
+          ],
+        });
+        mockCollection.mockReturnValue({ where, limit, get } as never);
+
+        await markOrderRefundByPaymentId('pay_1', 'processed', 'rfnd_9');
+
+        const patch = update.mock.calls[0]![0] as {
+          refundProcessedAt: string;
+          expireAt: { seconds: number };
+        };
+        const processedSeconds = Math.floor(
+          Date.parse(patch.refundProcessedAt) / 1000,
+        );
+        expect(patch.expireAt.seconds - processedSeconds).toBe(
+          CANCELLED_ORDER_REFUND_TTL_DAYS * 24 * 60 * 60,
+        );
+      });
+
+      it('markOrderRefundByPaymentId ignores a late failed event after processed', async () => {
+        const update = jest.fn();
+        const where = jest.fn().mockReturnThis();
+        const limit = jest.fn().mockReturnThis();
+        const get = jest.fn().mockResolvedValue({
+          empty: false,
+          docs: [
+            {
+              ref: { update },
+              data: () => ({
+                ...ORDER,
+                status: 'Cancelled',
+                refundStatus: 'processed',
+              }),
+            },
+          ],
+        });
+        mockCollection.mockReturnValue({ where, limit, get } as never);
+
+        await markOrderRefundByPaymentId('pay_1', 'failed');
+
+        expect(update).not.toHaveBeenCalled();
       });
 
       it('markOrderRefundByPaymentId records a failed refund', async () => {
