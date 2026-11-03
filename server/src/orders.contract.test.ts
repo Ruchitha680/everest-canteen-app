@@ -144,6 +144,28 @@ describe('payments & orders contract', () => {
         'user-1',
         items,
         undefined,
+        '',
+      );
+    });
+
+    it('passes the authenticated email to the service', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'user-1',
+        email: 'customer@example.com',
+      });
+      mockCreateCheckoutSession.mockResolvedValue(SESSION_RESPONSE);
+      const items = [{ itemId: 'egg-veggie-plate', quantity: 2 }];
+
+      await request(app)
+        .post('/api/v1/payments/order')
+        .set(AUTH_HEADER)
+        .send({ items });
+
+      expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+        'user-1',
+        items,
+        undefined,
+        'customer@example.com',
       );
     });
 
@@ -160,6 +182,7 @@ describe('payments & orders contract', () => {
         'user-1',
         items,
         'less spicy',
+        '',
       );
     });
 

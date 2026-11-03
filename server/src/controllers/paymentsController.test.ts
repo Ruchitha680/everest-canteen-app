@@ -42,12 +42,13 @@ const SESSION_RESPONSE: CheckoutSessionResponse = {
   displayTotal: '₹20.98',
 };
 
-function buildApp(withUid = true): Express {
+function buildApp(withUid = true, email?: string): Express {
   const app = express();
   app.use(express.json());
   if (withUid) {
     app.use((req, _res, next) => {
-      (req as { uid?: string }).uid = 'user-1';
+      (req as { uid?: string; email?: string }).uid = 'user-1';
+      (req as { uid?: string; email?: string }).email = email;
       next();
     });
   }
@@ -78,6 +79,24 @@ describe('paymentsController', () => {
       'user-1',
       [{ itemId: 'x', quantity: 2 }],
       undefined,
+      undefined,
+    );
+  });
+
+  it('forwards the authenticated email to the checkout session', async () => {
+    app = buildApp(true, 'customer@example.com');
+    mockCreateCheckoutSession.mockResolvedValue(SESSION_RESPONSE);
+
+    const res = await request(app)
+      .post('/api/v1/payments/order')
+      .send({ items: [{ itemId: 'x', quantity: 2 }] });
+
+    expect(res.status).toBe(200);
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      'user-1',
+      [{ itemId: 'x', quantity: 2 }],
+      undefined,
+      'customer@example.com',
     );
   });
 
@@ -96,6 +115,7 @@ describe('paymentsController', () => {
       'user-1',
       [{ itemId: 'x', quantity: 2 }],
       'less spicy',
+      undefined,
     );
   });
 

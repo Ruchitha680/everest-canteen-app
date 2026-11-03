@@ -388,3 +388,63 @@ describe('paymentsService.createCheckoutSession cooking requests', () => {
     expect(storedIntent().amountPaise).toBe(9000);
   });
 });
+
+describe('paymentsService.createCheckoutSession email prefill', () => {
+  beforeEach(() => {
+    mockGetMenuItem.mockReset();
+    mockCreatePaymentIntent.mockReset();
+    mockGetKeyId.mockReset();
+    mockGetKeySecret.mockReset();
+    mockGetMenuItem.mockResolvedValue({
+      id: 'drinks-lassi',
+      name: 'Lassi',
+      price: 30,
+      available: true,
+      minQuantity: null,
+      categoryId: 'drinks',
+    });
+    mockGetKeyId.mockReturnValue('rzp_test_key1234');
+    mockGetKeySecret.mockReturnValue('secret');
+    mockFetch(async () => ({
+      ok: true,
+      json: async () => ({ id: 'order_RB58MiP5SPFYyM' }),
+    }));
+  });
+
+  it('returns a trimmed email as checkout prefill', async () => {
+    const session = await createCheckoutSession(
+      'user-1',
+      [{ itemId: 'drinks-lassi', quantity: 1 }],
+      undefined,
+      '  customer@example.com  ',
+    );
+
+    expect(session.prefill).toEqual({ email: 'customer@example.com' });
+  });
+
+  it('omits prefill when the email is blank or missing', async () => {
+    const blank = await createCheckoutSession(
+      'user-1',
+      [{ itemId: 'drinks-lassi', quantity: 1 }],
+      undefined,
+      '   ',
+    );
+    const missing = await createCheckoutSession('user-1', [
+      { itemId: 'drinks-lassi', quantity: 1 },
+    ]);
+
+    expect(blank).not.toHaveProperty('prefill');
+    expect(missing).not.toHaveProperty('prefill');
+  });
+
+  it('omits prefill when the email is not a usable address', async () => {
+    const session = await createCheckoutSession(
+      'user-1',
+      [{ itemId: 'drinks-lassi', quantity: 1 }],
+      undefined,
+      'not-an-email',
+    );
+
+    expect(session).not.toHaveProperty('prefill');
+  });
+});
