@@ -1,4 +1,14 @@
 import { getCanteenFirestore } from '../config/firebase';
+import {
+  CANCELLED_ORDER_REFUND_TTL_DAYS,
+  MAX_ORDER_ID_ATTEMPTS,
+  MAX_REFUND_ERROR_LENGTH,
+  MS_PER_DAY,
+  MS_PER_HOUR,
+  ORDER_ID_MAX_EXCLUSIVE,
+  ORDER_ID_MIN,
+  ORDER_TTL_HOURS,
+} from '../config/constants';
 import { Timestamp } from 'firebase-admin/firestore';
 import { randomInt } from 'node:crypto';
 
@@ -9,25 +19,19 @@ import type {
 } from '../types/order';
 import { ONGOING_ORDER_STATUSES } from '../types/order';
 
-export const ORDER_TTL_HOURS = 72;
-export const CANCELLED_ORDER_REFUND_TTL_DAYS = 15;
+export { CANCELLED_ORDER_REFUND_TTL_DAYS, ORDER_TTL_HOURS };
 
 export function cancelledOrderRefundExpireAt(processedAt: Date): Timestamp {
   return Timestamp.fromDate(
     new Date(
-      processedAt.getTime() +
-        CANCELLED_ORDER_REFUND_TTL_DAYS * 24 * 60 * 60 * 1000,
+      processedAt.getTime() + CANCELLED_ORDER_REFUND_TTL_DAYS * MS_PER_DAY,
     ),
   );
 }
 
-const MAX_ORDER_ID_ATTEMPTS = 5;
-
-const MAX_REFUND_ERROR_LENGTH = 300;
-
 export async function mintOrderId(): Promise<string> {
   for (let attempt = 0; attempt < MAX_ORDER_ID_ATTEMPTS; attempt += 1) {
-    const candidate = `ORD-${randomInt(1000, 10000)}`;
+    const candidate = `ORD-${randomInt(ORDER_ID_MIN, ORDER_ID_MAX_EXCLUSIVE)}`;
     if (!(await orderIdExists(candidate))) {
       return candidate;
     }
@@ -37,7 +41,7 @@ export async function mintOrderId(): Promise<string> {
 
 export function orderExpireAt(completedAt: Date): Timestamp {
   return Timestamp.fromDate(
-    new Date(completedAt.getTime() + ORDER_TTL_HOURS * 60 * 60 * 1000),
+    new Date(completedAt.getTime() + ORDER_TTL_HOURS * MS_PER_HOUR),
   );
 }
 
@@ -69,7 +73,7 @@ export function orderWithinRetention(
   if (Number.isNaN(completedMs)) {
     return true;
   }
-  return now.getTime() - completedMs < ORDER_TTL_HOURS * 60 * 60 * 1000;
+  return now.getTime() - completedMs < ORDER_TTL_HOURS * MS_PER_HOUR;
 }
 
 export interface DoneOrderToPurge {
