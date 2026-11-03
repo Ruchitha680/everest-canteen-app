@@ -216,19 +216,15 @@ function pressableStyle(
 }
 
 function cartCardStyle(tree: renderer.ReactTestRenderer) {
-  let node: renderer.ReactTestInstance | null = tree.root.findByProps({
-    testID: 'order-line-breakfast-aloo-paratha',
+  const [node] = tree.root.findAllByProps({
+    testID: 'cart-product-card-breakfast-aloo-paratha',
   });
 
-  while (node) {
-    const style = flatStyle(node);
-    if (style.overflow === 'hidden' && style.backgroundColor) {
-      return style;
-    }
-    node = node.parent;
+  if (!node) {
+    throw new Error('cart card not found');
   }
 
-  throw new Error('cart card not found');
+  return flatStyle(node);
 }
 
 function expectOutsideScrollingBody(

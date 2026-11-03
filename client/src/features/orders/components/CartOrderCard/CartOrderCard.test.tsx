@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { StyleSheet, View } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
@@ -108,6 +109,36 @@ function shellFor(
         .some((node) => node.props.item.name === name),
     );
 }
+
+beforeEach(() => {
+  Object.keys(mockRowMounts).forEach((key) => delete mockRowMounts[key]);
+});
+
+describe('CartOrderCard product cards', () => {
+  it('renders each line in its own bordered card', async () => {
+    const tree = await renderCard([
+      makeLine({ id: 'line-1' }),
+      makeLine({ id: 'line-2', name: 'Idli' }),
+    ]);
+
+    const cards = tree.root
+      .findAllByType(View)
+      .filter(
+        (node) =>
+          typeof node.props.testID === 'string' &&
+          node.props.testID.startsWith('cart-product-card-'),
+      );
+
+    expect(cards).toHaveLength(2);
+    cards.forEach((card) => {
+      expect(card.findAllByType(CartLineRow)).toHaveLength(1);
+      const style = StyleSheet.flatten(card.props.style);
+      expect(style.backgroundColor).toBeDefined();
+      expect(style.borderRadius).toBeGreaterThan(0);
+      expect(style.borderWidth).toBeGreaterThan(0);
+    });
+  });
+});
 
 describe('CartOrderCard line animations', () => {
   it('fades a newly added line in instead of popping it in abruptly', async () => {

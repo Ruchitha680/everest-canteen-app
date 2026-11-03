@@ -10,12 +10,24 @@ export const createStyles = (
 ) => {
   const s = sizes.scale;
   return StyleSheet.create({
-    card: {
+    productCard: {
+      width: '100%',
+      backgroundColor: colors.card,
+      borderRadius: s(22),
+      borderWidth: 1,
+      borderColor: colors.cardBorderWarm,
+    },
+    summaryCard: {
+      marginTop: spacing.lg,
+      paddingTop: spacing.md,
       backgroundColor: colors.card,
       borderRadius: s(30),
       borderWidth: 1,
       borderColor: colors.cardBorderWarm,
       overflow: 'hidden',
+    },
+    rows: {
+      gap: spacing.md,
     },
     warningRow: {
       paddingHorizontal: spacing.lg,

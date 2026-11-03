@@ -122,99 +122,108 @@ export function CartOrderCard({
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
   return (
-    <View style={styles.card}>
-      {rows.map((row) => (
-        <CartRowShell
-          key={row.line.id}
-          removing={row.ghost}
-          onCollapsed={() => dropGhost(row.line.id)}
-        >
-          <CartLineRow item={row.line} />
-        </CartRowShell>
-      ))}
-
-      {warningLines.map((line) => (
-        <Animated.View key={`warn-${line.id}`} style={styles.warningRow}>
-          <Animated.View
-            entering={FadeIn.duration(motion.duration.short4)}
-            exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+    <View>
+      <View style={styles.rows}>
+        {rows.map((row) => (
+          <CartRowShell
+            key={row.line.id}
+            removing={row.ghost}
+            onCollapsed={() => dropGhost(row.line.id)}
           >
-            <InlineWarning
-              message={strings.realtimeSync.minQuantityWarning
-                .replace('{itemName}', line.name)
-                .replace('{minQty}', String(line.requiredMinimum))}
-              testID={`warning-${line.id}`}
-            />
+            <View
+              testID={`cart-product-card-${row.line.id}`}
+              style={styles.productCard}
+            >
+              <CartLineRow item={row.line} />
+            </View>
+          </CartRowShell>
+        ))}
+      </View>
+
+      <View style={styles.summaryCard}>
+        {warningLines.map((line) => (
+          <Animated.View key={`warn-${line.id}`} style={styles.warningRow}>
+            <Animated.View
+              entering={FadeIn.duration(motion.duration.short4)}
+              exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+            >
+              <InlineWarning
+                message={strings.realtimeSync.minQuantityWarning
+                  .replace('{itemName}', line.name)
+                  .replace('{minQty}', String(line.requiredMinimum))}
+                testID={`warning-${line.id}`}
+              />
+            </Animated.View>
           </Animated.View>
-        </Animated.View>
-      ))}
+        ))}
 
-      {cart.cookingRequest ? (
-        <View testID="cart-cooking-request" style={styles.requestBlock}>
-          <Text style={styles.requestText}>{cart.cookingRequest}</Text>
+        {cart.cookingRequest ? (
+          <View testID="cart-cooking-request" style={styles.requestBlock}>
+            <Text style={styles.requestText}>{cart.cookingRequest}</Text>
 
-          <Tooltip
-            content={strings.orders.editCookingRequestTooltip}
-            testID="cart-edit-cooking-request-tooltip"
+            <Tooltip
+              content={strings.orders.editCookingRequestTooltip}
+              testID="cart-edit-cooking-request-tooltip"
+            >
+              <Pressable
+                testID="cart-edit-cooking-request"
+                onPress={() => setCustomizeOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  strings.orders.editCookingRequestAccessibilityLabel
+                }
+                hitSlop={10}
+              >
+                <MaterialIcons
+                  name="edit"
+                  size={16}
+                  color={theme.colors.accent}
+                />
+              </Pressable>
+            </Tooltip>
+          </View>
+        ) : null}
+
+        <View style={styles.actionsRow}>
+          <Pressable
+            testID="checkout-add-more-items"
+            onPress={onAddMoreItems}
+            accessibilityRole="button"
+            accessibilityLabel={strings.checkout.addMoreItemsAccessibilityLabel}
+            style={styles.addMoreButton}
+            hitSlop={8}
           >
+            <MaterialIcons name="add" size={18} color={theme.colors.accent} />
+
+            <Text style={styles.addMoreLabel} numberOfLines={1}>
+              {strings.checkout.addMoreItems}
+            </Text>
+          </Pressable>
+
+          {hasRequest ? null : (
             <Pressable
-              testID="cart-edit-cooking-request"
+              testID="cart-customize"
               onPress={() => setCustomizeOpen(true)}
               accessibilityRole="button"
-              accessibilityLabel={
-                strings.orders.editCookingRequestAccessibilityLabel
-              }
-              hitSlop={10}
+              accessibilityLabel={strings.checkout.addNoteAccessibilityLabel}
+              style={styles.noteButton}
+              hitSlop={8}
             >
               <MaterialIcons
-                name="edit"
+                name="note-add"
                 size={16}
                 color={theme.colors.accent}
               />
+
+              <Text style={styles.noteLabel} numberOfLines={1}>
+                {strings.checkout.addNote}
+              </Text>
             </Pressable>
-          </Tooltip>
+          )}
         </View>
-      ) : null}
 
-      <View style={styles.actionsRow}>
-        <Pressable
-          testID="checkout-add-more-items"
-          onPress={onAddMoreItems}
-          accessibilityRole="button"
-          accessibilityLabel={strings.checkout.addMoreItemsAccessibilityLabel}
-          style={styles.addMoreButton}
-          hitSlop={8}
-        >
-          <MaterialIcons name="add" size={18} color={theme.colors.accent} />
-
-          <Text style={styles.addMoreLabel} numberOfLines={1}>
-            {strings.checkout.addMoreItems}
-          </Text>
-        </Pressable>
-
-        {hasRequest ? null : (
-          <Pressable
-            testID="cart-customize"
-            onPress={() => setCustomizeOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={strings.checkout.addNoteAccessibilityLabel}
-            style={styles.noteButton}
-            hitSlop={8}
-          >
-            <MaterialIcons
-              name="note-add"
-              size={16}
-              color={theme.colors.accent}
-            />
-
-            <Text style={styles.noteLabel} numberOfLines={1}>
-              {strings.checkout.addNote}
-            </Text>
-          </Pressable>
-        )}
+        <CartSalesFooter totals={totals} isCompact={isCompact} />
       </View>
-
-      <CartSalesFooter totals={totals} isCompact={isCompact} />
 
       {customizeOpen ? (
         <CustomizeOrderDialog
