@@ -124,6 +124,18 @@ export const lightColors = {
   inputBorder: palette.inputBorderLight,
   inputFocus: palette.inputFocusLight,
   toastInfo: palette.toastInfoNeutral,
+  toastSurface: palette.white,
+  toastText: palette.headingGray,
+  toastMessage: palette.textSecondaryGray,
+  toastSuccessAccent: palette.greenDark,
+  toastSuccessIconBackground: palette.greenLight,
+  toastErrorAccent: palette.errorText,
+  toastErrorIconBackground: palette.redLight,
+  toastWarningAccent: palette.brandYellow,
+  toastWarningIconBackground: palette.brandYellow,
+  toastWarningIconColor: palette.inkOnYellow,
+  toastInfoAccent: palette.textSecondaryGray,
+  toastInfoIconBackground: palette.grayBackground,
 } as const;
 
 export const darkColors = {
@@ -186,6 +198,18 @@ export const darkColors = {
   inputBorder: palette.white,
   inputFocus: palette.inputFocusDark,
   toastInfo: palette.toastInfoNeutral,
+  toastSurface: palette.darkCard,
+  toastText: palette.darkHeading,
+  toastMessage: palette.darkTextSecondary,
+  toastSuccessAccent: palette.darkGreen,
+  toastSuccessIconBackground: palette.darkGreenBg,
+  toastErrorAccent: palette.dangerSoftDark,
+  toastErrorIconBackground: palette.darkRedBg,
+  toastWarningAccent: palette.focusTintDark,
+  toastWarningIconBackground: palette.brandYellow,
+  toastWarningIconColor: palette.inkOnYellow,
+  toastInfoAccent: palette.darkTextSecondary,
+  toastInfoIconBackground: palette.darkActionBg,
 } as const;
 
 export type ColorToken = keyof typeof lightColors;
