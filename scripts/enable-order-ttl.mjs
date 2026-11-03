@@ -2,9 +2,9 @@
 /**
  * One-time infrastructure bootstrap for spec 013: activates Firestore's
  * native TTL on the `orders` collection group (`expireAt` field) and backfills
- * legacy `Done` orders that predate the feature with `expireAt = now + 72h`
- * (TTL only deletes documents that carry the field, so without the backfill
- * those historical orders would never be removed).
+ * legacy `Done` orders that predate the feature with the configured retention
+ * window (TTL only deletes documents that carry the field, so without the
+ * backfill those historical orders would never be removed).
  *
  * Requires the same firebase-admin credential the server uses
  * (`FIREBASE_SERVICE_ACCOUNT` env JSON, typically injected via
@@ -17,9 +17,15 @@
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 
-const TTL_HOURS = 72;
-const CANCELLED_REFUND_TTL_DAYS = 15;
-const BATCH_SIZE = 500;
+import { logError, logInfo } from './cli-logger.mjs';
+import {
+  CANCELLED_REFUND_TTL_DAYS,
+  MS_PER_DAY,
+  MS_PER_HOUR,
+  ORDER_TTL_HOURS,
+  TTL_BATCH_SIZE,
+} from './order-ttl-constants.mjs';
+
 const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID ?? 'canteen';
 
 function loadServiceAccount() {
@@ -31,7 +37,7 @@ function loadServiceAccount() {
 }
 
 function required(msg) {
-  console.error(`✖ ${msg}`);
+  logError(`✖ ${msg}`);
   process.exitCode = 1;
   return null;
 }
@@ -89,7 +95,7 @@ async function main() {
   }
   const policy = await policyRes.json();
   const state = policy?.ttlConfig?.state ?? 'ACTIVE';
-  console.log(`✔ TTL policy ${state} on orders/expireAt`);
+  logInfo(`✔ TTL policy ${state} on orders/expireAt`);
 
   // 2) Backfill legacy Done orders that lack expireAt.
   let backfilled = 0;
@@ -99,7 +105,7 @@ async function main() {
     const queryRef = db
       .collection('orders')
       .where('status', '==', 'Done')
-      .limit(BATCH_SIZE);
+      .limit(TTL_BATCH_SIZE);
     const snapshot = await (
       cursor ? queryRef.startAfter(cursor) : queryRef
     ).get();
@@ -110,7 +116,7 @@ async function main() {
     if (docs.length > 0) {
       const now = new Date();
       const expireAt = Timestamp.fromDate(
-        new Date(now.getTime() + TTL_HOURS * 60 * 60 * 1000),
+        new Date(now.getTime() + ORDER_TTL_HOURS * MS_PER_HOUR),
       );
       const batch = db.batch();
       for (const doc of docs) {
@@ -121,16 +127,16 @@ async function main() {
       }
       await batch.commit();
       backfilled += docs.length;
-      console.log(`✔ Backfilled ${docs.length} legacy Done order(s)`);
+      logInfo(`✔ Backfilled ${docs.length} legacy Done order(s)`);
     }
 
-    if (snapshot.size < BATCH_SIZE) {
+    if (snapshot.size < TTL_BATCH_SIZE) {
       break;
     }
     cursor = snapshot.docs[snapshot.docs.length - 1];
   }
 
-  console.log(
+  logInfo(
     `✔ Done: TTL ACTIVE on orders.expireAt, ${backfilled} legacy order(s) backfilled`,
   );
 
@@ -142,7 +148,7 @@ async function main() {
       .collection('orders')
       .where('status', '==', 'Cancelled')
       .where('refundStatus', '==', 'processed')
-      .limit(BATCH_SIZE);
+      .limit(TTL_BATCH_SIZE);
     const snapshot = await (
       cursor ? queryRef.startAfter(cursor) : queryRef
     ).get();
@@ -163,27 +169,27 @@ async function main() {
             : cancelledMs
           : processedMs;
         const expireAt = Timestamp.fromDate(
-          new Date(baseMs + CANCELLED_REFUND_TTL_DAYS * 24 * 60 * 60 * 1000),
+          new Date(baseMs + CANCELLED_REFUND_TTL_DAYS * MS_PER_DAY),
         );
         batch.update(doc.ref, { expireAt });
       }
       await batch.commit();
       cancelledBackfilled += docs.length;
-      console.log(`✔ Backfilled ${docs.length} processed Cancelled order(s)`);
+      logInfo(`✔ Backfilled ${docs.length} processed Cancelled order(s)`);
     }
 
-    if (snapshot.size < BATCH_SIZE) {
+    if (snapshot.size < TTL_BATCH_SIZE) {
       break;
     }
     cursor = snapshot.docs[snapshot.docs.length - 1];
   }
 
-  console.log(
-    `✔ Cancelled: ${cancelledBackfilled} processed order(s) received a 15-day expireAt`,
+  logInfo(
+    `✔ Cancelled: ${cancelledBackfilled} processed order(s) received a ${CANCELLED_REFUND_TTL_DAYS}-day expireAt`,
   );
 }
 
 main().catch((error) => {
-  console.error('✖ enable-order-ttl failed:', error);
+  logError('✖ enable-order-ttl failed:', error);
   process.exitCode = 1;
 });
