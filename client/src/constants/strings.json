@@ -241,6 +241,7 @@
   },
   "tickets": {
     "reportTitle": "Report an Issue",
+    "reportButton": "Report Issue",
     "editTitle": "Edit Ticket",
     "titleLabel": "Title",
     "locationLabel": "Location",
@@ -290,15 +291,17 @@
     "actionFailed": "We couldn't update the ticket. Please try again.",
     "reportFailed": "We couldn't submit your ticket. Please try again.",
     "updateFailed": "We couldn't save your changes. Please try again.",
-    "reportSuccess": "Ticket submitted successfully",
-    "reportSuccessHeader": "Submitted",
+    "reportSuccess": "“{title}” was sent to the canteen team.",
+    "reportSuccessHeader": "Issue reported",
     "updateSuccess": "Ticket updated successfully",
     "updateSuccessHeader": "Updated",
     "deleteAction": "Delete ticket",
     "deleteConfirmTitle": "Delete this ticket?",
     "deleteConfirmBody": "This will permanently remove your ticket. This cannot be undone.",
-    "deleteSuccess": "Ticket deleted successfully",
-    "deleteSuccessHeader": "Deleted"
+    "deleteSuccess": "“{title}” was deleted from the issues.",
+    "deleteSuccessHeader": "Issue deleted",
+    "resolveSuccess": "“{title}” was resolved by the canteen team.",
+    "resolveSuccessHeader": "Ticket marked as resolved"
   },
   "cart": {
     "viewCart": "View Cart",
