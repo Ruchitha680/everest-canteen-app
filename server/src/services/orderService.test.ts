@@ -56,6 +56,7 @@ jest.mock('../config/env', () => ({
 
 jest.mock('./refundService', () => ({
   requestRefundForOrder: jest.fn(),
+  refreshMissingRefundReferences: jest.fn(),
 }));
 
 jest.mock('../config/firebase', () => ({
@@ -1282,6 +1283,29 @@ describe('orderService.listOrders', () => {
       'ORD-2633',
       'ORD-1001',
     ]);
+  });
+
+  it('includes customer refund details and bank reference in order summaries', async () => {
+    mockListOrdersByUid.mockResolvedValue([
+      {
+        ...pendingOrderDocument('ORD-REFUND'),
+        status: 'Cancelled',
+        refundStatus: 'processed',
+        refundAmountPaise: 9000,
+        refundId: 'rfnd_test123',
+        refundBankReferenceNumber: 'UTR408712345678',
+      },
+    ]);
+
+    const [order] = (await listOrders('user-1')).orders;
+
+    expect(order).toMatchObject({
+      status: 'Cancelled',
+      refundStatus: 'processed',
+      refundAmountPaise: 9000,
+      refundBankReferenceNumber: 'UTR408712345678',
+    });
+    expect(order).not.toHaveProperty('refundId');
   });
 
   it('filters the ongoing view to Confirmed orders when refunds are off', async () => {
