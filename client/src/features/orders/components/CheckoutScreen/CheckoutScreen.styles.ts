@@ -23,7 +23,7 @@ export const createStyles = (
       paddingTop: spacing.xl + 4,
       paddingBottom: spacing.xxl,
     },
-    contentWithBanner: {
+    contentWithNotificationBanner: {
       paddingTop: 0,
     },
     inner: {

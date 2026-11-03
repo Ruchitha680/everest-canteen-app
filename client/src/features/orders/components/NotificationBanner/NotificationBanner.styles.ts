@@ -11,7 +11,7 @@ export const createStyles = ({
   StyleSheet.create({
     shadowWrap: {
       ...shadow,
-      marginTop: spacing.md,
+      marginTop: 0,
       marginBottom: spacing.lg,
     },
     card: {

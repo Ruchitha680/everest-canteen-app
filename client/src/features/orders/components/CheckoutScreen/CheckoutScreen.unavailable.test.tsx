@@ -265,6 +265,12 @@ describe('CheckoutScreen unavailable cart lines', () => {
       tree.root.findByProps({ testID: 'checkout-unavailable-banner-body' })
         .props.children,
     ).toBe(strings.checkout.unavailableBodyOne.replace('{name}', 'Maggie'));
+    expect(
+      tree.root
+        .findByProps({ testID: 'checkout-content-inner' })
+        .findAllByProps({ testID: 'checkout-unavailable-banner' })
+        .filter((node) => typeof node.type === 'string'),
+    ).toHaveLength(1);
 
     removeLine(tree, 'item-1');
 

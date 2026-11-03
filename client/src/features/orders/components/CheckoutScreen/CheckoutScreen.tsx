@@ -187,23 +187,24 @@ export function CheckoutScreen({
               testIDPrefix="checkout"
             />
 
-            {showBanner ? (
-              <View style={styles.inner}>
-                <NotificationBanner
-                  testID="checkout-notification-banner"
-                  onEnable={banner.handleEnableNotifications}
-                  onDismiss={banner.handleDismissNotificationBanner}
-                  enabling={banner.enablingNotifications}
-                />
-              </View>
-            ) : null}
-
             <ScrollView
-              style={[styles.content, showBanner && styles.contentWithBanner]}
+              style={[
+                styles.content,
+                showBanner && styles.contentWithNotificationBanner,
+              ]}
               showsVerticalScrollIndicator={false}
               testID="checkout-screen"
             >
               <View style={styles.inner} testID="checkout-content-inner">
+                {showBanner ? (
+                  <NotificationBanner
+                    testID="checkout-notification-banner"
+                    onEnable={banner.handleEnableNotifications}
+                    onDismiss={banner.handleDismissNotificationBanner}
+                    enabling={banner.enablingNotifications}
+                  />
+                ) : null}
+
                 {showUnavailableBanner ? (
                   <UnavailableItemsBanner
                     names={bannerNames}

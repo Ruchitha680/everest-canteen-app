@@ -377,7 +377,7 @@ describe('CheckoutScreen notification-off banner', () => {
     expect(bannerCount(tree)).toBe(1);
   });
 
-  it('sits directly below the header, pinned outside the scrolling body', async () => {
+  it('scrolls with the checkout content below the header', async () => {
     const tree = await renderCheckoutScreen();
     addItem(tree);
 
@@ -400,7 +400,12 @@ describe('CheckoutScreen notification-off banner', () => {
 
     expect(
       bannerChain.some((node) => node.props?.testID === 'checkout-screen'),
-    ).toBe(false);
+    ).toBe(true);
+    expect(
+      bannerChain.some(
+        (node) => node.props?.testID === 'checkout-content-inner',
+      ),
+    ).toBe(true);
     expect(
       bannerChain.some((node) => node.props?.testID === 'checkout-shell'),
     ).toBe(true);
