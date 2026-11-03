@@ -47,8 +47,7 @@ export function createStyles(
   viewportWidth: number,
 ) {
   const isWeb = Platform.OS === 'web';
-  const webMargin =
-    viewportWidth < 480 ? theme.spacing.md : theme.spacing.lg;
+  const webMargin = viewportWidth < 480 ? theme.spacing.md : theme.spacing.lg;
   const compact = viewportWidth > 0 && viewportWidth < 360;
   const webWidth =
     viewportWidth > 0
