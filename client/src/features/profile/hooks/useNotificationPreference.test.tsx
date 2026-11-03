@@ -475,6 +475,22 @@ describe('useNotificationPreference on Android (device settings sync)', () => {
     expect(mockWriteChoice).not.toHaveBeenCalledWith(false);
   });
 
+  it('keeps the enable nag eligible when the device blocks a previously granted permission', async () => {
+    mockReadNotificationsEnabled.mockResolvedValue(true);
+    mockReadChoice.mockResolvedValue(true);
+    const optOuts: boolean[] = [];
+    await renderProbe(
+      () => undefined,
+      (optedOut) => optOuts.push(optedOut),
+    );
+    mockReadNotificationsEnabled.mockResolvedValue(false);
+
+    await resumeFromBackground();
+
+    expect(optOuts[optOuts.length - 1]).toBe(false);
+    expect(mockWriteChoice).not.toHaveBeenCalledWith(false);
+  });
+
   it('starts opted out when the stored choice is a revocation', async () => {
     mockReadChoice.mockResolvedValue(false);
     mockReadNotificationsEnabled.mockResolvedValue(false);
