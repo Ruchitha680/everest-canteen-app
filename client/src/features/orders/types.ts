@@ -64,6 +64,7 @@ export interface PaymentPopup {
   variant: PaymentPopupVariant;
   title: string;
   message: string;
+  amount?: string;
 }
 
 export interface OrderCounts {
