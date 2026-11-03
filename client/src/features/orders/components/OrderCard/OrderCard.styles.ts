@@ -254,6 +254,15 @@ export const createStyles = ({
       fontSize: typography.size.md,
       color: colors.textOnAccent,
     },
+    footerPlain: {
+      backgroundColor: 'transparent',
+      borderColor: 'transparent',
+    },
+    footerPlainLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      color: colors.cancelInk,
+    },
     footerLabel: {
       flexShrink: 1,
       minWidth: 0,

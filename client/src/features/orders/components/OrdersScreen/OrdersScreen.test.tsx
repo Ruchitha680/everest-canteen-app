@@ -895,6 +895,26 @@ describe('OrdersScreen cancelled status tab', () => {
     ).toBeDefined();
   });
 
+  it('flattens the Reorder action on cancelled cards', async () => {
+    const tree = await renderWithHistory([
+      cancelledOrder('ORD-CANCELLED', 0, '2026-08-24T03:00:00.000Z'),
+    ]);
+
+    openCancelledTab(tree);
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    const button = tree.root.findByProps({
+      testID: 'reorder-order-ORD-CANCELLED',
+    });
+    const style = StyleSheet.flatten(button.props.style({ pressed: false }));
+
+    expect(style.backgroundColor).toBe('transparent');
+    expect(style.borderColor).toBe('transparent');
+  });
+
   it('refetches from the API when the Cancelled tab opens, not just from cache', async () => {
     const tree = await renderWithHistory([CONFIRMED_ORDER]);
 

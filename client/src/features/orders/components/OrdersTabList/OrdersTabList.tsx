@@ -19,6 +19,7 @@ interface OrdersTabListProps {
   canCancelOrder?: (order: OrderSummary) => boolean;
   cancellingOrderId?: string | null;
   onReorder?: (order: OrderSummary) => void;
+  reorderTone?: 'accent' | 'plain';
   cancelledRefundView?: boolean;
 }
 
@@ -32,6 +33,7 @@ export function OrdersTabList({
   canCancelOrder,
   cancellingOrderId,
   onReorder,
+  reorderTone = 'accent',
   cancelledRefundView = false,
 }: OrdersTabListProps) {
   const theme = useTheme();
@@ -57,7 +59,7 @@ export function OrdersTabList({
         label: strings.orders.reorderAction,
         accessibilityLabel: `${strings.orders.reorderAction} ${order.orderId}`,
         testID: `reorder-order-${order.orderId}`,
-        tone: 'accent',
+        tone: reorderTone,
         onPress: () => onReorder(order),
       };
     }

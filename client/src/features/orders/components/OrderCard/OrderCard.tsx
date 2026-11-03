@@ -30,7 +30,7 @@ export interface OrderCardFooterButton {
   busyLabel?: string;
   accessibilityLabel: string;
   testID: string;
-  tone: 'cancel' | 'accent';
+  tone: 'cancel' | 'accent' | 'plain';
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
@@ -386,7 +386,9 @@ export const OrderCard = memo(function OrderCard({
             styles.footerBand,
             footerButton.tone === 'cancel'
               ? styles.footerCancel
-              : styles.footerAccent,
+              : footerButton.tone === 'plain'
+                ? styles.footerPlain
+                : styles.footerAccent,
             (footerButton.disabled || footerButton.busy) &&
               styles.footerDisabled,
             pressed && !footerButton.disabled && !footerButton.busy
@@ -398,9 +400,9 @@ export const OrderCard = memo(function OrderCard({
             <ActivityIndicator
               size="small"
               color={
-                footerButton.tone === 'cancel'
-                  ? theme.colors.cancelInk
-                  : theme.colors.textOnAccent
+                footerButton.tone === 'accent'
+                  ? theme.colors.textOnAccent
+                  : theme.colors.cancelInk
               }
             />
           ) : null}
@@ -410,7 +412,9 @@ export const OrderCard = memo(function OrderCard({
               styles.footerLabel,
               footerButton.tone === 'cancel'
                 ? styles.footerCancelLabel
-                : styles.footerAccentLabel,
+                : footerButton.tone === 'plain'
+                  ? styles.footerPlainLabel
+                  : styles.footerAccentLabel,
             ]}
           >
             {footerButton.busy

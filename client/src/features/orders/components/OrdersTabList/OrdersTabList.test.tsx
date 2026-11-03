@@ -136,4 +136,17 @@ describe('OrdersTabList', () => {
       tone: 'accent',
     });
   });
+
+  it('flattens the Reorder action when asked for a plain tone', async () => {
+    const tree = await renderList({
+      orders: [makeOrder('ord-1')],
+      onReorder: jest.fn(),
+      reorderTone: 'plain',
+    });
+
+    expect(tree.root.findByType(OrderCard).props.footerButton).toMatchObject({
+      label: strings.orders.reorderAction,
+      tone: 'plain',
+    });
+  });
 });

@@ -473,6 +473,30 @@ describe('OrderCard', () => {
     expect(style.backgroundColor).toBe(colors.accent);
   });
 
+  it('styles the flat Reorder footer action without a fill or border', async () => {
+    const tree = await renderCard(ORDER, {
+      footerButton: {
+        label: strings.orders.reorderAction,
+        accessibilityLabel: `Reorder ${ORDER.orderId}`,
+        testID: 'order-footer-action',
+        tone: 'plain',
+        onPress: jest.fn(),
+      },
+    });
+
+    const button = tree.root.findByProps({ testID: 'order-footer-action' });
+    const buttonStyle = StyleSheet.flatten(
+      button.props.style({ pressed: false }),
+    );
+    expect(buttonStyle.backgroundColor).toBe('transparent');
+    expect(buttonStyle.borderColor).toBe('transparent');
+
+    const label = button.findByProps({
+      children: strings.orders.reorderAction,
+    });
+    expect(StyleSheet.flatten(label.props.style).color).toBe(colors.cancelInk);
+  });
+
   it('styles the Cancel order footer action with black ink', async () => {
     const tree = await renderCard(ORDER, {
       footerButton: {
