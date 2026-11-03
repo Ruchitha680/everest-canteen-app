@@ -141,7 +141,7 @@ export function OrdersScreen() {
                 {canteenStatus === 'paused' ? (
                   <OrdersBanner
                     tone="warning"
-                    message={strings.orders.servicePausedMessage}
+                    message={strings.checkout.pausedBody}
                     messageTestID="orders-paused-message"
                   />
                 ) : null}
