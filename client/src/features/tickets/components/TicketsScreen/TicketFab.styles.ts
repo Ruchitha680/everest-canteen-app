@@ -28,7 +28,11 @@ export const createStyles = (
       alignItems: 'center',
       justifyContent: 'center',
       flexDirection: 'row',
-      paddingHorizontal: compact ? spacing.sm : medium ? spacing.md : spacing.lg,
+      paddingHorizontal: compact
+        ? spacing.sm
+        : medium
+          ? spacing.md
+          : spacing.lg,
       gap: compact ? spacing.xs : spacing.sm,
       shadowColor: shadow.shadowColor,
       shadowOffset: { width: 0, height: 6 },
