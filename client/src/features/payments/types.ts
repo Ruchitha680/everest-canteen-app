@@ -3,12 +3,17 @@ export interface CheckoutItemPayload {
   quantity: number;
 }
 
+export interface CheckoutPrefill {
+  email?: string;
+}
+
 export interface CheckoutSession {
   razorpayOrderId: string;
   keyId: string;
   amountPaise: number;
   currency: 'INR';
   displayTotal: string;
+  prefill?: CheckoutPrefill;
 }
 
 export type CheckoutConfirmation = {

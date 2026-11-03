@@ -18,6 +18,7 @@ const SESSION: CheckoutSession = {
   amountPaise: 2098,
   currency: 'INR',
   displayTotal: '₹20.98',
+  prefill: { email: 'customer@example.com' },
 };
 
 type CapturedOptions = {
@@ -26,6 +27,7 @@ type CapturedOptions = {
   amount?: number;
   currency?: string;
   name?: string;
+  prefill?: { email?: string };
   theme?: { color?: string; backdrop_color?: string };
   config?: { display?: { hide?: Array<{ method?: string }> } };
   handler?: (response: {
@@ -111,6 +113,7 @@ describe('razorpayCheckout.openCheckout', () => {
           order_id: 'order_RB58MiP5SPFYyM',
           amount: 2098,
           currency: 'INR',
+          prefill: { email: 'customer@example.com' },
         }),
       );
       expect(result).toStrictEqual({
@@ -181,6 +184,7 @@ describe('razorpayCheckout.openCheckout', () => {
           order_id: 'order_RB58MiP5SPFYyM',
           amount: 2098,
           currency: 'INR',
+          prefill: { email: 'customer@example.com' },
         }),
       );
       expect(capturedWebOptions?.theme).toEqual({
@@ -202,6 +206,26 @@ describe('razorpayCheckout.openCheckout', () => {
           razorpaySignature: 'sig_web',
         },
       });
+    });
+
+    it('omits prefill when the checkout session has no email', async () => {
+      setWindowRazorpay(FakeWebRazorpay);
+      const sessionWithoutPrefill = {
+        ...SESSION,
+        prefill: undefined,
+      };
+
+      const pending = openCheckout(sessionWithoutPrefill);
+      await flushMicrotasks();
+
+      expect(capturedWebOptions).not.toHaveProperty('prefill');
+
+      capturedWebOptions?.handler?.({
+        razorpay_order_id: 'order_RB58MiP5SPFYyM',
+        razorpay_payment_id: 'pay_web_no_email',
+        razorpay_signature: 'sig_web',
+      });
+      await pending;
     });
 
     it('maps modal dismissal to a cancelled result only after the settle grace window', async () => {
