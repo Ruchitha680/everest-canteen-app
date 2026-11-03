@@ -25,6 +25,17 @@ export interface OrderCardTestIds {
   cookingRequest?: string;
 }
 
+export interface OrderCardFooterButton {
+  label: string;
+  busyLabel?: string;
+  accessibilityLabel: string;
+  testID: string;
+  tone: 'cancel' | 'accent';
+  onPress: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+}
+
 interface OrderCardProps {
   order: OrderSummary;
   contact?: UserContact;
@@ -36,6 +47,7 @@ interface OrderCardProps {
   onCancel?: () => void;
   accepting?: boolean;
   cancelling?: boolean;
+  footerButton?: OrderCardFooterButton;
   testIDs?: OrderCardTestIds;
   idToken?: string | null;
 }
@@ -51,6 +63,7 @@ export const OrderCard = memo(function OrderCard({
   onCancel,
   accepting = false,
   cancelling = false,
+  footerButton,
   testIDs,
   idToken,
 }: OrderCardProps) {
@@ -126,8 +139,12 @@ export const OrderCard = memo(function OrderCard({
   );
   const actionBusy = accepting || cancelling;
 
-  const hasActions =
-    actions.showAccept || actions.showCancel || actions.showMarkDone;
+  const showHeaderCancel =
+    actions.showCancel && Boolean(onCancel) && !footerButton;
+  const showHeaderAccept = actions.showAccept && Boolean(onAccept);
+  const showHeaderMarkDone = actions.showMarkDone && Boolean(onMarkDone);
+
+  const hasActions = showHeaderCancel || showHeaderAccept || showHeaderMarkDone;
   const showBadge = !showStatusActions || !hasActions;
 
   const HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
@@ -137,7 +154,7 @@ export const OrderCard = memo(function OrderCard({
 
   const actionButtons = showBadge ? null : (
     <View style={styles.headerActions}>
-      {actions.showCancel && onCancel ? (
+      {showHeaderCancel && onCancel ? (
         <Pressable
           onPress={onCancel}
           disabled={actionBusy}
@@ -166,7 +183,7 @@ export const OrderCard = memo(function OrderCard({
           )}
         </Pressable>
       ) : null}
-      {actions.showAccept && onAccept ? (
+      {showHeaderAccept && onAccept ? (
         <Pressable
           onPress={onAccept}
           disabled={actionBusy}
@@ -198,7 +215,7 @@ export const OrderCard = memo(function OrderCard({
           )}
         </Pressable>
       ) : null}
-      {actions.showMarkDone && onMarkDone ? (
+      {showHeaderMarkDone && onMarkDone ? (
         <Pressable
           onPress={onMarkDone}
           disabled={markingDone}
@@ -292,13 +309,63 @@ export const OrderCard = memo(function OrderCard({
           <Text style={styles.cookingRequestText}>{order.cookingRequest}</Text>
         </View>
       ) : null}
-      <View style={styles.totalBand}>
-        <Text style={styles.totalLabel}>{strings.orders.totalLabel}</Text>
-        <Text
-          style={styles.totalValue}
-          testID={testIDs?.amount ?? 'order-total'}
-        >{`₹${(order.amountPaise / 100).toFixed(2)}`}</Text>
-      </View>
+      {footerButton ? (
+        <Pressable
+          onPress={footerButton.onPress}
+          disabled={footerButton.disabled || footerButton.busy}
+          accessibilityRole="button"
+          accessibilityState={{
+            disabled:
+              Boolean(footerButton.disabled) || Boolean(footerButton.busy),
+            busy: Boolean(footerButton.busy),
+          }}
+          accessibilityLabel={footerButton.accessibilityLabel}
+          testID={footerButton.testID}
+          style={({ pressed }) => [
+            styles.footerBand,
+            footerButton.tone === 'cancel'
+              ? styles.footerCancel
+              : styles.footerAccent,
+            (footerButton.disabled || footerButton.busy) &&
+              styles.footerDisabled,
+            pressed && !footerButton.disabled && !footerButton.busy
+              ? styles.footerPressed
+              : null,
+          ]}
+        >
+          {footerButton.busy ? (
+            <ActivityIndicator
+              size="small"
+              color={
+                footerButton.tone === 'cancel'
+                  ? theme.colors.cancelInk
+                  : theme.colors.textOnAccent
+              }
+            />
+          ) : null}
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.footerLabel,
+              footerButton.tone === 'cancel'
+                ? styles.footerCancelLabel
+                : styles.footerAccentLabel,
+            ]}
+          >
+            {footerButton.busy
+              ? (footerButton.busyLabel ?? footerButton.label)
+              : footerButton.label}
+          </Text>
+        </Pressable>
+      ) : (
+        <View style={styles.totalBand}>
+          <Text style={styles.totalLabel}>{strings.orders.totalLabel}</Text>
+          <Text
+            style={styles.totalValue}
+            testID={testIDs?.amount ?? 'order-total'}
+          >{`₹${(order.amountPaise / 100).toFixed(2)}`}</Text>
+        </View>
+      )}
     </View>
   );
 });

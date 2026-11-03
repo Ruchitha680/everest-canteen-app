@@ -163,6 +163,45 @@ export const createStyles = ({
       fontSize: typography.size.md,
       color: colors.orangeValue,
     },
+    footerBand: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+      minHeight: 56,
+      borderRadius: 18,
+      borderWidth: 1,
+      paddingHorizontal: spacing.lg,
+    },
+    footerCancel: {
+      backgroundColor: 'transparent',
+      borderColor: colors.cancelInk,
+    },
+    footerCancelLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      color: colors.cancelInk,
+    },
+    footerAccent: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    footerAccentLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      color: colors.textOnAccent,
+    },
+    footerLabel: {
+      flexShrink: 1,
+      minWidth: 0,
+      textAlign: 'center',
+    },
+    footerDisabled: {
+      opacity: 0.5,
+    },
+    footerPressed: {
+      opacity: 0.85,
+    },
     headerActions: {
       flexDirection: 'row',
       alignItems: 'center',

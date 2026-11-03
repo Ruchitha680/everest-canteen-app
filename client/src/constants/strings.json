@@ -333,6 +333,8 @@
     "activeEmpty": "No active orders yet.",
     "totalLabel": "Total",
     "feeDisclaimer": "A convenience fee, inclusive of GST, will be added to your total at checkout before payment.",
+    "cancelOrderAction": "Cancel order",
+    "reorderAction": "Reorder",
     "removeItem": "Remove from cart",
     "customizeOrder": "Add special cooking instructions",
     "customizeOrderTitle": "Cooking instructions for the chef",
