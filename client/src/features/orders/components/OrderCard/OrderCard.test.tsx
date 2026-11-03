@@ -65,6 +65,7 @@ async function renderCard(
     accepting?: boolean;
     cancelling?: boolean;
     footerButton?: import('./OrderCard').OrderCardFooterButton;
+    cancelledRefundView?: boolean;
   } = {},
 ) {
   let tree!: renderer.ReactTestRenderer;
@@ -99,6 +100,81 @@ beforeEach(() => {
 });
 
 describe('OrderCard', () => {
+  it('shows the bank reference on a processed cancelled refund when available', async () => {
+    const order: OrderSummary = {
+      ...ORDER,
+      status: 'Cancelled',
+      refundStatus: 'processed',
+      refundBankReferenceNumber: 'UTR408712345678',
+    };
+    const tree = await renderCard(order, { cancelledRefundView: true });
+
+    expect(
+      tree.root.findByProps({
+        testID: `refund-bank-reference-${order.orderId}`,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.orders.refundReferenceLabel }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: 'UTR408712345678' }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.orders.refundProcessedTitle }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({
+        children: strings.orders.refundProcessedFootnote,
+      }),
+    ).toBeDefined();
+  });
+
+  it('shows the initiated status while a refund is pending', async () => {
+    const order: OrderSummary = {
+      ...ORDER,
+      status: 'Cancelled',
+      refundStatus: 'pending',
+    };
+    const tree = await renderCard(order, { cancelledRefundView: true });
+
+    expect(
+      tree.root.findByProps({ children: strings.orders.refundInitiatedTitle }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.orders.refundInitiatedBody }),
+    ).toBeDefined();
+  });
+
+  it('keeps the bank reference empty and hides the Razorpay refund id when no bank reference is available', async () => {
+    const order: OrderSummary = {
+      ...ORDER,
+      status: 'Cancelled',
+      refundStatus: 'processed',
+      refundId: 'rfnd_test123',
+    };
+    const tree = await renderCard(order, { cancelledRefundView: true });
+
+    expect(
+      tree.root.findAllByProps({
+        testID: `refund-bank-reference-${order.orderId}`,
+      }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({
+        testID: `refund-provider-id-${order.orderId}`,
+      }),
+    ).toHaveLength(0);
+    expect(tree.root.findAllByProps({ children: 'rfnd_test123' })).toHaveLength(
+      0,
+    );
+    expect(
+      tree.root.findByProps({
+        children: strings.orders.refundReferenceMissingFootnote,
+      }),
+    ).toBeDefined();
+  });
+
   it('shows the ORD reference with the Confirmed badge', async () => {
     const tree = await renderCard(ORDER);
 

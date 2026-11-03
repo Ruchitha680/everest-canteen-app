@@ -19,6 +19,7 @@ interface OrdersTabListProps {
   canCancelOrder?: (order: OrderSummary) => boolean;
   cancellingOrderId?: string | null;
   onReorder?: (order: OrderSummary) => void;
+  cancelledRefundView?: boolean;
 }
 
 export function OrdersTabList({
@@ -31,6 +32,7 @@ export function OrdersTabList({
   canCancelOrder,
   cancellingOrderId,
   onReorder,
+  cancelledRefundView = false,
 }: OrdersTabListProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -93,6 +95,7 @@ export function OrdersTabList({
                   order={order}
                   showContact={false}
                   footerButton={footerButtonFor(order)}
+                  cancelledRefundView={cancelledRefundView}
                 />
               </Animated.View>
             ) : (
@@ -101,6 +104,7 @@ export function OrdersTabList({
                 order={order}
                 showContact={false}
                 footerButton={footerButtonFor(order)}
+                cancelledRefundView={cancelledRefundView}
               />
             ),
           )}

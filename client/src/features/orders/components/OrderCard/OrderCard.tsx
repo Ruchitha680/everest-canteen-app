@@ -50,6 +50,7 @@ interface OrderCardProps {
   footerButton?: OrderCardFooterButton;
   testIDs?: OrderCardTestIds;
   idToken?: string | null;
+  cancelledRefundView?: boolean;
 }
 
 export const OrderCard = memo(function OrderCard({
@@ -66,6 +67,7 @@ export const OrderCard = memo(function OrderCard({
   footerButton,
   testIDs,
   idToken,
+  cancelledRefundView = false,
 }: OrderCardProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -151,6 +153,11 @@ export const OrderCard = memo(function OrderCard({
 
   const cookingRequestText = (order.cookingRequest ?? '').trim();
   const hasCookingRequest = cookingRequestText.length > 0;
+  const showRefundStatusCard =
+    cancelledRefundView &&
+    order.status === 'Cancelled' &&
+    (order.refundStatus === 'pending' || order.refundStatus === 'processed');
+  const isRefundProcessed = order.refundStatus === 'processed';
 
   const actionButtons = showBadge ? null : (
     <View style={styles.headerActions}>
@@ -257,9 +264,11 @@ export const OrderCard = memo(function OrderCard({
     >
       <View style={styles.headerRow} testID="order-header">
         <View style={styles.orderIdBlock}>
-          <Text style={styles.orderId} numberOfLines={1}>
-            {order.orderId}
-          </Text>
+          {!showRefundStatusCard ? (
+            <Text style={styles.orderId} numberOfLines={1}>
+              {order.orderId}
+            </Text>
+          ) : null}
           <Text style={styles.timestamp} numberOfLines={1}>
             {formatOrderTimestamp(order.createdAt)}
           </Text>
@@ -280,7 +289,7 @@ export const OrderCard = memo(function OrderCard({
           )}
         </View>
       </View>
-      <View style={styles.headerDivider} />
+      {!showRefundStatusCard ? <View style={styles.headerDivider} /> : null}
       {showContact ? (
         <View style={styles.userRow}>
           <View style={styles.userIdentity}>
@@ -301,6 +310,58 @@ export const OrderCard = memo(function OrderCard({
           </View>
         ))}
       </View>
+      {showRefundStatusCard ? (
+        <View
+          style={styles.refundPanel}
+          testID={`refund-processed-${order.orderId}`}
+        >
+          <View style={styles.refundPanelHeader}>
+            <View style={styles.refundIcon}>
+              <Text style={styles.refundCheck}>✓</Text>
+            </View>
+            <View style={styles.refundHeadingBlock}>
+              <Text style={styles.refundTitle}>
+                {isRefundProcessed
+                  ? strings.orders.refundProcessedTitle
+                  : strings.orders.refundInitiatedTitle}
+              </Text>
+              <Text style={styles.refundSubtitle}>
+                {order.cancelledBy === 'chef'
+                  ? strings.orders.cancelledByCanteen
+                  : strings.orders.cancelledByYou}
+              </Text>
+            </View>
+            <Text style={styles.refundAmount}>
+              {`₹${((order.refundAmountPaise ?? order.amountPaise) / 100).toFixed(2)}`}
+            </Text>
+          </View>
+          <Text style={styles.refundDescription}>
+            {isRefundProcessed
+              ? strings.orders.refundProcessedBody
+              : strings.orders.refundInitiatedBody}
+          </Text>
+          {order.refundBankReferenceNumber ? (
+            <View
+              style={styles.refundReference}
+              testID={`refund-bank-reference-${order.orderId}`}
+            >
+              <Text style={styles.refundReferenceLabel}>
+                {strings.orders.refundReferenceLabel}
+              </Text>
+              <Text style={styles.refundReferenceValue}>
+                {order.refundBankReferenceNumber}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {showRefundStatusCard ? (
+        <Text style={styles.refundFootnote}>
+          {order.refundBankReferenceNumber
+            ? strings.orders.refundProcessedFootnote
+            : strings.orders.refundReferenceMissingFootnote}
+        </Text>
+      ) : null}
       {hasCookingRequest ? (
         <View
           testID={testIDs?.cookingRequest ?? 'cooking-request'}

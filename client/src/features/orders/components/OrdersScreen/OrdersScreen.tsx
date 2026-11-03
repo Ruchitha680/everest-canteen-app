@@ -157,6 +157,7 @@ export function OrdersScreen() {
                 emptyMessage={strings.orders.cancelledEmpty}
                 testIDPrefix="orders-cancelled"
                 onReorder={handleReorder}
+                cancelledRefundView
               />
             ) : (
               <>

@@ -377,7 +377,16 @@
     "notificationPopupCloseLabel": "Close popup",
     "cancelledEmpty": "No cancelled orders yet.",
     "noteToKitchenHeading": "Your note to the kitchen",
-    "editNoteAction": "Edit note"
+    "editNoteAction": "Edit note",
+    "refundInitiatedTitle": "Refund initiated",
+    "refundProcessedTitle": "Refund processed",
+    "cancelledByYou": "Cancelled by you",
+    "cancelledByCanteen": "Cancelled by canteen",
+    "refundInitiatedBody": "Your refund has been initiated with our payment provider. Your bank may take additional time to reflect the amount in your account.",
+    "refundProcessedBody": "Your refund has been processed by our payment provider. Your bank may take additional time to reflect the amount in your account.",
+    "refundProcessedFootnote": "If the refund hasn't appeared within 5–7 days, contact support with the bank reference number above.",
+    "refundReferenceMissingFootnote": "If the refund hasn't appeared within 5–7 days, contact support with your order ID; no refund reference is available yet.",
+    "refundReferenceLabel": "Bank reference number (RRN/ARN/UTR)"
   },
   "kitchen": {
     "title": "Incoming Orders",
