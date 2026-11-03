@@ -66,31 +66,49 @@ export function CheckoutScreen({
 
   const hasLines = lines.length > 0;
 
-  const unavailableNames = useMemo(
-    () => lines.filter((line) => line.isUnavailable).map((line) => line.name),
+  const unavailableItems = useMemo(
+    () =>
+      lines
+        .filter((line) => line.isUnavailable)
+        .map((line) => ({ id: line.id, name: line.name })),
     [lines],
   );
 
-  const currentUnavailableKey = unavailableNames.join('|');
-
-  const [bannerNames, setBannerNames] = useState<string[]>([]);
+  const [bannerItems, setBannerItems] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
 
   const [dismissedUnavailableKey, setDismissedUnavailableKey] = useState<
     string | null
   >(null);
 
-  const unavailableKey = bannerNames.join('|');
+  const unavailableKey = bannerItems.map((item) => item.id).join('|');
+  const bannerNames = bannerItems.map((item) => item.name);
 
-  if (
-    unavailableNames.length > 0 &&
-    currentUnavailableKey !== unavailableKey &&
-    currentUnavailableKey !== dismissedUnavailableKey
-  ) {
-    setBannerNames(unavailableNames);
+  const linesById = new Map(lines.map((line) => [line.id, line]));
+  const keptBannerItems = bannerItems.filter((item) => {
+    const line = linesById.get(item.id);
+    return !line || line.isUnavailable;
+  });
+  const keptBannerIds = new Set(keptBannerItems.map((item) => item.id));
+  const nextBannerItems = [
+    ...keptBannerItems,
+    ...unavailableItems.filter((item) => !keptBannerIds.has(item.id)),
+  ];
+  const bannerItemsChanged =
+    nextBannerItems.length !== bannerItems.length ||
+    nextBannerItems.some(
+      (item, index) =>
+        item.id !== bannerItems[index]?.id ||
+        item.name !== bannerItems[index]?.name,
+    );
+
+  if (bannerItemsChanged) {
+    setBannerItems(nextBannerItems);
   }
 
   const showUnavailableBanner =
-    bannerNames.length > 0 && dismissedUnavailableKey !== unavailableKey;
+    bannerItems.length > 0 && dismissedUnavailableKey !== unavailableKey;
 
   const handleAddMoreItems = () => {
     if (router.canGoBack()) {
@@ -210,7 +228,7 @@ export function CheckoutScreen({
                     names={bannerNames}
                     onDismiss={() => {
                       setDismissedUnavailableKey(unavailableKey);
-                      setBannerNames([]);
+                      setBannerItems([]);
                     }}
                     testID="checkout-unavailable-banner"
                   />

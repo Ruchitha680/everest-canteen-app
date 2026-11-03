@@ -289,6 +289,21 @@ describe('CheckoutScreen unavailable cart lines', () => {
     ).toThrow();
   });
 
+  it('hides the unavailable banner when the item becomes available again', async () => {
+    const tree = await renderWithUnavailableLine();
+
+    expect(
+      tree.root.findByProps({ testID: 'checkout-unavailable-banner' }),
+    ).toBeDefined();
+
+    mockMenuItems = [MAGGIE, PANEER];
+    addToCart(tree, 'item-2');
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'checkout-unavailable-banner' }),
+    ).toThrow();
+  });
+
   it('hides the stepper but not removal for an unavailable line', async () => {
     const tree = await renderWithUnavailableLine();
 
