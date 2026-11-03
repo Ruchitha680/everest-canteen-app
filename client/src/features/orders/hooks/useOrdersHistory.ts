@@ -49,7 +49,24 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
 
   useEffect(() => {
     if (remoteSyncEnabled()) {
-      return undefined;
+      if (statusTab !== 'cancelled') {
+        return undefined;
+      }
+
+      let cancelled = false;
+      session
+        .getIdToken()
+        .then((token) => (token ? listOrders(token) : null))
+        .then((response) => {
+          if (!cancelled && response) {
+            setOrders(response.orders);
+          }
+        })
+        .catch(() => undefined);
+
+      return () => {
+        cancelled = true;
+      };
     }
 
     let cancelled = false;
