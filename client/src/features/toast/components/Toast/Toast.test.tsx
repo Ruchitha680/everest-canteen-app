@@ -43,13 +43,13 @@ function textStyle(host: renderer.ReactTestInstance): Record<string, unknown> {
 }
 
 describe('Toast component', () => {
-  it('renders the bold uppercase header and the message subtitle', () => {
+  it('renders a clear header and a smaller message subtitle', () => {
     const tree = renderToast({ header: 'Saved', message: 'Item removed' });
 
     const header = tree.root.findByProps({ children: 'Saved' });
     expect(header).toBeTruthy();
     const headerStyle = textStyle(header);
-    expect(headerStyle.textTransform).toBe('uppercase');
+    expect(headerStyle.textTransform).toBeUndefined();
     expect(headerStyle.fontFamily).toBe(
       getTheme('light').typography.family.bold,
     );
@@ -63,15 +63,15 @@ describe('Toast component', () => {
     expect(messageStyle.fontSize).toBeLessThan(headerStyle.fontSize as number);
   });
 
-  it('renders header and message white on any type', () => {
+  it('uses theme text colors for the header and message', () => {
     const theme = getTheme('light');
     const tree = renderToast({ type: 'success' });
 
     const header = tree.root.findByProps({ children: 'Test header' });
-    expect(textStyle(header).color).toBe(theme.colors.textOnAccent);
+    expect(textStyle(header).color).toBe(theme.colors.toastText);
 
     const message = tree.root.findByProps({ children: 'Test message' });
-    expect(textStyle(message).color).toBe(theme.colors.textOnAccent);
+    expect(textStyle(message).color).toBe(theme.colors.toastMessage);
   });
 
   it('has accessibility role of alert', () => {
@@ -79,22 +79,24 @@ describe('Toast component', () => {
     expect(tree.root.findByProps({ accessibilityRole: 'alert' })).toBeTruthy();
   });
 
-  it('uses the solid success green palette', () => {
+  it('uses a themed card with the success accent', () => {
     const theme = getTheme('light');
     const tree = renderToast({ type: 'success', testID: 'my-toast' });
     const style = hostStyle(
       tree.root.findByProps({ accessibilityRole: 'alert' }),
     );
-    expect(style.backgroundColor).toBe(theme.colors.success);
+    expect(style.backgroundColor).toBe(theme.colors.toastSurface);
+    expect(style.borderLeftColor).toBe(theme.colors.toastSuccessAccent);
   });
 
-  it('uses the solid error red palette', () => {
+  it('uses the themed error accent', () => {
     const theme = getTheme('light');
     const tree = renderToast({ type: 'error', testID: 'my-toast' });
     const style = hostStyle(
       tree.root.findByProps({ accessibilityRole: 'alert' }),
     );
-    expect(style.backgroundColor).toBe(theme.colors.error);
+    expect(style.backgroundColor).toBe(theme.colors.toastSurface);
+    expect(style.borderLeftColor).toBe(theme.colors.toastErrorAccent);
   });
 
   it('uses the neutral info palette', () => {
@@ -103,7 +105,8 @@ describe('Toast component', () => {
     const style = hostStyle(
       tree.root.findByProps({ accessibilityRole: 'alert' }),
     );
-    expect(style.backgroundColor).toBe(theme.colors.toastInfo);
+    expect(style.backgroundColor).toBe(theme.colors.toastSurface);
+    expect(style.borderLeftColor).toBe(theme.colors.toastInfoAccent);
   });
 
   it('uses the amber warning palette', () => {
@@ -112,10 +115,11 @@ describe('Toast component', () => {
     const style = hostStyle(
       tree.root.findByProps({ accessibilityRole: 'alert' }),
     );
-    expect(style.backgroundColor).toBe(theme.colors.accent);
+    expect(style.backgroundColor).toBe(theme.colors.toastSurface);
+    expect(style.borderLeftColor).toBe(theme.colors.toastWarningAccent);
   });
 
-  it('leaves equal space on both sides and keeps a fixed height', () => {
+  it('keeps mobile insets and grows to fit its content', () => {
     const theme = getTheme('light');
     const tree = renderToast({ testID: 'my-toast' });
     const style = hostStyle(
@@ -124,17 +128,18 @@ describe('Toast component', () => {
     expect(style.left).toBe(theme.spacing.sm);
     expect(style.right).toBe(theme.spacing.sm);
     expect(style.width).toBeUndefined();
-    expect(style.height).toBe(88);
+    expect(style.height).toBeUndefined();
+    expect(style.minHeight).toBe(96);
   });
 
-  it('caps the header to one line and the message to two lines', () => {
+  it('allows headers to wrap and messages to use their full text', () => {
     const tree = renderToast({ header: 'Saved', message: 'Long message' });
 
     const header = tree.root.findByProps({ children: 'Saved' });
-    expect(header.props.numberOfLines).toBe(1);
+    expect(header.props.numberOfLines).toBe(2);
 
     const message = tree.root.findByProps({ children: 'Long message' });
-    expect(message.props.numberOfLines).toBe(2);
+    expect(message.props.numberOfLines).toBeUndefined();
   });
 
   it('calls onDismiss after the hold duration plus the exit animation', async () => {
