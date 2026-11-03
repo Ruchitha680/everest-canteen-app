@@ -5,6 +5,7 @@ export const palette = {
   introMutedLight: '#A5A5A5',
   accentSoft: '#F9EFDF',
   white: '#FFFFFF',
+  black: '#000000',
   grayBackground: '#F7F7F7',
   headingGray: '#464646',
   textGray: '#4A4A4A',
@@ -13,13 +14,24 @@ export const palette = {
   mutedGray: '#9E9E9E',
   borderCream: '#EDE8E2',
   disabledGray: '#C9C9C9',
+  disabledWarmLight: '#A89C90',
+  disabledWarmDark: '#5C534B',
   greenDark: '#065F46',
   greenLight: '#D1FAE5',
+  greenBorderLight: '#A7E8CF',
+  greenBorderDark: '#1F6F52',
   successGreen: '#12B886',
   redDelete: '#DE615D',
   redBorder: '#EFA7A6',
   redLight: '#F9E2E2',
   errorRed: '#F05757',
+  statusPausedFillLight: '#B14C51',
+  statusPausedBorderLight: '#D98A87',
+  statusOpenFillLight: '#2E7D4F',
+  statusOpenBorder: '#7CCB9B',
+  statusPausedFillDark: '#A7464A',
+  statusPausedBorderDark: '#D9777A',
+  statusOpenFillDark: '#8CD0A3',
 
   darkSurface: '#1C1C1E',
   darkCard: '#2A2A2C',
@@ -58,7 +70,6 @@ export const palette = {
 
   autofillBlueLight: '#E8F0FE',
   autofillBlueDark: '#2E3A52',
-  inputBorderLight: '#000000',
   inputFocusLight: '#2E6FF2',
   inputFocusDark: '#6AA5FF',
   toastInfoNeutral: '#3F3F46',
@@ -91,13 +102,22 @@ export const lightColors = {
 
   green: palette.greenDark,
   lightGreen: palette.greenLight,
+  greenBorder: palette.greenBorderLight,
   success: palette.successGreen,
 
   delete: palette.redDelete,
   deleteBorder: palette.redBorder,
   lightDelete: palette.redLight,
 
+  statusPausedFill: palette.statusPausedFillLight,
+  statusPausedBorder: palette.statusPausedBorderLight,
+  statusPausedText: palette.white,
+  statusOpenFill: palette.statusOpenFillLight,
+  statusOpenBorder: palette.statusOpenBorder,
+  statusOpenText: palette.white,
+
   disabled: palette.disabledGray,
+  disabledWarm: palette.disabledWarmLight,
   error: palette.errorRed,
 
   focus: palette.focusDeep,
@@ -121,7 +141,8 @@ export const lightColors = {
   warningText: palette.focusDeep,
 
   overlay: 'rgba(0,0,0,0.4)',
-  inputBorder: palette.inputBorderLight,
+  dialogButtonText: palette.white,
+  inputBorder: palette.black,
   inputFocus: palette.inputFocusLight,
   toastInfo: palette.toastInfoNeutral,
 } as const;
@@ -153,13 +174,22 @@ export const darkColors = {
 
   green: palette.darkGreen,
   lightGreen: palette.darkGreenBg,
+  greenBorder: palette.greenBorderDark,
   success: palette.darkGreen,
 
   delete: palette.redDelete,
   deleteBorder: palette.redDelete,
   lightDelete: palette.darkRedBg,
 
+  statusPausedFill: palette.statusPausedFillDark,
+  statusPausedBorder: palette.statusPausedBorderDark,
+  statusPausedText: palette.black,
+  statusOpenFill: palette.statusOpenFillDark,
+  statusOpenBorder: palette.statusOpenBorder,
+  statusOpenText: palette.black,
+
   disabled: palette.darkDisabled,
+  disabledWarm: palette.disabledWarmDark,
   error: palette.errorRed,
 
   focus: palette.brandYellow,
@@ -183,6 +213,7 @@ export const darkColors = {
   warningText: palette.focusTintDark,
 
   overlay: 'rgba(0,0,0,0.6)',
+  dialogButtonText: palette.black,
   inputBorder: palette.white,
   inputFocus: palette.inputFocusDark,
   toastInfo: palette.toastInfoNeutral,
