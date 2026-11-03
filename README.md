@@ -42,7 +42,7 @@ This project allows the user to order food from the canteen where user can able 
 
 - Completed orders are automatically cleaned up after 72 hours (Firestore TTL).
 
-- Cancelled orders are automatically cleaned up 7 days after their refund is processed (Firestore TTL). Orders awaiting or retrying a refund are kept.
+- Cancelled orders are automatically cleaned up 15 days after their refund is processed (Firestore TTL). Orders awaiting or retrying a refund are kept.
 
 - Admin can manage menu items, view all orders, and control the canteen's open/closed status.
 
@@ -54,7 +54,7 @@ This project allows the user to order food from the canteen where user can able 
 
 - **Backend** — [Node.js](https://nodejs.org) + [Express](https://expressjs.com) hosted as [Firebase Cloud Functions](https://firebase.google.com/docs/functions), using the [Firebase Admin SDK](https://firebase.google.com/docs/reference/admin/node).
 
-- **Database** — [Cloud Firestore](https://firebase.google.com/docs/firestore) with realtime menu/order sync; native TTL cleans up completed orders after 72 hours and processed cancelled orders after 7 days (specs 013 and 018).
+- **Database** — [Cloud Firestore](https://firebase.google.com/docs/firestore) with realtime menu/order sync; native TTL cleans up completed orders after 72 hours and processed cancelled orders after 15 days (specs 013 and 018).
 
 - **Authentication** — [Firebase Authentication](https://firebase.google.com/docs/auth) (email/password sign-up & sign-in, password reset).
 
