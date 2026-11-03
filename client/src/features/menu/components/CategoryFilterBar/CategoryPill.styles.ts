@@ -7,12 +7,12 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
+      height: 44,
       backgroundColor: colors.card,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: radius.category,
-      paddingVertical: spacing.sm + 2,
-      paddingHorizontal: spacing.lg,
+      borderRadius: radius.statusPill,
+      paddingHorizontal: spacing.md,
     },
     pillActive: {
       backgroundColor: colors.accent,
@@ -31,6 +31,6 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     },
     labelActive: {
       fontFamily: typography.family.bold,
-      color: colors.textOnAccent,
+      color: colors.onPrimary,
     },
   });
