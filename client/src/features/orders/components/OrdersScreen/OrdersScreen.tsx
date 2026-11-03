@@ -1,4 +1,3 @@
-import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
 
 import { ScrollView, useWindowDimensions, View } from 'react-native';
@@ -23,6 +22,7 @@ import { doneOrderWithinRetention } from '../../services/orderHistory';
 import { compareNewestFirst } from '../../services/compareNewestFirst';
 import { interpolateOrderAmount } from '../../services/formatOrderAmount';
 
+import { OrdersBanner } from '../OrdersBanner/OrdersBanner';
 import { OrdersTabList } from '../OrdersTabList/OrdersTabList';
 
 import { useCustomerCancel } from '../../hooks/useCustomerCancel';
@@ -139,21 +139,19 @@ export function OrdersScreen() {
             ) : (
               <>
                 {canteenStatus === 'paused' ? (
-                  <Text
-                    style={styles.pausedMessage}
-                    testID="orders-paused-message"
-                  >
-                    {strings.orders.servicePausedMessage}
-                  </Text>
+                  <OrdersBanner
+                    tone="warning"
+                    message={strings.orders.servicePausedMessage}
+                    messageTestID="orders-paused-message"
+                  />
                 ) : null}
 
                 {customerCancel.notice ? (
-                  <Text
-                    style={styles.cancelNotice}
-                    testID="orders-cancel-notice"
-                  >
-                    {customerCancel.notice}
-                  </Text>
+                  <OrdersBanner
+                    tone="error"
+                    message={customerCancel.notice}
+                    messageTestID="orders-cancel-notice"
+                  />
                 ) : null}
 
                 <OrdersTabList
