@@ -75,6 +75,20 @@ describe('CartLineRow', () => {
     ).toBeDefined();
   });
 
+  it('hides the price for an unavailable line', async () => {
+    const tree = await renderRow({ isUnavailable: true });
+
+    expect(tree.root.findByProps({ children: ITEM.name })).toBeDefined();
+    expect(
+      tree.root.findByProps({
+        children: strings.realtimeSync.unavailableBadge,
+      }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ children: `\u20b9${ITEM.price}` }),
+    ).toThrow();
+  });
+
   it('offers no per-line cooking request control', async () => {
     const tree = await renderRow();
 

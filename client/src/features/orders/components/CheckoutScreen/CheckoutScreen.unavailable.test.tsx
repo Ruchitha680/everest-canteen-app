@@ -217,16 +217,6 @@ function placeOrderButton(tree: renderer.ReactTestRenderer) {
   return tree.root.findByProps({ testID: 'place-order-button' });
 }
 
-function stepperButton(
-  tree: renderer.ReactTestRenderer,
-  itemId: string,
-  action: 'increment' | 'decrement',
-) {
-  return tree.root.findByProps({
-    testID: `cart-stepper-${itemId}-${action}`,
-  });
-}
-
 function flatStyle(node: renderer.ReactTestInstance): Record<string, unknown> {
   const style = node.props.style;
   return Array.isArray(style)
@@ -254,7 +244,7 @@ beforeEach(() => {
 });
 
 describe('CheckoutScreen unavailable cart lines', () => {
-  it('badges an unavailable restored line and mutes it', async () => {
+  it('shows unavailable text beneath a fully visible name', async () => {
     const tree = await renderWithUnavailableLine();
 
     const row = tree.root.findByProps({ testID: 'order-line-item-1' });
@@ -263,9 +253,9 @@ describe('CheckoutScreen unavailable cart lines', () => {
     ).toBeDefined();
 
     const nameStyle = flatStyle(findByChildren(tree, 'Maggie'));
-    expect(nameStyle.textDecorationLine).toBe('line-through');
+    expect(nameStyle.textDecorationLine).toBeUndefined();
     expect(nameStyle.color).toBeDefined();
-    expect(flatStyle(row).opacity).toBeLessThan(1);
+    expect(flatStyle(row).opacity).toBeUndefined();
   });
 
   it('keeps the unavailable banner until it is explicitly dismissed', async () => {
@@ -293,17 +283,12 @@ describe('CheckoutScreen unavailable cart lines', () => {
     ).toThrow();
   });
 
-  it('blocks the stepper but not removal for an unavailable line', async () => {
+  it('hides the stepper but not removal for an unavailable line', async () => {
     const tree = await renderWithUnavailableLine();
 
-    expect(
-      stepperButton(tree, 'item-1', 'increment').props.accessibilityState
-        .disabled,
-    ).toBe(true);
-    expect(
-      stepperButton(tree, 'item-1', 'decrement').props.accessibilityState
-        .disabled,
-    ).toBe(true);
+    expect(() =>
+      tree.root.findByProps({ testID: 'cart-stepper-item-1' }),
+    ).toThrow();
 
     const remove = tree.root.findByProps({ testID: 'cart-remove-item-1' });
     expect(remove.props.accessibilityState?.disabled).toBeFalsy();

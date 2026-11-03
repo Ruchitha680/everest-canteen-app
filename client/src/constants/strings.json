@@ -475,7 +475,7 @@
     "backAccessibilityLabel": "Go back"
   },
   "realtimeSync": {
-    "unavailableBadge": "UNAVAILABLE",
+    "unavailableBadge": "Unavailable today",
     "minQuantityWarning": "{itemName} requires minimum {minQty} units"
   }
 }

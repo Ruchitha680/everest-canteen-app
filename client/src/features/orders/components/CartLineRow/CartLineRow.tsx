@@ -27,78 +27,78 @@ export function CartLineRow({ item }: CartLineRowProps) {
   const cart = useCart();
 
   return (
-    <View
-      testID={`order-line-${item.id}`}
-      style={[styles.lineRow, item.isUnavailable && styles.lineUnavailable]}
-    >
-      <View style={styles.imageBox}>
+    <View testID={`order-line-${item.id}`} style={styles.lineRow}>
+      <View
+        style={[styles.imageBox, item.isUnavailable && styles.imageUnavailable]}
+      >
         <FoodImage uri={item.imageUrl} label={item.name} />
       </View>
 
       <View style={styles.lineInfo}>
-        <View style={styles.nameRow}>
-          <Text
-            numberOfLines={2}
-            style={[
-              styles.name,
-              item.isUnavailable && styles.nameStrikethrough,
-            ]}
-          >
-            {item.name}
-          </Text>
+        <View style={styles.nameBlock}>
+          <View style={styles.nameRow}>
+            <Text
+              numberOfLines={2}
+              style={[
+                styles.name,
+                item.isUnavailable && styles.nameUnavailable,
+              ]}
+            >
+              {item.name}
+            </Text>
 
-          {item.isUnavailable ? (
-            <View style={styles.unavailableBadge}>
-              <Text style={styles.unavailableBadgeText}>
-                {strings.realtimeSync.unavailableBadge}
-              </Text>
-            </View>
-          ) : null}
-
-          {item.maxQuantity ? <View style={styles.nameGutter} /> : null}
+            {item.maxQuantity ? <View style={styles.nameGutter} /> : null}
+          </View>
         </View>
 
         <View style={styles.metaRow}>
-          <Text style={styles.price}>{`₹${item.price}`}</Text>
+          {item.isUnavailable ? (
+            <Text style={styles.unavailableText}>
+              {strings.realtimeSync.unavailableBadge}
+            </Text>
+          ) : (
+            <Text style={styles.price}>{`₹${item.price}`}</Text>
+          )}
 
           <View style={styles.metaControls}>
-            <View style={styles.metaStepper}>
-              <QuantityStepper
-                quantity={item.qty}
-                onIncrement={() =>
-                  cart.increment(
-                    item.id,
-                    item.minQuantity ?? undefined,
-                    item.maxQuantity ?? DEFAULT_MAX_QUANTITY,
-                  )
-                }
-                onDecrement={() =>
-                  cart.decrement(item.id, item.minQuantity ?? undefined)
-                }
-                min={item.minQuantity ?? undefined}
-                allowEmpty
-                minTooltip={
-                  item.minQuantity
-                    ? strings.menu.minQuantityTooltip.replace(
-                        '{minQty}',
-                        String(item.minQuantity),
-                      )
-                    : undefined
-                }
-                max={item.maxQuantity ?? DEFAULT_MAX_QUANTITY}
-                maxTooltip={
-                  item.maxQuantity
-                    ? strings.menu.maxQuantityTooltip.replace(
-                        '{maxQty}',
-                        String(item.maxQuantity),
-                      )
-                    : undefined
-                }
-                tooltipMaxWidth={MAX_TOOLTIP_WIDTH}
-                testID={`cart-stepper-${item.id}`}
-                disabled={item.isUnavailable}
-              />
-            </View>
+            {item.isUnavailable ? null : (
+              <View style={styles.metaStepper}>
+                <QuantityStepper
+                  quantity={item.qty}
+                  onIncrement={() =>
+                    cart.increment(
+                      item.id,
+                      item.minQuantity ?? undefined,
+                      item.maxQuantity ?? DEFAULT_MAX_QUANTITY,
+                    )
+                  }
+                  onDecrement={() =>
+                    cart.decrement(item.id, item.minQuantity ?? undefined)
+                  }
+                  min={item.minQuantity ?? undefined}
+                  allowEmpty
+                  minTooltip={
+                    item.minQuantity
+                      ? strings.menu.minQuantityTooltip.replace(
+                          '{minQty}',
+                          String(item.minQuantity),
+                        )
+                      : undefined
+                  }
+                  max={item.maxQuantity ?? DEFAULT_MAX_QUANTITY}
+                  maxTooltip={
+                    item.maxQuantity
+                      ? strings.menu.maxQuantityTooltip.replace(
+                          '{maxQty}',
+                          String(item.maxQuantity),
+                        )
+                      : undefined
+                  }
+                  tooltipMaxWidth={MAX_TOOLTIP_WIDTH}
+                  testID={`cart-stepper-${item.id}`}
+                />
+              </View>
+            )}
 
             <Pressable
               testID={`cart-remove-${item.id}`}
