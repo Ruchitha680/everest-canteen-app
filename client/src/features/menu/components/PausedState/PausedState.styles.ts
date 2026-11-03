@@ -41,7 +41,6 @@ export const createStyles = (
       marginBottom: responsive.isPhone ? spacing.xs : spacing.sm,
     },
     title: {
-      fontFamily: typography.family.extrabold,
       fontSize: titleSize,
       lineHeight: typography.lineHeightFor(titleSize),
       color: colors.heading,
@@ -49,7 +48,6 @@ export const createStyles = (
     },
     body: {
       maxWidth: responsive.isPhone ? 280 : responsive.isTablet ? 360 : 440,
-      fontFamily: typography.family.regular,
       fontSize: bodySize,
       lineHeight: typography.lineHeightFor(bodySize),
       color: colors.textSecondary,

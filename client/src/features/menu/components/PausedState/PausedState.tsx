@@ -32,8 +32,12 @@ export function PausedState({
       <View style={styles.iconCircle}>
         <Feather name="pause" size={iconSize} color={theme.colors.delete} />
       </View>
-      <Text style={styles.title}>{strings.menu.pausedStateTitle}</Text>
-      <Text style={styles.body}>{strings.menu.pausedStateBody}</Text>
+      <Text variant="serifHeading" style={styles.title}>
+        {strings.menu.pausedStateTitle}
+      </Text>
+      <Text variant="description" style={styles.body}>
+        {strings.menu.pausedStateBody}
+      </Text>
     </View>
   );
 }
