@@ -67,7 +67,7 @@ describe('theme', () => {
     expect(dark.textOnAccent).toBe('#FFFFFF');
   });
 
-  it('keeps the splash surface on the brand yellow in both modes', () => {
+  it('keeps the brand accent available in both modes', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 

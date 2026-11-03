@@ -16,15 +16,18 @@ export const createStyles = (
     },
     body: {
       flex: 1,
-      alignSelf: 'center',
       width: '100%',
-      maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.xl,
     },
     content: {
       flex: 1,
       paddingTop: spacing.xl + 4,
       paddingBottom: spacing.xxl,
+    },
+    inner: {
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
+      paddingHorizontal: spacing.xl,
     },
     bigCard: {
       backgroundColor: colors.card,

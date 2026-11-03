@@ -35,13 +35,33 @@ export function NotificationBanner({
             </View>
 
             <View style={styles.textColumn}>
-              <Text
-                variant="toastTitle"
-                style={styles.heading}
-                testID="notification-banner-title"
-              >
-                {strings.orders.notificationBannerTitle}
-              </Text>
+              <View style={styles.titleRow}>
+                <Text
+                  variant="toastTitle"
+                  style={styles.heading}
+                  testID="notification-banner-title"
+                >
+                  {strings.orders.notificationBannerTitle}
+                </Text>
+
+                <Pressable
+                  testID="notification-banner-close"
+                  onPress={onDismiss}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    strings.orders.notificationBannerCloseLabel
+                  }
+                  hitSlop={10}
+                  style={styles.closeButton}
+                >
+                  <MaterialIcons
+                    name="close"
+                    size={22}
+                    color={theme.colors.muted}
+                  />
+                </Pressable>
+              </View>
+
               <Text
                 variant="body"
                 style={styles.body}
@@ -73,17 +93,6 @@ export function NotificationBanner({
             </View>
           </View>
         </View>
-
-        <Pressable
-          testID="notification-banner-close"
-          onPress={onDismiss}
-          accessibilityRole="button"
-          accessibilityLabel={strings.orders.notificationBannerCloseLabel}
-          hitSlop={8}
-          style={styles.closeButton}
-        >
-          <MaterialIcons name="close" size={22} color={theme.colors.muted} />
-        </Pressable>
       </View>
     </View>
   );

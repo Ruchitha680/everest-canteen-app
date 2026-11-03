@@ -14,7 +14,7 @@ export const createStyles = (
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.accent,
+      backgroundColor: colors.loadingBackground,
       alignItems: 'center',
       justifyContent: 'center',
       paddingTop: topInset,

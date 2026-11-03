@@ -87,7 +87,7 @@ describe('SplashScreen', () => {
     expect(renderedTexts).toContain(strings.app.tagline);
   });
 
-  it('keeps the same brand yellow background in both modes', async () => {
+  it('uses a mode-aware splash background', async () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
 
@@ -102,9 +102,11 @@ describe('SplashScreen', () => {
       darkRoot.root.findByType(View).props.style,
     ).backgroundColor;
 
-    expect(lightBackground).toBe(light.colors.accent);
-    expect(darkBackground).toBe(dark.colors.accent);
-    expect(darkBackground).toBe(lightBackground);
+    expect(lightBackground).toBe(light.colors.loadingBackground);
+    expect(darkBackground).toBe(dark.colors.loadingBackground);
+    expect(lightBackground).toBe('#E3A73B');
+    expect(darkBackground).toBe('#1C1C1E');
+    expect(lightBackground).not.toBe(darkBackground);
   });
 
   it('draws the wordmark and tagline with per-mode splash ink', async () => {

@@ -69,7 +69,11 @@
           "image": "./assets/images/e-canteen-logo.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#E3A73B"
+          "backgroundColor": "#E3A73B",
+          "dark": {
+            "image": "./assets/images/e-canteen-logo.png",
+            "backgroundColor": "#1C1C1E"
+          }
         }
       ],
       [

@@ -29,7 +29,7 @@ export function ScreenBackHeader({
 
   return (
     <View style={styles.headerBar} testID={`${testIDPrefix}-header`}>
-      <View style={styles.headerInner}>
+      <View style={styles.headerInner} testID={`${testIDPrefix}-header-inner`}>
         <View
           style={styles.headerGroup}
           testID={`${testIDPrefix}-header-group`}

@@ -15,6 +15,7 @@ export const createStyles = (
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
+      paddingHorizontal: spacing.xl,
       paddingTop: spacing.sm,
       paddingBottom: spacing.lg + bottomInset,
     },

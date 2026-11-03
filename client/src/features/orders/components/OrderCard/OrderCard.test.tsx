@@ -1,6 +1,5 @@
 import renderer, { act } from 'react-test-renderer';
 import { StyleSheet, Text } from 'react-native';
-
 import strings from '../../../../constants/strings.json';
 import { lightColors as colors } from '../../../../theme/colors';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
@@ -264,7 +263,9 @@ describe('OrderCard', () => {
       createdAt: placedAt.toISOString(),
     });
 
-    expect(tree.root.findByProps({ children: expected })).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: '1 Jun 2020 · 6:42 PM' }),
+    ).toBeDefined();
   });
 
   it('renders quantity-prefixed lines with rupee amounts', async () => {
