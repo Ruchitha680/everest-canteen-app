@@ -164,6 +164,7 @@ export function QuantityStepper({
           <Text
             style={[
               styles.symbol,
+              styles.incrementSymbol,
               styleOverrides?.symbol,
               (disabled || atMax) && styles.textDisabled,
             ]}
