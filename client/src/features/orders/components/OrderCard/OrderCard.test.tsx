@@ -2,6 +2,7 @@ import renderer, { act } from 'react-test-renderer';
 import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import strings from '../../../../constants/strings.json';
 import { lightColors as colors } from '../../../../theme/colors';
+import { getTheme } from '../../../../theme/theme';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { OrderSummary } from '../../types';
 import { formatOrderTimestamp } from './formatOrderTimestamp';
@@ -287,6 +288,21 @@ describe('OrderCard', () => {
     expect(
       tree.root.findByProps({ testID: 'order-total' }).props.children,
     ).toBe('₹70.00');
+  });
+
+  it('renders the order lines in the bold weight', async () => {
+    const tree = await renderCard(ORDER);
+
+    const bold = getTheme('light').typography.family.bold;
+
+    const label = tree.root.findByProps({ children: '2× Aloo Paratha' });
+    const labelStyle = StyleSheet.flatten(label.props.style);
+    expect(labelStyle.fontFamily).toBe(bold);
+
+    const amount = tree.root.findByProps({ children: '₹40.00' });
+    const amountStyle = StyleSheet.flatten(amount.props.style);
+    expect(amountStyle.fontFamily).toBe(bold);
+    expect(amountStyle.color).toBe(labelStyle.color);
   });
 
   it('replaces the total row with a footer action', async () => {

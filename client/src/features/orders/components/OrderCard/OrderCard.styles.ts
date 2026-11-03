@@ -113,14 +113,14 @@ export const createStyles = ({
       alignItems: 'center',
     },
     lineLabel: {
-      fontFamily: typography.family.regular,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.sm,
       color: colors.text,
     },
     lineAmount: {
-      fontFamily: typography.family.regular,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.sm,
-      color: colors.muted,
+      color: colors.text,
     },
     cookingRequest: {
       alignSelf: 'stretch',
