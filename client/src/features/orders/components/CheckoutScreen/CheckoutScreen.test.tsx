@@ -593,6 +593,12 @@ describe('CheckoutScreen', () => {
       tree.root.findByProps({ testID: 'checkout-paused-message' }),
     ).toBeDefined();
     expect(
+      tree.root.findByProps({ children: strings.checkout.pausedTitle }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.checkout.pausedBody }),
+    ).toBeDefined();
+    expect(
       tree.root.findByProps({ testID: 'place-order-button' }),
     ).toBeDefined();
     expect(
