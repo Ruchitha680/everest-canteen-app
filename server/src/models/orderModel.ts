@@ -10,7 +10,7 @@ import type {
 import { ONGOING_ORDER_STATUSES } from '../types/order';
 
 export const ORDER_TTL_HOURS = 72;
-export const CANCELLED_ORDER_REFUND_TTL_DAYS = 7;
+export const CANCELLED_ORDER_REFUND_TTL_DAYS = 15;
 
 export function cancelledOrderRefundExpireAt(processedAt: Date): Timestamp {
   return Timestamp.fromDate(
