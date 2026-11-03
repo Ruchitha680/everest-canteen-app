@@ -331,7 +331,6 @@
     "cookingRequestLabel": "Cooking request",
     "customizeOrderAccessibilityLabel": "Add a cooking request for this order",
     "editCookingRequestAccessibilityLabel": "Edit the cooking request for this order",
-    "editCookingRequestTooltip": "Edit cooking instructions",
     "itemsCountOne": "{count} item",
     "itemsCountOther": "{count} items",
     "placeOrder": "Place order",
@@ -362,7 +361,9 @@
     "notificationPopupTitle": "Enable Notifications",
     "notificationPopupBody": "Please allow notifications in the browser settings for this site.",
     "notificationPopupCloseLabel": "Close popup",
-    "cancelledEmpty": "No cancelled orders yet."
+    "cancelledEmpty": "No cancelled orders yet.",
+    "noteToKitchenHeading": "Your note to the kitchen",
+    "editNoteAction": "Edit note"
   },
   "kitchen": {
     "title": "Incoming Orders",

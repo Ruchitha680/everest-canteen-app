@@ -1514,13 +1514,37 @@ describe('CheckoutScreen cooking requests (016 US3/US4)', () => {
       tree.root.findByProps({ children: 'set-request' }).props.onPress();
     });
 
+    const actionRow = tree.root.findByProps({ testID: 'cart-action-row' });
+    expect(
+      actionRow.findByProps({ testID: 'checkout-add-more-items' }),
+    ).toBeDefined();
+    expect(
+      actionRow.findByProps({ testID: 'cart-edit-note-action' }),
+    ).toBeDefined();
+    expect(
+      actionRow.findByProps({ children: strings.orders.editNoteAction }),
+    ).toBeDefined();
+    expect(
+      actionRow.findAllByProps({ testID: 'cart-cooking-request' }),
+    ).toHaveLength(0);
+
     const block = tree.root.findByProps({
       testID: 'cart-cooking-request',
     });
 
     expect(
       block.findByProps({
+        children: strings.orders.noteToKitchenHeading,
+      }),
+    ).toBeDefined();
+    expect(
+      block.findByProps({
         children: 'less spicy, no onions',
+      }),
+    ).toBeDefined();
+    expect(
+      block.findByProps({
+        children: strings.orders.editNoteAction,
       }),
     ).toBeDefined();
 
@@ -1529,5 +1553,28 @@ describe('CheckoutScreen cooking requests (016 US3/US4)', () => {
         children: strings.orders.cookingRequestLabel,
       }),
     ).toThrow();
+  });
+
+  it('shows the exact convenience fee message when items are in the cart', async () => {
+    const tree = await renderCheckout();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'cart-edit-note-action' }).findByProps({
+        children: strings.checkout.addNote,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({
+        children: strings.orders.feeDisclaimer,
+      }),
+    ).toBeDefined();
   });
 });
