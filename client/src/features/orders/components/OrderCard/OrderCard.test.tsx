@@ -473,7 +473,7 @@ describe('OrderCard', () => {
     expect(style.backgroundColor).toBe(colors.accent);
   });
 
-  it('styles the flat Reorder footer action without a fill or border', async () => {
+  it('styles the flat Reorder footer action with a white outline', async () => {
     const tree = await renderCard(ORDER, {
       footerButton: {
         label: strings.orders.reorderAction,
@@ -489,7 +489,7 @@ describe('OrderCard', () => {
       button.props.style({ pressed: false }),
     );
     expect(buttonStyle.backgroundColor).toBe('transparent');
-    expect(buttonStyle.borderColor).toBe('transparent');
+    expect(buttonStyle.borderColor).toBe('#FFFFFF');
 
     const label = button.findByProps({
       children: strings.orders.reorderAction,
