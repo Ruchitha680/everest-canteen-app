@@ -18,7 +18,7 @@ import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 
 const TTL_HOURS = 72;
-const CANCELLED_REFUND_TTL_DAYS = 7;
+const CANCELLED_REFUND_TTL_DAYS = 15;
 const BATCH_SIZE = 500;
 const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID ?? 'canteen';
 
@@ -179,7 +179,7 @@ async function main() {
   }
 
   console.log(
-    `✔ Cancelled: ${cancelledBackfilled} processed order(s) received a 7-day expireAt`,
+    `✔ Cancelled: ${cancelledBackfilled} processed order(s) received a 15-day expireAt`,
   );
 }
 
