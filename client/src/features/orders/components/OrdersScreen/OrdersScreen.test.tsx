@@ -16,12 +16,29 @@ import renderer from 'react-test-renderer';
 
 jest.mock('expo-router', () => ({
   Redirect: () => null,
-  useRouter: () => ({ push: mockRouterPush }),
+  useRouter: () => ({ push: mockRouterPush, navigate: mockRouterNavigate }),
   useIsFocused: () => true,
   useLocalSearchParams: () => ({}),
   useFocusEffect: (effect: () => void | (() => void)) => {
     mockFocusCallback.current = effect as () => void;
   },
+}));
+
+jest.mock('../../../cart/services/cartApi', () => ({
+  addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+  getCart: jest.fn().mockResolvedValue(null),
+  removeCartItemLocally: jest
+    .fn()
+    .mockResolvedValue({ ok: true, synced: false }),
+  setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
+}));
+
+jest.mock('../../../cart/services/cartStorage', () => ({
+  loadCartQuantities: jest.fn().mockResolvedValue({}),
+  saveCartQuantities: jest.fn().mockResolvedValue(undefined),
+  clearCartQuantities: jest.fn().mockResolvedValue(undefined),
+  loadCookingRequest: jest.fn().mockResolvedValue(''),
+  saveCookingRequest: jest.fn().mockResolvedValue(undefined),
 }));
 
 import strings from '../../../../constants/strings.json';
@@ -54,6 +71,7 @@ jest.mock('../../services/ordersApi', () => ({
 }));
 
 import { EmptyOrdersCard } from '../EmptyOrdersCard/EmptyOrdersCard';
+import { CartProvider, useCart } from '../../../cart/context/CartContext';
 import type { OrderSummary } from '../../types';
 
 let mockStoredUserOrders: OrderSummary[] | null;
@@ -88,6 +106,8 @@ beforeEach(() => {
   mockStoredUserOrders = null;
   mockPushUserOrders = undefined;
   mockStopUserOrders.mockClear();
+  mockRouterPush.mockClear();
+  mockRouterNavigate.mockClear();
 
   mockSessionUserRef.current = {
     uid: 'user-1',
@@ -96,10 +116,21 @@ beforeEach(() => {
 });
 
 const mockRouterPush = jest.fn();
+const mockRouterNavigate = jest.fn();
 
 const mockFocusCallback: { current: (() => void) | null } = {
   current: null,
 };
+
+function CartProbe({
+  onState,
+}: {
+  onState: (quantities: Record<string, number>) => void;
+}) {
+  const { quantities } = useCart();
+  onState(quantities);
+  return null;
+}
 
 function SessionRoleSetter() {
   const session = useSession();
@@ -115,7 +146,9 @@ function SessionRoleSetter() {
   );
 }
 
-async function renderOrders() {
+async function renderOrders(
+  onCart?: (quantities: Record<string, number>) => void,
+) {
   let tree!: renderer.ReactTestRenderer;
 
   await act(async () => {
@@ -123,8 +156,11 @@ async function renderOrders() {
       <ThemeProvider>
         <SessionProvider>
           <MenuDataProvider>
-            <SessionRoleSetter />
-            <OrdersScreen />
+            <CartProvider>
+              {onCart ? <CartProbe onState={onCart} /> : null}
+              <SessionRoleSetter />
+              <OrdersScreen />
+            </CartProvider>
           </MenuDataProvider>
         </SessionProvider>
       </ThemeProvider>,
@@ -303,6 +339,69 @@ describe('OrdersScreen', () => {
         children: strings.orders.activeEmpty,
       }),
     ).toBeDefined();
+  });
+
+  it('reorders a delivered order into the cart and opens the menu', async () => {
+    const delivered: OrderSummary = {
+      orderId: 'ORD-REORDER',
+      uid: 'user-1',
+      status: 'Done',
+      createdAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+      items: [
+        {
+          itemId: 'snacks-samosa',
+          name: 'Samosa',
+          unitPriceRupees: 20,
+          quantity: 2,
+          lineAmountPaise: 4000,
+        },
+        {
+          itemId: 'drinks-lassi',
+          name: 'Lassi',
+          unitPriceRupees: 30,
+          quantity: 1,
+          lineAmountPaise: 3000,
+        },
+      ],
+      amountPaise: 7000,
+      currency: 'INR',
+    };
+
+    mockListOrders.mockResolvedValue({ orders: [delivered] });
+
+    let latestCart: Record<string, number> = {};
+    const tree = await renderOrders((quantities) => {
+      latestCart = quantities;
+    });
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'reorder-order-ORD-REORDER' })
+        .props.onPress();
+    });
+
+    expect(latestCart).toEqual({
+      'snacks-samosa': 2,
+      'drinks-lassi': 1,
+    });
+    expect(mockRouterNavigate).toHaveBeenCalledWith('/menu?role=user');
   });
 });
 

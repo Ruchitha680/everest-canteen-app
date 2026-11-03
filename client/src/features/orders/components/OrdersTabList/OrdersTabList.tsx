@@ -3,9 +3,10 @@ import { ActivityIndicator, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import strings from '../../../../constants/strings.json';
 import type { OrderSummary } from '../../types';
 import { EmptyOrdersCard } from '../EmptyOrdersCard/EmptyOrdersCard';
-import { OrderCard } from '../OrderCard/OrderCard';
+import { OrderCard, type OrderCardFooterButton } from '../OrderCard/OrderCard';
 import { createStyles } from './OrdersTabList.styles';
 
 interface OrdersTabListProps {
@@ -15,7 +16,9 @@ interface OrdersTabListProps {
   testIDPrefix: string;
   animateRows?: boolean;
   onCancelOrder?: (order: OrderSummary) => void;
+  canCancelOrder?: (order: OrderSummary) => boolean;
   cancellingOrderId?: string | null;
+  onReorder?: (order: OrderSummary) => void;
 }
 
 export function OrdersTabList({
@@ -25,10 +28,39 @@ export function OrdersTabList({
   testIDPrefix,
   animateRows = false,
   onCancelOrder,
+  canCancelOrder,
   cancellingOrderId,
+  onReorder,
 }: OrdersTabListProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+
+  function footerButtonFor(
+    order: OrderSummary,
+  ): OrderCardFooterButton | undefined {
+    if (onCancelOrder) {
+      return {
+        label: strings.orders.cancelOrderAction,
+        busyLabel: strings.kitchen.cancelling,
+        accessibilityLabel: `${strings.orders.cancelOrderAction} ${order.orderId}`,
+        testID: `cancel-order-${order.orderId}`,
+        tone: 'cancel',
+        onPress: () => onCancelOrder(order),
+        disabled: !(canCancelOrder ? canCancelOrder(order) : true),
+        busy: order.orderId === cancellingOrderId,
+      };
+    }
+    if (onReorder) {
+      return {
+        label: strings.orders.reorderAction,
+        accessibilityLabel: `${strings.orders.reorderAction} ${order.orderId}`,
+        testID: `reorder-order-${order.orderId}`,
+        tone: 'accent',
+        onPress: () => onReorder(order),
+      };
+    }
+    return undefined;
+  }
 
   return (
     <>
@@ -57,18 +89,18 @@ export function OrdersTabList({
                 entering={FadeIn.duration(motion.transition.crossFade.enter)}
                 exiting={FadeOut.duration(motion.transition.crossFade.exit)}
               >
-                <OrderCard order={order} showContact={false} />
+                <OrderCard
+                  order={order}
+                  showContact={false}
+                  footerButton={footerButtonFor(order)}
+                />
               </Animated.View>
             ) : (
               <OrderCard
                 key={order.orderId}
                 order={order}
                 showContact={false}
-                showStatusActions={onCancelOrder !== undefined}
-                onCancel={
-                  onCancelOrder ? () => onCancelOrder(order) : undefined
-                }
-                cancelling={order.orderId === cancellingOrderId}
+                footerButton={footerButtonFor(order)}
               />
             ),
           )}

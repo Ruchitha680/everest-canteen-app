@@ -1,13 +1,18 @@
-import { useMemo } from 'react';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useCallback, useMemo } from 'react';
 
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { Redirect } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 
 import { isRole } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
+import {
+  useCart,
+  type CartQuantities,
+} from '../../../cart/context/CartContext';
 import { useMenuData } from '../../../menu/context/MenuDataContext';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
@@ -16,7 +21,7 @@ import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { motion } from '../../../../theme/motion';
 
-import type { StatusTab } from '../../types';
+import type { OrderSummary, StatusTab } from '../../types';
 
 import { doneOrderWithinRetention } from '../../services/orderHistory';
 import { compareNewestFirst } from '../../services/compareNewestFirst';
@@ -41,6 +46,8 @@ const TABS_COMPACT_WIDTH = 400;
 export function OrdersScreen() {
   const session = useSession();
   const theme = useTheme();
+  const router = useRouter();
+  const cart = useCart();
   const { width } = useWindowDimensions();
   const compactTabs = width < TABS_COMPACT_WIDTH;
 
@@ -66,9 +73,23 @@ export function OrdersScreen() {
 
   const customerCancel = useCustomerCancel({ refreshOrders });
 
-  const { cancelEnabled, cancellingOrderId } = customerCancel;
+  const { cancellingOrderId } = customerCancel;
 
   const { ongoingOrders } = useOngoingOrders(orders);
+
+  const handleReorder = useCallback(
+    (order: OrderSummary) => {
+      const next: CartQuantities = {};
+      for (const line of order.items) {
+        next[line.itemId] = (next[line.itemId] ?? 0) + line.quantity;
+      }
+      cart.replace(next);
+      cart.setCookingRequest('');
+      const role = isRole(session.role) ? session.role : 'user';
+      router.navigate(`/menu?role=${role}`);
+    },
+    [cart, router, session.role],
+  );
 
   const doneOrders = useMemo(() => {
     const completed = orders.filter(
@@ -127,6 +148,7 @@ export function OrdersScreen() {
                 emptyMessage={strings.orders.deliveredEmpty}
                 testIDPrefix="orders-delivered"
                 animateRows
+                onReorder={handleReorder}
               />
             ) : statusTab === 'cancelled' ? (
               <OrdersTabList
@@ -134,6 +156,7 @@ export function OrdersScreen() {
                 loaded={ordersLoaded}
                 emptyMessage={strings.orders.cancelledEmpty}
                 testIDPrefix="orders-cancelled"
+                onReorder={handleReorder}
               />
             ) : (
               <>
@@ -158,9 +181,8 @@ export function OrdersScreen() {
                   loaded={ordersLoaded}
                   emptyMessage={strings.orders.activeEmpty}
                   testIDPrefix="orders-active"
-                  onCancelOrder={
-                    cancelEnabled ? customerCancel.requestCancel : undefined
-                  }
+                  onCancelOrder={customerCancel.requestCancel}
+                  canCancelOrder={customerCancel.canCancel}
                   cancellingOrderId={cancellingOrderId}
                 />
               </>
