@@ -7,11 +7,7 @@ import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './TicketFab.styles';
 
-export function TicketFab({
-  onPress,
-}: {
-  onPress: () => void;
-}) {
+export function TicketFab({ onPress }: { onPress: () => void }) {
   const theme = useTheme();
   const { width: windowWidth } = useWindowDimensions();
   const styles = useMemo(
