@@ -118,9 +118,7 @@ export function Toast({
         >
           {header}
         </Text>
-        <Text
-          style={[styles.message, { color: toastPalette.message }]}
-        >
+        <Text style={[styles.message, { color: toastPalette.message }]}>
           {message}
         </Text>
       </View>
