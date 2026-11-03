@@ -263,9 +263,7 @@ describe('OrderCard', () => {
       createdAt: placedAt.toISOString(),
     });
 
-    expect(
-      tree.root.findByProps({ children: '1 Jun 2020 · 6:42 PM' }),
-    ).toBeDefined();
+    expect(tree.root.findByProps({ children: expected })).toBeDefined();
   });
 
   it('renders quantity-prefixed lines with rupee amounts', async () => {
