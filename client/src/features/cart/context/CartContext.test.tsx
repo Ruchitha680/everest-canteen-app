@@ -254,6 +254,38 @@ describe('CartContext', () => {
   });
 });
 
+describe('CartContext replace', () => {
+  it('replaces the whole cart with the given quantities', async () => {
+    const probe = await renderStateProbe();
+
+    await act(async () => {
+      probe.state().replace({ 'item-a': 2, 'item-b': 1 });
+    });
+    await act(async () => {
+      jest.runAllTimers();
+      await Promise.resolve();
+    });
+
+    expect(probe.state().quantities).toEqual({ 'item-a': 2, 'item-b': 1 });
+  });
+
+  it('drops empty ids and clamps invalid quantities', async () => {
+    const probe = await renderStateProbe();
+
+    await act(async () => {
+      probe
+        .state()
+        .replace({ '': 1, 'item-a': 0, 'item-b': -3, 'item-c': 2.7 });
+    });
+    await act(async () => {
+      jest.runAllTimers();
+      await Promise.resolve();
+    });
+
+    expect(probe.state().quantities).toEqual({ 'item-c': 2 });
+  });
+});
+
 describe('CartContext optimistic sync', () => {
   it('keeps the bump when the server confirms the add', async () => {
     mockAddItemToCart.mockImplementation(() =>
