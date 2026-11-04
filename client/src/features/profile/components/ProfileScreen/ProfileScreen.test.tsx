@@ -205,8 +205,8 @@ describe('ProfileScreen', () => {
       const initial = tree.root.findByProps({ testID: 'profile-initial' });
       expect(initial.props.children).toBe('D');
       const json = JSON.stringify(tree.toJSON());
-      expect(json).toContain('"backgroundColor":"#E3A73B"');
-      expect(json).toContain('"color":"#FFFFFF"');
+      expect(json).toContain('"backgroundColor":"#ECA508"');
+      expect(json).toContain('"color":"#25231F"');
     });
 
     it('wraps the back chevron in a circular container', async () => {
@@ -678,7 +678,7 @@ describe('ProfileScreen', () => {
       const signOutStyle = flatStyle(
         actionInstance(tree, strings.profile.signOut),
       );
-      expect(signOutStyle.backgroundColor).toBe('#F9E2E2');
+      expect(signOutStyle.backgroundColor).toBe('#FBE4E1');
 
       const deleteStyle = flatStyle(
         actionInstance(tree, strings.profile.deleteAccount),
