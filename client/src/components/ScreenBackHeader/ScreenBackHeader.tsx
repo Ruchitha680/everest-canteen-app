@@ -14,6 +14,10 @@ export interface ScreenBackHeaderProps {
   testIDPrefix: string;
   headerBackgroundColor?: string;
   showHeaderBorder?: boolean;
+  horizontalPadding?: number;
+  backCircleSize?: number;
+  backIconSize?: number;
+  titleSize?: number;
 }
 
 export function ScreenBackHeader({
@@ -24,11 +28,19 @@ export function ScreenBackHeader({
   testIDPrefix,
   headerBackgroundColor,
   showHeaderBorder = true,
+  horizontalPadding,
+  backCircleSize,
+  backIconSize = 20,
+  titleSize,
 }: ScreenBackHeaderProps) {
   const theme = useTheme();
   const styles = useMemo(
-    () => createStyles(theme, topInset),
-    [theme, topInset],
+    () =>
+      createStyles(theme, topInset, horizontalPadding, {
+        ...(backCircleSize !== undefined ? { backCircleSize } : {}),
+        ...(titleSize !== undefined ? { titleSize } : {}),
+      }),
+    [theme, topInset, horizontalPadding, backCircleSize, titleSize],
   );
 
   return (
@@ -60,7 +72,7 @@ export function ScreenBackHeader({
             >
               <Feather
                 name="chevron-left"
-                size={20}
+                size={backIconSize}
                 color={theme.colors.heading}
               />
             </View>

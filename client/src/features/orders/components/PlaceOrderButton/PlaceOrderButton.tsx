@@ -31,8 +31,13 @@ export function PlaceOrderButton({
 
   const styles = useMemo(
     () =>
-      createStyles(theme, { scale: responsive.scale }, bottomInset, isWideWeb),
-    [theme, responsive.scale, bottomInset, isWideWeb],
+      createStyles(
+        theme,
+        { scale: responsive.scale, gutter: responsive.gutter },
+        bottomInset,
+        isWideWeb,
+      ),
+    [theme, responsive.scale, responsive.gutter, bottomInset, isWideWeb],
   );
 
   const footerRow = (

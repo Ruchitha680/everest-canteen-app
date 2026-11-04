@@ -52,7 +52,10 @@ export function CheckoutScreen({
   const responsive = useResponsive();
   const insets = useSafeAreaInsets();
 
-  const styles = createStyles(theme, { scale: responsive.scale });
+  const styles = createStyles(theme, {
+    scale: responsive.scale,
+    gutter: responsive.gutter,
+  });
 
   const cart = useCart();
 
@@ -207,6 +210,10 @@ export function CheckoutScreen({
               topInset={insets.top}
               headerBackgroundColor={theme.colors.checkoutBg}
               showHeaderBorder={false}
+              horizontalPadding={responsive.gutter}
+              backCircleSize={44}
+              backIconSize={24}
+              titleSize={theme.typography.size.xl}
               onBack={() => {
                 if (router.canGoBack()) {
                   router.back();

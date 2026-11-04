@@ -413,7 +413,7 @@ describe('CheckoutScreen responsive layout and theming', () => {
       expect(() =>
         tree!.root.findByProps({ testID: 'place-order-footer-bar' }),
       ).toThrow();
-      expect(footer.paddingHorizontal).toBe(spacing.xl);
+      expect(footer.paddingHorizontal).toBe(spacing.lg);
       expect(footer.paddingBottom).toBe(spacing.lg);
       expect(footer.backgroundColor).toBe(lightColors.card);
       expect(footer.borderTopWidth).toBe(1);

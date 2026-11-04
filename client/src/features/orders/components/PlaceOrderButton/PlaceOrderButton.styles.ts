@@ -4,19 +4,23 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
   { colors, dimensions, spacing, typography }: Theme,
-  sizes: { scale: (base: number) => number } = {
+  sizes: {
+    scale: (base: number) => number;
+    gutter?: number;
+  } = {
     scale: (base: number) => Math.round(base),
   },
   bottomInset: number = 0,
   isWideWeb: boolean = false,
 ) => {
   const s = sizes.scale;
+  const gutter = sizes.gutter ?? spacing.xl;
   return StyleSheet.create({
     area: {
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: gutter,
       ...(!isWideWeb && {
         paddingTop: spacing.sm,
         paddingBottom: spacing.lg + bottomInset,
