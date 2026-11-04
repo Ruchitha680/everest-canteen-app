@@ -38,6 +38,9 @@ export const createStyles = (
     buttonDisabled: {
       backgroundColor: colors.disabled,
     },
+    buttonPaused: {
+      backgroundColor: colors.disabledWarm,
+    },
     label: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.md,

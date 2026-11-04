@@ -40,14 +40,6 @@ function tabForPath(pathname: string): MenuTab {
   return 'menu';
 }
 
-/**
- * The tab navigator takes no props and never needs to re-render when the shell
- * above it does (cart, service status, focus changes). Screen content updates
- * arrive through the contexts the screens consume themselves. The per-screen
- * `sceneStyle` prop themes the react-navigation scene container that wraps
- * each tab's content, so a reload never exposes the navigator's default white
- * background below the header while content is still mounting.
- */
 const TabsNavigator = memo(function TabsNavigator({
   sceneStyle,
 }: {
@@ -77,12 +69,6 @@ const TabsNavigator = memo(function TabsNavigator({
   );
 });
 
-/**
- * Only re-render the shared header when something it actually paints changes.
- * The onSelectTab/onToggleStatus callbacks are rebuilt on every parent render,
- * so they are deliberately excluded — any state they depend on (activeTab,
- * status, ...) is also a visual prop and triggers a re-render itself.
- */
 const MemoizedAppHeader = memo(
   AppHeader,
   (
@@ -106,13 +92,6 @@ const MemoizedBottomTabBar = memo(
   ) => prev.activeTab === next.activeTab && prev.disabled === next.disabled,
 );
 
-/**
- * Persistent tab shell (spec 010): /menu, /orders and /tickets live in one
- * always-mounted bottom-tab navigator. The AppHeader + bottom bar hang off
- * this layout — a single shared instance — so switching tabs never remounts
- * or re-renders the shell; only the focused tab's content swaps. The native
- * tab bar is hidden because the app draws its own BottomTabBar.
- */
 export default function TabsLayout() {
   const session = useSession();
 
@@ -138,16 +117,9 @@ export default function TabsLayout() {
 
   const showStatusToggle = role === 'chef';
 
-  // The shared header has no backdrop of its own; it used to sit on each
-  // screen's themed page background. Restore that per-tab backdrop here so
-  // the header area still follows the theme (menu/tickets = surface,
-  // orders/kitchen = pageBg).
   const headerBackdrop =
     activeTab === 'orders' ? theme.colors.pageBg : theme.colors.surface;
 
-  // The tab scene container (the box between the header and the bottom bar)
-  // must match the same themed background or a reload flashes the navigator's
-  // default white before each screen paints its own background.
   const sceneStyle = useMemo(
     () => ({
       menu: { backgroundColor: theme.colors.surface },
@@ -162,10 +134,6 @@ export default function TabsLayout() {
       return;
     }
 
-    // The /menu and /tickets gates validate the role search param and
-    // redirect (mount) a fresh screen when it is missing, so every tab
-    // switch must carry it or the tab content remounts. See
-    // app/(tabs)/menu.tsx and app/(tabs)/tickets.tsx.
     router.navigate(`/${tab}?role=${role}`);
   }
 
@@ -179,7 +147,7 @@ export default function TabsLayout() {
         isCompact={isCompact}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
-        status={showStatusToggle ? status : undefined}
+        status={status}
         isSavingStatus={showStatusToggle ? isSavingStatus : false}
         onToggleStatus={toggleStatus}
         disabled={isLocked}

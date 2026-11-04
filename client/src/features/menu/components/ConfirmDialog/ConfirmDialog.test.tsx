@@ -7,7 +7,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 
 async function renderDialog(
   overrides: Partial<{
-    variant: 'delete' | 'resolve' | 'info';
+    variant: 'delete' | 'resolve' | 'info' | 'open' | 'pause';
     hideCancel: boolean;
     confirmLabel: string;
     cancelLabel: string;
@@ -82,6 +82,18 @@ describe('ConfirmDialog', () => {
 
     const icons = tree.root.findAllByProps({ name: 'trash-2' });
     expect(icons.length).toBeGreaterThan(0);
+  });
+
+  it('renders service action icons for open and pause variants', async () => {
+    const openTree = await renderDialog({ variant: 'open' });
+    const pauseTree = await renderDialog({ variant: 'pause' });
+
+    expect(
+      openTree.root.findAllByProps({ name: 'play-circle' }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      pauseTree.root.findAllByProps({ name: 'pause' }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('uses the cancelLabel prop for the dismiss button when provided', async () => {

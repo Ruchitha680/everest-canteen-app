@@ -20,6 +20,7 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
   useProfile: () => mockUseProfile(),
 }));
 
+import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { spacing } from '../../../../theme/spacing';
 import type { Role } from '../../../auth/types';
@@ -103,6 +104,38 @@ describe('AppHeader layout', () => {
       );
     },
   );
+});
+
+describe('AppHeader service subtitle', () => {
+  it('shows the paused subtitle to users while the menu is paused', async () => {
+    const tree = await renderHeader('user', { status: 'paused' });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userPausedSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('keeps the normal user subtitle while the menu is open', async () => {
+    const tree = await renderHeader('user', { status: 'open' });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userGreetingSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('keeps the chef subtitle even while the menu is paused', async () => {
+    const tree = await renderHeader('chef', { status: 'paused' });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.chefGreetingSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userPausedSubtitle }),
+    ).toHaveLength(0);
+  });
 });
 
 describe('AppHeader avatar navigation', () => {

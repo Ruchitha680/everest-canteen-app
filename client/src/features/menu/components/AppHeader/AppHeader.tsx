@@ -54,6 +54,7 @@ export function AppHeader({
           userEmail={userEmail}
           compact={compact}
           isChef={isChef}
+          status={status}
           topInset={insets.top}
         />
         {!compact ? (

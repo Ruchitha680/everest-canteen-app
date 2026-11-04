@@ -46,6 +46,7 @@ export function createTypography(colors: ColorTokenMap) {
   } as const;
 
   const family = {
+    serif: fonts.serif,
     regular: fonts.regular,
     medium: fonts.medium,
     semibold: fonts.semibold,
@@ -102,6 +103,10 @@ export function createTypography(colors: ColorTokenMap) {
     toastTitle: role(fonts.bold, 16, colors.text),
     toastBody: role(fonts.regular, 14, colors.text),
     appTitle: role(fonts.extrabold, 48, colors.onSplash, -0.4),
+    serifHeading: {
+      ...role(fonts.serif, 28, colors.heading),
+      fontWeight: '700' as const,
+    },
     appTagline: role(fonts.medium, 16, colors.onSplash),
     greeting: screenTitle,
     categoryTab: role(fonts.semibold, 14, colors.text),

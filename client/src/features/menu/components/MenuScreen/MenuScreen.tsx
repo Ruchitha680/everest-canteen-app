@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, useWindowDimensions, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../../../../constants/strings.json';
@@ -24,7 +24,6 @@ import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
 import { useMenuSearch } from '../../hooks/useMenuSearch';
 import { useMenuManagement } from '../../hooks/useMenuManagement';
 import { useViewCartButtonAnimation } from '../../hooks/useViewCartButtonAnimation';
-import { ChefFab } from './ChefFab';
 import { MenuCategoryHeading } from './MenuCategoryHeading';
 import { ViewCartButton } from './ViewCartButton';
 import { createStyles } from './MenuScreen.styles';
@@ -40,33 +39,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   const theme = useTheme();
   const bottomInset = useSafeAreaInsets().bottom;
   const cart = useCart();
-  const { width: windowWidth } = useWindowDimensions();
-
-  const isChef = role === 'chef';
-  const showCartButton = !isChef && cart.hasItems;
-  const styles = useMemo(
-    () =>
-      createStyles(theme, {
-        compact: isCompact,
-        bottomInset,
-        hasCartBar: !isChef,
-      }),
-    [theme, isCompact, bottomInset, isChef],
-  );
-
-  const fabRight = useMemo(() => {
-    const { menuCardMaxWidth, avatarSize } = theme.dimensions;
-    const gap = theme.spacing.xl;
-    const columnRight =
-      windowWidth > menuCardMaxWidth
-        ? (windowWidth + menuCardMaxWidth) / 2
-        : windowWidth;
-    const cardsRight = columnRight - gap;
-    const fabLeft = cardsRight + gap + theme.spacing.sm + theme.spacing.md;
-    const desiredInset = windowWidth - (fabLeft + avatarSize);
-
-    return Math.max(gap, desiredInset);
-  }, [theme, windowWidth]);
 
   const {
     items,
@@ -78,6 +50,19 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     addCategory,
     deleteCategory,
   } = useMenuData();
+
+  const isChef = role === 'chef';
+  const showPaused = !isChef && status === ('paused' satisfies ServiceStatus);
+  const showCartButton = !isChef && cart.hasItems && !showPaused;
+  const styles = useMemo(
+    () =>
+      createStyles(theme, {
+        compact: isCompact,
+        bottomInset,
+        hasCartBar: !isChef,
+      }),
+    [theme, isCompact, bottomInset, isChef],
+  );
 
   const viewCart = useViewCartButtonAnimation(showCartButton);
 
@@ -269,8 +254,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
     (category) => category.id === selectedCategoryId,
   );
 
-  const showPaused = !isChef && status === ('paused' satisfies ServiceStatus);
-
   const renderItem = ({ item }: { item: MenuItem }) => (
     <View style={styles.listItem}>
       <MenuItemCard
@@ -293,6 +276,7 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
         bottomInset={bottomInset}
         selectedCategory={selectedCategory}
         isChef={isChef}
+        onAddItem={openNewItem}
         onRequestDelete={requestDeleteCategory}
       />
     </View>
@@ -346,15 +330,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
           />
         </>
       )}
-
-      {isChef ? (
-        <ChefFab
-          compact={isCompact}
-          bottomInset={bottomInset}
-          right={fabRight}
-          onPress={openNewItem}
-        />
-      ) : null}
 
       {viewCart.mounted ? (
         <ViewCartButton

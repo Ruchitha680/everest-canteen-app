@@ -8,6 +8,8 @@ const mockRedirectHrefs: string[] = [];
 let mockSessionRole: 'user' | 'chef' | null = null;
 let mockIsAuthenticated = true;
 let mockIsLoading = false;
+let mockServiceStatus: 'open' | 'paused' = 'open';
+let mockIsMenuReady = true;
 
 jest.mock('expo-router', () => ({
   Redirect: ({ href }: { href: string }) => {
@@ -41,6 +43,13 @@ jest.mock('./CheckoutScreen', () => ({
   },
 }));
 
+jest.mock('../../../menu/context/MenuDataContext', () => ({
+  useMenuData: () => ({
+    status: mockServiceStatus,
+    isMenuReady: mockIsMenuReady,
+  }),
+}));
+
 jest.mock('../../../../services/firebase/firebase', () => ({
   getFirebaseAuth: () => ({ currentUser: null }),
   getFirebaseFirestore: () => ({}),
@@ -68,6 +77,8 @@ beforeEach(() => {
   mockSessionRole = 'user';
   mockIsAuthenticated = true;
   mockIsLoading = false;
+  mockServiceStatus = 'open';
+  mockIsMenuReady = true;
   mockRedirectHrefs.length = 0;
 });
 
@@ -122,5 +133,29 @@ describe('CheckoutScreen route guard', () => {
     expect(() =>
       tree.root.findByProps({ testID: 'checkout-screen' }),
     ).toThrow();
+  });
+
+  it('redirects when checkout is entered while the menu is paused', async () => {
+    mockServiceStatus = 'paused';
+
+    const tree = await renderRoute();
+
+    expect(lastRedirect()).toBe('/menu?role=user');
+    expect(() =>
+      tree.root.findByProps({ testID: 'checkout-screen' }),
+    ).toThrow();
+  });
+
+  it('keeps an already-open checkout mounted when the menu pauses live', async () => {
+    const tree = await renderRoute();
+    expect(tree.root.findByProps({ testID: 'checkout-screen' })).toBeDefined();
+
+    mockServiceStatus = 'paused';
+    await act(async () => {
+      tree.update(<CheckoutRoute />);
+    });
+
+    expect(mockRedirectHrefs).toEqual([]);
+    expect(tree.root.findByProps({ testID: 'checkout-screen' })).toBeDefined();
   });
 });
