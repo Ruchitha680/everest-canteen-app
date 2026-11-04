@@ -49,6 +49,33 @@ describe('BottomTabBar', () => {
     ).toBe(false);
   });
 
+  it('highlights only the active tab icon, not its label', async () => {
+    const tree = await renderBar('menu', () => {});
+
+    const activeIcon = StyleSheet.flatten(
+      tree.root.findByProps({ testID: 'tab-icon-menu' }).props.style,
+    );
+    const inactiveIcon = StyleSheet.flatten(
+      tree.root.findByProps({ testID: 'tab-icon-orders' }).props.style,
+    );
+    expect(activeIcon.backgroundColor).toBe(lightColors.accent);
+    expect(inactiveIcon.backgroundColor).toBeUndefined();
+
+    const activeLabel = StyleSheet.flatten(
+      tree.root.findByProps({ testID: 'tab-label-menu' }).props.style,
+    );
+    const inactiveLabel = StyleSheet.flatten(
+      tree.root.findByProps({ testID: 'tab-label-orders' }).props.style,
+    );
+    expect(activeLabel.color).toBe(lightColors.muted);
+    expect(activeLabel.fontFamily).toBe(inactiveLabel.fontFamily);
+
+    const activeTab = StyleSheet.flatten(
+      tree.root.findByProps({ testID: 'tab-menu' }).props.style,
+    );
+    expect(activeTab.backgroundColor).toBeUndefined();
+  });
+
   it('caps at the same content width and horizontal padding as the header and body', async () => {
     const tree = await renderBar('menu', () => {});
 
