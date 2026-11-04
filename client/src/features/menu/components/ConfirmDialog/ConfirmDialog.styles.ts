@@ -99,10 +99,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       marginBottom: spacing.xs,
     },
     serviceTitle: {
-      fontFamily: typography.family.bold,
-      fontSize: typography.size.lg,
-      lineHeight: typography.lineHeight[20],
-      color: colors.heading,
+      ...typography.textStyles.dialogTitle,
       textAlign: 'center',
     },
     serviceActions: {
