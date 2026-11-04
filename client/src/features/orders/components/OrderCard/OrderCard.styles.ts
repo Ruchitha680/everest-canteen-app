@@ -32,7 +32,7 @@ export const createStyles = ({
       minWidth: 0,
     },
     orderId: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm + 1,
       color: colors.heading,
     },
@@ -159,7 +159,7 @@ export const createStyles = ({
       color: colors.textSecondary,
     },
     totalValue: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: colors.orangeValue,
     },
