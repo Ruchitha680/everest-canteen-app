@@ -89,7 +89,7 @@ export const createStyles = ({
       opacity: 0.4,
     },
     quantitySymbol: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size[16],
       color: colors.accent,
     },
@@ -209,7 +209,7 @@ export const createStyles = ({
       opacity: 0.8,
     },
     changePhotoButtonText: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.accent,
     },
