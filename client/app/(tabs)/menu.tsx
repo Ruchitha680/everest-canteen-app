@@ -40,6 +40,7 @@ function MenuGate() {
     <MenuScreen
       role={sessionRole}
       isCompact={width <= dimensions.mobileMaxWidth}
+      userUid={session.user?.uid ?? null}
     />
   );
 }
