@@ -8,6 +8,7 @@
     "readOnly": "read-only",
     "decreaseQuantity": "Decrease quantity",
     "increaseQuantity": "Increase quantity",
+    "dismiss": "Dismiss",
     "close": "Close",
     "ok": "OK",
     "errorTitle": "Something went wrong",
