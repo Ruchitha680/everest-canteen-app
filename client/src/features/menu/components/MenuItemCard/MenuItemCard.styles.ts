@@ -31,8 +31,8 @@ export const createStyles = (
       padding: spacing.md,
     },
     thumb: {
-      width: s(chef ? 116 : 132),
-      height: s(chef ? 116 : 132),
+      width: s(108),
+      height: s(108),
       alignSelf: chef ? 'flex-start' : 'center',
       borderRadius: chef ? 12 : radius.field,
       overflow: 'hidden',
@@ -46,7 +46,7 @@ export const createStyles = (
     side: {
       flex: 1,
       minWidth: 0,
-      minHeight: chef ? undefined : s(132),
+      minHeight: chef ? undefined : s(108),
     },
     contentMuted: {
       opacity: 0.55,
@@ -101,12 +101,13 @@ export const createStyles = (
       marginTop: 'auto',
       paddingTop: spacing.sm,
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.sm,
     },
     actionSlot: {
-      flexShrink: 0,
+      flexShrink: 1,
       alignItems: 'flex-end',
     },
     addButton: {
@@ -127,10 +128,12 @@ export const createStyles = (
     },
     unavailableLabel: {
       minHeight: 40,
+      flexShrink: 1,
       justifyContent: 'center',
       paddingHorizontal: spacing.sm,
     },
     unavailableLabelText: {
+      flexShrink: 1,
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.muted,
