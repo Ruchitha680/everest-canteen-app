@@ -163,6 +163,27 @@ describe('TicketsDataContext', () => {
     expect(ctx().tickets.map((entry) => entry.title)).toEqual(['Sink clogged']);
   });
 
+  it('orders realtime snapshots newest first', async () => {
+    await renderTree(<Reader />);
+    const older = makeTicket({
+      id: 'TKT-200001',
+      createdAt: '2026-08-25T10:00:00.000Z',
+    });
+    const newer = makeTicket({
+      id: 'TKT-200002',
+      createdAt: '2026-11-04T11:10:57.378Z',
+    });
+
+    await act(async () => {
+      pushTickets?.([older, newer]);
+    });
+
+    expect(ctx().tickets.map((entry) => entry.id)).toEqual([
+      'TKT-200002',
+      'TKT-200001',
+    ]);
+  });
+
   it('reportTicket merges the persisted ticket and reports success', async () => {
     const created = makeTicket();
     mockCreateTicket.mockResolvedValue(created);
