@@ -869,11 +869,14 @@ describe('MenuScreen', () => {
 
     const card = findOne(tree, `menu-item-${target.id}`);
     expect(
-      card.findAllByProps({ children: strings.menu.unavailableBadge }).length,
+      card.findAllByProps({ testID: 'item-unavailable-badge' }),
+    ).toHaveLength(0);
+    expect(
+      card.findAllByProps({ children: strings.menu.hideItem }).length,
     ).toBeGreaterThan(0);
   });
 
-  it('marks unavailable items with a badge and disabled stepper for users', async () => {
+  it('marks unavailable items without an image badge and disables the Add action for users', async () => {
     const tree = await renderMenu('user');
 
     await act(async () => {
@@ -883,7 +886,10 @@ describe('MenuScreen', () => {
     const eggBiryani = MENU_ITEMS.find((item) => item.name === 'Egg Biryani')!;
     const card = findOne(tree, `menu-item-${eggBiryani.id}`);
     expect(
-      card.findAllByProps({ children: strings.menu.unavailableBadge }).length,
+      card.findAllByProps({ testID: 'item-unavailable-badge' }),
+    ).toHaveLength(0);
+    expect(
+      card.findAllByProps({ children: strings.menu.unavailableToday }).length,
     ).toBeGreaterThan(0);
     expect(
       card.findAll(
@@ -959,9 +965,16 @@ describe('MenuScreen', () => {
 
     for (const card of [...chefCopies(), ...userCopies()]) {
       expect(
-        card.findAllByProps({ children: strings.menu.unavailableBadge }).length,
-      ).toBeGreaterThan(0);
+        card.findAllByProps({ testID: 'item-unavailable-badge' }),
+      ).toHaveLength(0);
     }
+    expect(
+      userCopies().every(
+        (card) =>
+          card.findAllByProps({ children: strings.menu.unavailableToday })
+            .length > 0,
+      ),
+    ).toBe(true);
     expect(
       chefCopies().every(
         (card) =>
@@ -977,12 +990,11 @@ describe('MenuScreen', () => {
     });
 
     expect(
-      chefCopies().every((card) => {
-        const badges = card.findAllByProps({
-          testID: 'item-unavailable-badge',
-        });
-        return badges.length === 0;
-      }),
+      userCopies().every(
+        (card) =>
+          card.findAllByProps({ children: strings.menu.unavailableToday })
+            .length === 0,
+      ),
     ).toBe(true);
     expect(
       userCopies().every((card) => !userActionOf(card).props.disabled),

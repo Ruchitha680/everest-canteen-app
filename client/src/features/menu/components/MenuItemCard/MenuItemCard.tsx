@@ -2,10 +2,8 @@ import { AppText as Text } from '../../../../components/AppText/AppText';
 import { memo, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import Animated, { FadeIn } from 'react-native-reanimated';
 
 import strings from '../../../../constants/strings.json';
-import { motion } from '../../../../theme/motion';
 import { haptics } from '../../../../utils/haptics';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
@@ -63,21 +61,6 @@ export const MenuItemCard = memo(function MenuItemCard({
             label={item.name}
             desaturated={unavailable}
           />
-          {unavailable ? (
-            <Animated.View
-              entering={FadeIn.duration(motion.duration.short4)}
-              style={styles.badgeRow}
-            >
-              <View
-                style={styles.unavailableBadge}
-                testID="item-unavailable-badge"
-              >
-                <Text style={styles.unavailableText}>
-                  {strings.menu.unavailableBadge}
-                </Text>
-              </View>
-            </Animated.View>
-          ) : null}
         </View>
         <View style={[styles.side, unavailable && styles.contentMuted]}>
           <View style={styles.content}>

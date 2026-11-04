@@ -77,26 +77,6 @@ export const createStyles = (
       fontSize: typography.size.xs,
       color: colors.muted,
     },
-    badgeRow: {
-      position: 'absolute',
-      left: spacing.sm,
-      bottom: spacing.sm,
-      flexDirection: 'row',
-      gap: spacing.xs,
-    },
-    unavailableBadge: {
-      backgroundColor: colors.card,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.statusPill,
-      paddingVertical: 2,
-      paddingHorizontal: spacing.sm,
-    },
-    unavailableText: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.xs,
-      color: colors.textSecondary,
-    },
     footerRow: {
       marginTop: 'auto',
       paddingTop: spacing.sm,

@@ -133,14 +133,17 @@ describe('MenuItemCard', () => {
     expect(increments).toBe(1);
   });
 
-  it('badges unavailable items and disables their Add button', async () => {
+  it('shows unavailable items without an image badge and disables their Add button', async () => {
     const tree = await renderCard(
       <MenuItemCard item={unavailableItem} role="user" />,
     );
 
     expect(
-      tree.root.findByProps({ children: strings.menu.unavailableBadge }),
-    ).toBeDefined();
+      tree.root.findAllByProps({ testID: 'item-unavailable-badge' }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.unavailableToday }),
+    ).not.toHaveLength(0);
 
     const add = tree.root.findByProps({
       testID: `add-to-cart-${unavailableItem.id}`,
@@ -364,7 +367,7 @@ describe('MenuItemCard', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('mutes unavailable content and badges it for both themes', async () => {
+  it('mutes unavailable content without an image badge in both themes', async () => {
     for (const scheme of ['light', 'dark'] as const) {
       let tree!: renderer.ReactTestRenderer;
       await act(async () => {
@@ -382,8 +385,8 @@ describe('MenuItemCard', () => {
       );
       expect(mutedNodes.length).toBeGreaterThan(0);
       expect(
-        tree.root.findByProps({ testID: 'item-unavailable-badge' }),
-      ).toBeDefined();
+        tree.root.findAllByProps({ testID: 'item-unavailable-badge' }),
+      ).toHaveLength(0);
     }
   });
 
@@ -432,19 +435,16 @@ describe('MenuItemCard', () => {
       },
     );
 
-    it('fades the unavailable badge in rather than popping it', async () => {
+    it('renders no entering animation for unavailable dishes', async () => {
       const tree = await renderCard(
         <MenuItemCard item={unavailableItem} role="chef" />,
       );
 
-      expect(
-        tree.root.findByProps({ testID: 'item-unavailable-badge' }),
-      ).toBeDefined();
       const enteringNodes = tree.root.findAll(
         (node) =>
           node.props.entering !== undefined && node.props.entering !== null,
       );
-      expect(enteringNodes.length).toBeGreaterThan(0);
+      expect(enteringNodes).toHaveLength(0);
     });
 
     it('renders no entering animation while the dish is available', async () => {
