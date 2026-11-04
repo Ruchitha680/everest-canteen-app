@@ -37,6 +37,7 @@ export const createStyles = (
     },
     filterBarShell: {
       paddingHorizontal: spacing.xl,
+      paddingTop: spacing.lg,
       paddingBottom: spacing.md,
       alignSelf: 'center',
       width: '100%',

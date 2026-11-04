@@ -12,18 +12,19 @@ export const createStyles = (
 ) =>
   StyleSheet.create({
     header: {
-      paddingTop: (compact ? spacing.md : spacing.xl) + topInset,
+      paddingTop: (compact ? spacing.xl : spacing.xxl) + topInset,
       paddingBottom: spacing.md,
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
+      paddingVertical: spacing.sm,
     },
     greetingBlock: {
       flex: 1,
       flexShrink: 1,
-      gap: 2,
+      gap: spacing.xs,
     },
     greeting: {
       fontFamily: typography.family.display,
