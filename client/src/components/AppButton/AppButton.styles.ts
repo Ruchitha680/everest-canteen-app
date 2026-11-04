@@ -18,13 +18,13 @@ export const createStyles = (theme: Theme) =>
       opacity: 0.5,
     },
     buttonDestructiveSoft: {
-      backgroundColor: theme.colors.lightDelete,
+      backgroundColor: theme.colors.errBg,
       borderWidth: 0,
     },
     buttonDestructiveOutline: {
       backgroundColor: 'transparent',
       borderWidth: 1,
-      borderColor: theme.colors.deleteBorder,
+      borderColor: theme.colors.profileSolid,
     },
     label: {
       fontFamily: theme.typography.family.semibold,
@@ -33,7 +33,7 @@ export const createStyles = (theme: Theme) =>
       color: theme.colors.textOnAccent,
     },
     labelDestructive: {
-      color: theme.colors.delete,
+      color: theme.colors.profileSolid,
     },
     labelDisabled: {
       fontFamily: theme.typography.family.semibold,
