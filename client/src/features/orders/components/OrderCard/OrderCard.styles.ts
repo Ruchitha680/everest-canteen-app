@@ -27,6 +27,20 @@ export const createStyles = ({
       padding: 24,
       gap: 20,
     },
+    chefCancelledCard: {
+      borderWidth: 0,
+      borderRadius: 32,
+      padding: 32,
+      gap: 20,
+    },
+    chefCancelledBadge: {
+      backgroundColor: colors.cardBorderWarm,
+      minHeight: 48,
+      paddingHorizontal: 20,
+    },
+    chefCancelledDivider: {
+      marginHorizontal: 0,
+    },
     chefOngoingCard: {
       borderWidth: 0,
       borderRadius: 28,
@@ -337,7 +351,7 @@ export const createStyles = ({
     },
     footerPlain: {
       backgroundColor: 'transparent',
-      borderColor: palette.white,
+      borderColor: colors.cancelInk,
     },
     footerPlainLabel: {
       fontFamily: typography.family.semibold,

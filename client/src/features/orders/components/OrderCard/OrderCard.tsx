@@ -171,6 +171,12 @@ export const OrderCard = memo(function OrderCard({
     const minutes = date.getMinutes().toString().padStart(2, '0');
     return `${hours}:${minutes} ${date.getHours() >= 12 ? 'PM' : 'AM'}`;
   };
+  const formatCancelledTimestamp = (timestamp: string) => {
+    const date = new Date(timestamp);
+    const month = date.toLocaleString('en', { month: 'short' });
+    const day = date.getDate();
+    return `${month} ${day} · ${formatOrderClock(timestamp)}`;
+  };
 
   const actionButtons = showBadge ? null : (
     <View style={[styles.headerActions, chefOngoingView && styles.chefOngoingActions]}>
@@ -276,7 +282,7 @@ export const OrderCard = memo(function OrderCard({
 
   return (
     <View
-      style={[styles.card, (chefDeliveredView || chefCancelledView) && styles.chefDeliveredCard, chefOngoingView && styles.chefOngoingCard]}
+      style={[styles.card, chefDeliveredView && styles.chefDeliveredCard, chefCancelledView && styles.chefCancelledCard, chefOngoingView && styles.chefOngoingCard]}
       testID={testIDs?.root ?? `order-card-${order.orderId}`}
     >
       <View style={styles.headerRow} testID="order-header">
@@ -295,7 +301,7 @@ export const OrderCard = memo(function OrderCard({
         <View style={styles.headerEnd}>
           {showBadge ? (
             <View
-              style={[styles.badgeRow, toneStyles.row, (chefDeliveredView || chefCancelledView) && styles.deliveredBadge]}
+              style={[styles.badgeRow, toneStyles.row, chefDeliveredView && styles.deliveredBadge, chefCancelledView && styles.chefCancelledBadge]}
               testID={testIDs?.status ?? 'order-status-badge'}
             >
               {!chefDeliveredView && !chefCancelledView ? <View style={[styles.badgeDot, toneStyles.dot]} /> : null}
@@ -314,18 +320,23 @@ export const OrderCard = memo(function OrderCard({
             <Text style={chefDeliveredView || chefCancelledView || chefOngoingView ? styles.deliveredName : styles.userName}>{displayName}</Text>
             {chefDeliveredView || chefCancelledView || chefOngoingView ? (
               <Text style={styles.timestamp} numberOfLines={1}>
-                {formatOrderTimestamp(
-                  chefCancelledView
-                    ? order.cancelledAt ?? order.createdAt
-                    : order.createdAt,
-                )}
+                {chefCancelledView
+                  ? formatCancelledTimestamp(order.cancelledAt ?? order.createdAt)
+                  : formatOrderTimestamp(order.createdAt)}
               </Text>
             ) : null}
             {!chefDeliveredView && !chefCancelledView && !chefOngoingView ? <Text style={styles.userPhone}>{displayPhone}</Text> : null}
           </View>
         </View>
       ) : null}
-      {!showRefundStatusCard ? <View style={styles.headerDivider} /> : null}
+      {!showRefundStatusCard ? (
+        <View
+          style={[
+            styles.headerDivider,
+            chefCancelledView && styles.chefCancelledDivider,
+          ]}
+        />
+      ) : null}
       <View style={styles.lines}>
         {order.items.map((line) => (
           <View key={line.itemId} style={styles.lineRow}>
