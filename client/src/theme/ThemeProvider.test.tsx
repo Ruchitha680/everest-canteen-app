@@ -3,8 +3,8 @@ import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { ThemeProvider, useTheme } from './ThemeProvider';
 
-const LIGHT_SURFACE = '#F7F7F7';
-const DARK_SURFACE = '#1C1C1E';
+const LIGHT_SURFACE = '#F5EDE2';
+const DARK_SURFACE = '#1C1A17';
 
 function SchemeProbe() {
   const { colors } = useTheme();
