@@ -303,7 +303,7 @@ async function sendWithRetry(
           notification: {
             title: msg.payload.title,
             body: msg.payload.body,
-            icon: '/app-icon-192.png',
+            icon: '/app-icon-192.png?v=3',
           },
         },
       })),
