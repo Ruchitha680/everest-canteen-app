@@ -2,13 +2,14 @@ import { darkColors, lightColors, palette } from './colors';
 import { dimensions } from './dimensions';
 import { motion } from './motion';
 import { radius } from './radius';
-import { shadow } from './shadow';
+import { getShadow } from './shadow';
 import { spacing } from './spacing';
 import type { ColorSchemeName } from 'react-native';
 import { createTypography } from './typography';
 
 export function getTheme(scheme: ColorSchemeName | null | undefined) {
-  const colors = scheme === 'dark' ? darkColors : lightColors;
+  const isDark = scheme === 'dark';
+  const colors = isDark ? darkColors : lightColors;
   return {
     palette,
     colors,
@@ -16,7 +17,7 @@ export function getTheme(scheme: ColorSchemeName | null | undefined) {
     spacing,
     radius,
     dimensions,
-    shadow,
+    shadow: getShadow(isDark),
     motion,
   } as const;
 }
