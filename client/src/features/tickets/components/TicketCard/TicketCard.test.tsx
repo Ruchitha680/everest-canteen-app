@@ -1,10 +1,12 @@
 import { act } from 'react';
-import { Text, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { palette } from '../../../../theme/colors';
+import { fontSizeScale } from '../../../../theme/typography';
+import { BREAKPOINTS } from '../../../../utils/responsive';
 import type { Ticket } from '../../types';
 import { TicketCard } from './TicketCard';
 
@@ -135,6 +137,53 @@ describe('TicketCard', () => {
       pill.props.onPress();
     });
     expect(onResolve).toHaveBeenCalledWith('t-1');
+  });
+
+  it('keeps the status and both actions on one row at phone widths', async () => {
+    try {
+      for (const width of [
+        BREAKPOINTS.phone - 1,
+        BREAKPOINTS.narrowPhone - 1,
+      ] as const) {
+        mockDimensions.mockReturnValue({ width, height: 844 });
+        let tree!: renderer.ReactTestRenderer;
+        await act(async () => {
+          tree = renderer.create(
+            <ThemeProvider>
+              <TicketCard
+                ticket={makeTicket()}
+                role="chef"
+                onResolve={jest.fn()}
+                onShowDetails={jest.fn()}
+              />
+            </ThemeProvider>,
+          );
+        });
+
+        const resolve = findOne(tree, 'resolve-t-1');
+        const details = findOne(tree, 'view-details-t-1');
+        const rowStyle = StyleSheet.flatten(resolve.parent?.props.style);
+        expect(rowStyle.flexWrap).toBe('nowrap');
+        expect(rowStyle.width).toBe('100%');
+
+        for (const pill of [resolve, details]) {
+          const pillStyle = StyleSheet.flatten(pill.props.style);
+          expect(pillStyle.flexBasis).toBeUndefined();
+          expect(pillStyle.flexGrow).toBe(1);
+        }
+
+        const fontSize = StyleSheet.flatten(
+          resolve.findByType(Text).props.style,
+        ).fontSize;
+        expect(fontSize).toBe(
+          width < BREAKPOINTS.narrowPhone
+            ? fontSizeScale[11]
+            : fontSizeScale[12],
+        );
+      }
+    } finally {
+      mockDimensions.mockReturnValue({ width: 1280, height: 800 });
+    }
   });
 
   it('hides the resolve pill for already-resolved tickets even for chefs', async () => {
