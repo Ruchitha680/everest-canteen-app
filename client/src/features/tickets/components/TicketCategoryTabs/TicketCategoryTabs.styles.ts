@@ -36,7 +36,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       color: colors.textSecondary,
     },
     labelActive: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       color: colors.textOnAccent,
     },
   });
