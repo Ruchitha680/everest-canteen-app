@@ -7,11 +7,11 @@ import {
 
 describe('viewCartBarLayout', () => {
   it('lifts the bar above the safe area on compact layouts', () => {
-    expect(viewCartBarBottom(true, 34)).toBe(79);
+    expect(viewCartBarBottom(true, 34)).toBe(63);
   });
 
   it('uses the same bar offset without a safe area inset', () => {
-    expect(viewCartBarBottom(true, 0)).toBe(45);
+    expect(viewCartBarBottom(true, 0)).toBe(29);
   });
 
   it('sits lower on roomy layouts, where there is no inset to clear', () => {

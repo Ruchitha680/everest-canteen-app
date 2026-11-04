@@ -5,7 +5,7 @@ export const VIEW_CART_BAR_HEIGHT = 40;
 export const VIEW_CART_BAR_GAP = spacing.md;
 
 export function viewCartBarBottom(compact: boolean, bottomInset = 0) {
-  return compact ? bottomInset + 45 : spacing.xxl - 12;
+  return compact ? bottomInset + 29 : spacing.xxl - 28;
 }
 
 export function viewCartBarClearance(compact: boolean, bottomInset = 0) {
