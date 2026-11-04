@@ -241,11 +241,13 @@ describe('customer cancel on the Orders screen', () => {
     mockPushUserOrders = undefined;
   });
 
-  it('shows a Cancel pill in the header slot for a placed order', async () => {
+  it('shows a Cancel order button in the footer for a placed order', async () => {
     const tree = await renderScreen();
 
+    const cancel = tree.root.findByProps({ testID: 'cancel-order-ORD-2633' });
+    expect(cancel.props.accessibilityState.disabled).toBe(false);
     expect(
-      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
+      cancel.findByProps({ children: strings.orders.cancelOrderAction }),
     ).toBeDefined();
     expect(() =>
       tree.root.findByProps({ testID: 'accept-order-ORD-2633' }),
@@ -253,18 +255,20 @@ describe('customer cancel on the Orders screen', () => {
     expect(() =>
       tree.root.findByProps({ testID: 'mark-done-ORD-2633' }),
     ).toThrow();
-    expect(() =>
+    expect(
       tree.root.findByProps({ testID: 'order-status-badge' }),
-    ).toThrow();
+    ).toBeDefined();
+    expect(() => tree.root.findByProps({ testID: 'order-total' })).toThrow();
   });
 
-  it('hides the cancel pill entirely when the feature flag is off', async () => {
+  it('shows a disabled Cancel order button when the feature flag is off', async () => {
     mockRefundFeature = false;
     const tree = await renderScreen();
 
-    expect(() =>
-      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
-    ).toThrow();
+    expect(
+      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }).props
+        .accessibilityState.disabled,
+    ).toBe(true);
     expect(
       tree.root.findByProps({ testID: 'order-status-badge' }),
     ).toBeDefined();
@@ -500,33 +504,38 @@ describe('customer cancel on the Orders screen', () => {
     expect(() =>
       tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
     ).toThrow();
+    expect(
+      tree.root.findByProps({ testID: 'reorder-order-ORD-2633' }),
+    ).toBeDefined();
     const badge = tree.root.findByProps({ testID: 'order-status-badge' });
     expect(
       badge.findByProps({ children: strings.orders.cancelled }),
     ).toBeDefined();
   });
 
-  it('offers no cancel for an order already being prepared', async () => {
+  it('disables the Cancel order button for an order already being prepared', async () => {
     mockStoredUserOrders = [{ ...PLACED, status: 'Accepted' }];
     mockListOrders.mockResolvedValue({
       orders: [{ ...PLACED, status: 'Accepted' }],
     });
     const tree = await renderScreen();
 
-    expect(() =>
-      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
-    ).toThrow();
+    expect(
+      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }).props
+        .accessibilityState.disabled,
+    ).toBe(true);
     expect(
       tree.root.findByProps({ children: strings.orders.accepted }),
     ).toBeDefined();
   });
 
-  it('flips to Preparing and drops the cancel pill when the chef accepts in real time', async () => {
+  it('flips to Preparing and disables the cancel button when the chef accepts in real time', async () => {
     const tree = await renderScreen();
 
     expect(
-      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
-    ).toBeDefined();
+      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }).props
+        .accessibilityState.disabled,
+    ).toBe(false);
 
     await act(async () => {
       mockStoredUserOrders = [{ ...PLACED, status: 'Accepted' }];
@@ -537,9 +546,10 @@ describe('customer cancel on the Orders screen', () => {
     expect(
       tree.root.findByProps({ children: strings.orders.accepted }),
     ).toBeDefined();
-    expect(() =>
-      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }),
-    ).toThrow();
+    expect(
+      tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }).props
+        .accessibilityState.disabled,
+    ).toBe(true);
     expect(mockCancelOwnOrder).not.toHaveBeenCalled();
     expect(mockListOrders).toHaveBeenCalledTimes(1);
   });

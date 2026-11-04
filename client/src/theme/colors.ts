@@ -142,6 +142,8 @@ export const lightColors = {
 
   warningText: palette.focusDeep,
 
+  cancelInk: palette.black,
+
   overlay: 'rgba(0,0,0,0.4)',
   dialogButtonText: palette.white,
   inputBorder: palette.black,
@@ -226,6 +228,8 @@ export const darkColors = {
   trackBg: palette.darkCard,
 
   warningText: palette.focusTintDark,
+
+  cancelInk: palette.white,
 
   overlay: 'rgba(0,0,0,0.6)',
   dialogButtonText: palette.black,

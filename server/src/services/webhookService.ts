@@ -12,6 +12,10 @@ import type { PaymentIntent } from '../types/payments';
 import { asNonEmptyString, asRoundedAmount } from '../utils/coercion';
 import { timingSafeEquals } from '../utils/timingSafeEquals';
 import { logger } from '../utils/logger';
+import {
+  fetchPaymentBankReferenceNumber,
+  fetchRefundBankReferenceNumber,
+} from './refundService';
 
 export class WebhookSignatureError extends Error {
   constructor() {
@@ -61,6 +65,7 @@ interface RazorpayWebhookPayload {
 interface RazorpayRefundWebhookEntity {
   id?: unknown;
   payment_id?: unknown;
+  acquirer_data?: { rrn?: unknown; arn?: unknown; utr?: unknown } | null;
 }
 
 function paymentEntity(payload: RazorpayWebhookPayload): RazorpayPaymentEntity {
@@ -149,6 +154,11 @@ export async function handleRazorpayWebhook(
     const refundPaymentId =
       asNonEmptyString(refund.payment_id) ?? razorpayPaymentId;
     const refundId = asNonEmptyString(refund.id);
+    const acquirerData = refund.acquirer_data;
+    let refundBankReferenceNumber =
+      asNonEmptyString(acquirerData?.rrn) ??
+      asNonEmptyString(acquirerData?.arn) ??
+      asNonEmptyString(acquirerData?.utr);
 
     if (!refundPaymentId) {
       logger.warn(
@@ -157,10 +167,24 @@ export async function handleRazorpayWebhook(
       return;
     }
 
+    if (
+      !refundBankReferenceNumber &&
+      refundId &&
+      event === REFUND_PROCESSED_EVENT
+    ) {
+      refundBankReferenceNumber =
+        await fetchRefundBankReferenceNumber(refundId);
+    }
+    if (!refundBankReferenceNumber && event === REFUND_PROCESSED_EVENT) {
+      refundBankReferenceNumber =
+        await fetchPaymentBankReferenceNumber(refundPaymentId);
+    }
+
     await handleRefundSettled(
       refundPaymentId,
       event === REFUND_PROCESSED_EVENT ? 'processed' : 'failed',
       refundId,
+      refundBankReferenceNumber,
     );
     return;
   }
@@ -172,8 +196,18 @@ async function handleRefundSettled(
   razorpayPaymentId: string,
   refundStatus: 'processed' | 'failed',
   refundId?: string,
+  refundBankReferenceNumber?: string,
 ): Promise<void> {
-  await markOrderRefundByPaymentId(razorpayPaymentId, refundStatus, refundId);
+  if (refundBankReferenceNumber) {
+    await markOrderRefundByPaymentId(
+      razorpayPaymentId,
+      refundStatus,
+      refundId,
+      refundBankReferenceNumber,
+    );
+  } else {
+    await markOrderRefundByPaymentId(razorpayPaymentId, refundStatus, refundId);
+  }
   logger.info(
     `[Webhook] refund.${refundStatus} for payment ${razorpayPaymentId} ` +
       `(refund ${refundId ?? 'unknown'}) reconciled`,

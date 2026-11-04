@@ -94,6 +94,15 @@ describe('theme', () => {
     expect(dark.onSplash).not.toBe(light.onSplash);
   });
 
+  it('keeps cancel ink black on light cards and white on dark cards', () => {
+    const light = getTheme('light').colors;
+    const dark = getTheme('dark').colors;
+
+    expect(light.cancelInk).toBe('#000000');
+    expect(dark.cancelInk).toBe('#FFFFFF');
+    expect(dark.cancelInk).not.toBe(light.cancelInk);
+  });
+
   it('exposes display styles for the splash wordmark and tagline', () => {
     [getTheme('light'), getTheme('dark')].forEach((theme) => {
       const { appTitle, appTagline } = theme.typography.textStyles;

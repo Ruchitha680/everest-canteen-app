@@ -51,7 +51,10 @@ import {
   verifyCapturedPayment,
   type RazorpayPaymentRecord,
 } from './razorpayPayments';
-import { requestRefundForOrder } from './refundService';
+import {
+  refreshMissingRefundReferences,
+  requestRefundForOrder,
+} from './refundService';
 
 export class OrderValidationError extends Error {
   constructor(message: string) {
@@ -462,6 +465,16 @@ function toOrderSummary(order: OrderDocument): OrderSummaryResponse {
   };
 }
 
+function toCustomerOrderSummary(order: OrderDocument): OrderSummaryResponse {
+  return {
+    ...toOrderSummary(order),
+    cancelledBy: order.cancelledBy,
+    refundStatus: order.refundStatus,
+    refundAmountPaise: order.refundAmountPaise,
+    refundBankReferenceNumber: order.refundBankReferenceNumber,
+  };
+}
+
 export interface OrderListOptions {
   view?: 'ongoing' | 'delivered';
   page?: number;
@@ -503,11 +516,14 @@ export async function listOrders(
   const orders = await listOrdersByUid(uid);
 
   orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  await refreshMissingRefundReferences(
+    orders.filter((order) => order.status === 'Cancelled'),
+  );
 
   const view = options?.view;
   if (view === undefined) {
     return {
-      orders: applyPagination(orders, options).map(toOrderSummary),
+      orders: applyPagination(orders, options).map(toCustomerOrderSummary),
     };
   }
 
@@ -526,7 +542,7 @@ export async function listOrders(
   }
 
   return {
-    orders: applyPagination(matched, options).map(toOrderSummary),
+    orders: applyPagination(matched, options).map(toCustomerOrderSummary),
     counts,
   };
 }

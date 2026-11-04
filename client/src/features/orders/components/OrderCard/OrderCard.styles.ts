@@ -21,6 +21,81 @@ export const createStyles = ({
       marginBottom: spacing.lg,
       ...shadow,
     },
+    chefDeliveredCard: {
+      borderWidth: 0,
+      borderRadius: 24,
+      padding: 24,
+      gap: 20,
+    },
+    chefCancelledCard: {
+      borderWidth: 0,
+      borderRadius: 32,
+      padding: 32,
+      gap: 20,
+    },
+    chefCancelledBadge: {
+      backgroundColor: colors.cardBorderWarm,
+      minHeight: 48,
+      paddingHorizontal: 20,
+    },
+    chefCancelledDivider: {
+      marginHorizontal: 0,
+    },
+    chefOngoingCard: {
+      borderWidth: 0,
+      borderRadius: 28,
+      padding: 32,
+      gap: 24,
+    },
+    chefOngoingActions: {
+      width: '100%',
+      gap: 16,
+      flexDirection: 'row-reverse',
+    },
+    chefOngoingButton: {
+      minHeight: 50,
+      borderRadius: 24,
+      paddingHorizontal: 16,
+    },
+    chefOngoingAcceptButton: { flex: 2 },
+    chefOngoingCancelButton: { flex: 1 },
+    chefOngoingButtonLabel: {
+      fontSize: typography.size.md,
+    },
+    chefOngoingCookingRequest: {
+      alignSelf: 'stretch',
+      backgroundColor: colors.totalCream,
+      borderRadius: 24,
+      paddingHorizontal: 24,
+      paddingVertical: 20,
+      gap: 8,
+    },
+    chefOngoingCookingLabel: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.sm,
+      color: colors.text,
+    },
+    chefOngoingCookingText: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[24],
+      color: colors.text,
+      ...typography.wrap,
+    },
+    deliveredOrderId: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.md,
+      color: colors.heading,
+    },
+    deliveredBadge: {
+      backgroundColor: colors.pillCream,
+      minHeight: 40,
+      paddingHorizontal: 20,
+    },
+    deliveredBadgeText: {
+      color: colors.text,
+      fontSize: typography.size.sm,
+    },
     headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -99,6 +174,26 @@ export const createStyles = ({
       fontSize: typography.size.sm,
       color: colors.text,
     },
+    deliveredName: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.md,
+      color: colors.text,
+    },
+    deliveredLineLabel: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.md,
+      color: colors.text,
+    },
+    deliveredLineAmount: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.md,
+      color: colors.text,
+    },
+    deliveredAt: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.sm,
+      color: colors.muted,
+    },
     userPhone: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
@@ -113,14 +208,14 @@ export const createStyles = ({
       alignItems: 'center',
     },
     lineLabel: {
-      fontFamily: typography.family.regular,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.sm,
       color: colors.text,
     },
     lineAmount: {
-      fontFamily: typography.family.regular,
+      fontFamily: typography.family.bold,
       fontSize: typography.size.sm,
-      color: colors.muted,
+      color: colors.text,
     },
     cookingRequest: {
       alignSelf: 'stretch',
@@ -162,6 +257,117 @@ export const createStyles = ({
       fontFamily: typography.family.bold,
       fontSize: typography.size.md,
       color: colors.orangeValue,
+    },
+    refundPanel: {
+      backgroundColor: colors.totalCream,
+      borderRadius: 18,
+      padding: spacing.md,
+      gap: spacing.md,
+    },
+    refundPanelHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    refundIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.card,
+    },
+    refundCheck: {
+      color: colors.success,
+      fontSize: typography.size.lg,
+      fontFamily: typography.family.bold,
+    },
+    refundHeadingBlock: { flex: 1, gap: 2 },
+    refundTitle: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.md,
+      color: colors.heading,
+    },
+    refundSubtitle: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      color: colors.muted,
+    },
+    refundAmount: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.md,
+      color: colors.heading,
+    },
+    refundDescription: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[20],
+      color: colors.text,
+    },
+    refundFootnote: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[20],
+      color: colors.muted,
+    },
+    refundReference: { gap: spacing.xs },
+    refundReferenceLabel: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.sm,
+      color: colors.muted,
+    },
+    refundReferenceValue: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.md,
+      color: colors.heading,
+    },
+    footerBand: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+      minHeight: 56,
+      borderRadius: 18,
+      borderWidth: 1,
+      paddingHorizontal: spacing.lg,
+    },
+    footerCancel: {
+      backgroundColor: 'transparent',
+      borderColor: colors.cancelInk,
+    },
+    footerCancelLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      color: colors.cancelInk,
+    },
+    footerAccent: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    footerAccentLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      color: colors.textOnAccent,
+    },
+    footerPlain: {
+      backgroundColor: 'transparent',
+      borderColor: palette.white,
+    },
+    footerPlainLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      color: colors.cancelInk,
+    },
+    footerLabel: {
+      flexShrink: 1,
+      minWidth: 0,
+      textAlign: 'center',
+    },
+    footerDisabled: {
+      opacity: 0.5,
+    },
+    footerPressed: {
+      opacity: 0.85,
     },
     headerActions: {
       flexDirection: 'row',

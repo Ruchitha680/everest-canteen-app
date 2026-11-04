@@ -52,6 +52,7 @@ export interface OrderSummary {
   cancelledBy?: OrderCancelledBy;
   refundStatus?: RefundStatus;
   refundId?: string;
+  refundBankReferenceNumber?: string;
   refundAmountPaise?: number;
   refundAttempts?: number;
   refundProcessedAt?: string;

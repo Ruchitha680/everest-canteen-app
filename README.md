@@ -64,6 +64,7 @@ This project allows the user to order food from the canteen where user can able 
 
 - **Secrets & environment** — [Infisical](https://infisical.com) CLI for runtime-injected secrets (`infisical run`).
 
+
 - **Tooling & quality gates** — [TypeScript](https://www.typescriptlang.org), [Jest](https://jestjs.io) + [jest-expo](https://docs.expo.dev/develop/unit-testing/) + [Supertest](https://github.com/ladjs/supertest), [ESLint](https://eslint.org) + [typescript-eslint](https://typescript-eslint.io), [Prettier](https://prettier.io), [concurrently](https://www.npmjs.com/package/concurrently), [expo-doctor](https://docs.expo.dev/doctors/).
 
 ## Pre-requisites

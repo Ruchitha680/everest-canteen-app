@@ -8,6 +8,7 @@ import {
   listDoneOrdersPastRetention,
   listKitchenOrdersNewestFirst,
   listOrdersAwaitingRefund,
+  listProcessedRefundsMissingBankReference,
   listOrdersByUid,
   hasOngoingOrders,
   CANCELLED_ORDER_REFUND_TTL_DAYS,
@@ -842,6 +843,21 @@ describe('orderModel', () => {
         expect(patch).not.toHaveProperty('expireAt');
       });
 
+      it('persists a pending provider refund as initiated without a processed time', async () => {
+        const { update } = setupDocUpdate(ORDER);
+
+        await markOrderRefundProcessed(
+          'ORD-1234',
+          'rfnd_pending',
+          undefined,
+          'pending',
+        );
+
+        const patch = update.mock.calls[0]![0] as Record<string, unknown>;
+        expect(patch.refundStatus).toBe('pending');
+        expect(patch).not.toHaveProperty('refundProcessedAt');
+      });
+
       it('markOrderRefundFailed truncates a long provider error', async () => {
         const { update } = setupDocUpdate(ORDER);
 
@@ -892,7 +908,12 @@ describe('orderModel', () => {
         const get = jest.fn().mockResolvedValue(snapshot);
         mockCollection.mockReturnValue({ where, limit, get } as never);
 
-        await markOrderRefundByPaymentId('pay_1', 'processed', 'rfnd_9');
+        await markOrderRefundByPaymentId(
+          'pay_1',
+          'processed',
+          'rfnd_9',
+          'UTR408712345678',
+        );
 
         expect(where).toHaveBeenCalledWith('razorpayPaymentId', '==', 'pay_1');
         expect(update).toHaveBeenCalledWith(
@@ -900,6 +921,7 @@ describe('orderModel', () => {
             refundStatus: 'processed',
             refundId: 'rfnd_9',
             expireAt: expect.any(Object),
+            refundBankReferenceNumber: 'UTR408712345678',
           }),
         );
       });
@@ -935,6 +957,43 @@ describe('orderModel', () => {
         expect(patch.expireAt.seconds - processedSeconds).toBe(
           CANCELLED_ORDER_REFUND_TTL_DAYS * 24 * 60 * 60,
         );
+      });
+
+      it('markOrderRefundByPaymentId backfills a late bank reference without resetting the retention clock', async () => {
+        const update = jest.fn();
+        const where = jest.fn().mockReturnThis();
+        const limit = jest.fn().mockReturnThis();
+        const get = jest.fn().mockResolvedValue({
+          empty: false,
+          docs: [
+            {
+              ref: { update },
+              data: () => ({
+                ...ORDER,
+                status: 'Cancelled',
+                refundStatus: 'processed',
+                refundProcessedAt: '2026-08-25T10:00:00.000Z',
+              }),
+            },
+          ],
+        });
+        mockCollection.mockReturnValue({ where, limit, get } as never);
+
+        await markOrderRefundByPaymentId(
+          'pay_1',
+          'processed',
+          'rfnd_9',
+          'UTR408712345678',
+        );
+
+        expect(update).toHaveBeenCalledTimes(1);
+        const patch = update.mock.calls[0]![0] as Record<string, unknown>;
+        expect(patch).toStrictEqual({
+          refundId: 'rfnd_9',
+          refundBankReferenceNumber: 'UTR408712345678',
+        });
+        expect(patch).not.toHaveProperty('refundProcessedAt');
+        expect(patch).not.toHaveProperty('expireAt');
       });
 
       it('markOrderRefundByPaymentId ignores a late failed event after processed', async () => {
@@ -1141,6 +1200,42 @@ describe('orderModel', () => {
       it('returns nothing when no refund is outstanding', async () => {
         setupQuery([]);
         await expect(listOrdersAwaitingRefund(12)).resolves.toStrictEqual([]);
+      });
+
+      it('lists processed refunds that have a provider refund id but no bank reference', async () => {
+        const query = setupQuery([
+          {
+            ...ORDER,
+            orderId: 'ORD-MISSING-REF',
+            status: 'Cancelled',
+            refundStatus: 'processed',
+            refundId: 'rfnd_123',
+            razorpayPaymentId: 'pay_123',
+          },
+          {
+            ...ORDER,
+            orderId: 'ORD-HAS-REF',
+            status: 'Cancelled',
+            refundStatus: 'processed',
+            refundId: 'rfnd_456',
+            refundBankReferenceNumber: 'UTR1',
+          },
+          {
+            ...ORDER,
+            orderId: 'ORD-NO-ID',
+            status: 'Cancelled',
+            refundStatus: 'processed',
+          },
+        ]);
+
+        await expect(
+          listProcessedRefundsMissingBankReference(),
+        ).resolves.toMatchObject([{ orderId: 'ORD-MISSING-REF' }]);
+        expect(query.where).toHaveBeenCalledWith(
+          'refundStatus',
+          '==',
+          'processed',
+        );
       });
     });
 

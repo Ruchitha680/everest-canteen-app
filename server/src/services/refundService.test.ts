@@ -1,7 +1,9 @@
 import {
   claimOrderRefundAttempt,
   findOrderByOrderId,
+  listProcessedRefundsMissingBankReference,
   listOrdersAwaitingRefund,
+  markOrderRefundBankReferenceNumber,
   markOrderRefundFailed,
   markOrderRefundProcessed,
   markOrderRefundSkipped,
@@ -12,7 +14,9 @@ import { logger } from '../utils/logger';
 jest.mock('../models/orderModel', () => ({
   claimOrderRefundAttempt: jest.fn(),
   findOrderByOrderId: jest.fn(),
+  listProcessedRefundsMissingBankReference: jest.fn(),
   listOrdersAwaitingRefund: jest.fn(),
+  markOrderRefundBankReferenceNumber: jest.fn(),
   markOrderRefundFailed: jest.fn(),
   markOrderRefundProcessed: jest.fn(),
   markOrderRefundSkipped: jest.fn(),
@@ -30,6 +34,7 @@ jest.mock('../utils/logger', () => ({
 
 import {
   createRazorpayRefund,
+  fetchRefundBankReferenceNumber,
   findExistingRazorpayRefund,
   lookupPaymentCaptureState,
   requestRefundForOrder,
@@ -41,6 +46,10 @@ import type { OrderDocument } from '../types/order';
 const mockClaim = jest.mocked(claimOrderRefundAttempt);
 const mockFind = jest.mocked(findOrderByOrderId);
 const mockListAwaiting = jest.mocked(listOrdersAwaitingRefund);
+const mockListMissingReferences = jest.mocked(
+  listProcessedRefundsMissingBankReference,
+);
+const mockMarkBankReference = jest.mocked(markOrderRefundBankReferenceNumber);
 const mockProcessed = jest.mocked(markOrderRefundProcessed);
 const mockFailed = jest.mocked(markOrderRefundFailed);
 const mockSkipped = jest.mocked(markOrderRefundSkipped);
@@ -106,6 +115,7 @@ describe('refundService', () => {
     jest.clearAllMocks();
     mockMaxAttempts.mockReturnValue(12);
     mockClaim.mockResolvedValue('claimed');
+    mockListMissingReferences.mockResolvedValue([]);
   });
 
   describe('createRazorpayRefund', () => {
@@ -132,6 +142,41 @@ describe('refundService', () => {
       });
     });
 
+    it('returns the provider bank reference when Razorpay supplies it', async () => {
+      jest.spyOn(global, 'fetch').mockResolvedValue(
+        jsonResponse({
+          id: 'rfnd_rrn',
+          status: 'processed',
+          acquirer_data: { rrn: 'UTR408712345678' },
+        }),
+      );
+
+      await expect(
+        createRazorpayRefund('pay_123', 25000),
+      ).resolves.toMatchObject({
+        kind: 'processed',
+        refundBankReferenceNumber: 'UTR408712345678',
+      });
+    });
+
+    it.each([undefined, null])(
+      'omits a missing/null bank reference (%s)',
+      async (rrn) => {
+        jest.spyOn(global, 'fetch').mockResolvedValue(
+          jsonResponse({
+            id: 'rfnd_no_rrn',
+            status: 'processed',
+            acquirer_data: { rrn },
+          }),
+        );
+
+        await expect(createRazorpayRefund('pay_123', 25000)).resolves.toEqual({
+          kind: 'processed',
+          refundId: 'rfnd_no_rrn',
+        });
+      },
+    );
+
     it('treats a pending provider status as processed', async () => {
       jest
         .spyOn(global, 'fetch')
@@ -140,6 +185,8 @@ describe('refundService', () => {
       await expect(createRazorpayRefund('pay_123', 25000)).resolves.toEqual({
         kind: 'processed',
         refundId: 'rfnd_2',
+        refundBankReferenceNumber: undefined,
+        refundStatus: 'pending',
       });
     });
 
@@ -190,6 +237,24 @@ describe('refundService', () => {
     });
   });
 
+  describe('fetchRefundBankReferenceNumber', () => {
+    it('fetches the provider refund and returns its RRN', async () => {
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(
+          jsonResponse({ acquirer_data: { rrn: 'UTR408712345678' } }),
+        );
+
+      await expect(fetchRefundBankReferenceNumber('rfnd_123')).resolves.toBe(
+        'UTR408712345678',
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://api.razorpay.com/v1/refunds/rfnd_123',
+        expect.objectContaining({ headers: expect.any(Object) }),
+      );
+    });
+  });
+
   describe('findExistingRazorpayRefund', () => {
     it('prefers a processed refund over a pending one', async () => {
       jest.spyOn(global, 'fetch').mockResolvedValue(
@@ -204,6 +269,7 @@ describe('refundService', () => {
       await expect(findExistingRazorpayRefund('pay_123')).resolves.toEqual({
         kind: 'found',
         refundId: 'rfnd_done',
+        refundStatus: 'processed',
       });
     });
 
@@ -217,6 +283,7 @@ describe('refundService', () => {
       await expect(findExistingRazorpayRefund('pay_123')).resolves.toEqual({
         kind: 'found',
         refundId: 'rfnd_p',
+        refundStatus: 'pending',
       });
     });
 
@@ -469,6 +536,25 @@ describe('refundService', () => {
   });
 
   describe('retryPendingRefunds', () => {
+    it('retries missing bank references for already processed refunds', async () => {
+      mockListAwaiting.mockResolvedValue([]);
+      mockListMissingReferences.mockResolvedValue([
+        { ...ORDER, refundStatus: 'processed', refundId: 'rfnd_123' },
+      ]);
+      jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(
+          jsonResponse({ acquirer_data: { rrn: 'UTR408712345678' } }),
+        );
+
+      await retryPendingRefunds();
+
+      expect(mockMarkBankReference).toHaveBeenCalledWith(
+        ORDER.orderId,
+        'UTR408712345678',
+      );
+    });
+
     it('refunds every order still awaiting one', async () => {
       mockListAwaiting.mockResolvedValue([
         { ...ORDER, orderId: 'ORD-1' },
