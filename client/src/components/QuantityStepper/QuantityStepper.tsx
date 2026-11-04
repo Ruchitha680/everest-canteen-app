@@ -16,7 +16,7 @@ import Animated, {
 
 import { motion } from '../../theme/motion';
 import strings from '../../constants/strings.json';
-import { useTheme } from '../../theme/ThemeProvider';
+import { useActiveColorScheme, useTheme } from '../../theme/ThemeProvider';
 import { haptics } from '../../utils/haptics';
 import { Tooltip } from '../Tooltip/Tooltip';
 import { createStyles } from './QuantityStepper.styles';
@@ -59,7 +59,11 @@ export function QuantityStepper({
   styleOverrides,
 }: QuantityStepperProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const activeScheme = useActiveColorScheme();
+  const styles = useMemo(
+    () => createStyles(theme, activeScheme === 'dark'),
+    [theme, activeScheme],
+  );
 
   const enforcedMin = min !== undefined && min > 1;
   const effectiveMin = allowEmpty ? (enforcedMin ? (min as number) : 0) : min;
@@ -114,6 +118,7 @@ export function QuantityStepper({
           style={[styles.step, (disabled || atMin) && styles.actionDisabled]}
         >
           <Text
+            testID={`${testID}-decrement-symbol`}
             style={[
               styles.symbol,
               styleOverrides?.symbol,
@@ -162,8 +167,10 @@ export function QuantityStepper({
           style={[styles.step, (disabled || atMax) && styles.actionDisabled]}
         >
           <Text
+            testID={`${testID}-increment-symbol`}
             style={[
               styles.symbol,
+              styles.incrementSymbol,
               styleOverrides?.symbol,
               (disabled || atMax) && styles.textDisabled,
             ]}

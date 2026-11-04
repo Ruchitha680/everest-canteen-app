@@ -9,8 +9,6 @@ import { MaterialIcons } from '@expo/vector-icons';
 
 import { InlineWarning } from '../../../../components/InlineWarning/InlineWarning';
 
-import { Tooltip } from '../../../../components/Tooltip/Tooltip';
-
 import strings from '../../../../constants/strings.json';
 
 import { motion } from '../../../../theme/motion';
@@ -37,6 +35,7 @@ interface CartOrderCardProps {
   lines: CartLine[];
   totals: CartTotals;
   isCompact: boolean;
+  onAddMoreItems?: () => void;
 }
 
 interface GhostLine {
@@ -53,6 +52,7 @@ export function CartOrderCard({
   lines,
   totals,
   isCompact,
+  onAddMoreItems,
 }: CartOrderCardProps) {
   const theme = useTheme();
 
@@ -115,77 +115,109 @@ export function CartOrderCard({
 
   const cart = useCart();
 
+  const hasRequest = cart.cookingRequest.trim().length > 0;
+
   const [customizeOpen, setCustomizeOpen] = useState(false);
 
   return (
-    <View style={styles.card}>
-      {rows.map((row) => (
-        <CartRowShell
-          key={row.line.id}
-          removing={row.ghost}
-          onCollapsed={() => dropGhost(row.line.id)}
-        >
-          <CartLineRow item={row.line} />
-        </CartRowShell>
-      ))}
-
-      {warningLines.map((line) => (
-        <Animated.View key={`warn-${line.id}`} style={styles.warningRow}>
-          <Animated.View
-            entering={FadeIn.duration(motion.duration.short4)}
-            exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+    <View>
+      <View style={styles.rows}>
+        {rows.map((row) => (
+          <CartRowShell
+            key={row.line.id}
+            removing={row.ghost}
+            onCollapsed={() => dropGhost(row.line.id)}
           >
-            <InlineWarning
-              message={strings.realtimeSync.minQuantityWarning
-                .replace('{itemName}', line.name)
-                .replace('{minQty}', String(line.requiredMinimum))}
-              testID={`warning-${line.id}`}
-            />
-          </Animated.View>
-        </Animated.View>
-      ))}
-
-      {cart.cookingRequest ? (
-        <View testID="cart-cooking-request" style={styles.requestBlock}>
-          <Text style={styles.requestText}>{cart.cookingRequest}</Text>
-
-          <Tooltip
-            content={strings.orders.editCookingRequestTooltip}
-            testID="cart-edit-cooking-request-tooltip"
-          >
-            <Pressable
-              testID="cart-edit-cooking-request"
-              onPress={() => setCustomizeOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={
-                strings.orders.editCookingRequestAccessibilityLabel
-              }
-              hitSlop={10}
+            <View
+              testID={`cart-product-card-${row.line.id}`}
+              style={styles.productCard}
             >
-              <MaterialIcons
-                name="edit"
-                size={16}
-                color={theme.colors.accent}
-              />
-            </Pressable>
-          </Tooltip>
+              <CartLineRow item={row.line} />
+            </View>
+          </CartRowShell>
+        ))}
+      </View>
+
+      {warningLines.length > 0 ? (
+        <View style={styles.warningList}>
+          {warningLines.map((line) => (
+            <Animated.View key={`warn-${line.id}`} style={styles.warningRow}>
+              <Animated.View
+                entering={FadeIn.duration(motion.duration.short4)}
+                exiting={FadeOut.duration(motion.transition.crossFade.exit)}
+              >
+                <InlineWarning
+                  message={strings.realtimeSync.minQuantityWarning
+                    .replace('{itemName}', line.name)
+                    .replace('{minQty}', String(line.requiredMinimum))}
+                  testID={`warning-${line.id}`}
+                />
+              </Animated.View>
+            </Animated.View>
+          ))}
         </View>
-      ) : (
+      ) : null}
+
+      <View style={styles.actionsRow} testID="cart-action-row">
         <Pressable
-          testID="cart-customize"
-          onPress={() => setCustomizeOpen(true)}
+          testID="checkout-add-more-items"
+          onPress={onAddMoreItems}
           accessibilityRole="button"
-          accessibilityLabel={strings.orders.customizeOrderAccessibilityLabel}
-          style={styles.customizeButton}
+          accessibilityLabel={strings.checkout.addMoreItemsAccessibilityLabel}
+          style={styles.addMoreButton}
           hitSlop={8}
         >
-          <MaterialIcons name="notes" size={14} color={theme.colors.accent} />
+          <MaterialIcons name="add" size={18} color={theme.colors.heading} />
 
-          <Text style={styles.customizeLabel}>
-            {strings.orders.customizeOrder}
+          <Text style={styles.addMoreLabel} numberOfLines={1}>
+            {strings.checkout.addMoreItems}
           </Text>
         </Pressable>
-      )}
+
+        <Pressable
+          testID="cart-edit-note-action"
+          onPress={() => setCustomizeOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={
+            hasRequest
+              ? strings.orders.editCookingRequestAccessibilityLabel
+              : strings.checkout.addNoteAccessibilityLabel
+          }
+          style={styles.noteButton}
+          hitSlop={8}
+        >
+          <MaterialIcons name="notes" size={14} color={theme.colors.heading} />
+
+          <Text style={styles.noteLabel} numberOfLines={1}>
+            {hasRequest
+              ? strings.orders.editNoteAction
+              : strings.checkout.addNote}
+          </Text>
+        </Pressable>
+      </View>
+
+      {hasRequest ? (
+        <View testID="cart-cooking-request" style={styles.noteCard}>
+          <Text style={styles.noteHeading}>
+            {strings.orders.noteToKitchenHeading}
+          </Text>
+          <Text style={styles.noteText}>{cart.cookingRequest}</Text>
+          <Pressable
+            testID="cart-edit-cooking-request"
+            onPress={() => setCustomizeOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              strings.orders.editCookingRequestAccessibilityLabel
+            }
+            style={styles.noteEditButton}
+            hitSlop={8}
+          >
+            <Text style={styles.noteEditLabel}>
+              {strings.orders.editNoteAction}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <CartSalesFooter totals={totals} isCompact={isCompact} />
 

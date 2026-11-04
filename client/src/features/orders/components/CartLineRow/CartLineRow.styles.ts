@@ -16,12 +16,12 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md + 8,
+      paddingVertical: spacing.md + 4,
       gap: spacing.md,
     },
     lineInfo: {
       flex: 1,
-      gap: spacing.sm,
+      gap: 2,
     },
     imageBox: {
       width: s(70),
@@ -30,16 +30,21 @@ export const createStyles = (
       overflow: 'hidden',
       backgroundColor: colors.actionBg,
     },
+    imageUnavailable: {
+      opacity: 0.4,
+    },
     name: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.sm,
-      lineHeight: typography.lineHeight[14],
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
       color: colors.heading,
       ...typography.wrap,
     },
-    nameStrikethrough: {
-      textDecorationLine: 'line-through',
+    nameUnavailable: {
       color: colors.muted,
+    },
+    nameBlock: {
+      marginTop: spacing.sm,
     },
     nameRow: {
       flexDirection: 'row',
@@ -50,19 +55,11 @@ export const createStyles = (
     nameGutter: {
       width: MAX_TOOLTIP_WIDTH,
     },
-    unavailableBadge: {
-      backgroundColor: colors.lightDelete,
-      borderRadius: 6,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: 2,
-    },
-    unavailableBadgeText: {
-      fontFamily: typography.family.medium,
+    unavailableText: {
+      fontFamily: typography.family.regular,
       fontSize: typography.size.xs,
-      color: colors.delete,
-    },
-    lineUnavailable: {
-      opacity: 0.5,
+      lineHeight: typography.lineHeight[12],
+      color: colors.muted,
     },
     removeButton: {
       alignItems: 'center',
@@ -81,6 +78,7 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
+      transform: [{ translateY: -spacing.lg }],
     },
     metaStepper: {
       justifyContent: 'center',
@@ -88,7 +86,7 @@ export const createStyles = (
     price: {
       fontFamily: typography.family.bold,
       fontSize: typography.size[18],
-      color: colors.accent,
+      color: colors.heading,
     },
   });
 };

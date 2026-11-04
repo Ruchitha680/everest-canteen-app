@@ -225,15 +225,15 @@ describe('CheckoutScreen reactive item removal', () => {
     return toasts.length > 0 ? (toasts[0] as renderer.ReactTestInstance) : null;
   }
 
-  it('removes a hidden item from cart and shows a toast', async () => {
+  it('keeps an unavailable item in the cart without showing a toast', async () => {
     const tree = await renderCheckoutScreen();
 
     addToCart(tree, 'item-1');
 
     expect(isItemInCart(tree, 'item-1')).toBe(true);
     expect(
-      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
-    ).toBe('₹40.00');
+      tree.root.findByProps({ testID: 'place-order-amount' }).props.children,
+    ).toBe('₹40');
 
     mockMenuItems = [
       {
@@ -250,14 +250,8 @@ describe('CheckoutScreen reactive item removal', () => {
 
     addToCart(tree, 'item-1');
 
-    expect(isItemInCart(tree, 'item-1')).toBe(false);
-
-    const toast = findRemovalToast(tree);
-    expect(toast).not.toBeNull();
-    expect(toast?.props.message).toBe(
-      strings.orders.itemHidden.replace('{name}', 'Maggie'),
-    );
-    expect(toast?.props.type).toBe('error');
+    expect(isItemInCart(tree, 'item-1')).toBe(true);
+    expect(findRemovalToast(tree)).toBeNull();
   });
 
   it('removes a deleted item from cart and shows a toast', async () => {
@@ -288,7 +282,7 @@ describe('CheckoutScreen reactive item removal', () => {
     expect(findRemovalToast(tree)).toBeNull();
   });
 
-  it('shows a single merged toast when multiple items are removed across separate updates', async () => {
+  it('shows a single merged toast when multiple items are deleted across separate updates', async () => {
     const tree = await renderCheckoutScreen();
 
     mockMenuItems = [{ ...MAGGIE_ITEM }, { ...PANEER_ITEM }];

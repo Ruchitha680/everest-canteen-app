@@ -19,7 +19,7 @@ jest.mock('firebase/auth', () => ({
 }));
 
 import { act } from 'react';
-import { Text } from 'react-native';
+import { Dimensions, Platform, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
 jest.mock('expo-router', () => ({
@@ -216,19 +216,15 @@ function pressableStyle(
 }
 
 function cartCardStyle(tree: renderer.ReactTestRenderer) {
-  let node: renderer.ReactTestInstance | null = tree.root.findByProps({
-    testID: 'order-line-breakfast-aloo-paratha',
+  const [node] = tree.root.findAllByProps({
+    testID: 'cart-product-card-breakfast-aloo-paratha',
   });
 
-  while (node) {
-    const style = flatStyle(node);
-    if (style.overflow === 'hidden' && style.backgroundColor) {
-      return style;
-    }
-    node = node.parent;
+  if (!node) {
+    throw new Error('cart card not found');
   }
 
-  throw new Error('cart card not found');
+  return flatStyle(node);
 }
 
 function expectOutsideScrollingBody(
@@ -259,36 +255,34 @@ describe('CheckoutScreen responsive layout and theming', () => {
     expect(style.paddingHorizontal).toBeUndefined();
   });
 
-  it('matches the body card width when the palette is dark', async () => {
+  it('spans the full width while keeping the body gutter when the palette is dark', async () => {
     const tree = await renderCheckout('dark');
 
     const header = flatStyle(
       tree.root.findByProps({ testID: 'checkout-header' }),
     );
-    expect(header.maxWidth).toBe(dimensions.menuCardMaxWidth - spacing.xl * 2);
-    expect(header.alignSelf).toBe('center');
     expect(header.width).toBe('100%');
+    expect(header.maxWidth).toBeUndefined();
+
+    const inner = flatStyle(
+      tree.root.findByProps({ testID: 'checkout-header-inner' }),
+    );
+    expect(inner.maxWidth).toBe(dimensions.menuCardMaxWidth);
+    expect(inner.paddingHorizontal).toBe(spacing.xl);
   });
 
-  it('makes the header exactly as wide as the body cards', async () => {
+  it('keeps the header content aligned with the body cards', async () => {
     const tree = await renderCheckout();
 
-    const header = flatStyle(
-      tree.root.findByProps({ testID: 'checkout-header' }),
-    );
-    const content = flatStyle(
-      tree.root.findByProps({ testID: 'checkout-content-inner' }),
-    );
-    const footer = flatStyle(
-      tree.root.findByProps({ testID: 'place-order-footer' }),
+    const headerInner = flatStyle(
+      tree.root.findByProps({ testID: 'checkout-header-inner' }),
     );
 
-    expect(header.maxWidth).toBe(
-      (content.maxWidth as number) - (content.paddingHorizontal as number) * 2,
-    );
-    expect(header.maxWidth).toBe(
-      (footer.maxWidth as number) - (footer.paddingHorizontal as number) * 2,
-    );
+    for (const testID of ['checkout-content-inner', 'place-order-footer']) {
+      const bar = flatStyle(tree.root.findByProps({ testID }));
+      expect(headerInner.maxWidth).toBe(bar.maxWidth);
+      expect(headerInner.paddingHorizontal).toBe(bar.paddingHorizontal);
+    }
   });
 
   it('still sizes the Place Order button on a narrow viewport', async () => {
@@ -311,22 +305,25 @@ describe('CheckoutScreen responsive layout and theming', () => {
     expectOutsideScrollingBody(tree, 'checkout-header');
   });
 
-  it('gives the header the same width as the cart and Place Order content', async () => {
+  it('gives the header the same content width as the cart and Place Order content', async () => {
     const tree = await renderCheckout();
 
     const header = flatStyle(
       tree.root.findByProps({ testID: 'checkout-header' }),
     );
-    expect(header.maxWidth).toBe(dimensions.menuCardMaxWidth - spacing.xl * 2);
-    expect(header.alignSelf).toBe('center');
     expect(header.width).toBe('100%');
+    expect(header.maxWidth).toBeUndefined();
+
+    const headerInner = flatStyle(
+      tree.root.findByProps({ testID: 'checkout-header-inner' }),
+    );
 
     for (const testID of ['checkout-content-inner', 'place-order-footer']) {
       const bar = flatStyle(tree.root.findByProps({ testID }));
-      expect(bar.maxWidth).toBe(dimensions.menuCardMaxWidth);
-      expect(bar.alignSelf).toBe('center');
-      expect(bar.width).toBe('100%');
-      expect(bar.paddingHorizontal).toBe(spacing.xl);
+      expect(headerInner.maxWidth).toBe(bar.maxWidth);
+      expect(headerInner.alignSelf).toBe(bar.alignSelf);
+      expect(headerInner.width).toBe(bar.width);
+      expect(headerInner.paddingHorizontal).toBe(bar.paddingHorizontal);
     }
 
     const body = flatStyle(bodyNode(tree)!);
@@ -344,6 +341,93 @@ describe('CheckoutScreen responsive layout and theming', () => {
     );
     expect(footer.paddingHorizontal).toBe(spacing.xl);
     expect(footer.paddingBottom).toBe(spacing.lg);
+    expect(footer.backgroundColor).toBe(lightColors.card);
+    expect(footer.borderTopWidth).toBe(1);
+  });
+
+  it('keeps the Place Order footer within the body content on wide web', async () => {
+    const originalOS = Platform.OS;
+    const originalWindow = Dimensions.get('window');
+    Platform.OS = 'web';
+
+    try {
+      for (const width of [700, 1200]) {
+        act(() => {
+          Dimensions.set({ window: { ...originalWindow, width } });
+        });
+        const tree = await renderCheckout();
+
+        const content = flatStyle(
+          tree.root.findByProps({ testID: 'checkout-content-inner' }),
+        );
+        const footer = flatStyle(
+          tree.root.findByProps({ testID: 'place-order-footer' }),
+        );
+        const bar = flatStyle(
+          tree.root.findByProps({ testID: 'place-order-footer-bar' }),
+        );
+
+        expect(footer.width).toBe(content.width);
+        expect(footer.maxWidth).toBe(content.maxWidth);
+        expect(footer.paddingHorizontal).toBe(content.paddingHorizontal);
+        expect(footer.backgroundColor).toBeUndefined();
+        expect(footer.borderTopWidth).toBeUndefined();
+        expect(bar.width).toBe('100%');
+        expect(bar.paddingHorizontal).toBe(spacing.lg);
+        expect(bar.backgroundColor).toBe(lightColors.card);
+        expect(bar.borderTopWidth).toBe(1);
+        expect(
+          tree.root.findByProps({ testID: 'place-order-amount' }),
+        ).toBeDefined();
+        expect(
+          tree.root.findByProps({ testID: 'place-order-button' }),
+        ).toBeDefined();
+
+        act(() => {
+          tree.unmount();
+        });
+      }
+    } finally {
+      Platform.OS = originalOS;
+      act(() => {
+        Dimensions.set({ window: originalWindow });
+      });
+    }
+  });
+
+  it('keeps the mobile footer layout on narrow web', async () => {
+    const originalOS = Platform.OS;
+    const originalWindow = Dimensions.get('window');
+    Platform.OS = 'web';
+    let tree: renderer.ReactTestRenderer | undefined;
+
+    try {
+      act(() => {
+        Dimensions.set({ window: { ...originalWindow, width: 390 } });
+      });
+      tree = await renderCheckout();
+      const footer = flatStyle(
+        tree.root.findByProps({ testID: 'place-order-footer' }),
+      );
+
+      expect(() =>
+        tree!.root.findByProps({ testID: 'place-order-footer-bar' }),
+      ).toThrow();
+      expect(footer.paddingHorizontal).toBe(spacing.xl);
+      expect(footer.paddingBottom).toBe(spacing.lg);
+      expect(footer.backgroundColor).toBe(lightColors.card);
+      expect(footer.borderTopWidth).toBe(1);
+    } finally {
+      if (tree) {
+        act(() => {
+          tree!.unmount();
+        });
+      }
+      Platform.OS = originalOS;
+      act(() => {
+        Dimensions.set({ window: originalWindow });
+      });
+    }
   });
 
   it('renders every cart line inside the body with no empty or loading branch', async () => {
@@ -361,7 +445,7 @@ describe('CheckoutScreen responsive layout and theming', () => {
     ).toThrow();
   });
 
-  it('drives the cart card and totals from the active palette', async () => {
+  it('drives the cart card and sticky total from the active palette', async () => {
     const light = await renderCheckout('light');
     const dark = await renderCheckout('dark');
 
@@ -372,11 +456,11 @@ describe('CheckoutScreen responsive layout and theming', () => {
     );
 
     expect(
-      flatStyle(light.root.findByProps({ testID: 'orders-grand-total' })).color,
-    ).toBe(lightColors.orangeValue);
+      flatStyle(light.root.findByProps({ testID: 'place-order-amount' })).color,
+    ).toBe(lightColors.heading);
     expect(
-      flatStyle(dark.root.findByProps({ testID: 'orders-grand-total' })).color,
-    ).toBe(darkColors.orangeValue);
+      flatStyle(dark.root.findByProps({ testID: 'place-order-amount' })).color,
+    ).toBe(darkColors.heading);
   });
 
   it('drives the shared header title from the active palette', async () => {

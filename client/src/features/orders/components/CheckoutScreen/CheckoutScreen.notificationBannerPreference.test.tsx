@@ -150,6 +150,7 @@ import {
   useSession,
 } from '../../../auth/context/SessionContext';
 import { CartProvider, useCart } from '../../../cart/context/CartContext';
+import { writeNotificationChoice } from '../../../profile/services/notificationPreference';
 import { PaymentLockProvider } from '../../context/PaymentLockContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { CheckoutScreen } from './CheckoutScreen';
@@ -219,6 +220,12 @@ describe('CheckoutScreen banner through the real preference path', () => {
   });
 
   it('shows when the device permission is off', async () => {
+    const tree = await renderCheckoutScreen();
+    expect(bannerCount(tree)).toBe(1);
+  });
+
+  it('shows when the device blocks a previously opted-in member', async () => {
+    await writeNotificationChoice(true);
     const tree = await renderCheckoutScreen();
     expect(bannerCount(tree)).toBe(1);
   });

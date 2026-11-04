@@ -217,16 +217,6 @@ function placeOrderButton(tree: renderer.ReactTestRenderer) {
   return tree.root.findByProps({ testID: 'place-order-button' });
 }
 
-function stepperButton(
-  tree: renderer.ReactTestRenderer,
-  itemId: string,
-  action: 'increment' | 'decrement',
-) {
-  return tree.root.findByProps({
-    testID: `cart-stepper-${itemId}-${action}`,
-  });
-}
-
 function flatStyle(node: renderer.ReactTestInstance): Record<string, unknown> {
   const style = node.props.style;
   return Array.isArray(style)
@@ -254,7 +244,7 @@ beforeEach(() => {
 });
 
 describe('CheckoutScreen unavailable cart lines', () => {
-  it('badges an unavailable restored line and mutes it', async () => {
+  it('shows unavailable text beneath a fully visible name', async () => {
     const tree = await renderWithUnavailableLine();
 
     const row = tree.root.findByProps({ testID: 'order-line-item-1' });
@@ -263,22 +253,63 @@ describe('CheckoutScreen unavailable cart lines', () => {
     ).toBeDefined();
 
     const nameStyle = flatStyle(findByChildren(tree, 'Maggie'));
-    expect(nameStyle.textDecorationLine).toBe('line-through');
+    expect(nameStyle.textDecorationLine).toBeUndefined();
     expect(nameStyle.color).toBeDefined();
-    expect(flatStyle(row).opacity).toBeLessThan(1);
+    expect(flatStyle(row).opacity).toBeUndefined();
   });
 
-  it('blocks the stepper but not removal for an unavailable line', async () => {
+  it('keeps the unavailable banner until it is explicitly dismissed', async () => {
     const tree = await renderWithUnavailableLine();
 
     expect(
-      stepperButton(tree, 'item-1', 'increment').props.accessibilityState
-        .disabled,
-    ).toBe(true);
+      tree.root.findByProps({ testID: 'checkout-unavailable-banner-body' })
+        .props.children,
+    ).toBe(strings.checkout.unavailableBodyOne.replace('{name}', 'Maggie'));
     expect(
-      stepperButton(tree, 'item-1', 'decrement').props.accessibilityState
-        .disabled,
-    ).toBe(true);
+      tree.root
+        .findByProps({ testID: 'checkout-content-inner' })
+        .findAllByProps({ testID: 'checkout-unavailable-banner' })
+        .filter((node) => typeof node.type === 'string'),
+    ).toHaveLength(1);
+
+    removeLine(tree, 'item-1');
+
+    expect(
+      tree.root.findByProps({ testID: 'checkout-unavailable-banner' }),
+    ).toBeDefined();
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'checkout-unavailable-banner-close' })
+        .props.onPress();
+    });
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'checkout-unavailable-banner' }),
+    ).toThrow();
+  });
+
+  it('hides the unavailable banner when the item becomes available again', async () => {
+    const tree = await renderWithUnavailableLine();
+
+    expect(
+      tree.root.findByProps({ testID: 'checkout-unavailable-banner' }),
+    ).toBeDefined();
+
+    mockMenuItems = [MAGGIE, PANEER];
+    addToCart(tree, 'item-2');
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'checkout-unavailable-banner' }),
+    ).toThrow();
+  });
+
+  it('hides the stepper but not removal for an unavailable line', async () => {
+    const tree = await renderWithUnavailableLine();
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'cart-stepper-item-1' }),
+    ).toThrow();
 
     const remove = tree.root.findByProps({ testID: 'cart-remove-item-1' });
     expect(remove.props.accessibilityState?.disabled).toBeFalsy();

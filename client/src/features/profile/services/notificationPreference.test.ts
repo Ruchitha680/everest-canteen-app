@@ -197,12 +197,18 @@ describe('notificationPreference', () => {
       await expect(readNotificationChoice()).resolves.toBeNull();
     });
 
+    it('ignores a choice saved under the old key', async () => {
+      await AsyncStorage.setItem('profile.notifications-choice.v3', 'false');
+
+      await expect(readNotificationChoice()).resolves.toBeNull();
+    });
+
     it('round-trips an opt-out so a live permission cannot mask it', async () => {
       await writeNotificationChoice(false);
 
       await expect(readNotificationChoice()).resolves.toBe(false);
       await expect(
-        AsyncStorage.getItem('profile.notifications-choice.v3'),
+        AsyncStorage.getItem('profile.notifications-choice.v4'),
       ).resolves.toBe('false');
     });
 

@@ -11,45 +11,29 @@ export const createStyles = (
 ) => {
   const s = sizes.scale;
   return StyleSheet.create({
-    totalBand: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: colors.totalCream,
-      paddingHorizontal: spacing.lg,
-      minHeight: 56,
-      gap: spacing.sm,
-    },
-    totalLabel: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.xs,
-      color: colors.textSecondary,
-    },
-    totalValue: {
-      fontFamily: typography.family.bold,
-      fontSize: typography.size.lg,
-      color: colors.orangeValue,
-    },
     feeDisclaimer: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      alignSelf: 'center',
-      width: isCompact ? '91%' : '96%',
-      gap: spacing.m,
+      alignSelf: 'stretch',
+      gap: spacing.xs,
       paddingVertical: spacing.md,
-      paddingHorizontal: spacing.lg,
+      paddingHorizontal: isCompact ? spacing.sm : spacing.lg,
       backgroundColor: colors.pillCream,
-      borderRadius: s(18),
-      borderWidth: isCompact ? 1.5 : 2,
-      borderColor: colors.focusE,
+      borderRadius: s(16),
       marginTop: spacing.md,
-      marginBottom: spacing.sm,
+      marginBottom: spacing.md,
+    },
+    feeDisclaimerIcon: {
+      marginTop: 1,
     },
     feeDisclaimerText: {
       ...typography.wrap,
-      color: colors.warningText,
-      fontSize: typography.size.xs,
-      lineHeight: typography.lineHeight[12],
+      flex: 1,
+      color: colors.text,
+      fontFamily: typography.family.semibold,
+      fontSize: s(typography.size.sm),
+      lineHeight: s(typography.lineHeight[14]),
+      letterSpacing: typography.letterSpacing.tight,
     },
   });
 };

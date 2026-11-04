@@ -13,9 +13,10 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       borderBottomColor: colors.border,
       paddingTop: spacing.m + topInset,
       paddingBottom: spacing.m,
-      alignSelf: 'center',
       width: '100%',
-      maxWidth: dimensions.menuCardMaxWidth - spacing.xl * 2,
+    },
+    headerBarBorderless: {
+      borderBottomWidth: 0,
     },
     headerInner: {
       flexDirection: 'row',
@@ -29,6 +30,7 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.s,
+      flexShrink: 1,
     },
     backCircle: {
       width: 36,
@@ -44,6 +46,7 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       fontFamily: theme.typography.family.bold,
       fontSize: typography.size.lg,
       color: colors.heading,
+      flexShrink: 1,
     },
   });
 }

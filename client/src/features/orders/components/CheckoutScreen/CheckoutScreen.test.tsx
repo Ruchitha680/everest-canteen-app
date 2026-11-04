@@ -334,7 +334,7 @@ describe('CheckoutScreen', () => {
     ).toBeDefined();
   });
 
-  it('lists items with a stepper, unique-item count and grand total', async () => {
+  it('lists items with a stepper and the sticky checkout total', async () => {
     const tree = await renderCheckout();
 
     act(() => {
@@ -360,16 +360,11 @@ describe('CheckoutScreen', () => {
       tree.root.findAllByProps({ children: '₹20' }).length,
     ).toBeGreaterThanOrEqual(1);
     expect(
-      tree.root.findByProps({
-        children: `Total · ${strings.orders.itemsCountOther.replace('{count}', '2')}`,
-      }),
-    ).toBeDefined();
-    expect(
-      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
-    ).toBe('₹40.00');
+      tree.root.findByProps({ testID: 'place-order-amount' }).props.children,
+    ).toBe('₹40');
   });
 
-  it('updates the grand total from the stepper and removes at minimum quantity', async () => {
+  it('updates the sticky total from the stepper and removes at minimum quantity', async () => {
     const tree = await renderCheckout();
 
     act(() => {
@@ -387,8 +382,8 @@ describe('CheckoutScreen', () => {
         .props.onPress();
     });
     expect(
-      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
-    ).toBe('₹40.00');
+      tree.root.findByProps({ testID: 'place-order-amount' }).props.children,
+    ).toBe('₹40');
 
     act(() => {
       tree.root
@@ -396,8 +391,8 @@ describe('CheckoutScreen', () => {
         .props.onPress();
     });
     expect(
-      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
-    ).toBe('₹20.00');
+      tree.root.findByProps({ testID: 'place-order-amount' }).props.children,
+    ).toBe('₹20');
 
     act(() => {
       tree.root
@@ -427,11 +422,11 @@ describe('CheckoutScreen', () => {
 
     expect(tree.root.findByProps({ testID: 'checkout-empty' })).toBeDefined();
     expect(() =>
-      tree.root.findByProps({ testID: 'orders-grand-total' }),
+      tree.root.findByProps({ testID: 'place-order-amount' }),
     ).toThrow();
   });
 
-  it('sums quantities across products for the total item count', async () => {
+  it('sums quantities across products for the sticky total', async () => {
     const tree = await renderCheckout();
 
     act(() => {
@@ -450,16 +445,11 @@ describe('CheckoutScreen', () => {
     });
 
     expect(
-      tree.root.findByProps({
-        children: `Total · ${strings.orders.itemsCountOther.replace('{count}', '3')}`,
-      }),
-    ).toBeDefined();
-    expect(
-      tree.root.findByProps({ testID: 'orders-grand-total' }).props.children,
-    ).toBe('₹55.00');
+      tree.root.findByProps({ testID: 'place-order-amount' }).props.children,
+    ).toBe('₹55');
   });
 
-  it('uses singular wording when exactly one item is in the cart', async () => {
+  it('does not render a separate in-page total summary', async () => {
     const tree = await renderCheckout();
 
     act(() => {
@@ -469,11 +459,15 @@ describe('CheckoutScreen', () => {
       tree.root.findByProps({ children: 'add' }).props.onPress();
     });
 
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-total-count' }),
+    ).toThrow();
+    expect(() =>
+      tree.root.findByProps({ testID: 'orders-grand-total' }),
+    ).toThrow();
     expect(
-      tree.root.findByProps({
-        children: `Total · ${strings.orders.itemsCountOne.replace('{count}', '1')}`,
-      }),
-    ).toBeDefined();
+      tree.root.findByProps({ testID: 'place-order-amount' }).props.children,
+    ).toBe('₹20');
   });
 
   it('renders a place order button whose amount matches the cart total', async () => {
@@ -516,7 +510,7 @@ describe('CheckoutScreen', () => {
     expect(
       tree.root.findByProps({
         testID: 'place-order-amount',
-        children: '₹35.00',
+        children: '₹35',
       }),
     ).toBeDefined();
   });
@@ -1526,13 +1520,37 @@ describe('CheckoutScreen cooking requests (016 US3/US4)', () => {
       tree.root.findByProps({ children: 'set-request' }).props.onPress();
     });
 
+    const actionRow = tree.root.findByProps({ testID: 'cart-action-row' });
+    expect(
+      actionRow.findByProps({ testID: 'checkout-add-more-items' }),
+    ).toBeDefined();
+    expect(
+      actionRow.findByProps({ testID: 'cart-edit-note-action' }),
+    ).toBeDefined();
+    expect(
+      actionRow.findByProps({ children: strings.orders.editNoteAction }),
+    ).toBeDefined();
+    expect(
+      actionRow.findAllByProps({ testID: 'cart-cooking-request' }),
+    ).toHaveLength(0);
+
     const block = tree.root.findByProps({
       testID: 'cart-cooking-request',
     });
 
     expect(
       block.findByProps({
+        children: strings.orders.noteToKitchenHeading,
+      }),
+    ).toBeDefined();
+    expect(
+      block.findByProps({
         children: 'less spicy, no onions',
+      }),
+    ).toBeDefined();
+    expect(
+      block.findByProps({
+        children: strings.orders.editNoteAction,
       }),
     ).toBeDefined();
 
@@ -1541,5 +1559,28 @@ describe('CheckoutScreen cooking requests (016 US3/US4)', () => {
         children: strings.orders.cookingRequestLabel,
       }),
     ).toThrow();
+  });
+
+  it('shows the exact convenience fee message when items are in the cart', async () => {
+    const tree = await renderCheckout();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await tree.root.findByProps({ children: 'add' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'cart-edit-note-action' }).findByProps({
+        children: strings.checkout.addNote,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({
+        children: strings.orders.feeDisclaimer,
+      }),
+    ).toBeDefined();
   });
 });

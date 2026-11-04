@@ -8,26 +8,16 @@ import strings from '../../../constants/strings.json';
 
 export const REMOVAL_MERGE_KEY = 'item-removal';
 
-function formatRemovalMessage(hidden: string[], deleted: string[]): string {
-  if (hidden.length === 0 && deleted.length === 0) {
+function formatRemovalMessage(deleted: string[]): string {
+  if (deleted.length === 0) {
     return '';
   }
 
-  const namesStr = [...hidden, ...deleted].join(', ');
+  const namesStr = deleted.join(', ');
 
-  if (hidden.length > 0 && deleted.length > 0) {
-    return strings.orders.itemsHidden.replace('{names}', namesStr);
-  }
-
-  if (deleted.length > 0) {
-    return deleted.length === 1
-      ? strings.orders.itemDeleted.replace('{name}', deleted[0]!)
-      : strings.orders.itemsDeleted.replace('{names}', namesStr);
-  }
-
-  return hidden.length === 1
-    ? strings.orders.itemHidden.replace('{name}', hidden[0]!)
-    : strings.orders.itemsHidden.replace('{names}', namesStr);
+  return deleted.length === 1
+    ? strings.orders.itemDeleted.replace('{name}', deleted[0]!)
+    : strings.orders.itemsDeleted.replace('{names}', namesStr);
 }
 
 export function useOrderRemovalToast({
@@ -43,10 +33,7 @@ export function useOrderRemovalToast({
   const prevItemsRef = useRef<
     Map<string, { name: string; isAvailable: boolean }>
   >(new Map());
-  const episodeNamesRef = useRef<{ hidden: string[]; deleted: string[] }>({
-    hidden: [],
-    deleted: [],
-  });
+  const episodeNamesRef = useRef<string[]>([]);
 
   useEffect(() => {
     if (isFocused && active) {
@@ -55,48 +42,31 @@ export function useOrderRemovalToast({
         (id) => (cart.quantities[id] ?? 0) > 0,
       );
 
-      const hiddenNames: string[] = [];
       const deletedNames: string[] = [];
 
       for (const itemId of cartItemIds) {
         const current = items.find((i) => i.id === itemId);
         const prev = prevItems.get(itemId);
 
-        const isDeleted = !current;
-        const isHidden = current !== undefined && !current.isAvailable;
-
-        if (isDeleted) {
+        if (!current) {
           deletedNames.push(prev?.name ?? itemId);
-          cart.remove(itemId);
-        } else if (isHidden) {
-          hiddenNames.push(current!.name);
           cart.remove(itemId);
         }
       }
 
-      const removedNames = [...hiddenNames, ...deletedNames];
-
-      if (removedNames.length > 0) {
-        const previous = episodeNamesRef.current;
+      if (deletedNames.length > 0) {
         const inSession = toast.isActive(REMOVAL_MERGE_KEY);
-        const episodeHidden = inSession
-          ? [...previous.hidden, ...hiddenNames]
-          : hiddenNames;
         const episodeDeleted = inSession
-          ? [...previous.deleted, ...deletedNames]
+          ? [...episodeNamesRef.current, ...deletedNames]
           : deletedNames;
-        const msg = formatRemovalMessage(episodeHidden, episodeDeleted);
 
-        toast.show(msg, {
+        toast.show(formatRemovalMessage(episodeDeleted), {
           mergeKey: REMOVAL_MERGE_KEY,
           header: strings.orders.removedHeader,
           type: 'error',
         });
 
-        episodeNamesRef.current = {
-          hidden: episodeHidden,
-          deleted: episodeDeleted,
-        };
+        episodeNamesRef.current = episodeDeleted;
       }
 
       const next = new Map<string, { name: string; isAvailable: boolean }>();
@@ -118,7 +88,7 @@ export function useOrderRemovalToast({
 
   useEffect(() => {
     if (!active) {
-      episodeNamesRef.current = { hidden: [], deleted: [] };
+      episodeNamesRef.current = [];
       toast.dismiss(REMOVAL_MERGE_KEY);
     }
   }, [active, toast]);

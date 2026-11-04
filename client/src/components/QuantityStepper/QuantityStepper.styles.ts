@@ -1,44 +1,50 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
-export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
+export const createStyles = (
+  { colors, palette, radius, typography }: Theme,
+  isDark = false,
+) =>
   StyleSheet.create({
     pill: {
       flexDirection: 'row',
       alignItems: 'center',
-      alignSelf: 'flex-end',
-      gap: spacing.xs,
-      backgroundColor: colors.accentSoft,
-      borderRadius: radius.statusPill,
-      paddingVertical: spacing.xs,
-      paddingHorizontal: spacing.sm,
+      backgroundColor: 'transparent',
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.control,
+      paddingVertical: 2,
+      paddingHorizontal: 2,
     },
     pillDisabled: {
       backgroundColor: colors.actionBg,
     },
     step: {
+      width: 28,
+      height: 26,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: spacing.xs - 1,
-      paddingHorizontal: spacing.xs + 1,
     },
     actionDisabled: {
       opacity: 0.4,
     },
     symbol: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.medium,
       fontSize: typography.size[16],
-      color: colors.accent,
+      color: isDark ? palette.white : colors.text,
       lineHeight: typography.lineHeight[16],
+    },
+    incrementSymbol: {
+      color: isDark ? palette.white : colors.accent,
     },
     textDisabled: {
       color: colors.disabled,
     },
     count: {
-      minWidth: 17,
+      minWidth: 20,
       textAlign: 'center',
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
-      color: colors.accent,
+      color: colors.text,
     },
   });

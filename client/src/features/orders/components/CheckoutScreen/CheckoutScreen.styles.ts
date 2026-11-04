@@ -12,7 +12,7 @@ export const createStyles = (
   return StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: colors.pageBg,
+      backgroundColor: colors.checkoutBg,
     },
     body: {
       flex: 1,
@@ -22,6 +22,9 @@ export const createStyles = (
       flex: 1,
       paddingTop: spacing.xl + 4,
       paddingBottom: spacing.xxl,
+    },
+    contentWithNotificationBanner: {
+      paddingTop: 0,
     },
     inner: {
       alignSelf: 'center',

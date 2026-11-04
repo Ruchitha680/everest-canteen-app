@@ -19,6 +19,14 @@
   "checkout": {
     "title": "Checkout",
     "empty": "Your cart is empty",
+    "unavailableTitle": "Some items aren't available today",
+    "unavailableBodyOne": "{name} is unavailable today. We've left them out of your total. Remove them or add something else.",
+    "unavailableBodyMany": "{names} are unavailable today. We've left them out of your total. Remove them or add something else.",
+    "unavailableDismissLabel": "Dismiss unavailable items warning",
+    "addMoreItems": "Add more items",
+    "addMoreItemsAccessibilityLabel": "Add more items",
+    "addNote": "Add note",
+    "addNoteAccessibilityLabel": "Add cooking note",
     "pausedTitle": "The menu is paused",
     "pausedBody": "Ordering is paused right now. Your cart is saved, so you can place your order once the chef opens the menu."
   },
@@ -323,7 +331,7 @@
     "deliveredEmpty": "No delivered orders yet.",
     "activeEmpty": "No active orders yet.",
     "totalLabel": "Total",
-    "feeDisclaimer": "A convenience fee (including GST) will be added to your total at checkout before payment.",
+    "feeDisclaimer": "A convenience fee, inclusive of GST, will be added to your total at checkout before payment.",
     "removeItem": "Remove from cart",
     "customizeOrder": "Add special cooking instructions",
     "customizeOrderTitle": "Cooking instructions for the chef",
@@ -334,10 +342,10 @@
     "cookingRequestLabel": "Cooking request",
     "customizeOrderAccessibilityLabel": "Add a cooking request for this order",
     "editCookingRequestAccessibilityLabel": "Edit the cooking request for this order",
-    "editCookingRequestTooltip": "Edit cooking instructions",
     "itemsCountOne": "{count} item",
     "itemsCountOther": "{count} items",
-    "placeOrder": "Place Order",
+    "placeOrder": "Place order",
+    "servicePausedMessage": "Service is paused right now. We'll be back soon!",
     "confirmed": "Placed",
     "accepted": "Preparing",
     "cancelled": "Cancelled",
@@ -364,7 +372,9 @@
     "notificationPopupTitle": "Enable Notifications",
     "notificationPopupBody": "Please allow notifications in the browser settings for this site.",
     "notificationPopupCloseLabel": "Close popup",
-    "cancelledEmpty": "No cancelled orders yet."
+    "cancelledEmpty": "No cancelled orders yet.",
+    "noteToKitchenHeading": "Your note to the kitchen",
+    "editNoteAction": "Edit note"
   },
   "kitchen": {
     "title": "Incoming Orders",
@@ -477,7 +487,7 @@
     "backAccessibilityLabel": "Go back"
   },
   "realtimeSync": {
-    "unavailableBadge": "UNAVAILABLE",
+    "unavailableBadge": "Unavailable today",
     "minQuantityWarning": "{itemName} requires minimum {minQty} units"
   }
 }

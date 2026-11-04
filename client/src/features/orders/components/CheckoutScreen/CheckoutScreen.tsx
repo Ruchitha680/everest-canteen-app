@@ -1,5 +1,5 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
-import { useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
@@ -26,12 +26,13 @@ import { NotificationBanner } from '../NotificationBanner/NotificationBanner';
 import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 import { PlaceOrderButton } from '../PlaceOrderButton/PlaceOrderButton';
 import { ProcessingOverlay } from '../ProcessingOverlay/ProcessingOverlay';
+import { UnavailableItemsBanner } from '../UnavailableItemsBanner/UnavailableItemsBanner';
 
 import { useCartLines } from '../../hooks/useCartLines';
 import { useCheckout } from '../../hooks/useCheckout';
 import { useNotificationBanner } from '../../hooks/useNotificationBanner';
-import { useOrderRemovalToast } from '../../hooks/useOrderRemovalToast';
 import { useOngoingOrders } from '../../hooks/useOngoingOrders';
+import { useOrderRemovalToast } from '../../hooks/useOrderRemovalToast';
 import { useOrdersHistory } from '../../hooks/useOrdersHistory';
 
 import { createStyles } from './CheckoutScreen.styles';
@@ -66,6 +67,58 @@ export function CheckoutScreen({
   const { lines, totals } = useCartLines();
 
   const hasLines = lines.length > 0;
+
+  const unavailableItems = useMemo(
+    () =>
+      lines
+        .filter((line) => line.isUnavailable)
+        .map((line) => ({ id: line.id, name: line.name })),
+    [lines],
+  );
+
+  const [bannerItems, setBannerItems] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
+
+  const [dismissedUnavailableKey, setDismissedUnavailableKey] = useState<
+    string | null
+  >(null);
+
+  const unavailableKey = bannerItems.map((item) => item.id).join('|');
+  const bannerNames = bannerItems.map((item) => item.name);
+
+  const linesById = new Map(lines.map((line) => [line.id, line]));
+  const keptBannerItems = bannerItems.filter((item) => {
+    const line = linesById.get(item.id);
+    return !line || line.isUnavailable;
+  });
+  const keptBannerIds = new Set(keptBannerItems.map((item) => item.id));
+  const nextBannerItems = [
+    ...keptBannerItems,
+    ...unavailableItems.filter((item) => !keptBannerIds.has(item.id)),
+  ];
+  const bannerItemsChanged =
+    nextBannerItems.length !== bannerItems.length ||
+    nextBannerItems.some(
+      (item, index) =>
+        item.id !== bannerItems[index]?.id ||
+        item.name !== bannerItems[index]?.name,
+    );
+
+  if (bannerItemsChanged) {
+    setBannerItems(nextBannerItems);
+  }
+
+  const showUnavailableBanner =
+    bannerItems.length > 0 && dismissedUnavailableKey !== unavailableKey;
+
+  const handleAddMoreItems = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.push(`/menu?role=${role}`);
+    }
+  };
 
   const ownContact =
     profileState.status === 'ready' && profileState.profile
@@ -142,6 +195,8 @@ export function CheckoutScreen({
               title={strings.checkout.title}
               backAccessibilityLabel={strings.common.backAccessibilityLabel}
               topInset={insets.top}
+              headerBackgroundColor={theme.colors.checkoutBg}
+              showHeaderBorder={false}
               onBack={() => {
                 if (router.canGoBack()) {
                   router.back();
@@ -152,28 +207,41 @@ export function CheckoutScreen({
               testIDPrefix="checkout"
             />
 
-            {showBanner ? (
-              <View style={styles.inner}>
-                <NotificationBanner
-                  testID="checkout-notification-banner"
-                  onEnable={banner.handleEnableNotifications}
-                  onDismiss={banner.handleDismissNotificationBanner}
-                  enabling={banner.enablingNotifications}
-                />
-              </View>
-            ) : null}
-
             <ScrollView
-              style={styles.content}
+              style={[
+                styles.content,
+                showBanner && styles.contentWithNotificationBanner,
+              ]}
               showsVerticalScrollIndicator={false}
               testID="checkout-screen"
             >
               <View style={styles.inner} testID="checkout-content-inner">
+                {showBanner ? (
+                  <NotificationBanner
+                    testID="checkout-notification-banner"
+                    onEnable={banner.handleEnableNotifications}
+                    onDismiss={banner.handleDismissNotificationBanner}
+                    enabling={banner.enablingNotifications}
+                  />
+                ) : null}
+
+                {showUnavailableBanner ? (
+                  <UnavailableItemsBanner
+                    names={bannerNames}
+                    onDismiss={() => {
+                      setDismissedUnavailableKey(unavailableKey);
+                      setBannerItems([]);
+                    }}
+                    testID="checkout-unavailable-banner"
+                  />
+                ) : null}
+
                 {hasLines ? (
                   <CartOrderCard
                     lines={lines}
                     totals={totals}
                     isCompact={isCompact}
+                    onAddMoreItems={handleAddMoreItems}
                   />
                 ) : (
                   <View

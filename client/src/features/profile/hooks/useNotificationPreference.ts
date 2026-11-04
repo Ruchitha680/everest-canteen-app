@@ -68,7 +68,7 @@ export function useNotificationPreference(
       if (effective !== getNotificationsEnabledSync()) {
         await setNotificationPreference(effective);
       }
-      if (!device && (choice === true || pendingDeviceOptOutRef.current)) {
+      if (!device && pendingDeviceOptOutRef.current) {
         pendingDeviceOptOutRef.current = false;
         await recordChoice(false);
       }
