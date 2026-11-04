@@ -1,4 +1,5 @@
 import './global.css';
+import '../src/features/install/services/installPrompt';
 
 import { useEffect, useState } from 'react';
 import { Platform, useColorScheme, type ColorSchemeName } from 'react-native';
