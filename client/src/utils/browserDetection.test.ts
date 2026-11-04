@@ -1,7 +1,9 @@
 import {
   getIOSNotificationHint,
+  isFirefoxWeb,
   isIOSWeb,
   isIOSSafariWeb,
+  isSafariDesktopWeb,
 } from './browserDetection';
 
 const realMatchMedia = window.matchMedia;
@@ -82,6 +84,10 @@ const IOS_IPADOS_DESKTOP_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 const DESKTOP_CHROME_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const DESKTOP_SAFARI_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+const DESKTOP_FIREFOX_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:124.0) Gecko/20100101 Firefox/124.0';
 const ANDROID_CHROME_UA =
   'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
@@ -182,6 +188,59 @@ describe('isIOSSafariWeb', () => {
       platform: 'Linux armv8l',
     });
     expect(isIOSSafariWeb()).toBe(false);
+  });
+});
+
+describe('isFirefoxWeb', () => {
+  it('returns true on desktop Firefox', () => {
+    setUserAgent(DESKTOP_FIREFOX_UA);
+    setDeviceHints({ maxTouchPoints: 0 });
+    expect(isFirefoxWeb()).toBe(true);
+  });
+
+  it('returns true on iOS Firefox', () => {
+    setUserAgent(IOS_FIREFOX_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    expect(isFirefoxWeb()).toBe(true);
+  });
+
+  it.each([
+    ['desktop Safari', DESKTOP_SAFARI_UA],
+    ['desktop Chrome', DESKTOP_CHROME_UA],
+    ['iOS Safari', IOS_SAFARI_UA],
+  ])('returns false on %s', (_browser, ua) => {
+    setUserAgent(ua);
+    setDeviceHints({ maxTouchPoints: 0 });
+    expect(isFirefoxWeb()).toBe(false);
+  });
+});
+
+describe('isSafariDesktopWeb', () => {
+  it('returns true on desktop Safari', () => {
+    setUserAgent(DESKTOP_SAFARI_UA);
+    setDeviceHints({ maxTouchPoints: 0 });
+    expect(isSafariDesktopWeb()).toBe(true);
+  });
+
+  it.each([
+    ['desktop Chrome', DESKTOP_CHROME_UA],
+    ['desktop Firefox', DESKTOP_FIREFOX_UA],
+  ])('returns false on %s', (_browser, ua) => {
+    setUserAgent(ua);
+    setDeviceHints({ maxTouchPoints: 0 });
+    expect(isSafariDesktopWeb()).toBe(false);
+  });
+
+  it('returns false on iOS Safari', () => {
+    setUserAgent(IOS_SAFARI_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+    expect(isSafariDesktopWeb()).toBe(false);
+  });
+
+  it('returns false on an iPad reporting a macOS desktop user agent', () => {
+    setUserAgent(IOS_IPADOS_DESKTOP_UA);
+    setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS, platform: 'MacIntel' });
+    expect(isSafariDesktopWeb()).toBe(false);
   });
 });
 
