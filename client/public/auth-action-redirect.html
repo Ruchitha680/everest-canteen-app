@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#E3A73B" />
+    <meta name="theme-color" content="#F5EDE2" />
     <title>Everest Canteen — Verifying Email</title>
     <script>
       (function () {
@@ -13,7 +13,7 @@
             window.matchMedia &&
             window.matchMedia('(prefers-color-scheme: dark)');
           function apply() {
-            var color = mq && mq.matches ? '#1C1C1E' : '#E3A73B';
+            var color = mq && mq.matches ? '#1C1A17' : '#F5EDE2';
             var meta = document.querySelector('meta[name="theme-color"]');
             if (meta) {
               meta.setAttribute('content', color);
@@ -38,7 +38,7 @@
         box-sizing: border-box;
       }
       html {
-        background: #e3a73b;
+        background: #f5ede2;
         color-scheme: light dark;
       }
       body {
@@ -46,7 +46,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #e3a73b;
+        background: #f5ede2;
         font-family:
           -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         color: #1a1a1a;
@@ -54,7 +54,7 @@
       @media (prefers-color-scheme: dark) {
         html,
         body {
-          background: #1c1c1e;
+          background: #1c1a17;
           color: #ffffff;
         }
       }
