@@ -188,8 +188,8 @@ describe('razorpayCheckout.openCheckout', () => {
         }),
       );
       expect(capturedWebOptions?.theme).toEqual({
-        color: '#E3A73B',
-        backdrop_color: 'rgba(0,0,0,0.4)',
+        color: '#ECA508',
+        backdrop_color: 'rgba(37, 35, 31, 0.5)',
       });
 
       capturedWebOptions?.handler?.({
