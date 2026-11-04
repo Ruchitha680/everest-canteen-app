@@ -29,7 +29,7 @@ export const createStyles = (
       opacity: 0.4,
     },
     symbol: {
-      fontFamily: typography.family.medium,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size[16],
       color: isDark ? palette.white : colors.text,
       lineHeight: typography.lineHeight[16],
@@ -43,7 +43,7 @@ export const createStyles = (
     count: {
       minWidth: 20,
       textAlign: 'center',
-      fontFamily: typography.family.medium,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.text,
     },
