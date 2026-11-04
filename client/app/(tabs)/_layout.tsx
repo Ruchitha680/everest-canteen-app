@@ -8,11 +8,7 @@ import { Tabs } from 'expo-router/js-tabs';
 
 import { usePathname, useRouter } from 'expo-router';
 
-import {
-  ThemeProvider,
-  useActiveColorScheme,
-  useTheme,
-} from '../../src/theme/ThemeProvider';
+import { useActiveColorScheme, useTheme } from '../../src/theme/ThemeProvider';
 
 import { dimensions } from '../../src/theme/dimensions';
 
@@ -31,7 +27,6 @@ import { useOngoingOrderCount } from '../../src/features/orders/hooks/useOngoing
 import { AppHeader } from '../../src/features/menu/components/AppHeader/AppHeader';
 
 import { BottomTabBar } from '../../src/features/menu/components/BottomTabBar/BottomTabBar';
-import { chefMenuTheme } from '../../src/features/menu/theme/chefMenuTheme';
 
 import type { MenuTab } from '../../src/features/menu/types';
 
@@ -134,27 +129,20 @@ export default function TabsLayout() {
 
   const ordersCount = isChef ? 0 : ongoingOrderCount;
 
-  const shellTheme = isChef ? chefMenuTheme : theme;
-
-  const shellScheme = isChef ? 'dark' : colorScheme;
-
   // The shared header has no backdrop of its own; it used to sit on each
   // screen's themed page background. Restore that per-tab backdrop here so
   // the header area still follows the theme (menu/tickets = surface,
   // orders/kitchen = pageBg).
-  const headerBackdrop = isChef
-    ? shellTheme.colors.surface
-    : activeTab === 'orders'
-      ? theme.colors.pageBg
-      : theme.colors.surface;
+  const headerBackdrop =
+    activeTab === 'orders' ? theme.colors.pageBg : theme.colors.surface;
 
   const sceneStyle = useMemo(
     () => ({
-      menu: { backgroundColor: shellTheme.colors.surface },
+      menu: { backgroundColor: theme.colors.surface },
       orders: { backgroundColor: theme.colors.pageBg },
       tickets: { backgroundColor: theme.colors.surface },
     }),
-    [shellTheme.colors.surface, theme.colors.surface, theme.colors.pageBg],
+    [theme.colors.surface, theme.colors.pageBg],
   );
 
   function handleSelectTab(tab: MenuTab): void {
@@ -167,25 +155,20 @@ export default function TabsLayout() {
 
   return (
     <View style={[styles.root, { backgroundColor: headerBackdrop }]}>
-      <StatusBar style={shellScheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
 
-      <ThemeProvider
-        colorScheme={shellScheme}
-        themeOverride={isChef ? chefMenuTheme : undefined}
-      >
-        <MemoizedAppHeader
-          role={role}
-          userEmail={session.user?.email}
-          isCompact={isCompact}
-          activeTab={activeTab}
-          onSelectTab={handleSelectTab}
-          status={showStatusToggle ? status : undefined}
-          isSavingStatus={showStatusToggle ? isSavingStatus : false}
-          onToggleStatus={toggleStatus}
-          ordersCount={ordersCount}
-          disabled={isLocked}
-        />
-      </ThemeProvider>
+      <MemoizedAppHeader
+        role={role}
+        userEmail={session.user?.email}
+        isCompact={isCompact}
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        status={showStatusToggle ? status : undefined}
+        isSavingStatus={showStatusToggle ? isSavingStatus : false}
+        onToggleStatus={toggleStatus}
+        ordersCount={ordersCount}
+        disabled={isLocked}
+      />
 
       <View style={styles.content}>
         <TabsNavigator sceneStyle={sceneStyle} />

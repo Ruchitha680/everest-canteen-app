@@ -3,7 +3,7 @@ import { FlatList, View } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../../../../constants/strings.json';
-import { ThemeProvider, useTheme } from '../../../../theme/ThemeProvider';
+import { useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
 import type { MenuItem, ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
@@ -26,7 +26,6 @@ import { useViewCartButtonAnimation } from '../../hooks/useViewCartButtonAnimati
 import { MenuCategoryHeading } from './MenuCategoryHeading';
 import { ViewCartButton } from './ViewCartButton';
 import { createStyles } from './MenuScreen.styles';
-import { chefMenuTheme } from '../../theme/chefMenuTheme';
 
 interface MenuScreenProps {
   role: Role;
@@ -57,17 +56,16 @@ export function MenuScreen({
   } = useMenuData();
 
   const isChef = role === 'chef';
-  const menuTheme = isChef ? chefMenuTheme : theme;
   const showPaused = !isChef && status === ('paused' satisfies ServiceStatus);
   const showCartButton = !isChef && cart.hasItems && !showPaused;
   const styles = useMemo(
     () =>
-      createStyles(menuTheme, {
+      createStyles(theme, {
         compact: isCompact,
         bottomInset,
         hasCartBar: !isChef,
       }),
-    [menuTheme, isCompact, bottomInset, isChef],
+    [theme, isCompact, bottomInset, isChef],
   );
 
   const viewCart = useViewCartButtonAnimation(showCartButton);
@@ -281,7 +279,7 @@ export function MenuScreen({
       />
     );
 
-  const screen = (
+  return (
     <View style={styles.screen}>
       {userUid ? <InstallPopup uid={userUid} /> : null}
 
@@ -372,15 +370,5 @@ export function MenuScreen({
         body={strings.menu.categoryHasItemsBody}
       />
     </View>
-  );
-
-  if (!isChef) {
-    return screen;
-  }
-
-  return (
-    <ThemeProvider colorScheme="dark" themeOverride={chefMenuTheme}>
-      {screen}
-    </ThemeProvider>
   );
 }

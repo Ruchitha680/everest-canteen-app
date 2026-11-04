@@ -11,7 +11,6 @@ import { useResponsive } from '../../../../utils/responsive';
 import type { MenuItem } from '../../types';
 import type { Role } from '../../../auth/types';
 import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
-import { chefMenuTheme } from '../../theme/chefMenuTheme';
 import { createStyles } from './MenuItemCard.styles';
 import { FoodImage } from '../FoodImage/FoodImage';
 import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
@@ -40,14 +39,13 @@ export const MenuItemCard = memo(function MenuItemCard({
   const theme = useTheme();
   const responsive = useResponsive();
   const isChef = role === 'chef';
-  const activeTheme = isChef ? chefMenuTheme : theme;
   const styles = useMemo(
     () =>
-      createStyles(activeTheme, {
+      createStyles(theme, {
         scale: responsive.scale,
         chef: isChef,
       }),
-    [activeTheme, responsive.scale, isChef],
+    [theme, responsive.scale, isChef],
   );
   const unavailable = !item.isAvailable;
   const availabilityIcon = item.isAvailable ? 'eye' : 'eye-off';
@@ -139,7 +137,7 @@ export const MenuItemCard = memo(function MenuItemCard({
             <Feather
               name="edit-2"
               size={styles.actionIcon.fontSize}
-              color={activeTheme.colors.text}
+              color={theme.colors.text}
             />
             <Text numberOfLines={1} style={styles.actionLabel}>
               {strings.menu.editItem}
@@ -164,11 +162,7 @@ export const MenuItemCard = memo(function MenuItemCard({
             <Feather
               name={availabilityIcon}
               size={styles.actionIcon.fontSize}
-              color={
-                item.isAvailable
-                  ? activeTheme.colors.text
-                  : activeTheme.colors.muted
-              }
+              color={item.isAvailable ? theme.colors.text : theme.colors.muted}
             />
             <Text
               numberOfLines={1}
@@ -199,7 +193,7 @@ export const MenuItemCard = memo(function MenuItemCard({
             <Feather
               name="trash-2"
               size={styles.actionIcon.fontSize}
-              color={activeTheme.colors.delete}
+              color={theme.colors.delete}
             />
             <Text numberOfLines={1} style={styles.deleteLabel}>
               {strings.menu.deleteItem}
