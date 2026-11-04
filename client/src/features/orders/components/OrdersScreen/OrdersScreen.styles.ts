@@ -56,7 +56,7 @@ export function createOrdersSegmentOverrides(
       color: colors.textSecondary,
     },
     labelActive: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       color: colors.text,
     },
     badge: {
