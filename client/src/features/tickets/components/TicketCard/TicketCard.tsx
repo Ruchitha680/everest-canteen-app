@@ -37,6 +37,7 @@ export const TicketCard = memo(function TicketCard({
       createStyles(theme, {
         scale: responsive.scale,
         phone: responsive.isPhone,
+        width: responsive.width,
       }),
     [theme, responsive.width],
   );
