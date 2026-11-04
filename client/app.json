@@ -8,7 +8,7 @@
     "splash": {
       "image": "./assets/images/e-canteen-logo.png",
       "resizeMode": "contain",
-      "backgroundColor": "#E3A73B"
+      "backgroundColor": "#ECA508"
     },
     "web": {
       "bundler": "metro",
@@ -69,10 +69,10 @@
           "image": "./assets/images/e-canteen-logo.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#E3A73B",
+          "backgroundColor": "#ECA508",
           "dark": {
             "image": "./assets/images/e-canteen-logo.png",
-            "backgroundColor": "#1C1C1E"
+            "backgroundColor": "#1C1A17"
           }
         }
       ],
