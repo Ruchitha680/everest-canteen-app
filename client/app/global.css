@@ -14,19 +14,17 @@
    inline <script> in +html.tsx covers the same window pre-paint. */
 html,
 body {
-  background-color: #e3a73b;
+  background-color: #f5ede2;
 }
 
 html,
 body {
   font-family:
-    'Poppins_400Regular',
+    'Outfit_400Regular',
+    system-ui,
     -apple-system,
-    BlinkMacSystemFont,
     'Segoe UI',
     Roboto,
-    Helvetica,
-    Arial,
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -35,7 +33,7 @@ body {
 @media (prefers-color-scheme: dark) {
   html,
   body {
-    background-color: #1c1c1e;
+    background-color: #1c1a17;
   }
 }
 
