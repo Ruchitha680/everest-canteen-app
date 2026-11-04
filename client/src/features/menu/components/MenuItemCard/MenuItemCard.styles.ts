@@ -1,51 +1,57 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
+interface MenuItemCardStyleParams {
+  scale: (base: number) => number;
+  chef: boolean;
+}
+
 export const createStyles = (
   { colors, radius, spacing, typography, shadow, dimensions }: Theme,
-  sizes: {
-    scale: (base: number) => number;
-    stackedActions?: boolean;
-  } = {
+  { scale: s, chef }: MenuItemCardStyleParams = {
     scale: (base: number) => Math.round(base),
+    chef: false,
   },
-) => {
-  const s = sizes.scale;
-  return StyleSheet.create({
+) =>
+  StyleSheet.create({
     card: {
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
       backgroundColor: colors.card,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: radius.field,
+      borderRadius: chef ? 22 : radius.field,
       overflow: 'hidden',
-      ...shadow,
+      ...(chef ? {} : shadow),
     },
     body: {
       flexDirection: 'row',
-      gap: spacing.sm,
+      gap: chef ? spacing.md : spacing.sm,
+      padding: chef ? spacing.md : 0,
     },
     thumb: {
       width: s(116),
       height: s(116),
       alignSelf: 'flex-start',
+      borderRadius: chef ? 12 : 0,
+      overflow: 'hidden',
     },
     content: {
       gap: spacing.xs,
-      paddingTop: spacing.xs + 2,
-      paddingRight: spacing.xs + 2,
+      paddingTop: chef ? 0 : spacing.xs + 2,
+      paddingRight: chef ? 0 : spacing.xs + 2,
       paddingLeft: 0,
     },
     side: {
       flex: 1,
+      minWidth: 0,
     },
     contentMuted: {
       opacity: 0.55,
     },
     name: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
+      fontSize: chef ? typography.size.lg : typography.size.md,
       color: colors.heading,
     },
     description: {
@@ -61,8 +67,8 @@ export const createStyles = (
     },
     price: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
-      color: colors.accent,
+      fontSize: chef ? typography.size.lg : typography.size.md,
+      color: chef ? colors.heading : colors.accent,
     },
     minNote: {
       fontFamily: typography.family.regular,
@@ -89,70 +95,67 @@ export const createStyles = (
       fontSize: typography.size.xs,
       color: colors.textSecondary,
     },
-    footer: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flexWrap: 'nowrap',
-      gap: spacing.sm,
-      paddingHorizontal: spacing.sm + 2,
-      paddingVertical: spacing.sm + 2,
-    },
-    footerStacked: {
-      gap: spacing.xs + 2,
-      paddingHorizontal: spacing.xs + 2,
-    },
     stepperRow: {
       alignItems: 'flex-end',
       marginTop: 'auto',
       paddingRight: spacing.xs + 2,
       paddingBottom: spacing.xs + 2,
     },
-    actionPill: {
+    actionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingBottom: spacing.md,
+    },
+    actionButton: {
       flex: 1,
       minWidth: 0,
-      height: 40,
+      minHeight: 40,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.xs,
-      backgroundColor: colors.actionBg,
+      backgroundColor: 'transparent',
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: radius.statusPill,
-      paddingHorizontal: spacing.xs + 2,
-    },
-    actionPillStacked: {
-      height: 52,
-      flexDirection: 'column',
-      gap: 2,
+      borderRadius: radius.control,
       paddingHorizontal: spacing.xs,
     },
-    restorePill: {
-      backgroundColor: colors.accentSoft,
-      borderColor: colors.accentSoft,
+    editButton: {
+      borderWidth: 1.5,
+      borderColor: colors.textSecondary,
+    },
+    actionPressed: {
+      opacity: 0.72,
+    },
+    availabilityActivePill: {
+      borderColor: colors.textSecondary,
+    },
+    availabilityPausedPill: {
+      borderColor: colors.textSecondary,
     },
     deletePill: {
-      backgroundColor: colors.lightDelete,
-      borderColor: colors.deleteBorder,
+      borderColor: colors.textSecondary,
     },
     actionIcon: {
-      fontSize: typography.iconSize.sm,
-      color: colors.textSecondary,
-    },
-    deleteIcon: {
-      color: colors.delete,
-    },
-    actionLabel: {
-      flexShrink: 1,
-      fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
-    restoreLabel: {
-      color: colors.accent,
+    actionLabel: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.xs,
+      color: colors.text,
+    },
+    availabilityActiveLabel: {
+      color: colors.text,
+    },
+    availabilityPausedLabel: {
+      color: colors.muted,
     },
     deleteLabel: {
-      color: colors.delete,
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.xs,
+      color: colors.text,
     },
   });
-};

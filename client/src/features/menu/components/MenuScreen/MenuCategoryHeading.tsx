@@ -11,14 +11,12 @@ import { createStyles } from './MenuCategoryHeading.styles';
 
 export function MenuCategoryHeading({
   compact,
-  bottomInset,
   selectedCategory,
   isChef,
   onAddItem,
   onRequestDelete,
 }: {
   compact: boolean;
-  bottomInset: number;
   selectedCategory: MenuCategory | undefined;
   isChef: boolean;
   onAddItem: () => void;
@@ -26,14 +24,15 @@ export function MenuCategoryHeading({
 }) {
   const theme = useTheme();
   const styles = useMemo(
-    () => createStyles(theme, { compact, bottomInset }),
-    [theme, compact, bottomInset],
+    () => createStyles(theme, { compact }),
+    [theme, compact],
   );
-  const title =
-    selectedCategory?.id === ALL_CATEGORY_ID
-      ? strings.menu.allItems
-      : selectedCategory?.label;
-  const showDelete =
+
+  const isAll = !selectedCategory || selectedCategory.id === ALL_CATEGORY_ID;
+  const title = isAll
+    ? strings.menu.allItems
+    : (selectedCategory?.label ?? strings.menu.allItems);
+  const showCategoryDelete =
     isChef &&
     selectedCategory !== undefined &&
     selectedCategory.id !== ALL_CATEGORY_ID &&
@@ -41,61 +40,58 @@ export function MenuCategoryHeading({
 
   return (
     <View style={styles.sectionHeading} testID="category-heading">
-      <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
+      <View style={styles.headingLeft}>
+        <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
+        <Text numberOfLines={1} style={styles.sectionTitle}>
+          {title}
+        </Text>
+      </View>
 
-      <Text numberOfLines={1} style={styles.sectionTitle}>
-        {title}
-      </Text>
-      {isChef ? (
-        <View style={styles.headingActions}>
-          {showDelete && selectedCategory ? (
-            <Pressable
-              testID="category-heading-delete"
-              accessibilityRole="button"
-              accessibilityLabel={`${strings.menu.deleteItem} ${selectedCategory.label}`}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.headingActionButton,
-                styles.headingDeleteButton,
-                pressed && styles.headingButtonPressed,
-              ]}
-              onPress={() => {
-                onRequestDelete(selectedCategory.id);
-              }}
-            >
-              <Feather
-                name="trash-2"
-                size={styles.headingActionIcon.fontSize}
-                color={theme.colors.delete}
-              />
-              <Text numberOfLines={1} style={styles.headingDeleteLabel}>
-                {strings.menu.deleteItem}
-              </Text>
-            </Pressable>
-          ) : null}
+      <View style={styles.headingActions}>
+        {showCategoryDelete && selectedCategory ? (
           <Pressable
-            testID="category-heading-add"
+            testID="category-heading-delete"
             accessibilityRole="button"
-            accessibilityLabel={strings.menu.addItemAction}
+            accessibilityLabel={`${strings.menu.deleteItem} ${selectedCategory.label}`}
             hitSlop={8}
             style={({ pressed }) => [
-              styles.headingActionButton,
-              styles.headingAddButton,
-              pressed && styles.headingButtonPressed,
+              styles.headingDeleteButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => {
+              onRequestDelete(selectedCategory.id);
+            }}
+          >
+            <Feather
+              name="trash-2"
+              size={styles.headingDeleteIcon.fontSize}
+              color={theme.colors.delete}
+            />
+          </Pressable>
+        ) : null}
+
+        {isChef ? (
+          <Pressable
+            testID="section-add-item"
+            accessibilityRole="button"
+            accessibilityLabel={strings.menu.addItem}
+            style={({ pressed }) => [
+              styles.addItemButton,
+              pressed && styles.pressed,
             ]}
             onPress={onAddItem}
           >
             <Feather
               name="plus"
-              size={styles.headingActionIcon.fontSize}
-              color={theme.colors.onPrimary}
+              size={styles.addItemIcon.fontSize}
+              color={theme.colors.heading}
             />
-            <Text numberOfLines={1} style={styles.headingAddLabel}>
-              {strings.menu.addItemAction}
+            <Text style={styles.addItemLabel}>
+              {strings.menu.addItemButton}
             </Text>
           </Pressable>
-        </View>
-      ) : null}
+        ) : null}
+      </View>
     </View>
   );
 }

@@ -3,7 +3,7 @@ import { FlatList, View } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../../../../constants/strings.json';
-import { useTheme } from '../../../../theme/ThemeProvider';
+import { ThemeProvider, useTheme } from '../../../../theme/ThemeProvider';
 import type { Role } from '../../../auth/types';
 import type { MenuItem, ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
@@ -17,7 +17,6 @@ import { MenuItemCard } from '../MenuItemCard/MenuItemCard';
 import { EmptyCategoryState } from '../EmptyCategoryState/EmptyCategoryState';
 import { PausedState } from '../PausedState/PausedState';
 import { ItemFormModal } from '../ItemFormModal/ItemFormModal';
-import { AddCategoryModal } from '../AddCategoryModal/AddCategoryModal';
 import { SearchInput } from '../SearchInput/SearchInput';
 import { CenteredState } from '../CenteredState/CenteredState';
 import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
@@ -27,6 +26,7 @@ import { useViewCartButtonAnimation } from '../../hooks/useViewCartButtonAnimati
 import { MenuCategoryHeading } from './MenuCategoryHeading';
 import { ViewCartButton } from './ViewCartButton';
 import { createStyles } from './MenuScreen.styles';
+import { chefMenuTheme } from '../../theme/chefMenuTheme';
 
 interface MenuScreenProps {
   role: Role;
@@ -57,16 +57,17 @@ export function MenuScreen({
   } = useMenuData();
 
   const isChef = role === 'chef';
+  const menuTheme = isChef ? chefMenuTheme : theme;
   const showPaused = !isChef && status === ('paused' satisfies ServiceStatus);
   const showCartButton = !isChef && cart.hasItems && !showPaused;
   const styles = useMemo(
     () =>
-      createStyles(theme, {
+      createStyles(menuTheme, {
         compact: isCompact,
         bottomInset,
         hasCartBar: !isChef,
       }),
-    [theme, isCompact, bottomInset, isChef],
+    [menuTheme, isCompact, bottomInset, isChef],
   );
 
   const viewCart = useViewCartButtonAnimation(showCartButton);
@@ -99,11 +100,6 @@ export function MenuScreen({
     handleDelete,
     confirmDelete,
     cancelDeleteItem,
-    showAddCategory,
-    addCategoryLabels,
-    openAddCategory,
-    handleAddCategory,
-    closeAddCategory,
     pendingDeleteCategoryId,
     requestDeleteCategory,
     confirmDeleteCategory,
@@ -266,7 +262,6 @@ export function MenuScreen({
     <View style={styles.listHeader}>
       <MenuCategoryHeading
         compact={isCompact}
-        bottomInset={bottomInset}
         selectedCategory={selectedCategory}
         isChef={isChef}
         onAddItem={openNewItem}
@@ -286,7 +281,7 @@ export function MenuScreen({
       />
     );
 
-  return (
+  const screen = (
     <View style={styles.screen}>
       {userUid ? <InstallPopup uid={userUid} /> : null}
 
@@ -304,8 +299,6 @@ export function MenuScreen({
                 categories={categories}
                 selectedId={selectedCategoryId}
                 onSelect={setSelectedCategoryId}
-                isChef={isChef}
-                onAddCategory={openAddCategory}
               />
             </View>
           </View>
@@ -360,13 +353,6 @@ export function MenuScreen({
         body={strings.menu.deleteConfirmBody}
       />
 
-      <AddCategoryModal
-        visible={showAddCategory}
-        existingLabels={addCategoryLabels}
-        onSave={handleAddCategory}
-        onClose={closeAddCategory}
-      />
-
       <ConfirmDialog
         visible={pendingDeleteCategoryId !== null}
         onCancel={cancelDeleteCategory}
@@ -386,5 +372,15 @@ export function MenuScreen({
         body={strings.menu.categoryHasItemsBody}
       />
     </View>
+  );
+
+  if (!isChef) {
+    return screen;
+  }
+
+  return (
+    <ThemeProvider colorScheme="dark" themeOverride={chefMenuTheme}>
+      {screen}
+    </ThemeProvider>
   );
 }

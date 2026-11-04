@@ -61,9 +61,7 @@ describe('MenuItemCard', () => {
       />,
     );
     expect(chefTree.root.findByProps({ testID: `edit-${availableItem.id}` }));
-    expect(
-      chefTree.root.findByProps({ testID: 'lucide-icon-SquarePen' }),
-    ).toBeDefined();
+    expect(chefTree.root.findByProps({ name: 'edit-2' })).toBeDefined();
     expect(chefTree.root.findByProps({ testID: `hide-${availableItem.id}` }));
     expect(chefTree.root.findByProps({ testID: `delete-${availableItem.id}` }));
 
@@ -90,7 +88,7 @@ describe('MenuItemCard', () => {
     );
 
     const actions = tree.root.findByProps({ testID: 'chef-actions' });
-    expect(StyleSheet.flatten(actions.props.style).flexWrap).toBe('nowrap');
+    expect(StyleSheet.flatten(actions.props.style).flexDirection).toBe('row');
 
     for (const testID of [
       `edit-${availableItem.id}`,
@@ -98,7 +96,7 @@ describe('MenuItemCard', () => {
       `delete-${availableItem.id}`,
     ]) {
       const button = tree.root.findByProps({ testID });
-      const style = StyleSheet.flatten(button.props.style);
+      const style = StyleSheet.flatten(button.props.style({ pressed: false }));
       expect(style.flex).toBe(1);
       expect(style.minWidth).toBe(0);
     }
@@ -261,17 +259,14 @@ describe('MenuItemCard', () => {
     ).toBe(2);
   });
 
-  it('labels the chef pill as Show when the item is unavailable', async () => {
+  it('labels the chef pill as Unavailable when the item is unavailable', async () => {
     const tree = await renderCard(
       <MenuItemCard item={unavailableItem} role="chef" />,
     );
 
-    expect(
-      tree.root.findByProps({ children: strings.menu.showItem }),
-    ).toBeDefined();
     const pill = tree.root.findByProps({ testID: `hide-${availableItem.id}` });
     expect(
-      pill.findAllByProps({ children: strings.menu.showItem }).length,
+      pill.findAllByProps({ children: strings.menu.hideItem }).length,
     ).toBeGreaterThan(0);
   });
 
@@ -322,7 +317,7 @@ describe('MenuItemCard', () => {
         testID: `hide-${availableItem.id}`,
       });
       expect(
-        pill.findAllByProps({ children: strings.menu.hideItem }).length,
+        pill.findAllByProps({ children: strings.menu.showItem }).length,
       ).toBeGreaterThan(0);
     }
   });
