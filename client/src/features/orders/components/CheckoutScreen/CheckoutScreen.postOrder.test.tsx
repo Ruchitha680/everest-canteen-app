@@ -452,14 +452,14 @@ describe('CheckoutScreen post-order navigation', () => {
 
     expect(
       tree.root.findByProps({
-        children: strings.payments.checkoutFailedTitle,
+        children: strings.payments.paymentFailedTitle,
       }),
     ).toBeDefined();
     expect(mockRouterReplace).not.toHaveBeenCalled();
 
     await act(async () => {
       tree.root
-        .findByProps({ testID: 'payment-result-popup-dismiss' })
+        .findByProps({ testID: 'payment-result-popup-secondary-action' })
         .props.onPress();
     });
 

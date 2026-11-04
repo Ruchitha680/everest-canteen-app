@@ -172,6 +172,16 @@ export function CheckoutScreen({
     }
   };
 
+  const handleKeepBrowsing = () => {
+    checkout.closePaymentPopup();
+    router.replace(`/menu?role=${role}`);
+  };
+
+  const handleRetryPayment = () => {
+    checkout.closePaymentPopup();
+    void checkout.handlePlaceOrder();
+  };
+
   return (
     <View style={styles.screen}>
       {checkout.processingOrder ? (
@@ -311,7 +321,10 @@ export function CheckoutScreen({
 
           <PaymentResultPopup
             popup={checkout.paymentPopup}
+            amount={checkout.paymentPopup?.amount ?? totals.formattedTotal}
             onClose={handlePaymentPopupClose}
+            onKeepBrowsing={handleKeepBrowsing}
+            onRetry={handleRetryPayment}
           />
 
           {Platform.OS === 'web' ? (

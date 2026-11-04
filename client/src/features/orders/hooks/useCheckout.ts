@@ -75,6 +75,7 @@ export function useCheckout({
   const [processingOrder, setProcessingOrder] = useState(false);
   const [paymentPopup, setPaymentPopup] = useState<PaymentPopup | null>(null);
   const closePaymentPopup = useCallback(() => setPaymentPopup(null), []);
+  const successAmountRef = useRef(totals.formattedTotal);
 
   const [webviewCheckout, setWebviewCheckout] =
     useState<WebviewCheckoutState | null>(null);
@@ -104,6 +105,7 @@ export function useCheckout({
             variant: 'success',
             title: strings.payments.paymentSuccessTitle,
             message: strings.payments.paymentSuccess,
+            amount: successAmountRef.current,
           },
     );
   }, []);
@@ -276,6 +278,7 @@ export function useCheckout({
       return;
     }
 
+    successAmountRef.current = totals.formattedTotal;
     setPlacing(true);
     setCheckingPaymentStatus(false);
 
@@ -308,6 +311,8 @@ export function useCheckout({
         );
         return;
       }
+
+      successAmountRef.current = checkoutSession.displayTotal;
 
       setPendingConfirmOrderId(null);
       await storePendingPayment(checkoutSession.razorpayOrderId);

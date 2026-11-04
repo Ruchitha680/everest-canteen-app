@@ -858,11 +858,11 @@ describe('CheckoutScreen', () => {
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
     expect(
       tree.root.findByProps({
-        children: strings.payments.paymentNotCompletedTitle,
+        children: strings.payments.paymentFailedTitle,
       }),
     ).toBeDefined();
     expect(
-      tree.root.findByProps({ children: strings.payments.paymentNotCompleted }),
+      tree.root.findByProps({ children: strings.payments.paymentFailed }),
     ).toBeDefined();
 
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
@@ -1039,7 +1039,7 @@ describe('CheckoutScreen', () => {
     );
     expect(
       tree.root.findByProps({
-        children: strings.payments.paymentNotCompletedTitle,
+        children: strings.payments.paymentFailedTitle,
       }),
     ).toBeDefined();
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
@@ -1109,12 +1109,12 @@ describe('CheckoutScreen', () => {
 
       expect(
         tree!.root.findByProps({
-          children: strings.payments.paymentNotCompletedTitle,
+          children: strings.payments.paymentFailedTitle,
         }),
       ).toBeDefined();
       expect(
         tree!.root.findByProps({
-          children: strings.payments.paymentNotCompleted,
+          children: strings.payments.paymentFailed,
         }),
       ).toBeDefined();
 
@@ -1125,7 +1125,7 @@ describe('CheckoutScreen', () => {
       expect(mockResolvePaymentStatus).toHaveBeenCalledTimes(2);
       expect(
         tree!.root.findByProps({
-          children: strings.payments.paymentNotCompletedTitle,
+          children: strings.payments.paymentFailedTitle,
         }),
       ).toBeDefined();
 
@@ -1269,7 +1269,7 @@ describe('CheckoutScreen live status sync (009 US3)', () => {
     ).toBeDefined();
     expect(
       tree.root.findByProps({ testID: 'payment-result-icon' }).props.name,
-    ).toBe('check-circle');
+    ).toBe('check');
     expect(popup).toBeDefined();
   });
 
@@ -1300,11 +1300,11 @@ describe('CheckoutScreen live status sync (009 US3)', () => {
     );
     expect(
       tree.root.findByProps({
-        children: strings.payments.paymentCancelledTitle,
+        children: strings.payments.paymentFailedTitle,
       }),
     ).toBeDefined();
     expect(
-      tree.root.findByProps({ children: strings.payments.paymentCancelled }),
+      tree.root.findByProps({ children: strings.payments.paymentFailed }),
     ).toBeDefined();
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
   });
@@ -1334,11 +1334,11 @@ describe('CheckoutScreen live status sync (009 US3)', () => {
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
     expect(
       tree.root.findByProps({
-        children: strings.payments.paymentCancelledTitle,
+        children: strings.payments.paymentFailedTitle,
       }),
     ).toBeDefined();
     expect(
-      tree.root.findByProps({ children: strings.payments.paymentCancelled }),
+      tree.root.findByProps({ children: strings.payments.paymentFailed }),
     ).toBeDefined();
 
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
