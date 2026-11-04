@@ -7,6 +7,7 @@ import { AppText } from '../../../../components/AppText/AppText';
 import { Card } from '../../../../components/Card/Card';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { isProfileLoaded, type ProfileLoadState } from '../../types';
+import { InstallAppCard } from '../../../install/components/InstallAppCard/InstallAppCard';
 import { ProfileAccountCard } from './ProfileAccountCard';
 import { ProfileIdentityBlock } from './ProfileIdentityBlock';
 import { ProfileLegalSupportCard } from './ProfileLegalSupportCard';
@@ -48,6 +49,8 @@ export function ProfileContent({
         />
 
         <ProfileLegalSupportCard />
+
+        <InstallAppCard />
       </>
     );
   }

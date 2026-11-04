@@ -11,6 +11,7 @@ import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
 import { useCart } from '../../../cart/context/CartContext';
 import { useCartLines } from '../../../orders/hooks/useCartLines';
 import { useMenuData } from '../../context/MenuDataContext';
+import { InstallPopup } from '../../../install/components/InstallPopup/InstallPopup';
 import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
 import { MenuItemCard } from '../MenuItemCard/MenuItemCard';
 import { EmptyCategoryState } from '../EmptyCategoryState/EmptyCategoryState';
@@ -30,11 +31,16 @@ import { createStyles } from './MenuScreen.styles';
 interface MenuScreenProps {
   role: Role;
   isCompact: boolean;
+  userUid?: string | null;
 }
 
 const keyExtractor = (item: MenuItem) => item.id;
 
-export function MenuScreen({ role, isCompact }: MenuScreenProps) {
+export function MenuScreen({
+  role,
+  isCompact,
+  userUid = null,
+}: MenuScreenProps) {
   const theme = useTheme();
   const bottomInset = useSafeAreaInsets().bottom;
   const cart = useCart();
@@ -282,6 +288,8 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
 
   return (
     <View style={styles.screen}>
+      {userUid ? <InstallPopup uid={userUid} /> : null}
+
       {showPaused ? (
         <View style={styles.pausedContent}>
           <PausedState />

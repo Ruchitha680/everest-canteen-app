@@ -58,8 +58,8 @@ self.addEventListener('push', function (event) {
 
   var options = {
     body: body,
-    icon: '/app-icon-192.png',
-    badge: '/app-icon-192.png',
+    icon: '/app-icon-192.png?v=3',
+    badge: '/app-icon-192.png?v=3',
     tag: resolveTag(data),
     data: data,
     vibrate: [200, 100, 200],
@@ -134,6 +134,26 @@ self.addEventListener('notificationclick', function (event) {
         }
       }),
   );
+});
+
+self.addEventListener('fetch', function (event) {
+  if (event.request.method !== 'GET') {
+    return;
+  }
+
+  var url;
+
+  try {
+    url = new URL(event.request.url);
+  } catch {
+    return;
+  }
+
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  event.respondWith(fetch(event.request));
 });
 
 self.addEventListener('message', function (event) {

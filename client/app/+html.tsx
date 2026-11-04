@@ -61,15 +61,14 @@ export default function RootLayout({ children }: PropsWithChildren) {
           name="viewport"
           content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, viewport-fit=cover, shrink-to-fit=no"
         />
-        <link rel="icon" type="image/png" href="/favicon.png" />
+        <link rel="icon" type="image/png" href="/favicon.png?v=2" />
         <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
         <link
           rel="apple-touch-icon"
           sizes="180x180"
-          href="/apple-touch-icon-180x180.png"
+          href="/apple-touch-icon-180x180.png?v=2"
         />
         <link rel="manifest" href="/manifest.json" />
-        <link rel="apple-touch-icon" href="/app-icon-192.png" />
         <meta name="theme-color" content="#E3A73B" />
         {FONT_FACES.map(({ family, src }) => (
           <link
@@ -90,6 +89,12 @@ export default function RootLayout({ children }: PropsWithChildren) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="E. Canteen" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.addEventListener('beforeinstallprompt',function(event){event.preventDefault();});",
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html:
