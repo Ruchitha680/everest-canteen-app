@@ -30,6 +30,7 @@ jest.mock('expo-router', () => ({
     navigate: jest.fn(),
   }),
   useNavigation: () => ({ addListener: jest.fn(() => jest.fn()) }),
+  usePathname: () => '/menu',
   router: {
     push: jest.fn(),
     replace: jest.fn(),
