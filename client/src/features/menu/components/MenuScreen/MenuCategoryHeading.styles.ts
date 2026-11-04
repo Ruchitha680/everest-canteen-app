@@ -24,8 +24,11 @@ export const createStyles = (
     sectionTitle: {
       flex: 1,
       minWidth: 0,
-      fontFamily: typography.family.extrabold,
-      fontSize: compact ? typography.size.md : typography.size.lg,
+      fontFamily: typography.family.display,
+      fontSize: compact ? typography.size[24] : typography.size[28],
+      lineHeight: compact
+        ? typography.lineHeight[24]
+        : typography.lineHeight[28],
       color: colors.heading,
     },
     headingActions: {
