@@ -48,13 +48,12 @@ export function BottomTabBar({
               disabled,
             }}
             onPress={!disabled ? () => onSelect(tab.id) : undefined}
-            style={[
-              styles.tab,
-              active && styles.tabActive,
-              disabled && styles.tabDisabled,
-            ]}
+            style={[styles.tab, disabled && styles.tabDisabled]}
           >
-            <View style={styles.emojiWrap}>
+            <View
+              testID={`tab-icon-${tab.id}`}
+              style={[styles.emojiWrap, active && styles.emojiWrapActive]}
+            >
               <Text style={styles.emoji}>{tab.emoji}</Text>
               {tab.id === 'orders' && ordersCount > 0 ? (
                 <View style={styles.ordersBadge} testID="tab-orders-badge">
@@ -63,11 +62,8 @@ export function BottomTabBar({
               ) : null}
             </View>
             <Text
-              style={[
-                styles.label,
-                active && styles.labelActive,
-                disabled && styles.labelDisabled,
-              ]}
+              testID={`tab-label-${tab.id}`}
+              style={[styles.label, disabled && styles.labelDisabled]}
             >
               {tab.label}
             </Text>
