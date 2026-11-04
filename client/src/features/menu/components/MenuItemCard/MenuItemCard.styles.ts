@@ -3,7 +3,10 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
   { colors, radius, spacing, typography, shadow, dimensions }: Theme,
-  sizes: { scale: (base: number) => number } = {
+  sizes: {
+    scale: (base: number) => number;
+    stackedActions?: boolean;
+  } = {
     scale: (base: number) => Math.round(base),
   },
 ) => {
@@ -88,14 +91,15 @@ export const createStyles = (
     },
     footer: {
       flexDirection: 'row',
-      justifyContent: 'flex-end',
       alignItems: 'center',
-      flexWrap: 'wrap',
-      gap: spacing.xs,
-      marginTop: 'auto',
-      paddingTop: spacing.xs,
-      paddingRight: spacing.xs + 2,
-      paddingBottom: spacing.xs + 2,
+      flexWrap: 'nowrap',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.sm + 2,
+      paddingVertical: spacing.sm + 2,
+    },
+    footerStacked: {
+      gap: spacing.xs + 2,
+      paddingHorizontal: spacing.xs + 2,
     },
     stepperRow: {
       alignItems: 'flex-end',
@@ -104,15 +108,24 @@ export const createStyles = (
       paddingBottom: spacing.xs + 2,
     },
     actionPill: {
+      flex: 1,
+      minWidth: 0,
+      height: 40,
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
       gap: spacing.xs,
       backgroundColor: colors.actionBg,
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: radius.statusPill,
-      paddingVertical: spacing.xs + 1,
       paddingHorizontal: spacing.xs + 2,
+    },
+    actionPillStacked: {
+      height: 52,
+      flexDirection: 'column',
+      gap: 2,
+      paddingHorizontal: spacing.xs,
     },
     restorePill: {
       backgroundColor: colors.accentSoft,
@@ -123,15 +136,16 @@ export const createStyles = (
       borderColor: colors.deleteBorder,
     },
     actionIcon: {
-      fontSize: typography.size.sm,
+      fontSize: typography.iconSize.sm,
       color: colors.textSecondary,
     },
     deleteIcon: {
       color: colors.delete,
     },
     actionLabel: {
+      flexShrink: 1,
       fontFamily: typography.family.medium,
-      fontSize: typography.size.xs,
+      fontSize: typography.size.sm,
       color: colors.textSecondary,
     },
     restoreLabel: {

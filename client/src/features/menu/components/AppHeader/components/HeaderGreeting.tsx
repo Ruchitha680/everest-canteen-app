@@ -4,6 +4,7 @@ import { Animated, View } from 'react-native';
 import strings from '../../../../../constants/strings.json';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import type { Role } from '../../../../auth/types';
+import type { ServiceStatus } from '../../../types';
 import {
   peekCachedDisplayName,
   subscribeProfileDisplay,
@@ -79,12 +80,14 @@ export function HeaderGreeting({
   userEmail,
   compact,
   isChef,
+  status,
   topInset = 0,
 }: {
   role: Role;
   userEmail?: string | null;
   compact: boolean;
   isChef: boolean;
+  status?: ServiceStatus;
   topInset?: number;
 }) {
   const theme = useTheme();
@@ -102,6 +105,12 @@ export function HeaderGreeting({
       : null;
   const displayName = cachedName ?? profileName;
   const nameKnown = displayName !== null;
+  const isPaused = status === 'paused';
+  const subtitle = isChef
+    ? strings.menu.chefGreetingSubtitle
+    : isPaused
+      ? strings.menu.userPausedSubtitle
+      : strings.menu.userGreetingSubtitle;
 
   return (
     <View style={styles.greetingBlock}>
@@ -112,10 +121,8 @@ export function HeaderGreeting({
       ) : (
         <HeaderNameSkeleton compact={compact} topInset={topInset} />
       )}
-      <Text style={styles.subtitle}>
-        {isChef
-          ? strings.menu.chefGreetingSubtitle
-          : strings.menu.userGreetingSubtitle}
+      <Text numberOfLines={2} style={styles.subtitle}>
+        {subtitle}
       </Text>
     </View>
   );

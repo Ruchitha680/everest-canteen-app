@@ -1,17 +1,17 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
+export const createStyles = ({ colors, spacing, typography }: Theme) =>
   StyleSheet.create({
     field: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      backgroundColor: colors.card,
+      height: 52,
+      backgroundColor: 'transparent',
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: radius.field,
-      paddingVertical: spacing.sm + 2,
+      borderRadius: 14,
       paddingHorizontal: spacing.md,
     },
     fieldFocused: {

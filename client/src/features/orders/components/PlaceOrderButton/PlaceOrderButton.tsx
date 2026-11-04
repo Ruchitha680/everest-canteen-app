@@ -12,6 +12,7 @@ interface PlaceOrderButtonProps {
   label: string;
   amount: string;
   disabled: boolean;
+  paused?: boolean;
   onPress: () => void;
   bottomInset?: number;
 }
@@ -20,6 +21,7 @@ export function PlaceOrderButton({
   label,
   amount,
   disabled,
+  paused = false,
   onPress,
   bottomInset = 0,
 }: PlaceOrderButtonProps) {
@@ -58,6 +60,7 @@ export function PlaceOrderButton({
             styles.button,
             (hovered || pressed) && styles.buttonHovered,
             disabled && styles.buttonDisabled,
+            disabled && paused && styles.buttonPaused,
           ];
         }}
       >

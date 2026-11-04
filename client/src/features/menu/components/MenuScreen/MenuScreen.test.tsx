@@ -299,7 +299,7 @@ describe('MenuScreen', () => {
   it('exposes chef management controls', async () => {
     const tree = await renderMenu('chef');
 
-    expect(exists(tree, 'fab-add-item')).toBe(true);
+    expect(exists(tree, 'category-heading-add')).toBe(true);
     expect(distinctCardIds(tree).length).toBeGreaterThan(0);
   });
 
@@ -307,18 +307,18 @@ describe('MenuScreen', () => {
     const tree = await renderMenu('user');
 
     expect(exists(tree, 'status-toggle')).toBe(false);
-    expect(exists(tree, 'fab-add-item')).toBe(false);
+    expect(exists(tree, 'category-heading-add')).toBe(false);
   });
 
-  it('shows the floating add button for chefs only', async () => {
+  it('shows the section add item control for chefs only', async () => {
     const compactTree = await renderMenu('chef', true);
-    expect(exists(compactTree, 'fab-add-item')).toBe(true);
+    expect(exists(compactTree, 'category-heading-add')).toBe(true);
 
     const desktopTree = await renderMenu('chef', false);
-    expect(exists(desktopTree, 'fab-add-item')).toBe(true);
+    expect(exists(desktopTree, 'category-heading-add')).toBe(true);
 
     const userTree = await renderMenu('user');
-    expect(exists(userTree, 'fab-add-item')).toBe(false);
+    expect(exists(userTree, 'category-heading-add')).toBe(false);
   });
 
   it('hides the View Cart button for users when the cart is empty', async () => {
@@ -431,7 +431,7 @@ describe('MenuScreen', () => {
     });
 
     await act(async () => {
-      findOne(tree, 'fab-add-item').props.onPress();
+      findOne(tree, 'category-heading-add').props.onPress();
     });
     expect(exists(tree, 'item-form-modal')).toBe(true);
 
@@ -479,7 +479,7 @@ describe('MenuScreen', () => {
     expect(before.length).toBeGreaterThan(0);
 
     await act(async () => {
-      findOne(tree, 'fab-add-item').props.onPress();
+      findOne(tree, 'category-heading-add').props.onPress();
     });
     await fillNewItem(tree, 'Sweet Lassi', '60');
 
@@ -566,7 +566,7 @@ describe('MenuScreen', () => {
     expect(skeletonsInCard(tree, untouchedId)).toBe(0);
 
     await act(async () => {
-      findOne(tree, 'fab-add-item').props.onPress();
+      findOne(tree, 'category-heading-add').props.onPress();
     });
     expect(exists(tree, 'item-form-modal')).toBe(true);
     await act(async () => {
@@ -576,7 +576,7 @@ describe('MenuScreen', () => {
     expect(skeletonsInCard(tree, untouchedId)).toBe(0);
 
     await act(async () => {
-      findOne(tree, 'fab-add-item').props.onPress();
+      findOne(tree, 'category-heading-add').props.onPress();
     });
     await fillNewItem(tree, 'Sweet Lassi', '60');
     await act(async () => {
@@ -602,7 +602,7 @@ describe('MenuScreen', () => {
     ).scrollToIndex = scrollToIndexSpy;
 
     await act(async () => {
-      findOne(tree, 'fab-add-item').props.onPress();
+      findOne(tree, 'category-heading-add').props.onPress();
     });
     await act(async () => {
       findOne(tree, 'form-cancel').props.onPress();
@@ -610,7 +610,7 @@ describe('MenuScreen', () => {
     expect(scrollToIndexSpy).not.toHaveBeenCalled();
 
     await act(async () => {
-      findOne(tree, 'fab-add-item').props.onPress();
+      findOne(tree, 'category-heading-add').props.onPress();
     });
     await fillNewItem(tree, 'Sweet Lassi', '60');
     await act(async () => {
@@ -692,12 +692,10 @@ describe('MenuScreen', () => {
       });
 
       expect(exists(tree, 'service-paused-state')).toBe(true);
-      expect(
-        texts(tree).some((child) =>
-          String(child).includes("Sorry, we're unavailable right now"),
-        ),
-      ).toBe(true);
+      expect(texts(tree)).toContain(strings.menu.pausedStateTitle);
+      expect(texts(tree)).toContain(strings.menu.pausedStateBody);
       expect(distinctCardIds(tree)).toHaveLength(0);
+      expect(findOne(tree, 'view-cart-anim').props.pointerEvents).toBe('none');
 
       await act(async () => {
         findOne(tree, 'flip-status').props.onPress();
@@ -772,6 +770,13 @@ describe('MenuScreen', () => {
 
     expect(exists(tree, 'category-filter-bar')).toBe(true);
     expect(exists(tree, 'category-heading')).toBe(true);
+  });
+
+  it('labels the all-category heading and exposes the same-row add action', async () => {
+    const tree = await renderMenu('chef');
+
+    expect(exists(tree, 'category-heading-add')).toBe(true);
+    expect(texts(tree)).toContain(strings.menu.allItems);
   });
 
   it('renders the empty state for a category with zero items', async () => {

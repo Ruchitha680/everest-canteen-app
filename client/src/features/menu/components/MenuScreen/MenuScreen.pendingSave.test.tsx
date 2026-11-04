@@ -293,7 +293,7 @@ describe('MenuScreen pending photo save', () => {
     ).scrollToIndex = jest.fn();
 
     await act(async () => {
-      findOne(tree, 'fab-add-item').props.onPress();
+      findOne(tree, 'category-heading-add').props.onPress();
     });
     await fillNewItem(tree, 'Mango Shake', '70');
     await pickPhoto(tree);

@@ -1,0 +1,17 @@
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
+
+export const MS_PER_HOUR =
+  MS_PER_SECOND * SECONDS_PER_MINUTE * MINUTES_PER_HOUR;
+export const MS_PER_DAY = MS_PER_HOUR * HOURS_PER_DAY;
+
+export const ORDER_TTL_HOURS = 72;
+export const CANCELLED_ORDER_REFUND_TTL_DAYS = 15;
+
+export const MAX_ORDER_ID_ATTEMPTS = 5;
+export const ORDER_ID_MIN = 1000;
+export const ORDER_ID_MAX_EXCLUSIVE = 10000;
+
+export const MAX_REFUND_ERROR_LENGTH = 300;

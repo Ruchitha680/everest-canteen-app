@@ -39,9 +39,10 @@ export const MenuItemCard = memo(function MenuItemCard({
 }: MenuItemCardProps) {
   const theme = useTheme();
   const responsive = useResponsive();
+  const stackedActions = responsive.width < 420;
   const styles = useMemo(
-    () => createStyles(theme, { scale: responsive.scale }),
-    [theme, responsive.scale],
+    () => createStyles(theme, { scale: responsive.scale, stackedActions }),
+    [theme, responsive.scale, stackedActions],
   );
   const isChef = role === 'chef';
   const unavailable = !item.isAvailable;
@@ -91,70 +92,7 @@ export const MenuItemCard = memo(function MenuItemCard({
               ) : null}
             </View>
           </View>
-          {isChef ? (
-            <View style={styles.footer} testID="chef-actions">
-              <Pressable
-                testID={`edit-${item.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${strings.menu.editItem} ${item.name}`}
-                onPress={() => {
-                  onEdit?.(item.id);
-                }}
-                style={styles.actionPill}
-              >
-                <SquarePen
-                  size={styles.actionIcon.fontSize}
-                  color={theme.colors.textSecondary}
-                />
-                <Text style={styles.actionLabel}>{strings.menu.editItem}</Text>
-              </Pressable>
-              <Pressable
-                testID={`hide-${item.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${unavailable ? strings.menu.showItem : strings.menu.hideItem} ${item.name}`}
-                onPress={() => {
-                  onHideToggle?.(item.id);
-                }}
-                style={[styles.actionPill, unavailable && styles.restorePill]}
-              >
-                <Feather
-                  name={unavailable ? 'eye' : 'eye-off'}
-                  size={styles.actionIcon.fontSize}
-                  color={
-                    unavailable
-                      ? theme.colors.accent
-                      : theme.colors.textSecondary
-                  }
-                />
-                <Text
-                  style={[
-                    styles.actionLabel,
-                    unavailable && styles.restoreLabel,
-                  ]}
-                >
-                  {unavailable ? strings.menu.showItem : strings.menu.hideItem}
-                </Text>
-              </Pressable>
-              <Pressable
-                testID={`delete-${item.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${strings.menu.deleteItem} ${item.name}`}
-                onPress={() => {
-                  onDelete?.(item.id);
-                }}
-                style={[styles.actionPill, styles.deletePill]}
-              >
-                <Feather
-                  name="trash-2"
-                  size={styles.actionIcon.fontSize}
-                  color={theme.colors.delete}
-                />
-                <Text style={[styles.actionLabel, styles.deleteLabel]}>
-                  {strings.menu.deleteItem}
-                </Text>
-              </Pressable>
-            </View>
-          ) : (
+          {!isChef ? (
             <View style={styles.stepperRow}>
               <QuantityStepper
                 disabled={unavailable}
@@ -171,9 +109,88 @@ export const MenuItemCard = memo(function MenuItemCard({
                 }
               />
             </View>
-          )}
+          ) : null}
         </View>
       </View>
+      {isChef ? (
+        <View
+          style={[styles.footer, stackedActions && styles.footerStacked]}
+          testID="chef-actions"
+        >
+          <Pressable
+            testID={`edit-${item.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={`${strings.menu.editItem} ${item.name}`}
+            onPress={() => {
+              onEdit?.(item.id);
+            }}
+            style={[
+              styles.actionPill,
+              stackedActions && styles.actionPillStacked,
+            ]}
+          >
+            <SquarePen
+              size={styles.actionIcon.fontSize}
+              color={theme.colors.textSecondary}
+            />
+            <Text numberOfLines={1} style={styles.actionLabel}>
+              {strings.menu.editItem}
+            </Text>
+          </Pressable>
+          <Pressable
+            testID={`hide-${item.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={`${unavailable ? strings.menu.showItem : strings.menu.hideItem} ${item.name}`}
+            onPress={() => {
+              onHideToggle?.(item.id);
+            }}
+            style={[
+              styles.actionPill,
+              stackedActions && styles.actionPillStacked,
+              unavailable && styles.restorePill,
+            ]}
+          >
+            <Feather
+              name={unavailable ? 'eye' : 'eye-off'}
+              size={styles.actionIcon.fontSize}
+              color={
+                unavailable ? theme.colors.accent : theme.colors.textSecondary
+              }
+            />
+            <Text
+              numberOfLines={1}
+              style={[styles.actionLabel, unavailable && styles.restoreLabel]}
+            >
+              {unavailable ? strings.menu.showItem : strings.menu.hideItem}
+            </Text>
+          </Pressable>
+          <Pressable
+            testID={`delete-${item.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={`${strings.menu.deleteItem} ${item.name}`}
+            onPress={() => {
+              onDelete?.(item.id);
+            }}
+            style={[
+              styles.actionPill,
+              stackedActions && styles.actionPillStacked,
+              styles.deletePill,
+            ]}
+          >
+            <Feather
+              name="trash-2"
+              size={styles.actionIcon.fontSize}
+              color={theme.colors.delete}
+            />
+            <Text
+              numberOfLines={1}
+              style={[styles.actionLabel, styles.deleteLabel]}
+            >
+              {strings.menu.deleteItem}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 });

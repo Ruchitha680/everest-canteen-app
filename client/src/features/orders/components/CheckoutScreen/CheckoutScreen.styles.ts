@@ -54,14 +54,42 @@ export const createStyles = (
     emptyCartIcon: {
       opacity: 0.5,
     },
-    pausedMessage: {
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.sm,
-      textAlign: 'center',
+    pausedNotice: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.md,
+      marginTop: spacing.md,
+      padding: spacing.md,
+      borderRadius: 16,
+      backgroundColor: colors.lightDelete,
+      borderWidth: 1,
+      borderColor: colors.deleteBorder,
+    },
+    pausedNoticeIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.deleteBorder,
+    },
+    pausedNoticeContent: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    pausedNoticeTitle: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
-      color: colors.delete,
-      marginTop: spacing.sm,
+      color: colors.heading,
+    },
+    pausedNoticeBody: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
+      color: colors.textSecondary,
     },
   });
 };

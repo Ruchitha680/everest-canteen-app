@@ -2,8 +2,9 @@ import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Feather, MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { useSession } from '../../../auth/context/SessionContext';
 import { isRole, type Role } from '../../../auth/types';
@@ -16,6 +17,7 @@ import { ScreenBackHeader } from '../../../../components/ScreenBackHeader/Screen
 import { NotificationPermissionModal } from '../../../../components/NotificationPermissionModal/NotificationPermissionModal';
 import { RazorpayWebViewCheckout } from '../../../payments/components/RazorpayWebViewCheckout/RazorpayWebViewCheckout';
 import strings from '../../../../constants/strings.json';
+import { motion } from '../../../../theme/motion';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
 
@@ -261,12 +263,27 @@ export function CheckoutScreen({
                 )}
 
                 {canteenStatus === 'paused' ? (
-                  <Text
-                    style={styles.pausedMessage}
+                  <Animated.View
+                    entering={FadeIn.duration(motion.duration.short4)}
+                    style={styles.pausedNotice}
                     testID="checkout-paused-message"
                   >
-                    {strings.orders.servicePausedMessage}
-                  </Text>
+                    <View style={styles.pausedNoticeIcon}>
+                      <Feather
+                        name="pause"
+                        size={theme.typography.size.sm}
+                        color={theme.colors.delete}
+                      />
+                    </View>
+                    <View style={styles.pausedNoticeContent}>
+                      <Text style={styles.pausedNoticeTitle}>
+                        {strings.checkout.pausedTitle}
+                      </Text>
+                      <Text style={styles.pausedNoticeBody}>
+                        {strings.checkout.pausedBody}
+                      </Text>
+                    </View>
+                  </Animated.View>
                 ) : null}
               </View>
             </ScrollView>
@@ -276,6 +293,7 @@ export function CheckoutScreen({
                 label={strings.orders.placeOrder}
                 amount={totals.formattedTotal}
                 disabled={!canPlaceOrder}
+                paused={canteenStatus === 'paused'}
                 onPress={() => {
                   void checkout.handlePlaceOrder();
                 }}

@@ -20,7 +20,7 @@ export function paymentsController(
   res: Response,
   next: NextFunction,
 ): void {
-  const { uid } = req as AuthenticatedRequest;
+  const { uid, email } = req as AuthenticatedRequest;
   const { items, cookingRequest } = (req.body ?? {}) as {
     items?: unknown;
     cookingRequest?: unknown;
@@ -31,7 +31,7 @@ export function paymentsController(
     return;
   }
 
-  createCheckoutSession(uid, items, cookingRequest)
+  createCheckoutSession(uid, items, cookingRequest, email)
     .then((session) => ok(res, session))
     .catch((err: unknown) => {
       if (err instanceof CheckoutValidationError) {

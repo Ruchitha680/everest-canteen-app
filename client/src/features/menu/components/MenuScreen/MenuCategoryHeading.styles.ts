@@ -18,35 +18,53 @@ export const createStyles = (
       marginTop: 0,
     },
     sectionEmoji: {
+      flexShrink: 0,
       fontSize: typography.size.md,
     },
     sectionTitle: {
-      flexShrink: 1,
+      flex: 1,
+      minWidth: 0,
       fontFamily: typography.family.extrabold,
       fontSize: compact ? typography.size.md : typography.size.lg,
       color: colors.heading,
     },
-    headingDeleteButton: {
+    headingActions: {
+      flexShrink: 0,
       flexDirection: 'row',
       alignItems: 'center',
-      marginLeft: 'auto',
-      gap: spacing.xs + 2,
-      paddingVertical: spacing.sm - 1,
-      paddingHorizontal: spacing.md,
+      gap: spacing.xs,
+    },
+    headingActionButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      height: 34,
+      gap: spacing.xs,
+      paddingHorizontal: compact ? spacing.sm + 2 : spacing.md,
       borderRadius: radius.statusPill,
-      backgroundColor: colors.lightDelete,
       borderWidth: 1,
+    },
+    headingActionIcon: {
+      fontSize: typography.size.sm,
+    },
+    headingDeleteButton: {
+      backgroundColor: colors.lightDelete,
       borderColor: colors.deleteBorder,
     },
-    headingDeletePressed: {
-      opacity: 0.7,
+    headingAddButton: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
     },
-    headingDeleteIcon: {
-      fontSize: typography.size.sm,
+    headingButtonPressed: {
+      opacity: 0.7,
     },
     headingDeleteLabel: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
       color: colors.delete,
+    },
+    headingAddLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
+      color: colors.onPrimary,
     },
   });

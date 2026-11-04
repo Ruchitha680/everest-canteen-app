@@ -1,11 +1,12 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { ServiceStatus } from '../../types';
-import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
+import { ServiceStatusDialog } from './ServiceStatusDialog';
 import { createStyles } from './StatusToggle.styles';
 
 interface StatusToggleProps {
@@ -20,10 +21,17 @@ export function StatusToggle({
   onToggle,
 }: StatusToggleProps) {
   const theme = useTheme();
+  const iconSize = theme.typography.size.xs;
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [isConfirmVisible, setConfirmVisible] = useState(false);
   const isOpen = status === 'open';
   const label = isOpen ? strings.menu.statusOpen : strings.menu.statusPaused;
+  const accessibilityLabel = isOpen
+    ? strings.menu.serviceToggleOpenAccessibilityLabel
+    : strings.menu.serviceTogglePausedAccessibilityLabel;
+  const foregroundColor = isOpen
+    ? theme.colors.statusOpenText
+    : theme.colors.statusPausedText;
 
   function handleRequestToggle() {
     setConfirmVisible(true);
@@ -43,11 +51,8 @@ export function StatusToggle({
       <Pressable
         testID="status-toggle"
         accessibilityRole="button"
-        accessibilityLabel={strings.menu.serviceToggleAccessibilityLabel.replace(
-          '{status}',
-          label,
-        )}
-        accessibilityState={{ busy: isSaving }}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ busy: isSaving, disabled: isSaving }}
         disabled={isSaving}
         onPress={handleRequestToggle}
         style={[
@@ -60,15 +65,29 @@ export function StatusToggle({
           <ActivityIndicator
             testID="status-toggle-saving"
             size="small"
-            color={isOpen ? theme.colors.green : theme.colors.delete}
+            color={foregroundColor}
           />
         ) : (
           <>
-            <View
-              testID={isOpen ? 'status-dot-open' : 'status-dot-paused'}
-              style={[styles.dot, isOpen ? styles.openDot : styles.pausedDot]}
-            />
+            {isOpen ? (
+              <Feather
+                testID="status-icon-open"
+                name="check"
+                size={iconSize}
+                color={foregroundColor}
+                style={styles.icon}
+              />
+            ) : (
+              <Feather
+                testID="status-icon-paused"
+                name="pause"
+                size={iconSize}
+                color={foregroundColor}
+                style={styles.icon}
+              />
+            )}
             <Text
+              numberOfLines={1}
               style={[
                 styles.label,
                 isOpen ? styles.openLabel : styles.pausedLabel,
@@ -79,18 +98,9 @@ export function StatusToggle({
           </>
         )}
       </Pressable>
-      <ConfirmDialog
+      <ServiceStatusDialog
         visible={isConfirmVisible}
-        variant="info"
-        title={
-          isOpen
-            ? strings.menu.pauseConfirmTitle
-            : strings.menu.openConfirmTitle
-        }
-        body={
-          isOpen ? strings.menu.pauseConfirmBody : strings.menu.openConfirmBody
-        }
-        confirmLabel={strings.menu.confirm}
+        nextStatus={isOpen ? 'paused' : 'open'}
         onConfirm={handleConfirm}
         onCancel={handleDismiss}
       />

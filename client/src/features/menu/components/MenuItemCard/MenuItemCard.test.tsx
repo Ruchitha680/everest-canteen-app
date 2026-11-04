@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { StyleSheet } from 'react-native';
 import renderer from 'react-test-renderer';
 import strings from '../../../../constants/strings.json';
 import { TooltipHostProvider } from '../../../../components/Tooltip/context/TooltipHost';
@@ -75,6 +76,32 @@ describe('MenuItemCard', () => {
     expect(() =>
       userTree.root.findByProps({ testID: `delete-${availableItem.id}` }),
     ).toThrow();
+  });
+
+  it('keeps the chef transforms on one equal-width row', async () => {
+    const tree = await renderCard(
+      <MenuItemCard
+        item={availableItem}
+        role="chef"
+        onEdit={() => {}}
+        onHideToggle={() => {}}
+        onDelete={() => {}}
+      />,
+    );
+
+    const actions = tree.root.findByProps({ testID: 'chef-actions' });
+    expect(StyleSheet.flatten(actions.props.style).flexWrap).toBe('nowrap');
+
+    for (const testID of [
+      `edit-${availableItem.id}`,
+      `hide-${availableItem.id}`,
+      `delete-${availableItem.id}`,
+    ]) {
+      const button = tree.root.findByProps({ testID });
+      const style = StyleSheet.flatten(button.props.style);
+      expect(style.flex).toBe(1);
+      expect(style.minWidth).toBe(0);
+    }
   });
 
   it('gives users a working stepper for available items', async () => {
