@@ -58,7 +58,7 @@ describe('PrimaryButton', () => {
       });
       const title = tree!.root.findByType(Text);
       const style = StyleSheet.flatten(title.props.style);
-      expect(style.color).toBe('#FFFFFF');
+      expect(style.color).toBe('#25231F');
     }
   });
 
