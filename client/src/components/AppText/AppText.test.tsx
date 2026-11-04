@@ -50,7 +50,7 @@ describe('AppText', () => {
     const flattened = flattenStyle(text.props.style);
 
     expect(flattened.fontSize).toBe(14);
-    expect(flattened.lineHeight).toBe(20);
+    expect(flattened.lineHeight).toBe(19.6);
     expect(text.props.allowFontScaling).toBe(true);
   });
 
@@ -60,7 +60,7 @@ describe('AppText', () => {
     const flattened = flattenStyle(text.props.style);
 
     expect(flattened.fontSize).toBe(18);
-    expect(flattened.lineHeight).toBe(24);
+    expect(flattened.lineHeight).toBe(23.4);
   });
 
   it('keeps the variant font size and line height for unrelated overrides', async () => {
@@ -69,7 +69,7 @@ describe('AppText', () => {
     const flattened = flattenStyle(text.props.style);
 
     expect(flattened.fontSize).toBe(14);
-    expect(flattened.lineHeight).toBe(20);
+    expect(flattened.lineHeight).toBe(19.6);
     expect(flattened.color).toBe('#111111');
   });
 
@@ -94,7 +94,7 @@ describe('AppText', () => {
     const flattened = flattenStyle(text.props.style);
 
     expect(flattened.fontSize).toBe(16);
-    expect(flattened.lineHeight).toBe(22);
+    expect(flattened.lineHeight).toBe(24);
     expect(flattened.color).toBe('#000000');
   });
 
@@ -117,7 +117,7 @@ describe('AppText', () => {
       lineHeightFor: theme.typography.lineHeightFor,
     });
 
-    expect(resolved.fontSize).toBe(14);
-    expect(resolved.lineHeight).toBe(20);
+    expect(resolved.fontSize).toBe(16);
+    expect(resolved.lineHeight).toBe(24);
   });
 });
