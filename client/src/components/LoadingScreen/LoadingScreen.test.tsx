@@ -33,7 +33,7 @@ describe('LoadingScreen', () => {
     expect(style.backgroundColor).toBe(
       getTheme('light').colors.loadingBackground,
     );
-    expect(style.backgroundColor).toBe('#E3A73B');
+    expect(style.backgroundColor).toBe('#ECA508');
   });
 
   it('uses the dark surface as the dark loading background', async () => {
@@ -44,7 +44,7 @@ describe('LoadingScreen', () => {
     expect(style.backgroundColor).toBe(
       getTheme('dark').colors.loadingBackground,
     );
-    expect(style.backgroundColor).toBe('#1C1C1E');
+    expect(style.backgroundColor).toBe('#1C1A17');
   });
 
   it('paints the spinner in the active-mode splash ink', async () => {
