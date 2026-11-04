@@ -17,9 +17,14 @@ const DEFAULT_THEME = getTheme('light');
 interface ThemeProviderProps {
   children: ReactNode;
   colorScheme?: ColorSchemeName | null;
+  themeOverride?: Theme;
 }
 
-export function ThemeProvider({ children, colorScheme }: ThemeProviderProps) {
+export function ThemeProvider({
+  children,
+  colorScheme,
+  themeOverride,
+}: ThemeProviderProps) {
   const systemScheme = useColorScheme();
   const [webScheme, setWebScheme] = useState<ColorSchemeName | null>(null);
 
@@ -37,7 +42,10 @@ export function ThemeProvider({ children, colorScheme }: ThemeProviderProps) {
   const resolvedScheme =
     colorScheme ?? (Platform.OS === 'web' ? webScheme : systemScheme);
   const activeScheme = resolvedScheme ?? systemScheme;
-  const theme = useMemo(() => getTheme(activeScheme), [activeScheme]);
+  const theme = useMemo(
+    () => themeOverride ?? getTheme(activeScheme),
+    [activeScheme, themeOverride],
+  );
 
   useEffect(() => {
     if (Platform.OS !== 'web') {

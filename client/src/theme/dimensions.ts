@@ -1,6 +1,7 @@
 export const dimensions = {
   headerHeight: 90,
   avatarSize: 44,
+  fabSize: 64,
   categoryHeight: 50,
   categoryPaddingX: 22,
   contentPaddingX: 24,
