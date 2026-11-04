@@ -20,6 +20,7 @@ export function useCustomerCancel({
   pendingCancelOrder: OrderSummary | null;
   cancellingOrderId: string | null;
   notice: string | null;
+  canCancel: (order: OrderSummary) => boolean;
   requestCancel: (order: OrderSummary) => void;
   dismissCancel: () => void;
   confirmCancel: () => Promise<void>;
@@ -35,8 +36,12 @@ export function useCustomerCancel({
   );
   const [notice, setNotice] = useState<string | null>(null);
 
+  function canCancel(order: OrderSummary): boolean {
+    return flags.refundFeature && order.status === 'Confirmed';
+  }
+
   function requestCancel(order: OrderSummary): void {
-    if (!flags.refundFeature || order.status !== 'Confirmed') {
+    if (!canCancel(order)) {
       return;
     }
     setNotice(null);
@@ -102,6 +107,7 @@ export function useCustomerCancel({
     pendingCancelOrder,
     cancellingOrderId,
     notice,
+    canCancel,
     requestCancel,
     dismissCancel,
     confirmCancel,

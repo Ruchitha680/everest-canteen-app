@@ -56,6 +56,7 @@ interface CartValue {
   ) => void;
   decrement: (itemId: string, minQuantity?: number) => void;
   remove: (itemId: string) => void;
+  replace: (next: CartQuantities) => void;
   reset: () => void;
   errorKey: CartSyncErrorKey | null;
   dismissError: () => void;
@@ -352,6 +353,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const replace = useCallback((next: CartQuantities) => {
+    const sanitized: CartQuantities = {};
+    for (const [itemId, qty] of Object.entries(next)) {
+      const clamped = clampQuantity(qty);
+      if (itemId.length > 0 && clamped > 0) {
+        sanitized[itemId] = clamped;
+      }
+    }
+    setQuantities(sanitized);
+  }, []);
+
   const hasItems = useMemo(
     () => Object.values(quantities).some((qty) => qty > 0),
     [quantities],
@@ -410,6 +422,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         mutate(itemId, -1);
       },
       remove,
+      replace,
       adjustMinQuantities,
       reset: () => {
         setQuantities({});
@@ -427,6 +440,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       increment,
       mutate,
       remove,
+      replace,
       adjustMinQuantities,
       errorKey,
     ],

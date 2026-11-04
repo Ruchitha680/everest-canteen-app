@@ -1,11 +1,13 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
+import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { OrderSummary } from '../../types';
+import { OrderCard } from '../OrderCard/OrderCard';
 import { OrdersTabList } from './OrdersTabList';
 
 jest.mock('../OrderCard/OrderCard', () => ({
-  OrderCard: ({ order }: { order: { orderId: string } }) => order.orderId,
+  OrderCard: () => null,
 }));
 
 function makeOrder(orderId: string): OrderSummary {
@@ -89,5 +91,62 @@ describe('OrdersTabList', () => {
     expect(
       tree.root.findByProps({ testID: 'orders-delivered-loading' }),
     ).toBeDefined();
+  });
+
+  it('gives ongoing rows a Cancel order footer action', async () => {
+    const onCancelOrder = jest.fn();
+    const tree = await renderList({
+      orders: [makeOrder('ord-1')],
+      onCancelOrder,
+      canCancelOrder: () => true,
+      cancellingOrderId: 'ord-1',
+    });
+
+    expect(tree.root.findByType(OrderCard).props.footerButton).toMatchObject({
+      label: strings.orders.cancelOrderAction,
+      testID: 'cancel-order-ord-1',
+      tone: 'cancel',
+      disabled: false,
+      busy: true,
+    });
+  });
+
+  it('disables the Cancel order footer action when the order cannot be cancelled', async () => {
+    const tree = await renderList({
+      orders: [makeOrder('ord-1')],
+      onCancelOrder: jest.fn(),
+      canCancelOrder: () => false,
+    });
+
+    expect(tree.root.findByType(OrderCard).props.footerButton.disabled).toBe(
+      true,
+    );
+  });
+
+  it('gives delivered and cancelled rows a Reorder footer action', async () => {
+    const onReorder = jest.fn();
+    const tree = await renderList({
+      orders: [makeOrder('ord-1')],
+      onReorder,
+    });
+
+    expect(tree.root.findByType(OrderCard).props.footerButton).toMatchObject({
+      label: strings.orders.reorderAction,
+      testID: 'reorder-order-ord-1',
+      tone: 'accent',
+    });
+  });
+
+  it('flattens the Reorder action when asked for a plain tone', async () => {
+    const tree = await renderList({
+      orders: [makeOrder('ord-1')],
+      onReorder: jest.fn(),
+      reorderTone: 'plain',
+    });
+
+    expect(tree.root.findByType(OrderCard).props.footerButton).toMatchObject({
+      label: strings.orders.reorderAction,
+      tone: 'plain',
+    });
   });
 });

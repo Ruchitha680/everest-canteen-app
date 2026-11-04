@@ -9,11 +9,10 @@ interface ResponsiveOptions {
 export function createOrdersSegmentOverrides(
   {
     colors,
-    shadow,
     radius,
     spacing,
     typography,
-  }: Pick<Theme, 'colors' | 'shadow' | 'radius' | 'spacing' | 'typography'>,
+  }: Pick<Theme, 'colors' | 'radius' | 'spacing' | 'typography'>,
   { compact }: ResponsiveOptions,
 ): SegmentedToggleStyleOverrides {
   const innerGap = compact ? spacing.xs / 2 : spacing.xs;
@@ -35,14 +34,9 @@ export function createOrdersSegmentOverrides(
       paddingHorizontal: compact ? spacing.xs / 2 : spacing.sm,
     },
     segmentActive: {
-      backgroundColor: colors.card,
+      backgroundColor: colors.accent,
       borderWidth: 1,
-      borderColor: colors.borderSoft,
-      shadowColor: shadow.shadowColor,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.06,
-      shadowRadius: 5,
-      elevation: 1,
+      borderColor: colors.accent,
     },
     labelRow: {
       gap: innerGap,
@@ -57,7 +51,7 @@ export function createOrdersSegmentOverrides(
     },
     labelActive: {
       fontFamily: typography.family.semibold,
-      color: colors.text,
+      color: colors.onPrimary,
     },
     badge: {
       backgroundColor: colors.pillCream,
@@ -67,13 +61,13 @@ export function createOrdersSegmentOverrides(
       paddingHorizontal: compact ? 3 : 5,
     },
     badgeActive: {
-      backgroundColor: colors.pillCream,
+      backgroundColor: colors.textOnAccent,
     },
     badgeText: {
       color: colors.orangeValue,
     },
     badgeTextActive: {
-      color: colors.orangeValue,
+      color: colors.onPrimary,
     },
   };
 }

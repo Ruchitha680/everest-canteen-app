@@ -9,6 +9,10 @@ import {
 import { createOrderForPaidIntent } from './orderService';
 import { verifyCapturedPayment } from './razorpayPayments';
 import { markOrderRefundByPaymentId } from '../models/orderModel';
+import {
+  fetchPaymentBankReferenceNumber,
+  fetchRefundBankReferenceNumber,
+} from './refundService';
 
 jest.mock('../config/env', () => ({
   getRazorpayWebhookSecret: jest.fn(),
@@ -26,6 +30,10 @@ jest.mock('./orderService', () => ({
 jest.mock('./razorpayPayments', () => ({
   verifyCapturedPayment: jest.fn(),
 }));
+jest.mock('./refundService', () => ({
+  fetchPaymentBankReferenceNumber: jest.fn(),
+  fetchRefundBankReferenceNumber: jest.fn(),
+}));
 
 const mockGetSecret = jest.mocked(getRazorpayWebhookSecret);
 const mockGetPaymentIntent = jest.mocked(getPaymentIntent);
@@ -33,6 +41,12 @@ const mockMarkFailed = jest.mocked(markPaymentIntentFailed);
 const mockCreateOrderForPaidIntent = jest.mocked(createOrderForPaidIntent);
 const mockVerifyCapturedPayment = jest.mocked(verifyCapturedPayment);
 const mockMarkRefundByPaymentId = jest.mocked(markOrderRefundByPaymentId);
+const mockFetchRefundBankReferenceNumber = jest.mocked(
+  fetchRefundBankReferenceNumber,
+);
+const mockFetchPaymentBankReferenceNumber = jest.mocked(
+  fetchPaymentBankReferenceNumber,
+);
 
 const SECRET = 'rzp_webhook_secret_test';
 
@@ -104,6 +118,8 @@ const INTENT = {
 beforeEach(() => {
   jest.resetAllMocks();
   mockGetSecret.mockReturnValue(SECRET);
+  mockFetchRefundBankReferenceNumber.mockResolvedValue(undefined);
+  mockFetchPaymentBankReferenceNumber.mockResolvedValue(undefined);
 });
 
 describe('webhookService.handleRazorpayWebhook', () => {
@@ -320,6 +336,7 @@ describe('webhookService.handleRazorpayWebhook', () => {
         id: 'rfnd_123',
         payment_id: 'pay_29QQoUBi66xm2f',
         status: 'processed',
+        acquirer_data: { rrn: 'UTR408712345678' },
       });
 
       await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
@@ -328,8 +345,30 @@ describe('webhookService.handleRazorpayWebhook', () => {
         'pay_29QQoUBi66xm2f',
         'processed',
         'rfnd_123',
+        'UTR408712345678',
       );
       expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it('looks up the bank reference when a processed webhook omits it', async () => {
+      mockFetchRefundBankReferenceNumber.mockResolvedValue('UTR408712345678');
+      const body = refundBody('refund.processed', {
+        id: 'rfnd_123',
+        payment_id: 'pay_29QQoUBi66xm2f',
+        status: 'processed',
+      });
+
+      await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+      expect(mockFetchRefundBankReferenceNumber).toHaveBeenCalledWith(
+        'rfnd_123',
+      );
+      expect(mockMarkRefundByPaymentId).toHaveBeenCalledWith(
+        'pay_29QQoUBi66xm2f',
+        'processed',
+        'rfnd_123',
+        'UTR408712345678',
+      );
     });
 
     it('reconciles refund.failed against the payment id', async () => {

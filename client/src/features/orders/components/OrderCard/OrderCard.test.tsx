@@ -1,7 +1,8 @@
 import renderer, { act } from 'react-test-renderer';
-import { StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import strings from '../../../../constants/strings.json';
 import { lightColors as colors } from '../../../../theme/colors';
+import { getTheme } from '../../../../theme/theme';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { OrderSummary } from '../../types';
 import { formatOrderTimestamp } from './formatOrderTimestamp';
@@ -63,6 +64,8 @@ async function renderCard(
     onCancel?: () => void;
     accepting?: boolean;
     cancelling?: boolean;
+    footerButton?: import('./OrderCard').OrderCardFooterButton;
+    cancelledRefundView?: boolean;
   } = {},
 ) {
   let tree!: renderer.ReactTestRenderer;
@@ -97,6 +100,81 @@ beforeEach(() => {
 });
 
 describe('OrderCard', () => {
+  it('shows the bank reference on a processed cancelled refund when available', async () => {
+    const order: OrderSummary = {
+      ...ORDER,
+      status: 'Cancelled',
+      refundStatus: 'processed',
+      refundBankReferenceNumber: 'UTR408712345678',
+    };
+    const tree = await renderCard(order, { cancelledRefundView: true });
+
+    expect(
+      tree.root.findByProps({
+        testID: `refund-bank-reference-${order.orderId}`,
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.orders.refundReferenceLabel }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: 'UTR408712345678' }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.orders.refundProcessedTitle }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({
+        children: strings.orders.refundProcessedFootnote,
+      }),
+    ).toBeDefined();
+  });
+
+  it('shows the initiated status while a refund is pending', async () => {
+    const order: OrderSummary = {
+      ...ORDER,
+      status: 'Cancelled',
+      refundStatus: 'pending',
+    };
+    const tree = await renderCard(order, { cancelledRefundView: true });
+
+    expect(
+      tree.root.findByProps({ children: strings.orders.refundInitiatedTitle }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.orders.refundInitiatedBody }),
+    ).toBeDefined();
+  });
+
+  it('keeps the bank reference empty and hides the Razorpay refund id when no bank reference is available', async () => {
+    const order: OrderSummary = {
+      ...ORDER,
+      status: 'Cancelled',
+      refundStatus: 'processed',
+      refundId: 'rfnd_test123',
+    };
+    const tree = await renderCard(order, { cancelledRefundView: true });
+
+    expect(
+      tree.root.findAllByProps({
+        testID: `refund-bank-reference-${order.orderId}`,
+      }),
+    ).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({
+        testID: `refund-provider-id-${order.orderId}`,
+      }),
+    ).toHaveLength(0);
+    expect(tree.root.findAllByProps({ children: 'rfnd_test123' })).toHaveLength(
+      0,
+    );
+    expect(
+      tree.root.findByProps({
+        children: strings.orders.refundReferenceMissingFootnote,
+      }),
+    ).toBeDefined();
+  });
+
   it('shows the ORD reference with the Confirmed badge', async () => {
     const tree = await renderCard(ORDER);
 
@@ -286,6 +364,179 @@ describe('OrderCard', () => {
     expect(
       tree.root.findByProps({ testID: 'order-total' }).props.children,
     ).toBe('₹70.00');
+  });
+
+  it('renders the order lines in the bold weight', async () => {
+    const tree = await renderCard(ORDER);
+
+    const bold = getTheme('light').typography.family.bold;
+
+    const label = tree.root.findByProps({ children: '2× Aloo Paratha' });
+    const labelStyle = StyleSheet.flatten(label.props.style);
+    expect(labelStyle.fontFamily).toBe(bold);
+
+    const amount = tree.root.findByProps({ children: '₹40.00' });
+    const amountStyle = StyleSheet.flatten(amount.props.style);
+    expect(amountStyle.fontFamily).toBe(bold);
+    expect(amountStyle.color).toBe(labelStyle.color);
+  });
+
+  it('replaces the total row with a footer action', async () => {
+    const onPress = jest.fn();
+    const tree = await renderCard(ORDER, {
+      footerButton: {
+        label: strings.orders.cancelOrderAction,
+        accessibilityLabel: `Cancel order ${ORDER.orderId}`,
+        testID: 'order-footer-action',
+        tone: 'cancel',
+        onPress,
+      },
+    });
+
+    expect(() => tree.root.findByProps({ testID: 'order-total' })).toThrow();
+    expect(() =>
+      tree.root.findByProps({ children: strings.orders.totalLabel }),
+    ).toThrow();
+
+    const button = tree.root.findByProps({ testID: 'order-footer-action' });
+    expect(
+      button.findByProps({ children: strings.orders.cancelOrderAction }),
+    ).toBeDefined();
+
+    act(() => {
+      button.props.onPress();
+    });
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a disabled footer action and keeps the status badge in the header', async () => {
+    const tree = await renderCard(ORDER, {
+      showStatusActions: true,
+      onCancel: jest.fn(),
+      footerButton: {
+        label: strings.orders.cancelOrderAction,
+        accessibilityLabel: `Cancel order ${ORDER.orderId}`,
+        testID: 'order-footer-action',
+        tone: 'cancel',
+        onPress: jest.fn(),
+        disabled: true,
+      },
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'order-footer-action' }).props
+        .accessibilityState.disabled,
+    ).toBe(true);
+    expect(() =>
+      tree.root.findByProps({ testID: `cancel-order-${ORDER.orderId}` }),
+    ).toThrow();
+    expect(
+      tree.root.findByProps({ testID: 'order-status-badge' }),
+    ).toBeDefined();
+  });
+
+  it('shows the busy label in the footer action while cancelling', async () => {
+    const tree = await renderCard(ORDER, {
+      footerButton: {
+        label: strings.orders.cancelOrderAction,
+        busyLabel: strings.kitchen.cancelling,
+        accessibilityLabel: `Cancel order ${ORDER.orderId}`,
+        testID: 'order-footer-action',
+        tone: 'cancel',
+        onPress: jest.fn(),
+        busy: true,
+      },
+    });
+
+    expect(
+      tree.root.findByProps({ children: strings.kitchen.cancelling }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'order-footer-action' }).props
+        .accessibilityState.busy,
+    ).toBe(true);
+  });
+
+  it('styles the Reorder footer action with the brand accent', async () => {
+    const tree = await renderCard(ORDER, {
+      footerButton: {
+        label: strings.orders.reorderAction,
+        accessibilityLabel: `Reorder ${ORDER.orderId}`,
+        testID: 'order-footer-action',
+        tone: 'accent',
+        onPress: jest.fn(),
+      },
+    });
+
+    const button = tree.root.findByProps({ testID: 'order-footer-action' });
+    const style = StyleSheet.flatten(button.props.style({ pressed: false }));
+    expect(style.backgroundColor).toBe(colors.accent);
+  });
+
+  it('styles the flat Reorder footer action with the same outline as cancel', async () => {
+    const tree = await renderCard(ORDER, {
+      footerButton: {
+        label: strings.orders.reorderAction,
+        accessibilityLabel: `Reorder ${ORDER.orderId}`,
+        testID: 'order-footer-action',
+        tone: 'plain',
+        onPress: jest.fn(),
+      },
+    });
+
+    const button = tree.root.findByProps({ testID: 'order-footer-action' });
+    const buttonStyle = StyleSheet.flatten(
+      button.props.style({ pressed: false }),
+    );
+    expect(buttonStyle.backgroundColor).toBe('transparent');
+    expect(buttonStyle.borderColor).toBe(colors.cancelInk);
+
+    const label = button.findByProps({
+      children: strings.orders.reorderAction,
+    });
+    expect(StyleSheet.flatten(label.props.style).color).toBe(colors.cancelInk);
+  });
+
+  it('styles the Cancel order footer action with black ink', async () => {
+    const tree = await renderCard(ORDER, {
+      footerButton: {
+        label: strings.orders.cancelOrderAction,
+        accessibilityLabel: `Cancel order ${ORDER.orderId}`,
+        testID: 'order-footer-action',
+        tone: 'cancel',
+        onPress: jest.fn(),
+      },
+    });
+
+    expect(colors.cancelInk).toBe('#000000');
+
+    const button = tree.root.findByProps({ testID: 'order-footer-action' });
+    const buttonStyle = StyleSheet.flatten(
+      button.props.style({ pressed: false }),
+    );
+    expect(buttonStyle.borderColor).toBe('#000000');
+
+    const label = button.findByProps({
+      children: strings.orders.cancelOrderAction,
+    });
+    expect(StyleSheet.flatten(label.props.style).color).toBe('#000000');
+  });
+
+  it('styles the busy Cancel order spinner with the same cancel ink', async () => {
+    const tree = await renderCard(ORDER, {
+      footerButton: {
+        label: strings.orders.cancelOrderAction,
+        busyLabel: strings.kitchen.cancelling,
+        accessibilityLabel: `Cancel order ${ORDER.orderId}`,
+        testID: 'order-footer-action',
+        tone: 'cancel',
+        onPress: jest.fn(),
+        busy: true,
+      },
+    });
+
+    const spinner = tree.root.findByType(ActivityIndicator);
+    expect(spinner.props.color).toBe('#000000');
   });
 
   it('styles the Confirmed badge with theme tokens only', async () => {

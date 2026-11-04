@@ -2,7 +2,9 @@ import { getRefundRetryMaxAttempts } from '../config/env';
 import {
   claimOrderRefundAttempt,
   findOrderByOrderId,
+  listProcessedRefundsMissingBankReference,
   listOrdersAwaitingRefund,
+  markOrderRefundBankReferenceNumber,
   markOrderRefundFailed,
   markOrderRefundProcessed,
   markOrderRefundSkipped,
@@ -14,13 +16,94 @@ import { RAZORPAY_PAYMENTS_URL, razorpayAuthHeader } from './razorpayClient';
 import type { OrderDocument } from '../types/order';
 
 export type RefundAttemptResult =
-  | { kind: 'processed'; refundId?: string }
+  | {
+      kind: 'processed';
+      refundId?: string;
+      refundBankReferenceNumber?: string;
+      refundStatus?: 'pending' | 'processed';
+    }
   | { kind: 'failed'; reason: string }
   | { kind: 'skipped'; reason: string };
 
 interface RazorpayRefundRecord {
   id?: unknown;
   status?: unknown;
+  acquirer_data?: { rrn?: unknown; arn?: unknown; utr?: unknown } | null;
+}
+
+const RAZORPAY_REFUNDS_URL = 'https://api.razorpay.com/v1/refunds';
+
+function bankReferenceFromRefund(
+  refund: RazorpayRefundRecord | undefined,
+): string | undefined {
+  return (
+    asNonEmptyString(refund?.acquirer_data?.rrn) ??
+    asNonEmptyString(refund?.acquirer_data?.arn) ??
+    asNonEmptyString(refund?.acquirer_data?.utr)
+  );
+}
+
+export async function fetchRefundBankReferenceNumber(
+  refundId: string,
+): Promise<string | undefined> {
+  const auth = await razorpayAuthHeader();
+  if (!auth) {
+    return undefined;
+  }
+
+  try {
+    const response = await fetch(
+      `${RAZORPAY_REFUNDS_URL}/${encodeURIComponent(refundId)}`,
+      { headers: { Authorization: auth } },
+    );
+    if (!response.ok) {
+      logger.warn(
+        `[refundService] refund details HTTP ${response.status} for ${refundId}`,
+      );
+      return undefined;
+    }
+
+    return bankReferenceFromRefund(
+      (await response.json()) as RazorpayRefundRecord,
+    );
+  } catch (err) {
+    logger.warn(
+      `[refundService] refund details unreachable for ${refundId}:`,
+      err,
+    );
+    return undefined;
+  }
+}
+
+export async function fetchPaymentBankReferenceNumber(
+  paymentId: string,
+): Promise<string | undefined> {
+  const auth = await razorpayAuthHeader();
+  if (!auth) {
+    return undefined;
+  }
+
+  try {
+    const response = await fetch(
+      `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(paymentId)}`,
+      { headers: { Authorization: auth } },
+    );
+    if (!response.ok) {
+      logger.warn(
+        `[refundService] payment details HTTP ${response.status} for ${paymentId}`,
+      );
+      return undefined;
+    }
+    return bankReferenceFromRefund(
+      (await response.json()) as RazorpayRefundRecord,
+    );
+  } catch (err) {
+    logger.warn(
+      `[refundService] payment details unreachable for ${paymentId}:`,
+      err,
+    );
+    return undefined;
+  }
 }
 
 export async function createRazorpayRefund(
@@ -60,6 +143,7 @@ export async function createRazorpayRefund(
 
     const payload = (await response.json()) as RazorpayRefundRecord;
     const refundId = asNonEmptyString(payload.id);
+    const refundBankReferenceNumber = bankReferenceFromRefund(payload);
     const status = asNonEmptyLowercaseString(payload.status);
 
     if (status === 'processed' || status === 'pending') {
@@ -67,7 +151,12 @@ export async function createRazorpayRefund(
         `[refundService] refund ${refundId ?? 'unknown'} for payment ` +
           `${razorpayPaymentId}: status=${status} amount=${amountPaise} paise`,
       );
-      return { kind: 'processed', refundId };
+      return {
+        kind: 'processed',
+        refundId,
+        refundBankReferenceNumber,
+        ...(status === 'pending' ? { refundStatus: 'pending' as const } : {}),
+      };
     }
 
     const reason = `Razorpay refund returned an unexpected status: ${status ?? 'unknown'}`;
@@ -84,7 +173,12 @@ export async function createRazorpayRefund(
 }
 
 export type RefundLookup =
-  | { kind: 'found'; refundId: string }
+  | {
+      kind: 'found';
+      refundId: string;
+      refundBankReferenceNumber?: string;
+      refundStatus: 'pending' | 'processed';
+    }
   | { kind: 'none' }
   | { kind: 'unknown'; reason: string };
 
@@ -182,10 +276,25 @@ export async function findExistingRazorpayRefund(
     const pending = items.find(
       (item) => asNonEmptyLowercaseString(item.status) === 'pending',
     );
-    const adopted =
-      asNonEmptyString(processed?.id) ?? asNonEmptyString(pending?.id);
+    const adoptedRefund = processed ?? pending;
+    const adopted = asNonEmptyString(adoptedRefund?.id);
 
-    return adopted ? { kind: 'found', refundId: adopted } : { kind: 'none' };
+    return adopted
+      ? {
+          kind: 'found',
+          refundId: adopted,
+          ...(bankReferenceFromRefund(adoptedRefund)
+            ? {
+                refundBankReferenceNumber:
+                  bankReferenceFromRefund(adoptedRefund),
+              }
+            : {}),
+          refundStatus:
+            asNonEmptyLowercaseString(adoptedRefund?.status) === 'pending'
+              ? 'pending'
+              : 'processed',
+        }
+      : { kind: 'none' };
   } catch (err) {
     const reason = 'Razorpay refunds list was unreachable';
     logger.warn(
@@ -262,8 +371,15 @@ async function attemptRefundForOrder(
       `[refundService] order ${order.orderId}: adopting existing Razorpay ` +
         `refund ${existing.refundId} for payment ${razorpayPaymentId}`,
     );
-    await markOrderRefundProcessed(order.orderId, existing.refundId);
-    return { kind: 'processed', refundId: existing.refundId };
+    await persistRefundResult(order.orderId, existing);
+    return {
+      kind: 'processed',
+      refundId: existing.refundId,
+      refundBankReferenceNumber: existing.refundBankReferenceNumber,
+      ...(existing.refundStatus === 'pending'
+        ? { refundStatus: 'pending' as const }
+        : {}),
+    };
   }
   if (existing.kind === 'unknown') {
     logger.warn(
@@ -277,12 +393,78 @@ async function attemptRefundForOrder(
   const result = await createRazorpayRefund(razorpayPaymentId, amountPaise);
 
   if (result.kind === 'processed') {
-    await markOrderRefundProcessed(order.orderId, result.refundId);
+    await persistRefundResult(order.orderId, result);
     return result;
   }
 
   await markOrderRefundFailed(order.orderId, result.reason);
   return result;
+}
+
+async function persistRefundResult(
+  orderId: string,
+  result: {
+    refundId?: string;
+    refundBankReferenceNumber?: string;
+    refundStatus?: 'pending' | 'processed';
+  },
+): Promise<void> {
+  if (result.refundStatus === 'pending') {
+    await markOrderRefundProcessed(
+      orderId,
+      result.refundId,
+      result.refundBankReferenceNumber,
+      'pending',
+    );
+  } else if (result.refundBankReferenceNumber) {
+    await markOrderRefundProcessed(
+      orderId,
+      result.refundId,
+      result.refundBankReferenceNumber,
+    );
+  } else {
+    await markOrderRefundProcessed(orderId, result.refundId);
+  }
+}
+
+export async function refreshMissingRefundReferences(
+  orders: OrderDocument[],
+): Promise<void> {
+  const candidates = orders
+    .filter(
+      (order) =>
+        order.status === 'Cancelled' &&
+        (order.refundStatus === 'pending' ||
+          order.refundStatus === 'processed') &&
+        !order.refundBankReferenceNumber &&
+        Boolean(order.razorpayPaymentId),
+    )
+    .slice(0, 5);
+
+  for (const order of candidates) {
+    try {
+      const refundReference = order.refundId
+        ? await fetchRefundBankReferenceNumber(order.refundId)
+        : undefined;
+      const bankReferenceNumber =
+        refundReference ??
+        (order.razorpayPaymentId
+          ? await fetchPaymentBankReferenceNumber(order.razorpayPaymentId)
+          : undefined);
+      if (bankReferenceNumber) {
+        await markOrderRefundBankReferenceNumber(
+          order.orderId,
+          bankReferenceNumber,
+        );
+        order.refundBankReferenceNumber = bankReferenceNumber;
+      }
+    } catch (err) {
+      logger.warn(
+        `[refundService] bank reference refresh failed for ${order.orderId}:`,
+        err,
+      );
+    }
+  }
 }
 
 export async function requestRefundForOrder(
@@ -336,4 +518,7 @@ export async function retryPendingRefunds(): Promise<void> {
       );
     }
   }
+
+  const missingReferences = await listProcessedRefundsMissingBankReference();
+  await refreshMissingRefundReferences(missingReferences);
 }

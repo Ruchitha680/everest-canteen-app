@@ -4,12 +4,11 @@ import type { SegmentedToggleStyleOverrides } from './SegmentedToggle';
 
 export function createSegmentOverrides({
   colors,
-  shadow,
   radius,
   typography,
 }: Pick<
   Theme,
-  'colors' | 'shadow' | 'radius' | 'typography'
+  'colors' | 'radius' | 'typography'
 >): SegmentedToggleStyleOverrides {
   return {
     track: {
@@ -24,12 +23,9 @@ export function createSegmentOverrides({
       borderRadius: radius.field,
     },
     segmentActive: {
-      backgroundColor: colors.card,
-      shadowColor: shadow.shadowColor,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.06,
-      shadowRadius: 5,
-      elevation: 1,
+      backgroundColor: colors.accent,
+      borderWidth: 1,
+      borderColor: colors.accent,
     },
     label: {
       fontFamily: typography.family.semibold,
@@ -37,7 +33,7 @@ export function createSegmentOverrides({
       color: colors.muted,
     },
     labelActive: {
-      color: colors.text,
+      color: colors.onPrimary,
     },
   };
 }

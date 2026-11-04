@@ -187,6 +187,25 @@ export async function listOrdersAwaitingRefund(
   );
 }
 
+export async function listProcessedRefundsMissingBankReference(): Promise<
+  OrderDocument[]
+> {
+  const db = getCanteenFirestore();
+  const snapshot = await db
+    .collection('orders')
+    .where('status', '==', 'Cancelled')
+    .where('refundStatus', '==', 'processed')
+    .get();
+  return toMatchingOrders(snapshot.docs, (order) =>
+    Boolean(
+      order.status === 'Cancelled' &&
+      order.refundStatus === 'processed' &&
+      order.razorpayPaymentId &&
+      !order.refundBankReferenceNumber,
+    ),
+  );
+}
+
 export async function listOrdersForAutoCancel(
   now: Date = new Date(),
 ): Promise<FoundOrder[]> {
@@ -377,6 +396,8 @@ export async function transitionOrderToCancelled(
 export async function markOrderRefundProcessed(
   orderId: string,
   refundId?: string,
+  refundBankReferenceNumber?: string,
+  refundStatus: 'pending' | 'processed' = 'processed',
 ): Promise<void> {
   const found = await findOrderByOrderId(orderId);
   if (!found) {
@@ -388,13 +409,32 @@ export async function markOrderRefundProcessed(
     .collection('orders')
     .doc(found.id)
     .update({
-      refundStatus: 'processed',
-      refundProcessedAt: processedAt.toISOString(),
-      ...(found.data.status === 'Cancelled'
-        ? { expireAt: cancelledOrderRefundExpireAt(processedAt) }
+      refundStatus,
+      ...(refundStatus === 'processed'
+        ? {
+            refundProcessedAt: processedAt.toISOString(),
+            ...(found.data.status === 'Cancelled'
+              ? { expireAt: cancelledOrderRefundExpireAt(processedAt) }
+              : {}),
+          }
         : {}),
       ...(refundId ? { refundId } : {}),
+      ...(refundBankReferenceNumber ? { refundBankReferenceNumber } : {}),
     });
+}
+
+export async function markOrderRefundBankReferenceNumber(
+  orderId: string,
+  refundBankReferenceNumber: string,
+): Promise<void> {
+  const found = await findOrderByOrderId(orderId);
+  if (!found) {
+    return;
+  }
+  await getCanteenFirestore()
+    .collection('orders')
+    .doc(found.id)
+    .update({ refundBankReferenceNumber });
 }
 
 export async function markOrderRefundFailed(
@@ -430,6 +470,7 @@ export async function markOrderRefundByPaymentId(
   razorpayPaymentId: string,
   refundStatus: 'processed' | 'failed',
   refundId?: string,
+  refundBankReferenceNumber?: string,
 ): Promise<void> {
   const db = getCanteenFirestore();
   const snapshot = await db
@@ -442,14 +483,29 @@ export async function markOrderRefundByPaymentId(
     return;
   }
   const data = entry.data() as OrderDocument | undefined;
+  if (!data) {
+    return;
+  }
+  // Never downgrade an already-processed refund.
+  if (data.refundStatus === 'processed' && refundStatus === 'failed') {
+    return;
+  }
+  // Ignore duplicate events, unless they carry a bank reference to record.
   if (
-    !data ||
-    data.refundStatus === 'processed' ||
-    data.refundStatus === refundStatus
+    data.refundStatus === refundStatus &&
+    !(refundStatus === 'processed' && refundBankReferenceNumber)
   ) {
     return;
   }
   if (refundStatus === 'processed') {
+    // Already processed: just backfill identifiers, keep original timestamps/TTL.
+    if (data.refundStatus === 'processed') {
+      await entry.ref.update({
+        ...(refundId ? { refundId } : {}),
+        ...(refundBankReferenceNumber ? { refundBankReferenceNumber } : {}),
+      });
+      return;
+    }
     const processedAt = new Date();
     await entry.ref.update({
       refundStatus: 'processed',
@@ -458,6 +514,7 @@ export async function markOrderRefundByPaymentId(
         ? { expireAt: cancelledOrderRefundExpireAt(processedAt) }
         : {}),
       ...(refundId ? { refundId } : {}),
+      ...(refundBankReferenceNumber ? { refundBankReferenceNumber } : {}),
     });
     return;
   }

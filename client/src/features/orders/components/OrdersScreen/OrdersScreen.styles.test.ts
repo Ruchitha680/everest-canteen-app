@@ -36,4 +36,27 @@ describe('OrdersScreen responsive styles', () => {
     expect(label.fontSize).toBe(theme.typography.size.sm);
     expect(body.paddingHorizontal).toBe(theme.spacing.xl);
   });
+
+  it('paints the active status tab with the brand accent and ink label', () => {
+    const overrides = createOrdersSegmentOverrides(theme, { compact: false });
+    const active = StyleSheet.flatten(overrides.segmentActive);
+    const activeLabel = StyleSheet.flatten(overrides.labelActive);
+    const activeBadge = StyleSheet.flatten(overrides.badgeActive);
+    const activeBadgeText = StyleSheet.flatten(overrides.badgeTextActive);
+
+    expect(active.backgroundColor).toBe(theme.colors.accent);
+    expect(activeLabel.color).toBe(theme.colors.onPrimary);
+    expect(activeBadge.backgroundColor).toBe(theme.colors.textOnAccent);
+    expect(activeBadgeText.color).toBe(theme.colors.onPrimary);
+  });
+
+  it('keeps the accent active tab readable in dark mode', () => {
+    const dark = getTheme('dark');
+    const overrides = createOrdersSegmentOverrides(dark, { compact: false });
+    const active = StyleSheet.flatten(overrides.segmentActive);
+    const activeLabel = StyleSheet.flatten(overrides.labelActive);
+
+    expect(active.backgroundColor).toBe(dark.colors.accent);
+    expect(activeLabel.color).toBe(dark.colors.onPrimary);
+  });
 });

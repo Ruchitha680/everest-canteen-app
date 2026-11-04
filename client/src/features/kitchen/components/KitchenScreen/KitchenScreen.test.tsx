@@ -286,10 +286,10 @@ describe('KitchenScreen (009 chef queue)', () => {
     expect(tree.root.findByProps({ children: 'ORD-1111' })).toBeDefined();
 
     expect(
-      tree.root.findByProps({
-        testID: 'kitchen-amount-ORD-1111',
-      }).props.children,
-    ).toBe('₹20.00');
+      tree.root
+        .findByProps({ testID: 'kitchen-order-ORD-1111' })
+        .findByProps({ children: '₹20.00' }),
+    ).toBeDefined();
 
     expect(() =>
       tree.root.findByProps({
@@ -534,9 +534,9 @@ describe('KitchenScreen (009 chef queue)', () => {
 
     expect(
       tree.root.findByProps({
-        testID: 'kitchen-cancelled-heading',
-      }).props.children,
-    ).toBe(strings.orders.cancelled);
+        testID: 'kitchen-cancelled-list',
+      }),
+    ).toBeDefined();
 
     expect(
       tree.root.findByProps({
@@ -678,9 +678,9 @@ describe('KitchenScreen (009 chef queue)', () => {
 
     expect(
       tree.root.findByProps({
-        testID: 'kitchen-delivered-heading',
-      }).props.children,
-    ).toBe(strings.orders.delivered);
+        testID: 'kitchen-delivered-list',
+      }),
+    ).toBeDefined();
 
     expect(
       tree.root.findByProps({

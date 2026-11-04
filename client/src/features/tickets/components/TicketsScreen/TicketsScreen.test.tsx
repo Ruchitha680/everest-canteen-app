@@ -3,7 +3,7 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
 }));
 
 import { act } from 'react';
-import { FlatList, Text } from 'react-native';
+import { FlatList, StyleSheet, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { router } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import strings from '../../../../constants/strings.json';
 import { ApiError } from '../../../../services/api/apiClient';
 import { CartProvider } from '../../../cart/context/CartContext';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { getTheme } from '../../../../theme/theme';
 import {
   TicketsDataProvider,
   useTicketsData,
@@ -292,6 +293,9 @@ describe('TicketsScreen', () => {
     const open = findOne(tree, 'status-tab-open');
 
     expect(open.props.accessibilityState.selected).toBe(true);
+    expect(StyleSheet.flatten(open.props.style).backgroundColor).toBe(
+      getTheme('light').colors.accent,
+    );
   });
 
   it('resets to the Open tab when the screen regains focus after navigating away', async () => {
