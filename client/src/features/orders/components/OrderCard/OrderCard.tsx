@@ -179,7 +179,12 @@ export const OrderCard = memo(function OrderCard({
   };
 
   const actionButtons = showBadge ? null : (
-    <View style={[styles.headerActions, chefOngoingView && styles.chefOngoingActions]}>
+    <View
+      style={[
+        styles.headerActions,
+        chefOngoingView && styles.chefOngoingActions,
+      ]}
+    >
       {showHeaderCancel && onCancel ? (
         <Pressable
           onPress={onCancel}
@@ -200,12 +205,22 @@ export const OrderCard = memo(function OrderCard({
           {cancelling ? (
             <>
               <ActivityIndicator size="small" color={theme.colors.delete} />
-              <Text style={[styles.headerActionOutlineLabel, chefOngoingView && styles.chefOngoingButtonLabel]}>
+              <Text
+                style={[
+                  styles.headerActionOutlineLabel,
+                  chefOngoingView && styles.chefOngoingButtonLabel,
+                ]}
+              >
                 {strings.kitchen.cancelling}
               </Text>
             </>
           ) : (
-            <Text style={[styles.headerActionOutlineLabel, chefOngoingView && styles.chefOngoingButtonLabel]}>
+            <Text
+              style={[
+                styles.headerActionOutlineLabel,
+                chefOngoingView && styles.chefOngoingButtonLabel,
+              ]}
+            >
               {strings.kitchen.cancel}
             </Text>
           )}
@@ -234,13 +249,25 @@ export const OrderCard = memo(function OrderCard({
                 size="small"
                 color={theme.colors.textOnAccent}
               />
-              <Text style={[styles.headerActionSolidLabel, chefOngoingView && styles.chefOngoingButtonLabel]}>
+              <Text
+                style={[
+                  styles.headerActionSolidLabel,
+                  chefOngoingView && styles.chefOngoingButtonLabel,
+                ]}
+              >
                 {strings.kitchen.accepting}
               </Text>
             </>
           ) : (
-            <Text style={[styles.headerActionSolidLabel, chefOngoingView && styles.chefOngoingButtonLabel]}>
-              {chefOngoingView ? strings.kitchen.acceptOrder : strings.kitchen.accept}
+            <Text
+              style={[
+                styles.headerActionSolidLabel,
+                chefOngoingView && styles.chefOngoingButtonLabel,
+              ]}
+            >
+              {chefOngoingView
+                ? strings.kitchen.acceptOrder
+                : strings.kitchen.accept}
             </Text>
           )}
         </Pressable>
@@ -282,13 +309,25 @@ export const OrderCard = memo(function OrderCard({
 
   return (
     <View
-      style={[styles.card, chefDeliveredView && styles.chefDeliveredCard, chefCancelledView && styles.chefCancelledCard, chefOngoingView && styles.chefOngoingCard]}
+      style={[
+        styles.card,
+        chefDeliveredView && styles.chefDeliveredCard,
+        chefCancelledView && styles.chefCancelledCard,
+        chefOngoingView && styles.chefOngoingCard,
+      ]}
       testID={testIDs?.root ?? `order-card-${order.orderId}`}
     >
       <View style={styles.headerRow} testID="order-header">
         <View style={styles.orderIdBlock}>
           {!showRefundStatusCard ? (
-            <Text style={chefDeliveredView || chefCancelledView ? styles.deliveredOrderId : styles.orderId} numberOfLines={1}>
+            <Text
+              style={
+                chefDeliveredView || chefCancelledView
+                  ? styles.deliveredOrderId
+                  : styles.orderId
+              }
+              numberOfLines={1}
+            >
               {order.orderId}
             </Text>
           ) : null}
@@ -301,11 +340,25 @@ export const OrderCard = memo(function OrderCard({
         <View style={styles.headerEnd}>
           {showBadge ? (
             <View
-              style={[styles.badgeRow, toneStyles.row, chefDeliveredView && styles.deliveredBadge, chefCancelledView && styles.chefCancelledBadge]}
+              style={[
+                styles.badgeRow,
+                toneStyles.row,
+                chefDeliveredView && styles.deliveredBadge,
+                chefCancelledView && styles.chefCancelledBadge,
+              ]}
               testID={testIDs?.status ?? 'order-status-badge'}
             >
-              {!chefDeliveredView && !chefCancelledView ? <View style={[styles.badgeDot, toneStyles.dot]} /> : null}
-              <Text style={[styles.badge, toneStyles.text, (chefDeliveredView || chefCancelledView) && styles.deliveredBadgeText]}>
+              {!chefDeliveredView && !chefCancelledView ? (
+                <View style={[styles.badgeDot, toneStyles.dot]} />
+              ) : null}
+              <Text
+                style={[
+                  styles.badge,
+                  toneStyles.text,
+                  (chefDeliveredView || chefCancelledView) &&
+                    styles.deliveredBadgeText,
+                ]}
+              >
                 {statusView.label}
               </Text>
             </View>
@@ -314,18 +367,33 @@ export const OrderCard = memo(function OrderCard({
           )}
         </View>
       </View>
-      {chefDeliveredView || chefCancelledView || chefOngoingView || showContact ? (
+      {chefDeliveredView ||
+      chefCancelledView ||
+      chefOngoingView ||
+      showContact ? (
         <View style={styles.userRow}>
           <View style={styles.userIdentity}>
-            <Text style={chefDeliveredView || chefCancelledView || chefOngoingView ? styles.deliveredName : styles.userName}>{displayName}</Text>
+            <Text
+              style={
+                chefDeliveredView || chefCancelledView || chefOngoingView
+                  ? styles.deliveredName
+                  : styles.userName
+              }
+            >
+              {displayName}
+            </Text>
             {chefDeliveredView || chefCancelledView || chefOngoingView ? (
               <Text style={styles.timestamp} numberOfLines={1}>
                 {chefCancelledView
-                  ? formatCancelledTimestamp(order.cancelledAt ?? order.createdAt)
+                  ? formatCancelledTimestamp(
+                      order.cancelledAt ?? order.createdAt,
+                    )
                   : formatOrderTimestamp(order.createdAt)}
               </Text>
             ) : null}
-            {!chefDeliveredView && !chefCancelledView && !chefOngoingView ? <Text style={styles.userPhone}>{displayPhone}</Text> : null}
+            {!chefDeliveredView && !chefCancelledView && !chefOngoingView ? (
+              <Text style={styles.userPhone}>{displayPhone}</Text>
+            ) : null}
           </View>
         </View>
       ) : null}
@@ -340,11 +408,21 @@ export const OrderCard = memo(function OrderCard({
       <View style={styles.lines}>
         {order.items.map((line) => (
           <View key={line.itemId} style={styles.lineRow}>
-            <Text style={chefDeliveredView || chefCancelledView ? styles.deliveredLineLabel : styles.lineLabel}>
+            <Text
+              style={
+                chefDeliveredView || chefCancelledView
+                  ? styles.deliveredLineLabel
+                  : styles.lineLabel
+              }
+            >
               {`${line.quantity}× ${line.name}`}
             </Text>
             <Text
-              style={chefDeliveredView || chefCancelledView ? styles.deliveredLineAmount : styles.lineAmount}
+              style={
+                chefDeliveredView || chefCancelledView
+                  ? styles.deliveredLineAmount
+                  : styles.lineAmount
+              }
             >{`₹${(line.lineAmountPaise / 100).toFixed(2)}`}</Text>
           </View>
         ))}
@@ -404,12 +482,26 @@ export const OrderCard = memo(function OrderCard({
       {hasCookingRequest ? (
         <View
           testID={testIDs?.cookingRequest ?? 'cooking-request'}
-          style={chefOngoingView ? styles.chefOngoingCookingRequest : styles.cookingRequest}
+          style={
+            chefOngoingView
+              ? styles.chefOngoingCookingRequest
+              : styles.cookingRequest
+          }
         >
           {chefOngoingView ? (
-            <Text style={styles.chefOngoingCookingLabel}>{strings.orders.cookingInstructions}</Text>
+            <Text style={styles.chefOngoingCookingLabel}>
+              {strings.orders.cookingInstructions}
+            </Text>
           ) : null}
-          <Text style={chefOngoingView ? styles.chefOngoingCookingText : styles.cookingRequestText}>{order.cookingRequest}</Text>
+          <Text
+            style={
+              chefOngoingView
+                ? styles.chefOngoingCookingText
+                : styles.cookingRequestText
+            }
+          >
+            {order.cookingRequest}
+          </Text>
         </View>
       ) : null}
       {chefCancelledView ? (

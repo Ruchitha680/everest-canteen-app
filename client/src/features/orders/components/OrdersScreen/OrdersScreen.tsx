@@ -1,4 +1,3 @@
-import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useCallback, useMemo } from 'react';
 
 import { ScrollView, useWindowDimensions, View } from 'react-native';

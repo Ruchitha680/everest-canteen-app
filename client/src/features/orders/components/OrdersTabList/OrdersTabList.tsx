@@ -100,7 +100,9 @@ export function OrdersTabList({
                 <OrderCard
                   order={order}
                   showContact={false}
-                  footerButton={chefDeliveredView ? undefined : footerButtonFor(order)}
+                  footerButton={
+                    chefDeliveredView ? undefined : footerButtonFor(order)
+                  }
                   cancelledRefundView={cancelledRefundView}
                   chefDeliveredView={chefDeliveredView}
                   chefCancelledView={chefCancelledView}
@@ -111,7 +113,9 @@ export function OrdersTabList({
                 key={order.orderId}
                 order={order}
                 showContact={false}
-                footerButton={chefDeliveredView ? undefined : footerButtonFor(order)}
+                footerButton={
+                  chefDeliveredView ? undefined : footerButtonFor(order)
+                }
                 cancelledRefundView={cancelledRefundView}
                 chefDeliveredView={chefDeliveredView}
                 chefCancelledView={chefCancelledView}
