@@ -37,7 +37,7 @@ export const createStyles = (
       lineHeight: typography.lineHeight[16],
     },
     incrementSymbol: {
-      color: isDark ? palette.white : colors.accent,
+      color: isDark ? palette.white : palette.black,
     },
     textDisabled: {
       color: colors.disabled,
