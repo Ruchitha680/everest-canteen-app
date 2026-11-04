@@ -164,7 +164,7 @@ export const MenuItemCard = memo(function MenuItemCard({
               size={styles.actionIcon.fontSize}
               color={
                 item.isAvailable
-                  ? theme.colors.textOnAccent
+                  ? theme.colors.textOnSurface
                   : theme.colors.muted
               }
             />

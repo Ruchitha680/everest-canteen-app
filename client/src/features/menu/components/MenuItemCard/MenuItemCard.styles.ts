@@ -132,7 +132,7 @@ export const createStyles = (
     },
     availabilityActivePill: {
       backgroundColor: chefMenuTones.availableTint,
-      borderColor: chefMenuTones.availableBorder,
+      borderColor: colors.textOnSurface,
     },
     availabilityPausedPill: {
       borderColor: colors.textSecondary,
@@ -150,7 +150,7 @@ export const createStyles = (
       color: colors.text,
     },
     availabilityActiveLabel: {
-      color: colors.textOnAccent,
+      color: colors.textOnSurface,
     },
     availabilityPausedLabel: {
       color: colors.muted,
