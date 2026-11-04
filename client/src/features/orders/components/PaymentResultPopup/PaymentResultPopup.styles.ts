@@ -54,9 +54,8 @@ export function createStyles(
       justifyContent: 'center',
     },
     title: {
-      fontFamily: 'serif',
+      fontFamily: theme.typography.family.display,
       fontSize: responsive.scale(20),
-      fontWeight: '700',
       lineHeight: responsive.scale(26),
       color: theme.colors.heading,
       textAlign: 'center',
@@ -89,9 +88,8 @@ export function createStyles(
       color: theme.colors.textSecondary,
     },
     amountValue: {
-      fontFamily: 'serif',
+      fontFamily: theme.typography.family.display,
       fontSize: responsive.scale(16),
-      fontWeight: '700',
       color: theme.colors.heading,
     },
     actions: {
@@ -112,9 +110,8 @@ export function createStyles(
       justifyContent: 'center',
     },
     secondaryButtonText: {
-      fontFamily: theme.typography.family.bold,
+      fontFamily: theme.typography.family.semibold,
       fontSize: responsive.scale(12),
-      fontWeight: '700',
       color: theme.colors.heading,
       textAlign: 'center',
     },
@@ -128,9 +125,8 @@ export function createStyles(
       justifyContent: 'center',
     },
     primaryButtonText: {
-      fontFamily: theme.typography.family.bold,
+      fontFamily: theme.typography.family.semibold,
       fontSize: responsive.scale(12),
-      fontWeight: '700',
       color: theme.colors.onPrimary,
       textAlign: 'center',
     },
