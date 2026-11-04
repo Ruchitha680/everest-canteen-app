@@ -106,7 +106,9 @@ describe('PaymentResultPopup', () => {
 
     expect(tree.root.findByProps({ children: 'Amount paid' })).toBeDefined();
     expect(
-      tree.root.findByProps({ testID: 'payment-result-popup-secondary-action' }),
+      tree.root.findByProps({
+        testID: 'payment-result-popup-secondary-action',
+      }),
     ).toBeDefined();
     expect(
       tree.root.findByProps({ testID: 'payment-result-popup-primary-action' }),
