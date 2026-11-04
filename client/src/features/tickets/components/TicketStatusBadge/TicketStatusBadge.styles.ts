@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { scale as scaleValue } from '../../../../utils/responsive';
+import { BREAKPOINTS, scale as scaleValue } from '../../../../utils/responsive';
 import type { Theme } from '../../../../theme/theme';
 
 export type TicketStatusBadgeVariant = 'card' | 'sheet';
@@ -15,6 +15,7 @@ export const createStyles = (
   { variant, width }: TicketStatusBadgeStyleParams,
 ) => {
   const card = variant === 'card';
+  const phone = width < BREAKPOINTS.phone;
   const s = card
     ? (base: number) => scaleValue(width, base)
     : (base: number) => base;
@@ -27,7 +28,7 @@ export const createStyles = (
           justifyContent: 'center',
           height: s(spacing.lg + 22),
           borderRadius: radius.statusPill,
-          paddingHorizontal: spacing.md,
+          paddingHorizontal: phone ? spacing.sm : spacing.md,
           flexShrink: 1,
           minWidth: 0,
         }
@@ -48,7 +49,7 @@ export const createStyles = (
           flexShrink: 1,
           minWidth: 0,
           fontFamily: typography.family.semibold,
-          fontSize: typography.size.xs,
+          fontSize: phone ? typography.size[11] : typography.size.xs,
           textAlign: 'center',
         }
       : {
