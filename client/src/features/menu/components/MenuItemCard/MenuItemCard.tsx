@@ -162,7 +162,11 @@ export const MenuItemCard = memo(function MenuItemCard({
             <Feather
               name={availabilityIcon}
               size={styles.actionIcon.fontSize}
-              color={item.isAvailable ? theme.colors.text : theme.colors.muted}
+              color={
+                item.isAvailable
+                  ? theme.colors.textOnAccent
+                  : theme.colors.muted
+              }
             />
             <Text
               numberOfLines={1}

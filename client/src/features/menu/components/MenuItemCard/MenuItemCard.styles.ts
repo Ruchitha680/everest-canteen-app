@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
+import { chefMenuTones } from '../../theme/chefMenuTones';
 
 interface MenuItemCardStyleParams {
   scale: (base: number) => number;
@@ -130,7 +131,8 @@ export const createStyles = (
       opacity: 0.72,
     },
     availabilityActivePill: {
-      borderColor: colors.textSecondary,
+      backgroundColor: chefMenuTones.availableTint,
+      borderColor: chefMenuTones.availableBorder,
     },
     availabilityPausedPill: {
       borderColor: colors.textSecondary,
@@ -148,7 +150,7 @@ export const createStyles = (
       color: colors.text,
     },
     availabilityActiveLabel: {
-      color: colors.text,
+      color: colors.textOnAccent,
     },
     availabilityPausedLabel: {
       color: colors.muted,
