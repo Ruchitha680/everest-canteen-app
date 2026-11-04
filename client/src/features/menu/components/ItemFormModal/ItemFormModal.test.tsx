@@ -135,7 +135,7 @@ describe('ItemFormModal', () => {
     expect(
       tree.root.findByProps({ children: strings.menu.addItemTitle }).props.style
         .fontFamily,
-    ).toBe(getTheme('light').typography.family.semibold);
+    ).toBe(getTheme('light').typography.family.display);
     for (const testID of [
       'form-item-name',
       'form-item-description',
