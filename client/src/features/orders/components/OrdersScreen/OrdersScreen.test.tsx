@@ -42,6 +42,7 @@ jest.mock('../../../cart/services/cartStorage', () => ({
 }));
 
 import strings from '../../../../constants/strings.json';
+import { lightColors as colors } from '../../../../theme/colors';
 import {
   SessionProvider,
   useSession,
@@ -895,7 +896,7 @@ describe('OrdersScreen cancelled status tab', () => {
     ).toBeDefined();
   });
 
-  it('outlines the Reorder action on cancelled cards in white', async () => {
+  it('outlines the Reorder action on cancelled cards like the cancel action', async () => {
     const tree = await renderWithHistory([
       cancelledOrder('ORD-CANCELLED', 0, '2026-08-24T03:00:00.000Z'),
     ]);
@@ -912,7 +913,7 @@ describe('OrdersScreen cancelled status tab', () => {
     const style = StyleSheet.flatten(button.props.style({ pressed: false }));
 
     expect(style.backgroundColor).toBe('transparent');
-    expect(style.borderColor).toBe('#FFFFFF');
+    expect(style.borderColor).toBe(colors.cancelInk);
   });
 
   it('refetches from the API when the Cancelled tab opens, not just from cache', async () => {
