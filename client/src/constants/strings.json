@@ -305,8 +305,6 @@
   },
   "cart": {
     "viewCart": "View Cart",
-    "addedHeader": "Added to cart",
-    "addedMessage": "{qty} × {name} added to cart",
     "moreItems": "…"
   },
   "orders": {

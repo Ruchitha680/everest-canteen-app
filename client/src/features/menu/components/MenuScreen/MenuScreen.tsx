@@ -10,7 +10,6 @@ import { itemsForCategory } from '../../services/menuService';
 import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
 import { useCart } from '../../../cart/context/CartContext';
 import { useCartLines } from '../../../orders/hooks/useCartLines';
-import { useToast } from '../../../toast/context/ToastContext';
 import { useMenuData } from '../../context/MenuDataContext';
 import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
 import { MenuItemCard } from '../MenuItemCard/MenuItemCard';
@@ -150,7 +149,6 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
   );
 
   const { lines } = useCartLines();
-  const toast = useToast();
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -175,19 +173,8 @@ export function MenuScreen({ role, isCompact }: MenuScreenProps) {
       }
 
       handleIncrement(itemId);
-
-      toast.show(
-        strings.cart.addedMessage
-          .replace('{qty}', String(quantity))
-          .replace('{name}', item.name),
-        {
-          header: strings.cart.addedHeader,
-          type: 'success',
-          mergeKey: `cart-add-${itemId}`,
-        },
-      );
     },
-    [handleIncrement, toast],
+    [handleIncrement],
   );
   useEffect(() => {
     if (formItem !== null) {
