@@ -51,7 +51,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       borderColor: colors.border,
     },
     confirmButton: {
-      backgroundColor: colors.delete,
+      backgroundColor: colors.profileSolid,
     },
     cancelLabel: {
       fontFamily: typography.family.semibold,
@@ -61,6 +61,6 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     confirmLabel: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
-      color: colors.textOnAccent,
+      color: colors.profileSolidOn,
     },
   });
