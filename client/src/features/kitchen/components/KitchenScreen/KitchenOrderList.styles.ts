@@ -14,8 +14,9 @@ export const createStyles = (
       flex: 1,
     },
     heading: {
-      fontFamily: typography.family.extrabold,
-      fontSize: typography.size.sm,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[22],
+      lineHeight: typography.lineHeight[22],
       color: colors.heading,
       marginBottom: spacing.lg,
     },
