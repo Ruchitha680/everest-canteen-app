@@ -19,6 +19,7 @@ interface AppHeaderProps {
   status?: ServiceStatus;
   isSavingStatus?: boolean;
   onToggleStatus?: () => void;
+  ordersCount?: number;
   disabled?: boolean;
 }
 
@@ -31,6 +32,7 @@ export function AppHeader({
   status,
   isSavingStatus = false,
   onToggleStatus,
+  ordersCount = 0,
   disabled = false,
 }: AppHeaderProps) {
   const theme = useTheme();
@@ -63,6 +65,7 @@ export function AppHeader({
             onSelectTab={onSelectTab}
             disabled={disabled}
             compact={compact}
+            ordersCount={ordersCount}
             topInset={insets.top}
           />
         ) : null}

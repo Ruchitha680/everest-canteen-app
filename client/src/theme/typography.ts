@@ -4,6 +4,7 @@ import { fonts } from './fonts';
 export const SCREEN_TITLE_WIDE_BREAKPOINT = 900;
 
 export const fontSizeScale = {
+  11: 11,
   12: 12,
   14: 14,
   16: 16,
@@ -17,6 +18,7 @@ export const fontSizeScale = {
 } as const;
 
 export const lineHeightScale = {
+  11: 14,
   12: 16,
   14: 20,
   16: 22,

@@ -17,12 +17,14 @@ export function HeaderNav({
   onSelectTab,
   disabled,
   compact,
+  ordersCount = 0,
   topInset = 0,
 }: {
   activeTab: MenuTab;
   onSelectTab?: (tab: MenuTab) => void;
   disabled: boolean;
   compact: boolean;
+  ordersCount?: number;
   topInset?: number;
 }) {
   const theme = useTheme();
@@ -60,6 +62,12 @@ export function HeaderNav({
             >
               {tab.label}
             </Text>
+
+            {tab.id === 'orders' && ordersCount > 0 ? (
+              <View style={styles.ordersBadge} testID="nav-orders-badge">
+                <Text style={styles.ordersBadgeText}>{ordersCount}</Text>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
