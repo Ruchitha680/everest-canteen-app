@@ -26,13 +26,13 @@ export const createStyles = (theme: Theme, isCompact: boolean) => {
       marginBottom: spacing.l,
     },
     title: {
-      fontFamily: theme.typography.family.bold,
+      fontFamily: theme.typography.family.display,
       fontSize: isCompact
-        ? theme.typography.size[20]
-        : theme.typography.size[24],
+        ? theme.typography.size[24]
+        : theme.typography.size[28],
       lineHeight: isCompact
-        ? theme.typography.lineHeight[20]
-        : theme.typography.lineHeight[24],
+        ? theme.typography.lineHeight[24]
+        : theme.typography.lineHeight[28],
       color: theme.colors.introTitle,
       textAlign: 'left',
       marginBottom: spacing.s,

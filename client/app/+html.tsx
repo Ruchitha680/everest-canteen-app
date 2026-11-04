@@ -1,39 +1,59 @@
 import {
-  Poppins_400Regular,
-  Poppins_500Medium,
-  Poppins_600SemiBold,
-  Poppins_700Bold,
-  Poppins_800ExtraBold,
-} from '@expo-google-fonts/poppins';
+  Outfit_400Regular,
+  Outfit_500Medium,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+} from '@expo-google-fonts/outfit';
+import {
+  Fraunces_400Regular,
+  Fraunces_500Medium,
+  Fraunces_600SemiBold,
+  Fraunces_700Bold,
+} from '@expo-google-fonts/fraunces';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { ScrollViewStyleReset } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
 const FONT_FACES: { family: string; src: string | number; weight: number }[] = [
   {
-    family: 'Poppins_400Regular',
-    src: Poppins_400Regular,
+    family: 'Fraunces_400Regular',
+    src: Fraunces_400Regular,
     weight: 400,
   },
   {
-    family: 'Poppins_500Medium',
-    src: Poppins_500Medium,
+    family: 'Fraunces_500Medium',
+    src: Fraunces_500Medium,
     weight: 500,
   },
   {
-    family: 'Poppins_600SemiBold',
-    src: Poppins_600SemiBold,
+    family: 'Fraunces_600SemiBold',
+    src: Fraunces_600SemiBold,
     weight: 600,
   },
   {
-    family: 'Poppins_700Bold',
-    src: Poppins_700Bold,
+    family: 'Fraunces_700Bold',
+    src: Fraunces_700Bold,
     weight: 700,
   },
   {
-    family: 'Poppins_800ExtraBold',
-    src: Poppins_800ExtraBold,
-    weight: 800,
+    family: 'Outfit_400Regular',
+    src: Outfit_400Regular,
+    weight: 400,
+  },
+  {
+    family: 'Outfit_500Medium',
+    src: Outfit_500Medium,
+    weight: 500,
+  },
+  {
+    family: 'Outfit_600SemiBold',
+    src: Outfit_600SemiBold,
+    weight: 600,
+  },
+  {
+    family: 'Outfit_700Bold',
+    src: Outfit_700Bold,
+    weight: 700,
   },
   {
     family: 'MaterialSymbols_400Regular',
@@ -69,7 +89,8 @@ export default function RootLayout({ children }: PropsWithChildren) {
           href="/apple-touch-icon-180x180.png?v=2"
         />
         <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#E3A73B" />
+        <link rel="apple-touch-icon" href="/app-icon-192.png" />
+        <meta name="theme-color" content="#F5EDE2" />
         {FONT_FACES.map(({ family, src }) => (
           <link
             key={`preload-${family}`}
@@ -98,7 +119,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var mq=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)');function apply(){var color=mq&&mq.matches?'#1C1C1E':'#E3A73B';var d=document.documentElement;d.style.backgroundColor=color;if(document.body){document.body.style.backgroundColor=color;}var metas=document.querySelectorAll('meta[name=\"theme-color\"]');for(var i=0;i<metas.length;i++){metas[i].setAttribute('content',color);}}apply();if(mq){if(mq.addEventListener){mq.addEventListener('change',apply);}else if(mq.addListener){mq.addListener(apply);}}}catch(e){}})();",
+              "(function(){try{var mq=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)');function apply(){var color=mq&&mq.matches?'#1C1A17':'#F5EDE2';var d=document.documentElement;d.style.backgroundColor=color;if(document.body){document.body.style.backgroundColor=color;}var metas=document.querySelectorAll('meta[name=\"theme-color\"]');for(var i=0;i<metas.length;i++){metas[i].setAttribute('content',color);}}apply();if(mq){if(mq.addEventListener){mq.addEventListener('change',apply);}else if(mq.addListener){mq.addListener(apply);}}}catch(e){}})();",
           }}
         />
         <ScrollViewStyleReset />

@@ -26,8 +26,9 @@ export const createStyles = (
       marginBottom: 'auto',
     },
     title: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.lg,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[20],
+      lineHeight: typography.lineHeight[20],
       color: colors.heading,
       marginBottom: spacing.s,
     },
@@ -63,8 +64,9 @@ export const createStyles = (
       width: '100%',
     },
     sentTitle: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.lg,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[20],
+      lineHeight: typography.lineHeight[20],
       color: colors.heading,
       textAlign: 'center',
     },

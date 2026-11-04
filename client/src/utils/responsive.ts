@@ -15,6 +15,7 @@ export function scale(width: number, base: number): number {
 }
 
 export const BREAKPOINTS = {
+  narrowPhone: 360,
   phone: 600,
   tablet: 900,
 } as const;

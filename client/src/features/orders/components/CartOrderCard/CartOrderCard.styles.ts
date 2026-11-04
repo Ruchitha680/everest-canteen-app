@@ -39,7 +39,7 @@ export const createStyles = (
       borderColor: colors.cardBorderWarm,
     },
     noteHeading: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       lineHeight: typography.lineHeight[16],
       color: colors.heading,
@@ -80,7 +80,7 @@ export const createStyles = (
       paddingVertical: spacing.sm,
     },
     addMoreLabel: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       lineHeight: typography.lineHeight[14],
       color: colors.heading,
@@ -100,7 +100,7 @@ export const createStyles = (
       backgroundColor: colors.actionBg,
     },
     noteLabel: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       lineHeight: typography.lineHeight[14],
       color: colors.heading,

@@ -156,15 +156,15 @@ describe('LoginScreen', () => {
     mockSignIn.mockReset();
   });
 
-  it('renders the white wordmark on the brand header', async () => {
+  it('renders the charcoal wordmark on the brand header', async () => {
     const tree = await renderLoginScreen();
 
     const appName = tree.root.findByProps({ children: strings.auth.appName });
     const style = StyleSheet.flatten(appName.props.style);
 
-    expect(style.color).toBe(theme.palette.white);
-    expect(style.fontFamily).toBe(theme.typography.family.semibold);
-    expect(style.fontSize).toBe(theme.typography.size[40]);
+    expect(style.color).toBe(theme.colors.onPrimary);
+    expect(style.fontFamily).toBe(theme.typography.family.display);
+    expect(style.fontSize).toBe(theme.typography.size[30]);
   }, 15000);
 
   it('renders the brand logo badge like the verify screen header', async () => {
@@ -919,7 +919,7 @@ describe('LoginScreen theming & responsiveness', () => {
 
     const label = tree.root.findByProps({ children: strings.auth.signIn });
     expect(StyleSheet.flatten(label.props.style).color).toBe(
-      theme.palette.white,
+      theme.colors.onPrimary,
     );
   });
 
@@ -931,7 +931,7 @@ describe('LoginScreen theming & responsiveness', () => {
       children: strings.auth.appName,
     });
     expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(
-      theme.typography.size[40],
+      theme.typography.size[30],
     );
   });
 
@@ -958,12 +958,12 @@ describe('LoginScreen theming & responsiveness', () => {
     expect(StyleSheet.flatten(form.props.style).maxWidth).toBe(FORM_MAX_WIDTH);
   });
 
-  it('keeps the button label white in light mode too', async () => {
+  it('uses charcoal button label text on amber in light mode', async () => {
     const tree = await renderLoginScreen('light');
 
     const label = tree.root.findByProps({ children: strings.auth.signIn });
     expect(StyleSheet.flatten(label.props.style).color).toBe(
-      theme.palette.white,
+      theme.colors.onPrimary,
     );
   });
 });
@@ -982,16 +982,16 @@ describe('LoginScreen intro typography', () => {
     return currentTree!.root;
   }
 
-  it('styles the heading as a compact, wide-layout Poppins title', async () => {
+  it('styles the heading as a compact, wide-layout Fraunces title', async () => {
     currentTree = await renderLoginScreen('light');
 
     const style = StyleSheet.flatten(
       findText(strings.auth.welcomeTitle).props.style,
     );
 
-    expect(style.fontFamily).toBe(theme.typography.family.bold);
-    expect(style.fontSize).toBe(theme.typography.size[24]);
-    expect(style.lineHeight).toBe(theme.typography.lineHeight[24]);
+    expect(style.fontFamily).toBe(theme.typography.family.display);
+    expect(style.fontSize).toBe(theme.typography.size[28]);
+    expect(style.lineHeight).toBe(theme.typography.lineHeight[28]);
     expect(style.color).toBe(theme.colors.introTitle);
     expect(style.textAlign).toBe('left');
   });
@@ -1006,7 +1006,7 @@ describe('LoginScreen intro typography', () => {
     expect(contentStyle.alignItems).toBe('center');
   });
 
-  it('styles the subtitle as readable Poppins body text under the heading', async () => {
+  it('styles the subtitle as readable Outfit body text under the heading', async () => {
     currentTree = await renderLoginScreen('light');
 
     const style = StyleSheet.flatten(

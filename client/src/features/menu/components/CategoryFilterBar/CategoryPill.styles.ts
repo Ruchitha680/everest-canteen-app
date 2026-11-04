@@ -8,7 +8,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       alignItems: 'center',
       gap: spacing.sm,
       height: 44,
-      backgroundColor: colors.card,
+      backgroundColor: colors.chipOffBg,
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: radius.statusPill,
@@ -27,10 +27,10 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     label: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
-      color: colors.textSecondary,
+      color: colors.chipOffText,
     },
     labelActive: {
-      fontFamily: typography.family.bold,
-      color: colors.onPrimary,
+      fontFamily: typography.family.semibold,
+      color: colors.textOnAccent,
     },
   });

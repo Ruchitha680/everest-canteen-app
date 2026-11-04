@@ -1,4 +1,8 @@
-import { applyTicketUpdate, matchesFilters } from './ticketService';
+import {
+  applyTicketUpdate,
+  matchesFilters,
+  sortTicketsNewestFirst,
+} from './ticketService';
 import { ALL_CATEGORY_ID, type Ticket, type TicketFilters } from '../types';
 
 const base: Omit<Ticket, 'id'> = {
@@ -51,6 +55,49 @@ describe('ticketService', () => {
       expect(matchesFilters(ticket({ status: 'Resolved' }), undefined)).toBe(
         true,
       );
+    });
+  });
+
+  describe('sortTicketsNewestFirst', () => {
+    it('orders tickets by creation time descending', () => {
+      const oldest = ticket({
+        id: 'oldest',
+        createdAt: '2026-08-25T10:00:00.000Z',
+      });
+      const newest = ticket({
+        id: 'newest',
+        createdAt: '2026-11-04T11:10:57.378Z',
+      });
+      const middle = ticket({
+        id: 'middle',
+        createdAt: '2026-09-01T10:00:00.000Z',
+      });
+
+      expect(
+        sortTicketsNewestFirst([oldest, newest, middle]).map(
+          (entry) => entry.id,
+        ),
+      ).toEqual(['newest', 'middle', 'oldest']);
+    });
+
+    it('keeps undated tickets after dated tickets', () => {
+      const dated = ticket({
+        id: 'dated',
+        createdAt: '2026-11-04T11:10:57.378Z',
+      });
+      const undated = ticket({ id: 'undated', createdAt: null });
+
+      expect(
+        sortTicketsNewestFirst([undated, dated]).map((entry) => entry.id),
+      ).toEqual(['dated', 'undated']);
+    });
+
+    it('does not mutate the input list', () => {
+      const tickets = [ticket({ id: 'a' }), ticket({ id: 'b' })];
+
+      sortTicketsNewestFirst(tickets);
+
+      expect(tickets.map((entry) => entry.id)).toEqual(['a', 'b']);
     });
   });
 

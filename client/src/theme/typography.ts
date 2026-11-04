@@ -6,26 +6,34 @@ export const SCREEN_TITLE_WIDE_BREAKPOINT = 900;
 export const fontSizeScale = {
   11: 11,
   12: 12,
+  13: 13,
   14: 14,
+  15: 15,
   16: 16,
   18: 18,
   20: 20,
+  22: 22,
   24: 24,
   28: 28,
+  30: 30,
   32: 32,
   40: 40,
   48: 48,
 } as const;
 
 export const lineHeightScale = {
-  11: 14,
-  12: 16,
-  14: 20,
-  16: 22,
-  18: 24,
+  11: 14.3,
+  12: 16.8,
+  13: 18.2,
+  14: 19.6,
+  15: 22.5,
+  16: 24,
+  18: 23.4,
   20: 26,
-  24: 32,
-  28: 36,
+  22: 26.4,
+  24: 28.8,
+  28: 33.6,
+  30: 36,
   32: 40,
   40: 48,
   48: 56,
@@ -55,7 +63,10 @@ export function createTypography(colors: ColorTokenMap) {
     bold: fonts.bold,
     extrabold: fonts.extrabold,
     icon: fonts.icons,
-    display: fonts.bold,
+    display: fonts.display,
+    displayRegular: fonts.displayRegular,
+    displayMedium: fonts.displayMedium,
+    displayBold: fonts.displayBold,
   } as const;
 
   const role = (
@@ -72,57 +83,64 @@ export function createTypography(colors: ColorTokenMap) {
     ...wrap,
   });
 
-  const screenTitle = role(fonts.bold, 20, colors.heading, -0.2);
-  const sectionTitle = role(fonts.semibold, 18, colors.heading, -0.1);
-  const cardTitle = role(fonts.semibold, 16, colors.text);
-  const body = role(fonts.regular, 14, colors.text);
-  const smallBody = role(fonts.regular, 14, colors.muted);
-  const label = role(fonts.medium, 14, colors.heading, 0.1);
+  const displayXL = role(fonts.display, 30, colors.heading);
+  const heading1 = role(fonts.display, 28, colors.heading);
+  const heading2 = role(fonts.display, 24, colors.heading);
+  const heading3 = role(fonts.display, 22, colors.heading);
+  const dialogTitle = role(fonts.display, 20, colors.heading);
+  const cardTitle = role(fonts.semibold, 18, colors.text);
+  const bodyL = role(fonts.regular, 16, colors.text);
+  const bodyM = role(fonts.semibold, 15, colors.text);
+  const bodyS = role(fonts.regular, 14, colors.textSecondary);
+  const label = role(fonts.medium, 13, colors.heading);
+  const caption = role(fonts.medium, 12, colors.muted);
+  const micro = role(fonts.medium, 11, colors.text);
 
   const textStyles = {
-    screenTitle,
-    screenTitleWide: role(fonts.bold, 24, colors.heading, -0.25),
-    sectionTitle,
-    sectionHeading: sectionTitle,
-    modalHeading: sectionTitle,
-    categoryHeading: sectionTitle,
+    displayXL,
+    heading1,
+    heading2,
+    heading3,
+    dialogTitle,
+    bodyL,
+    bodyM,
+    bodyS,
+    micro,
+    screenTitle: heading2,
+    screenTitleWide: heading1,
+    sectionTitle: heading3,
+    sectionHeading: heading3,
+    modalHeading: dialogTitle,
+    categoryHeading: heading1,
     cardTitle,
-    itemTitle: cardTitle,
-    body,
-    nav: body,
-    smallBody,
-    subtitle: smallBody,
-    description: smallBody,
+    itemTitle: bodyL,
+    body: bodyL,
+    nav: bodyM,
+    smallBody: bodyS,
+    subtitle: bodyS,
+    description: bodyS,
     label,
-    fieldLabel: label,
-    caption: role(fonts.regular, 12, colors.muted, 0.1),
-    button: role(fonts.semibold, 14, colors.onPrimary, 0.1),
-    badge: role(fonts.medium, 12, colors.text, 0.15),
-    price: role(fonts.bold, 18, colors.accent),
-    input: role(fonts.regular, 16, colors.text),
-    link: role(fonts.medium, 14, colors.focus, 0.1),
+    fieldLabel: caption,
+    caption,
+    button: role(fonts.semibold, 15, colors.onPrimary),
+    badge: micro,
+    price: role(fonts.semibold, 18, colors.accent),
+    input: bodyL,
+    link: role(fonts.medium, 14, colors.focus),
     error: role(fonts.medium, 14, colors.error),
-    toastTitle: role(fonts.bold, 16, colors.text),
-    toastBody: role(fonts.regular, 14, colors.text),
-    appTitle: role(fonts.extrabold, 48, colors.onSplash, -0.4),
-    serifHeading: {
-      ...role(fonts.serif, 28, colors.heading),
-      fontWeight: '700' as const,
-    },
+    toastTitle: role(fonts.semibold, 16, colors.text),
+    toastBody: bodyS,
+    appTitle: role(fonts.display, 48, colors.onSplash),
+    serifHeading: role(fonts.display, 28, colors.heading),
     appTagline: role(fonts.medium, 16, colors.onSplash),
-    greeting: screenTitle,
-    categoryTab: role(fonts.semibold, 14, colors.text),
-    introTitle: role(
-      fonts.bold,
-      24,
-      colors.introTitle ?? colors.heading,
-      -0.25,
-    ),
+    greeting: heading2,
+    categoryTab: role(fonts.semibold, 13, colors.text),
+    introTitle: role(fonts.display, 24, colors.introTitle ?? colors.heading),
     introSubtitle: role(fonts.regular, 14, colors.introMuted ?? colors.muted),
-    formLabel: role(fonts.regular, 14, colors.text),
-    formValue: role(fonts.regular, 14, colors.text),
-    cardMeta: role(fonts.regular, 12, colors.muted),
-    tableHeader: role(fonts.semibold, 12, colors.muted, 0.1),
+    formLabel: label,
+    formValue: bodyL,
+    cardMeta: caption,
+    tableHeader: caption,
   } as const;
 
   return {

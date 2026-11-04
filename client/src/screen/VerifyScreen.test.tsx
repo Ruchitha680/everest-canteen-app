@@ -154,14 +154,14 @@ describe('VerifyScreen', () => {
 
     const brand = root.findByProps({ children: strings.auth.appName });
     const brandStyle = StyleSheet.flatten(brand.props.style);
-    expect(brandStyle.fontFamily).toBe(theme.typography.family.semibold);
-    expect(brandStyle.fontSize).toBe(theme.typography.size[40]);
+    expect(brandStyle.fontFamily).toBe(theme.typography.family.display);
+    expect(brandStyle.fontSize).toBe(theme.typography.size[30]);
 
     const title = root.findByProps({ children: strings.auth.verify.title });
     const titleStyle = StyleSheet.flatten(title.props.style);
     expect(titleStyle.fontFamily).toBe(theme.typography.family.display);
-    expect(titleStyle.fontSize).toBe(20);
-    expect(titleStyle.lineHeight).toBe(26);
+    expect(titleStyle.fontSize).toBe(24);
+    expect(titleStyle.lineHeight).toBe(28.8);
     expect(titleStyle.color).toBe(theme.colors.introTitle);
 
     const subtitle = root.findByProps({
@@ -170,7 +170,7 @@ describe('VerifyScreen', () => {
     const subtitleStyle = StyleSheet.flatten(subtitle.props.style);
     expect(subtitleStyle.fontFamily).toBe(theme.typography.family.regular);
     expect(subtitleStyle.fontSize).toBe(14);
-    expect(subtitleStyle.lineHeight).toBe(20);
+    expect(subtitleStyle.lineHeight).toBe(19.6);
     expect(subtitleStyle.color).toBe(theme.colors.introMuted);
 
     const backLink = root.findByProps({ testID: 'verify-back-to-login' });

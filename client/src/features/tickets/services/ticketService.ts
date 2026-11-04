@@ -20,6 +20,21 @@ export function matchesFilters(
   return true;
 }
 
+export function sortTicketsNewestFirst(tickets: Ticket[]): Ticket[] {
+  return [...tickets].sort((a, b) => {
+    if (a.createdAt === b.createdAt) {
+      return 0;
+    }
+    if (!a.createdAt) {
+      return 1;
+    }
+    if (!b.createdAt) {
+      return -1;
+    }
+    return b.createdAt.localeCompare(a.createdAt);
+  });
+}
+
 export function applyTicketUpdate(
   tickets: Ticket[],
   updated: Ticket,

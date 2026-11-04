@@ -2,13 +2,7 @@ import { getTheme } from './theme';
 
 const HEX = /^#[0-9A-F]{6}$/i;
 
-const HERO_TOKENS = [
-  'accent',
-  'textOnAccent',
-  'brandHeader',
-  'delete',
-  'error',
-] as const;
+const HERO_TOKENS = ['accent', 'textOnAccent', 'brandHeader'] as const;
 
 describe('theme', () => {
   it('exposes every design token group in each resolved mode', () => {
@@ -26,11 +20,56 @@ describe('theme', () => {
     });
   });
 
-  it('keeps brand yellow in both modes and light gray in the light map', () => {
+  it('keeps the specified amber brand and cream light background', () => {
     [getTheme('light'), getTheme('dark')].forEach((theme) => {
-      expect(theme.colors.accent).toBe('#E3A73B');
+      expect(theme.colors.accent).toBe('#ECA508');
     });
-    expect(Object.values(getTheme('light').colors)).toContain('#F7F7F7');
+    expect(getTheme('light').colors.bg).toBe('#F5EDE2');
+  });
+
+  it('matches the supplied light and dark theme color tokens', () => {
+    const light = getTheme('light').colors;
+    const dark = getTheme('dark').colors;
+
+    expect(light.onPrimary).toBe('#25231F');
+    expect(light.bg).toBe('#F5EDE2');
+    expect(light.card).toBe('#FFFFFF');
+    expect(light.inputBg).toBe('#FFFFFF');
+    expect(light.navBg).toBe('#FFFFFF');
+    expect(light.bgSoft).toBe('#F9EFDF');
+    expect(light.muted).toBe('#776E5D');
+    expect(light.divider).toBe('#E5DCCD');
+    expect(light.line).toBe('#25231F');
+    expect(light.tint).toBe('rgba(236, 165, 8, 0.14)');
+    expect(light.iconBg).toBe('#EDE4D6');
+    expect(light.track).toBe('#E5DCCD');
+    expect(light.chipOffBg).toBe('#FFFFFF');
+    expect(light.chipOffText).toBe('#25231F');
+    expect(light.green).toBe('#1E6B47');
+    expect(light.greenTint).toBe('#DDF3E7');
+    expect(light.red).toBe('#F05757');
+    expect(light.redTint).toBe('rgba(240, 87, 87, 0.14)');
+    expect(light.profileSolid).toBe('#B3261E');
+    expect(light.ticketSolid).toBe('#F05757');
+
+    expect(dark.bg).toBe('#1C1A17');
+    expect(dark.card).toBe('#3B372F');
+    expect(dark.inputBg).toBe('#3B372F');
+    expect(dark.navBg).toBe('#2A2722');
+    expect(dark.bgSoft).toBe('#2A2722');
+    expect(dark.text).toBe('#F5EDE2');
+    expect(dark.muted).toBe('#B5AB98');
+    expect(dark.divider).toBe('#4A463E');
+    expect(dark.line).toBe('#F5EDE2');
+    expect(dark.tint).toBe('rgba(236, 165, 8, 0.18)');
+    expect(dark.iconBg).toBe('#3B372F');
+    expect(dark.track).toBe('#4A463E');
+    expect(dark.chipOffBg).toBe('#33302A');
+    expect(dark.chipOffText).toBe('#F5EDE2');
+    expect(dark.green).toBe('#86EFAC');
+    expect(dark.greenTint).toBe('rgba(134, 239, 172, 0.16)');
+    expect(dark.red).toBe('#F97070');
+    expect(dark.redTint).toBe('rgba(249, 112, 112, 0.18)');
   });
 
   it('resolves the light map unless dark is requested', () => {
@@ -55,24 +94,24 @@ describe('theme', () => {
     HERO_TOKENS.forEach((token) => {
       expect(dark[token]).toBe(light[token]);
     });
-    expect(light.accent).toBe('#E3A73B');
-    expect(light.textOnAccent).toBe('#FFFFFF');
+    expect(light.accent).toBe('#ECA508');
+    expect(light.textOnAccent).toBe('#25231F');
   });
 
-  it('keeps text sitting on accent surfaces white in both modes', () => {
+  it('uses the specified charcoal text on amber surfaces in both modes', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 
-    expect(light.textOnAccent).toBe('#FFFFFF');
-    expect(dark.textOnAccent).toBe('#FFFFFF');
+    expect(light.textOnAccent).toBe('#25231F');
+    expect(dark.textOnAccent).toBe('#25231F');
   });
 
   it('keeps the brand accent available in both modes', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 
-    expect(light.accent).toBe('#E3A73B');
-    expect(dark.accent).toBe('#E3A73B');
+    expect(light.accent).toBe('#ECA508');
+    expect(dark.accent).toBe('#ECA508');
     expect(dark.accent).toBe(light.accent);
   });
 
@@ -80,8 +119,8 @@ describe('theme', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 
-    expect(light.loadingBackground).toBe('#E3A73B');
-    expect(dark.loadingBackground).toBe('#1C1C1E');
+    expect(light.loadingBackground).toBe('#ECA508');
+    expect(dark.loadingBackground).toBe('#1C1A17');
     expect(dark.loadingBackground).not.toBe(light.loadingBackground);
   });
 
@@ -89,7 +128,7 @@ describe('theme', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 
-    expect(light.onSplash).toBe('#212121');
+    expect(light.onSplash).toBe('#25231F');
     expect(dark.onSplash).toBe('#FFFFFF');
     expect(dark.onSplash).not.toBe(light.onSplash);
   });
@@ -107,7 +146,7 @@ describe('theme', () => {
     [getTheme('light'), getTheme('dark')].forEach((theme) => {
       const { appTitle, appTagline } = theme.typography.textStyles;
 
-      expect(appTitle.fontFamily).toBe(theme.typography.family.extrabold);
+      expect(appTitle.fontFamily).toBe(theme.typography.family.display);
       expect(appTitle.fontSize).toBe(48);
       expect(appTitle.color).toBe(theme.colors.onSplash);
 
@@ -121,16 +160,19 @@ describe('theme', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
     expect(dark.surface).not.toBe(light.surface);
-    expect(dark.card).toBe('#2A2A2C');
+    expect(dark.card).toBe('#3B372F');
+    expect(dark.inputBg).toBe('#3B372F');
+    expect(dark.navBg).toBe('#2A2722');
     expect(parseInt(dark.card.slice(1, 3), 16)).toBeLessThan(80);
     expect(dark.heading).not.toBe(light.heading);
     expect(dark.text).not.toBe(light.text);
   });
 
-  it('writes every raw hex exactly once inside the palette', () => {
+  it('keeps palette values in supported color formats', () => {
     const paletteValues = Object.values(getTheme('light').palette);
-    paletteValues.forEach((value) => expect(value).toMatch(HEX));
-    expect(new Set(paletteValues).size).toBe(paletteValues.length);
+    paletteValues.forEach((value) =>
+      expect(value).toMatch(/^(#[0-9A-F]{6}|rgba\(.+\))$/i),
+    );
   });
 
   it('sources every semantic color of BOTH maps from the palette', () => {
@@ -138,8 +180,11 @@ describe('theme', () => {
     const paletteValues = new Set<string>(Object.values(theme.palette));
     [theme.colors, getTheme('dark').colors].forEach((map) => {
       Object.entries(map).forEach(([name, value]) => {
-        if (name === 'overlay') {
+        if (value.startsWith('rgba(')) {
           expect(value).toMatch(/^rgba\(/);
+          if (name !== 'overlay') {
+            expect(paletteValues.has(value)).toBe(true);
+          }
           return;
         }
         expect([name, value]).toEqual([name, expect.stringMatching(HEX)]);
@@ -148,16 +193,18 @@ describe('theme', () => {
     });
   });
 
-  it('exposes Poppins text weights and icon glyphs by exact loadable names', () => {
+  it('exposes Outfit and Fraunces weights and icon glyphs by loadable names', () => {
     const family = getTheme('light').typography.family;
 
-    expect(family.regular).toBe('Poppins_400Regular');
-    expect(family.medium).toBe('Poppins_500Medium');
-    expect(family.semibold).toBe('Poppins_600SemiBold');
-    expect(family.bold).toBe('Poppins_700Bold');
-    expect(family.extrabold).toBe('Poppins_800ExtraBold');
+    expect(family.regular).toBe('Outfit_400Regular');
+    expect(family.medium).toBe('Outfit_500Medium');
+    expect(family.semibold).toBe('Outfit_600SemiBold');
+    expect(family.bold).toBe('Outfit_700Bold');
+    expect(family.display).toBe('Fraunces_600SemiBold');
+    expect(family.displayRegular).toBe('Fraunces_400Regular');
+    expect(family.displayMedium).toBe('Fraunces_500Medium');
+    expect(family.displayBold).toBe('Fraunces_700Bold');
     expect(family.icon).toBe('MaterialSymbols_400Regular');
-    expect(family.display).toBe(family.bold);
   });
 
   it('builds text styles only from active-mode fonts and colors', () => {
@@ -188,6 +235,15 @@ describe('theme', () => {
     ).toEqual(expect.arrayContaining([12, 14, 16, 18, 20, 24, 28, 32, 40, 48]));
     expect(typography.textStyles).toEqual(
       expect.objectContaining({
+        displayXL: expect.any(Object),
+        heading1: expect.any(Object),
+        heading2: expect.any(Object),
+        heading3: expect.any(Object),
+        dialogTitle: expect.any(Object),
+        bodyL: expect.any(Object),
+        bodyM: expect.any(Object),
+        bodyS: expect.any(Object),
+        micro: expect.any(Object),
         screenTitle: expect.any(Object),
         screenTitleWide: expect.any(Object),
         sectionTitle: expect.any(Object),
@@ -206,6 +262,25 @@ describe('theme', () => {
         toastBody: expect.any(Object),
       }),
     );
+    expect(typography.textStyles.displayXL.fontSize).toBe(30);
+    expect(typography.textStyles.displayXL.lineHeight).toBe(36);
+    expect(typography.textStyles.heading1.fontFamily).toBe(
+      'Fraunces_600SemiBold',
+    );
+    expect(typography.textStyles.bodyL.fontFamily).toBe('Outfit_400Regular');
+    expect(typography.textStyles.heading1.fontSize).toBe(28);
+    expect(typography.textStyles.heading1.lineHeight).toBe(33.6);
+    expect(typography.textStyles.heading2.fontSize).toBe(24);
+    expect(typography.textStyles.heading2.lineHeight).toBe(28.8);
+    expect(typography.textStyles.heading3.fontSize).toBe(22);
+    expect(typography.textStyles.heading3.lineHeight).toBe(26.4);
+    expect(typography.textStyles.dialogTitle.fontSize).toBe(20);
+    expect(typography.textStyles.cardTitle.fontSize).toBe(18);
+    expect(typography.textStyles.bodyL.fontSize).toBe(16);
+    expect(typography.textStyles.bodyM.fontSize).toBe(15);
+    expect(typography.textStyles.label.fontSize).toBe(13);
+    expect(typography.textStyles.caption.fontSize).toBe(12);
+    expect(typography.textStyles.micro.fontSize).toBe(11);
     expect(typography.size[14]).toBe(14);
     expect(typography.size[16]).toBe(16);
     expect(typography.iconSize.md).toBe(20);
@@ -218,7 +293,7 @@ describe('theme', () => {
     expect(dark.spacing).toEqual(light.spacing);
     expect(dark.radius).toEqual(light.radius);
     expect(dark.dimensions).toEqual(light.dimensions);
-    expect(dark.shadow).toEqual(light.shadow);
+    expect(dark.shadow).not.toEqual(light.shadow);
     Object.values(light.spacing).forEach((step) =>
       expect(step).toBeGreaterThan(0),
     );
@@ -235,18 +310,21 @@ describe('theme', () => {
 
     Object.values(typography.textStyles).forEach((style) => {
       expect(scaleSizes.has(style.fontSize)).toBe(true);
-      expect(Number.isInteger(style.lineHeight)).toBe(true);
+      expect(Number.isFinite(style.lineHeight)).toBe(true);
       expect(style.lineHeight).toBeGreaterThanOrEqual(style.fontSize);
       expect(style.lineHeight).toBe(typography.lineHeightFor(style.fontSize));
     });
   });
 
   it('renders shadows on both supported platforms', () => {
-    const shadow = getTheme('light').shadow;
-    expect(shadow.shadowColor).toBeDefined();
-    expect(shadow.shadowOffset).toBeDefined();
-    expect(typeof shadow.shadowOpacity).toBe('number');
-    expect(typeof shadow.shadowRadius).toBe('number');
-    expect(typeof shadow.elevation).toBe('number');
+    const lightShadow = getTheme('light').shadow;
+    const darkShadow = getTheme('dark').shadow;
+    expect(lightShadow.shadowColor).toBeDefined();
+    expect(lightShadow.shadowOffset).toBeDefined();
+    expect(typeof lightShadow.shadowOpacity).toBe('number');
+    expect(typeof lightShadow.shadowRadius).toBe('number');
+    expect(typeof lightShadow.elevation).toBe('number');
+    expect(lightShadow.boxShadow).toContain('rgba(37, 35, 31, 0.08)');
+    expect(darkShadow.boxShadow).toContain('rgba(245, 237, 226, 0.10)');
   });
 });

@@ -12,8 +12,9 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     },
     title: {
       ...typography.wrap,
-      fontFamily: typography.family.bold,
-      fontSize: typography.size.md,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[20],
+      lineHeight: typography.lineHeight[20],
       color: colors.heading,
     },
     disclaimer: {

@@ -33,8 +33,9 @@ export const createStyles = (
       marginBottom: scale(28),
     },
     title: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.xl,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[24],
+      lineHeight: typography.lineHeight[24],
       color: colors.heading,
       textAlign: 'center',
     },

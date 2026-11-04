@@ -104,8 +104,8 @@ describe('SplashScreen', () => {
 
     expect(lightBackground).toBe(light.colors.loadingBackground);
     expect(darkBackground).toBe(dark.colors.loadingBackground);
-    expect(lightBackground).toBe('#E3A73B');
-    expect(darkBackground).toBe('#1C1C1E');
+    expect(lightBackground).toBe('#ECA508');
+    expect(darkBackground).toBe('#1C1A17');
     expect(lightBackground).not.toBe(darkBackground);
   });
 
@@ -161,7 +161,9 @@ describe('SplashScreen', () => {
     const titleStyle = StyleSheet.flatten(title.props.style);
 
     expect(titleStyle).toEqual(theme.typography.textStyles.appTitle);
-    expect(String(titleStyle?.fontFamily)).toContain('Poppins');
+    expect(String(titleStyle?.fontFamily)).toBe(
+      theme.typography.family.display,
+    );
 
     const tagline = root.root.findByProps({
       children: strings.app.tagline,

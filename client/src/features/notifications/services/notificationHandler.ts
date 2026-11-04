@@ -1,5 +1,6 @@
 import { Image, NativeModules, Platform } from 'react-native';
 
+import { palette } from '../../../theme/colors';
 import { getNotificationsEnabledSync } from '../../profile/services/notificationPreference';
 import strings from '../../../constants/strings.json';
 
@@ -8,7 +9,7 @@ import appLogoSrc from '../../../../assets/images/e-canteen-logo.png';
 const TICKET_CHANNEL_ID = 'tickets';
 const ORDERS_CHANNEL_ID = 'orders';
 
-const NOTIFICATION_ACCENT_COLOR = '#E3A73B';
+const NOTIFICATION_ACCENT_COLOR = palette.brandYellow;
 
 function getAppLogoUri(): string | undefined {
   try {

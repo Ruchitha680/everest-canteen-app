@@ -53,7 +53,7 @@ export const createStyles = (
       color: colors.textSecondary,
     },
     totalAmount: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.lg,
       lineHeight: typography.lineHeight[20],
       color: colors.heading,

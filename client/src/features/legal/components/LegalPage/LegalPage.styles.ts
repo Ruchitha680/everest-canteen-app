@@ -48,7 +48,7 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       justifyContent: 'center',
     },
     headerTitle: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.display,
       fontSize: typography.size.md,
       color: colors.heading,
       flexShrink: 1,

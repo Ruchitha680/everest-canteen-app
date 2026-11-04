@@ -91,7 +91,7 @@ export function createStyles(
       gap: theme.spacing.xs,
     },
     header: {
-      fontFamily: theme.typography.family.bold,
+      fontFamily: theme.typography.family.semibold,
       fontSize: compact ? theme.typography.size.sm : theme.typography.size.md,
       lineHeight: compact
         ? theme.typography.lineHeight[14]

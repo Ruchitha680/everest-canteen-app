@@ -5,13 +5,18 @@ import { useEffect, useState } from 'react';
 import { Platform, useColorScheme, type ColorSchemeName } from 'react-native';
 
 import {
-  Poppins_400Regular,
-  Poppins_500Medium,
-  Poppins_600SemiBold,
-  Poppins_700Bold,
-  Poppins_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/poppins';
+  Outfit_400Regular,
+  Outfit_500Medium,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+} from '@expo-google-fonts/outfit';
+import {
+  Fraunces_400Regular,
+  Fraunces_500Medium,
+  Fraunces_600SemiBold,
+  Fraunces_700Bold,
+} from '@expo-google-fonts/fraunces';
+import { useFonts } from 'expo-font';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { FontDisplay } from 'expo-font';
 import { Stack, router } from 'expo-router';
@@ -43,15 +48,18 @@ import {
 } from '../src/features/notifications/services/notificationHandler';
 
 const WEB_FONT_FAMILIES = [
-  'Poppins_400Regular',
-  'Poppins_500Medium',
-  'Poppins_600SemiBold',
-  'Poppins_700Bold',
-  'Poppins_800ExtraBold',
+  'Fraunces_400Regular',
+  'Fraunces_500Medium',
+  'Fraunces_600SemiBold',
+  'Fraunces_700Bold',
+  'Outfit_400Regular',
+  'Outfit_500Medium',
+  'Outfit_600SemiBold',
+  'Outfit_700Bold',
   'MaterialSymbols_400Regular',
 ] as const;
 
-const WEB_FONT_WEIGHTS = [400, 500, 600, 700, 800] as const;
+const WEB_FONT_WEIGHTS = [400, 500, 600, 700] as const;
 
 function loadWebFontFamilies(fonts: FontFaceSet): void {
   for (const family of WEB_FONT_FAMILIES) {
@@ -183,24 +191,36 @@ function resolveBootstrapScheme(
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Poppins_400Regular: {
-      uri: Poppins_400Regular,
+    Fraunces_400Regular: {
+      uri: Fraunces_400Regular,
       display: FontDisplay.BLOCK,
     },
-    Poppins_500Medium: {
-      uri: Poppins_500Medium,
+    Fraunces_500Medium: {
+      uri: Fraunces_500Medium,
       display: FontDisplay.BLOCK,
     },
-    Poppins_600SemiBold: {
-      uri: Poppins_600SemiBold,
+    Fraunces_600SemiBold: {
+      uri: Fraunces_600SemiBold,
       display: FontDisplay.BLOCK,
     },
-    Poppins_700Bold: {
-      uri: Poppins_700Bold,
+    Fraunces_700Bold: {
+      uri: Fraunces_700Bold,
       display: FontDisplay.BLOCK,
     },
-    Poppins_800ExtraBold: {
-      uri: Poppins_800ExtraBold,
+    Outfit_400Regular: {
+      uri: Outfit_400Regular,
+      display: FontDisplay.BLOCK,
+    },
+    Outfit_500Medium: {
+      uri: Outfit_500Medium,
+      display: FontDisplay.BLOCK,
+    },
+    Outfit_600SemiBold: {
+      uri: Outfit_600SemiBold,
+      display: FontDisplay.BLOCK,
+    },
+    Outfit_700Bold: {
+      uri: Outfit_700Bold,
       display: FontDisplay.BLOCK,
     },
     MaterialSymbols_400Regular: {

@@ -21,7 +21,7 @@ export function createStyles(theme: Theme) {
       marginBottom: spacing.sm,
     },
     circleInitial: {
-      fontFamily: typography.family.extrabold,
+      fontFamily: typography.family.display,
       fontSize: typography.size.xxl,
       color: colors.textOnAccent,
     },
@@ -45,8 +45,9 @@ export function createStyles(theme: Theme) {
       marginTop: spacing.sm,
     },
     identityName: {
-      fontFamily: typography.family.bold,
-      fontSize: typography.size.lg,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[22],
+      lineHeight: typography.lineHeight[22],
       color: colors.heading,
       flexShrink: 1,
     },

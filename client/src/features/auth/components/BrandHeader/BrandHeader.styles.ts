@@ -11,7 +11,7 @@ import {
 } from '../../utils/layoutConstants';
 
 export const createStyles = (
-  { colors, palette, typography }: Theme,
+  { colors, typography }: Theme,
   variant: 'login' | 'signup',
   topInset: number = 0,
   scales?: (base: number) => number,
@@ -31,7 +31,7 @@ export const createStyles = (
       width: s(HEADER_BADGE_SIZE),
       height: s(HEADER_BADGE_SIZE),
       borderRadius: s(HEADER_BADGE_RADIUS),
-      backgroundColor: isLogin ? colors.badgeTint : colors.focusE,
+      backgroundColor: isLogin ? colors.iconBg : colors.focusE,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -40,10 +40,10 @@ export const createStyles = (
       height: s(HEADER_ICON_HEIGHT),
     },
     appName: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size[40],
-      lineHeight: typography.lineHeight[40],
-      color: isLogin ? palette.white : colors.textOnAccent,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[30],
+      lineHeight: typography.lineHeight[30],
+      color: colors.onPrimary,
     },
   });
 };

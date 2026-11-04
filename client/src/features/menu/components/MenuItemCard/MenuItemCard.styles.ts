@@ -44,7 +44,7 @@ export const createStyles = (
       opacity: 0.55,
     },
     name: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: colors.heading,
     },
@@ -60,7 +60,7 @@ export const createStyles = (
       gap: spacing.sm,
     },
     price: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: colors.accent,
     },

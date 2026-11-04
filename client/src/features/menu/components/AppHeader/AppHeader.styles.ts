@@ -26,8 +26,11 @@ export const createStyles = (
       gap: 2,
     },
     greeting: {
-      fontFamily: typography.family.bold,
-      fontSize: compact ? typography.size.lg : typography.size.xl,
+      fontFamily: typography.family.display,
+      fontSize: compact ? typography.size[24] : typography.size[28],
+      lineHeight: compact
+        ? typography.lineHeight[24]
+        : typography.lineHeight[28],
       color: colors.heading,
     },
     subtitle: {
@@ -44,7 +47,7 @@ export const createStyles = (
       borderRadius: radius.statusPill,
       paddingVertical: spacing.sm - 2,
       paddingHorizontal: spacing.md,
-      backgroundColor: colors.card,
+      backgroundColor: colors.navBg,
       borderWidth: 1,
       borderColor: colors.border,
     },
@@ -79,7 +82,7 @@ export const createStyles = (
       color: colors.card,
     },
     navLabelActive: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       color: colors.onPrimary,
     },
     navLabelDisabled: {
@@ -94,7 +97,7 @@ export const createStyles = (
       justifyContent: 'center',
     },
     avatarInitial: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.display,
       fontSize: typography.size.md,
       color: colors.textOnAccent,
     },
