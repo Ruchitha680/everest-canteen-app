@@ -28,10 +28,7 @@ export function createStyles(theme: Theme) {
     },
     title: {
       marginTop: spacing.lg,
-      fontFamily: typography.family.bold,
-      fontSize: typography.size.lg,
-      lineHeight: typography.lineHeight[20],
-      color: colors.heading,
+      ...typography.textStyles.dialogTitle,
       textAlign: 'center',
     },
     body: {
