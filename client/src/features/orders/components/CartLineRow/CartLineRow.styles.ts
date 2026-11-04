@@ -84,7 +84,7 @@ export const createStyles = (
       justifyContent: 'center',
     },
     price: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size[18],
       color: colors.heading,
     },
