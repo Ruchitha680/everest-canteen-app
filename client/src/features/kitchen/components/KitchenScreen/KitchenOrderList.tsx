@@ -97,6 +97,8 @@ export function KitchenOrderList({
               contact={contacts.get(order.uid)}
               testIDs={cancelledTestIds.get(order.orderId)}
               idToken={session.idToken}
+              chefCancelledView
+              cancelledRefundView
             />
           </Animated.View>
         ) : queueTab === 'delivered' ? (
@@ -109,6 +111,7 @@ export function KitchenOrderList({
               contact={contacts.get(order.uid)}
               testIDs={deliveredTestIds.get(order.orderId)}
               idToken={session.idToken}
+              chefDeliveredView
             />
           </Animated.View>
         ) : (
@@ -130,6 +133,7 @@ export function KitchenOrderList({
               }
               accepting={acceptingInProgress.has(order.orderId)}
               cancelling={cancellingInProgress.has(order.orderId)}
+              chefOngoingView
               testIDs={queueTestIds.get(order.orderId)}
               idToken={session.idToken}
             />
@@ -139,9 +143,6 @@ export function KitchenOrderList({
       ListHeaderComponent={
         queueTab === 'cancelled' ? (
           <>
-            <Text style={styles.heading} testID="kitchen-cancelled-heading">
-              {strings.orders.cancelled}
-            </Text>
             {cancelledList.length === 0 ? (
               <EmptyOrdersCard
                 message={strings.orders.cancelledEmpty}
@@ -151,9 +152,6 @@ export function KitchenOrderList({
           </>
         ) : queueTab === 'delivered' ? (
           <>
-            <Text style={styles.heading} testID="kitchen-delivered-heading">
-              {strings.orders.delivered}
-            </Text>
             {doneOrders.length === 0 && deliveredList.length === 0 ? (
               <EmptyOrdersCard
                 message={strings.orders.deliveredEmpty}

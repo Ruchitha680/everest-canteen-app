@@ -21,6 +21,8 @@ interface OrdersTabListProps {
   onReorder?: (order: OrderSummary) => void;
   reorderTone?: 'accent' | 'plain';
   cancelledRefundView?: boolean;
+  chefDeliveredView?: boolean;
+  chefCancelledView?: boolean;
 }
 
 export function OrdersTabList({
@@ -35,6 +37,8 @@ export function OrdersTabList({
   onReorder,
   reorderTone = 'accent',
   cancelledRefundView = false,
+  chefDeliveredView = false,
+  chefCancelledView = false,
 }: OrdersTabListProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -96,8 +100,10 @@ export function OrdersTabList({
                 <OrderCard
                   order={order}
                   showContact={false}
-                  footerButton={footerButtonFor(order)}
+                  footerButton={chefDeliveredView ? undefined : footerButtonFor(order)}
                   cancelledRefundView={cancelledRefundView}
+                  chefDeliveredView={chefDeliveredView}
+                  chefCancelledView={chefCancelledView}
                 />
               </Animated.View>
             ) : (
@@ -105,8 +111,10 @@ export function OrdersTabList({
                 key={order.orderId}
                 order={order}
                 showContact={false}
-                footerButton={footerButtonFor(order)}
+                footerButton={chefDeliveredView ? undefined : footerButtonFor(order)}
                 cancelledRefundView={cancelledRefundView}
+                chefDeliveredView={chefDeliveredView}
+                chefCancelledView={chefCancelledView}
               />
             ),
           )}

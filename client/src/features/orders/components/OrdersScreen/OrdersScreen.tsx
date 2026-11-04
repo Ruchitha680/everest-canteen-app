@@ -148,7 +148,8 @@ export function OrdersScreen() {
                 emptyMessage={strings.orders.deliveredEmpty}
                 testIDPrefix="orders-delivered"
                 animateRows
-                onReorder={handleReorder}
+                onReorder={session.role === 'chef' ? undefined : handleReorder}
+                chefDeliveredView={session.role === 'chef'}
               />
             ) : statusTab === 'cancelled' ? (
               <OrdersTabList
@@ -156,9 +157,10 @@ export function OrdersScreen() {
                 loaded={ordersLoaded}
                 emptyMessage={strings.orders.cancelledEmpty}
                 testIDPrefix="orders-cancelled"
-                onReorder={handleReorder}
+                onReorder={session.role === 'chef' ? undefined : handleReorder}
                 reorderTone="plain"
                 cancelledRefundView
+                chefCancelledView={session.role === 'chef'}
               />
             ) : (
               <>

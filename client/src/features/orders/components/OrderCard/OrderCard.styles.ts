@@ -21,6 +21,67 @@ export const createStyles = ({
       marginBottom: spacing.lg,
       ...shadow,
     },
+    chefDeliveredCard: {
+      borderWidth: 0,
+      borderRadius: 24,
+      padding: 24,
+      gap: 20,
+    },
+    chefOngoingCard: {
+      borderWidth: 0,
+      borderRadius: 28,
+      padding: 32,
+      gap: 24,
+    },
+    chefOngoingActions: {
+      width: '100%',
+      gap: 16,
+      flexDirection: 'row-reverse',
+    },
+    chefOngoingButton: {
+      minHeight: 50,
+      borderRadius: 24,
+      paddingHorizontal: 16,
+    },
+    chefOngoingAcceptButton: { flex: 2 },
+    chefOngoingCancelButton: { flex: 1 },
+    chefOngoingButtonLabel: {
+      fontSize: typography.size.md,
+    },
+    chefOngoingCookingRequest: {
+      alignSelf: 'stretch',
+      backgroundColor: colors.totalCream,
+      borderRadius: 24,
+      paddingHorizontal: 24,
+      paddingVertical: 20,
+      gap: 8,
+    },
+    chefOngoingCookingLabel: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.sm,
+      color: colors.text,
+    },
+    chefOngoingCookingText: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[24],
+      color: colors.text,
+      ...typography.wrap,
+    },
+    deliveredOrderId: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.md,
+      color: colors.heading,
+    },
+    deliveredBadge: {
+      backgroundColor: colors.pillCream,
+      minHeight: 40,
+      paddingHorizontal: 20,
+    },
+    deliveredBadgeText: {
+      color: colors.text,
+      fontSize: typography.size.sm,
+    },
     headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -98,6 +159,26 @@ export const createStyles = ({
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.text,
+    },
+    deliveredName: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.md,
+      color: colors.text,
+    },
+    deliveredLineLabel: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.md,
+      color: colors.text,
+    },
+    deliveredLineAmount: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.md,
+      color: colors.text,
+    },
+    deliveredAt: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.sm,
+      color: colors.muted,
     },
     userPhone: {
       fontFamily: typography.family.regular,
