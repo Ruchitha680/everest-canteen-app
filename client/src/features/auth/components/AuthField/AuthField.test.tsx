@@ -155,10 +155,10 @@ describe('AuthField', () => {
     expect(style.height).toBe(64);
     expect(style.borderRadius).toBe(radius.field);
     expect(style.backgroundColor).toBe(theme.colors.card);
-    expect(style.borderColor).toBe(theme.colors.border);
+    expect(style.borderColor).toBe(theme.colors.inputBorder);
   });
 
-  it('labels the field in the medium Poppins weight using the heading color', async () => {
+  it('labels the field in the medium Outfit weight using the heading color', async () => {
     const tree = await renderAuthField();
 
     const labelStyle = StyleSheet.flatten(
