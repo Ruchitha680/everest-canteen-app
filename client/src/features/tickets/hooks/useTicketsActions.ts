@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import strings from '../../../constants/strings.json';
 import { useToast } from '../../toast/context/ToastContext';
+import type { ToastOptions } from '../../toast/types';
 import type { Ticket, TicketCategoryId } from '../types';
 import type { useTicketsData } from '../context/TicketsDataContext';
 
@@ -37,8 +38,12 @@ export function useTicketsActions({
   const resolveInFlightRef = useRef(false);
   const deleteInFlightRef = useRef(false);
 
-  function showToast(message: string, header: string): void {
-    toast.show(message, { header, type: 'success' });
+  function showToast(
+    message: string,
+    header: string,
+    options?: Pick<ToastOptions, 'type' | 'icon'>,
+  ): void {
+    toast.show(message, { header, type: 'success', ...options });
   }
 
   const editInitialValues = useMemo(() => {
@@ -97,10 +102,13 @@ export function useTicketsActions({
       setIsFormModalVisible(false);
 
       showToast(
-        isEdit ? strings.tickets.updateSuccess : strings.tickets.reportSuccess,
+        isEdit
+          ? strings.tickets.updateSuccess
+          : strings.tickets.reportSuccess.replace('{title}', draft.title),
         isEdit
           ? strings.tickets.updateSuccessHeader
           : strings.tickets.reportSuccessHeader,
+        isEdit ? undefined : { type: 'warning', icon: 'success' },
       );
     }
 
@@ -124,6 +132,13 @@ export function useTicketsActions({
     setResolvingTicketId(null);
 
     setActionError(succeeded ? null : strings.tickets.actionFailed);
+    if (succeeded) {
+      const title = tickets.find((ticket) => ticket.id === ticketId)?.title;
+      showToast(
+        strings.tickets.resolveSuccess.replace('{title}', title ?? ticketId),
+        strings.tickets.resolveSuccessHeader,
+      );
+    }
   }
 
   const openDeleteForm = useCallback((ticketId: string) => {
@@ -178,9 +193,11 @@ export function useTicketsActions({
 
     if (succeeded) {
       setActionError(null);
+      const title = tickets.find((ticket) => ticket.id === ticketId)?.title;
       showToast(
-        strings.tickets.deleteSuccess,
+        strings.tickets.deleteSuccess.replace('{title}', title ?? ticketId),
         strings.tickets.deleteSuccessHeader,
+        { type: 'info', icon: 'delete' },
       );
     } else {
       setActionError(strings.tickets.actionFailed);

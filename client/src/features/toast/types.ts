@@ -1,9 +1,11 @@
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
+export type ToastIcon = ToastType | 'delete';
 
 export interface ToastProps {
   header: string;
   message: string;
   type?: ToastType;
+  icon?: ToastIcon;
   duration?: number;
   testID?: string;
   onDismiss?: () => void;
@@ -14,6 +16,7 @@ export interface ToastMessage {
   message: string;
   header?: string;
   type?: ToastType;
+  icon?: ToastIcon;
   duration?: number;
   mergeKey?: string;
 }
@@ -21,6 +24,7 @@ export interface ToastMessage {
 export interface ToastOptions {
   header?: string;
   type?: ToastType;
+  icon?: ToastIcon;
   duration?: number;
   mergeKey?: string;
 }

@@ -65,6 +65,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             message,
             header: options?.header ?? active.header,
             type: options?.type ?? active.type,
+            icon: options?.icon ?? active.icon,
             duration: options?.duration ?? active.duration,
           };
           setCurrent(activeRef.current);
@@ -81,6 +82,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             message,
             header: options?.header ?? queued.header,
             type: options?.type ?? queued.type,
+            icon: options?.icon ?? queued.icon,
             duration: options?.duration ?? queued.duration,
           };
           return true;
@@ -92,6 +94,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         message,
         header: options?.header,
         type: options?.type,
+        icon: options?.icon,
         duration: options?.duration,
         mergeKey,
       };
@@ -129,6 +132,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           header={current.header ?? 'Notice'}
           message={current.message}
           type={current.type ?? 'info'}
+          icon={current.icon}
           duration={current.duration ?? DEFAULT_TOAST_DURATION_MS}
           onDismiss={advance}
           testID="global-toast"

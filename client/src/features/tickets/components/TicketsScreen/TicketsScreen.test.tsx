@@ -1018,10 +1018,11 @@ describe('TicketsScreen', () => {
       expect(exists(tree, 'confirm-dialog')).toBe(false);
 
       expect(mockShowToast).toHaveBeenCalledWith(
-        strings.tickets.deleteSuccess,
+        strings.tickets.deleteSuccess.replace('{title}', 'Fan noisy'),
         {
           header: strings.tickets.deleteSuccessHeader,
-          type: 'success',
+          type: 'info',
+          icon: 'delete',
         },
       );
     });

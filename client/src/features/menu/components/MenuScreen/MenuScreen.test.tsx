@@ -379,19 +379,16 @@ describe('MenuScreen', () => {
     }
   });
 
-  it('keeps the add-to-cart toast quantity in sync with the cart', async () => {
+  it('updates cart quantity without showing an add-to-cart toast', async () => {
     const tree = await renderMenu('user');
-    const itemId = distinctCardIds(tree)[0]!.replace('menu-item-', '');
-    const item = MENU_ITEMS.find((entry) => entry.id === itemId)!;
-    const messageFor = (quantity: number) =>
-      strings.cart.addedMessage
-        .replace('{qty}', String(quantity))
-        .replace('{name}', item.name);
 
     await act(async () => {
       findOne(tree, 'quantity-stepper-increment').props.onPress();
     });
-    expect(texts(tree)).toContain(messageFor(1));
+    expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(1);
+    expect(tree.root.findAllByProps({ testID: 'global-toast' })).toHaveLength(
+      0,
+    );
 
     jest.useFakeTimers();
     try {
@@ -403,7 +400,9 @@ describe('MenuScreen', () => {
       });
 
       expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(2);
-      expect(texts(tree)).toContain(messageFor(2));
+      expect(tree.root.findAllByProps({ testID: 'global-toast' })).toHaveLength(
+        0,
+      );
     } finally {
       jest.useRealTimers();
     }
