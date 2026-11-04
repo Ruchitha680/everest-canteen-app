@@ -7,12 +7,13 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#E3A73B",
-  "theme_color": "#E3A73B",
+
+  "background_color": "#ECA508",
+  "theme_color": "#ECA508",
   "user_preferences": {
     "color_scheme_dark": {
-      "background_color": "#1C1C1E",
-      "theme_color": "#1C1C1E"
+      "background_color": "#1C1A17",
+      "theme_color": "#1C1A17"
     }
   },
   "related_applications": [
