@@ -1,15 +1,38 @@
 import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
+import { BREAKPOINTS } from '../../../../utils/responsive';
 
 export const createStyles = (
   { colors, dimensions, spacing, radius, typography }: Theme,
-  sizes: { scale: (base: number) => number; phone: boolean } = {
+  sizes: {
+    scale: (base: number) => number;
+    phone: boolean;
+    width?: number;
+  } = {
     scale: (base: number) => Math.round(base),
     phone: false,
   },
 ) => {
   const s = sizes.scale;
+  const narrow =
+    sizes.phone &&
+    (sizes.width ?? Number.POSITIVE_INFINITY) < BREAKPOINTS.narrowPhone;
+  const actionGap = narrow
+    ? spacing.xs / 2
+    : sizes.phone
+      ? spacing.xs
+      : spacing.sm;
+  const actionPaddingX = narrow
+    ? spacing.xs / 2
+    : sizes.phone
+      ? spacing.xs
+      : spacing.md;
+  const actionFontSize = narrow
+    ? typography.size[11]
+    : sizes.phone
+      ? typography.size[12]
+      : typography.size.sm;
   const actionPillHeight = s(spacing.lg + 22);
   return StyleSheet.create({
     card: {
@@ -64,9 +87,9 @@ export const createStyles = (
     },
     title: {
       ...typography.wrap,
-      fontFamily: typography.family.bold,
-      fontSize: typography.size.md,
-      lineHeight: typography.lineHeight[16],
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size[18],
+      lineHeight: typography.lineHeight[18],
       color: colors.heading,
     },
     metaStack: {
@@ -76,8 +99,10 @@ export const createStyles = (
     },
     actionRow: {
       flexDirection: 'row',
+      flexWrap: 'nowrap',
       alignItems: 'center',
-      gap: spacing.sm,
+      gap: actionGap,
+      width: '100%',
     },
     metaLine: {
       flexDirection: 'row',
@@ -116,16 +141,17 @@ export const createStyles = (
       borderColor: colors.green,
       backgroundColor: colors.lightGreen,
       borderRadius: radius.button,
-      paddingHorizontal: spacing.md,
+      paddingHorizontal: actionPaddingX,
       flexShrink: 1,
       minWidth: 0,
       maxWidth: '100%',
+      ...(sizes.phone ? { flexGrow: 1 } : {}),
     },
     resolveLabel: {
       flexShrink: 1,
       minWidth: 0,
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      fontSize: actionFontSize,
       color: colors.green,
       textAlign: 'center',
     },
@@ -138,16 +164,17 @@ export const createStyles = (
       borderColor: colors.border,
       backgroundColor: colors.actionBg,
       borderRadius: radius.button,
-      paddingHorizontal: spacing.md,
+      paddingHorizontal: actionPaddingX,
       flexShrink: 1,
       minWidth: 0,
       maxWidth: '100%',
+      ...(sizes.phone ? { flexGrow: 1 } : {}),
     },
     actionLabel: {
       flexShrink: 1,
       minWidth: 0,
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      fontSize: actionFontSize,
       color: colors.textSecondary,
       textAlign: 'center',
     },
