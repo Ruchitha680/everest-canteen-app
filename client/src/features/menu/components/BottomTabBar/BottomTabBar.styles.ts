@@ -8,7 +8,7 @@ export const createStyles = (
   StyleSheet.create({
     bar: {
       flexDirection: 'row',
-      backgroundColor: colors.card,
+      backgroundColor: colors.navBg,
       borderTopWidth: 1,
       borderTopColor: colors.border,
       paddingTop: spacing.sm + 2,
@@ -25,10 +25,6 @@ export const createStyles = (
       alignItems: 'center',
       gap: 2,
       paddingVertical: spacing.xs,
-      borderRadius: radius.statusPill,
-    },
-    tabActive: {
-      backgroundColor: colors.accent,
     },
     tabDisabled: {
       opacity: 0.5,
@@ -36,6 +32,12 @@ export const createStyles = (
     emojiWrap: {
       alignItems: 'center',
       justifyContent: 'center',
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs / 2,
+      borderRadius: radius.statusPill,
+    },
+    emojiWrapActive: {
+      backgroundColor: colors.accent,
     },
     emoji: {
       fontSize: typography.size.md,
@@ -62,10 +64,6 @@ export const createStyles = (
       fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
       color: colors.muted,
-    },
-    labelActive: {
-      fontFamily: typography.family.bold,
-      color: colors.onPrimary,
     },
     labelDisabled: {
       color: colors.muted,
