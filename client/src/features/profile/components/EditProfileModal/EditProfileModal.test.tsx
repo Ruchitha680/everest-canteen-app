@@ -14,6 +14,7 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { getTheme } from '../../../../theme/theme';
 import type { ProfileView } from '../../types';
 import { EditProfileModal } from './EditProfileModal';
+import { createStyles } from './EditProfileModal.styles';
 import { NAME_MAX_LENGTH } from '../../../../utils/validation';
 
 const PROFILE: ProfileView = {
@@ -75,6 +76,16 @@ beforeEach(() => {
 });
 
 describe('EditProfileModal', () => {
+  it('adds theme spacing between fields and action buttons', () => {
+    const theme = getTheme('light');
+    const styles = createStyles(theme);
+
+    expect(StyleSheet.flatten(styles.fieldsGroup).gap).toBe(theme.spacing.lg);
+    expect(StyleSheet.flatten(styles.actionsRow).marginTop).toBe(
+      theme.spacing.sm,
+    );
+  });
+
   it('prefills name and phone fields from the current profile', async () => {
     const tree = await renderModal();
 

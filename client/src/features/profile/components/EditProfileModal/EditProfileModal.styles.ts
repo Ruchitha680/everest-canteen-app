@@ -50,6 +50,9 @@ export function createStyles(theme: Theme) {
     fieldGroup: {
       gap: spacing.xs,
     },
+    fieldsGroup: {
+      gap: spacing.lg,
+    },
     infoText: {
       color: colors.error,
       textAlign: 'center',
@@ -63,6 +66,7 @@ export function createStyles(theme: Theme) {
       justifyContent: 'space-between',
       alignItems: 'center',
       gap: spacing.md,
+      marginTop: spacing.sm,
     },
     actionButton: {
       flex: 1,

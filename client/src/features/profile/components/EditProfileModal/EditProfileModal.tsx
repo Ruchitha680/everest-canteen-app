@@ -64,39 +64,41 @@ export function EditProfileModal({
                 {strings.profile.editSheetTitle}
               </AppText>
 
-              <View style={styles.fieldGroup} testID="edit-field-name">
-                <TextInputField
-                  label={strings.profile.rows.fullName}
-                  value={fullName}
-                  onChangeText={updateName}
-                  editable={!saving}
-                  maxLength={NAME_MAX_LENGTH}
-                  testID="edit-input-name"
-                  error={fieldErrors.fullName}
-                  returnKeyType="next"
-                  style={styles.field}
-                  labelStyle={styles.inputLabel}
-                  selectTextOnFocus
-                />
-              </View>
+              <View style={styles.fieldsGroup}>
+                <View style={styles.fieldGroup} testID="edit-field-name">
+                  <TextInputField
+                    label={strings.profile.rows.fullName}
+                    value={fullName}
+                    onChangeText={updateName}
+                    editable={!saving}
+                    maxLength={NAME_MAX_LENGTH}
+                    testID="edit-input-name"
+                    error={fieldErrors.fullName}
+                    returnKeyType="next"
+                    style={styles.field}
+                    labelStyle={styles.inputLabel}
+                    selectTextOnFocus
+                  />
+                </View>
 
-              <View style={styles.fieldGroup} testID="edit-field-phone">
-                <TextInputField
-                  label={strings.profile.rows.phone}
-                  value={phoneNumber}
-                  onChangeText={updatePhone}
-                  keyboardType="phone-pad"
-                  editable={!saving}
-                  testID="edit-input-phone"
-                  error={fieldErrors.phoneNumber}
-                  returnKeyType="done"
-                  style={styles.field}
-                  labelStyle={styles.inputLabel}
-                  onSubmitEditing={() => {
-                    void save();
-                  }}
-                  selectTextOnFocus
-                />
+                <View style={styles.fieldGroup} testID="edit-field-phone">
+                  <TextInputField
+                    label={strings.profile.rows.phone}
+                    value={phoneNumber}
+                    onChangeText={updatePhone}
+                    keyboardType="phone-pad"
+                    editable={!saving}
+                    testID="edit-input-phone"
+                    error={fieldErrors.phoneNumber}
+                    returnKeyType="done"
+                    style={styles.field}
+                    labelStyle={styles.inputLabel}
+                    onSubmitEditing={() => {
+                      void save();
+                    }}
+                    selectTextOnFocus
+                  />
+                </View>
               </View>
 
               {infoMessage ? (
