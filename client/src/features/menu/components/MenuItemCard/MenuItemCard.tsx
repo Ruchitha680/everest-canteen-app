@@ -6,6 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import strings from '../../../../constants/strings.json';
 import { motion } from '../../../../theme/motion';
+import { haptics } from '../../../../utils/haptics';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
 import type { MenuItem } from '../../types';
@@ -94,26 +95,73 @@ export const MenuItemCard = memo(function MenuItemCard({
                 )}
               </Text>
             ) : null}
-            <View style={styles.priceRow}>
-              <Text style={styles.price}>{`₹${item.price}`}</Text>
-            </View>
+            {isChef ? (
+              <View style={styles.priceRow}>
+                <Text style={styles.price}>{`₹${item.price}`}</Text>
+              </View>
+            ) : null}
           </View>
           {!isChef ? (
-            <View style={styles.stepperRow}>
-              <QuantityStepper
-                disabled={unavailable}
-                quantity={quantity}
-                min={item.minQuantity ?? undefined}
-                allowEmpty
-                collapseAtMin
-                max={item.maxQuantity ?? DEFAULT_MAX_QUANTITY}
-                onIncrement={
-                  onIncrement ? () => onIncrement(item.id) : () => {}
-                }
-                onDecrement={
-                  onDecrement ? () => onDecrement(item.id) : () => {}
-                }
-              />
+            <View style={styles.footerRow} testID={`menu-footer-${item.id}`}>
+              <Text style={styles.price}>{`₹${item.price}`}</Text>
+              <View style={styles.actionSlot}>
+                {unavailable ? (
+                  <Pressable
+                    testID={`add-to-cart-${item.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.name} ${strings.menu.unavailableToday}`}
+                    accessibilityState={{ disabled: true }}
+                    disabled
+                    style={styles.unavailableLabel}
+                  >
+                    <Text style={styles.unavailableLabelText}>
+                      {strings.menu.unavailableToday}
+                    </Text>
+                  </Pressable>
+                ) : quantity === 0 ? (
+                  <Pressable
+                    testID={`add-to-cart-${item.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={strings.menu.addToCartAccessibilityLabel.replace(
+                      '{name}',
+                      item.name,
+                    )}
+                    accessibilityState={{ disabled: false }}
+                    onPress={() => {
+                      haptics.light();
+                      onIncrement?.(item.id);
+                    }}
+                    style={({ pressed }) => [
+                      styles.addButton,
+                      pressed && styles.actionPressed,
+                    ]}
+                  >
+                    <Feather
+                      name="plus"
+                      size={16}
+                      color={theme.colors.onPrimary}
+                    />
+                    <Text style={styles.addButtonLabel}>
+                      {strings.menu.addToCart}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <QuantityStepper
+                    disabled={unavailable}
+                    quantity={quantity}
+                    min={item.minQuantity ?? undefined}
+                    allowEmpty
+                    collapseAtMin
+                    max={item.maxQuantity ?? DEFAULT_MAX_QUANTITY}
+                    onIncrement={
+                      onIncrement ? () => onIncrement(item.id) : () => {}
+                    }
+                    onDecrement={
+                      onDecrement ? () => onDecrement(item.id) : () => {}
+                    }
+                  />
+                )}
+              </View>
             </View>
           ) : null}
         </View>

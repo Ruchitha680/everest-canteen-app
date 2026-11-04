@@ -4,6 +4,7 @@ import renderer from 'react-test-renderer';
 import strings from '../../../../constants/strings.json';
 import { TooltipHostProvider } from '../../../../components/Tooltip/context/TooltipHost';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { getTheme } from '../../../../theme/theme';
 import type { MenuItem } from '../../types';
 import { MenuItemCard } from './MenuItemCard';
 
@@ -132,7 +133,7 @@ describe('MenuItemCard', () => {
     expect(increments).toBe(1);
   });
 
-  it('badges unavailable items and disables their stepper', async () => {
+  it('badges unavailable items and disables their Add button', async () => {
     const tree = await renderCard(
       <MenuItemCard item={unavailableItem} role="user" />,
     );
@@ -141,10 +142,103 @@ describe('MenuItemCard', () => {
       tree.root.findByProps({ children: strings.menu.unavailableBadge }),
     ).toBeDefined();
 
+    const add = tree.root.findByProps({
+      testID: `add-to-cart-${unavailableItem.id}`,
+    });
+    expect(add.props.accessibilityState.disabled).toBe(true);
+    expect(add.props.onPress).toBeUndefined();
+  });
+
+  it('shows a themed Add button instead of the stepper when the cart is empty', async () => {
+    const tree = await renderCard(
+      <MenuItemCard item={availableItem} role="user" quantity={0} />,
+    );
+
+    const add = tree.root.findByProps({
+      testID: `add-to-cart-${availableItem.id}`,
+    });
+    expect(add.props.accessibilityState.disabled).toBe(false);
     expect(
-      tree.root.findByProps({ testID: 'quantity-stepper-increment' }).props
-        .disabled,
-    ).toBe(true);
+      tree.root.findAllByProps({ testID: 'quantity-stepper' }),
+    ).toHaveLength(0);
+    expect(
+      StyleSheet.flatten(add.props.style({ pressed: false })).backgroundColor,
+    ).toBe(getTheme('light').colors.accent);
+    expect(
+      add.findAllByProps({ children: strings.menu.addToCart }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('keeps the price and action control on one row for every state', async () => {
+    const cases = [
+      {
+        item: availableItem,
+        quantity: 0,
+        actionTestID: `add-to-cart-${availableItem.id}`,
+      },
+      { item: availableItem, quantity: 2, actionTestID: 'quantity-stepper' },
+      {
+        item: unavailableItem,
+        quantity: 0,
+        actionTestID: `add-to-cart-${unavailableItem.id}`,
+      },
+    ];
+
+    for (const { item, quantity, actionTestID } of cases) {
+      const tree = await renderCard(
+        <MenuItemCard item={item} role="user" quantity={quantity} />,
+      );
+      const footer = tree.root.findByProps({
+        testID: `menu-footer-${item.id}`,
+      });
+      const footerStyle = StyleSheet.flatten(footer.props.style);
+
+      expect(footerStyle.flexDirection).toBe('row');
+      expect(footerStyle.justifyContent).toBe('space-between');
+      expect(
+        footer.findAllByProps({ children: `₹${item.price}` }).length,
+      ).toBeGreaterThan(0);
+      expect(
+        footer.findAllByProps({ testID: actionTestID }).length,
+      ).toBeGreaterThan(0);
+    }
+  });
+
+  it('shows an unavailable label where the Add button would appear', async () => {
+    const tree = await renderCard(
+      <MenuItemCard item={unavailableItem} role="user" />,
+    );
+    const footer = tree.root.findByProps({
+      testID: `menu-footer-${unavailableItem.id}`,
+    });
+
+    expect(
+      footer.findAllByProps({ children: strings.menu.unavailableToday }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      footer.findAllByProps({ children: strings.menu.addToCart }).length,
+    ).toBe(0);
+  });
+
+  it('adds the item when the empty-state Add button is pressed', async () => {
+    let increments = 0;
+    const tree = await renderCard(
+      <MenuItemCard
+        item={availableItem}
+        role="user"
+        quantity={0}
+        onIncrement={() => {
+          increments += 1;
+        }}
+      />,
+    );
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: `add-to-cart-${availableItem.id}` })
+        .props.onPress();
+    });
+    expect(increments).toBe(1);
   });
 
   it('lets the last unit be removed when the item minimum is one', async () => {
@@ -203,18 +297,18 @@ describe('MenuItemCard', () => {
     expect(decrements).toBe(1);
   });
 
-  it('keeps the decrement disabled at zero when the item has a minimum', async () => {
+  it('shows the Add button at zero for a minimum-quantity item', async () => {
     const minItem: MenuItem = { ...availableItem, minQuantity: 2 };
     const tree = await renderCard(
       <MenuItemCard item={minItem} role="user" quantity={0} />,
     );
 
-    const dec = tree.root.findByProps({
-      testID: 'quantity-stepper-decrement',
+    const add = tree.root.findByProps({
+      testID: `add-to-cart-${minItem.id}`,
     });
 
-    expect(dec.props.accessibilityState.disabled).toBe(true);
-    expect(dec.props.onPress).toBeUndefined();
+    expect(add.props.accessibilityState.disabled).toBe(false);
+    expect(typeof add.props.onPress).toBe('function');
   });
 
   it('disables the increment button at the item max without showing the max tooltip', async () => {

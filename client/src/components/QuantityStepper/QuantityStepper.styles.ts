@@ -2,19 +2,21 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
 export const createStyles = (
-  { colors, palette, radius, typography }: Theme,
+  { colors, palette, radius, spacing, typography }: Theme,
   isDark = false,
 ) =>
   StyleSheet.create({
     pill: {
+      minHeight: 40,
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
       backgroundColor: 'transparent',
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: colors.text,
       borderRadius: radius.control,
       paddingVertical: 2,
-      paddingHorizontal: 2,
+      paddingHorizontal: spacing.xs,
     },
     pillDisabled: {
       backgroundColor: colors.actionBg,

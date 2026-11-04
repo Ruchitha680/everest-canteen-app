@@ -234,6 +234,18 @@ function findOne(tree: renderer.ReactTestRenderer, testID: string) {
   return all[0]!;
 }
 
+function findFirstAddButton(tree: renderer.ReactTestRenderer) {
+  const all = tree.root.findAll(
+    (node) =>
+      typeof node.props.testID === 'string' &&
+      node.props.testID.startsWith('add-to-cart-'),
+  );
+  if (all.length === 0) {
+    throw new Error('No Add button found');
+  }
+  return all[0]!;
+}
+
 function exists(tree: renderer.ReactTestRenderer, testID: string): boolean {
   return tree.root.findAll((node) => node.props.testID === testID).length > 0;
 }
@@ -336,7 +348,7 @@ describe('MenuScreen', () => {
     const tree = await renderMenu('user');
 
     await act(async () => {
-      findOne(tree, 'quantity-stepper-increment').props.onPress();
+      findFirstAddButton(tree).props.onPress();
     });
     expect(exists(tree, 'view-cart-button')).toBe(true);
 
@@ -366,7 +378,7 @@ describe('MenuScreen', () => {
     const tree = await renderMenu('user');
 
     await act(async () => {
-      findOne(tree, 'quantity-stepper-increment').props.onPress();
+      findFirstAddButton(tree).props.onPress();
     });
 
     jest.useFakeTimers();
@@ -384,7 +396,7 @@ describe('MenuScreen', () => {
     const tree = await renderMenu('user');
 
     await act(async () => {
-      findOne(tree, 'quantity-stepper-increment').props.onPress();
+      findFirstAddButton(tree).props.onPress();
     });
     expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(1);
     expect(tree.root.findAllByProps({ testID: 'global-toast' })).toHaveLength(
@@ -414,7 +426,7 @@ describe('MenuScreen', () => {
     const tree = await renderMenu('user');
 
     await act(async () => {
-      findOne(tree, 'quantity-stepper-increment').props.onPress();
+      findFirstAddButton(tree).props.onPress();
     });
     await act(async () => {
       findOne(tree, 'view-cart-button').props.onPress();
@@ -678,7 +690,7 @@ describe('MenuScreen', () => {
     const tree = await renderTree('user', false, true);
 
     await act(async () => {
-      findOne(tree, 'quantity-stepper-increment').props.onPress();
+      findFirstAddButton(tree).props.onPress();
     });
     expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(1);
 
@@ -875,7 +887,7 @@ describe('MenuScreen', () => {
     ).toBeGreaterThan(0);
     expect(
       card.findAll(
-        (node) => node.props.testID === 'quantity-stepper-increment',
+        (node) => node.props.testID === `add-to-cart-${eggBiryani.id}`,
       )[0]!.props.disabled,
     ).toBe(true);
   });
@@ -919,23 +931,27 @@ describe('MenuScreen', () => {
           card.findAll((node) => node.props.testID === 'chef-actions').length >
           0,
       );
+    const userActionOf = (card: renderer.ReactTestInstance) =>
+      card.findAll(
+        (node) =>
+          node.props.testID === `add-to-cart-${target.id}` ||
+          node.props.testID === 'quantity-stepper-increment',
+      )[0]!;
     const userCopies = () =>
       cardsById(tree, target.id).filter(
         (card) =>
           card.findAll(
-            (node) => node.props.testID === 'quantity-stepper-increment',
+            (node) =>
+              node.props.testID === `add-to-cart-${target.id}` ||
+              node.props.testID === 'quantity-stepper-increment',
           ).length > 0,
       );
-    const stepperOf = (card: renderer.ReactTestInstance) =>
-      card.findAll(
-        (node) => node.props.testID === 'quantity-stepper-increment',
-      )[0]!;
 
     expect(chefCopies().length).toBeGreaterThan(0);
     expect(userCopies().length).toBeGreaterThan(0);
-    expect(userCopies().every((card) => !stepperOf(card).props.disabled)).toBe(
-      true,
-    );
+    expect(
+      userCopies().every((card) => !userActionOf(card).props.disabled),
+    ).toBe(true);
 
     await act(async () => {
       findOne(tree, `hide-${target.id}`).props.onPress();
@@ -952,9 +968,9 @@ describe('MenuScreen', () => {
           card.findAllByProps({ children: strings.menu.hideItem }).length > 0,
       ),
     ).toBe(true);
-    expect(userCopies().every((card) => stepperOf(card).props.disabled)).toBe(
-      true,
-    );
+    expect(
+      userCopies().every((card) => userActionOf(card).props.disabled),
+    ).toBe(true);
 
     await act(async () => {
       findOne(tree, `hide-${target.id}`).props.onPress();
@@ -968,9 +984,9 @@ describe('MenuScreen', () => {
         return badges.length === 0;
       }),
     ).toBe(true);
-    expect(userCopies().every((card) => !stepperOf(card).props.disabled)).toBe(
-      true,
-    );
+    expect(
+      userCopies().every((card) => !userActionOf(card).props.disabled),
+    ).toBe(true);
   });
 });
 
