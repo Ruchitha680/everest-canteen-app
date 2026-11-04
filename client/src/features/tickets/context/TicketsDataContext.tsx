@@ -23,6 +23,7 @@ import {
   applyTicketUpdate,
   matchesFilters,
   resolveUnknownNames,
+  sortTicketsNewestFirst,
 } from '../services/ticketService';
 import type {
   Ticket,
@@ -153,7 +154,9 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
         }
 
         applyTicketList(() =>
-          resolved.filter((ticket) => matchesFilters(ticket, filters)),
+          sortTicketsNewestFirst(
+            resolved.filter((ticket) => matchesFilters(ticket, filters)),
+          ),
         );
       } catch (error) {
         if (!warnedSnapshotApplyFailed) {
