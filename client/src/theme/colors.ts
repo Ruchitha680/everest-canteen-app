@@ -71,7 +71,6 @@ export const palette = {
 
   autofillBlueLight: '#E8F0FE',
   autofillBlueDark: '#2E3A52',
-  inkBlack: '#000000',
   inputFocusLight: '#2E6FF2',
   inputFocusDark: '#6AA5FF',
   toastInfoNeutral: '#3F3F46',
@@ -143,11 +142,11 @@ export const lightColors = {
 
   warningText: palette.focusDeep,
 
-  cancelInk: palette.inkBlack,
+  cancelInk: palette.black,
 
   overlay: 'rgba(0,0,0,0.4)',
   dialogButtonText: palette.white,
-  inputBorder: palette.inkBlack,
+  inputBorder: palette.black,
   inputFocus: palette.inputFocusLight,
   toastInfo: palette.toastInfoNeutral,
   toastSurface: palette.white,

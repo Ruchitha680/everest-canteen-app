@@ -351,7 +351,7 @@ export const createStyles = ({
     },
     footerPlain: {
       backgroundColor: 'transparent',
-      borderColor: colors.cancelInk,
+      borderColor: palette.white,
     },
     footerPlainLabel: {
       fontFamily: typography.family.semibold,
