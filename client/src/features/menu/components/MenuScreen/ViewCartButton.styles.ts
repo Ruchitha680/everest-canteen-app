@@ -38,7 +38,7 @@ export const createStyles = (
       color: colors.textOnAccent,
     },
     cartButtonLabel: {
-      fontFamily: typography.family.extrabold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.textOnAccent,
     },
@@ -68,7 +68,7 @@ export const createStyles = (
       borderColor: colors.card,
     },
     moreChipText: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.xs,
       color: colors.textOnAccent,
     },
