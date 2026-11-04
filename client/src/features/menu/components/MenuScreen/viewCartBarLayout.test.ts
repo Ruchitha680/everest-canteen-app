@@ -1,23 +1,26 @@
 import {
   VIEW_CART_BAR_GAP,
   VIEW_CART_BAR_HEIGHT,
+  VIEW_CART_BAR_MOBILE_DROP,
   viewCartBarBottom,
   viewCartBarClearance,
 } from './viewCartBarLayout';
 
 describe('viewCartBarLayout', () => {
   it('lifts the bar above the safe area on compact layouts', () => {
-    expect(viewCartBarBottom(true, 34)).toBe(63);
+    expect(viewCartBarBottom(true, 34)).toBe(
+      34 + 29 - VIEW_CART_BAR_MOBILE_DROP,
+    );
   });
 
   it('uses the same bar offset without a safe area inset', () => {
-    expect(viewCartBarBottom(true, 0)).toBe(29);
+    expect(viewCartBarBottom(true, 0)).toBe(29 - VIEW_CART_BAR_MOBILE_DROP);
   });
 
-  it('sits lower on roomy layouts, where there is no inset to clear', () => {
+  it('sits lower on compact layouts and higher on wide layouts', () => {
     expect(viewCartBarBottom(false, 34)).toBe(viewCartBarBottom(false, 0));
-    expect(viewCartBarBottom(false, 34)).toBeLessThan(
-      viewCartBarBottom(true, 34),
+    expect(viewCartBarBottom(false, 0)).toBeGreaterThan(
+      viewCartBarBottom(true, 0),
     );
   });
 
