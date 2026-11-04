@@ -75,7 +75,7 @@ describe('PaymentResultPopup', () => {
     const box = tree.root.findByProps({ testID: 'payment-result-popup' });
     const style = flatten(box);
     expect(style.backgroundColor).toBe(theme.colors.card);
-    expect(style.borderRadius).toBe(theme.radius.card);
+    expect(style.borderRadius).toBe(DEFAULT_RESPONSIVE.scale(18));
 
     expect(tree.root.findByProps({ children: 'Payment failed' })).toBeDefined();
     expect(

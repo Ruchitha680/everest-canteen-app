@@ -107,7 +107,7 @@ export function PaymentResultPopup({
             <View style={styles.actions}>
               <Pressable
                 onPress={(event) => {
-                  event.stopPropagation();
+                  event?.stopPropagation?.();
                   (popup.variant === 'success' ? onKeepBrowsing : onClose)();
                 }}
                 style={styles.secondaryButton}
@@ -122,7 +122,7 @@ export function PaymentResultPopup({
               </Pressable>
               <Pressable
                 onPress={(event) => {
-                  event.stopPropagation();
+                  event?.stopPropagation?.();
                   (popup.variant === 'success' ? onClose : onRetry)();
                 }}
                 style={styles.primaryButton}
