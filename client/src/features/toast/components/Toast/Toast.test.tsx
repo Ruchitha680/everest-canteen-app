@@ -51,7 +51,7 @@ describe('Toast component', () => {
     const headerStyle = textStyle(header);
     expect(headerStyle.textTransform).toBeUndefined();
     expect(headerStyle.fontFamily).toBe(
-      getTheme('light').typography.family.bold,
+      getTheme('light').typography.family.semibold,
     );
 
     const message = tree.root.findByProps({ children: 'Item removed' });
