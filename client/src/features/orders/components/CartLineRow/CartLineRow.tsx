@@ -21,8 +21,12 @@ export function CartLineRow({ item }: CartLineRowProps) {
   const theme = useTheme();
   const responsive = useResponsive();
   const styles = useMemo(
-    () => createStyles(theme, { scale: responsive.scale }),
-    [theme, responsive.width],
+    () =>
+      createStyles(theme, {
+        scale: responsive.scale,
+        isPhone: responsive.isPhone,
+      }),
+    [theme, responsive.scale, responsive.isPhone],
   );
   const cart = useCart();
 
