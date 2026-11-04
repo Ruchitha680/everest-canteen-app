@@ -6,7 +6,7 @@ const INTRO_SUBTITLE_GAP = 11;
 const SUBMIT_HEIGHT = 64;
 
 export const createStyles = (
-  { colors, palette, radius, spacing, typography }: Theme,
+  { colors, radius, spacing, typography }: Theme,
   isCompact: boolean,
   scales?: (base: number) => number,
 ) => {
@@ -18,13 +18,13 @@ export const createStyles = (
       marginTop: spacing.md,
     },
     welcomeTitle: {
-      fontFamily: typography.family.bold,
+      fontFamily: typography.family.display,
       color: colors.introTitle,
       textAlign: 'left',
-      fontSize: isCompact ? typography.size[20] : typography.size[24],
+      fontSize: isCompact ? typography.size[24] : typography.size[28],
       lineHeight: isCompact
-        ? typography.lineHeight[20]
-        : typography.lineHeight[24],
+        ? typography.lineHeight[24]
+        : typography.lineHeight[28],
     },
     welcomeSubtitle: {
       fontFamily: typography.family.regular,
@@ -81,7 +81,7 @@ export const createStyles = (
     submitLabel: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
-      color: palette.white,
+      color: colors.onPrimary,
     },
   });
 };
