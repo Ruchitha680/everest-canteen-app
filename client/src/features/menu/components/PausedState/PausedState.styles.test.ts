@@ -9,6 +9,7 @@ function responsiveFor(width: number): Responsive {
     width,
     height: 800,
     scale: (base) => Math.round(base),
+    gutter: width < 360 ? 12 : width < 600 ? 16 : 24,
     isCompact: width <= 900,
     isPhone: width < 600,
     isTablet: width >= 600 && width <= 900,

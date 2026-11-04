@@ -4,11 +4,12 @@ import type { Theme } from '../../../../theme/theme';
 interface AppHeaderStyleParams {
   compact: boolean;
   topInset: number;
+  gutter?: number;
 }
 
 export const createStyles = (
   { colors, radius, spacing, typography, dimensions }: Theme,
-  { compact, topInset }: AppHeaderStyleParams,
+  { compact, topInset, gutter = spacing.xl }: AppHeaderStyleParams,
 ) =>
   StyleSheet.create({
     header: {
@@ -119,6 +120,6 @@ export const createStyles = (
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: gutter,
     },
   });

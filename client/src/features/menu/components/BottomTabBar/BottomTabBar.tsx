@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 import type { MenuTab } from '../../types';
 import { createStyles } from './BottomTabBar.styles';
 
@@ -29,9 +30,10 @@ export function BottomTabBar({
 }: BottomTabBarProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const responsive = useResponsive();
   const styles = useMemo(
-    () => createStyles(theme, insets.bottom),
-    [theme, insets.bottom],
+    () => createStyles(theme, insets.bottom, responsive.gutter),
+    [theme, insets.bottom, responsive.gutter],
   );
 
   return (

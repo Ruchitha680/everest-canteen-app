@@ -1,5 +1,7 @@
 import { useWindowDimensions } from 'react-native';
 
+import { spacing } from '../theme/spacing';
+
 export const REFERENCE_WIDTH = 480;
 
 export const MIN_SCALE = 0.8;
@@ -20,10 +22,21 @@ export const BREAKPOINTS = {
   tablet: 900,
 } as const;
 
+export function contentGutter(width: number): number {
+  if (width < 360) {
+    return spacing.md;
+  }
+  if (width < BREAKPOINTS.phone) {
+    return spacing.lg;
+  }
+  return spacing.xl;
+}
+
 export interface Responsive {
   width: number;
   height: number;
   scale: (base: number) => number;
+  gutter: number;
   isCompact: boolean;
   isPhone: boolean;
   isTablet: boolean;
@@ -36,6 +49,7 @@ export function useResponsive(): Responsive {
     width,
     height,
     scale: (base: number) => scale(width, base),
+    gutter: contentGutter(width),
     isCompact: width <= BREAKPOINTS.tablet,
     isPhone: width < BREAKPOINTS.phone,
     isTablet: width >= BREAKPOINTS.phone && width <= BREAKPOINTS.tablet,

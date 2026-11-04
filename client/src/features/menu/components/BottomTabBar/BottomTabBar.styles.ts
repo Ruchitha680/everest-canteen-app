@@ -4,6 +4,7 @@ import type { Theme } from '../../../../theme/theme';
 export const createStyles = (
   { colors, radius, spacing, typography, shadow, dimensions }: Theme,
   bottomInset: number = 0,
+  gutter: number = spacing.xl,
 ) =>
   StyleSheet.create({
     bar: {
@@ -13,7 +14,7 @@ export const createStyles = (
       borderTopColor: colors.border,
       paddingTop: spacing.sm + 2,
       paddingBottom: spacing.sm + 2 + bottomInset,
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: gutter,
       gap: spacing.sm,
       alignSelf: 'center',
       width: '100%',

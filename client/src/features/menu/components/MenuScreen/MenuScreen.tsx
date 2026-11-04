@@ -23,6 +23,7 @@ import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
 import { useMenuSearch } from '../../hooks/useMenuSearch';
 import { useMenuManagement } from '../../hooks/useMenuManagement';
 import { useViewCartButtonAnimation } from '../../hooks/useViewCartButtonAnimation';
+import { useResponsive } from '../../../../utils/responsive';
 import { MenuCategoryHeading } from './MenuCategoryHeading';
 import { ViewCartButton } from './ViewCartButton';
 import { createStyles } from './MenuScreen.styles';
@@ -41,6 +42,7 @@ export function MenuScreen({
   userUid = null,
 }: MenuScreenProps) {
   const theme = useTheme();
+  const responsive = useResponsive();
   const bottomInset = useSafeAreaInsets().bottom;
   const cart = useCart();
 
@@ -64,8 +66,9 @@ export function MenuScreen({
         compact: isCompact,
         bottomInset,
         hasCartBar: !isChef,
+        gutter: responsive.gutter,
       }),
-    [theme, isCompact, bottomInset, isChef],
+    [theme, isCompact, bottomInset, isChef, responsive.gutter],
   );
 
   const viewCart = useViewCartButtonAnimation(showCartButton);
