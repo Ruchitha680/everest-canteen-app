@@ -177,6 +177,8 @@
     "navMenu": "Menu",
     "navOrders": "Orders",
     "navTickets": "Tickets",
+    "navAccessibilityLabel": "Main navigation",
+    "navOrdersBadgeLabel": "{count} ongoing orders",
     "statusOpen": "Open",
     "statusPaused": "Paused",
     "serviceToggleOpenAccessibilityLabel": "Service status: Open. Pause the menu.",
