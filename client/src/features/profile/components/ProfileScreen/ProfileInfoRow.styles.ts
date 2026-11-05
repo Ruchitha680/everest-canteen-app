@@ -1,30 +1,40 @@
 import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
+import type { Responsive } from '../../../../utils/responsive';
 
-export function createStyles(theme: Theme) {
-  const { colors, spacing, typography } = theme;
+const wrapAnywhere = { overflowWrap: 'anywhere' } as const;
+
+export function createStyles(theme: Theme, responsive: Responsive) {
+  const { colors, profile, typography } = theme;
+  const labelSize = responsive.scale(profile.labelSize);
+  const valueSize = responsive.scale(profile.valueSize);
 
   return StyleSheet.create({
     row: {
       alignSelf: 'stretch',
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-      paddingVertical: spacing.md,
+      borderBottomWidth: profile.hairline,
+      borderBottomColor: colors.profileDivider,
+      paddingHorizontal: profile.cardPaddingX,
+      paddingVertical: profile.cardPaddingY,
     },
     rowLast: {
       borderBottomWidth: 0,
     },
     rowLabel: {
       fontFamily: typography.family.medium,
-      fontSize: typography.size.sm,
+      fontSize: labelSize,
+      lineHeight: typography.lineHeightFor(labelSize),
       color: colors.muted,
-      marginBottom: spacing.sm,
+      marginBottom: profile.valueGap,
     },
     rowValue: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.md,
-      color: colors.text,
+      fontFamily: typography.family.semibold,
+      fontSize: valueSize,
+      lineHeight: typography.lineHeightFor(valueSize),
+      color: colors.heading,
+      ...typography.wrap,
+      ...wrapAnywhere,
     },
   });
 }
