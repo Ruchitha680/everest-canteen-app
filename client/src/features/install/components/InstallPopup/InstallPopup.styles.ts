@@ -39,6 +39,10 @@ export function createStyles(theme: Theme) {
       color: colors.textSecondary,
       textAlign: 'center',
     },
+    stepsBody: {
+      alignSelf: 'stretch',
+      textAlign: 'left',
+    },
     primaryButton: {
       marginTop: spacing.xl,
       width: '100%',
