@@ -6,6 +6,7 @@ import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
+import { getInstallInstructions } from '../../services/installInstructions';
 import {
   hideInstallPrompt,
   isInstallPromptHidden,
@@ -22,8 +23,16 @@ export function InstallPopup({ uid }: InstallPopupProps) {
   const router = useRouter();
   const pathname = usePathname();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { canInstall, isInstalled, isIOS, isIOSSafari, isWeb, install } =
-    useInstallPrompt();
+  const {
+    canInstall,
+    isFirefox,
+    isInstalled,
+    isIOS,
+    isIOSSafari,
+    isSafariDesktop,
+    isWeb,
+    install,
+  } = useInstallPrompt();
   const [hidden, setHidden] = useState<boolean | null>(null);
   const [installing, setInstalling] = useState(false);
 
@@ -92,11 +101,14 @@ export function InstallPopup({ uid }: InstallPopupProps) {
     return null;
   }
 
-  const body = isIOS
-    ? isIOSSafari
-      ? strings.install.bannerIOSBody
-      : strings.install.bannerIOSOpenSafariBody
-    : strings.install.bannerBody;
+  const body = getInstallInstructions({
+    isIOS,
+    isIOSSafari,
+    isFirefox,
+    isSafariDesktop,
+  })
+    .map((step, index) => `${index + 1}. ${step}`)
+    .join('\n');
 
   return (
     <Modal
@@ -113,7 +125,10 @@ export function InstallPopup({ uid }: InstallPopupProps) {
           <InstallAppIcon size={80} />
 
           <AppText style={styles.title}>{strings.install.bannerTitle}</AppText>
-          <AppText style={styles.body} testID="install-popup-body">
+          <AppText
+            style={[styles.body, styles.stepsBody]}
+            testID="install-popup-body"
+          >
             {body}
           </AppText>
 
