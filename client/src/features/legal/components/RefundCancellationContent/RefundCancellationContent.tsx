@@ -37,9 +37,9 @@ export function RefundCancellationContent() {
       </AppText>
       <AppText style={styles.body}>
         Refunds are initiated immediately when the order is cancelled. Most
-        refunds reach your account or bank within 5-10 working days, depending on
-        your bank. If the refund has not started shortly after cancellation, it
-        is retried automatically in the background.
+        refunds reach your account or bank within 5-10 working days, depending
+        on your bank. If the refund has not started shortly after cancellation,
+        it is retried automatically in the background.
       </AppText>
       <AppText style={styles.body}>
         The chef can also cancel an order on your behalf. In that case the
