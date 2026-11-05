@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, StyleSheet, type ViewStyle } from 'react-native';
 import renderer from 'react-test-renderer';
 
 const mockReplace = jest.fn();
@@ -10,6 +10,7 @@ jest.mock('expo-router', () => ({
 
 import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { getTheme } from '../../../../theme/theme';
 import type { ProfileLoadState, ProfileView } from '../../types';
 import { ProfileContent } from './ProfileContent';
 
@@ -72,6 +73,19 @@ function pressableByLabel(
   return owner;
 }
 
+function styleForTestId(
+  tree: renderer.ReactTestRenderer,
+  testID: string,
+): ViewStyle {
+  const node = tree.root
+    .findAllByProps({ testID })
+    .find((instance) => Boolean(instance.props.style));
+  if (!node) {
+    throw new Error(`Styled node with testID ${testID} not found`);
+  }
+  return (StyleSheet.flatten(node.props.style) ?? {}) as ViewStyle;
+}
+
 const DEV_BUILD = typeof __DEV__ !== 'undefined' ? Boolean(__DEV__) : false;
 
 describe('ProfileContent', () => {
@@ -94,6 +108,20 @@ describe('ProfileContent', () => {
     const tree = await renderContent({ state: { status: 'idle' } });
 
     expect(tree.root.findByProps({ testID: 'profile-loading' })).toBeTruthy();
+  });
+
+  it('uses the profile card radius for loading and error cards', async () => {
+    const expectedRadius = getTheme('light').profile.cardRadius;
+
+    const loading = await renderContent({ state: { status: 'loading' } });
+    expect(styleForTestId(loading, 'profile-loading')?.borderRadius).toBe(
+      expectedRadius,
+    );
+
+    const error = await renderContent({ state: { status: 'error' } });
+    expect(styleForTestId(error, 'profile-card-error')?.borderRadius).toBe(
+      expectedRadius,
+    );
   });
 
   it('shows the error card and retries on press', async () => {
