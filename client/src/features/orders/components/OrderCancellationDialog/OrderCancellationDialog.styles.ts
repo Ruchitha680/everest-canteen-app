@@ -3,7 +3,7 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = ({ colors, spacing, radius, typography }: Theme) =>
   StyleSheet.create({
-    content: { gap: spacing.md, paddingBottom: 0 },
+    content: { gap: spacing.sm, paddingBottom: 0 },
     title: { ...typography.textStyles.dialogTitle, color: colors.text },
     body: {
       fontFamily: typography.family.regular,
@@ -13,7 +13,7 @@ export const createStyles = ({ colors, spacing, radius, typography }: Theme) =>
     },
     reasons: { gap: spacing.sm },
     reason: {
-      minHeight: 64,
+      minHeight: 56,
       justifyContent: 'center',
       paddingHorizontal: spacing.md,
       borderWidth: 1.5,
@@ -38,7 +38,7 @@ export const createStyles = ({ colors, spacing, radius, typography }: Theme) =>
     button: {
       flex: 1,
       minWidth: 0,
-      minHeight: 64,
+      minHeight: 52,
       borderRadius: radius.card,
       alignItems: 'center',
       justifyContent: 'center',

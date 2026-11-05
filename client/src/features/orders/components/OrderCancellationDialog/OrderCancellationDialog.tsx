@@ -65,6 +65,7 @@ export function OrderCancellationDialog({
       visible={visible}
       onClose={onCancel}
       maxWidth={theme.dimensions.modalConfirmMaxWidth}
+      dialogPaddingVertical={theme.spacing.lg}
       presentation="dialog"
     >
       <View style={styles.content} testID="order-cancellation-dialog">
