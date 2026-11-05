@@ -55,6 +55,16 @@ function exists(tree: renderer.ReactTestRenderer, testID: string): boolean {
   return tree.root.findAllByProps({ testID }).length > 0;
 }
 
+function expectSteps(
+  tree: renderer.ReactTestRenderer,
+  steps: readonly string[],
+): void {
+  steps.forEach((step, index) => {
+    expect(textCount(tree, step)).toBeGreaterThanOrEqual(1);
+    expect(exists(tree, `install-instructions-step-${index + 1}`)).toBe(true);
+  });
+}
+
 describe('InstallAppCard', () => {
   beforeEach(() => {
     install.mockReset();
@@ -99,12 +109,26 @@ describe('InstallAppCard', () => {
     expect(exists(tree, 'install-instructions-card')).toBe(false);
   });
 
+  it('opens instructions when the native prompt becomes unavailable', async () => {
+    install.mockResolvedValue('unavailable');
+    mockPrompt({ canInstall: true });
+    const tree = await renderCard();
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'profile-install-app' }).props.onPress();
+    });
+
+    expect(install).toHaveBeenCalledTimes(1);
+    expect(exists(tree, 'install-instructions-card')).toBe(true);
+    expectSteps(tree, strings.install.browserSteps);
+  });
+
   it('opens Safari desktop instructions after tapping Install App', async () => {
     mockPrompt({ isSafariDesktop: true });
     const tree = await renderCard();
 
     expect(textCount(tree, strings.install.cardBody)).toBeGreaterThanOrEqual(1);
-    expect(textCount(tree, strings.install.safariMacSteps)).toBe(0);
+    expect(exists(tree, 'install-instructions-card')).toBe(false);
 
     await act(async () => {
       tree.root.findByProps({ testID: 'profile-install-app' }).props.onPress();
@@ -114,9 +138,7 @@ describe('InstallAppCard', () => {
     expect(
       textCount(tree, strings.install.instructionsLead),
     ).toBeGreaterThanOrEqual(1);
-    expect(
-      textCount(tree, strings.install.safariMacSteps),
-    ).toBeGreaterThanOrEqual(1);
+    expectSteps(tree, strings.install.safariMacSteps);
   });
 
   it('opens Firefox instructions after tapping Install App', async () => {
@@ -128,9 +150,7 @@ describe('InstallAppCard', () => {
     });
 
     expect(exists(tree, 'install-instructions-card')).toBe(true);
-    expect(
-      textCount(tree, strings.install.firefoxSteps),
-    ).toBeGreaterThanOrEqual(1);
+    expectSteps(tree, strings.install.firefoxSteps);
   });
 
   it('opens Add to Home Screen steps on iPhone Safari', async () => {
@@ -142,7 +162,7 @@ describe('InstallAppCard', () => {
     });
 
     expect(exists(tree, 'install-instructions-card')).toBe(true);
-    expect(textCount(tree, strings.install.iosSteps)).toBeGreaterThanOrEqual(1);
+    expectSteps(tree, strings.install.iosSteps);
     expect(install).not.toHaveBeenCalled();
   });
 
@@ -174,9 +194,7 @@ describe('InstallAppCard', () => {
     });
 
     expect(exists(tree, 'install-instructions-card')).toBe(true);
-    expect(
-      textCount(tree, strings.install.iosOpenSafari),
-    ).toBeGreaterThanOrEqual(1);
+    expectSteps(tree, strings.install.iosOpenSafari);
   });
 
   it('opens browser guidance when no prompt is available', async () => {
@@ -191,9 +209,7 @@ describe('InstallAppCard', () => {
     });
 
     expect(exists(tree, 'install-instructions-card')).toBe(true);
-    expect(
-      textCount(tree, strings.install.browserSteps),
-    ).toBeGreaterThanOrEqual(1);
+    expectSteps(tree, strings.install.browserSteps);
   });
 
   it('does not render after the app is installed', async () => {
