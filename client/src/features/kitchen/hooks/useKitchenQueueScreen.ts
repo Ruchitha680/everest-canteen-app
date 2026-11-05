@@ -5,6 +5,7 @@ import { useFeatureFlags } from '../../../services/featureFlags/FeatureFlagsCont
 import { useSession } from '../../auth/context/SessionContext';
 import type { OrderCardTestIds } from '../../orders/components/OrderCard/OrderCard';
 import type { OrderSummary } from '../../orders/types';
+import type { ChefCancellationReason } from '../types';
 import { compareNewestFirst } from '../../orders/services/compareNewestFirst';
 import {
   dedupeOrders,
@@ -349,9 +350,11 @@ export function useKitchenQueueScreen() {
     setPendingCancelOrder(null);
   }
 
-  async function confirmCancel(): Promise<void> {
+  async function confirmCancel(
+    cancellationReason?: ChefCancellationReason,
+  ): Promise<void> {
     const order = pendingCancelOrder;
-    if (!order) {
+    if (!order || !cancellationReason) {
       return;
     }
     setPendingCancelOrder(null);
@@ -368,7 +371,7 @@ export function useKitchenQueueScreen() {
         return;
       }
       try {
-        await cancelOrder(token, order.orderId);
+        await cancelOrder(token, order.orderId, cancellationReason);
         await optimisticallySetOrderStatus(order.orderId, 'Cancelled');
       } catch (err) {
         const code = err instanceof ApiError ? err.code : ('NETWORK' as const);

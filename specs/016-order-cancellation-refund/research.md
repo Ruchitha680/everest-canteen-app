@@ -154,11 +154,11 @@ honest:
   actually credited.
 - The body promises *initiation*, not settlement. The push is sent before
   Razorpay is called, and a failed refund stays queued for
-  `retryPendingRefunds`, so "will be credited ... within 5-7 working days"
+  `retryPendingRefunds`, so "will be credited ... within 5-10 working days"
   describes intent, not a confirmed bank transfer.
 
-The window is `5-7` working days, matching the refund policy page. The cancel
-dialog previously said `2-10`; the two are now unified on `5-7`. Reporting
+The window is `5-10` working days, matching the refund policy page. The cancel
+dialog previously said `2-10`; the two are now unified on `5-10`. Reporting
 *completion* remains out of scope — `refundStatus` is on the order document and
 can drive a later signal without another provider integration.
 

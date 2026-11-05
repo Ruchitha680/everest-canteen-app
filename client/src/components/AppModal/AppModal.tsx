@@ -28,6 +28,7 @@ interface AppModalProps {
   onClose: () => void;
   children: React.ReactNode;
   maxWidth?: number;
+  dialogPaddingVertical?: number;
   closeOnOutsidePress?: boolean;
   presentation?: 'auto' | 'dialog';
 }
@@ -39,13 +40,17 @@ export function AppModal({
   onClose,
   children,
   maxWidth,
+  dialogPaddingVertical,
   closeOnOutsidePress = true,
   presentation = 'auto',
 }: AppModalProps) {
   const theme = useTheme();
   const isAndroid = Platform.OS === 'android';
   const { width } = useWindowDimensions();
-  const styles = useMemo(() => createStyles(theme, width), [theme, width]);
+  const styles = useMemo(
+    () => createStyles(theme, width, dialogPaddingVertical),
+    [theme, width, dialogPaddingVertical],
+  );
   const insets = useSafeAreaInsets();
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [avoidHeight, setAvoidHeight] = useState(0);

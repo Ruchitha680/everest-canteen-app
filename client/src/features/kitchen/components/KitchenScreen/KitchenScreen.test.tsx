@@ -155,7 +155,7 @@ const ORDER_B: OrderSummary = {
 
 function dialogTexts(tree: renderer.ReactTestRenderer): string[] {
   return tree.root
-    .findByProps({ testID: 'confirm-dialog' })
+    .findByProps({ testID: 'order-cancellation-dialog' })
     .findAllByType(Text)
     .flatMap((node) =>
       Array.isArray(node.props.children)
@@ -163,6 +163,12 @@ function dialogTexts(tree: renderer.ReactTestRenderer): string[] {
         : [node.props.children],
     )
     .filter((child): child is string => typeof child === 'string');
+}
+
+function selectChefReason(tree: renderer.ReactTestRenderer): void {
+  act(() => {
+    tree.root.findByProps({ testID: 'cancel-reason-0' }).props.onPress();
+  });
 }
 
 function SessionRoleSetter({ role }: { role: 'user' | 'chef' }) {
@@ -971,6 +977,8 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
   });
 
   it('issues exactly one API call for a double tap while in flight', async () => {
+    jest.useFakeTimers();
+
     let resolveDone!: (value: unknown) => void;
 
     mockMarkOrderDone.mockReturnValue(
@@ -993,16 +1001,20 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       press();
     });
 
-    resolveDone({
-      order: {
-        ...ORDER_A,
-        status: 'Done',
-      },
+    await act(async () => {
+      resolveDone({
+        order: {
+          ...ORDER_A,
+          status: 'Done',
+        },
+      });
+
+      await jest.advanceTimersByTimeAsync(500);
     });
 
-    await act(async () => {});
-
     expect(mockMarkOrderDone).toHaveBeenCalledTimes(1);
+
+    jest.useRealTimers();
   });
 
   describe('refund feature flag on', () => {
@@ -1078,9 +1090,23 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
 
       expect(
         tree.root.findByProps({
-          testID: 'confirm-dialog',
+          testID: 'order-cancellation-dialog',
         }),
       ).toBeDefined();
+
+      expect(
+        tree.root.findByProps({
+          testID: 'confirm-delete-accept',
+        }).props.accessibilityState.disabled,
+      ).toBe(true);
+
+      selectChefReason(tree);
+
+      expect(
+        tree.root.findByProps({
+          testID: 'confirm-delete-accept',
+        }).props.accessibilityState.disabled,
+      ).toBe(false);
 
       await act(async () => {
         tree.root
@@ -1090,7 +1116,11 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
           .props.onPress();
       });
 
-      expect(mockCancelOrder).toHaveBeenCalledWith('tok-1', 'ORD-2222');
+      expect(mockCancelOrder).toHaveBeenCalledWith(
+        'tok-1',
+        'ORD-2222',
+        'out_of_stock',
+      );
     });
 
     it('closes the dialog without calling the API when "Keep order" is pressed', async () => {
@@ -1126,14 +1156,14 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
 
       expect(() =>
         tree.root.findByProps({
-          testID: 'confirm-dialog',
+          testID: 'order-cancellation-dialog',
         }),
       ).toThrow();
 
       expect(mockCancelOrder).not.toHaveBeenCalled();
     });
 
-    it('never renders the uninterpolated "{amount}" template after dismissing', async () => {
+    it('never renders the uninterpolated "{amount}" template and closes on dismiss', async () => {
       const tree = await renderKitchen();
 
       act(() => {
@@ -1154,6 +1184,8 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
 
       await act(async () => {});
 
+      expect(dialogTexts(tree).join(' ')).not.toContain('{amount}');
+
       act(() => {
         tree.root
           .findByProps({
@@ -1164,13 +1196,9 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
 
       await act(async () => {});
 
-      const dialogs = tree.root.findAllByProps({
-        title: strings.kitchen.cancelDialogTitle,
-      });
-
-      for (const dialog of dialogs) {
-        expect(String(dialog.props.body)).not.toContain('{amount}');
-      }
+      expect(() =>
+        tree.root.findByProps({ testID: 'order-cancellation-dialog' }),
+      ).toThrow();
     });
 
     it('accepts without a confirmation dialog', async () => {
@@ -1203,7 +1231,7 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
 
       expect(() =>
         tree.root.findByProps({
-          testID: 'confirm-dialog',
+          testID: 'order-cancellation-dialog',
         }),
       ).toThrow();
 
@@ -1232,20 +1260,16 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       await act(async () => {});
 
       const texts = dialogTexts(tree);
+      const joined = texts.join(' ');
 
       expect(texts).toContain(strings.kitchen.cancelDialogTitle);
-
-      expect(texts).toContain(
-        strings.kitchen.cancelDialogBody.replace(
-          '{amount}',
-          formatOrderAmount(ORDER_A.amountPaise),
-        ),
-      );
-
-      expect(texts).not.toContain('{amount}');
+      expect(joined).toContain(formatOrderAmount(ORDER_A.amountPaise));
+      expect(joined).toContain(strings.kitchen.cancelDialogBody);
+      expect(joined).toContain(strings.kitchen.cancelReasonPrompt);
+      expect(joined).not.toContain('{amount}');
     });
 
-    it('labels the chef confirm action "Cancel & Refund"', async () => {
+    it('labels the chef confirm action "Cancel order"', async () => {
       const tree = await renderKitchen();
 
       act(() => {
@@ -1271,10 +1295,10 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       });
 
       expect(confirmButton.props.accessibilityLabel).toBe(
-        strings.kitchen.cancelAndRefundAction,
+        strings.kitchen.cancelOrderConfirm,
       );
 
-      expect(confirmButton.props.accessibilityLabel).toBe('Cancel & Refund');
+      expect(confirmButton.props.accessibilityLabel).toBe('Cancel order');
     });
 
     it('cancels without a refund notice and moves the card to the Cancelled tab', async () => {
@@ -1305,6 +1329,8 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
           .props.onPress();
       });
 
+      selectChefReason(tree);
+
       await act(async () => {
         tree.root
           .findByProps({
@@ -1319,7 +1345,11 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
         }),
       ).toHaveLength(0);
 
-      expect(mockCancelOrder).toHaveBeenCalledTimes(1);
+      expect(mockCancelOrder).toHaveBeenCalledWith(
+        'tok-1',
+        'ORD-2222',
+        'out_of_stock',
+      );
 
       expect(() =>
         tree.root.findByProps({
@@ -1399,6 +1429,8 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
           .props.onPress();
       });
 
+      selectChefReason(tree);
+
       await act(async () => {
         tree.root
           .findByProps({
@@ -1442,6 +1474,8 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
           })
           .props.onPress();
       });
+
+      selectChefReason(tree);
 
       await act(async () => {
         tree.root

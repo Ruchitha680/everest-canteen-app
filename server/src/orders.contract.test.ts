@@ -588,7 +588,12 @@ describe('payments & orders contract', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.order.status).toBe('Cancelled');
-      expect(mockCancelOrder).toHaveBeenCalledWith('ORD-2633', 'user-1', false);
+      expect(mockCancelOrder).toHaveBeenCalledWith(
+        'ORD-2633',
+        'user-1',
+        false,
+        undefined,
+      );
     });
 
     it('lets an allow-listed chef cancel and flags the chef actor', async () => {
@@ -603,10 +608,32 @@ describe('payments & orders contract', () => {
 
       const res = await request(app)
         .post('/api/v1/orders/ORD-2633/cancel')
-        .set(CHEF_TOKEN);
+        .set(CHEF_TOKEN)
+        .send({ cancellationReason: 'out_of_stock' });
 
       expect(res.status).toBe(200);
-      expect(mockCancelOrder).toHaveBeenCalledWith('ORD-2633', 'chef-1', true);
+      expect(mockCancelOrder).toHaveBeenCalledWith(
+        'ORD-2633',
+        'chef-1',
+        true,
+        'out_of_stock',
+      );
+    });
+
+    it('rejects a chef cancel without a valid reason', async () => {
+      mockVerifyIdToken.mockResolvedValue({
+        uid: 'chef-1',
+        email: 'chef@everest.engineering',
+      });
+
+      const res = await request(app)
+        .post('/api/v1/orders/ORD-2633/cancel')
+        .set(CHEF_TOKEN)
+        .send({ cancellationReason: 'not_a_reason' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
+      expect(mockCancelOrder).not.toHaveBeenCalled();
     });
 
     it('returns 401 UNAUTHORIZED without a bearer token', async () => {

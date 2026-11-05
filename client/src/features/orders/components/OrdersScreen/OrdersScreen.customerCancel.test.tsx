@@ -219,7 +219,7 @@ async function renderScreen(): Promise<renderer.ReactTestRenderer> {
 
 function dialogTexts(tree: renderer.ReactTestRenderer): string[] {
   return tree.root
-    .findByProps({ testID: 'confirm-dialog' })
+    .findByProps({ testID: 'order-cancellation-dialog' })
     .findAllByType(Text)
     .flatMap((node) =>
       Array.isArray(node.props.children)
@@ -284,7 +284,9 @@ describe('customer cancel on the Orders screen', () => {
     });
 
     expect(mockCancelOwnOrder).not.toHaveBeenCalled();
-    expect(tree.root.findByProps({ testID: 'confirm-dialog' })).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'order-cancellation-dialog' }),
+    ).toBeDefined();
   });
 
   it('closes the dialog without sending the request when "Keep order" is pressed', async () => {
@@ -308,11 +310,13 @@ describe('customer cancel on the Orders screen', () => {
       await flushMicrotasks();
     });
 
-    expect(() => tree.root.findByProps({ testID: 'confirm-dialog' })).toThrow();
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-cancellation-dialog' }),
+    ).toThrow();
     expect(mockCancelOwnOrder).not.toHaveBeenCalled();
   });
 
-  it('never renders the uninterpolated "{amount}" template after dismissing', async () => {
+  it('never renders the uninterpolated "{amount}" template and closes on dismiss', async () => {
     const tree = await renderScreen();
 
     act(() => {
@@ -324,6 +328,8 @@ describe('customer cancel on the Orders screen', () => {
       await flushMicrotasks();
     });
 
+    expect(dialogTexts(tree).join(' ')).not.toContain('{amount}');
+
     act(() => {
       tree.root
         .findByProps({ testID: 'confirm-delete-cancel' })
@@ -333,12 +339,9 @@ describe('customer cancel on the Orders screen', () => {
       await flushMicrotasks();
     });
 
-    const dialogs = tree.root.findAllByProps({
-      title: strings.orders.cancelDialogTitle,
-    });
-    for (const dialog of dialogs) {
-      expect(String(dialog.props.body)).not.toContain('{amount}');
-    }
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-cancellation-dialog' }),
+    ).toThrow();
   });
 
   it('cancels the order once confirmed', async () => {
@@ -394,7 +397,7 @@ describe('customer cancel on the Orders screen', () => {
     expect(texts).not.toContain('{amount}');
   });
 
-  it('labels the confirm action "Cancel & Refund"', async () => {
+  it('labels the confirm action "Yes, cancel"', async () => {
     const tree = await renderScreen();
 
     act(() => {
@@ -410,9 +413,9 @@ describe('customer cancel on the Orders screen', () => {
       testID: 'confirm-delete-accept',
     });
     expect(confirmButton.props.accessibilityLabel).toBe(
-      strings.orders.cancelAndRefundAction,
+      strings.orders.cancelOrderConfirm,
     );
-    expect(confirmButton.props.accessibilityLabel).toBe('Cancel & Refund');
+    expect(confirmButton.props.accessibilityLabel).toBe('Yes, cancel');
   });
 
   it('explains an unrefundable order when the server rejects with 422', async () => {

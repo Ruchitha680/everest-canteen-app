@@ -27,6 +27,7 @@ import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
 import {
   AUTO_CANCEL_DELAY_MS,
   CHEF_ORDER_REMINDER_DELAY_MS,
+  type ChefCancellationReason,
   type OrderCancelledBy,
   type OrderDocument,
   type OrderLineItem,
@@ -705,6 +706,7 @@ export async function cancelOrder(
   orderId: string,
   callerUid: string,
   isChef: boolean,
+  cancellationReason?: ChefCancellationReason,
 ): Promise<OrderCancelResult> {
   const found = await findOrderByOrderId(orderId);
   if (!found) {
@@ -744,12 +746,20 @@ export async function cancelOrder(
   }
 
   try {
-    await sendOrderCancelledNotification({
+    const notificationOrder = {
       ...order,
-      status: 'Cancelled',
+      status: 'Cancelled' as const,
       cancelledAt: new Date().toISOString(),
       cancelledBy,
-    });
+    };
+    if (isChef && cancellationReason) {
+      await sendOrderCancelledNotification(
+        notificationOrder,
+        cancellationReason,
+      );
+    } else {
+      await sendOrderCancelledNotification(notificationOrder);
+    }
   } catch (err) {
     logger.error('[Order] Error triggering cancellation notification:', err);
   }

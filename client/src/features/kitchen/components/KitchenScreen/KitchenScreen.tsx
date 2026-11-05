@@ -12,8 +12,7 @@ import {
   useKitchenQueueScreen,
   type QueueTab,
 } from '../../hooks/useKitchenQueueScreen';
-import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
-import { interpolateOrderAmount } from '../../../orders/services/formatOrderAmount';
+import { OrderCancellationDialog } from '../../../orders/components/OrderCancellationDialog/OrderCancellationDialog';
 import { createSegmentOverrides } from '../../../../components/SegmentedToggle/SegmentedToggle.styles';
 import { createStyles } from './KitchenScreen.styles';
 import { KitchenNotice } from './KitchenNotice';
@@ -120,26 +119,16 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
           onCancel={requestCancel}
         />
       </View>
-      <ConfirmDialog
+      <OrderCancellationDialog
         visible={pendingCancelOrder !== null}
-        title={strings.kitchen.cancelDialogTitle}
-        body={
-          pendingCancelOrder
-            ? interpolateOrderAmount(
-                strings.kitchen.cancelDialogBody,
-                pendingCancelOrder.amountPaise,
-              )
-            : ''
-        }
-        confirmLabel={strings.kitchen.cancelAndRefundAction}
-        cancelLabel={strings.kitchen.keepOrderAction}
+        order={pendingCancelOrder}
+        actor="chef"
         loading={
           pendingCancelOrder !== null &&
           cancellingInProgress.has(pendingCancelOrder.orderId)
         }
-        variant="delete"
-        onConfirm={() => {
-          void confirmCancel();
+        onConfirm={(reason) => {
+          void confirmCancel(reason);
         }}
         onCancel={dismissCancel}
       />
