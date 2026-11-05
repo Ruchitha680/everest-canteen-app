@@ -4,7 +4,10 @@ import { Feather } from '@expo/vector-icons';
 
 import { AppText } from '../AppText/AppText';
 import { useTheme } from '../../theme/ThemeProvider';
+import { useResponsive } from '../../utils/responsive';
 import { createStyles } from './ScreenBackHeader.styles';
+
+type ScreenBackHeaderVariant = 'default' | 'profile';
 
 export interface ScreenBackHeaderProps {
   title: string;
@@ -18,6 +21,7 @@ export interface ScreenBackHeaderProps {
   backCircleSize?: number;
   backIconSize?: number;
   titleSize?: number;
+  variant?: ScreenBackHeaderVariant;
 }
 
 export function ScreenBackHeader({
@@ -30,18 +34,37 @@ export function ScreenBackHeader({
   showHeaderBorder = true,
   horizontalPadding,
   backCircleSize,
-  backIconSize = 20,
+  backIconSize,
   titleSize,
+  variant = 'default',
 }: ScreenBackHeaderProps) {
   const theme = useTheme();
+  const responsive = useResponsive();
   const styles = useMemo(
     () =>
-      createStyles(theme, topInset, horizontalPadding, {
+      createStyles(theme, topInset, responsive, variant, horizontalPadding, {
         ...(backCircleSize !== undefined ? { backCircleSize } : {}),
         ...(titleSize !== undefined ? { titleSize } : {}),
       }),
-    [theme, topInset, horizontalPadding, backCircleSize, titleSize],
+    [
+      theme,
+      topInset,
+      responsive,
+      variant,
+      horizontalPadding,
+      backCircleSize,
+      titleSize,
+    ],
   );
+  const isProfile = variant === 'profile';
+  const iconSize =
+    backIconSize ??
+    (isProfile
+      ? responsive.scale(theme.profile.backIconSize)
+      : theme.typography.iconSize.md);
+  const hitSlop = isProfile
+    ? responsive.scale(theme.profile.backHitSlop)
+    : theme.spacing.md;
 
   return (
     <View
@@ -61,7 +84,7 @@ export function ScreenBackHeader({
         >
           <Pressable
             onPress={onBack}
-            hitSlop={12}
+            hitSlop={hitSlop}
             accessibilityRole="button"
             accessibilityLabel={backAccessibilityLabel}
             testID={`${testIDPrefix}-back`}
@@ -72,7 +95,7 @@ export function ScreenBackHeader({
             >
               <Feather
                 name="chevron-left"
-                size={backIconSize}
+                size={iconSize}
                 color={theme.colors.heading}
               />
             </View>
