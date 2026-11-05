@@ -15,7 +15,7 @@ import {
 import { useMenuData } from '../../../menu/context/MenuDataContext';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
-import { ConfirmDialog } from '../../../menu/components/ConfirmDialog/ConfirmDialog';
+import { OrderCancellationDialog } from '../OrderCancellationDialog/OrderCancellationDialog';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { motion } from '../../../../theme/motion';
@@ -24,7 +24,6 @@ import type { OrderSummary, StatusTab } from '../../types';
 
 import { doneOrderWithinRetention } from '../../services/orderHistory';
 import { compareNewestFirst } from '../../services/compareNewestFirst';
-import { interpolateOrderAmount } from '../../services/formatOrderAmount';
 
 import { OrdersBanner } from '../OrdersBanner/OrdersBanner';
 import { OrdersTabList } from '../OrdersTabList/OrdersTabList';
@@ -194,19 +193,10 @@ export function OrdersScreen() {
         </Animated.View>
       </View>
 
-      <ConfirmDialog
+      <OrderCancellationDialog
         visible={customerCancel.pendingCancelOrder !== null}
-        title={strings.orders.cancelDialogTitle}
-        body={
-          customerCancel.pendingCancelOrder
-            ? interpolateOrderAmount(
-                strings.orders.cancelDialogBody,
-                customerCancel.pendingCancelOrder.amountPaise,
-              )
-            : ''
-        }
-        confirmLabel={strings.orders.cancelAndRefundAction}
-        cancelLabel={strings.orders.keepOrderAction}
+        order={customerCancel.pendingCancelOrder}
+        actor="user"
         loading={cancellingOrderId !== null}
         onCancel={customerCancel.dismissCancel}
         onConfirm={() => {
