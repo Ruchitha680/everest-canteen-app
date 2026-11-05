@@ -72,7 +72,7 @@
           "backgroundColor": "#ECA508",
           "dark": {
             "image": "./assets/images/e-canteen-logo.png",
-            "backgroundColor": "#1C1A17"
+            "backgroundColor": "#ECA508"
           }
         }
       ],
