@@ -1,6 +1,5 @@
 import strings from '../../../../constants/strings.json';
 import { Card } from '../../../../components/Card/Card';
-import { radius } from '../../../../theme/radius';
 import type { ProfileView } from '../../types';
 import { ProfileInfoRow } from './ProfileInfoRow';
 
@@ -9,7 +8,7 @@ export function ProfileAccountCard({ profile }: { profile: ProfileView }) {
   const hasPhone = Boolean(profile.phoneNumber);
 
   return (
-    <Card testID="profile-card-account" padding="tight" radius={radius.field}>
+    <Card testID="profile-card-account" variant="profile" padding="none">
       <ProfileInfoRow
         label={strings.profile.rows.fullName}
         value={profile.displayName}
