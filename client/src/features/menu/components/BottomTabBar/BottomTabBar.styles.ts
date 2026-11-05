@@ -1,72 +1,151 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet, type ViewStyle } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
+export interface BottomTabBarMetrics {
+  iconSize: number;
+  iconWrapWidth: number;
+  iconWrapHeight: number;
+  labelSize: number;
+}
+
+interface BottomTabBarStyleParams {
+  bottomInset: number;
+  reducedMotion: boolean;
+  metrics: BottomTabBarMetrics;
+  gutter: number;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+function createWebTransition(enabled: boolean, durationMs: number): ViewStyle {
+  if (Platform.OS !== 'web' || !enabled) {
+    return {};
+  }
+
+  return {
+    transitionProperty: 'background-color, color, transform',
+    transitionDuration: `${durationMs}ms`,
+    transitionTimingFunction: 'ease-out',
+  } as ViewStyle;
+}
+
+export function getBottomTabBarMetrics(
+  { dimensions, typography }: Theme,
+  viewportWidth: number,
+): BottomTabBarMetrics {
+  const scale = clamp(
+    viewportWidth / dimensions.bottomTabBarReferenceWidth,
+    dimensions.bottomTabBarMinScale,
+    dimensions.bottomTabBarMaxScale,
+  );
+
+  return {
+    iconSize: Math.min(
+      dimensions.bottomTabBarIconSize * scale,
+      dimensions.bottomTabBarIconSizeMax,
+    ),
+    iconWrapWidth: Math.min(
+      dimensions.bottomTabBarIconWrapWidth * scale,
+      dimensions.bottomTabBarIconWrapWidthMax,
+    ),
+    iconWrapHeight: Math.min(
+      dimensions.bottomTabBarIconWrapHeight * scale,
+      dimensions.bottomTabBarIconWrapHeightMax,
+    ),
+    labelSize: Math.min(typography.size.sm * scale, typography.size[16]),
+  };
+}
+
 export const createStyles = (
-  { colors, radius, spacing, typography, shadow, dimensions }: Theme,
-  bottomInset: number = 0,
-  gutter: number = spacing.xl,
-) =>
-  StyleSheet.create({
+  { colors, radius, spacing, typography, shadow, dimensions, motion }: Theme,
+  { bottomInset, reducedMotion, metrics, gutter }: BottomTabBarStyleParams,
+) => {
+  const transition = createWebTransition(
+    !reducedMotion,
+    motion.duration.short3,
+  );
+
+  return StyleSheet.create({
     bar: {
       flexDirection: 'row',
       backgroundColor: colors.navBg,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-      paddingTop: spacing.sm + 2,
-      paddingBottom: spacing.sm + 2 + bottomInset,
+      borderTopWidth: dimensions.hairline,
+      borderTopColor: colors.navBorder,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.sm + bottomInset,
       paddingHorizontal: gutter,
       gap: spacing.sm,
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
+      minHeight: dimensions.bottomTabBarMinHeight,
+      overflow: 'visible',
       ...shadow,
     },
     tab: {
       flex: 1,
+      minHeight: dimensions.bottomTabBarTabMinHeight,
       alignItems: 'center',
-      gap: 2,
+      justifyContent: 'center',
+      gap: spacing.xs,
       paddingVertical: spacing.xs,
+      outlineStyle: 'solid',
+      outlineWidth: 0,
     },
     tabDisabled: {
-      opacity: 0.5,
+      opacity: dimensions.bottomTabBarDisabledOpacity,
     },
-    emojiWrap: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs / 2,
+    tabPressed: {
+      transform: [{ scale: dimensions.bottomTabBarPressedScale }],
+    },
+    iconWrap: {
+      width: metrics.iconWrapWidth,
+      height: metrics.iconWrapHeight,
       borderRadius: radius.statusPill,
-    },
-    emojiWrapActive: {
-      backgroundColor: colors.accent,
-    },
-    emoji: {
-      fontSize: typography.size.md,
-    },
-    ordersBadge: {
-      position: 'absolute',
-      top: -5,
-      right: -11,
-      minWidth: 16,
-      height: 16,
-      paddingHorizontal: 3,
-      borderRadius: 8,
-      backgroundColor: colors.onSplash,
       alignItems: 'center',
       justifyContent: 'center',
+      backgroundColor: colors.navIconBg,
+      overflow: 'visible',
+      ...transition,
     },
-    ordersBadgeText: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size[11],
-      lineHeight: typography.lineHeight[11],
-      color: colors.card,
+    iconWrapActive: {
+      backgroundColor: colors.accent,
     },
     label: {
       fontFamily: typography.family.medium,
-      fontSize: typography.size.xs,
+      fontSize: metrics.labelSize,
       color: colors.muted,
+      textAlign: 'center',
+      ...transition,
+    },
+    labelActive: {
+      fontFamily: typography.family.bold,
+      color: colors.heading,
     },
     labelDisabled: {
       color: colors.muted,
     },
+    ordersBadge: {
+      position: 'absolute',
+      top: -spacing.xs,
+      right: -spacing.sm,
+      minWidth: dimensions.bottomTabBarBadgeMinSize,
+      height: dimensions.bottomTabBarBadgeMinSize,
+      paddingHorizontal: spacing.xs,
+      borderRadius: radius.statusPill,
+      backgroundColor: colors.navBadgeBg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...transition,
+    },
+    ordersBadgeText: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size[12],
+      lineHeight: typography.lineHeight[12],
+      color: colors.navBadgeText,
+      ...transition,
+    },
   });
+};
