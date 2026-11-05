@@ -360,7 +360,7 @@
     "deliveredAt": "Delivered at",
     "cancelledByEmployee": "Cancelled by employee",
     "cancelledByCustomer": "Cancelled by customer",
-    "refundEta": "Refund in 5–10 days",
+    "refundEta": "Refund in 5–10 working days",
     "cancelDialogTitle": "Cancel this order?",
     "cancelDialogBody": "{amount} will be refunded in 5–10 days. This can't be undone.",
     "cancelAndRefundAction": "Yes, cancel",
@@ -393,8 +393,8 @@
     "cancelledByCanteen": "Cancelled by canteen",
     "refundInitiatedBody": "Your refund has been initiated with our payment provider. Your bank may take additional time to reflect the amount in your account.",
     "refundProcessedBody": "Your refund has been processed by our payment provider. Your bank may take additional time to reflect the amount in your account.",
-    "refundProcessedFootnote": "If the refund hasn't appeared within 5–10 days, contact support with the bank reference number above.",
-    "refundReferenceMissingFootnote": "If the refund hasn't appeared within 5–10 days, contact support with your order ID; no refund reference is available yet.",
+    "refundProcessedFootnote": "If the refund hasn't appeared within 5–10 working days, contact support with the bank reference number above.",
+    "refundReferenceMissingFootnote": "If the refund hasn't appeared within 5–10 working days, contact support with your order ID; no refund reference is available yet.",
     "refundReferenceLabel": "Bank reference number (RRN/ARN/UTR)"
   },
   "kitchen": {

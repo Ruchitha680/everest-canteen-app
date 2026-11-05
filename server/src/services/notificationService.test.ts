@@ -521,7 +521,7 @@ describe('notificationService.sendNewOrderToChefs', () => {
     }
   });
 
-  it('never sends the user "Order placed 🎉" notification', async () => {
+  it('does not send a customer order-placed notification', async () => {
     const order = makeOrder();
     const user = makeUser();
 
@@ -1393,7 +1393,7 @@ describe('notificationService.sendOrderCancelledNotification', () => {
       expect(messages[0]!.token).toBe('user-token-a');
       expect(messages[0]!.data.title).toBe('Order cancelled');
       expect(messages[0]!.data.body).toBe(
-        'ORD-1234 · ₹60.00 will be refunded in 5–7 days.',
+        'ORD-1234 · ₹60.00 will be refunded in 5–10 working days.',
       );
       expect(messages[0]!.data.orderId).toBe('ORD-1234');
       expect(messages[0]!.data.cancelledBy).toBe('chef');

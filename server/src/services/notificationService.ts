@@ -18,6 +18,7 @@ import type {
 } from '../types/notification';
 import { notificationCopy } from '../constants/notificationCopy';
 import { logger } from '../utils/logger';
+import { formatRupees } from '../utils/currency';
 
 const MAX_RETRIES = 3;
 const RETRY_DELAYS = [1000, 2000, 4000];
@@ -40,13 +41,14 @@ function getItemNames(order: OrderDocument): string {
 }
 
 function getItemSummary(order: OrderDocument): string {
-  return order.items
+  const summary = order.items
     .map((item) => `${item.quantity} × ${item.name}`)
     .join(', ');
+  return summary || 'your items';
 }
 
 function getTotalRupees(order: OrderDocument): string {
-  return `₹${(order.amountPaise / 100).toFixed(2)}`;
+  return formatRupees(order.amountPaise);
 }
 
 function uniqueTokens(tokens: string[]): string[] {
@@ -233,7 +235,7 @@ function buildUserOrderCancelledNotificationPayload(
     title: notificationCopy.orderCancelled.title,
     body: `${notificationCopy.orderCancelled.body(
       order.orderId,
-      `₹${(refundAmount / 100).toFixed(2)}`,
+      formatRupees(refundAmount),
     )}${reasonCopy}`,
     data: {
       orderId: order.orderId,

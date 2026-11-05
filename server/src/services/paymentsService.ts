@@ -7,6 +7,7 @@ import type {
 } from '../types/payments';
 import { MenuItemNotFoundError, MenuItemUnavailableError } from './cartService';
 import { RAZORPAY_ORDERS_URL, razorpayCredentials } from './razorpayClient';
+import { formatRupees } from '../utils/currency';
 
 export class CheckoutValidationError extends Error {
   constructor(message: string) {
@@ -178,7 +179,7 @@ export async function createCheckoutSession(
     keyId: credentials.keyId,
     amountPaise,
     currency: 'INR',
-    displayTotal: `₹${(amountPaise / 100).toFixed(2)}`,
+    displayTotal: formatRupees(amountPaise),
     ...(prefillEmail ? { prefill: { email: prefillEmail } } : {}),
   };
 }

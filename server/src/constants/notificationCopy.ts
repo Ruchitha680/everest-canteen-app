@@ -1,4 +1,4 @@
-/** Customer-facing push notification copy matching the approved reference. */
+/** Customer-facing push copy. Ticket resolution mirrors client strings.json tickets.resolveSuccess. */
 export const notificationCopy = {
   orderRequested: {
     title: 'Order requested',
@@ -23,6 +23,6 @@ export const notificationCopy = {
   orderCancelled: {
     title: 'Order cancelled',
     body: (orderId: string, refund: string) =>
-      `${orderId} · ${refund} will be refunded in 5–7 days.`,
+      `${orderId} · ${refund} will be refunded in 5–10 working days.`,
   },
 } as const;
