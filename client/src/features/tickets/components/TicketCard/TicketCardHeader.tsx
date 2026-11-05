@@ -65,12 +65,12 @@ export function TicketCardHeader({
               testID={`delete-${ticket.id}`}
               accessibilityRole="button"
               accessibilityLabel={strings.tickets.deleteAction}
-              style={styles.editIconButton}
+              style={styles.deleteIconButton}
               onPress={() => {
                 onDelete?.(ticket.id);
               }}
             >
-              <Trash2 size={18} color={theme.colors.textSecondary} />
+              <Trash2 size={18} color={theme.colors.accent} />
             </Pressable>
           ) : null}
         </View>
