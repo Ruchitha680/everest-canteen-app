@@ -213,7 +213,7 @@ function buildUserOrderCancelledNotificationPayload(
     : '';
   return {
     title: 'Order cancelled',
-    body: `Apologies — your order was cancelled.${reasonCopy} ${getTotalRupees(order)} will be credited to your account within 5-7 working days.`,
+    body: `Apologies — your order was cancelled.${reasonCopy} ${getTotalRupees(order)} will be credited to your account within 5-10 working days.`,
     data: {
       orderId: order.orderId,
       cancelledBy: order.cancelledBy ?? 'chef',

@@ -1391,7 +1391,7 @@ describe('notificationService.sendOrderCancelledNotification', () => {
       expect(messages[0]!.token).toBe('user-token-a');
       expect(messages[0]!.data.title).toBe('Order cancelled');
       expect(messages[0]!.data.body).toBe(
-        'Apologies — your order was cancelled. ₹60.00 will be credited to your account within 5-7 working days.',
+        'Apologies — your order was cancelled. ₹60.00 will be credited to your account within 5-10 working days.',
       );
       expect(messages[0]!.data.orderId).toBe('ORD-1234');
       expect(messages[0]!.data.cancelledBy).toBe('chef');
