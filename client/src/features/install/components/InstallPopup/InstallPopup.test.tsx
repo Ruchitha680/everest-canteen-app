@@ -80,6 +80,10 @@ function exists(tree: renderer.ReactTestRenderer, testID: string): boolean {
   return tree.root.findAllByProps({ testID }).length > 0;
 }
 
+function instructionsText(steps: readonly string[]): string {
+  return steps.map((step, index) => `${index + 1}. ${step}`).join('\n');
+}
+
 describe('InstallPopup', () => {
   beforeEach(() => {
     mockPathname = '/menu';
@@ -108,9 +112,9 @@ describe('InstallPopup', () => {
     expect(textCount(tree, strings.install.bannerTitle)).toBeGreaterThanOrEqual(
       1,
     );
-    expect(textCount(tree, strings.install.bannerBody)).toBeGreaterThanOrEqual(
-      1,
-    );
+    expect(
+      textCount(tree, instructionsText(strings.install.browserSteps)),
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it('keeps the popup available until the user dismisses it', async () => {
@@ -155,9 +159,28 @@ describe('InstallPopup', () => {
     const tree = await renderPopup();
 
     expect(
-      textCount(tree, strings.install.bannerIOSBody),
+      textCount(tree, instructionsText(strings.install.iosSteps)),
     ).toBeGreaterThanOrEqual(1);
     expect(exists(tree, 'install-popup-install')).toBe(true);
+  });
+
+  it('shows Safari guidance in the popup on a non-Safari iPhone browser', async () => {
+    mockPrompt({ isIOS: true, isIOSSafari: false });
+    const tree = await renderPopup();
+
+    expect(
+      textCount(tree, instructionsText(strings.install.iosOpenSafari)),
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('shows Firefox guidance in the popup', async () => {
+    mockPrompt({ canInstall: true, isFirefox: true });
+    const tree = await renderPopup();
+
+    expect(exists(tree, 'install-popup')).toBe(true);
+    expect(
+      textCount(tree, instructionsText(strings.install.firefoxSteps)),
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it('opens Profile install steps from the iPhone popup', async () => {
