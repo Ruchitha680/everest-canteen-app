@@ -41,7 +41,7 @@ describe('theme', () => {
     expect(light.divider).toBe('#E5DCCD');
     expect(light.line).toBe('#25231F');
     expect(light.tint).toBe('rgba(236, 165, 8, 0.14)');
-    expect(light.iconBg).toBe('#EDE4D6');
+    expect(light.iconBg).toBe('#ECA508');
     expect(light.track).toBe('#E5DCCD');
     expect(light.chipOffBg).toBe('#FFFFFF');
     expect(light.chipOffText).toBe('#25231F');
@@ -51,6 +51,9 @@ describe('theme', () => {
     expect(light.redTint).toBe('rgba(240, 87, 87, 0.14)');
     expect(light.profileSolid).toBe('#B3261E');
     expect(light.ticketSolid).toBe('#F05757');
+    expect(light.profileControlBg).toBe('#FFFFFF');
+    expect(light.profileToggleOnKnob).toBe('#FFFFFF');
+    expect(light.profileToggleOffTrack).toBe('#C9C9C9');
 
     expect(dark.bg).toBe('#1C1A17');
     expect(dark.card).toBe('#3B372F');
@@ -62,7 +65,7 @@ describe('theme', () => {
     expect(dark.divider).toBe('#4A463E');
     expect(dark.line).toBe('#F5EDE2');
     expect(dark.tint).toBe('rgba(236, 165, 8, 0.18)');
-    expect(dark.iconBg).toBe('#3B372F');
+    expect(dark.iconBg).toBe('#ECA508');
     expect(dark.track).toBe('#4A463E');
     expect(dark.chipOffBg).toBe('#33302A');
     expect(dark.chipOffText).toBe('#F5EDE2');
@@ -70,6 +73,10 @@ describe('theme', () => {
     expect(dark.greenTint).toBe('rgba(134, 239, 172, 0.16)');
     expect(dark.red).toBe('#F97070');
     expect(dark.redTint).toBe('rgba(249, 112, 112, 0.18)');
+    expect(dark.profileControlBg).toBe('#3C3731');
+    expect(dark.profileToggleOnKnob).toBe('#3B372F');
+    expect(dark.profileToggleOffTrack).toBe('#5A5A5A');
+    expect(dark.profileToggleOffKnob).toBe('#B5AB98');
   });
 
   it('resolves the light map unless dark is requested', () => {
@@ -115,16 +122,16 @@ describe('theme', () => {
     expect(dark.accent).toBe(light.accent);
   });
 
-  it('matches the loader background to each mode', () => {
+  it('keeps the brand yellow loading background in both modes', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 
     expect(light.loadingBackground).toBe('#ECA508');
-    expect(dark.loadingBackground).toBe('#1C1A17');
-    expect(dark.loadingBackground).not.toBe(light.loadingBackground);
+    expect(dark.loadingBackground).toBe('#ECA508');
+    expect(dark.loadingBackground).toBe(light.loadingBackground);
   });
 
-  it('flips the splash ink from dark charcoal to white', () => {
+  it('flips the inverse ink from dark charcoal to white', () => {
     const light = getTheme('light').colors;
     const dark = getTheme('dark').colors;
 
@@ -148,11 +155,11 @@ describe('theme', () => {
 
       expect(appTitle.fontFamily).toBe(theme.typography.family.display);
       expect(appTitle.fontSize).toBe(48);
-      expect(appTitle.color).toBe(theme.colors.onSplash);
+      expect(appTitle.color).toBe(theme.colors.textOnAccent);
 
       expect(appTagline.fontFamily).toBe(theme.typography.family.medium);
       expect(appTagline.fontSize).toBe(16);
-      expect(appTagline.color).toBe(theme.colors.onSplash);
+      expect(appTagline.color).toBe(theme.colors.textOnAccent);
     });
   });
 
