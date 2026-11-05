@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 import type { Role } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
 import { useProfile } from '../../hooks/useProfile';
@@ -25,8 +26,12 @@ interface ProfileScreenProps {
 
 export function ProfileScreen({ role }: ProfileScreenProps) {
   const theme = useTheme();
+  const responsive = useResponsive();
   const insets = useSafeAreaInsets();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(
+    () => createStyles(theme, responsive, insets.bottom),
+    [theme, responsive, insets.bottom],
+  );
   const router = useRouter();
   const { state, retry } = useProfile(role);
   const { getIdToken } = useSession();
@@ -77,7 +82,7 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
     >
       <ProfileHeaderBar role={role} topInset={insets.top} />
 
-      <View style={styles.content}>
+      <View style={styles.content} testID="profile-content">
         <ProfileContent
           state={state}
           retry={retry}
