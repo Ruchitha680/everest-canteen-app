@@ -206,6 +206,10 @@ const PAID_ORDER: OrderSummary = {
   razorpayOrderId: SESSION.razorpayOrderId,
 };
 
+function successRedirectUrl(amount = SESSION.displayTotal): string {
+  return `/orders?role=user&paymentSuccess=true&paymentAmount=${encodeURIComponent(amount)}`;
+}
+
 function flushMicrotasks(): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, 0);
@@ -213,6 +217,8 @@ function flushMicrotasks(): Promise<void> {
 }
 
 beforeEach(() => {
+  mockRouterReplace.mockClear();
+  mockRouterPush.mockClear();
   mockCreateCheckoutSession.mockReset();
   mockConfirmAndCreateOrder.mockReset();
   mockResolvePaymentStatus.mockReset();
@@ -664,12 +670,10 @@ describe('CheckoutScreen', () => {
     );
     expect(mockListOrders).toHaveBeenCalledWith('tok-1');
 
-    expect(
+    expect(mockRouterReplace).toHaveBeenCalledWith(successRedirectUrl());
+    expect(() =>
       tree.root.findByProps({ testID: 'payment-result-popup' }),
-    ).toBeDefined();
-    expect(
-      tree.root.findByProps({ children: strings.payments.paymentSuccessTitle }),
-    ).toBeDefined();
+    ).toThrow();
 
     expect(() =>
       tree.root.findByProps({ testID: 'orders-payment-message' }),
@@ -947,7 +951,7 @@ describe('CheckoutScreen', () => {
     }
   });
 
-  it('shows the success pop-up only after the order appears in the UI list', async () => {
+  it('redirects with success only after the order appears in the UI list', async () => {
     let tree!: renderer.ReactTestRenderer;
     try {
       tree = await renderCheckout();
@@ -982,11 +986,7 @@ describe('CheckoutScreen', () => {
         'tok-1',
       );
 
-      expect(() =>
-        tree.root.findByProps({
-          children: strings.payments.paymentSuccessTitle,
-        }),
-      ).toThrow();
+      expect(mockRouterReplace).not.toHaveBeenCalled();
 
       await act(async () => {
         mockStoredUserOrders = [PAID_ORDER];
@@ -994,14 +994,12 @@ describe('CheckoutScreen', () => {
         await flushMicrotasks();
       });
 
-      expect(
+      expect(mockRouterReplace).toHaveBeenCalledWith(successRedirectUrl());
+      expect(() =>
         tree.root.findByProps({
           children: strings.payments.paymentSuccessTitle,
         }),
-      ).toBeDefined();
-      expect(
-        tree.root.findByProps({ children: strings.payments.paymentSuccess }),
-      ).toBeDefined();
+      ).toThrow();
     } finally {
       if (tree) {
         act(() => {
@@ -1045,7 +1043,7 @@ describe('CheckoutScreen', () => {
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
   });
 
-  it('shows "Payment Successful" and clears the cart when Razorpay confirms a dismissed checkout', async () => {
+  it('redirects with payment success and clears the cart when Razorpay confirms a dismissed checkout', async () => {
     const tree = await renderCheckout();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -1067,14 +1065,12 @@ describe('CheckoutScreen', () => {
     });
 
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
-    expect(
+    expect(mockRouterReplace).toHaveBeenCalledWith(successRedirectUrl());
+    expect(() =>
       tree.root.findByProps({
         children: strings.payments.paymentSuccessTitle,
       }),
-    ).toBeDefined();
-    expect(
-      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
-    ).toBeDefined();
+    ).toThrow();
 
     expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
     expect(tree.root.findByProps({ testID: 'checkout-empty' })).toBeDefined();
@@ -1142,7 +1138,7 @@ describe('CheckoutScreen', () => {
     }
   });
 
-  it('reconciles a remembered payment on mount and creates the order', async () => {
+  it('reconciles a remembered payment on mount and redirects with success', async () => {
     mockPendingRazorpayOrderId.push(SESSION.razorpayOrderId);
     mockResolvePaymentStatus.mockResolvedValue({ paid: true });
     mockListOrders.mockResolvedValue({ orders: [PAID_ORDER] });
@@ -1176,11 +1172,12 @@ describe('CheckoutScreen', () => {
       SESSION.razorpayOrderId,
       'tok-1',
     );
-    expect(
+    expect(mockRouterReplace).toHaveBeenCalledWith(successRedirectUrl('₹0'));
+    expect(() =>
       tree.root.findByProps({
         children: strings.payments.paymentSuccessTitle,
       }),
-    ).toBeDefined();
+    ).toThrow();
     expect(mockPendingRazorpayOrderId).toHaveLength(0);
   });
 
@@ -1212,17 +1209,18 @@ describe('CheckoutScreen', () => {
       SESSION.razorpayOrderId,
       'tok-1',
     );
-    expect(
+    expect(mockRouterReplace).toHaveBeenCalledWith(successRedirectUrl());
+    expect(() =>
       tree.root.findByProps({
         children: strings.payments.paymentSuccessTitle,
       }),
-    ).toBeDefined();
+    ).toThrow();
     expect(mockPendingRazorpayOrderId).toHaveLength(0);
   });
 });
 
 describe('CheckoutScreen live status sync (009 US3)', () => {
-  it('shows a success pop-up after the order is confirmed', async () => {
+  it('redirects with success after the order is confirmed', async () => {
     const tree = await renderCheckout();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -1260,17 +1258,13 @@ describe('CheckoutScreen live status sync (009 US3)', () => {
       await flushMicrotasks();
     });
 
-    const popup = tree.root.findByProps({ testID: 'payment-result-popup' });
-    expect(
+    expect(mockRouterReplace).toHaveBeenCalledWith(successRedirectUrl());
+    expect(() =>
+      tree.root.findByProps({ testID: 'payment-result-popup' }),
+    ).toThrow();
+    expect(() =>
       tree.root.findByProps({ children: strings.payments.paymentSuccessTitle }),
-    ).toBeDefined();
-    expect(
-      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
-    ).toBeDefined();
-    expect(
-      tree.root.findByProps({ testID: 'payment-result-icon' }).props.name,
-    ).toBe('check');
-    expect(popup).toBeDefined();
+    ).toThrow();
   });
 
   it('shows an error pop-up when the checkout is cancelled and Razorpay never paid', async () => {
@@ -1344,7 +1338,7 @@ describe('CheckoutScreen live status sync (009 US3)', () => {
     expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
   });
 
-  it('shows "Payment Successful" when a dismissed native sheet actually paid', async () => {
+  it('redirects with payment success when a dismissed native sheet actually paid', async () => {
     const tree = await renderCheckout();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -1366,11 +1360,12 @@ describe('CheckoutScreen live status sync (009 US3)', () => {
     });
 
     expect(mockConfirmAndCreateOrder).not.toHaveBeenCalled();
-    expect(
+    expect(mockRouterReplace).toHaveBeenCalledWith(successRedirectUrl());
+    expect(() =>
       tree.root.findByProps({
         children: strings.payments.paymentSuccessTitle,
       }),
-    ).toBeDefined();
+    ).toThrow();
     expect(() => tree.root.findByProps({ children: 'Aloo Paratha' })).toThrow();
     expect(tree.root.findByProps({ testID: 'checkout-empty' })).toBeDefined();
   });
