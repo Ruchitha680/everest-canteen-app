@@ -20,7 +20,7 @@ import {
   TOAST_ENTER_DURATION_MS,
   TOAST_EXIT_DURATION_MS,
 } from '../../constants';
-import { createStyles, getToastPalette } from './Toast.styles';
+import { createStyles, getToastMetrics, getToastPalette } from './Toast.styles';
 
 const ENTER_SLIDE_OFFSET = -28;
 const TOAST_ICONS: Record<ToastIcon, typeof Check> = {
@@ -42,10 +42,15 @@ export function Toast({
 }: ToastProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width: viewportWidth } = useWindowDimensions();
+  const { width: viewportWidth, height: viewportHeight } =
+    useWindowDimensions();
+  const metrics = useMemo(
+    () => getToastMetrics(theme, viewportWidth, viewportHeight),
+    [theme, viewportWidth, viewportHeight],
+  );
   const styles = useMemo(
-    () => createStyles(theme, insets.top, viewportWidth),
-    [theme, insets.top, viewportWidth],
+    () => createStyles(theme, insets.top, metrics),
+    [theme, insets.top, metrics],
   );
   const toastPalette = getToastPalette(theme);
   const palette = toastPalette.variants[type];
@@ -109,7 +114,11 @@ export function Toast({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <StatusIcon color={palette.iconColor} size={22} strokeWidth={1.8} />
+        <StatusIcon
+          color={palette.iconColor}
+          size={metrics.iconGlyphSize}
+          strokeWidth={1.8}
+        />
       </View>
       <View style={styles.textWrap}>
         <Text
@@ -130,7 +139,11 @@ export function Toast({
         hitSlop={8}
         testID={testID ? `${testID}-dismiss` : undefined}
       >
-        <X color={theme.colors.muted} size={20} strokeWidth={2} />
+        <X
+          color={theme.colors.muted}
+          size={metrics.dismissGlyphSize}
+          strokeWidth={2}
+        />
       </Pressable>
     </Animated.View>
   );
