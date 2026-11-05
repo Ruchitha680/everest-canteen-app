@@ -21,4 +21,8 @@ export function getShadow(isDark: boolean) {
   return isDark ? darkShadow : lightShadow;
 }
 
+export function getProfileCardShadow(isDark: boolean) {
+  return isDark ? {} : lightShadow;
+}
+
 export type ShadowToken = ReturnType<typeof getShadow>;
