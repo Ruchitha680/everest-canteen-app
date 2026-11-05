@@ -13,6 +13,7 @@ import { Card } from '../../../../components/Card/Card';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
+import { getInstallInstructions } from '../../services/installInstructions';
 import { InstallInstructionsModal } from '../InstallInstructionsModal/InstallInstructionsModal';
 import { createStyles } from './InstallAppCard.styles';
 
@@ -33,6 +34,17 @@ export function InstallAppCard() {
   const [installing, setInstalling] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
 
+  const instructions = useMemo(
+    () =>
+      getInstallInstructions({
+        isIOS,
+        isIOSSafari,
+        isFirefox,
+        isSafariDesktop,
+      }),
+    [isFirefox, isIOS, isIOSSafari, isSafariDesktop],
+  );
+
   const handleInstall = useCallback(async () => {
     if (!canInstall) {
       setShowInstructions(true);
@@ -40,8 +52,12 @@ export function InstallAppCard() {
     }
 
     setInstalling(true);
-    await install();
+    const outcome = await install();
     setInstalling(false);
+
+    if (outcome === 'unavailable') {
+      setShowInstructions(true);
+    }
   }, [canInstall, install]);
 
   if (!isWeb) {
@@ -53,15 +69,6 @@ export function InstallAppCard() {
   }
 
   const isNarrow = width < 380;
-  const fallbackHint = isIOS
-    ? isIOSSafari
-      ? strings.install.iosSteps
-      : strings.install.iosOpenSafari
-    : isFirefox
-      ? strings.install.firefoxSteps
-      : isSafariDesktop
-        ? strings.install.safariMacSteps
-        : strings.install.browserSteps;
 
   return (
     <>
@@ -119,7 +126,7 @@ export function InstallAppCard() {
 
       <InstallInstructionsModal
         visible={showInstructions}
-        instructions={fallbackHint}
+        steps={instructions}
         onClose={() => setShowInstructions(false)}
       />
     </>
