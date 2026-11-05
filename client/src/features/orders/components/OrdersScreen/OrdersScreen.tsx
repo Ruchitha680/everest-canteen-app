@@ -4,7 +4,7 @@ import { ScrollView, useWindowDimensions, View } from 'react-native';
 
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { isRole } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
@@ -28,6 +28,7 @@ import { interpolateOrderAmount } from '../../services/formatOrderAmount';
 
 import { OrdersBanner } from '../OrdersBanner/OrdersBanner';
 import { OrdersTabList } from '../OrdersTabList/OrdersTabList';
+import { PaymentResultPopup } from '../PaymentResultPopup/PaymentResultPopup';
 
 import { useCustomerCancel } from '../../hooks/useCustomerCancel';
 import { useOngoingOrders } from '../../hooks/useOngoingOrders';
@@ -46,6 +47,10 @@ export function OrdersScreen() {
   const session = useSession();
   const theme = useTheme();
   const router = useRouter();
+  const params = useLocalSearchParams<{
+    paymentSuccess?: string;
+    paymentAmount?: string;
+  }>();
   const cart = useCart();
   const { width } = useWindowDimensions();
   const compactTabs = width < TABS_COMPACT_WIDTH;
@@ -75,6 +80,27 @@ export function OrdersScreen() {
   const { cancellingOrderId } = customerCancel;
 
   const { ongoingOrders } = useOngoingOrders(orders);
+
+  const paymentSuccessPopup =
+    params.paymentSuccess === 'true'
+      ? {
+          variant: 'success' as const,
+          title: strings.payments.paymentSuccessTitle,
+          message: strings.payments.paymentSuccess,
+          amount:
+            typeof params.paymentAmount === 'string'
+              ? params.paymentAmount
+              : '',
+        }
+      : null;
+
+  const closePaymentSuccessPopup = useCallback(() => {
+    router.replace(`/orders?role=${session.role}`);
+  }, [router, session.role]);
+
+  const keepBrowsingAfterPayment = useCallback(() => {
+    router.replace(`/menu?role=${session.role}`);
+  }, [router, session.role]);
 
   const handleReorder = useCallback(
     (order: OrderSummary) => {
@@ -212,6 +238,13 @@ export function OrdersScreen() {
         onConfirm={() => {
           void customerCancel.confirmCancel();
         }}
+      />
+
+      <PaymentResultPopup
+        popup={paymentSuccessPopup}
+        amount={paymentSuccessPopup?.amount}
+        onClose={closePaymentSuccessPopup}
+        onKeepBrowsing={keepBrowsingAfterPayment}
       />
     </View>
   );
