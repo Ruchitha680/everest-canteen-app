@@ -1,21 +1,21 @@
 import { useMemo } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { InstallAppIcon } from '../InstallAppIcon/InstallAppIcon';
-import { createStyles } from '../InstallPopup/InstallPopup.styles';
+import { createStyles } from './InstallInstructionsModal.styles';
 
 interface InstallInstructionsModalProps {
   visible: boolean;
-  instructions: string;
+  steps: string[];
   onClose: () => void;
 }
 
 export function InstallInstructionsModal({
   visible,
-  instructions,
+  steps,
   onClose,
 }: InstallInstructionsModalProps) {
   const theme = useTheme();
@@ -34,19 +34,36 @@ export function InstallInstructionsModal({
       testID="install-instructions-modal"
     >
       <View style={styles.overlay} testID="install-instructions-overlay">
-        <View style={styles.card} testID="install-instructions-card">
+        <View
+          style={styles.card}
+          testID="install-instructions-card"
+          accessibilityViewIsModal
+        >
           <InstallAppIcon size={80} />
 
           <AppText style={styles.title}>{strings.install.bannerTitle}</AppText>
-          <AppText style={styles.body} testID="install-instructions-lead">
+          <AppText style={styles.lead} testID="install-instructions-lead">
             {strings.install.instructionsLead}
           </AppText>
-          <AppText
-            style={[styles.body, { textAlign: 'left', alignSelf: 'stretch' }]}
+
+          <ScrollView
+            style={styles.stepsScroll}
+            contentContainerStyle={styles.stepsContent}
             testID="install-instructions-body"
           >
-            {instructions}
-          </AppText>
+            {steps.map((step, index) => (
+              <View
+                key={`${index + 1}-${step}`}
+                style={styles.stepRow}
+                testID={`install-instructions-step-${index + 1}`}
+              >
+                <View style={styles.stepNumber}>
+                  <AppText style={styles.stepNumberText}>{index + 1}</AppText>
+                </View>
+                <AppText style={styles.stepText}>{step}</AppText>
+              </View>
+            ))}
+          </ScrollView>
 
           <Pressable
             onPress={onClose}
