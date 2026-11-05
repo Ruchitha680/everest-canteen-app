@@ -3,6 +3,7 @@ import type {
   OrderListResponse,
   OrderStatusUpdateResponse,
 } from '../../orders/types';
+import type { ChefCancellationReason } from '../types';
 
 export function fetchPendingKitchenQueue(
   authToken: string,
@@ -51,10 +52,11 @@ export function acceptOrder(
 export function cancelOrder(
   authToken: string,
   orderId: string,
+  cancellationReason?: ChefCancellationReason,
 ): Promise<OrderStatusUpdateResponse> {
   return apiPost<OrderStatusUpdateResponse>(
     `/api/v1/orders/${orderId}/cancel`,
-    undefined,
+    cancellationReason ? { cancellationReason } : undefined,
     { authToken },
   );
 }

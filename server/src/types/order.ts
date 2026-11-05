@@ -11,6 +11,18 @@ export type RefundStatus =
   'none' | 'pending' | 'processed' | 'failed' | 'skipped';
 
 export type OrderCancelledBy = 'user' | 'chef' | 'system';
+export const CHEF_CANCELLATION_REASONS = [
+  'out_of_stock',
+  'closing_early',
+  'other_issue',
+] as const;
+export type ChefCancellationReason = (typeof CHEF_CANCELLATION_REASONS)[number];
+
+export function isChefCancellationReason(
+  value: unknown,
+): value is ChefCancellationReason {
+  return CHEF_CANCELLATION_REASONS.some((reason) => reason === value);
+}
 
 export const AUTO_CANCEL_DELAY_MS = 15 * 60 * 1000;
 export const CHEF_ORDER_REMINDER_DELAY_MS = 10 * 60 * 1000;

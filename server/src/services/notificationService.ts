@@ -8,7 +8,7 @@ import {
   removeTokenFromAllUsers,
 } from './fcmTokenService';
 import { getActiveSessionFcmToken } from './sessionService';
-import type { OrderDocument } from '../types/order';
+import type { ChefCancellationReason, OrderDocument } from '../types/order';
 import type { TicketDocument } from '../types/ticket';
 import type { UserDocument } from '../types/user';
 import type { NotificationTokenRecord } from '../types/notification';
@@ -201,10 +201,19 @@ function buildChefOrderCancelledNotificationPayload(
 
 function buildUserOrderCancelledNotificationPayload(
   order: OrderDocument,
+  cancellationReason?: ChefCancellationReason,
 ): NotificationPayload {
+  const reasonLabels: Record<ChefCancellationReason, string> = {
+    out_of_stock: 'Out of stock for today',
+    closing_early: 'Kitchen closing early',
+    other_issue: 'Other issue with this order',
+  };
+  const reasonCopy = cancellationReason
+    ? ` Reason: ${reasonLabels[cancellationReason]}.`
+    : '';
   return {
     title: 'Order cancelled',
-    body: `Apologies — your order was cancelled. ${getTotalRupees(order)} will be credited to your account within 5-7 working days.`,
+    body: `Apologies — your order was cancelled.${reasonCopy} ${getTotalRupees(order)} will be credited to your account within 5-7 working days.`,
     data: {
       orderId: order.orderId,
       cancelledBy: order.cancelledBy ?? 'chef',
@@ -608,13 +617,14 @@ export async function sendOrderCompletedNotification(
 
 export async function sendOrderCancelledNotification(
   order: OrderDocument,
+  cancellationReason?: ChefCancellationReason,
 ): Promise<void> {
   try {
     const toChef = order.cancelledBy !== 'chef';
 
     const payload = toChef
       ? buildChefOrderCancelledNotificationPayload(order)
-      : buildUserOrderCancelledNotificationPayload(order);
+      : buildUserOrderCancelledNotificationPayload(order, cancellationReason);
 
     const tag = `order-${order.orderId}-cancelled`;
 

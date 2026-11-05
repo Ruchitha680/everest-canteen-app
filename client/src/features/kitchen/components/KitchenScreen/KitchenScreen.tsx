@@ -127,8 +127,8 @@ export function KitchenScreen({ isCompact = false }: { isCompact?: boolean }) {
           pendingCancelOrder !== null &&
           cancellingInProgress.has(pendingCancelOrder.orderId)
         }
-        onConfirm={() => {
-          void confirmCancel();
+        onConfirm={(reason) => {
+          void confirmCancel(reason);
         }}
         onCancel={dismissCancel}
       />

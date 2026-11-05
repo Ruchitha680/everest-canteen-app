@@ -21,6 +21,7 @@ import { isChefIdentity } from '../middleware/requireChef';
 import { created, failure, ok } from '../utils/responses';
 import { writeSseStream } from '../utils/sse';
 import { onOrdersChange } from '../services/ordersEvents';
+import { isChefCancellationReason } from '../types/order';
 
 export function ordersCreateController(
   req: Request,
@@ -193,8 +194,22 @@ export function orderCancelController(
     return;
   }
   const { uid, orderId } = context;
+  const isChef = isChefIdentity(req);
+  const cancellationReason = req.body?.cancellationReason;
 
-  cancelOrder(orderId, uid, isChefIdentity(req))
+  if (isChef && !isChefCancellationReason(cancellationReason)) {
+    failure(res, 400, 'VALIDATION', 'A valid cancellation reason is required');
+    return;
+  }
+
+  cancelOrder(
+    orderId,
+    uid,
+    isChef,
+    isChef && isChefCancellationReason(cancellationReason)
+      ? cancellationReason
+      : undefined,
+  )
     .then((result) => {
       if (result.kind === 'ok') {
         ok(res, { order: result.order });
