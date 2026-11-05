@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { Platform, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
@@ -11,7 +10,7 @@ import {
   type IOSNotificationHint,
 } from '../../../../utils/browserDetection';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { radius } from '../../../../theme/radius';
+import { useResponsive } from '../../../../utils/responsive';
 import { createStyles } from './ProfileNotificationsCard.styles';
 
 const NOTIFICATION_HINTS: Record<IOSNotificationHint, string> = {
@@ -27,23 +26,17 @@ export function ProfileNotificationsCard({
   onToggle: (value: boolean) => void;
 }) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const responsive = useResponsive();
+  const styles = useMemo(
+    () => createStyles(theme, responsive),
+    [theme, responsive],
+  );
 
   const hint = Platform.OS === 'web' ? getIOSNotificationHint() : null;
 
   return (
-    <Card
-      testID="profile-card-notifications"
-      padding="tight"
-      radius={radius.field}
-    >
+    <Card testID="profile-card-notifications" variant="profile" padding="none">
       <View style={styles.notificationRow}>
-        <Feather
-          name="bell"
-          size={20}
-          color={enabled ? theme.colors.green : theme.colors.muted}
-          style={styles.notificationIcon}
-        />
         <View style={styles.notificationLabelGroup}>
           <AppText variant="subtitle" style={styles.notificationLabel}>
             {strings.profile.rows.notifications}
