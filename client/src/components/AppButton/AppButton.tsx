@@ -7,7 +7,15 @@ import {
   type TextStyle,
 } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
+import { useResponsive } from '../../utils/responsive';
 import { createStyles } from './AppButton.styles';
+
+export type AppButtonVariant =
+  | 'primary'
+  | 'destructiveSoft'
+  | 'destructiveOutline'
+  | 'profileSignOut'
+  | 'profileDelete';
 
 interface AppButtonProps {
   label: string;
@@ -16,7 +24,7 @@ interface AppButtonProps {
   disabled?: boolean;
   loading?: boolean;
   loadingLabel?: string;
-  variant?: 'primary' | 'destructiveSoft' | 'destructiveOutline';
+  variant?: AppButtonVariant;
   labelStyle?: StyleProp<TextStyle>;
 }
 
@@ -31,14 +39,26 @@ export function AppButton({
   labelStyle,
 }: AppButtonProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const responsive = useResponsive();
+  const styles = useMemo(
+    () => createStyles(theme, responsive),
+    [theme, responsive],
+  );
   const busy = disabled || loading;
   const isSoftDestructive = variant === 'destructiveSoft';
   const isOutlineDestructive = variant === 'destructiveOutline';
-  const loadingColor =
-    isSoftDestructive || isOutlineDestructive
-      ? theme.colors.accent
-      : theme.colors.textOnAccent;
+  const isProfileSignOut = variant === 'profileSignOut';
+  const isProfileDelete = variant === 'profileDelete';
+  const isProfileVariant = isProfileSignOut || isProfileDelete;
+  const isDestructive =
+    isSoftDestructive || isOutlineDestructive || isProfileVariant;
+  const loadingColor = isProfileSignOut
+    ? theme.colors.profileSignOutText
+    : isProfileDelete
+      ? theme.colors.profileDeleteText
+      : isDestructive
+        ? theme.colors.accent
+        : theme.colors.textOnAccent;
 
   const handlePress = () => {
     if (!busy) {
@@ -50,8 +70,11 @@ export function AppButton({
     <Pressable
       style={[
         styles.button,
+        isProfileVariant ? styles.buttonProfile : null,
         isSoftDestructive ? styles.buttonDestructiveSoft : null,
         isOutlineDestructive ? styles.buttonDestructiveOutline : null,
+        isProfileSignOut ? styles.buttonProfileSignOut : null,
+        isProfileDelete ? styles.buttonProfileDelete : null,
         busy ? styles.buttonDisabled : null,
       ]}
       onPress={handlePress}
@@ -64,9 +87,10 @@ export function AppButton({
       <Text
         style={[
           styles.label,
-          isSoftDestructive || isOutlineDestructive
-            ? styles.labelDestructive
-            : null,
+          isDestructive ? styles.labelDestructive : null,
+          isProfileVariant ? styles.labelProfile : null,
+          isProfileSignOut ? styles.labelProfileSignOut : null,
+          isProfileDelete ? styles.labelProfileDelete : null,
           labelStyle,
         ]}
       >
