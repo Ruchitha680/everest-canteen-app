@@ -51,6 +51,20 @@ function textCount(tree: renderer.ReactTestRenderer, text: string): number {
   return tree.root.findAllByProps({ children: text }).length;
 }
 
+function exists(tree: renderer.ReactTestRenderer, testID: string): boolean {
+  return tree.root.findAllByProps({ testID }).length > 0;
+}
+
+function expectSteps(
+  tree: renderer.ReactTestRenderer,
+  steps: readonly string[],
+): void {
+  steps.forEach((step, index) => {
+    expect(textCount(tree, step)).toBeGreaterThanOrEqual(1);
+    expect(exists(tree, `install-instructions-step-${index + 1}`)).toBe(true);
+  });
+}
+
 describe('InstallAppCard', () => {
   beforeEach(() => {
     install.mockReset();
@@ -60,9 +74,7 @@ describe('InstallAppCard', () => {
     mockPrompt({ isWeb: false });
     const tree = await renderCard();
 
-    expect(
-      tree.root.findAllByProps({ testID: 'profile-card-install' }),
-    ).toHaveLength(0);
+    expect(exists(tree, 'profile-card-install')).toBe(false);
   });
 
   it('shows the App Settings heading and instruction copy', async () => {
@@ -76,19 +88,15 @@ describe('InstallAppCard', () => {
       1,
     );
     expect(textCount(tree, strings.install.cardBody)).toBeGreaterThanOrEqual(1);
-    expect(
-      tree.root.findAllByProps({ testID: 'install-app-icon' }),
-    ).toHaveLength(0);
+    expect(exists(tree, 'install-app-icon')).toBe(false);
   });
 
-  it('shows the install button when the browser offers a prompt', async () => {
+  it('uses the native prompt when the browser offers one', async () => {
     install.mockResolvedValue('accepted');
     mockPrompt({ canInstall: true });
     const tree = await renderCard();
 
-    expect(
-      tree.root.findByProps({ testID: 'profile-install-app' }),
-    ).toBeTruthy();
+    expect(exists(tree, 'profile-install-app')).toBe(true);
     expect(
       textCount(tree, strings.install.installAction),
     ).toBeGreaterThanOrEqual(1);
@@ -98,25 +106,42 @@ describe('InstallAppCard', () => {
     });
 
     expect(install).toHaveBeenCalledTimes(1);
+    expect(exists(tree, 'install-instructions-card')).toBe(false);
   });
 
-  it('shows Safari desktop instructions after tapping Install App', async () => {
-    mockPrompt({ isSafariDesktop: true });
+  it('opens instructions when the native prompt becomes unavailable', async () => {
+    install.mockResolvedValue('unavailable');
+    mockPrompt({ canInstall: true });
     const tree = await renderCard();
-
-    expect(textCount(tree, strings.install.cardBody)).toBeGreaterThanOrEqual(1);
-    expect(textCount(tree, strings.install.safariMacSteps)).toBe(0);
 
     await act(async () => {
       tree.root.findByProps({ testID: 'profile-install-app' }).props.onPress();
     });
 
-    expect(
-      textCount(tree, strings.install.safariMacSteps),
-    ).toBeGreaterThanOrEqual(1);
+    expect(install).toHaveBeenCalledTimes(1);
+    expect(exists(tree, 'install-instructions-card')).toBe(true);
+    expectSteps(tree, strings.install.browserSteps);
   });
 
-  it('shows the limited-support note on Firefox after tapping Install App', async () => {
+  it('opens Safari desktop instructions after tapping Install App', async () => {
+    mockPrompt({ isSafariDesktop: true });
+    const tree = await renderCard();
+
+    expect(textCount(tree, strings.install.cardBody)).toBeGreaterThanOrEqual(1);
+    expect(exists(tree, 'install-instructions-card')).toBe(false);
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'profile-install-app' }).props.onPress();
+    });
+
+    expect(exists(tree, 'install-instructions-card')).toBe(true);
+    expect(
+      textCount(tree, strings.install.instructionsLead),
+    ).toBeGreaterThanOrEqual(1);
+    expectSteps(tree, strings.install.safariMacSteps);
+  });
+
+  it('opens Firefox instructions after tapping Install App', async () => {
     mockPrompt({ isFirefox: true });
     const tree = await renderCard();
 
@@ -124,24 +149,40 @@ describe('InstallAppCard', () => {
       tree.root.findByProps({ testID: 'profile-install-app' }).props.onPress();
     });
 
-    expect(
-      textCount(tree, strings.install.firefoxSteps),
-    ).toBeGreaterThanOrEqual(1);
+    expect(exists(tree, 'install-instructions-card')).toBe(true);
+    expectSteps(tree, strings.install.firefoxSteps);
   });
 
-  it('shows Add to Home Screen steps on iPhone after tapping Install App', async () => {
+  it('opens Add to Home Screen steps on iPhone Safari', async () => {
     mockPrompt({ isIOS: true, isIOSSafari: true });
     const tree = await renderCard();
-
-    expect(
-      tree.root.findByProps({ testID: 'profile-install-app' }),
-    ).toBeTruthy();
 
     await act(async () => {
       tree.root.findByProps({ testID: 'profile-install-app' }).props.onPress();
     });
 
-    expect(textCount(tree, strings.install.iosSteps)).toBeGreaterThanOrEqual(1);
+    expect(exists(tree, 'install-instructions-card')).toBe(true);
+    expectSteps(tree, strings.install.iosSteps);
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  it('closes the iPhone instructions with OK', async () => {
+    mockPrompt({ isIOS: true, isIOSSafari: true });
+    const tree = await renderCard();
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'profile-install-app' }).props.onPress();
+    });
+
+    expect(exists(tree, 'install-instructions-card')).toBe(true);
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'install-instructions-ok' })
+        .props.onPress();
+    });
+
+    expect(exists(tree, 'install-instructions-card')).toBe(false);
   });
 
   it('asks iPhone users to open Safari when needed', async () => {
@@ -152,35 +193,29 @@ describe('InstallAppCard', () => {
       tree.root.findByProps({ testID: 'profile-install-app' }).props.onPress();
     });
 
-    expect(
-      textCount(tree, strings.install.iosOpenSafari),
-    ).toBeGreaterThanOrEqual(1);
+    expect(exists(tree, 'install-instructions-card')).toBe(true);
+    expectSteps(tree, strings.install.iosOpenSafari);
   });
 
-  it('shows browser guidance after tapping Install App when no prompt is available', async () => {
+  it('opens browser guidance when no prompt is available', async () => {
     mockPrompt();
     const tree = await renderCard();
 
     expect(textCount(tree, strings.install.cardBody)).toBeGreaterThanOrEqual(1);
-    expect(
-      tree.root.findByProps({ testID: 'profile-install-app' }),
-    ).toBeTruthy();
+    expect(exists(tree, 'profile-install-app')).toBe(true);
 
     await act(async () => {
       tree.root.findByProps({ testID: 'profile-install-app' }).props.onPress();
     });
 
-    expect(
-      textCount(tree, strings.install.browserSteps),
-    ).toBeGreaterThanOrEqual(1);
+    expect(exists(tree, 'install-instructions-card')).toBe(true);
+    expectSteps(tree, strings.install.browserSteps);
   });
 
   it('does not render after the app is installed', async () => {
     mockPrompt({ isInstalled: true });
     const tree = await renderCard();
 
-    expect(
-      tree.root.findAllByProps({ testID: 'profile-card-install' }),
-    ).toHaveLength(0);
+    expect(exists(tree, 'profile-card-install')).toBe(false);
   });
 });

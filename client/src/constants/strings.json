@@ -517,15 +517,35 @@
     "cardTitle": "Install App",
     "cardBody": "Add the app to your home screen for quick access.",
     "installAction": "Install App",
-    "iosSteps": "Tap the Share button, then choose Add to Home Screen.",
-    "iosOpenSafari": "Open this app in Safari, tap the Share button, then choose Add to Home Screen.",
-    "safariMacSteps": "In Safari, choose File → Add to Dock.",
-    "firefoxSteps": "Firefox has limited install support. Use your browser menu to install as an app, or open this site in Chrome or Edge for the full install prompt.",
-    "browserSteps": "Open your browser menu and choose Install App or Add to Home Screen.",
+    "instructionsLead": "Follow these steps to install:",
+    "iosSteps": [
+      "Tap the Share button at the bottom of Safari.",
+      "Scroll down in the share sheet.",
+      "Tap Add to Home Screen.",
+      "Tap Add in the top right."
+    ],
+    "iosOpenSafari": [
+      "Open this app in Safari.",
+      "Tap the Share button at the bottom.",
+      "Scroll down and tap Add to Home Screen.",
+      "Tap Add in the top right."
+    ],
+    "safariMacSteps": [
+      "Open the File menu in Safari.",
+      "Choose Add to Dock.",
+      "Click Add."
+    ],
+    "firefoxSteps": [
+      "Firefox has limited install support.",
+      "Open this site in Chrome or Edge.",
+      "Use the install icon in the address bar or browser menu to install it as an app."
+    ],
+    "browserSteps": [
+      "Open your browser menu.",
+      "Choose Install App or Add to Home Screen.",
+      "Confirm the installation."
+    ],
     "bannerTitle": "Install E. Canteen",
-    "bannerBody": "Add it to your home screen for quick access.",
-    "bannerIOSBody": "Tap Share, then choose Add to Home Screen.",
-    "bannerIOSOpenSafariBody": "Open this app in Safari, then use Share to add it to your Home Screen.",
     "bannerInstall": "Install",
     "bannerNotNow": "Not now"
   }

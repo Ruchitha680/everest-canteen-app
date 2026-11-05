@@ -13,6 +13,8 @@ import { Card } from '../../../../components/Card/Card';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { radius } from '../../../../theme/radius';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
+import { getInstallInstructions } from '../../services/installInstructions';
+import { InstallInstructionsModal } from '../InstallInstructionsModal/InstallInstructionsModal';
 import { createStyles } from './InstallAppCard.styles';
 
 export function InstallAppCard() {
@@ -30,17 +32,32 @@ export function InstallAppCard() {
     install,
   } = useInstallPrompt();
   const [installing, setInstalling] = useState(false);
-  const [showFallback, setShowFallback] = useState(false);
+  const [showInstructions, setShowInstructions] = useState(false);
+
+  const instructions = useMemo(
+    () =>
+      getInstallInstructions({
+        isIOS,
+        isIOSSafari,
+        isFirefox,
+        isSafariDesktop,
+      }),
+    [isFirefox, isIOS, isIOSSafari, isSafariDesktop],
+  );
 
   const handleInstall = useCallback(async () => {
     if (!canInstall) {
-      setShowFallback(true);
+      setShowInstructions(true);
       return;
     }
 
     setInstalling(true);
-    await install();
+    const outcome = await install();
     setInstalling(false);
+
+    if (outcome === 'unavailable') {
+      setShowInstructions(true);
+    }
   }, [canInstall, install]);
 
   if (!isWeb) {
@@ -52,69 +69,66 @@ export function InstallAppCard() {
   }
 
   const isNarrow = width < 380;
-  const fallbackHint = isIOS
-    ? isIOSSafari
-      ? strings.install.iosSteps
-      : strings.install.iosOpenSafari
-    : isFirefox
-      ? strings.install.firefoxSteps
-      : isSafariDesktop
-        ? strings.install.safariMacSteps
-        : strings.install.browserSteps;
-
-  const hint = showFallback ? fallbackHint : strings.install.cardBody;
 
   return (
-    <Card testID="profile-card-install" padding="tight" radius={radius.field}>
-      <AppText variant="cardTitle" style={styles.sectionTitle}>
-        {strings.install.appSettingsTitle}
-      </AppText>
+    <>
+      <Card testID="profile-card-install" padding="tight" radius={radius.field}>
+        <AppText variant="cardTitle" style={styles.sectionTitle}>
+          {strings.install.appSettingsTitle}
+        </AppText>
 
-      <View style={styles.row}>
-        <View style={styles.iconBadge}>
-          <MaterialIcons
-            name="smartphone"
-            size={22}
-            color={theme.colors.heading}
-          />
-        </View>
-        <View style={styles.textColumn}>
-          <AppText variant="subtitle" style={styles.title}>
-            {strings.install.cardTitle}
-          </AppText>
-          <AppText variant="description" style={styles.description}>
-            {hint}
-          </AppText>
-        </View>
-      </View>
-
-      <View
-        style={[styles.actionWrap, isNarrow ? styles.actionWrapNarrow : null]}
-      >
-        <Pressable
-          onPress={() => {
-            void handleInstall();
-          }}
-          disabled={installing}
-          accessibilityRole="button"
-          accessibilityLabel={strings.install.installAction}
-          accessibilityState={{ disabled: installing }}
-          testID="profile-install-app"
-          style={[
-            styles.installButton,
-            isNarrow ? styles.installButtonNarrow : null,
-            installing ? styles.installButtonBusy : null,
-          ]}
-        >
-          {installing ? (
-            <ActivityIndicator size="small" color={theme.colors.heading} />
-          ) : (
-            <AppText style={styles.installLabel}>
-              {strings.install.installAction}
+        <View style={styles.row}>
+          <View style={styles.iconBadge}>
+            <MaterialIcons
+              name="smartphone"
+              size={22}
+              color={theme.colors.heading}
+            />
+          </View>
+          <View style={styles.textColumn}>
+            <AppText variant="subtitle" style={styles.title}>
+              {strings.install.cardTitle}
             </AppText>
-          )}
-        </Pressable>
-      </View>
-    </Card>
+            <AppText variant="description" style={styles.description}>
+              {strings.install.cardBody}
+            </AppText>
+          </View>
+        </View>
+
+        <View
+          style={[styles.actionWrap, isNarrow ? styles.actionWrapNarrow : null]}
+        >
+          <Pressable
+            onPress={() => {
+              void handleInstall();
+            }}
+            disabled={installing}
+            accessibilityRole="button"
+            accessibilityLabel={strings.install.installAction}
+            accessibilityState={{ disabled: installing }}
+            testID="profile-install-app"
+            style={[
+              styles.installButton,
+              isNarrow ? styles.installButtonNarrow : null,
+              installing ? styles.installButtonBusy : null,
+            ]}
+          >
+            {installing ? (
+              <ActivityIndicator size="small" color={theme.colors.heading} />
+            ) : (
+              <AppText style={styles.installLabel}>
+                {strings.install.installAction}
+              </AppText>
+            )}
+          </Pressable>
+        </View>
+      </Card>
+
+      <InstallInstructionsModal
+        visible={showInstructions}
+        steps={instructions}
+        onClose={() => setShowInstructions(false)}
+      />
+    </>
   );
 }
