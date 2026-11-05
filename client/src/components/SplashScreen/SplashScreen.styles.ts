@@ -34,20 +34,20 @@ export const createStyles = (
     restoreTitle: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.lg,
-      color: colors.onSplash,
+      color: colors.textOnAccent,
       textAlign: 'center',
     },
     restoreMessage: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
-      color: colors.onSplash,
+      color: colors.textOnAccent,
       marginTop: spacing.sm,
       textAlign: 'center',
     },
     retryButton: {
       marginTop: spacing.lg,
       borderWidth: 1.5,
-      borderColor: colors.onSplash,
+      borderColor: colors.textOnAccent,
       borderRadius: radius.control,
       paddingVertical: spacing.sm + spacing.xs,
       paddingHorizontal: spacing.xl,
@@ -55,6 +55,6 @@ export const createStyles = (
     retryLabel: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
-      color: colors.onSplash,
+      color: colors.textOnAccent,
     },
   });
