@@ -13,7 +13,7 @@ export function LoadingScreen() {
   return (
     <View style={styles.container} testID="loading-screen">
       <Image source={logoSource} style={styles.logo} resizeMode="contain" />
-      <ActivityIndicator size="large" color={theme.colors.onSplash} />
+      <ActivityIndicator size="large" color={theme.colors.textOnAccent} />
     </View>
   );
 }
