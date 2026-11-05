@@ -211,8 +211,8 @@ export function CheckoutScreen({
               headerBackgroundColor={theme.colors.checkoutBg}
               showHeaderBorder={false}
               horizontalPadding={responsive.gutter}
-              backCircleSize={44}
-              backIconSize={24}
+              backCircleSize={theme.dimensions.avatarSize}
+              backIconSize={theme.typography.iconSize.lg}
               titleSize={theme.typography.size.xl}
               onBack={() => {
                 if (router.canGoBack()) {

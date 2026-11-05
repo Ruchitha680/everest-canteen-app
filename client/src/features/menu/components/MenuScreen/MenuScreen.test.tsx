@@ -1058,11 +1058,30 @@ describe('MenuScreen category management', () => {
     await AsyncStorage.clear();
   });
 
-  it('does not render the removed add-category affordance', async () => {
+  it('shows the add-category affordance for chefs', async () => {
     const tree = await renderChefWithAdder();
 
-    expect(exists(tree, 'category-add')).toBe(false);
+    expect(exists(tree, 'category-add')).toBe(true);
     expect(exists(tree, 'section-add-item')).toBe(true);
+  });
+
+  it('adds a category through the add-category modal', async () => {
+    const tree = await renderChefWithAdder();
+
+    await act(async () => {
+      findOne(tree, 'category-add').props.onPress();
+    });
+    expect(exists(tree, 'add-category-modal')).toBe(true);
+
+    await act(async () => {
+      findOne(tree, 'add-category-name').props.onChangeText('Desserts');
+    });
+    await act(async () => {
+      findOne(tree, 'add-category-save').props.onPress();
+    });
+
+    expect(exists(tree, 'add-category-modal')).toBe(false);
+    expect(customCategoryId(tree)).not.toBeNull();
   });
 
   it('does not show a delete button for default categories', async () => {

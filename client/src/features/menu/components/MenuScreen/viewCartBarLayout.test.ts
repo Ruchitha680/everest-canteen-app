@@ -1,4 +1,5 @@
 import {
+  VIEW_CART_BAR_COMPACT_OFFSET,
   VIEW_CART_BAR_GAP,
   VIEW_CART_BAR_HEIGHT,
   VIEW_CART_BAR_MOBILE_DROP,
@@ -9,12 +10,14 @@ import {
 describe('viewCartBarLayout', () => {
   it('lifts the bar above the safe area on compact layouts', () => {
     expect(viewCartBarBottom(true, 34)).toBe(
-      34 + 29 - VIEW_CART_BAR_MOBILE_DROP,
+      34 + VIEW_CART_BAR_COMPACT_OFFSET - VIEW_CART_BAR_MOBILE_DROP,
     );
   });
 
   it('uses the same bar offset without a safe area inset', () => {
-    expect(viewCartBarBottom(true, 0)).toBe(29 - VIEW_CART_BAR_MOBILE_DROP);
+    expect(viewCartBarBottom(true, 0)).toBe(
+      VIEW_CART_BAR_COMPACT_OFFSET - VIEW_CART_BAR_MOBILE_DROP,
+    );
   });
 
   it('sits lower on compact layouts and higher on wide layouts', () => {

@@ -1,6 +1,5 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
-import { chefMenuTones } from '../../theme/chefMenuTones';
 
 interface MenuItemCardStyleParams {
   scale: (base: number) => number;
@@ -21,7 +20,7 @@ export const createStyles = (
       backgroundColor: colors.card,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: chef ? 22 : radius.ticketCard,
+      borderRadius: chef ? radius.chefCard : radius.ticketCard,
       overflow: 'hidden',
       ...(chef ? {} : shadow),
     },
@@ -34,7 +33,7 @@ export const createStyles = (
       width: s(108),
       height: s(108),
       alignSelf: chef ? 'flex-start' : 'center',
-      borderRadius: chef ? 12 : radius.field,
+      borderRadius: chef ? radius.control : radius.field,
       overflow: 'hidden',
     },
     content: {
@@ -91,8 +90,8 @@ export const createStyles = (
       alignItems: 'flex-end',
     },
     addButton: {
-      minWidth: s(84),
-      minHeight: 40,
+      minWidth: s(dimensions.menuAddButtonMinWidth),
+      minHeight: dimensions.actionButtonMinHeight,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -107,7 +106,7 @@ export const createStyles = (
       color: colors.onPrimary,
     },
     unavailableLabel: {
-      minHeight: 40,
+      minHeight: dimensions.actionButtonMinHeight,
       flexShrink: 1,
       justifyContent: 'center',
       paddingHorizontal: spacing.sm,
@@ -129,7 +128,7 @@ export const createStyles = (
     actionButton: {
       flex: 1,
       minWidth: 0,
-      minHeight: 40,
+      minHeight: dimensions.actionButtonMinHeight,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -141,14 +140,14 @@ export const createStyles = (
       paddingHorizontal: spacing.xs,
     },
     editButton: {
-      borderWidth: 1.5,
+      borderWidth: dimensions.borderWidthStrong,
       borderColor: colors.textSecondary,
     },
     actionPressed: {
       opacity: 0.72,
     },
     availabilityActivePill: {
-      backgroundColor: chefMenuTones.availableTint,
+      backgroundColor: colors.tint,
       borderColor: colors.textOnSurface,
     },
     availabilityPausedPill: {

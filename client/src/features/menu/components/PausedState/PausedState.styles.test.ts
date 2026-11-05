@@ -1,7 +1,11 @@
 import { StyleSheet } from 'react-native';
 
 import { getTheme } from '../../../../theme/theme';
-import type { Responsive } from '../../../../utils/responsive';
+import {
+  BREAKPOINTS,
+  contentGutter,
+  type Responsive,
+} from '../../../../utils/responsive';
 import { createStyles } from './PausedState.styles';
 
 function responsiveFor(width: number): Responsive {
@@ -9,11 +13,11 @@ function responsiveFor(width: number): Responsive {
     width,
     height: 800,
     scale: (base) => Math.round(base),
-    gutter: width < 360 ? 12 : width < 600 ? 16 : 24,
-    isCompact: width <= 900,
-    isPhone: width < 600,
-    isTablet: width >= 600 && width <= 900,
-    isDesktop: width > 900,
+    gutter: contentGutter(width),
+    isCompact: width <= BREAKPOINTS.tablet,
+    isPhone: width < BREAKPOINTS.phone,
+    isTablet: width >= BREAKPOINTS.phone && width <= BREAKPOINTS.tablet,
+    isDesktop: width > BREAKPOINTS.tablet,
   };
 }
 

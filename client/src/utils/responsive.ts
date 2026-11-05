@@ -23,7 +23,7 @@ export const BREAKPOINTS = {
 } as const;
 
 export function contentGutter(width: number): number {
-  if (width < 360) {
+  if (width < BREAKPOINTS.narrowPhone) {
     return spacing.md;
   }
   if (width < BREAKPOINTS.phone) {

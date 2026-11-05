@@ -2,6 +2,7 @@ import { act } from 'react';
 import renderer from 'react-test-renderer';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { MENU_CATEGORIES } from '../../data/menuData';
+import type { MenuCategory } from '../../types';
 import { CategoryFilterBar } from './CategoryFilterBar';
 
 async function renderBar(selectedId: string, onSelect: (id: string) => void) {
@@ -60,7 +61,47 @@ describe('CategoryFilterBar', () => {
 });
 
 describe('CategoryFilterBar chef controls', () => {
-  it('does not render the removed add-category affordance', async () => {
+  const CUSTOM_CATEGORIES: MenuCategory[] = [
+    ...MENU_CATEGORIES,
+    { id: 'custom-desserts', label: 'Desserts', emoji: '🍩', isDefault: false },
+  ];
+
+  async function renderChefBar(onAddCategory?: () => void) {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <CategoryFilterBar
+            categories={CUSTOM_CATEGORIES}
+            selectedId="breakfast"
+            onSelect={() => {}}
+            isChef
+            onAddCategory={onAddCategory}
+          />
+        </ThemeProvider>,
+      );
+    });
+    return tree;
+  }
+
+  it('shows the add-category affordance for the chef', async () => {
+    const tree = await renderChefBar();
+    expect(tree.root.findByProps({ testID: 'category-add' })).toBeDefined();
+  });
+
+  it('reports the add affordance upward', async () => {
+    let added = false;
+    const tree = await renderChefBar(() => {
+      added = true;
+    });
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'category-add' }).props.onPress();
+    });
+    expect(added).toBe(true);
+  });
+
+  it('hides chef controls for a non-chef user', async () => {
     const tree = await renderBar('breakfast', () => {});
 
     expect(

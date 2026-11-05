@@ -17,6 +17,7 @@ import { MenuItemCard } from '../MenuItemCard/MenuItemCard';
 import { EmptyCategoryState } from '../EmptyCategoryState/EmptyCategoryState';
 import { PausedState } from '../PausedState/PausedState';
 import { ItemFormModal } from '../ItemFormModal/ItemFormModal';
+import { AddCategoryModal } from '../AddCategoryModal/AddCategoryModal';
 import { SearchInput } from '../SearchInput/SearchInput';
 import { CenteredState } from '../CenteredState/CenteredState';
 import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
@@ -101,6 +102,11 @@ export function MenuScreen({
     handleDelete,
     confirmDelete,
     cancelDeleteItem,
+    showAddCategory,
+    addCategoryLabels,
+    openAddCategory,
+    handleAddCategory,
+    closeAddCategory,
     pendingDeleteCategoryId,
     requestDeleteCategory,
     confirmDeleteCategory,
@@ -300,6 +306,8 @@ export function MenuScreen({
                 categories={categories}
                 selectedId={selectedCategoryId}
                 onSelect={setSelectedCategoryId}
+                isChef={isChef}
+                onAddCategory={openAddCategory}
               />
             </View>
           </View>
@@ -352,6 +360,13 @@ export function MenuScreen({
         onConfirm={confirmDelete}
         title={strings.menu.deleteConfirmTitle}
         body={strings.menu.deleteConfirmBody}
+      />
+
+      <AddCategoryModal
+        visible={showAddCategory}
+        existingLabels={addCategoryLabels}
+        onSave={handleAddCategory}
+        onClose={closeAddCategory}
       />
 
       <ConfirmDialog

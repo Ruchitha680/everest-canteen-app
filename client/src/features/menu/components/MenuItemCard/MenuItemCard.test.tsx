@@ -6,6 +6,7 @@ import { TooltipHostProvider } from '../../../../components/Tooltip/context/Tool
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { getTheme } from '../../../../theme/theme';
 import type { MenuItem } from '../../types';
+import { formatPrice } from '../../services/menuService';
 import { MenuItemCard } from './MenuItemCard';
 
 jest.mock('react-native-reanimated', () =>
@@ -48,7 +49,9 @@ describe('MenuItemCard', () => {
     expect(
       tree.root.findByProps({ children: availableItem.name }),
     ).toBeDefined();
-    expect(tree.root.findByProps({ children: '₹42' })).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: formatPrice(availableItem.price) }),
+    ).toBeDefined();
   });
 
   it('shows chef action pills only for the chef role', async () => {
@@ -199,7 +202,7 @@ describe('MenuItemCard', () => {
       expect(footerStyle.flexDirection).toBe('row');
       expect(footerStyle.justifyContent).toBe('space-between');
       expect(
-        footer.findAllByProps({ children: `₹${item.price}` }).length,
+        footer.findAllByProps({ children: formatPrice(item.price) }).length,
       ).toBeGreaterThan(0);
       expect(
         footer.findAllByProps({ testID: actionTestID }).length,

@@ -53,7 +53,7 @@ export function MenuCategoryHeading({
             testID="category-heading-delete"
             accessibilityRole="button"
             accessibilityLabel={`${strings.menu.deleteItem} ${selectedCategory.label}`}
-            hitSlop={8}
+            hitSlop={theme.spacing.sm}
             style={({ pressed }) => [
               styles.headingDeleteButton,
               pressed && styles.pressed,

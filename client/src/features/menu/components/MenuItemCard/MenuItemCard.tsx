@@ -10,6 +10,7 @@ import { useResponsive } from '../../../../utils/responsive';
 import type { MenuItem } from '../../types';
 import type { Role } from '../../../auth/types';
 import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
+import { formatPrice } from '../../services/menuService';
 import { createStyles } from './MenuItemCard.styles';
 import { FoodImage } from '../FoodImage/FoodImage';
 import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
@@ -80,13 +81,13 @@ export const MenuItemCard = memo(function MenuItemCard({
             ) : null}
             {isChef ? (
               <View style={styles.priceRow}>
-                <Text style={styles.price}>{`₹${item.price}`}</Text>
+                <Text style={styles.price}>{formatPrice(item.price)}</Text>
               </View>
             ) : null}
           </View>
           {!isChef ? (
             <View style={styles.footerRow} testID={`menu-footer-${item.id}`}>
-              <Text style={styles.price}>{`₹${item.price}`}</Text>
+              <Text style={styles.price}>{formatPrice(item.price)}</Text>
               <View style={styles.actionSlot}>
                 {unavailable ? (
                   <Pressable

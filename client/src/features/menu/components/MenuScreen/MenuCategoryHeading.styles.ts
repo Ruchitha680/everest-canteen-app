@@ -6,7 +6,7 @@ interface MenuCategoryHeadingStyleParams {
 }
 
 export const createStyles = (
-  { colors, spacing, typography, radius }: Theme,
+  { colors, spacing, typography, radius, dimensions }: Theme,
   { compact }: MenuCategoryHeadingStyleParams,
 ) =>
   StyleSheet.create({
@@ -41,8 +41,8 @@ export const createStyles = (
       gap: spacing.sm,
     },
     headingDeleteButton: {
-      width: 38,
-      height: 38,
+      width: dimensions.categoryDeleteButtonSize,
+      height: dimensions.categoryDeleteButtonSize,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: radius.control,
