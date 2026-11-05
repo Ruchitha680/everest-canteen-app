@@ -25,12 +25,12 @@ export function createStyles(theme: Theme) {
       alignItems: 'center',
       backgroundColor: colors.card,
       borderRadius: radius.card,
-      paddingVertical: spacing.xl,
-      paddingHorizontal: spacing.xl,
+      paddingVertical: spacing.lg,
+      paddingHorizontal: spacing.lg,
       ...shadow,
     },
     title: {
-      marginTop: spacing.lg,
+      marginTop: spacing.md,
       ...typography.textStyles.dialogTitle,
       textAlign: 'center',
     },
@@ -45,15 +45,15 @@ export function createStyles(theme: Theme) {
     stepsScroll: {
       alignSelf: 'stretch',
       flexShrink: 1,
-      marginTop: spacing.lg,
+      marginTop: spacing.md,
     },
     stepsContent: {
-      gap: spacing.md,
+      gap: spacing.sm,
     },
     stepRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: spacing.md,
+      gap: spacing.sm,
     },
     stepNumber: {
       width: STEP_NUMBER_SIZE,
@@ -62,7 +62,6 @@ export function createStyles(theme: Theme) {
       backgroundColor: colors.actionBg,
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: 1,
     },
     stepNumberText: {
       fontFamily: typography.family.semibold,
@@ -72,13 +71,14 @@ export function createStyles(theme: Theme) {
     },
     stepText: {
       flex: 1,
+      paddingTop: 2,
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       lineHeight: typography.lineHeight[14],
       color: colors.text,
     },
     primaryButton: {
-      marginTop: spacing.xl,
+      marginTop: spacing.lg,
       width: '100%',
       minHeight: 48,
       borderRadius: BUTTON_RADIUS,
