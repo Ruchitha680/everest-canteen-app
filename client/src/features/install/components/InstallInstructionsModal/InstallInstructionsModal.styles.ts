@@ -4,7 +4,6 @@ import type { Theme } from '../../../../theme/theme';
 
 const POPUP_MAX_WIDTH = 392;
 const BUTTON_RADIUS = 16;
-const STEP_NUMBER_SIZE = 24;
 
 export function createStyles(theme: Theme) {
   const { colors, spacing, typography, radius, shadow } = theme;
@@ -55,19 +54,14 @@ export function createStyles(theme: Theme) {
       alignItems: 'flex-start',
       gap: spacing.sm,
     },
-    stepNumber: {
-      width: STEP_NUMBER_SIZE,
-      height: STEP_NUMBER_SIZE,
-      borderRadius: STEP_NUMBER_SIZE / 2,
-      backgroundColor: colors.actionBg,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    stepNumberText: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.xs,
-      lineHeight: typography.lineHeight[12],
-      color: colors.heading,
+    stepBullet: {
+      width: spacing.sm,
+      paddingTop: 2,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.lg,
+      lineHeight: typography.lineHeight[14],
+      color: colors.text,
+      textAlign: 'center',
     },
     stepText: {
       flex: 1,

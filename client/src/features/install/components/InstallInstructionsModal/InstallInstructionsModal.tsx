@@ -57,9 +57,7 @@ export function InstallInstructionsModal({
                 style={styles.stepRow}
                 testID={`install-instructions-step-${index + 1}`}
               >
-                <View style={styles.stepNumber}>
-                  <AppText style={styles.stepNumberText}>{index + 1}</AppText>
-                </View>
+                <AppText style={styles.stepBullet}>•</AppText>
                 <AppText style={styles.stepText}>{step}</AppText>
               </View>
             ))}
