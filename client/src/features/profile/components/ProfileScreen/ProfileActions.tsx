@@ -27,13 +27,13 @@ export function ProfileActions({
         loading={signOutPending}
         loadingLabel={strings.profile.signingOut}
         onPress={onSignOut}
-        variant="destructiveSoft"
+        variant="profileSignOut"
       />
 
       <AppButton
         label={strings.profile.deleteAccount}
         onPress={onDeleteAccount}
-        variant="destructiveOutline"
+        variant="profileDelete"
       />
     </View>
   );
