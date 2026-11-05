@@ -18,6 +18,7 @@ export function ProfileHeaderBar({
       title={strings.profile.title}
       backAccessibilityLabel={strings.common.backAccessibilityLabel}
       topInset={topInset}
+      variant="profile"
       onBack={() => {
         if (router.canGoBack()) {
           router.back();
