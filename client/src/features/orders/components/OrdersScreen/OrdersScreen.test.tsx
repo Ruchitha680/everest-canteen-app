@@ -16,9 +16,13 @@ import renderer from 'react-test-renderer';
 
 jest.mock('expo-router', () => ({
   Redirect: () => null,
-  useRouter: () => ({ push: mockRouterPush, navigate: mockRouterNavigate }),
+  useRouter: () => ({
+    push: mockRouterPush,
+    navigate: mockRouterNavigate,
+    replace: mockRouterReplace,
+  }),
   useIsFocused: () => true,
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockLocalSearchParams,
   useFocusEffect: (effect: () => void | (() => void)) => {
     mockFocusCallback.current = effect as () => void;
   },
@@ -109,6 +113,8 @@ beforeEach(() => {
   mockStopUserOrders.mockClear();
   mockRouterPush.mockClear();
   mockRouterNavigate.mockClear();
+  mockRouterReplace.mockClear();
+  mockLocalSearchParams = {};
 
   mockSessionUserRef.current = {
     uid: 'user-1',
@@ -118,6 +124,8 @@ beforeEach(() => {
 
 const mockRouterPush = jest.fn();
 const mockRouterNavigate = jest.fn();
+const mockRouterReplace = jest.fn();
+let mockLocalSearchParams: Record<string, string> = {};
 
 const mockFocusCallback: { current: (() => void) | null } = {
   current: null,
@@ -404,6 +412,89 @@ describe('OrdersScreen', () => {
     });
     expect(mockRouterPush).toHaveBeenCalledWith('/checkout?role=user');
     expect(mockRouterNavigate).not.toHaveBeenCalled();
+  });
+
+  it('shows the payment success popup for checkout redirect params', async () => {
+    mockLocalSearchParams = {
+      paymentSuccess: 'true',
+      paymentAmount: '₹40.00',
+    };
+    mockListOrders.mockResolvedValue({ orders: [] });
+
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'payment-result-popup' }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccessTitle }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ children: strings.payments.paymentSuccess }),
+    ).toBeDefined();
+    expect(tree.root.findByProps({ children: '₹40.00' })).toBeDefined();
+  });
+
+  it('dismissing payment success returns to orders without success params', async () => {
+    mockLocalSearchParams = {
+      paymentSuccess: 'true',
+      paymentAmount: '₹40.00',
+    };
+    mockListOrders.mockResolvedValue({ orders: [] });
+
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'payment-result-popup-primary-action' })
+        .props.onPress();
+    });
+
+    expect(mockRouterReplace).toHaveBeenCalledWith('/orders?role=user');
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
+  it('choosing keep browsing from payment success opens the menu', async () => {
+    mockLocalSearchParams = {
+      paymentSuccess: 'true',
+      paymentAmount: '₹40.00',
+    };
+    mockListOrders.mockResolvedValue({ orders: [] });
+
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: 'payment-result-popup-secondary-action' })
+        .props.onPress();
+    });
+
+    expect(mockRouterReplace).toHaveBeenCalledWith('/menu?role=user');
+    expect(mockRouterPush).not.toHaveBeenCalled();
   });
 });
 

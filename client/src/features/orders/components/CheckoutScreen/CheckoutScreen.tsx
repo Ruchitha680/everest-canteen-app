@@ -1,5 +1,5 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
@@ -163,18 +163,20 @@ export function CheckoutScreen({
 
   const navigatedAfterOrderRef = useRef(false);
 
-  const handlePaymentPopupClose = () => {
-    const wasSuccess = checkout.paymentPopup?.variant === 'success';
-    checkout.closePaymentPopup();
-    if (wasSuccess && !navigatedAfterOrderRef.current) {
-      navigatedAfterOrderRef.current = true;
-      router.replace(`/orders?role=${role}`);
+  useEffect(() => {
+    const popup = checkout.paymentPopup;
+    if (popup?.variant !== 'success' || navigatedAfterOrderRef.current) {
+      return;
     }
-  };
 
-  const handleKeepBrowsing = () => {
+    navigatedAfterOrderRef.current = true;
+    router.replace(
+      `/orders?role=${role}&paymentSuccess=true&paymentAmount=${encodeURIComponent(popup.amount ?? totals.formattedTotal)}`,
+    );
+  }, [checkout.paymentPopup, role, router, totals.formattedTotal]);
+
+  const handlePaymentPopupClose = () => {
     checkout.closePaymentPopup();
-    router.replace(`/menu?role=${role}`);
   };
 
   const handleRetryPayment = () => {
@@ -320,10 +322,13 @@ export function CheckoutScreen({
           ) : null}
 
           <PaymentResultPopup
-            popup={checkout.paymentPopup}
+            popup={
+              checkout.paymentPopup?.variant === 'success'
+                ? null
+                : checkout.paymentPopup
+            }
             amount={checkout.paymentPopup?.amount ?? totals.formattedTotal}
             onClose={handlePaymentPopupClose}
-            onKeepBrowsing={handleKeepBrowsing}
             onRetry={handleRetryPayment}
           />
 
