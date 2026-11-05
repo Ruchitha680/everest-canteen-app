@@ -57,7 +57,7 @@ export function ProfileContent({
 
   if (state.status === 'error') {
     return (
-      <Card testID="profile-card-error">
+      <Card testID="profile-card-error" radius={theme.profile.cardRadius}>
         <AppText variant="subtitle" style={styles.errorTitle}>
           {strings.profile.errorTitle}
         </AppText>
@@ -74,7 +74,7 @@ export function ProfileContent({
   }
 
   return (
-    <Card testID="profile-loading">
+    <Card testID="profile-loading" radius={theme.profile.cardRadius}>
       <View style={styles.loadingArea}>
         <ActivityIndicator size="large" color={theme.colors.accent} />
       </View>
