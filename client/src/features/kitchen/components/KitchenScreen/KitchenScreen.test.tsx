@@ -977,6 +977,8 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
   });
 
   it('issues exactly one API call for a double tap while in flight', async () => {
+    jest.useFakeTimers();
+
     let resolveDone!: (value: unknown) => void;
 
     mockMarkOrderDone.mockReturnValue(
@@ -999,16 +1001,20 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       press();
     });
 
-    resolveDone({
-      order: {
-        ...ORDER_A,
-        status: 'Done',
-      },
+    await act(async () => {
+      resolveDone({
+        order: {
+          ...ORDER_A,
+          status: 'Done',
+        },
+      });
+
+      await jest.advanceTimersByTimeAsync(500);
     });
 
-    await act(async () => {});
-
     expect(mockMarkOrderDone).toHaveBeenCalledTimes(1);
+
+    jest.useRealTimers();
   });
 
   describe('refund feature flag on', () => {
