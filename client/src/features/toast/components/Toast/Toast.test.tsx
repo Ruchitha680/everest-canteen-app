@@ -6,6 +6,7 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { getTheme } from '../../../../theme/theme';
 import { TOAST_EXIT_DURATION_MS } from '../../constants';
 import { Toast } from './Toast';
+import { getToastMetrics } from './Toast.styles';
 
 function renderToast(props: {
   header?: string;
@@ -129,7 +130,11 @@ describe('Toast component', () => {
     expect(style.right).toBe(theme.spacing.sm);
     expect(style.width).toBeUndefined();
     expect(style.height).toBeUndefined();
-    expect(style.minHeight).toBe(96);
+    expect([
+      theme.dimensions.toastMinHeight,
+      theme.dimensions.toastMinHeightPhone,
+      theme.dimensions.toastMinHeightCompact,
+    ]).toContain(style.minHeight);
   });
 
   it('allows headers to wrap and messages to use their full text', () => {
@@ -158,5 +163,79 @@ describe('Toast component', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
     jest.useRealTimers();
+  });
+});
+
+describe('getToastMetrics', () => {
+  const theme = getTheme('light');
+
+  it('uses compact sizing on short viewports', () => {
+    const metrics = getToastMetrics(theme, 393, 640);
+    expect(metrics.compact).toBe(true);
+    expect(metrics.minHeight).toBe(theme.dimensions.toastMinHeightCompact);
+    expect(metrics.iconWrapSize).toBe(
+      theme.dimensions.toastIconWrapSizeCompact,
+    );
+  });
+
+  it('uses phone sizing on standard phones', () => {
+    const metrics = getToastMetrics(theme, 393, 852);
+    expect(metrics.compact).toBe(false);
+    expect(metrics.phone).toBe(true);
+    expect(metrics.minHeight).toBe(theme.dimensions.toastMinHeightPhone);
+    expect(metrics.iconGlyphSize).toBe(
+      Math.round(
+        theme.dimensions.toastIconWrapSizePhone *
+          theme.dimensions.toastIconGlyphScale,
+      ),
+    );
+  });
+
+  it('uses default sizing on larger screens', () => {
+    const metrics = getToastMetrics(theme, 1024, 900);
+    expect(metrics.compact).toBe(false);
+    expect(metrics.phone).toBe(false);
+    expect(metrics.minHeight).toBe(theme.dimensions.toastMinHeight);
+    expect(metrics.iconGlyphSize).toBe(
+      Math.round(
+        theme.dimensions.toastIconWrapSize *
+          theme.dimensions.toastIconGlyphScale,
+      ),
+    );
+  });
+
+  it('keeps short-screen toasts small relative to the viewport', () => {
+    const viewportHeight = 640;
+    const metrics = getToastMetrics(theme, 393, viewportHeight);
+    expect(metrics.minHeight / viewportHeight).toBeLessThan(0.12);
+    expect(metrics.minHeight).toBeLessThan(
+      getToastMetrics(theme, 393, 852).minHeight,
+    );
+  });
+
+  it('shrinks the icons with the toast on smaller screens', () => {
+    const compact = getToastMetrics(theme, 393, 640);
+    const phone = getToastMetrics(theme, 393, 852);
+    const large = getToastMetrics(theme, 1024, 900);
+
+    expect(compact.iconWrapSize).toBeLessThan(phone.iconWrapSize);
+    expect(phone.iconWrapSize).toBeLessThan(large.iconWrapSize);
+    expect(compact.iconGlyphSize).toBeLessThan(phone.iconGlyphSize);
+    expect(phone.iconGlyphSize).toBeLessThan(large.iconGlyphSize);
+    expect(compact.dismissButtonSize).toBeLessThan(phone.dismissButtonSize);
+    expect(phone.dismissButtonSize).toBeLessThan(large.dismissButtonSize);
+    expect(compact.dismissGlyphSize).toBeLessThan(phone.dismissGlyphSize);
+    expect(phone.dismissGlyphSize).toBeLessThan(large.dismissGlyphSize);
+
+    for (const metrics of [compact, phone, large]) {
+      expect(metrics.iconGlyphSize).toBe(
+        Math.round(metrics.iconWrapSize * theme.dimensions.toastIconGlyphScale),
+      );
+      expect(metrics.dismissGlyphSize).toBe(
+        Math.round(
+          metrics.dismissButtonSize * theme.dimensions.toastDismissGlyphScale,
+        ),
+      );
+    }
   });
 });
