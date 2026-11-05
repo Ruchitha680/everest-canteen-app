@@ -3,7 +3,7 @@ import { StyleSheet, type TextStyle } from 'react-native';
 import { resolveAppTextStyle } from '../../components/AppText/AppText';
 import { createStyles as createTooltipStyles } from '../../components/Tooltip/Tooltip.styles';
 import { createStyles as createLoginFormStyles } from '../../features/auth/components/LoginScreen/LoginFormCard.styles';
-import { createStyles as createCategoryFilterStyles } from '../../features/menu/components/CategoryFilterBar/CategoryFilterBar.styles';
+import { createStyles as createCategoryFilterStyles } from '../../features/menu/components/CategoryFilterBar/CategoryPill.styles';
 import { createStyles as createMenuItemCardStyles } from '../../features/menu/components/MenuItemCard/MenuItemCard.styles';
 import { createStyles as createViewCartButtonStyles } from '../../features/menu/components/MenuScreen/ViewCartButton.styles';
 import { createStyles as createCartLineRowStyles } from '../../features/orders/components/CartLineRow/CartLineRow.styles';

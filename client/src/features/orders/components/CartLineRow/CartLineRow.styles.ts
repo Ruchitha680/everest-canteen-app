@@ -6,11 +6,15 @@ export const MAX_TOOLTIP_WIDTH = 150;
 
 export const createStyles = (
   { colors, radius, spacing, typography }: Theme,
-  sizes: { scale: (base: number) => number } = {
+  sizes: {
+    scale: (base: number) => number;
+    isPhone?: boolean;
+  } = {
     scale: (base: number) => Math.round(base),
   },
 ) => {
   const s = sizes.scale;
+  const isPhone = sizes.isPhone ?? false;
   return StyleSheet.create({
     lineRow: {
       flexDirection: 'row',
@@ -24,9 +28,9 @@ export const createStyles = (
       gap: 2,
     },
     imageBox: {
-      width: s(70),
-      height: s(70),
-      borderRadius: s(17),
+      width: s(84),
+      height: s(84),
+      borderRadius: s(20),
       overflow: 'hidden',
       backgroundColor: colors.actionBg,
     },
@@ -53,7 +57,7 @@ export const createStyles = (
       flexShrink: 1,
     },
     nameGutter: {
-      width: MAX_TOOLTIP_WIDTH,
+      width: isPhone ? 0 : MAX_TOOLTIP_WIDTH,
     },
     unavailableText: {
       fontFamily: typography.family.regular,

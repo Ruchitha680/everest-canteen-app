@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 import type { Role } from '../../../auth/types';
 import type { MenuTab, ServiceStatus } from '../../types';
 import { createStyles } from './AppHeader.styles';
@@ -37,6 +38,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const responsive = useResponsive();
   const isChef = role === 'chef';
   const compact = isCompact ?? false;
   const styles = useMemo(
@@ -44,8 +46,9 @@ export function AppHeader({
       createStyles(theme, {
         compact,
         topInset: insets.top,
+        gutter: responsive.gutter,
       }),
-    [theme, compact, insets.top],
+    [theme, compact, insets.top, responsive.gutter],
   );
 
   return (

@@ -3,8 +3,21 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 import { dimensions } from '../../theme/dimensions';
 
-export function createStyles(theme: Theme, topInset: number = 0) {
+export interface ScreenBackHeaderSizes {
+  backCircleSize?: number;
+  backIconSize?: number;
+  titleSize?: number;
+}
+
+export function createStyles(
+  theme: Theme,
+  topInset: number = 0,
+  horizontalPadding?: number,
+  sizes: ScreenBackHeaderSizes = {},
+) {
   const { colors, spacing, typography } = theme;
+  const backCircleSize = sizes.backCircleSize ?? 36;
+  const titleSize = sizes.titleSize ?? typography.size.lg;
 
   return StyleSheet.create({
     headerBar: {
@@ -24,7 +37,7 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: horizontalPadding ?? spacing.xl,
     },
     headerGroup: {
       flexDirection: 'row',
@@ -33,9 +46,9 @@ export function createStyles(theme: Theme, topInset: number = 0) {
       flexShrink: 1,
     },
     backCircle: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+      width: backCircleSize,
+      height: backCircleSize,
+      borderRadius: backCircleSize / 2,
       backgroundColor: colors.actionBg,
       borderWidth: 1,
       borderColor: colors.border,
@@ -44,8 +57,8 @@ export function createStyles(theme: Theme, topInset: number = 0) {
     },
     screenTitle: {
       fontFamily: theme.typography.family.display,
-      fontSize: typography.size[24],
-      lineHeight: typography.lineHeight[24],
+      fontSize: titleSize,
+      lineHeight: typography.lineHeightFor(titleSize),
       color: colors.heading,
       flexShrink: 1,
     },

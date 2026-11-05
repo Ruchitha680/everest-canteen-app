@@ -45,6 +45,7 @@ const DEFAULT_RESPONSIVE: Responsive = {
   width: 480,
   height: 800,
   scale: (base: number) => base,
+  gutter: 16,
   isCompact: true,
   isPhone: true,
   isTablet: false,

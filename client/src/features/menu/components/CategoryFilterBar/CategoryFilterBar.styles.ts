@@ -1,7 +1,12 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({ colors, spacing, typography }: Theme) =>
+export const createStyles = ({
+  colors,
+  dimensions,
+  spacing,
+  typography,
+}: Theme) =>
   StyleSheet.create({
     container: {
       flexDirection: 'row',
@@ -13,19 +18,19 @@ export const createStyles = ({ colors, spacing, typography }: Theme) =>
     },
     row: {
       flexDirection: 'row',
-      gap: spacing.sm + 2,
+      gap: spacing.md,
       paddingVertical: spacing.xs,
     },
     addButton: {
-      width: 44,
-      height: 44,
+      width: dimensions.addCategoryButtonSize,
+      height: dimensions.addCategoryButtonSize,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.accentSoft,
-      borderWidth: 1.5,
+      borderWidth: dimensions.borderWidthStrong,
       borderStyle: 'dashed',
       borderColor: colors.accent,
-      borderRadius: 22,
+      borderRadius: dimensions.addCategoryButtonSize / 2,
     },
     addButtonPressed: {
       opacity: 0.75,

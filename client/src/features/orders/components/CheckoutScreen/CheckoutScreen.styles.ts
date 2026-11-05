@@ -4,11 +4,15 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
   { colors, dimensions, spacing, typography }: Theme,
-  sizes: { scale: (base: number) => number } = {
+  sizes: {
+    scale: (base: number) => number;
+    gutter?: number;
+  } = {
     scale: (base: number) => Math.round(base),
   },
 ) => {
   const s = sizes.scale;
+  const gutter = sizes.gutter ?? spacing.xl;
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -30,7 +34,7 @@ export const createStyles = (
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: gutter,
     },
     bigCard: {
       backgroundColor: colors.card,

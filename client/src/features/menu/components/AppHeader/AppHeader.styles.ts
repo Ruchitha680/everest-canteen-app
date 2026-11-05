@@ -4,26 +4,28 @@ import type { Theme } from '../../../../theme/theme';
 interface AppHeaderStyleParams {
   compact: boolean;
   topInset: number;
+  gutter?: number;
 }
 
 export const createStyles = (
   { colors, radius, spacing, typography, dimensions }: Theme,
-  { compact, topInset }: AppHeaderStyleParams,
+  { compact, topInset, gutter = spacing.xl }: AppHeaderStyleParams,
 ) =>
   StyleSheet.create({
     header: {
-      paddingTop: (compact ? spacing.md : spacing.xl) + topInset,
+      paddingTop: (compact ? spacing.xl : spacing.xxl) + topInset,
       paddingBottom: spacing.md,
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
+      paddingVertical: spacing.sm,
     },
     greetingBlock: {
       flex: 1,
       flexShrink: 1,
-      gap: 2,
+      gap: spacing.xs,
     },
     greeting: {
       fontFamily: typography.family.display,
@@ -118,6 +120,6 @@ export const createStyles = (
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: gutter,
     },
   });

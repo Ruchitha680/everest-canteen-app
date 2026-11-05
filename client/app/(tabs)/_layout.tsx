@@ -123,8 +123,16 @@ export default function TabsLayout() {
 
   const colorScheme = useActiveColorScheme();
 
-  const showStatusToggle = role === 'chef';
-  const ordersCount = role === 'chef' ? 0 : ongoingOrderCount;
+  const isChef = role === 'chef';
+
+  const showStatusToggle = isChef;
+
+  const ordersCount = isChef ? 0 : ongoingOrderCount;
+
+  // The shared header has no backdrop of its own; it used to sit on each
+  // screen's themed page background. Restore that per-tab backdrop here so
+  // the header area still follows the theme (menu/tickets = surface,
+  // orders/kitchen = pageBg).
   const headerBackdrop =
     activeTab === 'orders' ? theme.colors.pageBg : theme.colors.surface;
 
@@ -155,7 +163,7 @@ export default function TabsLayout() {
         isCompact={isCompact}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
-        status={status}
+        status={showStatusToggle ? status : undefined}
         isSavingStatus={showStatusToggle ? isSavingStatus : false}
         onToggleStatus={toggleStatus}
         ordersCount={ordersCount}

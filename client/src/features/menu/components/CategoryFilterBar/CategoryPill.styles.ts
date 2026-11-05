@@ -7,12 +7,13 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      height: 44,
+      minHeight: 44,
       backgroundColor: colors.chipOffBg,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: radius.statusPill,
-      paddingHorizontal: spacing.md,
+      borderRadius: radius.category,
+      paddingVertical: spacing.sm + 1,
+      paddingHorizontal: spacing.lg,
     },
     pillActive: {
       backgroundColor: colors.accent,
@@ -22,7 +23,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       opacity: 0.8,
     },
     emoji: {
-      fontSize: typography.size.sm,
+      fontSize: typography.size.md,
     },
     label: {
       fontFamily: typography.family.medium,

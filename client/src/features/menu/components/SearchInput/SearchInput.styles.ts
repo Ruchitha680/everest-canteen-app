@@ -8,7 +8,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       alignItems: 'center',
       gap: spacing.sm,
       height: 52,
-      backgroundColor: colors.inputBg,
+      backgroundColor: colors.searchBg,
       borderWidth: 1,
       borderColor: colors.inputBorder,
       borderRadius: radius.field,

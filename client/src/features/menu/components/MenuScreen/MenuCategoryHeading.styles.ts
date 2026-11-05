@@ -3,27 +3,31 @@ import type { Theme } from '../../../../theme/theme';
 
 interface MenuCategoryHeadingStyleParams {
   compact: boolean;
-  bottomInset?: number;
 }
 
 export const createStyles = (
-  { colors, spacing, typography, radius }: Theme,
+  { colors, spacing, typography, radius, dimensions }: Theme,
   { compact }: MenuCategoryHeadingStyleParams,
 ) =>
   StyleSheet.create({
     sectionHeading: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.sm,
+      gap: spacing.md,
       marginTop: 0,
     },
+    headingLeft: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
     sectionEmoji: {
-      flexShrink: 0,
       fontSize: typography.size.md,
     },
     sectionTitle: {
-      flex: 1,
-      minWidth: 0,
+      flexShrink: 1,
       fontFamily: typography.family.display,
       fontSize: compact ? typography.size[24] : typography.size[28],
       lineHeight: compact
@@ -32,42 +36,43 @@ export const createStyles = (
       color: colors.heading,
     },
     headingActions: {
-      flexShrink: 0,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xs,
-    },
-    headingActionButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      height: 34,
-      gap: spacing.xs,
-      paddingHorizontal: compact ? spacing.sm + 2 : spacing.md,
-      borderRadius: radius.statusPill,
-      borderWidth: 1,
-    },
-    headingActionIcon: {
-      fontSize: typography.size.sm,
+      gap: spacing.sm,
     },
     headingDeleteButton: {
+      width: dimensions.categoryDeleteButtonSize,
+      height: dimensions.categoryDeleteButtonSize,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.control,
       backgroundColor: colors.lightDelete,
+      borderWidth: 1,
       borderColor: colors.deleteBorder,
     },
-    headingAddButton: {
-      backgroundColor: colors.accent,
-      borderColor: colors.accent,
-    },
-    headingButtonPressed: {
-      opacity: 0.7,
-    },
-    headingDeleteLabel: {
-      fontFamily: typography.family.medium,
+    headingDeleteIcon: {
       fontSize: typography.size.sm,
-      color: colors.delete,
     },
-    headingAddLabel: {
+    addItemButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs + 2,
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.textSecondary,
+      borderRadius: radius.control,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.md,
+    },
+    addItemIcon: {
+      fontSize: typography.size.md,
+    },
+    addItemLabel: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
-      color: colors.onPrimary,
+      color: colors.heading,
+    },
+    pressed: {
+      opacity: 0.72,
     },
   });

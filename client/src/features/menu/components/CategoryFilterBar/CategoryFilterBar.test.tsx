@@ -102,18 +102,7 @@ describe('CategoryFilterBar chef controls', () => {
   });
 
   it('hides chef controls for a non-chef user', async () => {
-    let tree!: renderer.ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(
-        <ThemeProvider>
-          <CategoryFilterBar
-            categories={CUSTOM_CATEGORIES}
-            selectedId="breakfast"
-            onSelect={() => {}}
-          />
-        </ThemeProvider>,
-      );
-    });
+    const tree = await renderBar('breakfast', () => {});
 
     expect(
       tree.root.findAll((node) => node.props.testID === 'category-add').length,

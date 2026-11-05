@@ -14,5 +14,9 @@
     "firebase-functions": "^6.1.1",
     "google-auth-library": "^9.15.1",
     "multer": "^2.4.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0"
   }
 }

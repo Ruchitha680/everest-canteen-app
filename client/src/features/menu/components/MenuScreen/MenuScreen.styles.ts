@@ -6,11 +6,12 @@ interface MenuScreenStyleParams {
   compact: boolean;
   bottomInset?: number;
   hasCartBar?: boolean;
+  gutter: number;
 }
 
 export const createStyles = (
   { colors, spacing, dimensions }: Theme,
-  { compact, bottomInset = 0, hasCartBar }: MenuScreenStyleParams,
+  { compact, bottomInset = 0, hasCartBar, gutter }: MenuScreenStyleParams,
 ) =>
   StyleSheet.create({
     screen: {
@@ -21,7 +22,7 @@ export const createStyles = (
       flex: 1,
     },
     content: {
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: gutter,
       paddingBottom: hasCartBar
         ? viewCartBarClearance(compact, bottomInset)
         : compact
@@ -36,7 +37,8 @@ export const createStyles = (
       justifyContent: 'center',
     },
     filterBarShell: {
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: gutter,
+      paddingTop: spacing.sm,
       paddingBottom: spacing.md,
       alignSelf: 'center',
       width: '100%',

@@ -7,6 +7,7 @@ import { FoodImage } from '../../../menu/components/FoodImage/FoodImage';
 import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
 import { useCart } from '../../../cart/context/CartContext';
 import { DEFAULT_MAX_QUANTITY } from '../../../menu/data/menuData';
+import { formatPrice } from '../../../menu/services/menuService';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useResponsive } from '../../../../utils/responsive';
@@ -21,8 +22,12 @@ export function CartLineRow({ item }: CartLineRowProps) {
   const theme = useTheme();
   const responsive = useResponsive();
   const styles = useMemo(
-    () => createStyles(theme, { scale: responsive.scale }),
-    [theme, responsive.width],
+    () =>
+      createStyles(theme, {
+        scale: responsive.scale,
+        isPhone: responsive.isPhone,
+      }),
+    [theme, responsive.scale, responsive.isPhone],
   );
   const cart = useCart();
 
@@ -57,7 +62,7 @@ export function CartLineRow({ item }: CartLineRowProps) {
               {strings.realtimeSync.unavailableBadge}
             </Text>
           ) : (
-            <Text style={styles.price}>{`₹${item.price}`}</Text>
+            <Text style={styles.price}>{formatPrice(item.price)}</Text>
           )}
 
           <View style={styles.metaControls}>
