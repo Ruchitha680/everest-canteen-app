@@ -1,71 +1,78 @@
 import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
+import type { Responsive } from '../../../../utils/responsive';
 
-export function createStyles(theme: Theme) {
-  const { colors, spacing, typography } = theme;
+export function createStyles(theme: Theme, responsive: Responsive) {
+  const { colors, profile, spacing, typography } = theme;
+  const sectionLabelSize = responsive.scale(profile.sectionLabelSize);
+  const titleSize = responsive.scale(profile.valueSize);
+  const descriptionSize = responsive.scale(profile.emailSize);
+  const buttonTextSize = responsive.scale(profile.installButtonTextSize);
 
   return StyleSheet.create({
+    content: {
+      paddingHorizontal: profile.cardPaddingX,
+      paddingVertical: profile.cardPaddingY,
+    },
     sectionTitle: {
       fontFamily: typography.family.medium,
-      fontSize: typography.size.sm,
+      fontSize: sectionLabelSize,
+      lineHeight: typography.lineHeightFor(sectionLabelSize),
       color: colors.muted,
       marginBottom: spacing.sm,
     },
     row: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
+      gap: profile.iconTileGap,
     },
     iconBadge: {
-      width: 40,
-      height: 40,
-      borderRadius: theme.radius.control,
-      backgroundColor: colors.actionBg,
+      width: profile.iconTileSize,
+      height: profile.iconTileSize,
+      borderRadius: profile.iconTileRadius,
+      backgroundColor: colors.profileIconTileBg,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: spacing.md,
     },
     textColumn: {
       flex: 1,
       minWidth: 0,
     },
     title: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.md,
+      fontFamily: typography.family.bold,
+      fontSize: titleSize,
+      lineHeight: typography.lineHeightFor(titleSize),
       color: colors.heading,
     },
     description: {
       marginTop: spacing.xs,
       fontFamily: typography.family.regular,
-      fontSize: typography.size.sm,
-      color: colors.text,
+      fontSize: descriptionSize,
+      lineHeight: typography.lineHeightFor(descriptionSize),
+      color: colors.muted,
+      ...typography.wrap,
     },
     actionWrap: {
       alignSelf: 'flex-end',
       marginTop: spacing.md,
     },
-    actionWrapNarrow: {
-      alignSelf: 'stretch',
-    },
     installButton: {
-      minHeight: 40,
-      paddingHorizontal: spacing.lg,
-      borderRadius: theme.radius.button,
-      backgroundColor: colors.card,
-      borderWidth: 1,
-      borderColor: colors.border,
+      minHeight: profile.installButtonHeight,
+      paddingHorizontal: profile.installButtonPaddingX,
+      borderRadius: profile.installButtonRadius,
+      borderWidth: profile.hairline,
+      borderColor: colors.heading,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    installButtonNarrow: {
-      alignSelf: 'stretch',
-    },
     installButtonBusy: {
-      opacity: 0.7,
+      opacity: profile.installBusyOpacity,
     },
     installLabel: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      fontFamily: typography.family.bold,
+      fontSize: buttonTextSize,
+      lineHeight: typography.lineHeightFor(buttonTextSize),
       color: colors.heading,
     },
   });
