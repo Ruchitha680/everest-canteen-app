@@ -113,7 +113,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "window.addEventListener('beforeinstallprompt',function(event){event.preventDefault();});",
+              "window.addEventListener('beforeinstallprompt',function(event){event.preventDefault();window.__eCanteenInstallPrompt=event;});",
           }}
         />
         <script
