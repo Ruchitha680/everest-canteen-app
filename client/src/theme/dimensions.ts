@@ -38,7 +38,6 @@ export const dimensions = {
   toastDismissGlyphScale: 0.56,
   categoryIconMinPerRow: 4,
   categoryIconMaxPerRow: 6,
-  hairline: 1,
   bottomTabBarMinHeight: 80,
   bottomTabBarReferenceWidth: 390,
   bottomTabBarMinScale: 0.85,
