@@ -11,7 +11,6 @@ import {
   type ItemDraft,
   type ItemSaveResult,
 } from './ItemFormModal';
-import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 import { pickMenuImage } from '../../services/menuImageApi';
 import { remoteSyncEnabled } from '../../services/menuApi';
 import type { MenuItem } from '../../types';
@@ -128,14 +127,14 @@ describe('ItemFormModal', () => {
     expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
   });
 
-  it('shows the Add New Item title in the heading font and every field', async () => {
+  it('shows the Add item title in the heading font and every field', async () => {
     const { tree } = await renderModal();
 
     expect(findOne(tree, 'item-form-modal')).toBeDefined();
     expect(
       tree.root.findByProps({ children: strings.menu.addItemTitle }).props.style
         .fontFamily,
-    ).toBe(getTheme('light').typography.family.display);
+    ).toBe(getTheme('light').typography.family.displayBold);
     for (const testID of [
       'form-item-name',
       'form-item-description',
@@ -156,53 +155,45 @@ describe('ItemFormModal', () => {
     expect(findOne(tree, 'form-category').props.accessibilityLabel).toBe(
       strings.menu.itemCategoryLabel,
     );
+    expect(findOne(tree, 'form-category').props.accessibilityRole).toBe(
+      'radiogroup',
+    );
+    expect(
+      findOne(tree, 'form-category-option-lunch').props.accessibilityState,
+    ).toMatchObject({ selected: true });
 
-    await pressSelectTrigger(tree, 'form-category');
     await act(async () => {
       findOne(tree, 'form-category-option-snacks').props.onPress();
     });
-    expect(() => findOne(tree, 'form-category-option-snacks')).toThrow();
 
-    await pressSelectTrigger(tree, 'form-category');
-    const selectedOption = findOne(tree, 'form-category-option-snacks');
     expect(
-      selectedOption.findAllByProps({ name: 'check' }).length,
-    ).toBeGreaterThan(0);
+      findOne(tree, 'form-category-option-snacks').props.accessibilityState,
+    ).toMatchObject({ selected: true });
     expect(
-      findOne(tree, 'form-category-option-lunch').findAllByProps({
-        name: 'check',
-      }),
-    ).toHaveLength(0);
+      findOne(tree, 'form-category-option-lunch').props.accessibilityState,
+    ).toMatchObject({ selected: false });
   });
 
-  it('omits the All pseudo-category from the dropdown and falls back off the All tab', async () => {
+  it('omits the All pseudo-category from the chips and falls back off the All tab', async () => {
     const { tree } = await renderModal({ defaultCategoryId: 'all' });
 
-    await pressSelectTrigger(tree, 'form-category');
     expect(() => findOne(tree, 'form-category-option-all')).toThrow();
     expect(findOne(tree, 'form-category-option-breakfast')).toBeDefined();
     expect(findOne(tree, 'form-category-option-lunch')).toBeDefined();
+    expect(
+      findOne(tree, 'form-category-option-breakfast').props.accessibilityState,
+    ).toMatchObject({ selected: true });
   });
 
-  it('closes the category dropdown when another form field is focused', async () => {
+  it('renders every category as an accessible radio chip without a dropdown', async () => {
     const { tree } = await renderModal();
 
-    for (const field of [
-      'form-item-name',
-      'form-item-description',
-      'form-item-price',
-    ]) {
-      await pressSelectTrigger(tree, 'form-category');
-      expect(findOne(tree, 'form-category-option-breakfast')).toBeDefined();
-
-      await act(async () => {
-        findOne(tree, field).props.onFocus();
-      });
-
-      expect(() => findOne(tree, 'form-category-option-breakfast')).toThrow();
-      expect(
-        findOne(tree, 'form-category').props.accessibilityState,
-      ).toMatchObject({ expanded: false });
+    for (const category of MENU_CATEGORIES.filter(
+      (candidate) => candidate.id !== 'all',
+    )) {
+      const chip = findOne(tree, `form-category-option-${category.id}`);
+      expect(chip.props.accessibilityRole).toBe('radio');
+      expect(chip.props.accessibilityLabel).toBe(category.label);
     }
   });
 
@@ -370,7 +361,6 @@ describe('ItemFormModal', () => {
     );
     expect(drafts).toHaveLength(0);
 
-    await pressSelectTrigger(tree, 'form-category');
     await act(async () => {
       findOne(tree, 'form-category-option-drinks').props.onPress();
     });
@@ -616,51 +606,60 @@ describe('ItemFormModal', () => {
       expect(() => findOne(tree, 'form-item-photo-hint')).toThrow();
     });
 
-    it('offers a single upload tile when a new item has no photo', async () => {
+    it('shows a photo placeholder and upload button when a new item has no photo', async () => {
       const { tree } = await renderModal();
 
       expect(findOne(tree, 'form-item-photo-pick')).toBeDefined();
+      expect(findOne(tree, 'form-item-photo-empty').props.children).toBe(
+        strings.menu.itemPhotoEmpty,
+      );
       expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
       expect(
         tree.root.findAllByProps({ testID: 'lucide-icon-Upload' }).length,
-      ).toBe(1);
+      ).toBe(0);
     });
 
-    it('says what the photo is for while there is none', async () => {
+    it('shows the accepted photo formats below the row', async () => {
       const { tree } = await renderModal();
 
       expect(findOne(tree, 'form-item-photo-hint').props.children).toBe(
-        strings.menu.itemPhotoAddHint,
+        strings.menu.itemPhotoAddFormats,
       );
     });
 
-    it('keeps the empty-state caption inside the dashed tile', async () => {
+    it('dashes the upload button without nesting the caption inside it', async () => {
       const { tree } = await renderModal();
 
-      const tile = findOne(tree, 'form-item-photo-pick');
-      const hints = tile.findAll(
+      const button = findOne(tree, 'form-item-photo-pick');
+      const hints = button.findAll(
         (node) =>
           node.props.testID === 'form-item-photo-hint' &&
           typeof node.type === 'string',
       );
-      expect(hints).toHaveLength(1);
-      expect(
-        ([] as { borderStyle?: string }[]).concat(tile.props.style),
-      ).toEqual(
+      expect(hints).toHaveLength(0);
+      const resolvedStyle =
+        typeof button.props.style === 'function'
+          ? button.props.style({ pressed: false })
+          : button.props.style;
+      expect(([] as { borderStyle?: string }[]).concat(resolvedStyle)).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ borderStyle: 'dashed' }),
         ]),
       );
     });
 
-    it('shows the existing photo on its own, with no caption or badge', async () => {
+    it('shows the existing photo with a change button and format hint', async () => {
       const { tree } = await renderModal({
         item: ITEM_WITH_PHOTO,
         isEdit: true,
       });
 
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
-      expect(() => findOne(tree, 'form-item-photo-hint')).toThrow();
+      expect(() => findOne(tree, 'form-item-photo-empty')).toThrow();
+      expect(findOne(tree, 'form-item-photo-change')).toBeDefined();
+      expect(findOne(tree, 'form-item-photo-hint').props.children).toBe(
+        strings.menu.itemPhotoAddFormats,
+      );
       expect(
         tree.root.findAllByProps({ testID: 'lucide-icon-Upload' }).length,
       ).toBe(0);
@@ -682,7 +681,7 @@ describe('ItemFormModal', () => {
       ).toBe(0);
     });
 
-    it('makes the whole box the tap target, with nothing over the photo', async () => {
+    it('uses the photo button as the only picker target', async () => {
       const { tree } = await renderModal({
         item: ITEM_WITH_PHOTO,
         isEdit: true,
@@ -692,7 +691,7 @@ describe('ItemFormModal', () => {
       expect(findOne(tree, 'form-item-photo-change')).toBeDefined();
     });
 
-    it('opens the picker from the tile whether or not a photo exists', async () => {
+    it('opens the picker from the upload button whether or not a photo exists', async () => {
       const withPhoto = await renderModal({
         item: ITEM_WITH_PHOTO,
         isEdit: true,
@@ -709,7 +708,7 @@ describe('ItemFormModal', () => {
       expect(mockPickMenuImage).toHaveBeenCalledTimes(2);
     });
 
-    it('fits the whole photo in the preview instead of cropping it', async () => {
+    it('fills the preview tile with a cover crop', async () => {
       const { tree } = await renderModal({
         item: ITEM_WITH_PHOTO,
         isEdit: true,
