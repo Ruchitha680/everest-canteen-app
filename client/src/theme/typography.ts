@@ -95,6 +95,7 @@ export function createTypography(colors: ColorTokenMap) {
   const label = role(fonts.medium, 13, colors.heading);
   const caption = role(fonts.medium, 12, colors.muted);
   const micro = role(fonts.medium, 11, colors.text);
+  const headerSubtitle = role(fonts.medium, 14, colors.muted);
 
   const textStyles = {
     displayXL,
@@ -134,6 +135,9 @@ export function createTypography(colors: ColorTokenMap) {
     serifHeading: role(fonts.display, 28, colors.heading),
     appTagline: role(fonts.medium, 16, colors.onSplash),
     greeting: heading2,
+    headerGreeting: heading1,
+    headerGreetingCompact: heading2,
+    headerSubtitle,
     categoryTab: role(fonts.semibold, 13, colors.text),
     introTitle: role(fonts.display, 24, colors.introTitle ?? colors.heading),
     introSubtitle: role(fonts.regular, 14, colors.introMuted ?? colors.muted),
