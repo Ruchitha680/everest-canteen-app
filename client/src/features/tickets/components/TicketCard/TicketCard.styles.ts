@@ -28,11 +28,7 @@ export const createStyles = (
     : sizes.phone
       ? spacing.lg
       : spacing.md;
-  const actionFontSize = narrow
-    ? typography.size[11]
-    : sizes.phone
-      ? typography.size[12]
-      : typography.size.sm;
+  const actionFontSize = narrow ? typography.size[11] : typography.size.sm;
   const actionPillHeight = s(spacing.lg + 28);
   return StyleSheet.create({
     card: {
@@ -162,9 +158,8 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      marginLeft: sizes.phone ? 0 : spacing.sm,
+      marginLeft: spacing.sm,
       flexShrink: 0,
-      ...(sizes.phone ? { flexBasis: '100%' } : {}),
     },
     time: {
       fontFamily: typography.family.regular,
@@ -186,7 +181,6 @@ export const createStyles = (
       flexShrink: 1,
       minWidth: 0,
       maxWidth: '100%',
-      ...(sizes.phone ? { flexGrow: 1 } : {}),
     },
     resolveLabel: {
       flexShrink: 1,
@@ -209,7 +203,6 @@ export const createStyles = (
       flexShrink: 1,
       minWidth: 0,
       maxWidth: '100%',
-      ...(sizes.phone ? { flexGrow: 1 } : {}),
     },
     actionLabel: {
       flexShrink: 1,
