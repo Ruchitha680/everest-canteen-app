@@ -31,6 +31,7 @@ export function InstallPopup({ uid }: InstallPopupProps) {
     isIOSSafari,
     isSafariDesktop,
     isWeb,
+    promptStatus,
     install,
   } = useInstallPrompt();
   const [hidden, setHidden] = useState<boolean | null>(null);
@@ -91,11 +92,11 @@ export function InstallPopup({ uid }: InstallPopupProps) {
     await handleDismiss();
   }, [canInstall, handleDismiss, install]);
 
-  if (!visible) {
+  if (!visible || promptStatus === 'checking') {
     return null;
   }
 
-  if (!canInstall || showInstructions) {
+  if (promptStatus === 'unavailable' || showInstructions) {
     return (
       <InstallInstructionsModal
         visible={visible}
