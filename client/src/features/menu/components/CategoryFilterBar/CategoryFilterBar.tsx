@@ -1,8 +1,6 @@
-import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useEffect, useMemo, useRef } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
-import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { MenuCategory } from '../../types';
 import { CategoryPill } from './CategoryPill';
@@ -12,16 +10,12 @@ interface CategoryFilterBarProps {
   categories: MenuCategory[];
   selectedId: string;
   onSelect: (categoryId: string) => void;
-  isChef?: boolean;
-  onAddCategory?: () => void;
 }
 
 export function CategoryFilterBar({
   categories,
   selectedId,
   onSelect,
-  isChef = false,
-  onAddCategory,
 }: CategoryFilterBarProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -59,20 +53,6 @@ export function CategoryFilterBar({
           </View>
         ))}
       </ScrollView>
-      {isChef ? (
-        <Pressable
-          testID="category-add"
-          accessibilityRole="button"
-          accessibilityLabel={strings.menu.addCategoryAccessibilityLabel}
-          style={({ pressed }) => [
-            styles.addButton,
-            pressed && styles.addButtonPressed,
-          ]}
-          onPress={onAddCategory}
-        >
-          <Text style={styles.addIcon}>+</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }
