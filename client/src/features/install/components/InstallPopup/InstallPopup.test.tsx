@@ -48,6 +48,7 @@ function mockPrompt(
     isIOSSafari: false,
     isSafariDesktop: false,
     isWeb: true,
+    promptStatus: 'unavailable',
     siteUrl: 'everest-canteen-71e5a.web.app',
     install,
     ...overrides,
@@ -95,7 +96,114 @@ describe('InstallPopup', () => {
     mockHideInstallPrompt.mockResolvedValue(undefined);
   });
 
-  it('shows the install instructions popup on the first menu visit', async () => {
+  it('shows the install popup when the browser can prompt', async () => {
+    mockPrompt({ canInstall: true, promptStatus: 'available' });
+    const tree = await renderPopup();
+
+    expect(exists(tree, 'install-popup')).toBe(true);
+    expect(exists(tree, 'install-popup-card')).toBe(true);
+    expect(exists(tree, 'install-popup-install')).toBe(true);
+    expect(exists(tree, 'install-popup-not-now')).toBe(true);
+    expect(exists(tree, 'install-instructions-modal')).toBe(false);
+  });
+
+  it('waits for the native prompt before showing instructions', async () => {
+    mockPrompt({ canInstall: false, promptStatus: 'checking' });
+    const tree = await renderPopup('user-1');
+
+    expect(exists(tree, 'install-popup')).toBe(false);
+    expect(exists(tree, 'install-instructions-modal')).toBe(false);
+
+    mockPrompt({ canInstall: true, promptStatus: 'available' });
+
+    await act(async () => {
+      tree.update(
+        <ThemeProvider>
+          <InstallPopup uid="user-1" />
+        </ThemeProvider>,
+      );
+    });
+
+    expect(exists(tree, 'install-popup')).toBe(true);
+    expect(exists(tree, 'install-instructions-modal')).toBe(false);
+  });
+
+  it('shows the app name and install guidance in the install popup', async () => {
+    mockPrompt({ canInstall: true, promptStatus: 'available' });
+    const tree = await renderPopup();
+
+    expect(textCount(tree, strings.install.bannerTitle)).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect(textCount(tree, strings.install.bannerBody)).toBeGreaterThanOrEqual(
+      1,
+    );
+  });
+
+  it('dismisses and remembers the install popup when Not now is pressed', async () => {
+    mockPrompt({ canInstall: true, promptStatus: 'available' });
+    const tree = await renderPopup('user-1');
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'install-popup-not-now' })
+        .props.onPress();
+    });
+
+    expect(mockHideInstallPrompt).toHaveBeenCalledWith('user-1');
+    expect(exists(tree, 'install-popup')).toBe(false);
+  });
+
+  it('hides the install popup after the browser prompt is accepted', async () => {
+    install.mockResolvedValue('accepted');
+    mockPrompt({ canInstall: true, promptStatus: 'available' });
+    const tree = await renderPopup('user-1');
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'install-popup-install' })
+        .props.onPress();
+    });
+
+    expect(install).toHaveBeenCalledTimes(1);
+    expect(mockHideInstallPrompt).toHaveBeenCalledWith('user-1');
+    expect(exists(tree, 'install-popup')).toBe(false);
+  });
+
+  it('hides the install popup when the browser prompt is dismissed', async () => {
+    install.mockResolvedValue('dismissed');
+    mockPrompt({ canInstall: true, promptStatus: 'available' });
+    const tree = await renderPopup('user-1');
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'install-popup-install' })
+        .props.onPress();
+    });
+
+    expect(mockHideInstallPrompt).toHaveBeenCalledWith('user-1');
+    expect(exists(tree, 'install-popup')).toBe(false);
+  });
+
+  it('shows instructions when the browser prompt is unavailable', async () => {
+    install.mockResolvedValue('unavailable');
+    mockPrompt({ canInstall: true, promptStatus: 'available' });
+    const tree = await renderPopup('user-1');
+
+    await act(async () => {
+      tree.root
+        .findByProps({ testID: 'install-popup-install' })
+        .props.onPress();
+    });
+
+    expect(exists(tree, 'install-popup')).toBe(false);
+    expect(exists(tree, 'install-instructions-card')).toBe(true);
+    expect(
+      stepTextCount(tree, strings.install.browserSteps),
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('shows the install instructions popup when the browser cannot prompt', async () => {
     mockPrompt();
     const tree = await renderPopup();
 

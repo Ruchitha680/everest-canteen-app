@@ -27,6 +27,7 @@ function mockPrompt(
     isIOSSafari: false,
     isSafariDesktop: false,
     isWeb: true,
+    promptStatus: 'unavailable',
     siteUrl: 'everest-canteen-71e5a.web.app',
     install,
     ...overrides,
@@ -210,6 +211,18 @@ describe('InstallAppCard', () => {
 
     expect(exists(tree, 'install-instructions-card')).toBe(true);
     expectSteps(tree, strings.install.browserSteps);
+  });
+
+  it('waits for the native prompt before showing instructions', async () => {
+    mockPrompt({ canInstall: false, promptStatus: 'checking' });
+    const tree = await renderCard();
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'profile-install-app' }).props.onPress();
+    });
+
+    expect(exists(tree, 'install-instructions-card')).toBe(false);
+    expect(install).not.toHaveBeenCalled();
   });
 
   it('does not render after the app is installed', async () => {

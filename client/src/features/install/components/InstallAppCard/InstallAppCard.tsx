@@ -27,6 +27,7 @@ export function InstallAppCard() {
     isIOSSafari,
     isSafariDesktop,
     isWeb,
+    promptStatus,
     install,
   } = useInstallPrompt();
   const [installing, setInstalling] = useState(false);
@@ -45,7 +46,9 @@ export function InstallAppCard() {
 
   const handleInstall = useCallback(async () => {
     if (!canInstall) {
-      setShowInstructions(true);
+      if (promptStatus === 'unavailable') {
+        setShowInstructions(true);
+      }
       return;
     }
 
@@ -56,7 +59,7 @@ export function InstallAppCard() {
     if (outcome === 'unavailable') {
       setShowInstructions(true);
     }
-  }, [canInstall, install]);
+  }, [canInstall, install, promptStatus]);
 
   if (!isWeb) {
     return null;
