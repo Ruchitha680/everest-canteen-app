@@ -40,6 +40,7 @@ interface TextInputFieldProps {
   selectTextOnFocus?: boolean;
   style?: StyleProp<ViewStyle>;
   shellStyle?: StyleProp<ViewStyle>;
+  focusShellStyle?: StyleProp<ViewStyle>;
   inputStyle?: StyleProp<TextStyle>;
   labelStyle?: StyleProp<TextStyle>;
 }
@@ -70,6 +71,7 @@ export function TextInputField({
   selectTextOnFocus,
   style,
   shellStyle,
+  focusShellStyle,
   inputStyle,
   labelStyle,
 }: TextInputFieldProps) {
@@ -97,6 +99,7 @@ export function TextInputField({
         shellStyle,
         error ? styles.inputShellError : null,
         isFocused && !error ? styles.inputShellFocused : null,
+        isFocused && !error ? focusShellStyle : null,
       ]}
     >
       <TextInput
