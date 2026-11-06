@@ -86,6 +86,7 @@ export function AddCategoryModal({
 
           <TextInputField
             label={strings.menu.categoryNameLabel}
+            placeholder={strings.menu.categoryNamePlaceholder}
             testID="add-category-name"
             errorTestID="add-category-error"
             value={label}

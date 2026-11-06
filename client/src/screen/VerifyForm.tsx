@@ -76,6 +76,7 @@ export function VerifyForm({
 
             <AppTextInput
               label={strings.auth.emailLabel}
+              placeholder={strings.auth.emailPlaceholder}
               value={email}
               onChangeText={onEmailChange}
               error={emailError}

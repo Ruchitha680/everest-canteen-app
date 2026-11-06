@@ -38,6 +38,7 @@ export function ReportIssueFields({
     >
       <TextInputField
         label={strings.tickets.titleLabel}
+        placeholder={strings.tickets.titlePlaceholder}
         testID="report-title"
         errorTestID="report-error-title"
         value={form.title}
@@ -52,6 +53,7 @@ export function ReportIssueFields({
       />
       <TextInputField
         label={strings.tickets.locationLabel}
+        placeholder={strings.tickets.locationPlaceholder}
         testID="report-location"
         errorTestID="report-error-location"
         value={form.location}
@@ -65,6 +67,7 @@ export function ReportIssueFields({
       />
       <TextInputField
         label={strings.tickets.descriptionLabel}
+        placeholder={strings.tickets.descriptionPlaceholder}
         testID="report-description"
         errorTestID="report-error-description"
         value={form.description}
@@ -82,6 +85,7 @@ export function ReportIssueFields({
         <AppSelect
           triggerTestID="report-category"
           accessibilityLabel={strings.tickets.categoryLabel}
+          placeholder={strings.tickets.categoryPlaceholder}
           boundsRef={sheetRef}
           value={form.category}
           options={categoryOptions}

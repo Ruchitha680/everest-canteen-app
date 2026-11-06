@@ -68,6 +68,7 @@ export function EditProfileModal({
                 <View style={styles.fieldGroup} testID="edit-field-name">
                   <TextInputField
                     label={strings.profile.rows.fullName}
+                    placeholder={strings.profile.fullNamePlaceholder}
                     value={fullName}
                     onChangeText={updateName}
                     editable={!saving}
@@ -84,6 +85,7 @@ export function EditProfileModal({
                 <View style={styles.fieldGroup} testID="edit-field-phone">
                   <TextInputField
                     label={strings.profile.rows.phone}
+                    placeholder={strings.profile.phonePlaceholder}
                     value={phoneNumber}
                     onChangeText={updatePhone}
                     keyboardType="phone-pad"

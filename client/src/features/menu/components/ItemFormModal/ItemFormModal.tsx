@@ -256,6 +256,7 @@ export function ItemFormModal({
           </Text>
           <TextInputField
             label={strings.menu.itemNameLabel}
+            placeholder={strings.menu.itemNamePlaceholder}
             testID="form-item-name"
             errorTestID="form-error-name"
             value={name}
@@ -272,6 +273,7 @@ export function ItemFormModal({
           />
           <TextInputField
             label={strings.menu.itemDescriptionLabel}
+            placeholder={strings.menu.itemDescriptionPlaceholder}
             testID="form-item-description"
             errorTestID="form-error-description"
             value={description}
@@ -290,6 +292,7 @@ export function ItemFormModal({
             <View style={[styles.halfField, styles.priceField]}>
               <TextInputField
                 label={strings.menu.itemPriceLabel}
+                placeholder={strings.menu.itemPricePlaceholder}
                 testID="form-item-price"
                 errorTestID="form-error-price"
                 value={price}
@@ -509,6 +512,7 @@ export function ItemFormModal({
             <AppSelect
               triggerTestID="form-category"
               accessibilityLabel={strings.menu.itemCategoryLabel}
+              placeholder={strings.menu.itemCategoryPlaceholder}
               boundsRef={sheetRef}
               value={categoryId}
               options={selectableCategories.map((category: MenuCategory) => ({

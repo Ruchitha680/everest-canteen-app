@@ -90,6 +90,7 @@ export function ForgotPasswordScreen() {
           </Text>
           <TextInputField
             label={strings.auth.passwordReset.emailLabel}
+            placeholder={strings.auth.passwordReset.emailPlaceholder}
             value={email}
             onChangeText={onEmailChange}
             keyboardType="email-address"
