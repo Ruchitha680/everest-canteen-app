@@ -87,12 +87,12 @@ afterAll(() => {
 
 describe('AppHeader layout', () => {
   it.each([
-    ['menu', true, spacing.md],
-    ['menu', false, spacing.md],
-    ['tickets', true, spacing.md],
-    ['tickets', false, spacing.md],
-    ['orders', true, spacing.md],
-    ['orders', false, spacing.md],
+    ['menu', true, spacing.sm],
+    ['menu', false, spacing.sm],
+    ['tickets', true, spacing.sm],
+    ['tickets', false, spacing.sm],
+    ['orders', true, spacing.sm],
+    ['orders', false, spacing.sm],
   ] as const)(
     'uses the expected bottom spacing for %s at compact=%s',
     async (activeTab, isCompact, expectedPaddingBottom) => {
@@ -123,6 +123,42 @@ describe('AppHeader service subtitle', () => {
       tree.root.findAllByProps({ children: strings.menu.userGreetingSubtitle })
         .length,
     ).toBeGreaterThan(0);
+  });
+
+  it('shows the orders subtitle on the orders tab', async () => {
+    const tree = await renderHeader('user', { activeTab: 'orders' });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userOrdersSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userGreetingSubtitle }),
+    ).toHaveLength(0);
+  });
+
+  it('shows the tickets subtitle on the tickets tab', async () => {
+    const tree = await renderHeader('user', { activeTab: 'tickets' });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userTicketsSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('keeps the orders subtitle even while the menu is paused', async () => {
+    const tree = await renderHeader('user', {
+      activeTab: 'orders',
+      status: 'paused',
+    });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userOrdersSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userPausedSubtitle }),
+    ).toHaveLength(0);
   });
 
   it('keeps the chef subtitle even while the menu is paused', async () => {
