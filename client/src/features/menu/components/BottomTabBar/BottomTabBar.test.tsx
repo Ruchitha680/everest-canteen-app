@@ -6,12 +6,15 @@ import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { darkColors, lightColors } from '../../../../theme/colors';
 import { dimensions } from '../../../../theme/dimensions';
+import { fonts } from '../../../../theme/fonts';
 import { spacing } from '../../../../theme/spacing';
 import { BottomTabBar } from './BottomTabBar';
 
+type TabId = 'menu' | 'orders' | 'tickets';
+
 async function renderBar(
-  activeTab: 'menu' | 'orders' | 'tickets',
-  onSelect: (tab: 'menu' | 'orders' | 'tickets') => void,
+  activeTab: TabId | null,
+  onSelect: (tab: TabId) => void,
   ordersCount?: number,
   colorScheme: 'light' | 'dark' = 'light',
 ) {
@@ -28,6 +31,10 @@ async function renderBar(
     );
   });
   return tree;
+}
+
+function flatStyle(tree: renderer.ReactTestRenderer, testID: string) {
+  return StyleSheet.flatten(tree.root.findByProps({ testID }).props.style);
 }
 
 describe('BottomTabBar', () => {
@@ -49,39 +56,102 @@ describe('BottomTabBar', () => {
     ).toBe(false);
   });
 
-  it('highlights only the active tab icon, not its label', async () => {
+  it('renders the line icon for every tab', async () => {
     const tree = await renderBar('menu', () => {});
 
-    const activeIcon = StyleSheet.flatten(
-      tree.root.findByProps({ testID: 'tab-icon-menu' }).props.style,
-    );
-    const inactiveIcon = StyleSheet.flatten(
-      tree.root.findByProps({ testID: 'tab-icon-orders' }).props.style,
-    );
-    expect(activeIcon.backgroundColor).toBe(lightColors.accent);
-    expect(inactiveIcon.backgroundColor).toBeUndefined();
+    expect(
+      tree.root.findByProps({ testID: 'lucide-icon-UtensilsCrossed' }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'lucide-icon-ReceiptText' }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'lucide-icon-Ticket' }),
+    ).toBeDefined();
+  });
 
-    const activeLabel = StyleSheet.flatten(
-      tree.root.findByProps({ testID: 'tab-label-menu' }).props.style,
-    );
-    const inactiveLabel = StyleSheet.flatten(
-      tree.root.findByProps({ testID: 'tab-label-orders' }).props.style,
-    );
-    expect(activeLabel.color).toBe(lightColors.muted);
-    expect(activeLabel.fontFamily).toBe(inactiveLabel.fontFamily);
+  it('fills only the active icon container with the accent color', async () => {
+    const tree = await renderBar('menu', () => {});
 
-    const activeTab = StyleSheet.flatten(
-      tree.root.findByProps({ testID: 'tab-menu' }).props.style,
+    expect(flatStyle(tree, 'tab-icon-menu').backgroundColor).toBe(
+      lightColors.accent,
     );
-    expect(activeTab.backgroundColor).toBeUndefined();
+    expect(flatStyle(tree, 'tab-icon-orders').backgroundColor).toBe(
+      lightColors.navIconBg,
+    );
+    expect(flatStyle(tree, 'tab-icon-tickets').backgroundColor).toBe(
+      lightColors.navIconBg,
+    );
+    const tabStyle = tree.root.findByProps({ testID: 'tab-menu' }).props.style({
+      pressed: false,
+    });
+    expect(StyleSheet.flatten(tabStyle).backgroundColor).toBeUndefined();
+  });
+
+  it('uses bold primary text for the active label and muted medium text otherwise', async () => {
+    const tree = await renderBar('menu', () => {});
+
+    const activeLabel = flatStyle(tree, 'tab-label-menu');
+    const inactiveLabel = flatStyle(tree, 'tab-label-orders');
+
+    expect(activeLabel.color).toBe(lightColors.heading);
+    expect(activeLabel.fontFamily).toBe(fonts.bold);
+    expect(inactiveLabel.color).toBe(lightColors.muted);
+    expect(inactiveLabel.fontFamily).toBe(fonts.medium);
+  });
+
+  it('marks the active tab as the current page', async () => {
+    const tree = await renderBar('tickets', () => {});
+
+    expect(
+      tree.root.findByProps({ testID: 'tab-tickets' }).props['aria-current'],
+    ).toBe('page');
+    expect(
+      tree.root.findByProps({ testID: 'tab-menu' }).props['aria-current'],
+    ).toBeUndefined();
+  });
+
+  it('exposes the bar as a labelled navigation landmark', async () => {
+    const tree = await renderBar('menu', () => {});
+
+    const bar = tree.root.findByProps({ testID: 'bottom-tab-bar' });
+    expect(bar.props.role).toBe('navigation');
+    expect(bar.props['aria-label']).toBe(strings.menu.navAccessibilityLabel);
+  });
+
+  it('shows no active tab when the route is outside the tabs', async () => {
+    const tree = await renderBar(null, () => {});
+
+    for (const tab of ['menu', 'orders', 'tickets'] as const) {
+      expect(
+        tree.root.findByProps({ testID: `tab-${tab}` }).props.accessibilityState
+          .selected,
+      ).toBe(false);
+      expect(
+        tree.root.findByProps({ testID: `tab-${tab}` }).props['aria-current'],
+      ).toBeUndefined();
+      expect(flatStyle(tree, `tab-icon-${tab}`).backgroundColor).toBe(
+        lightColors.navIconBg,
+      );
+      expect(flatStyle(tree, `tab-label-${tab}`).color).toBe(lightColors.muted);
+    }
+  });
+
+  it('keeps labels on a single line', async () => {
+    const tree = await renderBar('menu', () => {});
+
+    for (const tab of ['menu', 'orders', 'tickets'] as const) {
+      expect(
+        tree.root.findByProps({ testID: `tab-label-${tab}` }).props
+          .numberOfLines,
+      ).toBe(1);
+    }
   });
 
   it('caps at the same content width and horizontal padding as the header and body', async () => {
     const tree = await renderBar('menu', () => {});
 
-    const bar = StyleSheet.flatten(
-      tree.root.findByProps({ testID: 'bottom-tab-bar' }).props.style,
-    );
+    const bar = flatStyle(tree, 'bottom-tab-bar');
 
     expect(bar.maxWidth).toBe(dimensions.menuCardMaxWidth);
     expect(bar.alignSelf).toBe('center');
@@ -101,6 +171,9 @@ describe('BottomTabBar', () => {
     const badge = tree.root.findByProps({ testID: 'tab-orders-badge' });
 
     expect(badge.findByProps({ children: 3 })).toBeDefined();
+    expect(badge.props.accessibilityLabel).toBe(
+      strings.menu.navOrdersBadgeLabel.replace('{count}', '3'),
+    );
   });
 
   it('hides the order count when it is zero or missing', async () => {
@@ -112,30 +185,45 @@ describe('BottomTabBar', () => {
     }
   });
 
-  it('inverts the order count badge colors per theme', async () => {
+  it('uses contrasting badge colors per theme', async () => {
     const light = await renderBar('menu', () => {}, 3, 'light');
     const lightBadge = light.root.findByProps({ testID: 'tab-orders-badge' });
     expect(StyleSheet.flatten(lightBadge.props.style).backgroundColor).toBe(
-      lightColors.onSplash,
+      lightColors.navBadgeBg,
     );
     expect(
       StyleSheet.flatten(lightBadge.findByProps({ children: 3 }).props.style)
         .color,
-    ).toBe(lightColors.card);
+    ).toBe(lightColors.navBadgeText);
 
     const dark = await renderBar('menu', () => {}, 3, 'dark');
     const darkBadge = dark.root.findByProps({ testID: 'tab-orders-badge' });
     expect(StyleSheet.flatten(darkBadge.props.style).backgroundColor).toBe(
-      darkColors.onSplash,
+      darkColors.navBadgeBg,
     );
     expect(
       StyleSheet.flatten(darkBadge.findByProps({ children: 3 }).props.style)
         .color,
-    ).toBe(darkColors.card);
+    ).toBe(darkColors.navBadgeText);
+  });
+
+  it('uses theme-specific active icon and bar border colors', async () => {
+    const light = await renderBar('menu', () => {}, 0, 'light');
+    expect(flatStyle(light, 'bottom-tab-bar').borderTopColor).toBe(
+      lightColors.navBorder,
+    );
+
+    const dark = await renderBar('menu', () => {}, 0, 'dark');
+    expect(flatStyle(dark, 'bottom-tab-bar').borderTopColor).toBe(
+      darkColors.navBorder,
+    );
+    expect(flatStyle(dark, 'tab-icon-menu').backgroundColor).toBe(
+      darkColors.accent,
+    );
   });
 
   it('reports tab presses for routing', async () => {
-    let selected: 'menu' | 'orders' | 'tickets' | null = null;
+    let selected: TabId | null = null;
     const tree = await renderBar('menu', (tab) => {
       selected = tab;
     });
@@ -149,6 +237,23 @@ describe('BottomTabBar', () => {
       tree.root.findByProps({ testID: 'tab-menu' }).props.onPress();
     });
     expect(selected).toBe('menu');
+  });
+
+  it('disables every tab while the payment lock is active', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider colorScheme="light">
+          <BottomTabBar activeTab="menu" onSelect={() => {}} disabled />
+        </ThemeProvider>,
+      );
+    });
+
+    for (const tab of ['menu', 'orders', 'tickets'] as const) {
+      const node = tree.root.findByProps({ testID: `tab-${tab}` });
+      expect(node.props.accessibilityState.disabled).toBe(true);
+      expect(node.props.onPress).toBeUndefined();
+    }
   });
 
   it('labels tabs from the shared strings', async () => {

@@ -3,6 +3,7 @@ import { Easing } from 'react-native';
 export const duration = {
   short1: 50,
   short2: 100,
+  short3: 150,
   short4: 200,
   medium1: 250,
   medium2: 300,

@@ -112,6 +112,7 @@ export const palette = {
   profileDeleteTextDark: '#1A1917',
   profileIconTileLight: '#EDE4D6',
   profileIconTileDark: '#3A3530',
+  transparent: 'rgba(0, 0, 0, 0)',
 } as const;
 
 export const lightColors = {
@@ -123,6 +124,11 @@ export const lightColors = {
   card: palette.white,
   inputBg: palette.white,
   navBg: palette.white,
+  navIconBg: palette.transparent,
+  navBorder: palette.primaryInk,
+  navActiveIcon: palette.primaryInk,
+  navBadgeBg: palette.primaryInk,
+  navBadgeText: palette.white,
   primary: palette.brandYellow,
   onPrimary: palette.primaryInk,
   searchBg: palette.white,
@@ -231,6 +237,11 @@ export const darkColors = {
   card: palette.darkCard,
   inputBg: palette.darkCard,
   navBg: palette.darkBgSoft,
+  navIconBg: palette.transparent,
+  navBorder: palette.darkHeading,
+  navActiveIcon: palette.darkHeading,
+  navBadgeBg: palette.darkHeading,
+  navBadgeText: palette.darkBg,
   primary: palette.brandYellow,
   onPrimary: palette.primaryInk,
   searchBg: palette.darkCard,

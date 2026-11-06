@@ -38,6 +38,21 @@ export const dimensions = {
   toastDismissGlyphScale: 0.56,
   categoryIconMinPerRow: 4,
   categoryIconMaxPerRow: 6,
+  bottomTabBarMinHeight: 80,
+  bottomTabBarReferenceWidth: 390,
+  bottomTabBarMinScale: 0.85,
+  bottomTabBarMaxScale: 1.25,
+  bottomTabBarTabMinHeight: 48,
+  bottomTabBarIconSize: 24,
+  bottomTabBarIconSizeMax: 28,
+  bottomTabBarIconWrapWidth: 56,
+  bottomTabBarIconWrapWidthMax: 64,
+  bottomTabBarIconWrapHeight: 32,
+  bottomTabBarIconWrapHeightMax: 36,
+  bottomTabBarIconStrokeWidth: 1.75,
+  bottomTabBarBadgeMinSize: 18,
+  bottomTabBarPressedScale: 0.97,
+  bottomTabBarDisabledOpacity: 0.5,
 } as const;
 
 export type DimensionToken = keyof typeof dimensions;
