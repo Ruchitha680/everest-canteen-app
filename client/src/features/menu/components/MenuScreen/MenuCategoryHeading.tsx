@@ -74,7 +74,7 @@ export function MenuCategoryHeading({
           <Pressable
             testID="section-add-item"
             accessibilityRole="button"
-            accessibilityLabel={strings.menu.addItem}
+            accessibilityLabel={strings.menu.addItemButton}
             style={({ pressed }) => [
               styles.addItemButton,
               pressed && styles.pressed,
