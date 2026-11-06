@@ -7,7 +7,10 @@ import {
 } from '../models/orderModel';
 import { emitOrdersChange } from './ordersEvents';
 import { requestRefundForOrder } from './refundService';
-import { sendOrderAcceptanceReminderToChefs } from './notificationService';
+import {
+  sendOrderAcceptanceReminderToChefs,
+  sendOrderAutoCancelledNotification,
+} from './notificationService';
 import { logger } from '../utils/logger';
 import {
   AUTO_CANCEL_DELAY_MS,
@@ -72,6 +75,13 @@ export async function handleAutoCancelTask(payload: unknown): Promise<void> {
   if (outcome !== 'updated') {
     return;
   }
+
+  await sendOrderAutoCancelledNotification({
+    ...order,
+    status: 'Cancelled',
+    cancelledAt: new Date().toISOString(),
+    cancelledBy: 'system',
+  });
 
   try {
     await requestRefundForOrder(orderId);
