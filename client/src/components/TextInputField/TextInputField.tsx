@@ -110,7 +110,7 @@ export function TextInputField({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={theme.colors.muted}
+        placeholderTextColor={theme.colors.placeholder}
         editable={editable}
         secureTextEntry={secureTextEntry}
         autoCapitalize={autoCapitalize}

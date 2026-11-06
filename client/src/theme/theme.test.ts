@@ -38,6 +38,7 @@ describe('theme', () => {
     expect(light.navBg).toBe('#FFFFFF');
     expect(light.bgSoft).toBe('#F9EFDF');
     expect(light.muted).toBe('#776E5D');
+    expect(light.placeholder).toBe('#9A9A9A');
     expect(light.divider).toBe('#E5DCCD');
     expect(light.line).toBe('#25231F');
     expect(light.tint).toBe('rgba(236, 165, 8, 0.14)');
@@ -62,6 +63,7 @@ describe('theme', () => {
     expect(dark.bgSoft).toBe('#2A2722');
     expect(dark.text).toBe('#F5EDE2');
     expect(dark.muted).toBe('#B5AB98');
+    expect(dark.placeholder).toBe('#B5AB98');
     expect(dark.divider).toBe('#4A463E');
     expect(dark.line).toBe('#F5EDE2');
     expect(dark.tint).toBe('rgba(236, 165, 8, 0.18)');

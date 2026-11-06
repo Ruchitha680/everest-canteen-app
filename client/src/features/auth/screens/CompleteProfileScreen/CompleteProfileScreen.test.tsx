@@ -763,7 +763,7 @@ describe('CompleteProfileScreen', () => {
               node.props.accessibilityLabel === registration.fullNameLabel,
           );
         expect(fullNameInput!.props.placeholderTextColor).toBe(
-          theme.colors.muted,
+          theme.colors.placeholder,
         );
 
         const eyeToggle = root
