@@ -1,66 +1,120 @@
-import { StyleSheet } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  type ImageStyle,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const FIELD_BOX_HEIGHT = 46;
+interface ItemFormStyleOptions {
+  columnsStacked: boolean;
+  contentMaxHeight: number;
+}
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  palette,
-}: Theme) =>
-  StyleSheet.create({
+const webResize =
+  Platform.OS === 'web'
+    ? ({ resize: 'vertical' } as unknown as TextStyle)
+    : undefined;
+
+const disabledCursor =
+  Platform.OS === 'web'
+    ? ({ cursor: 'not-allowed' } as unknown as ViewStyle)
+    : undefined;
+
+export const createStyles = (
+  { colors, radius, spacing, typography, dimensions }: Theme,
+  { columnsStacked, contentMaxHeight }: ItemFormStyleOptions,
+) => {
+  const focusRing = `0 0 0 ${dimensions.focusRingWidth}px ${colors.tint}`;
+
+  return StyleSheet.create({
     sheet: {
-      gap: spacing.md,
-      paddingBottom: spacing.md,
       flexShrink: 1,
+      minHeight: 0,
+      maxHeight: contentMaxHeight,
+      gap: spacing.md,
     },
     scroll: {
       flexShrink: 1,
+      minHeight: 0,
     },
     sheetContent: {
-      gap: spacing.md,
+      gap: spacing.lg,
+    },
+    title: {
+      fontFamily: typography.family.displayBold,
+      fontSize: typography.size[28],
+      lineHeight: typography.lineHeight[28],
+      color: colors.heading,
+      marginBottom: spacing.xs,
+    },
+    section: {
+      gap: spacing.sm,
+    },
+    sectionLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
+      color: colors.text,
     },
     field: {
       marginBottom: 0,
     },
     fieldBlock: {
       gap: spacing.sm,
-      marginBottom: spacing.lg,
-    },
-    label: {
-      ...typography.textStyles.fieldLabel,
     },
     inputLabel: {
-      ...typography.textStyles.fieldLabel,
-      marginBottom: spacing.xs,
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
+      color: colors.text,
+      marginBottom: spacing.sm,
     },
-    title: {
-      ...typography.textStyles.modalHeading,
-      marginBottom: 0,
+    inputShell: {
+      height: dimensions.itemFormControlHeight,
+      justifyContent: 'center',
+      backgroundColor: colors.bgSoft,
+      borderWidth: dimensions.borderWidthStrong,
+      borderColor: colors.text,
+      borderRadius: radius.formControl,
     },
-    fieldRow: {
-      flexDirection: 'row',
-      gap: spacing.xl,
-      width: '80%',
+    multilineShell: {
+      minHeight: typography.size.lg * 4,
+      backgroundColor: colors.bgSoft,
+      borderWidth: dimensions.borderWidthStrong,
+      borderColor: colors.text,
+      borderRadius: radius.formControl,
+    },
+    inputFocused: {
+      borderColor: colors.focus,
+      boxShadow: focusRing,
+    },
+    inputCentered: {
+      paddingVertical: 0,
+    },
+    multilineInput: {
+      paddingVertical: spacing.md,
+      ...webResize,
+    },
+    fieldsRow: {
+      flexDirection: columnsStacked ? 'column' : 'row',
+      gap: spacing.md,
     },
     halfField: {
-      flex: 1,
-      gap: spacing.xs,
-    },
-    priceField: {
-      flex: 0.85,
+      flex: columnsStacked ? 0 : 1,
+      minWidth: 0,
+      gap: spacing.sm,
     },
     stepperShell: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.card,
-      borderWidth: 1,
-      borderColor: colors.inputBorder,
-      borderRadius: radius.field,
+      backgroundColor: colors.bgSoft,
+      borderWidth: dimensions.borderWidthStrong,
+      borderColor: colors.text,
+      borderRadius: radius.formControl,
       overflow: 'hidden',
-      height: FIELD_BOX_HEIGHT,
+      height: dimensions.itemFormControlHeight,
     },
     quantityValue: {
       flex: 1.5,
@@ -69,12 +123,13 @@ export const createStyles = ({
       paddingRight: spacing.sm,
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
       color: colors.text,
     },
     quantityDivider: {
       width: 1,
       alignSelf: 'stretch',
-      backgroundColor: colors.inputBorder,
+      backgroundColor: colors.border,
     },
     quantityAction: {
       flex: 1,
@@ -85,6 +140,9 @@ export const createStyles = ({
     quantityActionPressed: {
       backgroundColor: colors.actionBg,
     },
+    quantityActionFocused: {
+      backgroundColor: colors.tint,
+    },
     quantityActionDisabled: {
       opacity: 0.4,
     },
@@ -94,162 +152,167 @@ export const createStyles = ({
       color: colors.accent,
     },
     quantitySymbolDisabled: {
-      color: colors.disabled,
+      color: colors.muted,
+    },
+    photoRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
     },
     photoTile: {
-      borderRadius: radius.control,
+      width: dimensions.itemFormPhotoSize,
+      height: dimensions.itemFormPhotoSize,
+      borderRadius: radius.formControl,
       overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
+      backgroundColor: colors.track,
     },
     photoPreview: {
       width: '100%',
       height: '100%',
+    } as ImageStyle,
+    photoEmptyText: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
+      color: colors.muted,
+      textAlign: 'center',
     },
-    photoFrame: {
-      width: '100%',
-      aspectRatio: 1,
-      backgroundColor: colors.surface,
-      borderWidth: 1.5,
-      borderColor: colors.accent,
-      borderRadius: radius.control,
-      overflow: 'hidden',
-    },
-    photoDropTile: {
-      width: '100%',
-      height: 150,
-      backgroundColor: colors.accentSoft,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: colors.accent,
-    },
-    photoDropContent: {
+    uploadButton: {
+      flex: 1,
+      minHeight: dimensions.itemFormControlHeight,
+      height: dimensions.itemFormControlHeight,
+      flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
       gap: spacing.sm,
       paddingHorizontal: spacing.md,
+      borderRadius: radius.formControl,
+      borderWidth: dimensions.borderWidthStrong,
+      borderStyle: 'dashed',
+      borderColor: colors.text,
+      backgroundColor: 'transparent',
+      cursor: 'pointer',
     },
-    photoDropHint: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.xs,
-      color: colors.textSecondary,
-      textAlign: 'center',
+    uploadButtonPressed: {
+      backgroundColor: colors.accentSoft,
     },
-    photoNotice: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.xs,
-      color: colors.textSecondary,
+    uploadButtonFocused: {
+      borderColor: colors.focus,
+      boxShadow: focusRing,
     },
-    photoTileBusy: {
+    uploadButtonDisabled: {
       opacity: 0.5,
+      ...disabledCursor,
     },
-    photoBusyVeil: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    photoBusySpinner: {
-      transform: [{ scale: 1.1 }],
-    },
-    photoCard: {
-      borderWidth: 2,
-      borderColor: palette.white,
-      backgroundColor: colors.surface,
-      borderRadius: radius.card,
-      padding: spacing.md,
-      gap: spacing.md,
-    },
-    photoUploadRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: spacing.md,
-      alignItems: 'stretch',
-    },
-    photoPreviewColumn: {
-      flexGrow: 0,
-      flexBasis: 104,
-      minWidth: 96,
-      maxWidth: 116,
-    },
-    photoInfoColumn: {
-      flexGrow: 1,
-      flexBasis: 160,
-      minWidth: 140,
-      justifyContent: 'space-between',
-    },
-    photoNameText: {
+    uploadButtonText: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
-      color: colors.heading,
-    },
-    photoDropFormats: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.xs,
-      color: colors.textSecondary,
+      lineHeight: typography.lineHeight[16],
+      color: colors.text,
       textAlign: 'center',
     },
-    changePhotoButton: {
-      alignSelf: 'stretch',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.sm,
-      marginTop: 'auto',
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.lg,
-      borderRadius: radius.field,
-      borderWidth: 1,
-      borderColor: colors.accent,
-      backgroundColor: colors.card,
-    },
-    changePhotoButtonPressed: {
-      opacity: 0.8,
-    },
-    changePhotoButtonText: {
-      fontFamily: typography.family.semibold,
+    photoHint: {
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
-      color: colors.accent,
+      lineHeight: typography.lineHeight[14],
+      color: colors.muted,
     },
-    changePhotoButtonSpinner: {
-      marginLeft: spacing.sm,
+    photoNotice: {
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
+      color: colors.muted,
     },
     errorText: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.xs,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
       color: colors.error,
+    },
+    chipsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    chip: {
+      minHeight: dimensions.itemFormChipHeight,
+      height: dimensions.itemFormChipHeight,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.lg,
+      borderRadius: radius.statusPill,
+      borderWidth: dimensions.borderWidthStrong,
+      borderColor: colors.text,
+      backgroundColor: 'transparent',
+      cursor: 'pointer',
+    },
+    chipSelected: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    chipFocused: {
+      borderColor: colors.focus,
+      boxShadow: focusRing,
+    },
+    chipPressed: {
+      opacity: 0.8,
+    },
+    chipLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
+      color: colors.text,
+    },
+    chipLabelSelected: {
+      color: colors.textOnAccent,
     },
     actionsRow: {
       flexDirection: 'row',
-      justifyContent: 'flex-end',
-      gap: spacing.sm,
+      gap: spacing.md,
+      width: '100%',
+      paddingTop: spacing.xs,
     },
     button: {
+      flex: 1,
+      minHeight: dimensions.itemFormControlHeight,
+      height: dimensions.itemFormControlHeight,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: radius.statusPill,
-      paddingVertical: spacing.sm + 2,
-      paddingHorizontal: spacing.lg,
-      backgroundColor: colors.actionBg,
-      borderWidth: 1,
-      borderColor: colors.border,
+      borderRadius: radius.formControl,
+      borderWidth: dimensions.borderWidthStrong,
+      borderColor: colors.text,
+      backgroundColor: colors.card,
+      cursor: 'pointer',
+    },
+    buttonFocused: {
+      borderColor: colors.focus,
+      boxShadow: focusRing,
+    },
+    buttonPressed: {
+      opacity: 0.85,
     },
     primaryButton: {
       backgroundColor: colors.accent,
       borderColor: colors.accent,
     },
     primaryButtonDisabled: {
-      backgroundColor: colors.disabledSurface,
-      borderColor: colors.disabledSurface,
+      backgroundColor: colors.formSaveDisabledBg,
+      borderColor: colors.formSaveDisabledBg,
+      ...disabledCursor,
     },
     buttonLabel: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
-      color: colors.textSecondary,
+      fontFamily: typography.family.bold,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
+      color: colors.text,
     },
     primaryLabel: {
       color: colors.textOnAccent,
     },
+    primaryLabelDisabled: {
+      color: colors.formSaveDisabledText,
+    },
   });
+};
