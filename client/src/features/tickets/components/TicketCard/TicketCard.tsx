@@ -96,10 +96,7 @@ export const TicketCard = memo(function TicketCard({
               </Text>
             </View>
           ) : null}
-          <TicketCardMeta
-            ticket={ticket}
-            styles={styles}
-          />
+          <TicketCardMeta ticket={ticket} styles={styles} />
           <TicketCardActions
             ticket={ticket}
             styles={styles}
