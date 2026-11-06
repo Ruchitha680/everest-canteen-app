@@ -7,9 +7,6 @@ interface ViewCartButtonStyleParams {
   bottomInset?: number;
 }
 
-export const STACK_THUMB = 18;
-export const STACK_OFFSET = 7;
-
 export const createStyles = (
   { colors, spacing, typography, radius, shadow }: Theme,
   { compact, bottomInset = 0 }: ViewCartButtonStyleParams,
@@ -40,36 +37,6 @@ export const createStyles = (
     cartButtonLabel: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
-      color: colors.textOnAccent,
-    },
-    stack: {
-      height: STACK_THUMB,
-      marginLeft: spacing.xs,
-    },
-    stackThumb: {
-      position: 'absolute',
-      top: 0,
-      width: STACK_THUMB,
-      height: STACK_THUMB,
-      borderRadius: 6,
-      overflow: 'hidden',
-      backgroundColor: colors.actionBg,
-      borderWidth: 1,
-      borderColor: colors.card,
-    },
-    moreChip: {
-      width: STACK_THUMB,
-      height: STACK_THUMB,
-      borderRadius: 6,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.actionBg,
-      borderWidth: 1,
-      borderColor: colors.card,
-    },
-    moreChipText: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.xs,
       color: colors.textOnAccent,
     },
   });

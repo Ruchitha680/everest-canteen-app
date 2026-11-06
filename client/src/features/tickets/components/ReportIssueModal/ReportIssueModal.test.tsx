@@ -106,8 +106,12 @@ describe('ReportIssueModal', () => {
       .flatMap((node) => node.props.children);
     expect(labels).toContain(strings.tickets.reportTitle);
     expect(labels).toContain(strings.tickets.descriptionLabel);
-    expect(findOne(tree, 'report-title').props.placeholder).toBeUndefined();
-    expect(findOne(tree, 'report-location').props.placeholder).toBeUndefined();
+    expect(findOne(tree, 'report-title').props.placeholder).toBe(
+      strings.tickets.titlePlaceholder,
+    );
+    expect(findOne(tree, 'report-location').props.placeholder).toBe(
+      strings.tickets.locationPlaceholder,
+    );
     const trigger = findOne(tree, 'report-category');
     const triggerText = trigger.findAllByType(Text)[0]?.props.children;
     const defaultCategory = TICKET_CATEGORIES.find(

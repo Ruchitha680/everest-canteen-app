@@ -75,6 +75,7 @@ export function LoginFormCard({
       <AuthField
         testID="login-email-input"
         label={strings.auth.emailLabel}
+        placeholder={strings.auth.emailPlaceholder}
         value={email}
         onChangeText={onEmailChange}
         keyboardType="email-address"
@@ -86,6 +87,7 @@ export function LoginFormCard({
       <AuthField
         testID="login-password-input"
         label={strings.auth.passwordLabel}
+        placeholder={strings.auth.passwordPlaceholder}
         value={password}
         onChangeText={onPasswordChange}
         secure

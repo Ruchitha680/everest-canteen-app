@@ -41,7 +41,7 @@ export function SearchInput({
         style={styles.input}
         value={value}
         placeholder={placeholder}
-        placeholderTextColor={theme.colors.muted}
+        placeholderTextColor={theme.colors.placeholder}
         onChangeText={onChangeText}
         onFocus={() => {
           setIsFocused(true);

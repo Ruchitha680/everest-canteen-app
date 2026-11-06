@@ -75,6 +75,7 @@ export function CompleteProfileForm({
 
           <TextInputField
             label={strings.auth.registration.fullNameLabel}
+            placeholder={strings.auth.registration.fullNamePlaceholder}
             value={form.values.fullName}
             onChangeText={form.setFullName}
             onBlur={form.blurFullName}
@@ -93,6 +94,7 @@ export function CompleteProfileForm({
 
           <TextInputField
             label={strings.auth.registration.phoneLabel}
+            placeholder={strings.auth.registration.phonePlaceholder}
             value={form.values.phoneNumber}
             onChangeText={form.setPhoneNumber}
             keyboardType="phone-pad"
@@ -106,6 +108,7 @@ export function CompleteProfileForm({
 
           <PasswordInputField
             label={strings.auth.registration.passwordLabel}
+            placeholder={strings.auth.registration.passwordPlaceholder}
             value={form.values.password}
             onChangeText={form.setPassword}
             onBlur={form.blurPassword}
@@ -116,6 +119,7 @@ export function CompleteProfileForm({
 
           <PasswordInputField
             label={strings.auth.registration.confirmPasswordLabel}
+            placeholder={strings.auth.registration.confirmPasswordPlaceholder}
             value={form.values.confirmPassword}
             onChangeText={form.setConfirmPassword}
             onBlur={form.blurConfirmPassword}

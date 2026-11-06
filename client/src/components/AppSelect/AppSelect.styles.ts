@@ -31,7 +31,7 @@ export const createStyles = ({
       color: colors.text,
     },
     placeholder: {
-      color: colors.muted,
+      color: colors.placeholder,
     },
     dropdownLayer: {
       position: 'absolute',
