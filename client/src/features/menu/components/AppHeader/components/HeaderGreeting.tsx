@@ -4,7 +4,7 @@ import { Animated, View } from 'react-native';
 import strings from '../../../../../constants/strings.json';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import type { Role } from '../../../../auth/types';
-import type { ServiceStatus } from '../../../types';
+import type { MenuTab, ServiceStatus } from '../../../types';
 import {
   peekCachedDisplayName,
   subscribeProfileDisplay,
@@ -75,11 +75,35 @@ export function HeaderAvatarSkeleton({
   );
 }
 
+export function resolveHeaderSubtitle({
+  isChef,
+  activeTab,
+  isPaused,
+}: {
+  isChef: boolean;
+  activeTab: MenuTab;
+  isPaused: boolean;
+}): string {
+  if (isChef) {
+    return strings.menu.chefGreetingSubtitle;
+  }
+  if (activeTab === 'orders') {
+    return strings.menu.userOrdersSubtitle;
+  }
+  if (activeTab === 'tickets') {
+    return strings.menu.userTicketsSubtitle;
+  }
+  return isPaused
+    ? strings.menu.userPausedSubtitle
+    : strings.menu.userGreetingSubtitle;
+}
+
 export function HeaderGreeting({
   role,
   userEmail,
   compact,
   isChef,
+  activeTab,
   status,
   topInset = 0,
 }: {
@@ -87,6 +111,7 @@ export function HeaderGreeting({
   userEmail?: string | null;
   compact: boolean;
   isChef: boolean;
+  activeTab: MenuTab;
   status?: ServiceStatus;
   topInset?: number;
 }) {
@@ -106,11 +131,7 @@ export function HeaderGreeting({
   const displayName = cachedName ?? profileName;
   const nameKnown = displayName !== null;
   const isPaused = status === 'paused';
-  const subtitle = isChef
-    ? strings.menu.chefGreetingSubtitle
-    : isPaused
-      ? strings.menu.userPausedSubtitle
-      : strings.menu.userGreetingSubtitle;
+  const subtitle = resolveHeaderSubtitle({ isChef, activeTab, isPaused });
 
   return (
     <View style={styles.greetingBlock}>
