@@ -9,7 +9,6 @@ import type { MenuItem, ServiceStatus } from '../../types';
 import { itemsForCategory } from '../../services/menuService';
 import { DEFAULT_MAX_QUANTITY } from '../../data/menuData';
 import { useCart } from '../../../cart/context/CartContext';
-import { useCartLines } from '../../../orders/hooks/useCartLines';
 import { useMenuData } from '../../context/MenuDataContext';
 import { InstallPopup } from '../../../install/components/InstallPopup/InstallPopup';
 import { CategoryFilterBar } from '../CategoryFilterBar/CategoryFilterBar';
@@ -141,8 +140,6 @@ export function MenuScreen({
       }),
     [navigation, scrollRef],
   );
-
-  const { lines } = useCartLines();
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -336,7 +333,6 @@ export function MenuScreen({
           progress={viewCart.progress}
           opacity={viewCart.opacity}
           heightRef={viewCart.heightRef}
-          lines={lines}
           onPress={() => {
             router.push(`/checkout?role=${role}`);
           }}
