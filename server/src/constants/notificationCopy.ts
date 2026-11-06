@@ -25,4 +25,9 @@ export const notificationCopy = {
     body: (orderId: string, refund: string) =>
       `${orderId} · ${refund} will be refunded in 5–10 working days.`,
   },
+  orderAutoCancelled: {
+    title: 'Order cancelled',
+    body: (orderId: string, refund: string) =>
+      `${orderId} · Apologies, the chef didn’t accept your order in time, so it was cancelled. ${refund} will be refunded in 5–10 working days.`,
+  },
 } as const;

@@ -246,6 +246,26 @@ function buildUserOrderCancelledNotificationPayload(
   };
 }
 
+function buildUserOrderAutoCancelledNotificationPayload(
+  order: OrderDocument,
+): NotificationPayload {
+  const refundAmount = order.refundAmountPaise ?? order.amountPaise;
+
+  return {
+    title: notificationCopy.orderAutoCancelled.title,
+    body: notificationCopy.orderAutoCancelled.body(
+      order.orderId,
+      formatRupees(refundAmount),
+    ),
+    data: {
+      orderId: order.orderId,
+      cancelledBy: 'system',
+      items: JSON.stringify(order.items),
+      total: String(order.amountPaise),
+    },
+  };
+}
+
 function buildTicketRaisedPayload(ticket: TicketDocument): NotificationPayload {
   return {
     title: 'New ticket raised',
@@ -694,6 +714,40 @@ export async function sendOrderCancelledNotification(
   } catch (err) {
     logger.error(
       '[Notification] Error sending cancellation notification:',
+      err,
+    );
+  }
+}
+
+export async function sendOrderAutoCancelledNotification(
+  order: OrderDocument,
+): Promise<void> {
+  try {
+    const records = await getTokenRecordsByUid(order.uid);
+    const target = await resolveSingleTarget(order.uid, records);
+    const tag = `order-${order.orderId}-cancelled`;
+
+    if (!target || !isFcmDeliverable(target)) {
+      logger.warn(
+        `[Notification] cancellation SKIPPED tag=${tag} audience=customer: ` +
+          `no deliverable token for uid ${order.uid}`,
+      );
+      return;
+    }
+
+    await sendWithRetry(
+      [
+        buildFcmMessage(
+          target.token,
+          buildUserOrderAutoCancelledNotificationPayload(order),
+          tag,
+        ),
+      ],
+      'customer',
+    );
+  } catch (err) {
+    logger.error(
+      '[Notification] Error sending auto-cancellation notification:',
       err,
     );
   }
