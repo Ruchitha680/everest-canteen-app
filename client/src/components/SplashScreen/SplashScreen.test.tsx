@@ -87,7 +87,7 @@ describe('SplashScreen', () => {
     expect(renderedTexts).toContain(strings.app.tagline);
   });
 
-  it('uses a mode-aware splash background', async () => {
+  it('keeps the light splash background in both modes', async () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
 
@@ -105,11 +105,11 @@ describe('SplashScreen', () => {
     expect(lightBackground).toBe(light.colors.loadingBackground);
     expect(darkBackground).toBe(dark.colors.loadingBackground);
     expect(lightBackground).toBe('#ECA508');
-    expect(darkBackground).toBe('#1C1A17');
-    expect(lightBackground).not.toBe(darkBackground);
+    expect(darkBackground).toBe('#ECA508');
+    expect(lightBackground).toBe(darkBackground);
   });
 
-  it('draws the wordmark and tagline with per-mode splash ink', async () => {
+  it('draws the wordmark and tagline with the light splash ink in both modes', async () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
 
@@ -119,7 +119,7 @@ describe('SplashScreen', () => {
       root.root.findByProps({ children: strings.app.name }).props.style,
     );
 
-    expect(titleStyle.color).toBe(light.colors.onSplash);
+    expect(titleStyle.color).toBe(light.colors.textOnAccent);
 
     const darkRoot = await renderSplash('dark');
 
@@ -127,8 +127,8 @@ describe('SplashScreen', () => {
       darkRoot.root.findByProps({ children: strings.app.name }).props.style,
     );
 
-    expect(darkTitleStyle.color).toBe(dark.colors.onSplash);
-    expect(dark.colors.onSplash).not.toBe(light.colors.onSplash);
+    expect(darkTitleStyle.color).toBe(dark.colors.textOnAccent);
+    expect(dark.colors.textOnAccent).toBe(light.colors.textOnAccent);
   });
 
   it('renders the official brand logo image above the wordmark', async () => {

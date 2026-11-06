@@ -478,6 +478,7 @@
       "phone": "Phone",
       "notifications": "Notifications"
     },
+    "legalInformationTitle": "Legal & Information",
     "editAccessibilityLabel": "Edit profile",
     "errorTitle": "We couldn't load your profile",
     "errorRetry": "Retry",
@@ -512,9 +513,9 @@
   },
   "legal": {
     "privacyPolicy": "Privacy Policy",
-    "termsOfService": "Terms of Service",
+    "termsOfService": "Terms & Conditions",
     "refundCancellation": "Refund & Cancellation Policy",
-    "contactSupport": "Contact & Support",
+    "contactSupport": "Contact Us",
     "backAccessibilityLabel": "Go back"
   },
   "realtimeSync": {

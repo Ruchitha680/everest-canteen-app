@@ -1,4 +1,5 @@
 export const radius = {
+  appButton: 16,
   control: 12,
   chefCard: 22,
   card: 28,

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Pressable } from 'react-native';
-import { useActiveColorScheme, useTheme } from '../../theme/ThemeProvider';
-import { createStyles, TOGGLE_SWITCH_KNOB_SLIDE } from './ToggleSwitch.styles';
+import { useTheme } from '../../theme/ThemeProvider';
+import { useResponsive } from '../../utils/responsive';
+import { createStyles } from './ToggleSwitch.styles';
 
 interface ToggleSwitchProps {
   value: boolean;
@@ -17,10 +18,16 @@ export function ToggleSwitch({
   testID,
 }: ToggleSwitchProps) {
   const theme = useTheme();
-  const activeScheme = useActiveColorScheme();
+  const responsive = useResponsive();
+  const trackWidth = responsive.scale(theme.profile.toggleWidth);
+  const trackHeight = responsive.scale(theme.profile.toggleHeight);
+  const knobSize = responsive.scale(theme.profile.toggleKnobSize);
+  const trackPadding = responsive.scale(theme.profile.togglePadding);
+  const knobSlide = trackWidth - knobSize - trackPadding * 2;
   const styles = useMemo(
-    () => createStyles(theme, activeScheme === 'dark'),
-    [theme, activeScheme],
+    () =>
+      createStyles(theme, { trackWidth, trackHeight, knobSize, trackPadding }),
+    [theme, trackWidth, trackHeight, knobSize, trackPadding],
   );
   const knobProgress = useRef(new Animated.Value(value ? 1 : 0)).current;
 
@@ -34,7 +41,7 @@ export function ToggleSwitch({
 
   const knobTranslate = knobProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, TOGGLE_SWITCH_KNOB_SLIDE],
+    outputRange: [0, knobSlide],
   });
 
   return (
@@ -43,6 +50,7 @@ export function ToggleSwitch({
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: value }}
+      hitSlop={responsive.scale(theme.profile.toggleHitSlop)}
       onPress={() => {
         onValueChange(!value);
       }}

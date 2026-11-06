@@ -1,15 +1,20 @@
 import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
-import { dimensions } from '../../../../theme/dimensions';
+import type { Responsive } from '../../../../utils/responsive';
 
-export function createStyles(theme: Theme) {
-  const { colors, spacing } = theme;
+export function createStyles(
+  theme: Theme,
+  responsive: Responsive,
+  bottomInset: number = 0,
+) {
+  const { colors, dimensions, profile, spacing } = theme;
+  const horizontalPadding = responsive.isCompact ? spacing.lg : spacing.xl;
 
   return StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.profilePageBg,
     },
     scrollContent: {
       flexGrow: 1,
@@ -19,11 +24,11 @@ export function createStyles(theme: Theme) {
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.l,
+      paddingHorizontal: horizontalPadding,
       alignItems: 'center',
-      paddingTop: spacing.lg,
-      paddingBottom: spacing.xxl,
-      gap: spacing.md + 2,
+      paddingTop: profile.contentTopPadding,
+      paddingBottom: profile.contentBottomPadding + bottomInset,
+      gap: profile.cardGap,
     },
   });
 }

@@ -1,9 +1,11 @@
 import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
+import type { Responsive } from '../../../../utils/responsive';
 
-export function createStyles(theme: Theme) {
-  const { colors, spacing, typography } = theme;
+export function createStyles(theme: Theme, responsive: Responsive) {
+  const { colors, profile, spacing, typography } = theme;
+  const labelSize = responsive.scale(profile.valueSize);
 
   return StyleSheet.create({
     notificationRow: {
@@ -12,33 +14,34 @@ export function createStyles(theme: Theme) {
       flexWrap: 'nowrap',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingVertical: spacing.md,
-    },
-    notificationIcon: {
-      marginRight: spacing.md,
-      alignSelf: 'center',
-    },
-    notificationLabel: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.sm,
-      color: colors.muted,
+      paddingHorizontal: profile.cardPaddingX,
+      paddingVertical: profile.cardPaddingY,
     },
     notificationLabelGroup: {
       flex: 1,
       alignItems: 'flex-start',
       justifyContent: 'center',
     },
+    notificationLabel: {
+      fontFamily: typography.family.bold,
+      fontSize: labelSize,
+      lineHeight: typography.lineHeightFor(labelSize),
+      color: colors.heading,
+    },
     switchControl: {
-      transform: [{ scale: 0.8 }],
+      marginLeft: spacing.md,
     },
     notificationHintWrap: {
       alignSelf: 'stretch',
-      paddingBottom: spacing.md,
+      paddingHorizontal: profile.cardPaddingX,
+      paddingBottom: profile.cardPaddingY,
     },
     notificationHintText: {
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
-      color: colors.muted,
       lineHeight: typography.lineHeight[14],
+      color: colors.muted,
+      ...typography.wrap,
     },
   });
 }

@@ -2,7 +2,8 @@ import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../theme/theme';
 
-export type CardPadding = 'default' | 'compact' | 'tight';
+export type CardPadding = 'default' | 'compact' | 'tight' | 'none';
+export type CardVariant = 'default' | 'profile';
 
 const PADDING_SCALE = {
   default: 'l',
@@ -14,17 +15,24 @@ export function createStyles(
   theme: Theme,
   padding: CardPadding = 'default',
   borderRadius?: number,
+  variant: CardVariant = 'default',
 ) {
-  const { colors, radius, spacing } = theme;
+  const { colors, dimensions, profile, radius, spacing } = theme;
+  const isProfile = variant === 'profile';
 
   return StyleSheet.create({
     card: {
       width: '100%',
-      backgroundColor: colors.card,
-      borderRadius: borderRadius ?? radius.card,
-      borderWidth: 1,
+      backgroundColor: isProfile ? colors.profileCardBg : colors.card,
+      borderRadius: isProfile
+        ? profile.cardRadius
+        : (borderRadius ?? radius.card),
+      borderWidth: isProfile ? 0 : dimensions.hairline,
       borderColor: colors.border,
-      padding: spacing[PADDING_SCALE[padding]],
+      padding: padding === 'none' ? 0 : spacing[PADDING_SCALE[padding]],
+      ...(isProfile
+        ? { ...theme.profileCardShadow, overflow: 'hidden' as const }
+        : null),
     },
   });
 }

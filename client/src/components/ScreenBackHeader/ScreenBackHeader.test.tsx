@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { dimensions } from '../../theme/dimensions';
+import { getTheme } from '../../theme/theme';
 import { spacing } from '../../theme/spacing';
 import { ScreenBackHeader } from './ScreenBackHeader';
 
@@ -14,6 +15,7 @@ async function renderHeader(
     topInset: number;
     onBack: () => void;
     testIDPrefix: string;
+    variant: 'default' | 'profile';
   }> = {},
 ): Promise<{
   tree: renderer.ReactTestRenderer;
@@ -122,6 +124,22 @@ describe('ScreenBackHeader', () => {
     expect(style.width).toBe(36);
     expect(style.height).toBe(36);
     expect(style.borderRadius).toBe(18);
+  });
+
+  it('fills the profile back circle white and uses the menu column width', async () => {
+    const theme = getTheme('light');
+    const { tree } = await renderHeader({ variant: 'profile' });
+
+    const circle = flatStyle(
+      tree.root.findByProps({ testID: 'profile-back-circle' }),
+    );
+    expect(circle.backgroundColor).toBe(theme.colors.profileControlBg);
+    expect(circle.borderColor).toBe(theme.colors.profileControlBg);
+
+    const inner = flatStyle(
+      tree.root.findByProps({ testID: 'profile-header-inner' }),
+    );
+    expect(inner.maxWidth).toBe(dimensions.menuCardMaxWidth);
   });
 
   it('renders a 20pt chevron-left inside the back circle', async () => {

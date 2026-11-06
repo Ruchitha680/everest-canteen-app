@@ -1,4 +1,6 @@
 export const dimensions = {
+  hairline: 1,
+  backButtonSize: 36,
   headerHeight: 90,
   avatarSize: 44,
   categoryHeight: 50,

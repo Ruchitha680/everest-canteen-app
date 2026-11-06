@@ -36,7 +36,7 @@ describe('LoadingScreen', () => {
     expect(style.backgroundColor).toBe('#ECA508');
   });
 
-  it('uses the dark surface as the dark loading background', async () => {
+  it('keeps the brand yellow stage as the dark loading background', async () => {
     const root = await renderLoading('dark');
     const container = root.root.findByProps({ testID: 'loading-screen' });
     const style = StyleSheet.flatten(container.props.style);
@@ -44,18 +44,20 @@ describe('LoadingScreen', () => {
     expect(style.backgroundColor).toBe(
       getTheme('dark').colors.loadingBackground,
     );
-    expect(style.backgroundColor).toBe('#1C1A17');
+    expect(style.backgroundColor).toBe('#ECA508');
   });
 
-  it('paints the spinner in the active-mode splash ink', async () => {
+  it('paints the spinner in the light splash ink in both modes', async () => {
     const lightRoot = await renderLoading('light');
     const darkRoot = await renderLoading('dark');
 
     const lightSpinner = lightRoot.root.findByType(ActivityIndicator);
     const darkSpinner = darkRoot.root.findByType(ActivityIndicator);
 
-    expect(lightSpinner.props.color).toBe(getTheme('light').colors.onSplash);
-    expect(darkSpinner.props.color).toBe(getTheme('dark').colors.onSplash);
-    expect(lightSpinner.props.color).not.toBe(darkSpinner.props.color);
+    expect(lightSpinner.props.color).toBe(
+      getTheme('light').colors.textOnAccent,
+    );
+    expect(darkSpinner.props.color).toBe(getTheme('dark').colors.textOnAccent);
+    expect(lightSpinner.props.color).toBe(darkSpinner.props.color);
   });
 });

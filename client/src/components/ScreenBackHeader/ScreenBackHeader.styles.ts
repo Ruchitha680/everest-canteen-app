@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../theme/theme';
-import { dimensions } from '../../theme/dimensions';
+import type { Responsive } from '../../utils/responsive';
 
 export interface ScreenBackHeaderSizes {
   backCircleSize?: number;
@@ -9,21 +9,37 @@ export interface ScreenBackHeaderSizes {
   titleSize?: number;
 }
 
+type ScreenBackHeaderVariant = 'default' | 'profile';
+
 export function createStyles(
   theme: Theme,
   topInset: number = 0,
+  responsive: Responsive,
+  variant: ScreenBackHeaderVariant = 'default',
   horizontalPadding?: number,
   sizes: ScreenBackHeaderSizes = {},
 ) {
-  const { colors, spacing, typography } = theme;
-  const backCircleSize = sizes.backCircleSize ?? 36;
-  const titleSize = sizes.titleSize ?? typography.size.lg;
+  const { colors, dimensions, profile, spacing, typography } = theme;
+  const isProfile = variant === 'profile';
+  const backCircleSize =
+    sizes.backCircleSize ??
+    (isProfile
+      ? responsive.scale(profile.backButtonSize)
+      : dimensions.backButtonSize);
+  const titleSize =
+    sizes.titleSize ??
+    (isProfile
+      ? responsive.scale(profile.headerTitleSize)
+      : typography.size.lg);
+  const contentPadding =
+    horizontalPadding ??
+    (isProfile && responsive.isCompact ? spacing.lg : spacing.xl);
 
   return StyleSheet.create({
     headerBar: {
-      backgroundColor: colors.card,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
+      backgroundColor: isProfile ? colors.profilePageBg : colors.card,
+      borderBottomWidth: dimensions.hairline,
+      borderBottomColor: isProfile ? colors.profileDivider : colors.border,
       paddingTop: spacing.m + topInset,
       paddingBottom: spacing.m,
       width: '100%',
@@ -37,7 +53,7 @@ export function createStyles(
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: horizontalPadding ?? spacing.xl,
+      paddingHorizontal: contentPadding,
     },
     headerGroup: {
       flexDirection: 'row',
@@ -49,14 +65,16 @@ export function createStyles(
       width: backCircleSize,
       height: backCircleSize,
       borderRadius: backCircleSize / 2,
-      backgroundColor: colors.actionBg,
-      borderWidth: 1,
-      borderColor: colors.border,
+      backgroundColor: isProfile ? colors.profileControlBg : colors.actionBg,
+      borderWidth: dimensions.hairline,
+      borderColor: isProfile ? colors.profileControlBg : colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
     screenTitle: {
-      fontFamily: theme.typography.family.display,
+      fontFamily: isProfile
+        ? typography.family.displayBold
+        : typography.family.display,
       fontSize: titleSize,
       lineHeight: typography.lineHeightFor(titleSize),
       color: colors.heading,

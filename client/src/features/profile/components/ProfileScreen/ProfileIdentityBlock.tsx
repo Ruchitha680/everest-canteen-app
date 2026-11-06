@@ -5,6 +5,7 @@ import { Feather } from '@expo/vector-icons';
 import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 import type { ProfileView } from '../../types';
 import { createStyles } from './ProfileIdentityBlock.styles';
 
@@ -18,7 +19,12 @@ export function ProfileIdentityBlock({
   onEditPress,
 }: ProfileIdentityBlockProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const responsive = useResponsive();
+  const styles = useMemo(
+    () => createStyles(theme, responsive),
+    [theme, responsive],
+  );
+  const editIconSize = responsive.scale(theme.profile.editIconSize);
 
   return (
     <View style={styles.identity} testID="profile-identity">
@@ -42,15 +48,26 @@ export function ProfileIdentityBlock({
         {onEditPress ? (
           <Pressable
             onPress={onEditPress}
-            hitSlop={8}
+            hitSlop={theme.spacing.sm}
             accessibilityRole="button"
             accessibilityLabel={strings.profile.editAccessibilityLabel}
             testID="profile-edit"
           >
-            <Feather name="edit-2" size={14} color={theme.colors.accent} />
+            <View style={styles.editCircle} testID="profile-edit-circle">
+              <Feather
+                name="edit-2"
+                size={editIconSize}
+                color={theme.colors.heading}
+              />
+            </View>
           </Pressable>
         ) : null}
       </View>
+      {profile.email ? (
+        <AppText variant="description" style={styles.email}>
+          {profile.email}
+        </AppText>
+      ) : null}
       {profile.role === 'chef' ? (
         <View style={styles.roleBadge} testID="profile-role-badge">
           <AppText variant="description" style={styles.roleBadgeText}>

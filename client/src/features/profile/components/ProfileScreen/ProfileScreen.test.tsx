@@ -111,6 +111,8 @@ jest.mock('../../services/notificationPreference', () => ({
 import strings from '../../../../constants/strings.json';
 import { ApiError } from '../../../../services/api/apiClient';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { dimensions } from '../../../../theme/dimensions';
+import { getTheme } from '../../../../theme/theme';
 import type { ProfileLoadState } from '../../types';
 import { ProfileScreen } from './ProfileScreen';
 
@@ -175,12 +177,14 @@ function actionInstance(
 function flatStyle(
   instance: renderer.ReactTestInstance,
 ): Record<string, unknown> {
-  return Object.assign(
-    {},
-    ...((instance.props.style as Array<Record<string, unknown>>) ?? []).filter(
-      Boolean,
-    ),
-  );
+  const style = instance.props.style as
+    Record<string, unknown> | Array<Record<string, unknown>> | undefined;
+
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.filter(Boolean));
+  }
+
+  return Object.assign({}, style ?? {});
 }
 
 beforeEach(() => {
@@ -214,7 +218,22 @@ describe('ProfileScreen', () => {
 
       const json = JSON.stringify(tree.toJSON());
       expect(tree.root.findByProps({ testID: 'profile-back' })).toBeTruthy();
-      expect(json).toContain('"borderRadius":18');
+      expect(json).toContain('"borderRadius":24');
+    });
+
+    it('uses the menu column width and white edit control fill', async () => {
+      const theme = getTheme('light');
+      const tree = await renderScreen();
+
+      const content = flatStyle(
+        tree.root.findByProps({ testID: 'profile-content' }),
+      );
+      expect(content.maxWidth).toBe(dimensions.menuCardMaxWidth);
+
+      const editCircle = flatStyle(
+        tree.root.findByProps({ testID: 'profile-edit-circle' }),
+      );
+      expect(editCircle.backgroundColor).toBe(theme.colors.profileControlBg);
     });
 
     it('does not show a role badge for the user role', async () => {
@@ -672,19 +691,19 @@ describe('ProfileScreen', () => {
       ).toBeGreaterThanOrEqual(1);
     });
 
-    it('renders Sign Out as the soft destructive action and Delete Account as outline', async () => {
+    it('renders Sign Out as the soft destructive action and Delete Account as solid destructive', async () => {
       const tree = await renderScreen();
 
       const signOutStyle = flatStyle(
         actionInstance(tree, strings.profile.signOut),
       );
-      expect(signOutStyle.backgroundColor).toBe('#FBE4E1');
+      expect(signOutStyle.backgroundColor).toBe('#F6E1DE');
 
       const deleteStyle = flatStyle(
         actionInstance(tree, strings.profile.deleteAccount),
       );
-      expect(deleteStyle.backgroundColor).toBe('transparent');
-      expect(deleteStyle.borderWidth).toBe(1);
+      expect(deleteStyle.backgroundColor).toBe('#A3352B');
+      expect(deleteStyle.borderWidth).toBe(0);
     });
 
     it('makes the whole Delete Account box the press target, not just the label', async () => {
@@ -694,7 +713,7 @@ describe('ProfileScreen', () => {
       const style = flatStyle(deleteAction);
       expect(style.paddingVertical).toBeDefined();
       expect(style.paddingHorizontal).toBeDefined();
-      expect(style.borderWidth).toBe(1);
+      expect(style.borderWidth).toBe(0);
 
       await act(async () => {
         deleteAction.props.onPress();
@@ -729,6 +748,8 @@ describe('ProfileScreen', () => {
       const darkJson = JSON.stringify(darkTree.toJSON());
 
       expect(lightJson).toContain('"backgroundColor":"#FFFFFF"');
+      expect(darkJson).toContain('"backgroundColor":"#1A1917"');
+      expect(darkJson).toContain('"backgroundColor":"#3C3731"');
       expect(darkJson).not.toContain('"backgroundColor":"#FFFFFF"');
     });
   });

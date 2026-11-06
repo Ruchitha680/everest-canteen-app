@@ -7,7 +7,7 @@ import strings from '../../../../constants/strings.json';
 import { AppText } from '../../../../components/AppText/AppText';
 import { Card } from '../../../../components/Card/Card';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { radius } from '../../../../theme/radius';
+import { useResponsive } from '../../../../utils/responsive';
 import { createStyles } from './ProfileLegalSupportCard.styles';
 
 interface LegalItem {
@@ -28,24 +28,34 @@ const LEGAL_ITEMS: LegalItem[] = [
     testId: 'legal-terms-of-service',
   },
   {
-    title: strings.legal.refundCancellation,
-    route: '/refund-cancellation',
-    testId: 'legal-refund-cancellation',
-  },
-  {
     title: strings.legal.contactSupport,
     route: '/contact-support',
     testId: 'legal-contact-support',
+  },
+  {
+    title: strings.legal.refundCancellation,
+    route: '/refund-cancellation',
+    testId: 'legal-refund-cancellation',
   },
 ];
 
 export function ProfileLegalSupportCard() {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const responsive = useResponsive();
+  const styles = useMemo(
+    () => createStyles(theme, responsive),
+    [theme, responsive],
+  );
   const router = useRouter();
+  const chevronSize = responsive.scale(theme.profile.rowChevronSize);
 
   return (
-    <Card testID="profile-card-legal" padding="tight" radius={radius.field}>
+    <Card testID="profile-card-legal" variant="profile" padding="none">
+      <View style={styles.headerRow}>
+        <AppText variant="description" style={styles.headerText}>
+          {strings.profile.legalInformationTitle}
+        </AppText>
+      </View>
       {LEGAL_ITEMS.map((item, index) => {
         const isLast = index === LEGAL_ITEMS.length - 1;
         return (
@@ -61,8 +71,8 @@ export function ProfileLegalSupportCard() {
               </AppText>
               <Feather
                 name="chevron-right"
-                size={20}
-                color={theme.colors.muted}
+                size={chevronSize}
+                color={theme.colors.heading}
               />
             </View>
           </Pressable>
