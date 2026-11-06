@@ -13,35 +13,35 @@ export const createStyles = (
 ) =>
   StyleSheet.create({
     header: {
-      paddingTop: (compact ? spacing.xl : spacing.xxl) + topInset,
-      paddingBottom: spacing.md,
+      paddingTop: spacing.xl + topInset,
+      paddingBottom: spacing.sm,
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.md,
-      paddingVertical: spacing.sm,
+      minHeight: dimensions.avatarSize,
+      gap: compact ? spacing.sm : spacing.md,
+      paddingVertical: spacing.xs,
     },
     greetingBlock: {
       flex: 1,
       flexShrink: 1,
+      minWidth: 0,
       gap: spacing.xs,
     },
     greeting: {
-      fontFamily: typography.family.display,
-      fontSize: compact ? typography.size[24] : typography.size[28],
-      lineHeight: compact
-        ? typography.lineHeight[24]
-        : typography.lineHeight[28],
-      color: colors.heading,
+      ...(compact
+        ? typography.textStyles.headerGreetingCompact
+        : typography.textStyles.headerGreeting),
+      letterSpacing: typography.letterSpacing.tight,
     },
     subtitle: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.sm,
-      color: colors.muted,
+      ...typography.textStyles.headerSubtitle,
+      letterSpacing: typography.letterSpacing.normal,
     },
     navRow: {
       flexDirection: 'row',
+      alignItems: 'center',
       gap: spacing.sm,
     },
     navPill: {
@@ -89,6 +89,13 @@ export const createStyles = (
     },
     navLabelDisabled: {
       color: colors.muted,
+    },
+    rightGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 0,
+      flexWrap: 'nowrap',
+      gap: spacing.sm,
     },
     avatar: {
       width: dimensions.avatarSize,
