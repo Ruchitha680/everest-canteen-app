@@ -18,6 +18,8 @@ export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
 }
 
+export type InstallPromptStatus = 'checking' | 'available' | 'unavailable';
+
 export interface InstallPromptSnapshot {
   canInstall: boolean;
   isInstalled: boolean;
@@ -26,10 +28,17 @@ export interface InstallPromptSnapshot {
   isIOSSafari: boolean;
   isSafariDesktop: boolean;
   isWeb: boolean;
+  promptStatus: InstallPromptStatus;
   siteUrl: string;
 }
 
 export type InstallPromptOutcome = 'accepted' | 'dismissed' | 'unavailable';
+
+declare global {
+  interface Window {
+    __eCanteenInstallPrompt?: BeforeInstallPromptEvent;
+  }
+}
 
 type Listener = () => void;
 
@@ -46,6 +55,8 @@ interface NavigatorWithInstalledRelatedApps {
 const HIDDEN_KEY_PREFIX = 'install.prompt-hidden.v1.';
 const INSTALLED_KEY = 'install.installed.v1';
 const APPINSTALLED_GRACE_MS = 5000;
+
+export const INSTALL_PROMPT_GRACE_MS = 2000;
 
 function readInstalledFromStorage(): boolean {
   if (typeof window === 'undefined') {
@@ -81,9 +92,24 @@ let installedAt = 0;
 let initialized = false;
 let installedCheckInFlight = false;
 let promptInFlight = false;
+let promptStatus: InstallPromptStatus = initialPromptStatus();
+let availabilityTimer: ReturnType<typeof setTimeout> | null = null;
 let snapshot: InstallPromptSnapshot = buildSnapshot();
 
 const listeners = new Set<Listener>();
+
+function initialPromptStatus(): InstallPromptStatus {
+  const hasWindow = typeof window !== 'undefined';
+  const isWeb = Platform.OS === 'web' && hasWindow;
+
+  if (!isWeb) {
+    return 'unavailable';
+  }
+
+  return isIOSWeb() || isFirefoxWeb() || isSafariDesktopWeb()
+    ? 'unavailable'
+    : 'checking';
+}
 
 function buildSnapshot(): InstallPromptSnapshot {
   const hasWindow = typeof window !== 'undefined';
@@ -98,6 +124,7 @@ function buildSnapshot(): InstallPromptSnapshot {
     isIOSSafari: isIOS && isIOSSafariWeb(),
     isSafariDesktop: isWeb && isSafariDesktopWeb(),
     isWeb,
+    promptStatus,
     siteUrl: hasWindow ? window.location.host : '',
   };
 }
@@ -105,6 +132,65 @@ function buildSnapshot(): InstallPromptSnapshot {
 function refresh(): void {
   snapshot = buildSnapshot();
   listeners.forEach((listener) => listener());
+}
+
+function clearAvailabilityTimer(): void {
+  if (availabilityTimer !== null) {
+    clearTimeout(availabilityTimer);
+    availabilityTimer = null;
+  }
+}
+
+function markUnavailableIfStillChecking(): void {
+  availabilityTimer = null;
+
+  if (promptStatus === 'checking' && deferredPrompt === null) {
+    promptStatus = 'unavailable';
+    refresh();
+  }
+}
+
+function scheduleAvailabilityCheck(): void {
+  if (
+    promptStatus !== 'checking' ||
+    availabilityTimer !== null ||
+    typeof window === 'undefined'
+  ) {
+    return;
+  }
+
+  const start = () => {
+    clearAvailabilityTimer();
+    const timer = setTimeout(
+      markUnavailableIfStillChecking,
+      INSTALL_PROMPT_GRACE_MS,
+    );
+    const unrefable = timer as unknown as { unref?: () => void };
+    unrefable.unref?.();
+    availabilityTimer = timer;
+  };
+
+  if (typeof document === 'undefined' || document.readyState !== 'loading') {
+    start();
+    return;
+  }
+
+  window.addEventListener('load', start, { once: true });
+}
+
+function adoptEarlyInstallPrompt(): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  const earlyEvent = window.__eCanteenInstallPrompt;
+
+  if (!earlyEvent || deferredPrompt !== null) {
+    return;
+  }
+
+  delete window.__eCanteenInstallPrompt;
+  handleBeforeInstallPrompt(earlyEvent);
 }
 
 function expectedRelatedAppId(): string {
@@ -157,6 +243,8 @@ async function refreshInstalledState(): Promise<void> {
       installed = nextInstalled;
       if (installed) {
         deferredPrompt = null;
+        promptStatus = 'unavailable';
+        clearAvailabilityTimer();
       }
       writeInstalledToStorage(installed);
       refresh();
@@ -171,6 +259,8 @@ function handleBeforeInstallPrompt(event: Event): void {
   deferredPrompt = event as BeforeInstallPromptEvent;
   installed = false;
   installedAt = 0;
+  promptStatus = 'available';
+  clearAvailabilityTimer();
   writeInstalledToStorage(false);
   refresh();
 }
@@ -179,6 +269,8 @@ function handleAppInstalled(): void {
   installed = true;
   installedAt = Date.now();
   deferredPrompt = null;
+  promptStatus = 'unavailable';
+  clearAvailabilityTimer();
   writeInstalledToStorage(true);
   refresh();
   void refreshInstalledState();
@@ -189,6 +281,8 @@ function handleDisplayModeChange(): void {
     installed = true;
     installedAt = Date.now();
     deferredPrompt = null;
+    promptStatus = 'unavailable';
+    clearAvailabilityTimer();
     writeInstalledToStorage(true);
     refresh();
     return;
@@ -239,6 +333,12 @@ export function ensureInstallPromptCapture(): void {
   installed = isStandalonePWA() || readInstalledFromStorage();
   ensurePwaServiceWorker();
 
+  if (installed) {
+    promptStatus = 'unavailable';
+  }
+
+  adoptEarlyInstallPrompt();
+
   window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
   window.addEventListener('appinstalled', handleAppInstalled);
   window.addEventListener('focus', handlePageVisible);
@@ -255,6 +355,7 @@ export function ensureInstallPromptCapture(): void {
     // matchMedia is optional; appinstalled still updates the state.
   }
 
+  scheduleAvailabilityCheck();
   refresh();
   void refreshInstalledState();
 }
@@ -288,6 +389,8 @@ export async function promptPWAInstall(): Promise<InstallPromptOutcome> {
     const choice = await promptEvent.userChoice;
 
     deferredPrompt = null;
+    promptStatus = 'unavailable';
+    clearAvailabilityTimer();
 
     if (choice.outcome === 'accepted') {
       installed = true;
@@ -299,6 +402,8 @@ export async function promptPWAInstall(): Promise<InstallPromptOutcome> {
     return choice.outcome;
   } catch {
     deferredPrompt = null;
+    promptStatus = 'unavailable';
+    clearAvailabilityTimer();
     refresh();
     return 'unavailable';
   } finally {
