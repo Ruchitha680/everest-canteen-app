@@ -6,18 +6,16 @@ import type {
   ItemSaveResult,
 } from '../components/ItemFormModal/ItemFormModal';
 import { useCart } from '../../cart/context/CartContext';
-import type { MenuCategory, MenuItem } from '../types';
+import type { MenuItem } from '../types';
 
 interface MenuManagementOptions {
   items: MenuItem[];
-  categories: MenuCategory[];
   toggleItemAvailability: (itemId: string) => void;
   saveItem: (
     draft: ItemDraft,
     existingItemId?: string,
   ) => Promise<ItemSaveResult>;
   deleteItem: (itemId: string) => void;
-  addCategory: (label: string, emoji?: string) => void;
   deleteCategory: (categoryId: string) => boolean;
   selectedCategoryId: string;
   onSelectCategory: (categoryId: string) => void;
@@ -25,11 +23,9 @@ interface MenuManagementOptions {
 
 export function useMenuManagement({
   items,
-  categories,
   toggleItemAvailability,
   saveItem,
   deleteItem,
-  addCategory,
   deleteCategory,
   selectedCategoryId,
   onSelectCategory,
@@ -38,8 +34,6 @@ export function useMenuManagement({
   const [formItem, setFormItem] = useState<'new' | null | string>(null);
   const [scrollToItemId, setScrollToItemId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [showAddCategory, setShowAddCategory] = useState(false);
-  const [addCategoryLabels, setAddCategoryLabels] = useState<string[]>([]);
   const [pendingDeleteCategoryId, setPendingDeleteCategoryId] = useState<
     string | null
   >(null);
@@ -188,25 +182,6 @@ export function useMenuManagement({
     setPendingDeleteCategoryId(null);
   }, []);
 
-  const openAddCategory = useCallback(() => {
-    setAddCategoryLabels(categories.map((category) => category.label));
-    setShowAddCategory(true);
-  }, [categories]);
-
-  const handleAddCategory = useCallback(
-    (label: string, emoji?: string) => {
-      addCategory(label, emoji);
-      setAddCategoryLabels([]);
-      setShowAddCategory(false);
-    },
-    [addCategory],
-  );
-
-  const closeAddCategory = useCallback(() => {
-    setAddCategoryLabels([]);
-    setShowAddCategory(false);
-  }, []);
-
   const dismissBlockedCategory = useCallback(() => {
     setBlockedCategoryId(null);
   }, []);
@@ -214,8 +189,6 @@ export function useMenuManagement({
   const dismissOverlays = useCallback(() => {
     setFormItem(null);
     setPendingDeleteId(null);
-    setShowAddCategory(false);
-    setAddCategoryLabels([]);
     setPendingDeleteCategoryId(null);
     setBlockedCategoryId(null);
   }, []);
@@ -233,11 +206,6 @@ export function useMenuManagement({
     handleDelete,
     confirmDelete,
     cancelDeleteItem,
-    showAddCategory,
-    addCategoryLabels,
-    openAddCategory,
-    handleAddCategory,
-    closeAddCategory,
     pendingDeleteCategoryId,
     requestDeleteCategory,
     confirmDeleteCategory,
