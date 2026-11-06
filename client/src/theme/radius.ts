@@ -7,6 +7,7 @@ export const radius = {
   category: 32,
   statusPill: 30,
   field: 18,
+  formControl: 16,
   ticketCard: 24,
 } as const;
 

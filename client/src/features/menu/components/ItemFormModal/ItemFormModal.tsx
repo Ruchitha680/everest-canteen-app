@@ -6,11 +6,10 @@ import {
   Pressable,
   ScrollView,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import { Images, Upload } from 'lucide-react-native';
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
-import { AppSelect } from '../../../../components/AppSelect/AppSelect';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { MenuCategory, MenuItem } from '../../types';
@@ -25,7 +24,7 @@ import {
   validateDraft,
   type ItemFormErrors,
 } from './itemFormValidation';
-import { FIELD_BOX_HEIGHT, createStyles } from './ItemFormModal.styles';
+import { createStyles } from './ItemFormModal.styles';
 
 export interface ItemDraft {
   name: string;
@@ -72,7 +71,27 @@ export function ItemFormModal({
   onClose,
 }: ItemFormModalProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { width: viewportWidth, height: viewportHeight } =
+    useWindowDimensions();
+  const modalMaxWidth =
+    viewportWidth >= theme.dimensions.desktopBreakpoint
+      ? theme.dimensions.itemFormModalWideMaxWidth
+      : theme.dimensions.itemFormModalMaxWidth;
+  const modalWidth = Math.min(
+    modalMaxWidth,
+    Math.max(0, viewportWidth - theme.spacing.xl * 2),
+  );
+  const columnsStacked =
+    modalWidth < theme.dimensions.itemFormColumnsBreakpoint;
+  const contentMaxHeight = Math.max(
+    0,
+    Math.round(viewportHeight * theme.dimensions.itemFormViewportMaxRatio) -
+      theme.spacing.xl * 2,
+  );
+  const styles = useMemo(
+    () => createStyles(theme, { columnsStacked, contentMaxHeight }),
+    [theme, columnsStacked, contentMaxHeight],
+  );
 
   const selectableCategories = useMemo(
     () => categories.filter((category) => category.id !== ALL_CATEGORY_ID),
@@ -93,7 +112,6 @@ export function ItemFormModal({
     resolveCategoryId(item?.categoryId),
   );
 
-  const [categoryOpen, setCategoryOpen] = useState(false);
   const [errors, setErrors] = useState<ItemFormErrors>({});
   const [pendingPhoto, setPendingPhoto] = useState<PreparedMenuImage | null>(
     null,
@@ -101,8 +119,8 @@ export function ItemFormModal({
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoPhase, setPhotoPhase] = useState<PhotoPhase>('idle');
   const [saving, setSaving] = useState(false);
+  const [focusedControl, setFocusedControl] = useState<string | null>(null);
   const submittingRef = useRef(false);
-  const sheetRef = useRef<View>(null);
 
   const [openedMode, setOpenedMode] = useState(isEdit);
 
@@ -120,12 +138,12 @@ export function ItemFormModal({
     setPrice(item ? String(item.price) : '');
     setQuantity(item?.minQuantity ?? DEFAULT_QUANTITY);
     setCategoryId(resolveCategoryId(item?.categoryId));
-    setCategoryOpen(false);
     setErrors({});
     setPendingPhoto(null);
     setPhotoError(null);
     setPhotoPhase('idle');
     setSaving(false);
+    setFocusedControl(null);
     submittingRef.current = false;
   }, [visible, item, isEdit]);
 
@@ -135,6 +153,7 @@ export function ItemFormModal({
   const hasPhoto = previewUri !== null;
   const photoBusy = photoPhase === 'loading';
   const photoRequired = photosEnabled && !hasPhoto;
+  const photoControlId = hasPhoto ? 'photo-change' : 'photo-pick';
 
   const numericPrice = Number(price.trim());
   const canSave =
@@ -147,6 +166,14 @@ export function ItemFormModal({
 
   const atMinQuantity = quantity <= QUANTITY_FLOOR;
   const atMaxQuantity = quantity >= QUANTITY_CEILING;
+
+  function focusHandlers(id: string) {
+    return {
+      onFocus: () => setFocusedControl(id),
+      onBlur: () =>
+        setFocusedControl((current) => (current === id ? null : current)),
+    };
+  }
 
   function chooseCategory(id: string): void {
     setCategoryId(id);
@@ -241,8 +268,15 @@ export function ItemFormModal({
   }
 
   return (
-    <AppModal visible={visible} onClose={onClose} closeOnOutsidePress={false}>
-      <View ref={sheetRef} style={styles.sheet} testID="item-form-modal">
+    <AppModal
+      visible={visible}
+      onClose={onClose}
+      closeOnOutsidePress={false}
+      presentation="dialog"
+      maxWidth={modalMaxWidth}
+      dialogPaddingVertical={theme.spacing.xl}
+    >
+      <View style={styles.sheet} testID="item-form-modal">
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.sheetContent}
@@ -254,6 +288,91 @@ export function ItemFormModal({
               ? strings.menu.editItemTitle
               : strings.menu.addItemTitle}
           </Text>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>
+              {strings.menu.itemPhotoLabel}
+            </Text>
+            {photosEnabled ? (
+              <>
+                <View style={styles.photoRow}>
+                  <View style={styles.photoTile}>
+                    {hasPhoto && previewUri ? (
+                      <Image
+                        testID="form-item-photo-preview"
+                        accessibilityLabel={strings.menu.itemPhotoLabel}
+                        source={{ uri: previewUri }}
+                        resizeMode="cover"
+                        style={styles.photoPreview}
+                      />
+                    ) : (
+                      <Text
+                        style={styles.photoEmptyText}
+                        testID="form-item-photo-empty"
+                      >
+                        {strings.menu.itemPhotoEmpty}
+                      </Text>
+                    )}
+                  </View>
+                  <Pressable
+                    testID={
+                      hasPhoto
+                        ? 'form-item-photo-change'
+                        : 'form-item-photo-pick'
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      hasPhoto
+                        ? strings.menu.itemPhotoChange
+                        : strings.menu.itemPhotoAdd
+                    }
+                    onPress={() => {
+                      void choosePhoto();
+                    }}
+                    disabled={photoBusy}
+                    {...focusHandlers(photoControlId)}
+                    style={({ pressed }) => [
+                      styles.uploadButton,
+                      pressed && !photoBusy ? styles.uploadButtonPressed : null,
+                      focusedControl === photoControlId
+                        ? styles.uploadButtonFocused
+                        : null,
+                      photoBusy ? styles.uploadButtonDisabled : null,
+                    ]}
+                  >
+                    <Text style={styles.uploadButtonText}>
+                      {hasPhoto
+                        ? strings.menu.itemPhotoChange
+                        : strings.menu.itemPhotoAdd}
+                    </Text>
+                    {photoBusy ? (
+                      <ActivityIndicator
+                        testID="form-item-photo-busy"
+                        size="small"
+                        color={theme.colors.accent}
+                      />
+                    ) : null}
+                  </Pressable>
+                </View>
+                <Text style={styles.photoHint} testID="form-item-photo-hint">
+                  {strings.menu.itemPhotoAddFormats}
+                </Text>
+              </>
+            ) : (
+              <Text
+                style={styles.photoNotice}
+                testID="form-item-photo-sync-off"
+              >
+                {strings.menu.itemPhotoSyncOff}
+              </Text>
+            )}
+            {photoError ? (
+              <Text style={styles.errorText} testID="form-item-photo-error">
+                {photoError}
+              </Text>
+            ) : null}
+          </View>
+
           <TextInputField
             label={strings.menu.itemNameLabel}
             placeholder={strings.menu.itemNamePlaceholder}
@@ -265,7 +384,9 @@ export function ItemFormModal({
             returnKeyType="next"
             style={styles.field}
             labelStyle={styles.inputLabel}
-            onFocus={() => setCategoryOpen(false)}
+            shellStyle={styles.inputShell}
+            focusShellStyle={styles.inputFocused}
+            inputStyle={styles.inputCentered}
             onChangeText={(text) => {
               setName(text);
               setErrors((current) => ({ ...current, name: undefined }));
@@ -282,14 +403,16 @@ export function ItemFormModal({
             returnKeyType="next"
             style={styles.field}
             labelStyle={styles.inputLabel}
-            onFocus={() => setCategoryOpen(false)}
+            shellStyle={styles.multilineShell}
+            focusShellStyle={styles.inputFocused}
+            inputStyle={styles.multilineInput}
             onChangeText={(text) => {
               setDescription(text);
               setErrors((current) => ({ ...current, description: undefined }));
             }}
           />
-          <View style={styles.fieldRow}>
-            <View style={[styles.halfField, styles.priceField]}>
+          <View style={styles.fieldsRow}>
+            <View style={styles.halfField}>
               <TextInputField
                 label={strings.menu.itemPriceLabel}
                 placeholder={strings.menu.itemPricePlaceholder}
@@ -297,18 +420,15 @@ export function ItemFormModal({
                 errorTestID="form-error-price"
                 value={price}
                 error={errors.price}
-                shellStyle={{
-                  height: FIELD_BOX_HEIGHT,
-                  justifyContent: 'center',
-                }}
-                inputStyle={{ paddingVertical: 0 }}
+                shellStyle={styles.inputShell}
+                focusShellStyle={styles.inputFocused}
+                inputStyle={styles.inputCentered}
                 keyboardType="numeric"
                 returnKeyType="done"
                 style={styles.field}
                 labelStyle={styles.inputLabel}
                 onSubmitEditing={submit}
                 selectTextOnFocus
-                onFocus={() => setCategoryOpen(false)}
                 onChangeText={(text) => {
                   setPrice(sanitizePriceInput(text));
                   setErrors((current) => ({ ...current, price: undefined }));
@@ -317,7 +437,7 @@ export function ItemFormModal({
             </View>
             <View style={styles.halfField}>
               <View style={styles.fieldBlock}>
-                <Text style={styles.label}>
+                <Text style={styles.sectionLabel}>
                   {strings.menu.itemQuantityLabel}
                 </Text>
                 <View style={styles.stepperShell} testID="form-item-qty">
@@ -344,9 +464,13 @@ export function ItemFormModal({
                             changeQuantity(quantity - 1);
                           }
                     }
+                    {...focusHandlers('qty-decrement')}
                     style={({ pressed }) => [
                       styles.quantityAction,
                       atMinQuantity ? styles.quantityActionDisabled : null,
+                      focusedControl === 'qty-decrement' && !atMinQuantity
+                        ? styles.quantityActionFocused
+                        : null,
                       pressed && !atMinQuantity
                         ? styles.quantityActionPressed
                         : null,
@@ -375,9 +499,13 @@ export function ItemFormModal({
                             changeQuantity(quantity + 1);
                           }
                     }
+                    {...focusHandlers('qty-increment')}
                     style={({ pressed }) => [
                       styles.quantityAction,
                       atMaxQuantity ? styles.quantityActionDisabled : null,
+                      focusedControl === 'qty-increment' && !atMaxQuantity
+                        ? styles.quantityActionFocused
+                        : null,
                       pressed && !atMaxQuantity
                         ? styles.quantityActionPressed
                         : null,
@@ -396,159 +524,98 @@ export function ItemFormModal({
               </View>
             </View>
           </View>
-          <Text style={styles.label}>{strings.menu.itemPhotoLabel}</Text>
-          {photosEnabled ? (
-            hasPhoto && previewUri ? (
-              <View style={styles.photoCard}>
-                <View style={styles.photoUploadRow}>
-                  <View style={styles.photoPreviewColumn}>
-                    <View style={styles.photoFrame}>
-                      <Image
-                        testID="form-item-photo-preview"
-                        accessibilityLabel={strings.menu.itemPhotoLabel}
-                        source={{ uri: previewUri }}
-                        resizeMode="cover"
-                        style={styles.photoPreview}
-                      />
-                    </View>
-                  </View>
-                  <View style={styles.photoInfoColumn}>
-                    {name.trim() ? (
-                      <Text
-                        style={styles.photoNameText}
-                        testID="form-item-photo-name"
-                        numberOfLines={2}
-                      >
-                        {name.trim()}
-                      </Text>
-                    ) : null}
-                    <Pressable
-                      testID="form-item-photo-change"
-                      accessibilityRole="button"
-                      accessibilityLabel={strings.menu.itemPhotoChange}
-                      onPress={() => {
-                        void choosePhoto();
-                      }}
-                      disabled={photoBusy}
-                      style={({ pressed }) => [
-                        styles.changePhotoButton,
-                        pressed ? styles.changePhotoButtonPressed : null,
-                        photoBusy ? styles.photoTileBusy : null,
-                      ]}
-                    >
-                      <Images size={16} color={theme.colors.accent} />
-                      <Text style={styles.changePhotoButtonText}>
-                        {strings.menu.itemPhotoChange}
-                      </Text>
-                      {photoBusy ? (
-                        <ActivityIndicator
-                          testID="form-item-photo-busy"
-                          size="small"
-                          color={theme.colors.accent}
-                          style={styles.changePhotoButtonSpinner}
-                        />
-                      ) : null}
-                    </Pressable>
-                  </View>
-                </View>
-              </View>
-            ) : (
-              <Pressable
-                testID="form-item-photo-pick"
-                accessibilityRole="button"
-                accessibilityLabel={strings.menu.itemPhotoAdd}
-                onPress={() => {
-                  void choosePhoto();
-                }}
-                style={[
-                  styles.photoTile,
-                  styles.photoDropTile,
-                  photoBusy ? styles.photoTileBusy : null,
-                ]}
-                disabled={photoBusy}
-              >
-                <View style={styles.photoDropContent}>
-                  <Upload size={26} color={theme.colors.accent} />
-                  <Text
-                    style={styles.photoDropHint}
-                    testID="form-item-photo-hint"
-                  >
-                    {strings.menu.itemPhotoAddHint}
-                  </Text>
-                  <Text
-                    style={styles.photoDropFormats}
-                    testID="form-item-photo-formats"
-                  >
-                    {strings.menu.itemPhotoAddFormats}
-                  </Text>
-                </View>
-                {photoBusy ? (
-                  <View
-                    style={styles.photoBusyVeil}
-                    testID="form-item-photo-busy"
-                  >
-                    <ActivityIndicator
-                      size="small"
-                      color={theme.colors.accent}
-                      style={styles.photoBusySpinner}
-                    />
-                  </View>
-                ) : null}
-              </Pressable>
-            )
-          ) : (
-            <Text style={styles.photoNotice} testID="form-item-photo-sync-off">
-              {strings.menu.itemPhotoSyncOff}
-            </Text>
-          )}
-          {photoError ? (
-            <Text style={styles.errorText} testID="form-item-photo-error">
-              {photoError}
-            </Text>
-          ) : null}
 
           <View style={styles.fieldBlock}>
-            <Text style={styles.label}>{strings.menu.itemCategoryLabel}</Text>
-            <AppSelect
-              triggerTestID="form-category"
+            <Text style={styles.sectionLabel}>
+              {strings.menu.itemCategoryLabel}
+            </Text>
+            <View
+              style={styles.chipsRow}
+              testID="form-category"
+              accessibilityRole="radiogroup"
               accessibilityLabel={strings.menu.itemCategoryLabel}
-              placeholder={strings.menu.itemCategoryPlaceholder}
-              boundsRef={sheetRef}
-              value={categoryId}
-              options={selectableCategories.map((category: MenuCategory) => ({
-                id: category.id,
-                label: category.label,
-              }))}
-              open={categoryOpen}
-              onOpenChange={setCategoryOpen}
-              onSelect={chooseCategory}
-            />
+            >
+              {selectableCategories.map((category: MenuCategory) => {
+                const selected = category.id === categoryId;
+                const controlId = `category-${category.id}`;
+                return (
+                  <Pressable
+                    key={category.id}
+                    testID={`form-category-option-${category.id}`}
+                    accessibilityRole="radio"
+                    accessibilityLabel={category.label}
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      chooseCategory(category.id);
+                    }}
+                    {...focusHandlers(controlId)}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      selected ? styles.chipSelected : null,
+                      focusedControl === controlId ? styles.chipFocused : null,
+                      pressed ? styles.chipPressed : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.chipLabel,
+                        selected ? styles.chipLabelSelected : null,
+                      ]}
+                    >
+                      {category.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </ScrollView>
+
         <View style={styles.actionsRow}>
           <Pressable
             testID="form-cancel"
+            accessibilityRole="button"
+            accessibilityLabel={strings.menu.cancel}
             onPress={onClose}
-            style={styles.button}
+            {...focusHandlers('cancel')}
+            style={({ pressed }) => [
+              styles.button,
+              focusedControl === 'cancel' ? styles.buttonFocused : null,
+              pressed ? styles.buttonPressed : null,
+            ]}
           >
             <Text style={styles.buttonLabel}>{strings.menu.cancel}</Text>
           </Pressable>
           <Pressable
             testID="form-save"
             accessibilityRole="button"
+            accessibilityLabel={
+              openedMode ? strings.menu.saveItem : strings.menu.createItem
+            }
             accessibilityState={{ disabled: !canSave || saving, busy: saving }}
             disabled={!canSave || saving}
             onPress={submit}
-            style={[
+            {...focusHandlers('save')}
+            style={({ pressed }) => [
               styles.button,
               styles.primaryButton,
+              focusedControl === 'save' && canSave && !saving
+                ? styles.buttonFocused
+                : null,
               !canSave || saving ? styles.primaryButtonDisabled : null,
+              pressed && canSave && !saving ? styles.buttonPressed : null,
             ]}
           >
             {saving ? (
               <ActivityIndicator color={theme.colors.textOnAccent} />
             ) : (
-              <Text style={[styles.buttonLabel, styles.primaryLabel]}>
+              <Text
+                style={[
+                  styles.buttonLabel,
+                  styles.primaryLabel,
+                  !canSave ? styles.primaryLabelDisabled : null,
+                ]}
+              >
                 {openedMode ? strings.menu.saveItem : strings.menu.createItem}
               </Text>
             )}

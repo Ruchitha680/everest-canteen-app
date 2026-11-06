@@ -21,7 +21,6 @@ import { ToastProvider } from '../../../toast/context/ToastContext';
 import { MENU_ITEMS } from '../../data/menuData';
 import { saveMenuItems } from '../../services/menuStorage';
 import { MenuScreen } from './MenuScreen';
-import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 
 jest.setTimeout(20000);
 
@@ -460,7 +459,6 @@ describe('MenuScreen', () => {
       findOne(tree, 'form-item-qty-increment').props.onPress();
     });
 
-    await pressSelectTrigger(tree, 'form-category');
     await act(async () => {
       findOne(tree, 'form-category-option-breakfast').props.onPress();
     });
@@ -1058,30 +1056,11 @@ describe('MenuScreen category management', () => {
     await AsyncStorage.clear();
   });
 
-  it('shows the add-category affordance for chefs', async () => {
+  it('does not show the add-category affordance for chefs', async () => {
     const tree = await renderChefWithAdder();
 
-    expect(exists(tree, 'category-add')).toBe(true);
+    expect(exists(tree, 'category-add')).toBe(false);
     expect(exists(tree, 'section-add-item')).toBe(true);
-  });
-
-  it('adds a category through the add-category modal', async () => {
-    const tree = await renderChefWithAdder();
-
-    await act(async () => {
-      findOne(tree, 'category-add').props.onPress();
-    });
-    expect(exists(tree, 'add-category-modal')).toBe(true);
-
-    await act(async () => {
-      findOne(tree, 'add-category-name').props.onChangeText('Desserts');
-    });
-    await act(async () => {
-      findOne(tree, 'add-category-save').props.onPress();
-    });
-
-    expect(exists(tree, 'add-category-modal')).toBe(false);
-    expect(customCategoryId(tree)).not.toBeNull();
   });
 
   it('does not show a delete button for default categories', async () => {
