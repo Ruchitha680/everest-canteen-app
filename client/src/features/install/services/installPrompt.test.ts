@@ -32,14 +32,21 @@ function loadModule(): typeof import('./installPrompt') {
 }
 
 async function flushAsync(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
 }
 
 describe('installPrompt', () => {
   beforeEach(async () => {
+    jest.useFakeTimers();
     await AsyncStorage.clear();
     window.localStorage.clear();
     jest.resetModules();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('hides the install prompt per user', async () => {
@@ -74,6 +81,54 @@ describe('installPrompt', () => {
     window.dispatchEvent(createPromptEvent('accepted'));
 
     expect(getInstallPromptSnapshot().canInstall).toBe(true);
+  });
+
+  it('waits for the browser before reporting install as unavailable', () => {
+    const { getInstallPromptSnapshot, INSTALL_PROMPT_GRACE_MS } = loadModule();
+
+    expect(getInstallPromptSnapshot().promptStatus).toBe('checking');
+
+    jest.advanceTimersByTime(INSTALL_PROMPT_GRACE_MS - 1);
+    expect(getInstallPromptSnapshot().promptStatus).toBe('checking');
+
+    jest.advanceTimersByTime(1);
+    expect(getInstallPromptSnapshot().promptStatus).toBe('unavailable');
+  });
+
+  it('keeps the native prompt when the event arrives before the grace timer', () => {
+    const { getInstallPromptSnapshot, INSTALL_PROMPT_GRACE_MS } = loadModule();
+
+    window.dispatchEvent(createPromptEvent('accepted'));
+
+    expect(getInstallPromptSnapshot().promptStatus).toBe('available');
+
+    jest.advanceTimersByTime(INSTALL_PROMPT_GRACE_MS);
+    expect(getInstallPromptSnapshot().promptStatus).toBe('available');
+  });
+
+  it('adopts an event captured before the service starts', () => {
+    window.__eCanteenInstallPrompt = createPromptEvent('accepted');
+
+    const { getInstallPromptSnapshot } = loadModule();
+
+    expect(getInstallPromptSnapshot().promptStatus).toBe('available');
+    expect(window.__eCanteenInstallPrompt).toBeUndefined();
+  });
+
+  it('reports install as unavailable on browsers without a native prompt', () => {
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value:
+        'Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0',
+    });
+
+    try {
+      const { getInstallPromptSnapshot } = loadModule();
+
+      expect(getInstallPromptSnapshot().promptStatus).toBe('unavailable');
+    } finally {
+      Reflect.deleteProperty(navigator, 'userAgent');
+    }
   });
 
   it('returns unavailable when the browser has not offered a prompt', async () => {
