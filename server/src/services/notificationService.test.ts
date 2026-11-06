@@ -124,8 +124,10 @@ describe('notificationService.sendOrderAcceptedNotification', () => {
 
     const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
     expect(messages).toHaveLength(1);
-    expect(messages[0]!.data.title).toBe('Order accepted 👨‍🍳');
-    expect(messages[0]!.data.body).toBe("We're preparing your order now.");
+    expect(messages[0]!.data.title).toBe('Order accepted');
+    expect(messages[0]!.data.body).toBe(
+      'ORD-1234 · 2 × Idli. The kitchen is preparing it.',
+    );
     expect(messages[0]!.data.orderId).toBe('ORD-1234');
     expect(messages[0]!.data.total).toBe('6000');
   });
@@ -190,8 +192,8 @@ describe('notificationService.sendOrderCompletedNotification', () => {
 
     for (const message of messages) {
       expect(message.token).toMatch(/^token-/);
-      expect(message.data.title).toBe('Your order is ready! 🍽️');
-      expect(message.data.body).toBe('Please pickup and enjoy! 😋');
+      expect(message.data.title).toBe('Order delivered');
+      expect(message.data.body).toBe('ORD-1234 · 2 × Idli. Enjoy your meal!');
       expect(message.data.orderId).toBe('ORD-1234');
       expect(message.data.items).toContain('Idli');
       expect(message.data.total).toBe('6000');
@@ -381,7 +383,7 @@ describe('notificationService.sendOrderPlacedUserNotification', () => {
     );
   });
 
-  it('notifies the user with the "Order placed 🎉" wording over FCM', async () => {
+  it('notifies the user with the reference order-requested wording over FCM', async () => {
     const order = makeOrder();
 
     await sendOrderPlacedUserNotification(order);
@@ -389,9 +391,9 @@ describe('notificationService.sendOrderPlacedUserNotification', () => {
     const messages = mockSendEach.mock.calls[0]![0] as Array<SentMessage>;
     expect(messages.some((m) => m.token === 'user-token-a')).toBe(true);
     const userMessage = messages.find((m) => m.token === 'user-token-a')!;
-    expect(userMessage.data.title).toBe('Order placed 🎉');
+    expect(userMessage.data.title).toBe('Order requested');
     expect(userMessage.data.body).toBe(
-      'Sit back and relax while we prepare your order.',
+      'ORD-1234 · 2 × Idli. Waiting for the kitchen to accept.',
     );
   });
 
@@ -519,7 +521,7 @@ describe('notificationService.sendNewOrderToChefs', () => {
     }
   });
 
-  it('never sends the user "Order placed 🎉" notification', async () => {
+  it('does not send a customer order-placed notification', async () => {
     const order = makeOrder();
     const user = makeUser();
 
@@ -1061,9 +1063,9 @@ describe('sendTicketResolvedNotification', () => {
       'user-token-2',
     ]);
     for (const message of messages) {
-      expect(message.data.title).toBe('Ticket resolved 🎉');
+      expect(message.data.title).toBe('Ticket marked as resolved');
       expect(message.data.body).toBe(
-        'Hurray! Your ticket AC leaking has been resolved.',
+        '“AC leaking” was resolved by the canteen team.',
       );
       expect(message.data.type).toBe('ticket-resolved');
       expect(message.data.ticketId).toBe('TKT-123456');
@@ -1123,8 +1125,8 @@ describe('sendTicketResolvedNotification', () => {
     expect(posted).toEqual([
       {
         to: 'ExponentPushToken[user-phone]',
-        title: 'Ticket resolved 🎉',
-        body: 'Hurray! Your ticket AC leaking has been resolved.',
+        title: 'Ticket marked as resolved',
+        body: '“AC leaking” was resolved by the canteen team.',
         data: expect.objectContaining({
           type: 'ticket-resolved',
           ticketTitle: 'AC leaking',
@@ -1391,7 +1393,7 @@ describe('notificationService.sendOrderCancelledNotification', () => {
       expect(messages[0]!.token).toBe('user-token-a');
       expect(messages[0]!.data.title).toBe('Order cancelled');
       expect(messages[0]!.data.body).toBe(
-        'Apologies — your order was cancelled. ₹60.00 will be credited to your account within 5-10 working days.',
+        'ORD-1234 · ₹60.00 will be refunded in 5–10 working days.',
       );
       expect(messages[0]!.data.orderId).toBe('ORD-1234');
       expect(messages[0]!.data.cancelledBy).toBe('chef');

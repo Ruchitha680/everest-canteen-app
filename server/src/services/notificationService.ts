@@ -16,7 +16,9 @@ import type {
   NotificationPayload,
   TicketResolvedNotificationData,
 } from '../types/notification';
+import { notificationCopy } from '../constants/notificationCopy';
 import { logger } from '../utils/logger';
+import { formatRupees } from '../utils/currency';
 
 const MAX_RETRIES = 3;
 const RETRY_DELAYS = [1000, 2000, 4000];
@@ -38,8 +40,15 @@ function getItemNames(order: OrderDocument): string {
   return order.items.map((item) => item.name).join(', ');
 }
 
+function getItemSummary(order: OrderDocument): string {
+  const summary = order.items
+    .map((item) => `${item.quantity} × ${item.name}`)
+    .join(', ');
+  return summary || 'your items';
+}
+
 function getTotalRupees(order: OrderDocument): string {
-  return `₹${(order.amountPaise / 100).toFixed(2)}`;
+  return formatRupees(order.amountPaise);
 }
 
 function uniqueTokens(tokens: string[]): string[] {
@@ -123,8 +132,11 @@ function buildUserNotificationPayload(
   order: OrderDocument,
 ): NotificationPayload {
   return {
-    title: 'Order placed 🎉',
-    body: 'Sit back and relax while we prepare your order.',
+    title: notificationCopy.orderRequested.title,
+    body: notificationCopy.orderRequested.body(
+      order.orderId,
+      getItemSummary(order),
+    ),
     data: {
       items: JSON.stringify(order.items),
       total: String(order.amountPaise),
@@ -157,8 +169,11 @@ function buildOrderAcceptedNotificationPayload(
   order: OrderDocument,
 ): NotificationPayload {
   return {
-    title: 'Order accepted 👨‍🍳',
-    body: "We're preparing your order now.",
+    title: notificationCopy.orderAccepted.title,
+    body: notificationCopy.orderAccepted.body(
+      order.orderId,
+      getItemSummary(order),
+    ),
     data: {
       orderId: order.orderId,
       items: JSON.stringify(order.items),
@@ -171,8 +186,11 @@ function buildOrderCompletedNotificationPayload(
   order: OrderDocument,
 ): NotificationPayload {
   return {
-    title: 'Your order is ready! 🍽️',
-    body: 'Please pickup and enjoy! 😋',
+    title: notificationCopy.orderDelivered.title,
+    body: notificationCopy.orderDelivered.body(
+      order.orderId,
+      getItemSummary(order),
+    ),
     data: {
       orderId: order.orderId,
       items: JSON.stringify(order.items),
@@ -203,6 +221,7 @@ function buildUserOrderCancelledNotificationPayload(
   order: OrderDocument,
   cancellationReason?: ChefCancellationReason,
 ): NotificationPayload {
+  const refundAmount = order.refundAmountPaise ?? order.amountPaise;
   const reasonLabels: Record<ChefCancellationReason, string> = {
     out_of_stock: 'Out of stock for today',
     closing_early: 'Kitchen closing early',
@@ -211,9 +230,13 @@ function buildUserOrderCancelledNotificationPayload(
   const reasonCopy = cancellationReason
     ? ` Reason: ${reasonLabels[cancellationReason]}.`
     : '';
+
   return {
-    title: 'Order cancelled',
-    body: `Apologies — your order was cancelled.${reasonCopy} ${getTotalRupees(order)} will be credited to your account within 5-10 working days.`,
+    title: notificationCopy.orderCancelled.title,
+    body: `${notificationCopy.orderCancelled.body(
+      order.orderId,
+      formatRupees(refundAmount),
+    )}${reasonCopy}`,
     data: {
       orderId: order.orderId,
       cancelledBy: order.cancelledBy ?? 'chef',
@@ -250,8 +273,8 @@ function buildTicketResolvedPayload(
   };
 
   return {
-    title: 'Ticket resolved 🎉',
-    body: `Hurray! Your ticket ${ticket.title} has been resolved.`,
+    title: notificationCopy.ticketResolved.title,
+    body: notificationCopy.ticketResolved.body(ticket.title),
     data: { ...data },
   };
 }
