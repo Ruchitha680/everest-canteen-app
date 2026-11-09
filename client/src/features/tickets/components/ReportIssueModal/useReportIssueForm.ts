@@ -42,7 +42,11 @@ export function useReportIssueForm({
         if (isEditMode && initialValues) {
           setTitle(initialValues.title);
           setLocation(initialValues.location);
-          setDescription(initialValues.description ?? '');
+          setDescription(
+            typeof initialValues.description === 'string'
+              ? initialValues.description
+              : '',
+          );
           setCategory(initialValues.category);
         } else {
           setTitle('');

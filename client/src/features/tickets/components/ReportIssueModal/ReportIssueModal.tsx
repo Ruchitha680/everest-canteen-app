@@ -1,5 +1,5 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 
 import { View, useWindowDimensions } from 'react-native';
 
@@ -45,8 +45,6 @@ export function ReportIssueModal({
   );
 
   const isEditMode = mode === 'edit';
-  const sheetRef = useRef<View>(null);
-
   const form = useReportIssueForm({
     visible,
     isEditMode,
@@ -56,11 +54,14 @@ export function ReportIssueModal({
 
   return (
     <AppModal visible={visible} onClose={onClose} closeOnOutsidePress={false}>
-      <View ref={sheetRef} style={styles.sheet} testID="report-modal">
+      <View style={styles.sheet} testID="report-modal">
         <Text style={styles.title}>
           {isEditMode ? strings.tickets.editTitle : strings.tickets.reportTitle}
         </Text>
-        <ReportIssueFields form={form} styles={styles} sheetRef={sheetRef} />
+        {!isEditMode ? (
+          <Text style={styles.subtitle}>{strings.tickets.reportSubtitle}</Text>
+        ) : null}
+        <ReportIssueFields form={form} styles={styles} />
 
         {form.submitError ? (
           <Text style={styles.errorText} testID="report-error-submit">

@@ -278,6 +278,7 @@
   },
   "tickets": {
     "reportTitle": "Report an Issue",
+    "reportSubtitle": "Tell the service team what needs fixing.",
     "reportButton": "Report Issue",
     "editTitle": "Edit Ticket",
     "titleLabel": "Title",
