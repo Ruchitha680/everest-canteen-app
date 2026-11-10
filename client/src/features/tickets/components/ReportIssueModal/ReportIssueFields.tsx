@@ -16,10 +16,7 @@ interface ReportIssueFieldsProps {
   styles: ReportIssueStyles;
 }
 
-export function ReportIssueFields({
-  form,
-  styles,
-}: ReportIssueFieldsProps) {
+export function ReportIssueFields({ form, styles }: ReportIssueFieldsProps) {
   return (
     <ScrollView
       style={styles.scroll}
