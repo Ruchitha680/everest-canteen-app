@@ -288,7 +288,6 @@
     "descriptionLabel": "Description",
     "descriptionPlaceholder": "e.g. The fan stopped working this morning",
     "categoryLabel": "Category",
-    "categoryPlaceholder": "Select a category",
     "submit": "Submit",
     "saveChanges": "Save Changes",
     "cancel": "Cancel",
