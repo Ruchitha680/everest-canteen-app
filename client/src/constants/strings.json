@@ -1,7 +1,11 @@
 {
   "app": {
     "name": "E. Canteen",
-    "tagline": "Your canteen simplified"
+    "tagline": "Your kitchen, ready when you are."
+  },
+  "splash": {
+    "loading": "Loading…",
+    "logoAccessibilityLabel": "E. Canteen logo"
   },
   "common": {
     "backAccessibilityLabel": "Go back",
@@ -178,6 +182,7 @@
     }
   },
   "menu": {
+    "loadingMenu": "Loading menu...",
     "chefGreetingSubtitle": "Let's make it a great service today!",
     "userGreetingSubtitle": "What are you craving?",
     "userPausedSubtitle": "The menu is paused today.",
@@ -279,6 +284,7 @@
     "maxQuantityTooltip": "Max order: {maxQty} units"
   },
   "tickets": {
+    "loadingTickets": "Loading tickets...",
     "reportTitle": "Report an Issue",
     "reportSubtitle": "Tell the service team what needs fixing.",
     "reportButton": "Report Issue",
@@ -351,6 +357,7 @@
     "moreItems": "…"
   },
   "orders": {
+    "loadingOrders": "Loading orders...",
     "ongoing": "Ongoing",
     "delivered": "Delivered",
     "searchPlaceholder": "Search orders",
