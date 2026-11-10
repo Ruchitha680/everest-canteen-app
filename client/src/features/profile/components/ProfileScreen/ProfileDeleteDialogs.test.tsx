@@ -240,7 +240,9 @@ describe('ProfileDeleteDialogs', () => {
 
     const confirms = actionsByTestId(tree, 'confirm-dialog-confirm');
     expect(confirms).toHaveLength(1);
-    await act(async () => { confirms[0]!.props.onPress(); });
+    await act(async () => {
+      confirms[0]!.props.onPress();
+    });
     expect(onConfirmFirstStep).toHaveBeenCalledTimes(1);
   });
 });
