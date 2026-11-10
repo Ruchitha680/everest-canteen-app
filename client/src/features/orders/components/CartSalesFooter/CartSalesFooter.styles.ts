@@ -13,7 +13,7 @@ export const createStyles = (
   return StyleSheet.create({
     feeDisclaimer: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
+      alignItems: 'center',
       alignSelf: 'stretch',
       gap: spacing.xs,
       paddingVertical: spacing.md,
@@ -23,9 +23,7 @@ export const createStyles = (
       marginTop: spacing.md,
       marginBottom: spacing.md,
     },
-    feeDisclaimerIcon: {
-      marginTop: 1,
-    },
+    feeDisclaimerIcon: {},
     feeDisclaimerText: {
       ...typography.wrap,
       flex: 1,
