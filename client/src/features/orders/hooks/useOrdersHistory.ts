@@ -27,12 +27,15 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
     let mounted = true;
     setOrders([]);
     setOrdersLoaded(false);
+    const shouldWaitForRemote = remoteSyncEnabled();
 
     const refresh = () => {
       void loadUserOrders().then((cached) => {
         if (mounted) {
           setOrders(cached ?? []);
-          setOrdersLoaded(true);
+          if (!shouldWaitForRemote) {
+            setOrdersLoaded(true);
+          }
         }
       });
     };
@@ -49,11 +52,13 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
 
   useEffect(() => {
     if (remoteSyncEnabled()) {
-      if (statusTab !== 'cancelled') {
+      if (statusTab === undefined) {
+        setOrdersLoaded(true);
         return undefined;
       }
 
       let cancelled = false;
+      setOrdersLoaded(false);
       session
         .getIdToken()
         .then((token) => (token ? listOrders(token) : null))
@@ -62,7 +67,12 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
             setOrders(response.orders);
           }
         })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => {
+          if (!cancelled) {
+            setOrdersLoaded(true);
+          }
+        });
 
       return () => {
         cancelled = true;
@@ -97,11 +107,12 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
   const refreshOrders = useCallback(() => {
     void loadUserOrders().then((cached) => {
       setOrders(cached ?? []);
-      setOrdersLoaded(true);
+      if (!remoteSyncEnabled()) {
+        setOrdersLoaded(true);
+      }
     });
-    if (!remoteSyncEnabled()) {
-      setOrdersRefresh((count) => count + 1);
-    }
+    setOrdersLoaded(false);
+    setOrdersRefresh((count) => count + 1);
   }, []);
 
   return { orders, ordersLoaded, refreshOrders };
