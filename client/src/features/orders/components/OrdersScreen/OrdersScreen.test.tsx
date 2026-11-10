@@ -987,7 +987,7 @@ describe('OrdersScreen cancelled status tab', () => {
     ).toBeDefined();
   });
 
-  it('outlines the Reorder action on cancelled cards like the cancel action', async () => {
+  it('uses the shared solid Reorder style on cancelled cards', async () => {
     const tree = await renderWithHistory([
       cancelledOrder('ORD-CANCELLED', 0, '2026-08-24T03:00:00.000Z'),
     ]);
@@ -1003,8 +1003,8 @@ describe('OrdersScreen cancelled status tab', () => {
     });
     const style = StyleSheet.flatten(button.props.style({ pressed: false }));
 
-    expect(style.backgroundColor).toBe('transparent');
-    expect(style.borderColor).toBe(colors.cancelInk);
+    expect(style.backgroundColor).toBe(colors.orderReorderBg);
+    expect(style.borderWidth).toBe(0);
   });
 
   it('refetches from the API when the Cancelled tab opens, not just from cache', async () => {
