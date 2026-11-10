@@ -1,5 +1,5 @@
 import { useWindowDimensions } from 'react-native';
-import { Redirect } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 
 import { AuthGuard } from '../../src/features/auth/components/AuthGuard/AuthGuard';
 import { isRole } from '../../src/features/auth/types';
@@ -8,7 +8,6 @@ import { KitchenScreen } from '../../src/features/kitchen/components/KitchenScre
 import { OrdersScreen } from '../../src/features/orders/components/OrdersScreen/OrdersScreen';
 import { dimensions } from '../../src/theme/dimensions';
 
-/** Protected orders route (spec 010): membership enforced by AuthGuard. */
 export default function OrdersRoute() {
   return (
     <AuthGuard>
@@ -19,9 +18,8 @@ export default function OrdersRoute() {
 
 function OrdersGate() {
   const { width } = useWindowDimensions();
+  const params = useLocalSearchParams<{ loadingPreview?: string }>();
   const session = useSession();
-
-  // AuthGuard guarantees a role here; this stays as a TS-narrowing safety.
   if (!isRole(session.role)) {
     return <Redirect href="/sign-in" />;
   }
@@ -32,5 +30,9 @@ function OrdersGate() {
     return <KitchenScreen isCompact={isCompact} />;
   }
 
-  return <OrdersScreen />;
+  return (
+    <OrdersScreen
+      showLoadingPreview={__DEV__ && params.loadingPreview === '1'}
+    />
+  );
 }
