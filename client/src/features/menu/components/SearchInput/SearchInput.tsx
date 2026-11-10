@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
@@ -26,9 +26,11 @@ export function SearchInput({
   const hasQuery = value.trim().length > 0;
 
   return (
-    <View
+    <Pressable
       style={[styles.field, isFocused && styles.fieldFocused]}
       testID="menu-search"
+      onPress={() => inputRef.current?.focus()}
+      accessible={false}
     >
       <Feather
         name="search"
@@ -73,6 +75,6 @@ export function SearchInput({
           />
         </Pressable>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
