@@ -1,7 +1,7 @@
 import renderer, { act } from 'react-test-renderer';
 import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import strings from '../../../../constants/strings.json';
-import { lightColors as colors } from '../../../../theme/colors';
+import { darkColors, lightColors as colors } from '../../../../theme/colors';
 import { getTheme } from '../../../../theme/theme';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import type { OrderSummary } from '../../types';
@@ -67,11 +67,12 @@ async function renderCard(
     footerButton?: import('./OrderCard').OrderCardFooterButton;
     cancelledRefundView?: boolean;
   } = {},
+  colorScheme: 'light' | 'dark' = 'light',
 ) {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
-      <ThemeProvider>
+      <ThemeProvider colorScheme={colorScheme}>
         <OrderCard order={order} {...props} />
       </ThemeProvider>,
     );
@@ -457,7 +458,7 @@ describe('OrderCard', () => {
     ).toBe(true);
   });
 
-  it('styles the Reorder footer action with the brand accent', async () => {
+  it('styles the Reorder footer action as a full-width gold button', async () => {
     const tree = await renderCard(ORDER, {
       footerButton: {
         label: strings.orders.reorderAction,
@@ -470,10 +471,24 @@ describe('OrderCard', () => {
 
     const button = tree.root.findByProps({ testID: 'order-footer-action' });
     const style = StyleSheet.flatten(button.props.style({ pressed: false }));
-    expect(style.backgroundColor).toBe(colors.accent);
+    expect(style.backgroundColor).toBe(colors.orderReorderBg);
+    expect(style.width).toBe('100%');
+    expect(style.borderWidth).toBe(0);
+    expect(style.height).toBe(
+      getTheme('light').dimensions.orderReorderButtonHeight,
+    );
+    const label = button.findByProps({
+      children: strings.orders.reorderAction,
+    });
+    expect(StyleSheet.flatten(label.props.style).color).toBe(
+      colors.textOnAccent,
+    );
+    expect(StyleSheet.flatten(label.props.style).fontFamily).toBe(
+      getTheme('light').typography.family.bold,
+    );
   });
 
-  it('styles the flat Reorder footer action with the same outline as cancel', async () => {
+  it('styles the flat Reorder footer action the same as other Reorder buttons', async () => {
     const tree = await renderCard(ORDER, {
       footerButton: {
         label: strings.orders.reorderAction,
@@ -488,13 +503,65 @@ describe('OrderCard', () => {
     const buttonStyle = StyleSheet.flatten(
       button.props.style({ pressed: false }),
     );
-    expect(buttonStyle.backgroundColor).toBe('transparent');
-    expect(buttonStyle.borderColor).toBe(colors.cancelInk);
+    expect(buttonStyle.backgroundColor).toBe(colors.orderReorderBg);
+    expect(buttonStyle.borderWidth).toBe(0);
 
     const label = button.findByProps({
       children: strings.orders.reorderAction,
     });
-    expect(StyleSheet.flatten(label.props.style).color).toBe(colors.cancelInk);
+    expect(StyleSheet.flatten(label.props.style).color).toBe(
+      colors.textOnAccent,
+    );
+  });
+
+  it('keeps the Reorder colors high-contrast in the dark theme', async () => {
+    const tree = await renderCard(
+      ORDER,
+      {
+        footerButton: {
+          label: strings.orders.reorderAction,
+          accessibilityLabel: `Reorder ${ORDER.orderId}`,
+          testID: 'order-footer-action',
+          tone: 'plain',
+          onPress: jest.fn(),
+        },
+      },
+      'dark',
+    );
+
+    const button = tree.root.findByProps({ testID: 'order-footer-action' });
+    const style = StyleSheet.flatten(button.props.style({ pressed: false }));
+    const label = button.findByProps({
+      children: strings.orders.reorderAction,
+    });
+
+    expect(style.backgroundColor).toBe(darkColors.orderReorderBg);
+    expect(StyleSheet.flatten(label.props.style).color).toBe(
+      darkColors.textOnAccent,
+    );
+  });
+
+  it('keeps Reorder disabled behavior with muted colors', async () => {
+    const tree = await renderCard(ORDER, {
+      footerButton: {
+        label: strings.orders.reorderAction,
+        accessibilityLabel: `Reorder ${ORDER.orderId}`,
+        testID: 'order-footer-action',
+        tone: 'plain',
+        onPress: jest.fn(),
+        disabled: true,
+      },
+    });
+
+    const button = tree.root.findByProps({ testID: 'order-footer-action' });
+    const style = StyleSheet.flatten(button.props.style({ pressed: false }));
+    expect(button.props.disabled).toBe(true);
+    expect(style.backgroundColor).toBe(colors.disabledSurface);
+
+    const label = button.findByProps({
+      children: strings.orders.reorderAction,
+    });
+    expect(StyleSheet.flatten(label.props.style).color).toBe(colors.disabled);
   });
 
   it('styles the Cancel order footer action with black ink', async () => {
