@@ -20,14 +20,15 @@ export const createStyles = (
       backgroundColor: colors.card,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: chef ? radius.chefCard : radius.ticketCard,
+      borderRadius: chef ? radius.chefCard : s(radius.ticketCard * 0.83),
       overflow: 'hidden',
       ...(chef ? {} : shadow),
     },
     body: {
       flexDirection: 'row',
       gap: spacing.md,
-      padding: spacing.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
     },
     thumb: {
       width: s(108),
