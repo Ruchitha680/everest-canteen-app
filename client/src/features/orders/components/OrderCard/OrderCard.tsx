@@ -1,6 +1,7 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { LoadingArc } from '../../../../components/LoadingIndicator/LoadingArc';
 
 import type { OrderSummary } from '../../types';
 import { useSession } from '../../../auth/context/SessionContext';
@@ -207,7 +208,11 @@ export const OrderCard = memo(function OrderCard({
         >
           {cancelling ? (
             <>
-              <ActivityIndicator size="small" color={theme.colors.delete} />
+              <LoadingArc
+                size={16}
+                color={theme.colors.delete}
+                testID="order-action-loading"
+              />
               <Text
                 style={[
                   styles.headerActionOutlineLabel,
@@ -248,9 +253,10 @@ export const OrderCard = memo(function OrderCard({
         >
           {accepting ? (
             <>
-              <ActivityIndicator
-                size="small"
+              <LoadingArc
+                size={16}
                 color={theme.colors.textOnAccent}
+                testID="order-action-loading"
               />
               <Text
                 style={[
@@ -291,7 +297,16 @@ export const OrderCard = memo(function OrderCard({
           testID={testIDs?.markDone ?? `mark-done-${order.orderId}`}
         >
           {markingDone ? (
-            <ActivityIndicator size="small" color={theme.colors.textOnAccent} />
+            <>
+              <LoadingArc
+                size={16}
+                color={theme.colors.textOnAccent}
+                testID="order-action-loading"
+              />
+              <Text style={styles.headerActionSolidLabel}>
+                {strings.kitchen.marking}
+              </Text>
+            </>
           ) : (
             <Text style={styles.headerActionSolidLabel}>
               {strings.kitchen.markAsDelivered}
@@ -552,8 +567,9 @@ export const OrderCard = memo(function OrderCard({
           ]}
         >
           {footerButton.busy ? (
-            <ActivityIndicator
-              size="small"
+            <LoadingArc
+              size={16}
+              testID="order-action-loading"
               color={
                 isReorderButton && isFooterDisabled
                   ? theme.colors.disabled
