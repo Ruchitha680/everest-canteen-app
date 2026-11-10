@@ -55,14 +55,12 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
   const loaded = isProfileLoaded(state);
   const {
     deleteModalVisible,
-    deleteFinalVisible,
     deleteLoading,
     deleteError,
     deleteBlocked,
     openDeleteFlow,
     resetDeleteFlow,
     confirmFirstStep,
-    confirmFinalStep,
   } = useDeleteAccountFlow({
     profileUid: loaded ? state.profile.uid : null,
     onDeleted: handleDeleted,
@@ -116,12 +114,10 @@ export function ProfileScreen({ role }: ProfileScreenProps) {
 
       <ProfileDeleteDialogs
         deleteModalVisible={deleteModalVisible}
-        deleteFinalVisible={deleteFinalVisible}
         deleteLoading={deleteLoading}
         deleteError={deleteError}
         deleteBlocked={deleteBlocked}
         onConfirmFirstStep={confirmFirstStep}
-        onConfirmFinalStep={confirmFinalStep}
         onReset={resetDeleteFlow}
       />
     </ScrollView>
