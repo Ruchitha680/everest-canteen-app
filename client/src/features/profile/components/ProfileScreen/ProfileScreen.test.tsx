@@ -984,6 +984,8 @@ describe('delete account confirmation', () => {
       tree.root.findByProps({ children: strings.profile.deleteConfirmTitle }),
     ).toBeTruthy();
 
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
+
     expect(deleteAccount).toHaveBeenCalledTimes(1);
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/sign-in');
@@ -1006,6 +1008,8 @@ describe('delete account confirmation', () => {
         children: strings.profile.deleteConfirmAction,
       }).length,
     ).toBeGreaterThanOrEqual(1);
+
+    await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     expect(deleteAccount).toHaveBeenCalledTimes(1);
     expect(mockSignOutLocally).toHaveBeenCalledTimes(1);
@@ -1124,12 +1128,19 @@ describe('delete account confirmation', () => {
       deleteAccount: jest.Mock;
     };
     const { deleteAccount } = profileService;
+    let resolveDelete!: () => void;
+    deleteAccount.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
     const tree = await renderScreen();
 
     await openFirstDialog(tree);
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     await act(async () => {
+      confirmAction(tree).props.onPress();
       confirmAction(tree).props.onPress();
       confirmAction(tree).props.onPress();
       await Promise.resolve();
@@ -1138,5 +1149,15 @@ describe('delete account confirmation', () => {
     });
 
     expect(deleteAccount).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveDelete();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
   });
 });
