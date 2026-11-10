@@ -60,7 +60,11 @@ function filterOrdersByQuery(orders: OrderSummary[], query: string) {
   );
 }
 
-export function OrdersScreen() {
+export function OrdersScreen({
+  showLoadingPreview = false,
+}: {
+  showLoadingPreview?: boolean;
+}) {
   const session = useSession();
   const theme = useTheme();
   const router = useRouter();
@@ -212,7 +216,7 @@ export function OrdersScreen() {
             {statusTab === 'delivered' ? (
               <OrdersTabList
                 orders={visibleDoneOrders}
-                loaded={ordersLoaded}
+                loaded={ordersLoaded && !showLoadingPreview}
                 emptyMessage={
                   searchEmptyMessage ?? strings.orders.deliveredEmpty
                 }
@@ -224,7 +228,7 @@ export function OrdersScreen() {
             ) : statusTab === 'cancelled' ? (
               <OrdersTabList
                 orders={visibleCancelledOrders}
-                loaded={ordersLoaded}
+                loaded={ordersLoaded && !showLoadingPreview}
                 emptyMessage={
                   searchEmptyMessage ?? strings.orders.cancelledEmpty
                 }
@@ -254,7 +258,7 @@ export function OrdersScreen() {
 
                 <OrdersTabList
                   orders={visibleOngoingOrders}
-                  loaded={ordersLoaded}
+                  loaded={ordersLoaded && !showLoadingPreview}
                   emptyMessage={
                     searchEmptyMessage ?? strings.orders.activeEmpty
                   }
