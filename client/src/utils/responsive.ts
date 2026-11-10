@@ -16,6 +16,10 @@ export function scale(width: number, base: number): number {
   return Math.round(base * factor);
 }
 
+export function clamp(min: number, value: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
 export const BREAKPOINTS = {
   narrowPhone: 360,
   shortViewport: 700,
