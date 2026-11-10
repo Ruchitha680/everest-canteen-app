@@ -290,7 +290,9 @@ describe('CheckoutScreen responsive layout and theming', () => {
 
     expect(
       pressableStyle(tree.root.findByProps({ testID: 'place-order-button' })),
-    ).toEqual(expect.objectContaining({ minHeight: 48, borderRadius: 18 }));
+    ).toEqual(
+      expect.objectContaining({ height: 64, minHeight: 64, borderRadius: 18 }),
+    );
   });
 
   it('pins the Place Order bar outside the scrolling body so it cannot scroll away', async () => {
@@ -340,7 +342,7 @@ describe('CheckoutScreen responsive layout and theming', () => {
       tree.root.findByProps({ testID: 'place-order-footer' }),
     );
     expect(footer.paddingHorizontal).toBe(spacing.xl);
-    expect(footer.paddingBottom).toBe(spacing.lg);
+    expect(footer.paddingBottom).toBe(spacing.lg + spacing.sm);
     expect(footer.backgroundColor).toBe(lightColors.card);
     expect(footer.borderTopWidth).toBe(1);
   });
@@ -374,6 +376,8 @@ describe('CheckoutScreen responsive layout and theming', () => {
         expect(footer.borderTopWidth).toBeUndefined();
         expect(bar.width).toBe('100%');
         expect(bar.paddingHorizontal).toBe(spacing.lg);
+        expect(bar.paddingTop).toBe(spacing.lg);
+        expect(bar.paddingBottom).toBe(spacing.lg + spacing.xs);
         expect(bar.backgroundColor).toBe(lightColors.card);
         expect(bar.borderTopWidth).toBe(1);
         expect(
@@ -382,6 +386,18 @@ describe('CheckoutScreen responsive layout and theming', () => {
         expect(
           tree.root.findByProps({ testID: 'place-order-button' }),
         ).toBeDefined();
+        expect(
+          pressableStyle(
+            tree.root.findByProps({ testID: 'place-order-button' }),
+          ),
+        ).toEqual(
+          expect.objectContaining({
+            flex: 1,
+            maxWidth: 360,
+            height: 56,
+            minHeight: 56,
+          }),
+        );
 
         act(() => {
           tree.unmount();
@@ -414,9 +430,20 @@ describe('CheckoutScreen responsive layout and theming', () => {
         tree!.root.findByProps({ testID: 'place-order-footer-bar' }),
       ).toThrow();
       expect(footer.paddingHorizontal).toBe(spacing.lg);
-      expect(footer.paddingBottom).toBe(spacing.lg);
+      expect(footer.paddingBottom).toBe(spacing.lg + spacing.sm);
       expect(footer.backgroundColor).toBe(lightColors.card);
       expect(footer.borderTopWidth).toBe(1);
+      const buttonHeight = Math.round(64 * (390 / 480));
+      expect(
+        pressableStyle(
+          tree.root.findByProps({ testID: 'place-order-button' }),
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          height: buttonHeight,
+          minHeight: buttonHeight,
+        }),
+      );
     } finally {
       if (tree) {
         act(() => {

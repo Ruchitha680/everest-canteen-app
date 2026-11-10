@@ -503,7 +503,7 @@ describe('CheckoutScreen', () => {
       ? rawDesktopStyle.find(Boolean)
       : rawDesktopStyle;
     expect(desktopStyle).toEqual(
-      expect.objectContaining({ borderRadius: 18, minHeight: 48 }),
+      expect.objectContaining({ borderRadius: 18, height: 64, minHeight: 64 }),
     );
     expect(desktopStyle.backgroundColor).toBeDefined();
 
@@ -540,7 +540,7 @@ describe('CheckoutScreen', () => {
       ? rawCompactStyle.find(Boolean)
       : rawCompactStyle;
     expect(compactStyle).toEqual(
-      expect.objectContaining({ minHeight: 48, borderRadius: 18 }),
+      expect.objectContaining({ height: 64, minHeight: 64, borderRadius: 18 }),
     );
   });
 
