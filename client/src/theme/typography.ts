@@ -18,6 +18,7 @@ export const fontSizeScale = {
   28: 28,
   30: 30,
   32: 32,
+  36: 36,
   40: 40,
   48: 48,
 } as const;
@@ -37,6 +38,7 @@ export const lineHeightScale = {
   28: 33.6,
   30: 36,
   32: 40,
+  36: 43.2,
   40: 48,
   48: 56,
 } as const;
@@ -134,6 +136,8 @@ export function createTypography(colors: ColorTokenMap) {
     toastTitle: role(fonts.semibold, 16, colors.text),
     toastBody: bodyS,
     appTitle: role(fonts.display, 48, colors.textOnAccent),
+    splashTitle: role(fonts.displayBold, 28, colors.splashTitle),
+    splashTagline: role(fonts.regular, 16, colors.splashTagline),
     serifHeading: role(fonts.display, 28, colors.heading),
     appTagline: role(fonts.medium, 16, colors.textOnAccent),
     greeting: heading2,
