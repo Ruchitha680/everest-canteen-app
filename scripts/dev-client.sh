@@ -2,6 +2,7 @@ set -e
 
 export REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 export PORT="${PORT:-8081}"
+export EXPO_PUBLIC_MENU_REMOTE_SYNC="${EXPO_PUBLIC_MENU_REMOTE_SYNC:-on}"
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=6144}"
 
 infisical run -- sh -c "
