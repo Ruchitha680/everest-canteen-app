@@ -22,6 +22,8 @@ const TABS: { id: MenuTab; label: string; Icon: LucideIcon }[] = [
   { id: 'tickets', label: strings.menu.navTickets, Icon: Ticket },
 ];
 
+const MAX_VISIBLE_ORDERS_COUNT = 99;
+
 interface BottomTabBarProps {
   activeTab: MenuTab | null;
   onSelect: (tab: MenuTab) => void;
@@ -40,6 +42,14 @@ export function BottomTabBar({
   const responsive = useResponsive();
   const { width } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
+  const visibleOrdersCount =
+    ordersCount > MAX_VISIBLE_ORDERS_COUNT
+      ? `${MAX_VISIBLE_ORDERS_COUNT}+`
+      : String(ordersCount);
+  const badgeLabel = strings.menu.navOrdersBadgeLabel.replace(
+    '{count}',
+    String(ordersCount),
+  );
 
   const metrics = useMemo(
     () => getBottomTabBarMetrics(theme, width),
@@ -66,10 +76,6 @@ export function BottomTabBar({
       {TABS.map((tab) => {
         const active = tab.id === activeTab;
         const Icon = tab.Icon;
-        const badgeLabel = strings.menu.navOrdersBadgeLabel.replace(
-          '{count}',
-          String(ordersCount),
-        );
         const ariaCurrentProps = active
           ? ({ 'aria-current': 'page' } as { 'aria-current': 'page' })
           : {};
@@ -109,7 +115,9 @@ export function BottomTabBar({
                   testID="tab-orders-badge"
                   accessibilityLabel={badgeLabel}
                 >
-                  <Text style={styles.ordersBadgeText}>{ordersCount}</Text>
+                  <Text style={styles.ordersBadgeText}>
+                    {visibleOrdersCount}
+                  </Text>
                 </View>
               ) : null}
             </View>
