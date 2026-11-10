@@ -22,6 +22,7 @@ import {
 import {
   sanitizePriceInput,
   validateDraft,
+  validatePrice,
   type ItemFormErrors,
 } from './itemFormValidation';
 import { createStyles } from './ItemFormModal.styles';
@@ -158,11 +159,12 @@ export function ItemFormModal({
   const photoControlId = hasPhoto ? 'photo-change' : 'photo-pick';
 
   const numericPrice = Number(price.trim());
+  const priceValidationError = validatePrice(price);
+  const visiblePriceError =
+    errors.price ?? (price.trim().length > 0 ? priceValidationError : null);
   const canSave =
     name.trim().length > 0 &&
-    Number.isFinite(numericPrice) &&
-    numericPrice > 0 &&
-    numericPrice <= 500 &&
+    priceValidationError === null &&
     categoryId.length > 0;
   const saveDisabled = !canSave || photoBusy || saving;
 
@@ -434,7 +436,7 @@ export function ItemFormModal({
                 testID="form-item-price"
                 errorTestID="form-error-price"
                 value={price}
-                error={errors.price}
+                error={visiblePriceError}
                 shellStyle={styles.inputShell}
                 focusShellStyle={styles.inputFocused}
                 inputStyle={styles.inputCentered}
