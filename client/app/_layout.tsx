@@ -201,6 +201,7 @@ function resolveBootstrapScheme(
         ? 'dark'
         : 'light';
     } catch {
+      return Appearance.getColorScheme() ?? systemScheme ?? 'light';
     }
   }
 
@@ -316,7 +317,7 @@ export default function RootLayout() {
           }
         }
       } catch {
-
+        return;
       }
     };
 
