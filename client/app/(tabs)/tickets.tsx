@@ -8,7 +8,6 @@ import { ErrorBoundary } from '../../src/components/ErrorBoundary/ErrorBoundary'
 import { TicketsScreen } from '../../src/features/tickets/components/TicketsScreen/TicketsScreen';
 import { dimensions } from '../../src/theme/dimensions';
 
-
 export default function TicketsRoute() {
   return (
     <AuthGuard>
