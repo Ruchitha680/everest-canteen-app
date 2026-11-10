@@ -7,7 +7,7 @@ import {
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = ({ colors, radius, typography }: Theme) => {
-  const minWidth = 104;
+  const minWidth = 80;
   const height = 36;
   const paddingHorizontal = 12;
   const gap = 6;
@@ -38,12 +38,14 @@ export const createStyles = ({ colors, radius, typography }: Theme) => {
       ...pillTransition,
     },
     openPill: {
-      backgroundColor: colors.statusOpenFill,
-      borderColor: colors.statusOpenBorder,
+      backgroundColor: colors.lightGreen,
+      borderColor: colors.green,
+      borderRadius: radius.button,
     },
     pausedPill: {
-      backgroundColor: colors.statusPausedFill,
-      borderColor: colors.statusPausedBorder,
+      backgroundColor: colors.lightDelete,
+      borderColor: colors.error,
+      borderRadius: radius.button,
     },
     label: {
       flexShrink: 0,
@@ -55,10 +57,10 @@ export const createStyles = ({ colors, radius, typography }: Theme) => {
       ...colorTransition,
     },
     openLabel: {
-      color: colors.statusOpenText,
+      color: colors.green,
     },
     pausedLabel: {
-      color: colors.statusPausedText,
+      color: colors.error,
     },
     savingPill: {
       opacity: 0.6,
