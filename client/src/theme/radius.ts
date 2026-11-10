@@ -4,6 +4,7 @@ export const radius = {
   chefCard: 22,
   card: 28,
   button: 28,
+  orderReorderButton: 14.4,
   category: 32,
   statusPill: 30,
   field: 18,
