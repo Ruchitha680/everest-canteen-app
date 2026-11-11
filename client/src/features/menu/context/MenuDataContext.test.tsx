@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Text } from 'react-native';
+import { Image, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import renderer from 'react-test-renderer';
 
@@ -1149,6 +1149,88 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
       await flush();
 
       expect(customItem(getState())?.imageUrl).toBe(`${REMOTE_PHOTO}?v=2`);
+    });
+  });
+});
+
+describe('MenuDataContext item image prefetch', () => {
+  const REMOTE_PHOTO =
+    'https://firebasestorage.googleapis.com/v0/b/bucket/o/menu-items%2Fphoto-item.jpg?alt=media&v=1';
+
+  const PHOTO_ITEM = {
+    id: 'photo-item',
+    categoryId: 'snacks',
+    name: 'Photo item',
+    description: 'Has a remote photo',
+    price: 20,
+    imageUrl: REMOTE_PHOTO,
+    isAvailable: true,
+    minQuantity: null,
+    maxQuantity: 20,
+  };
+
+  const LOCAL_PREVIEW_ITEM = {
+    id: 'local-item',
+    categoryId: 'snacks',
+    name: 'Local item',
+    description: 'Has a local photo',
+    price: 25,
+    imageUrl: 'blob://local-preview',
+    isAvailable: true,
+    minQuantity: null,
+    maxQuantity: 20,
+  };
+
+  async function seedItems(items: unknown[]): Promise<void> {
+    await AsyncStorage.setItem('menu.items.v2', JSON.stringify(items));
+  }
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    jest.spyOn(Image, 'prefetch').mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('prefetches remote item photos as soon as items load', async () => {
+    await seedItems([PHOTO_ITEM, LOCAL_PREVIEW_ITEM]);
+
+    const tree = await mountProbe(() => undefined);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(Image.prefetch).toHaveBeenCalledWith(REMOTE_PHOTO);
+    expect(Image.prefetch).not.toHaveBeenCalledWith('blob://local-preview');
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  it('prefetches each remote photo only once across item updates', async () => {
+    await seedItems([PHOTO_ITEM]);
+
+    let state!: MenuDataContextValue;
+    const tree = await mountProbe((value) => {
+      state = value;
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(Image.prefetch).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      state.toggleItemAvailability('photo-item');
+    });
+
+    expect(Image.prefetch).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      tree.unmount();
     });
   });
 });
