@@ -27,7 +27,7 @@ export const createStyles = (
       fontSize: typography.size.md,
     },
     sectionTitle: {
-      flexShrink: 1,
+      ...typography.wrap,
       fontFamily: typography.family.display,
       fontSize: compact ? typography.size[24] : typography.size[28],
       lineHeight: compact
