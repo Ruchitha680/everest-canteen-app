@@ -52,13 +52,7 @@ export function ForgotPasswordScreen() {
             testID="forgot-back-to-login"
             accessibilityRole="link"
             style={styles.backLinkRow}
-            onPress={() => {
-              if (router.canGoBack?.()) {
-                router.back();
-              } else {
-                router.replace('/sign-in');
-              }
-            }}
+            onPress={() => router.replace('/sign-in')}
           >
             <Feather
               name="chevron-left"
@@ -80,15 +74,6 @@ export function ForgotPasswordScreen() {
             <Text style={styles.sentBody}>
               {strings.auth.passwordReset.sentBody}
             </Text>
-            <Pressable
-              testID="forgot-back-to-sign-in"
-              accessibilityRole="button"
-              onPress={() => router.replace('/sign-in')}
-            >
-              <Text style={styles.backLink}>
-                {strings.auth.passwordReset.backToSignIn}
-              </Text>
-            </Pressable>
           </View>
         </ScrollView>
       </View>
@@ -112,13 +97,7 @@ export function ForgotPasswordScreen() {
             testID="forgot-back-to-login"
             accessibilityRole="link"
             style={styles.backLinkRow}
-            onPress={() => {
-              if (router.canGoBack?.()) {
-                router.back();
-              } else {
-                router.replace('/sign-in');
-              }
-            }}
+            onPress={() => router.replace('/sign-in')}
           >
             <Feather
               name="chevron-left"
