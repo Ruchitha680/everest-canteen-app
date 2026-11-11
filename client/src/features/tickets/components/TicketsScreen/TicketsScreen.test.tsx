@@ -274,6 +274,19 @@ describe('TicketsScreen', () => {
     });
   });
 
+  it('keeps ticket filters visible while the initial ticket snapshot loads', async () => {
+    mockSubscribe.mockImplementationOnce(() => () => {});
+    const tree = await renderScreen('user');
+    const list = tree.root.findByType(FlatList);
+
+    expect(exists(tree, 'status-tab-open')).toBe(true);
+    expect(exists(tree, 'category-filter-bar')).toBe(true);
+    expect(list.props.data).toHaveLength(0);
+    expect(
+      containsTestId(list.props.ListEmptyComponent, 'tickets-loading'),
+    ).toBe(true);
+  });
+
   it('renders status tabs (Open selected by default) and category chips without All', async () => {
     const tree = await renderScreen('user');
 
