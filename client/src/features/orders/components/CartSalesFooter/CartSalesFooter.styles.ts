@@ -13,7 +13,7 @@ export const createStyles = (
   return StyleSheet.create({
     feeDisclaimer: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       alignSelf: 'stretch',
       gap: spacing.xs,
       paddingVertical: spacing.md,
