@@ -15,7 +15,7 @@ export const createStyles = (
       flex: 1,
     },
     content: {
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: spacing.lg + 4,
       paddingBottom: compact ? spacing.xxl + 40 : spacing.xxl + 8,
       alignSelf: 'center',
       width: '100%',

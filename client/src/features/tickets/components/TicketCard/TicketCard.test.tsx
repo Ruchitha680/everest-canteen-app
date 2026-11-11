@@ -322,7 +322,7 @@ describe('TicketCard', () => {
     expect(card.props.onPress).toBeUndefined();
   });
 
-  it('shows "Raised by you" badge when sessionUid matches the ticket owner', async () => {
+  it('does not show the raised-by badge in the card for its owner', async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
@@ -331,16 +331,6 @@ describe('TicketCard', () => {
         </ThemeProvider>,
       );
     });
-    expect(exists(tree, 'raised-by-you-t-1')).toBe(true);
-  });
-
-  it('hides "Raised by you" badge when sessionUid does not match', async () => {
-    const tree = await renderCard(makeTicket(), 'user');
-    expect(exists(tree, 'raised-by-you-t-1')).toBe(false);
-  });
-
-  it('does not show "Raised by you" badge when sessionUid is not provided', async () => {
-    const tree = await renderCard(makeTicket(), 'user');
     expect(exists(tree, 'raised-by-you-t-1')).toBe(false);
   });
 

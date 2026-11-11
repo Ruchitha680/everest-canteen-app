@@ -26,27 +26,32 @@ export const createStyles = (
   const actionPaddingX = narrow
     ? spacing.xs / 2
     : sizes.phone
-      ? spacing.xs
+      ? spacing.lg
       : spacing.md;
   const actionFontSize = narrow
     ? typography.size[11]
     : sizes.phone
       ? typography.size[12]
       : typography.size.sm;
-  const actionPillHeight = s(spacing.lg + 22);
+  const actionPillHeight = s(spacing.lg + 28);
   return StyleSheet.create({
     card: {
       flexDirection: 'row',
       backgroundColor: colors.card,
-      borderColor: colors.border,
-      borderRadius: radius.ticketCard,
-      borderWidth: 1,
-      padding: s(spacing.lg + 6),
-      minHeight: s(140),
+      borderRadius: s(24),
+      padding: s(spacing.lg + 4),
+      minHeight: s(170),
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
       alignSelf: 'center',
       overflow: 'hidden',
+      ...({
+        elevation: 2,
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+      } as const),
     },
     dotGutter: {
       marginRight: spacing.md,
@@ -78,12 +83,26 @@ export const createStyles = (
     cardActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xs,
+      gap: spacing.sm + 1,
       flexShrink: 0,
     },
     editIconButton: {
-      padding: spacing.sm,
-      borderRadius: radius.button,
+      width: s(44),
+      height: s(44),
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.heading,
+      borderRadius: s(22),
+    },
+    deleteIconButton: {
+      width: s(44),
+      height: s(44),
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.heading,
+      borderRadius: s(22),
     },
     title: {
       ...typography.wrap,
@@ -94,8 +113,27 @@ export const createStyles = (
     },
     metaStack: {
       alignItems: 'flex-start',
-      gap: spacing.md + 2,
+      gap: spacing.md,
       marginTop: spacing.md,
+    },
+    descriptionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      width: '100%',
+    },
+    metaIconColumn: {
+      width: s(24),
+      flexShrink: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    description: {
+      ...typography.wrap,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[18],
+      color: colors.muted,
+      flex: 1,
     },
     actionRow: {
       flexDirection: 'row',
@@ -103,12 +141,13 @@ export const createStyles = (
       alignItems: 'center',
       gap: actionGap,
       width: '100%',
+      marginTop: spacing.xs,
+      marginLeft: -(10 + spacing.md),
     },
     metaLine: {
       flexDirection: 'row',
       alignItems: 'center',
       flexWrap: 'wrap',
-      gap: spacing.sm,
     },
     location: {
       ...typography.wrap,
@@ -116,12 +155,14 @@ export const createStyles = (
       fontSize: typography.size.sm,
       lineHeight: typography.lineHeight[14],
       color: colors.muted,
-      flex: 1,
+      flexShrink: 1,
+      minWidth: 0,
     },
     metaTimeRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
+      marginLeft: sizes.phone ? 0 : spacing.sm,
       flexShrink: 0,
       ...(sizes.phone ? { flexBasis: '100%' } : {}),
     },
@@ -161,7 +202,7 @@ export const createStyles = (
       justifyContent: 'center',
       height: actionPillHeight,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: colors.heading,
       backgroundColor: colors.actionBg,
       borderRadius: radius.button,
       paddingHorizontal: actionPaddingX,
@@ -175,18 +216,8 @@ export const createStyles = (
       minWidth: 0,
       fontFamily: typography.family.semibold,
       fontSize: actionFontSize,
-      color: colors.textSecondary,
+      color: colors.heading,
       textAlign: 'center',
-    },
-    raisedByBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-    },
-    raisedByText: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.sm,
-      color: colors.textSecondary,
     },
   });
 };

@@ -1,5 +1,7 @@
 import { memo, useMemo } from 'react';
 import { View } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -80,11 +82,21 @@ export const TicketCard = memo(function TicketCard({
           onDelete={onDelete}
         />
         <View style={styles.metaStack}>
-          <TicketCardMeta
-            ticket={ticket}
-            styles={styles}
-            isOwnTicket={isOwnTicket}
-          />
+          {ticket.description.trim().length > 0 ? (
+            <View style={styles.descriptionRow}>
+              <View style={styles.metaIconColumn}>
+                <Feather
+                  name="file-text"
+                  size={16}
+                  color={theme.colors.muted}
+                />
+              </View>
+              <Text style={styles.description} numberOfLines={2}>
+                {ticket.description}
+              </Text>
+            </View>
+          ) : null}
+          <TicketCardMeta ticket={ticket} styles={styles} />
           <TicketCardActions
             ticket={ticket}
             styles={styles}

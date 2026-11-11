@@ -1,6 +1,7 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
 import { Pressable, View } from 'react-native';
-import { SquarePen, Trash2 } from 'lucide-react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { PencilLine } from 'lucide-react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -57,7 +58,7 @@ export function TicketCardHeader({
                 onEdit?.(ticket.id);
               }}
             >
-              <SquarePen size={18} color={theme.colors.textSecondary} />
+              <PencilLine size={16} color={theme.colors.textSecondary} />
             </Pressable>
           ) : null}
           {canDelete ? (
@@ -65,12 +66,16 @@ export function TicketCardHeader({
               testID={`delete-${ticket.id}`}
               accessibilityRole="button"
               accessibilityLabel={strings.tickets.deleteAction}
-              style={styles.editIconButton}
+              style={styles.deleteIconButton}
               onPress={() => {
                 onDelete?.(ticket.id);
               }}
             >
-              <Trash2 size={18} color={theme.colors.textSecondary} />
+              <MaterialCommunityIcons
+                name="delete-outline"
+                size={18}
+                color={theme.colors.accent}
+              />
             </Pressable>
           ) : null}
         </View>

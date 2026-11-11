@@ -26,9 +26,9 @@ export const createStyles = (
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          height: s(spacing.lg + 22),
+          height: s(spacing.lg + 18),
           borderRadius: radius.statusPill,
-          paddingHorizontal: phone ? spacing.sm : spacing.md,
+          paddingHorizontal: spacing.md,
           flexShrink: 1,
           minWidth: 0,
         }
@@ -49,7 +49,7 @@ export const createStyles = (
           flexShrink: 1,
           minWidth: 0,
           fontFamily: typography.family.semibold,
-          fontSize: phone ? typography.size[11] : typography.size.xs,
+          fontSize: phone ? typography.size[13] : typography.size.xs,
           textAlign: 'center',
         }
       : {
