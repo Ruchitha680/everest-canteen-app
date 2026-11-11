@@ -312,7 +312,7 @@ export function MenuScreen({
             data={showLoading ? [] : results}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
-            ListHeaderComponent={showLoading ? null : listHeader}
+            ListHeaderComponent={listHeader}
             ListEmptyComponent={
               !showLoading ? (
                 listEmpty
