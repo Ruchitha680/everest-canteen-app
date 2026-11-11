@@ -145,7 +145,7 @@ export function TicketsList({
       ref={scrollRef}
       style={styles.scroll}
       contentContainerStyle={styles.content}
-      data={rows}
+      data={isLoading ? [] : rows}
       keyExtractor={rowKeyExtractor}
       renderItem={renderItem}
       ItemSeparatorComponent={renderSeparator}
