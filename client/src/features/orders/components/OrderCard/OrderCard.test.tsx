@@ -57,6 +57,7 @@ async function renderCard(
   order: OrderSummary,
   props: {
     onMarkDone?: () => void;
+    markingDone?: boolean;
     contact?: import('../../../tickets/services/userNameResolver').UserContact;
     showContact?: boolean;
     showStatusActions?: boolean;
@@ -187,7 +188,7 @@ describe('OrderCard', () => {
     ).toThrow();
   });
 
-  it('renders the chef-only mark-as-done control when a handler is given', async () => {
+  it('renders the chef-only mark-as-delivered control when a handler is given', async () => {
     const onMarkDone = jest.fn();
     const tree = await renderCard(ORDER, {
       onMarkDone,
@@ -198,16 +199,32 @@ describe('OrderCard', () => {
       testID: 'mark-done-ORD-2633',
     });
     expect(button.props.accessibilityLabel).toBe(
-      `${strings.kitchen.markAsDone} ORD-2633`,
+      `${strings.kitchen.markAsDelivered} ORD-2633`,
     );
     expect(
-      button.findByProps({ children: strings.kitchen.markAsDone }),
+      button.findByProps({ children: strings.kitchen.markAsDelivered }),
     ).toBeDefined();
 
     act(() => {
       button.props.onPress();
     });
     expect(onMarkDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows only the loader while marking an order delivered', async () => {
+    const tree = await renderCard(ORDER, {
+      onMarkDone: jest.fn(),
+      markingDone: true,
+      showStatusActions: true,
+    });
+    const button = tree.root.findByProps({
+      testID: 'mark-done-ORD-2633',
+    });
+
+    expect(button.findAllByType(ActivityIndicator)).toHaveLength(1);
+    expect(
+      button.findAllByProps({ children: strings.kitchen.markAsDelivered }),
+    ).toHaveLength(0);
   });
 
   it('maps the Done status to the Done badge (FR-012)', async () => {
@@ -664,7 +681,7 @@ describe('OrderCard', () => {
     expect(mockResolveUserContact).not.toHaveBeenCalled();
   });
   describe('kitchen Accept / Cancel actions (refund feature flag)', () => {
-    it('keeps the single Mark as Done action when the flag is off', async () => {
+    it('keeps the single Mark as Delivered action when the flag is off', async () => {
       const tree = await renderCard(ORDER, {
         onMarkDone: jest.fn(),
         showStatusActions: true,
@@ -683,7 +700,7 @@ describe('OrderCard', () => {
       ).toThrow();
     });
 
-    it('offers Cancel and Accept instead of Mark as Done when the flag is on', async () => {
+    it('offers Cancel and Accept instead of Mark as Delivered when the flag is on', async () => {
       mockRefundFeature = true;
       const onAccept = jest.fn();
       const onCancel = jest.fn();
@@ -718,7 +735,30 @@ describe('OrderCard', () => {
       expect(onCancel).toHaveBeenCalledTimes(1);
     });
 
-    it('offers only Mark as Done on an Accepted order and hides Cancel', async () => {
+    it('keeps Cancel enabled while Accept is in progress', async () => {
+      mockRefundFeature = true;
+      const onCancel = jest.fn();
+      const tree = await renderCard(ORDER, {
+        showStatusActions: true,
+        onAccept: jest.fn(),
+        onCancel,
+        accepting: true,
+      });
+      const cancel = tree.root.findByProps({
+        testID: 'cancel-order-ORD-2633',
+      });
+
+      expect(cancel.props.disabled).toBeFalsy();
+      expect(cancel.props.accessibilityState.disabled).toBeFalsy();
+
+      act(() => {
+        cancel.props.onPress();
+      });
+
+      expect(onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers only Mark as Delivered on an Accepted order and hides Cancel', async () => {
       mockRefundFeature = true;
       const tree = await renderCard(
         { ...ORDER, status: 'Accepted' },
@@ -795,7 +835,7 @@ describe('OrderCard', () => {
       ).toBeDefined();
     });
 
-    it('disables both actions while a transition is in flight', async () => {
+    it('keeps Cancel enabled while Accept is in flight', async () => {
       mockRefundFeature = true;
       const tree = await renderCard(ORDER, {
         onMarkDone: jest.fn(),
@@ -812,7 +852,7 @@ describe('OrderCard', () => {
       expect(
         tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }).props
           .disabled,
-      ).toBe(true);
+      ).toBeFalsy();
       expect(
         tree.root.findByProps({ children: strings.kitchen.accepting }),
       ).toBeDefined();
