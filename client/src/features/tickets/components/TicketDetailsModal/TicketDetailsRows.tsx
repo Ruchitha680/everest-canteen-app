@@ -13,9 +13,27 @@ interface DetailRowProps {
   styles: TicketDetailsStyles;
   icon?: string;
   testID?: string;
+  description?: boolean;
 }
 
-function DetailRow({ label, value, styles, icon, testID }: DetailRowProps) {
+function DetailRow({
+  label,
+  value,
+  styles,
+  icon,
+  testID,
+  description,
+}: DetailRowProps) {
+  if (description) {
+    return (
+      <View style={styles.descriptionBlock}>
+        <Text style={styles.detailLabel}>{label}</Text>
+        <Text style={styles.descriptionValue} testID={testID}>
+          {value}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.row}>
       <Text style={styles.detailLabel}>{label}</Text>
@@ -37,6 +55,7 @@ interface TicketDetailRow {
   value: string;
   icon?: string;
   testID?: string;
+  description?: boolean;
 }
 
 export function TicketDetailsRows({
@@ -80,6 +99,7 @@ export function TicketDetailsRows({
     rows.push({
       label: strings.tickets.descriptionLabel,
       value: ticket.description,
+      description: true,
     });
   }
 
@@ -98,6 +118,7 @@ export function TicketDetailsRows({
             styles={styles}
             icon={row.icon}
             testID={row.testID}
+            description={row.description}
           />
         </Fragment>
       ))}

@@ -7,7 +7,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { TICKET_CATEGORIES } from '../../types';
 import { ReportIssueModal } from './ReportIssueModal';
-import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() },
@@ -112,16 +111,23 @@ describe('ReportIssueModal', () => {
     expect(findOne(tree, 'report-location').props.placeholder).toBe(
       strings.tickets.locationPlaceholder,
     );
-    const trigger = findOne(tree, 'report-category');
-    const triggerText = trigger.findAllByType(Text)[0]?.props.children;
-    const defaultCategory = TICKET_CATEGORIES.find(
-      (c) => c.id === 'electrician',
-    );
-    expect(triggerText).toContain(defaultCategory!.label);
-    await pressSelectTrigger(tree, 'report-category');
     for (const category of TICKET_CATEGORIES.filter((c) => c.id !== 'all')) {
       expect(exists(tree, `report-category-option-${category.id}`)).toBe(true);
     }
+    const defaultCategory = TICKET_CATEGORIES.find(
+      (c) => c.id === 'electrician',
+    );
+    expect(
+      findOne(tree, 'report-category-option-electrician').props
+        .accessibilityState,
+    ).toMatchObject({ selected: true });
+    expect(
+      findOne(tree, 'report-category-option-electrician').findByType(Text).props
+        .children,
+    ).toContain(defaultCategory!.label);
+    expect(
+      findOne(tree, 'report-category-option-plumber').props.accessibilityState,
+    ).toMatchObject({ selected: false });
   });
 
   it('blocks submit and keeps the dialog open when fields are blank', async () => {
@@ -154,8 +160,10 @@ describe('ReportIssueModal', () => {
 
   it('selects a different category from the options list', async () => {
     const { tree, onSubmit } = await renderModal();
-    await pressSelectTrigger(tree, 'report-category');
     await press(findOne(tree, 'report-category-option-plumber'));
+    expect(
+      findOne(tree, 'report-category-option-plumber').props.accessibilityState,
+    ).toMatchObject({ selected: true });
     await changeText(tree, 'report-title', 'Leaky tap');
     await changeText(tree, 'report-location', 'Kitchen');
     await changeText(tree, 'report-description', 'Water dripping');
@@ -388,14 +396,14 @@ describe('ReportIssueModal', () => {
   });
 
   describe('keyboard navigation', () => {
-    it('uses "next" on title/location and "done" on description', async () => {
+    it('uses "next" on title and "done" on description and location', async () => {
       const { tree } = await renderModal();
 
       expect(findOne(tree, 'report-title').props.returnKeyType).toBe('next');
-      expect(findOne(tree, 'report-location').props.returnKeyType).toBe('next');
       expect(findOne(tree, 'report-description').props.returnKeyType).toBe(
         'done',
       );
+      expect(findOne(tree, 'report-location').props.returnKeyType).toBe('done');
     });
 
     it('selects title text on focus for quick replacement', async () => {

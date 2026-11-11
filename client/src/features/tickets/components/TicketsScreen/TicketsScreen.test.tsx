@@ -19,7 +19,6 @@ import {
 } from '../../context/TicketsDataContext';
 import { STATUS_TABS, TICKET_CATEGORIES, type Ticket } from '../../types';
 import { TicketsScreen } from './TicketsScreen';
-import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 import {
   createTicketRequest,
   deleteTicketRequest,
@@ -414,8 +413,6 @@ describe('TicketsScreen', () => {
       findOne(tree, 'report-description').props.onChangeText('Under the sink');
     });
 
-    await pressSelectTrigger(tree, 'report-category');
-
     await act(async () => {
       findOne(tree, 'report-category-option-plumber').props.onPress();
     });
@@ -597,8 +594,6 @@ describe('TicketsScreen', () => {
           'Wobbling fixed',
         );
       });
-
-      await pressSelectTrigger(tree, 'report-category');
 
       await act(async () => {
         findOne(tree, 'report-category-option-plumber').props.onPress();

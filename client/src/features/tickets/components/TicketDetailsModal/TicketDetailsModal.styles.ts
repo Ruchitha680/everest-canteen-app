@@ -52,7 +52,7 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: spacing.md,
-      paddingVertical: spacing.sm,
+      paddingVertical: spacing.md,
     },
     divider: {
       height: StyleSheet.hairlineWidth,
@@ -73,6 +73,20 @@ export const createStyles = (
       flex: 2,
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
+      color: colors.text,
+    },
+    descriptionBlock: {
+      gap: spacing.sm,
+      padding: spacing.md,
+      marginTop: spacing.xs,
+      borderRadius: radius.field,
+      backgroundColor: colors.inputBg,
+    },
+    descriptionValue: {
+      ...typography.wrap,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[16],
       color: colors.text,
     },
     loadingOverlay: {
