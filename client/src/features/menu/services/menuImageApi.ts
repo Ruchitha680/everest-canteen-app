@@ -46,6 +46,38 @@ function resizeActions(asset: {
   ];
 }
 
+function isHeifAsset(asset: ImagePicker.ImagePickerAsset): boolean {
+  const mimeType = (asset.mimeType ?? asset.file?.type ?? '').toLowerCase();
+  const fileName = asset.fileName?.toLowerCase() ?? '';
+  return (
+    mimeType === 'image/heic' ||
+    mimeType === 'image/heif' ||
+    mimeType === 'image/heic-sequence' ||
+    mimeType === 'image/heif-sequence' ||
+    /\.(heic|heif)$/.test(fileName)
+  );
+}
+
+async function convertHeifForBrowser(
+  asset: ImagePicker.ImagePickerAsset,
+): Promise<string> {
+  const source = asset.file ?? (await (await fetch(asset.uri)).blob());
+  // Keep the browser-only decoder out of native runtime initialization.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const heic2anyModule = require('heic2any') as typeof import('heic2any');
+  const convertHeif = heic2anyModule.default;
+  const converted = await convertHeif({
+    blob: source,
+    toType: 'image/jpeg',
+    quality: JPEG_QUALITY,
+  });
+  const jpeg = Array.isArray(converted) ? converted[0] : converted;
+  if (!jpeg) {
+    throw new Error('The HEIC/HEIF photo did not contain a usable image.');
+  }
+  return URL.createObjectURL(jpeg);
+}
+
 export async function pickMenuImage(): Promise<PreparedMenuImage | null> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
@@ -69,8 +101,13 @@ export async function pickMenuImage(): Promise<PreparedMenuImage | null> {
   }
 
   let prepared: PreparedMenuImage;
+  let convertedUri: string | null = null;
   try {
-    const resized = await manipulateAsync(asset.uri, resizeActions(asset), {
+    const sourceUri =
+      Platform.OS === 'web' && isHeifAsset(asset)
+        ? (convertedUri = await convertHeifForBrowser(asset))
+        : asset.uri;
+    const resized = await manipulateAsync(sourceUri, resizeActions(asset), {
       compress: JPEG_QUALITY,
       format: SaveFormat.JPEG,
     });
@@ -80,6 +117,10 @@ export async function pickMenuImage(): Promise<PreparedMenuImage | null> {
       `Menu photo could not be processed: ${(error as Error).message}`,
     );
     throw new Error('That photo could not be processed. Try another one.');
+  } finally {
+    if (convertedUri) {
+      URL.revokeObjectURL(convertedUri);
+    }
   }
 
   return prepared;

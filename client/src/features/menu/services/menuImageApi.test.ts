@@ -17,6 +17,11 @@ jest.mock('expo-image-manipulator', () => ({
   SaveFormat: { JPEG: 'jpeg', PNG: 'png', WEBP: 'webp' },
 }));
 
+jest.mock('heic2any', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
 jest.mock('./menuApi', () => ({
   remoteSyncEnabled: jest.fn(),
   authHeaders: jest.fn(),
@@ -24,6 +29,7 @@ jest.mock('./menuApi', () => ({
 
 import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync } from 'expo-image-manipulator';
+import heic2any from 'heic2any';
 
 import { authHeaders, remoteSyncEnabled } from './menuApi';
 
@@ -32,11 +38,13 @@ const mockRequestPermissions = jest.mocked(
 );
 const mockLaunch = jest.mocked(ImagePicker.launchImageLibraryAsync);
 const mockManipulate = jest.mocked(manipulateAsync);
+const mockConvertHeic = jest.mocked(heic2any);
 const mockRemoteSyncEnabled = jest.mocked(remoteSyncEnabled);
 const mockAuthHeaders = jest.mocked(authHeaders);
 
 const ORIGINAL_SYNC = process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
 const ORIGINAL_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
+const ORIGINAL_URL = global.URL;
 
 const ITEM_ID = 'custom-1';
 
@@ -70,6 +78,14 @@ describe('menuImageApi', () => {
       value: originalPlatform,
       configurable: true,
     });
+    if (ORIGINAL_URL === undefined) {
+      delete (global as { URL?: typeof URL }).URL;
+    } else {
+      Object.defineProperty(global, 'URL', {
+        value: ORIGINAL_URL,
+        configurable: true,
+      });
+    }
     if (ORIGINAL_SYNC === undefined) {
       delete process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
     } else {
@@ -88,6 +104,8 @@ describe('menuImageApi', () => {
       width: number;
       height: number;
       mimeType: string;
+      fileName: string;
+      file: File;
     }> = {},
   ) {
     return {
@@ -277,6 +295,56 @@ describe('menuImageApi', () => {
       const picked = await expectPicked();
 
       expect(picked?.uri).toBe('file:///tmp/resized.jpg');
+    });
+
+    it('converts HEIC in the browser before resizing to JPEG', async () => {
+      Object.defineProperty(Platform, 'OS', {
+        value: 'web',
+        configurable: true,
+      });
+      const sourceFile = new File(['heic-data'], 'photo.heic', {
+        type: 'image/heic',
+      });
+      const convertedJpeg = new Blob(['jpeg-data'], { type: 'image/jpeg' });
+      mockRequestPermissions.mockResolvedValue({ granted: true } as never);
+      mockLaunch.mockResolvedValue(
+        pickerResult({
+          uri: 'blob:source-heic',
+          fileName: 'photo.heic',
+          mimeType: 'image/heic',
+          file: sourceFile,
+          width: 3000,
+          height: 2000,
+        }),
+      );
+      mockConvertHeic.mockResolvedValue(convertedJpeg);
+      const createObjectURL = jest.fn(() => 'blob:converted-jpeg');
+      const revokeObjectURL = jest.fn();
+      Object.defineProperty(global, 'URL', {
+        value: { createObjectURL, revokeObjectURL },
+        configurable: true,
+      });
+      mockManipulate.mockResolvedValue({
+        uri: 'blob:resized-jpeg',
+        width: 2048,
+        height: 1365,
+      });
+
+      const picked = await expectPicked();
+
+      expect(mockConvertHeic).toHaveBeenCalledWith({
+        blob: sourceFile,
+        toType: 'image/jpeg',
+        quality: 0.9,
+      });
+      expect(mockManipulate).toHaveBeenCalledWith(
+        'blob:converted-jpeg',
+        [{ resize: { width: 2048 } }],
+        { compress: 0.9, format: 'jpeg' },
+      );
+      expect(picked?.uri).toBe('blob:resized-jpeg');
+      expect(createObjectURL).toHaveBeenCalledWith(convertedJpeg);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:converted-jpeg');
     });
 
     it('surfaces a compression failure as a chef-facing error', async () => {
