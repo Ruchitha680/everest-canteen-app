@@ -2,14 +2,17 @@ import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
 import { File as ExpoFile } from 'expo-file-system';
+import strings from '../../../constants/strings.json';
 
 import { apiBaseUrl } from '../../../services/registrationApi';
 import { logger } from '../../../utils/logger';
 import { authHeaders, remoteSyncEnabled } from './menuApi';
 
-const MAX_DIMENSION = 2048;
+const MAX_UPLOAD_BYTES = 1 * 1024 * 1024;
 
-const JPEG_QUALITY = 0.9;
+const MAX_DIMENSIONS = [2048, 1600, 1280, 1024] as const;
+
+const JPEG_QUALITIES = [0.9, 0.8, 0.7, 0.6] as const;
 
 const UPLOAD_FILE_NAME = 'menu-photo.jpg';
 
@@ -29,21 +32,76 @@ function itemImageUrl(itemId: string): string {
 
 type ResizeAction = Parameters<typeof manipulateAsync>[1];
 
-function resizeActions(asset: {
-  width?: number | null;
-  height?: number | null;
-}): ResizeAction {
+function resizeActions(
+  asset: {
+    width?: number | null;
+    height?: number | null;
+  },
+  maxDimension: number,
+): ResizeAction {
   const width = asset.width ?? 0;
   const height = asset.height ?? 0;
-  if (!width || !height || Math.max(width, height) <= MAX_DIMENSION) {
+  if (!width || !height || Math.max(width, height) <= maxDimension) {
     return [];
   }
   return [
     {
       resize:
-        width >= height ? { width: MAX_DIMENSION } : { height: MAX_DIMENSION },
+        width >= height ? { width: maxDimension } : { height: maxDimension },
     },
   ];
+}
+
+async function encodedSize(uri: string): Promise<number | null> {
+  try {
+    const size =
+      Platform.OS === 'web'
+        ? (await (await fetch(uri)).blob()).size
+        : new ExpoFile(uri).size;
+    return typeof size === 'number' && Number.isFinite(size) && size > 0
+      ? size
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function discardOversizedIntermediate(uri: string, sourceUri: string): void {
+  if (uri === sourceUri) {
+    return;
+  }
+  if (Platform.OS === 'web') {
+    if (uri.startsWith('blob:')) {
+      URL.revokeObjectURL(uri);
+    }
+    return;
+  }
+  try {
+    new ExpoFile(uri).delete();
+  } catch {
+    // Cleanup is best-effort; a failed cleanup must not block another attempt.
+  }
+}
+
+async function encodeUnderLimit(
+  sourceUri: string,
+  asset: ImagePicker.ImagePickerAsset,
+): Promise<string> {
+  for (const maxDimension of MAX_DIMENSIONS) {
+    const actions = resizeActions(asset, maxDimension);
+    for (const quality of JPEG_QUALITIES) {
+      const encoded = await manipulateAsync(sourceUri, actions, {
+        compress: quality,
+        format: SaveFormat.JPEG,
+      });
+      const size = await encodedSize(encoded.uri);
+      if (size === null || size <= MAX_UPLOAD_BYTES) {
+        return encoded.uri;
+      }
+      discardOversizedIntermediate(encoded.uri, sourceUri);
+    }
+  }
+  throw new Error(strings.menu.itemPhotoProcessingError);
 }
 
 function isHeifAsset(asset: ImagePicker.ImagePickerAsset): boolean {
@@ -69,7 +127,7 @@ async function convertHeifForBrowser(
   const converted = await convertHeif({
     blob: source,
     toType: 'image/jpeg',
-    quality: JPEG_QUALITY,
+    quality: JPEG_QUALITIES[0],
   });
   const jpeg = Array.isArray(converted) ? converted[0] : converted;
   if (!jpeg) {
@@ -107,16 +165,19 @@ export async function pickMenuImage(): Promise<PreparedMenuImage | null> {
       Platform.OS === 'web' && isHeifAsset(asset)
         ? (convertedUri = await convertHeifForBrowser(asset))
         : asset.uri;
-    const resized = await manipulateAsync(sourceUri, resizeActions(asset), {
-      compress: JPEG_QUALITY,
-      format: SaveFormat.JPEG,
-    });
-    prepared = preparedMenuImageFromUri(resized.uri);
+    const encodedUri = await encodeUnderLimit(sourceUri, asset);
+    prepared = preparedMenuImageFromUri(encodedUri);
   } catch (error) {
     logger.warn(
       `Menu photo could not be processed: ${(error as Error).message}`,
     );
-    throw new Error('That photo could not be processed. Try another one.');
+    if (
+      error instanceof Error &&
+      error.message === strings.menu.itemPhotoProcessingError
+    ) {
+      throw error;
+    }
+    throw new Error(strings.menu.itemPhotoProcessingError);
   } finally {
     if (convertedUri) {
       URL.revokeObjectURL(convertedUri);

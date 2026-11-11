@@ -250,6 +250,7 @@
     "itemPhotoRemove": "Remove photo",
     "itemPhotoEmpty": "No photo",
     "itemPhotoAddFormats": "JPG, JPEG, PNG, HEIC or HEIF, up to 1 MB",
+    "itemPhotoProcessingError": "That photo could not be processed. Try another one.",
     "itemPhotoSyncOff": "Photos become available once menu sync is connected.",
     "minQuantityNote": "Min. qty {minQty}",
     "saveItem": "Save",
