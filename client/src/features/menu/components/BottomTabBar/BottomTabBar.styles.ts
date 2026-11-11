@@ -101,6 +101,7 @@ export const createStyles = (
       transform: [{ scale: dimensions.bottomTabBarPressedScale }],
     },
     iconWrap: {
+      position: 'relative',
       width: metrics.iconWrapWidth,
       height: metrics.iconWrapHeight,
       borderRadius: radius.statusPill,
@@ -147,9 +148,11 @@ export const createStyles = (
       ],
       alignItems: 'center',
       justifyContent: 'center',
+      flexShrink: 0,
       ...transition,
     },
     ordersBadgeText: {
+      flexShrink: 0,
       fontFamily: typography.family.bold,
       fontSize: typography.size[12],
       lineHeight: typography.lineHeight[12],
