@@ -31,7 +31,7 @@ export function CartSalesFooter({ totals, isCompact }: CartSalesFooterProps) {
         style={styles.feeDisclaimerIcon}
         testID="orders-fee-disclaimer-icon"
       />
-      <Text style={styles.feeDisclaimerText} numberOfLines={2}>
+      <Text style={styles.feeDisclaimerText}>
         {strings.orders.feeDisclaimer}
       </Text>
     </View>
