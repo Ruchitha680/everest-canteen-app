@@ -248,7 +248,7 @@
     "itemPhotoAdd": "Upload photo",
     "itemPhotoChange": "Change photo",
     "itemPhotoRemove": "Remove photo",
-    "itemPhotoEmpty": "Optional",
+    "itemPhotoEmpty": "No photo",
     "itemPhotoAddFormats": "JPG, JPEG, PNG, HEIC or HEIF, up to 1 MB",
     "itemPhotoSyncOff": "Photos become available once menu sync is connected.",
     "minQuantityNote": "Min. qty {minQty}",
