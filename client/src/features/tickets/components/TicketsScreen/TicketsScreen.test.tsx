@@ -182,26 +182,30 @@ const USER_LIST = [
   }),
 ];
 
+function screenTree(role: 'chef' | 'user', isCompact = false, enabled = true) {
+  return (
+    <SafeAreaProvider
+      initialMetrics={{
+        insets: { top: 0, bottom: 0, left: 0, right: 0 },
+        frame: { x: 0, y: 0, width: 0, height: 0 },
+      }}
+    >
+      <ThemeProvider>
+        <CartProvider>
+          <TicketsDataProvider enabled={enabled}>
+            <TicketsScreen role={role} isCompact={isCompact} />
+          </TicketsDataProvider>
+        </CartProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
 async function renderScreen(role: 'chef' | 'user', isCompact = false) {
   let tree!: renderer.ReactTestRenderer;
 
   await act(async () => {
-    tree = renderer.create(
-      <SafeAreaProvider
-        initialMetrics={{
-          insets: { top: 0, bottom: 0, left: 0, right: 0 },
-          frame: { x: 0, y: 0, width: 0, height: 0 },
-        }}
-      >
-        <ThemeProvider>
-          <CartProvider>
-            <TicketsDataProvider>
-              <TicketsScreen role={role} isCompact={isCompact} />
-            </TicketsDataProvider>
-          </CartProvider>
-        </ThemeProvider>
-      </SafeAreaProvider>,
-    );
+    tree = renderer.create(screenTree(role, isCompact));
   });
 
   return tree;
@@ -285,6 +289,50 @@ describe('TicketsScreen', () => {
     expect(
       containsTestId(list.props.ListEmptyComponent, 'tickets-loading'),
     ).toBe(true);
+  });
+
+  it('finishes loading after leaving during a pending load and returning', async () => {
+    mockSubscribe.mockClear();
+    mockSubscribe.mockImplementationOnce(() => () => {});
+    const tree = await renderScreen('user');
+
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+    expect(
+      containsTestId(
+        tree.root.findByType(FlatList).props.ListEmptyComponent,
+        'tickets-loading',
+      ),
+    ).toBe(true);
+
+    await act(async () => {
+      tree.update(screenTree('user', false, false));
+    });
+
+    expect(exists(tree, 'tickets-loading')).toBe(false);
+
+    mockSubscribe.mockImplementation((onTickets) => {
+      pushTickets = onTickets;
+      return () => {};
+    });
+
+    await act(async () => {
+      tree.update(screenTree('user', false, true));
+    });
+
+    expect(mockSubscribe).toHaveBeenCalledTimes(2);
+    expect(
+      containsTestId(
+        tree.root.findByType(FlatList).props.ListEmptyComponent,
+        'tickets-loading',
+      ),
+    ).toBe(true);
+
+    await act(async () => {
+      pushTickets(USER_LIST);
+    });
+
+    expect(exists(tree, 'tickets-loading')).toBe(false);
+    expect(exists(tree, 'ticket-card-TKT-100001')).toBe(true);
   });
 
   it('renders status tabs (Open selected by default) and category chips without All', async () => {
