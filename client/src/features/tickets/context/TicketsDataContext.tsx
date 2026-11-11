@@ -120,6 +120,7 @@ export function TicketsDataProvider({
 
   useEffect(() => {
     if (!enabled) {
+      setIsLoading(false);
       return undefined;
     }
     if (!remoteSyncEnabled() || !uid) {
