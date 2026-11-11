@@ -161,7 +161,6 @@ export function KitchenOrderList({
           </>
         ) : (
           <>
-            <Text style={styles.heading}>{strings.kitchen.title}</Text>
             {notice !== null ? (
               <Text style={styles.notice} testID="kitchen-notice">
                 {notice}
