@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -68,6 +69,7 @@ export interface MenuDataContextValue {
   categories: MenuCategory[];
   status: ServiceStatus;
   isMenuReady: boolean;
+  refreshMenu: () => void;
   isSavingStatus: boolean;
   toggleStatus: () => void;
   toggleItemAvailability: (itemId: string) => void;
@@ -84,13 +86,20 @@ const MenuDataContext = createContext<MenuDataContextValue | undefined>(
   undefined,
 );
 
-export function MenuDataProvider({ children }: { children: ReactNode }) {
+export function MenuDataProvider({
+  children,
+  waitForSession = false,
+}: {
+  children: ReactNode;
+  waitForSession?: boolean;
+}) {
   const [items, setItems] = useState<MenuItem[]>(MENU_ITEMS);
   const [categories, setCategories] = useState<MenuCategory[]>(MENU_CATEGORIES);
   const [status, setStatus] = useState<ServiceStatus>('open');
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [hasRestored, setHasRestored] = useState(false);
   const [isMenuReady, setIsMenuReady] = useState(false);
+  const [remoteRefresh, setRemoteRefresh] = useState(0);
   const pendingWritesRef = useRef(0);
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -98,6 +107,8 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   categoriesRef.current = categories;
   const statusRef = useRef(status);
   statusRef.current = status;
+  const isMenuReadyRef = useRef(isMenuReady);
+  isMenuReadyRef.current = isMenuReady;
 
   function hasPendingWrites(): boolean {
     return pendingWritesRef.current > 0;
@@ -113,6 +124,12 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   function trackWriteVoid(work: Promise<unknown>): void {
     void trackWrite(work);
   }
+
+  const refreshMenu = useCallback(() => {
+    if (hasRestored && !waitForSession && isMenuReadyRef.current) {
+      setRemoteRefresh((current) => current + 1);
+    }
+  }, [hasRestored, waitForSession]);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,6 +151,25 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       }
     });
 
+    void (async () => {
+      await Promise.allSettled([localMenu, localStatus, localCategories]);
+      if (cancelled) {
+        return;
+      }
+      setHasRestored(true);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hasRestored || waitForSession) {
+      return undefined;
+    }
+    let cancelled = false;
+    setIsMenuReady(false);
     const remoteReads = Promise.allSettled([
       (async () => {
         await seedRemoteMenuIfFirstRun(MENU_ITEMS);
@@ -143,14 +179,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       fetchAndCacheRemoteCategories(),
     ]);
 
-    void (async () => {
-      await Promise.allSettled([localMenu, localStatus, localCategories]);
-      if (cancelled) {
-        return;
-      }
-      setHasRestored(true);
-
-      const [remoteItems, remoteStatus, remoteCategories] = await remoteReads;
+    void remoteReads.then(([remoteItems, remoteStatus, remoteCategories]) => {
       if (cancelled) {
         return;
       }
@@ -175,12 +204,12 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       }
 
       setIsMenuReady(true);
-    })();
+    });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [hasRestored, waitForSession, remoteRefresh]);
 
   useEffect(() => {
     if (!hasRestored) {
@@ -422,6 +451,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       categories,
       status,
       isMenuReady,
+      refreshMenu,
       isSavingStatus,
       toggleStatus,
       toggleItemAvailability,
@@ -430,7 +460,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       addCategory,
       deleteCategory,
     }),
-    [items, categories, status, isMenuReady, isSavingStatus],
+    [items, categories, status, isMenuReady, refreshMenu, isSavingStatus],
   );
 
   return (
