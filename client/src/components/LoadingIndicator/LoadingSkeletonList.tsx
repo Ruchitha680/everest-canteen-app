@@ -1,9 +1,13 @@
-import { useMemo } from 'react';
-import { View } from 'react-native';
+import { useEffect, useMemo, useRef } from 'react';
+import { Animated, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { motion } from '../../theme/motion';
 import { LoadingIndicator } from './LoadingIndicator';
 
 type LoadingSkeletonVariant = 'menu' | 'order' | 'ticket';
+
+const SKELETON_PULSE_MIN_OPACITY = 0.55;
 
 interface LoadingSkeletonListProps {
   label: string;
@@ -11,8 +15,41 @@ interface LoadingSkeletonListProps {
   testID: string;
 }
 
-function SkeletonBlock({ style, testID }: { style: object; testID: string }) {
-  return <View style={style} testID={testID} />;
+function SkeletonBlock({
+  style,
+  testID,
+}: {
+  style: StyleProp<ViewStyle>;
+  testID: string;
+}) {
+  const reducedMotion = useReducedMotion();
+  const opacity = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      opacity.setValue(1);
+      return undefined;
+    }
+
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: SKELETON_PULSE_MIN_OPACITY,
+          duration: motion.duration.long1,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: motion.duration.long1,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [opacity, reducedMotion]);
+
+  return <Animated.View style={[style, { opacity }]} testID={testID} />;
 }
 
 export function LoadingSkeletonList({
