@@ -241,7 +241,7 @@
     "itemDescriptionPlaceholder": "e.g. Crispy dosa with potato filling",
     "itemPriceLabel": "Price (₹)",
     "itemPricePlaceholder": "0",
-    "itemQuantityLabel": "Quantity",
+    "itemQuantityLabel": "Minimum Quantity",
     "itemCategoryLabel": "Category",
     "itemCategoryPlaceholder": "Select a category",
     "itemPhotoLabel": "Item photo",
