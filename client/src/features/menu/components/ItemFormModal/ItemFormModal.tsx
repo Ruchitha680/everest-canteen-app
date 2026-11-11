@@ -164,6 +164,7 @@ export function ItemFormModal({
     numericPrice > 0 &&
     numericPrice <= 500 &&
     categoryId.length > 0;
+  const saveDisabled = !canSave || photoBusy || saving;
 
   const atMinQuantity = quantity <= QUANTITY_FLOOR;
   const atMaxQuantity = quantity >= QUANTITY_CEILING;
@@ -214,7 +215,7 @@ export function ItemFormModal({
   }
 
   function submit(): void {
-    if (submittingRef.current) {
+    if (submittingRef.current || photoBusy || saving) {
       return;
     }
     const nextErrors = validateDraft(
@@ -606,18 +607,21 @@ export function ItemFormModal({
             accessibilityLabel={
               openedMode ? strings.menu.saveItem : strings.menu.createItem
             }
-            accessibilityState={{ disabled: !canSave || saving, busy: saving }}
-            disabled={!canSave || saving}
+            accessibilityState={{
+              disabled: saveDisabled,
+              busy: photoBusy || saving,
+            }}
+            disabled={saveDisabled}
             onPress={submit}
             {...focusHandlers('save')}
             style={({ pressed }) => [
               styles.button,
               styles.primaryButton,
-              focusedControl === 'save' && canSave && !saving
+              focusedControl === 'save' && !saveDisabled
                 ? styles.buttonFocused
                 : null,
-              !canSave || saving ? styles.primaryButtonDisabled : null,
-              pressed && canSave && !saving ? styles.buttonPressed : null,
+              saveDisabled ? styles.primaryButtonDisabled : null,
+              pressed && !saveDisabled ? styles.buttonPressed : null,
             ]}
           >
             {saving ? (

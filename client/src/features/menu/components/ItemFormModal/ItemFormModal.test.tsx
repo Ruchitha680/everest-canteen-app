@@ -954,6 +954,36 @@ describe('ItemFormModal', () => {
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
     });
 
+    it('disables only Save while the selected image is being processed', async () => {
+      let release: (photo: typeof PREPARED_PHOTO) => void = () => {};
+      mockPickMenuImage.mockReturnValue(
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+      );
+      const onSave = jest.fn();
+      const { tree } = await renderModal({ onSave });
+      await fillValidItem(tree);
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+
+      expect(findOne(tree, 'form-save').props.disabled).toBe(true);
+      expect(findOne(tree, 'form-item-name').props.editable).not.toBe(false);
+      expect(findOne(tree, 'form-cancel').props.disabled).not.toBe(true);
+      await act(async () => {
+        findOne(tree, 'form-item-price').props.onSubmitEditing();
+      });
+      expect(onSave).not.toHaveBeenCalled();
+
+      await act(async () => {
+        release(PREPARED_PHOTO);
+      });
+
+      expect(findOne(tree, 'form-save').props.disabled).toBe(false);
+    });
+
     it('clears the spinner when the chef backs out of the picker', async () => {
       let release: (photo: null) => void = () => {};
       mockPickMenuImage.mockReturnValue(
@@ -1000,6 +1030,8 @@ describe('ItemFormModal', () => {
 
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
       expect(findOne(tree, 'form-save').props.disabled).toBe(true);
+      expect(findOne(tree, 'form-item-name').props.editable).not.toBe(false);
+      expect(findOne(tree, 'form-cancel').props.disabled).not.toBe(true);
       expect(() => findOne(tree, 'form-item-photo-busy')).toThrow();
       expect(findOne(tree, 'form-item-photo-change').props.disabled).toBe(
         false,
