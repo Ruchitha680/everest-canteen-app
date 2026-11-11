@@ -42,9 +42,7 @@ export function TicketCardHeader({
         onPress={onShowDetails ? () => onShowDetails(ticket.id) : undefined}
         style={styles.titlePressable}
       >
-        <Text numberOfLines={2} style={styles.title}>
-          {ticket.title}
-        </Text>
+        <Text style={styles.title}>{ticket.title}</Text>
       </Pressable>
       {canEdit || canDelete ? (
         <View style={styles.cardActions}>
