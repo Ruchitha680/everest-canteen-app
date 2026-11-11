@@ -87,10 +87,11 @@ export const createStyles = (
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
       paddingHorizontal: compact ? spacing.lg : spacing.xl,
-      paddingTop: spacing.xl + 4,
+      paddingTop: 0,
     },
     headerBar: {
       backgroundColor: colors.pageBg,
+      gap: spacing.md,
       paddingBottom: spacing.xxl,
     },
     list: {

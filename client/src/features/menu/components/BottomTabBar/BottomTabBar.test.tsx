@@ -170,10 +170,33 @@ describe('BottomTabBar', () => {
     const tree = await renderBar('menu', () => {}, 3);
     const badge = tree.root.findByProps({ testID: 'tab-orders-badge' });
 
-    expect(badge.findByProps({ children: 3 })).toBeDefined();
+    expect(badge.findByProps({ children: '3' })).toBeDefined();
     expect(badge.props.accessibilityLabel).toBe(
       strings.menu.navOrdersBadgeLabel.replace('{count}', '3'),
     );
+  });
+
+  it('shows the count through 99 and caps larger visual counts at 99+', async () => {
+    for (const [count, visible] of [
+      [1, '1'],
+      [2, '2'],
+      [10, '10'],
+      [99, '99'],
+      [100, '99+'],
+    ] as const) {
+      const tree = await renderBar('orders', () => {}, count);
+      const badge = tree.root.findByProps({ testID: 'tab-orders-badge' });
+      const badgeStyle = StyleSheet.flatten(badge.props.style);
+
+      expect(badge.findByProps({ children: visible })).toBeDefined();
+      expect(badgeStyle.flexShrink).toBe(0);
+      expect(badge.findByProps({ children: visible }).props.numberOfLines).toBe(
+        1,
+      );
+      expect(badge.props.accessibilityLabel).toBe(
+        strings.menu.navOrdersBadgeLabel.replace('{count}', String(count)),
+      );
+    }
   });
 
   it('hides the order count when it is zero or missing', async () => {
@@ -192,9 +215,12 @@ describe('BottomTabBar', () => {
       lightColors.navBadgeBg,
     );
     expect(
-      StyleSheet.flatten(lightBadge.findByProps({ children: 3 }).props.style)
+      StyleSheet.flatten(lightBadge.findByProps({ children: '3' }).props.style)
         .color,
     ).toBe(lightColors.navBadgeText);
+    expect(StyleSheet.flatten(lightBadge.props.style).boxShadow[0].color).toBe(
+      lightColors.navBadgeRing,
+    );
 
     const dark = await renderBar('menu', () => {}, 3, 'dark');
     const darkBadge = dark.root.findByProps({ testID: 'tab-orders-badge' });
@@ -202,9 +228,29 @@ describe('BottomTabBar', () => {
       darkColors.navBadgeBg,
     );
     expect(
-      StyleSheet.flatten(darkBadge.findByProps({ children: 3 }).props.style)
+      StyleSheet.flatten(darkBadge.findByProps({ children: '3' }).props.style)
         .color,
     ).toBe(darkColors.navBadgeText);
+    expect(StyleSheet.flatten(darkBadge.props.style).boxShadow[0].color).toBe(
+      darkColors.navBadgeRing,
+    );
+  });
+
+  it('anchors the badge inside the icon container for active and inactive tabs', async () => {
+    const inactive = await renderBar('menu', () => {}, 2);
+    const active = await renderBar('orders', () => {}, 2);
+
+    for (const tree of [inactive, active]) {
+      const badge = flatStyle(tree, 'tab-orders-badge');
+      const icon = flatStyle(tree, 'tab-icon-orders');
+
+      expect(badge.top).toBe(dimensions.bottomTabBarBadgeTopOffset);
+      expect(badge.right).toBe(dimensions.bottomTabBarBadgeRightInset);
+      expect(badge.top).toBeLessThan(0);
+      expect(badge.right).toBeLessThan(dimensions.bottomTabBarBadgeRingWidth);
+      expect(icon.position).toBe('relative');
+      expect(icon.overflow).toBe('visible');
+    }
   });
 
   it('uses theme-specific active icon and bar border colors', async () => {

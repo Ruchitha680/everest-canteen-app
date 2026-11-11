@@ -1,4 +1,5 @@
 export const dimensions = {
+  rootFontSize: 16,
   hairline: 1,
   backButtonSize: 36,
   headerHeight: 90,
@@ -57,7 +58,16 @@ export const dimensions = {
   bottomTabBarIconWrapHeight: 32,
   bottomTabBarIconWrapHeightMax: 36,
   bottomTabBarIconStrokeWidth: 1.75,
-  bottomTabBarBadgeMinSize: 18,
+  bottomTabBarBadgeMinSize: 19.2,
+  bottomTabBarBadgeRingWidth: 2.4,
+  bottomTabBarBadgeTopOffset: -4.8,
+  bottomTabBarBadgeRightInset: 1.6,
+  orderReorderButtonHeight: 46.4,
+  orderReorderButtonMinWidth: 160,
+  orderReorderButtonMaxWidth: 256,
+  orderReorderWideCardBreakpoint: 640,
+  orderReorderViewportFallbackBreakpoint: 768,
+  orderReorderFocusOffset: 2,
   bottomTabBarPressedScale: 0.97,
   bottomTabBarDisabledOpacity: 0.5,
 } as const;

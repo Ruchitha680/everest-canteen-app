@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import {
 import { useMenuData } from '../../../menu/context/MenuDataContext';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
+import { SearchInput } from '../../../menu/components/SearchInput/SearchInput';
 import { OrderCancellationDialog } from '../OrderCancellationDialog/OrderCancellationDialog';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -42,6 +43,23 @@ import {
 const STATUS_TABS: StatusTab[] = ['ongoing', 'delivered', 'cancelled'];
 const TABS_COMPACT_WIDTH = 400;
 
+function filterOrdersByQuery(orders: OrderSummary[], query: string) {
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+
+  if (!normalizedQuery) {
+    return orders;
+  }
+
+  return orders.filter(
+    (order) =>
+      order.orderId.toLocaleLowerCase().includes(normalizedQuery) ||
+      order.userName?.toLocaleLowerCase().includes(normalizedQuery) ||
+      order.items.some((item) =>
+        item.name.toLocaleLowerCase().includes(normalizedQuery),
+      ),
+  );
+}
+
 export function OrdersScreen() {
   const session = useSession();
   const theme = useTheme();
@@ -53,6 +71,7 @@ export function OrdersScreen() {
   const cart = useCart();
   const { width } = useWindowDimensions();
   const compactTabs = width < TABS_COMPACT_WIDTH;
+  const [searchQuery, setSearchQuery] = useState('');
 
   const styles = useMemo(
     () => createStyles(theme, { compact: compactTabs }),
@@ -129,6 +148,26 @@ export function OrdersScreen() {
     return cancelled.sort(compareNewestFirst);
   }, [orders]);
 
+  const visibleOngoingOrders = useMemo(
+    () => filterOrdersByQuery(ongoingOrders, searchQuery),
+    [ongoingOrders, searchQuery],
+  );
+  const visibleDoneOrders = useMemo(
+    () => filterOrdersByQuery(doneOrders, searchQuery),
+    [doneOrders, searchQuery],
+  );
+  const visibleCancelledOrders = useMemo(
+    () => filterOrdersByQuery(cancelledOrders, searchQuery),
+    [cancelledOrders, searchQuery],
+  );
+  const searchPlaceholder =
+    ordersLoaded && ongoingOrders.length === 0
+      ? strings.orders.searchByOrderOrEmployeePlaceholder
+      : strings.orders.searchPlaceholder;
+  const searchEmptyMessage = searchQuery.trim()
+    ? strings.orders.searchNoResults
+    : null;
+
   if (!isRole(session.role)) {
     return <Redirect href="/sign-in" />;
   }
@@ -137,6 +176,11 @@ export function OrdersScreen() {
     <View style={styles.screen}>
       <View style={styles.body}>
         <View style={styles.headerBar} testID="orders-filter-bar">
+          <SearchInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder={searchPlaceholder}
+          />
           <SegmentedToggle
             options={STATUS_TABS.map((tab) => ({
               key: tab,
@@ -167,9 +211,11 @@ export function OrdersScreen() {
           >
             {statusTab === 'delivered' ? (
               <OrdersTabList
-                orders={doneOrders}
+                orders={visibleDoneOrders}
                 loaded={ordersLoaded}
-                emptyMessage={strings.orders.deliveredEmpty}
+                emptyMessage={
+                  searchEmptyMessage ?? strings.orders.deliveredEmpty
+                }
                 testIDPrefix="orders-delivered"
                 animateRows
                 onReorder={session.role === 'chef' ? undefined : handleReorder}
@@ -177,9 +223,11 @@ export function OrdersScreen() {
               />
             ) : statusTab === 'cancelled' ? (
               <OrdersTabList
-                orders={cancelledOrders}
+                orders={visibleCancelledOrders}
                 loaded={ordersLoaded}
-                emptyMessage={strings.orders.cancelledEmpty}
+                emptyMessage={
+                  searchEmptyMessage ?? strings.orders.cancelledEmpty
+                }
                 testIDPrefix="orders-cancelled"
                 onReorder={session.role === 'chef' ? undefined : handleReorder}
                 reorderTone="plain"
@@ -205,9 +253,11 @@ export function OrdersScreen() {
                 ) : null}
 
                 <OrdersTabList
-                  orders={ongoingOrders}
+                  orders={visibleOngoingOrders}
                   loaded={ordersLoaded}
-                  emptyMessage={strings.orders.activeEmpty}
+                  emptyMessage={
+                    searchEmptyMessage ?? strings.orders.activeEmpty
+                  }
                   testIDPrefix="orders-active"
                   onCancelOrder={customerCancel.requestCancel}
                   canCancelOrder={customerCancel.canCancel}

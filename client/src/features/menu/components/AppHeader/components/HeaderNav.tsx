@@ -1,6 +1,7 @@
 import { AppText as Text } from '../../../../../components/AppText/AppText';
 import { Pressable, View } from 'react-native';
 import type { MenuTab } from '../../../types';
+import { formatOrdersCount } from '../../../../../constants/orders';
 import strings from '../../../../../constants/strings.json';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useMemo } from 'react';
@@ -32,6 +33,7 @@ export function HeaderNav({
     () => createStyles(theme, { compact, topInset }),
     [theme, compact, topInset],
   );
+  const visibleOrdersCount = formatOrdersCount(ordersCount);
   return (
     <View style={styles.navRow} testID="desktop-nav">
       {NAV_TABS.map((tab) => {
@@ -64,8 +66,17 @@ export function HeaderNav({
             </Text>
 
             {tab.id === 'orders' && ordersCount > 0 ? (
-              <View style={styles.ordersBadge} testID="nav-orders-badge">
-                <Text style={styles.ordersBadgeText}>{ordersCount}</Text>
+              <View
+                style={styles.ordersBadge}
+                testID="nav-orders-badge"
+                accessibilityLabel={strings.menu.navOrdersBadgeLabel.replace(
+                  '{count}',
+                  String(ordersCount),
+                )}
+              >
+                <Text numberOfLines={1} style={styles.ordersBadgeText}>
+                  {visibleOrdersCount}
+                </Text>
               </View>
             ) : null}
           </Pressable>

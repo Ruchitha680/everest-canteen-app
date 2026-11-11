@@ -21,6 +21,8 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
 }));
 
 import strings from '../../../../constants/strings.json';
+import { darkColors, lightColors } from '../../../../theme/colors';
+import { dimensions } from '../../../../theme/dimensions';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { spacing } from '../../../../theme/spacing';
 import type { Role } from '../../../auth/types';
@@ -40,12 +42,14 @@ let now = 1_000_000;
 async function renderHeader(
   role: Role = 'user',
   overrides: Record<string, unknown> = {},
+  colorScheme: 'light' | 'dark' = 'light',
 ): Promise<renderer.ReactTestRenderer> {
-  return renderElement(<AppHeader role={role} {...overrides} />);
+  return renderElement(<AppHeader role={role} {...overrides} />, colorScheme);
 }
 
 async function renderElement(
   element: React.ReactElement,
+  colorScheme: 'light' | 'dark' = 'light',
 ): Promise<renderer.ReactTestRenderer> {
   const wrapped = (
     <SafeAreaProvider
@@ -54,7 +58,7 @@ async function renderElement(
         frame: { x: 0, y: 0, width: 0, height: 0 },
       }}
     >
-      <ThemeProvider colorScheme="light">{element}</ThemeProvider>
+      <ThemeProvider colorScheme={colorScheme}>{element}</ThemeProvider>
     </SafeAreaProvider>
   );
   let tree!: renderer.ReactTestRenderer;
@@ -263,12 +267,43 @@ describe('AppHeader avatar navigation', () => {
 describe('AppHeader order count', () => {
   it('renders the ongoing order count on the Orders nav pill', async () => {
     const tree = await renderHeader('user', { ordersCount: 2 });
-    const badges = tree.root.findAllByProps({ testID: 'nav-orders-badge' });
+    const badge = tree.root.findByProps({ testID: 'nav-orders-badge' });
 
-    expect(badges.length).toBeGreaterThan(0);
-    expect(
-      badges.some((badge) => badge.findAllByProps({ children: 2 }).length > 0),
-    ).toBe(true);
+    expect(badge.findByProps({ children: '2' })).toBeDefined();
+    expect(badge.props.accessibilityLabel).toBe(
+      strings.menu.navOrdersBadgeLabel.replace('{count}', '2'),
+    );
+    expect(StyleSheet.flatten(badge.props.style).boxShadow[0].color).toBe(
+      lightColors.navBadgeRing,
+    );
+    expect(StyleSheet.flatten(badge.props.style).top).toBe(
+      dimensions.bottomTabBarBadgeTopOffset,
+    );
+    expect(StyleSheet.flatten(badge.props.style).right).toBe(
+      dimensions.bottomTabBarBadgeRightInset,
+    );
+    expect(StyleSheet.flatten(badge.props.style).top).toBeLessThan(0);
+    expect(StyleSheet.flatten(badge.props.style).right).toBeLessThan(
+      dimensions.bottomTabBarBadgeRingWidth,
+    );
+  });
+
+  it('uses the dark theme ring in wide navigation', async () => {
+    const tree = await renderHeader('user', { ordersCount: 2 }, 'dark');
+    const badge = tree.root.findByProps({ testID: 'nav-orders-badge' });
+
+    expect(StyleSheet.flatten(badge.props.style).boxShadow[0].color).toBe(
+      darkColors.navBadgeRing,
+    );
+  });
+
+  it('keeps wide navigation badge counts readable and capped at 99+', async () => {
+    const tree = await renderHeader('user', { ordersCount: 120 });
+    const badge = tree.root.findByProps({ testID: 'nav-orders-badge' });
+
+    expect(badge.findByProps({ children: '99+' })).toBeDefined();
+    expect(badge.findByProps({ children: '99+' }).props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(badge.props.style).flexShrink).toBe(0);
   });
 
   it('hides the count when it is zero', async () => {

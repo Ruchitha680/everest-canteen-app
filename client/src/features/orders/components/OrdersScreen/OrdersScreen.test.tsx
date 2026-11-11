@@ -180,6 +180,109 @@ async function renderOrders(
 }
 
 describe('OrdersScreen', () => {
+  it('searches the active order list by order number and item name', async () => {
+    const ongoing: OrderSummary = {
+      orderId: 'ORD-SEARCH-1',
+      uid: 'user-1',
+      userName: 'Ruchitha Employee',
+      status: 'Confirmed',
+      createdAt: '2026-08-24T03:00:00.000Z',
+      items: [
+        {
+          itemId: 'snacks-poha',
+          name: 'Poha',
+          unitPriceRupees: 20,
+          quantity: 1,
+          lineAmountPaise: 2000,
+        },
+      ],
+      amountPaise: 2000,
+      currency: 'INR',
+    };
+    const other: OrderSummary = {
+      ...ongoing,
+      orderId: 'ORD-OTHER',
+      items: [],
+    };
+    mockStoredUserOrders = [ongoing, other];
+    mockListOrders.mockResolvedValue({ orders: [ongoing, other] });
+
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    const search = tree.root.findByProps({ testID: 'menu-search-input' });
+    expect(search.props.placeholder).toBe(strings.orders.searchPlaceholder);
+
+    act(() => {
+      search.props.onChangeText('poha');
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'order-card-ORD-SEARCH-1' }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-card-ORD-OTHER' }),
+    ).toThrow();
+
+    act(() => {
+      search.props.onChangeText('ORD-OTHER');
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'order-card-ORD-OTHER' }),
+    ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-card-ORD-SEARCH-1' }),
+    ).toThrow();
+
+    act(() => {
+      search.props.onChangeText('ruchitha employee');
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'order-card-ORD-SEARCH-1' }),
+    ).toBeDefined();
+  });
+
+  it('uses the employee search placeholder when there are no ongoing orders', async () => {
+    const delivered: OrderSummary = {
+      orderId: 'ORD-DELIVERED-SEARCH',
+      uid: 'user-1',
+      status: 'Done',
+      createdAt: '2026-08-24T03:00:00.000Z',
+      items: [],
+      amountPaise: 2000,
+      currency: 'INR',
+    };
+    mockStoredUserOrders = [delivered];
+    mockListOrders.mockResolvedValue({ orders: [delivered] });
+
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    act(() => {
+      tree.root.findByProps({ testID: 'status-tab-delivered' }).props.onPress();
+    });
+
+    expect(
+      tree.root.findByProps({ testID: 'menu-search-input' }).props.placeholder,
+    ).toBe(strings.orders.searchByOrderOrEmployeePlaceholder);
+  });
+
   it('shows the delivered placeholder only while that tab is active', async () => {
     mockListOrders.mockResolvedValue({
       orders: [
@@ -987,7 +1090,7 @@ describe('OrdersScreen cancelled status tab', () => {
     ).toBeDefined();
   });
 
-  it('outlines the Reorder action on cancelled cards like the cancel action', async () => {
+  it('uses the shared solid Reorder style on cancelled cards', async () => {
     const tree = await renderWithHistory([
       cancelledOrder('ORD-CANCELLED', 0, '2026-08-24T03:00:00.000Z'),
     ]);
@@ -1003,8 +1106,8 @@ describe('OrdersScreen cancelled status tab', () => {
     });
     const style = StyleSheet.flatten(button.props.style({ pressed: false }));
 
-    expect(style.backgroundColor).toBe('transparent');
-    expect(style.borderColor).toBe(colors.cancelInk);
+    expect(style.backgroundColor).toBe(colors.orderReorderBg);
+    expect(style.borderWidth).toBe(0);
   });
 
   it('refetches from the API when the Cancelled tab opens, not just from cache', async () => {

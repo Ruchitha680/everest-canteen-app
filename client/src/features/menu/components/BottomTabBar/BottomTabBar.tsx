@@ -9,6 +9,7 @@ import {
 } from 'lucide-react-native';
 
 import { AppText as Text } from '../../../../components/AppText/AppText';
+import { formatOrdersCount } from '../../../../constants/orders';
 import strings from '../../../../constants/strings.json';
 import { useReducedMotion } from '../../../../hooks/useReducedMotion';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -40,6 +41,11 @@ export function BottomTabBar({
   const responsive = useResponsive();
   const { width } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
+  const visibleOrdersCount = formatOrdersCount(ordersCount);
+  const badgeLabel = strings.menu.navOrdersBadgeLabel.replace(
+    '{count}',
+    String(ordersCount),
+  );
 
   const metrics = useMemo(
     () => getBottomTabBarMetrics(theme, width),
@@ -66,10 +72,6 @@ export function BottomTabBar({
       {TABS.map((tab) => {
         const active = tab.id === activeTab;
         const Icon = tab.Icon;
-        const badgeLabel = strings.menu.navOrdersBadgeLabel.replace(
-          '{count}',
-          String(ordersCount),
-        );
         const ariaCurrentProps = active
           ? ({ 'aria-current': 'page' } as { 'aria-current': 'page' })
           : {};
@@ -109,7 +111,9 @@ export function BottomTabBar({
                   testID="tab-orders-badge"
                   accessibilityLabel={badgeLabel}
                 >
-                  <Text style={styles.ordersBadgeText}>{ordersCount}</Text>
+                  <Text numberOfLines={1} style={styles.ordersBadgeText}>
+                    {visibleOrdersCount}
+                  </Text>
                 </View>
               ) : null}
             </View>

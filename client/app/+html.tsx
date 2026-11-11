@@ -13,6 +13,10 @@ import {
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { ScrollViewStyleReset } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
+import { darkColors, lightColors } from '../src/theme/colors';
+import { dimensions } from '../src/theme/dimensions';
+
+const rem = (value: number): string => `${value / dimensions.rootFontSize}rem`;
 
 const FONT_FACES: { family: string; src: string | number; weight: number }[] = [
   {
@@ -69,6 +73,10 @@ const FONT_FACE_CSS = FONT_FACES.map(
     )}) format("truetype");font-display:block}`,
 ).join('');
 
+const ORDER_CARD_REORDER_CSS = `[data-testid^="order-card-"]{container-type:inline-size;container-name:order-card;}@container order-card (min-width:${rem(dimensions.orderReorderWideCardBreakpoint)}){[data-testid^="reorder-order-"]{width:auto!important;min-width:${rem(dimensions.orderReorderButtonMinWidth)};max-width:${rem(dimensions.orderReorderButtonMaxWidth)};align-self:flex-end!important;}}@supports not (container-type:inline-size){@media(min-width:${rem(dimensions.orderReorderViewportFallbackBreakpoint)}){[data-testid^="order-card-"] [data-testid^="reorder-order-"]{width:auto!important;min-width:${rem(dimensions.orderReorderButtonMinWidth)};max-width:${rem(dimensions.orderReorderButtonMaxWidth)};align-self:flex-end!important;}}}[data-testid^="reorder-order-"]:focus-visible{outline:${rem(dimensions.focusRingWidth)} solid var(--e-canteen-reorder-focus);outline-offset:${rem(dimensions.orderReorderFocusOffset)};}[data-testid^="reorder-order-"]:disabled{cursor:not-allowed;}`;
+
+const ORDER_CARD_REORDER_THEME_CSS = `:root{--e-canteen-reorder-focus:${lightColors.focus};}@media(prefers-color-scheme:dark){:root{--e-canteen-reorder-focus:${darkColors.focus};}}`;
+
 export default function RootLayout({ children }: PropsWithChildren) {
   return (
     <html lang="en">
@@ -102,6 +110,12 @@ export default function RootLayout({ children }: PropsWithChildren) {
           />
         ))}
         <style id="e-canteen-web-fonts">{FONT_FACE_CSS}</style>
+        <style id="e-canteen-order-reorder-theme">
+          {ORDER_CARD_REORDER_THEME_CSS}
+        </style>
+        <style id="e-canteen-order-reorder-layout">
+          {ORDER_CARD_REORDER_CSS}
+        </style>
         {/* iOS 16.4+ web push only works for web apps added to the Home
             Screen (standalone). These tags make the app installable and tell
             iOS to run it as a standalone PWA so the browser Notification

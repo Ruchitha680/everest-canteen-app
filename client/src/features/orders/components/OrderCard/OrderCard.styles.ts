@@ -8,6 +8,7 @@ export const createStyles = ({
   spacing,
   typography,
   shadow,
+  dimensions,
 }: Theme) =>
   StyleSheet.create({
     card: {
@@ -353,10 +354,37 @@ export const createStyles = ({
       backgroundColor: 'transparent',
       borderColor: colors.cancelInk,
     },
+    footerReorder: {
+      width: '100%',
+      height: dimensions.orderReorderButtonHeight,
+      minHeight: dimensions.orderReorderButtonHeight,
+      borderWidth: 0,
+      borderColor: colors.orderReorderBg,
+      borderRadius: radius.orderReorderButton,
+      backgroundColor: colors.orderReorderBg,
+      paddingHorizontal: spacing.md,
+    },
+    footerReorderHovered: {
+      backgroundColor: colors.orderReorderHover,
+    },
+    footerReorderPressed: {
+      backgroundColor: colors.orderReorderPressed,
+    },
+    footerReorderDisabled: {
+      backgroundColor: colors.disabledSurface,
+    },
     footerPlainLabel: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: colors.cancelInk,
+    },
+    footerReorderLabel: {
+      fontFamily: typography.family.bold,
+      fontSize: typography.size[17],
+      color: colors.textOnAccent,
+    },
+    footerReorderDisabledLabel: {
+      color: colors.disabled,
     },
     footerLabel: {
       flexShrink: 1,

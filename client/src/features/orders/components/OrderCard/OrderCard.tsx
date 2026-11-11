@@ -87,6 +87,7 @@ export const OrderCard = memo(function OrderCard({
   const { getIdToken } = useSession();
 
   const [resolved, setResolved] = useState<UserContact>({});
+  const [reorderHovered, setReorderHovered] = useState(false);
 
   useEffect(() => {
     if (!showContact) {
@@ -146,6 +147,9 @@ export const OrderCard = memo(function OrderCard({
     [statusView.tone, styles],
   );
   const actionBusy = accepting || cancelling;
+  const isReorderButton = footerButton?.label === strings.orders.reorderAction;
+  const isFooterDisabled =
+    Boolean(footerButton?.disabled) || Boolean(footerButton?.busy);
 
   const showHeaderCancel =
     actions.showCancel && Boolean(onCancel) && !footerButton;
@@ -526,17 +530,33 @@ export const OrderCard = memo(function OrderCard({
           }}
           accessibilityLabel={footerButton.accessibilityLabel}
           testID={footerButton.testID}
+          onHoverIn={
+            isReorderButton ? () => setReorderHovered(true) : undefined
+          }
+          onHoverOut={
+            isReorderButton ? () => setReorderHovered(false) : undefined
+          }
           style={({ pressed }) => [
             styles.footerBand,
-            footerButton.tone === 'cancel'
-              ? styles.footerCancel
-              : footerButton.tone === 'plain'
-                ? styles.footerPlain
-                : styles.footerAccent,
-            (footerButton.disabled || footerButton.busy) &&
-              styles.footerDisabled,
-            pressed && !footerButton.disabled && !footerButton.busy
-              ? styles.footerPressed
+            isReorderButton
+              ? styles.footerReorder
+              : footerButton.tone === 'cancel'
+                ? styles.footerCancel
+                : footerButton.tone === 'plain'
+                  ? styles.footerPlain
+                  : styles.footerAccent,
+            isReorderButton && reorderHovered && !isFooterDisabled
+              ? styles.footerReorderHovered
+              : null,
+            isReorderButton && isFooterDisabled
+              ? styles.footerReorderDisabled
+              : !isReorderButton && isFooterDisabled
+                ? styles.footerDisabled
+                : null,
+            pressed && !isFooterDisabled
+              ? isReorderButton
+                ? styles.footerReorderPressed
+                : styles.footerPressed
               : null,
           ]}
         >
@@ -544,9 +564,11 @@ export const OrderCard = memo(function OrderCard({
             <ActivityIndicator
               size="small"
               color={
-                footerButton.tone === 'accent'
-                  ? theme.colors.textOnAccent
-                  : theme.colors.cancelInk
+                isReorderButton && isFooterDisabled
+                  ? theme.colors.disabled
+                  : footerButton.tone === 'accent' || isReorderButton
+                    ? theme.colors.textOnAccent
+                    : theme.colors.cancelInk
               }
             />
           ) : null}
@@ -554,11 +576,16 @@ export const OrderCard = memo(function OrderCard({
             numberOfLines={1}
             style={[
               styles.footerLabel,
-              footerButton.tone === 'cancel'
-                ? styles.footerCancelLabel
-                : footerButton.tone === 'plain'
-                  ? styles.footerPlainLabel
-                  : styles.footerAccentLabel,
+              isReorderButton
+                ? styles.footerReorderLabel
+                : footerButton.tone === 'cancel'
+                  ? styles.footerCancelLabel
+                  : footerButton.tone === 'plain'
+                    ? styles.footerPlainLabel
+                    : styles.footerAccentLabel,
+              isReorderButton && isFooterDisabled
+                ? styles.footerReorderDisabledLabel
+                : null,
             ]}
           >
             {footerButton.busy
