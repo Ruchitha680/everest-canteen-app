@@ -19,7 +19,7 @@ jest.mock('firebase/auth', () => ({
 }));
 
 import { act } from 'react';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 
 const mockPendingRazorpayOrderId: string[] = [];
@@ -715,7 +715,9 @@ describe('CheckoutScreen', () => {
     ).toThrow();
   });
 
-  it('shows the redirect loader while Razorpay is opening', async () => {
+  it('keeps the loader until Razorpay opens, then shows checkout behind it on web', async () => {
+    const originalOS = Platform.OS;
+    Platform.OS = 'web';
     const tree = await renderCheckout();
     act(() => {
       tree.root.findByProps({ children: 'role' }).props.onPress();
@@ -726,7 +728,11 @@ describe('CheckoutScreen', () => {
 
     mockCreateCheckoutSession.mockResolvedValue(SESSION);
 
-    mockOpenCheckout.mockReturnValue(new Promise(() => {}));
+    let onRazorpayOpen: (() => void) | undefined;
+    mockOpenCheckout.mockImplementation((_session, options) => {
+      onRazorpayOpen = options?.onOpen;
+      return new Promise(() => {});
+    });
 
     await act(async () => {
       tree.root.findByProps({ testID: 'place-order-button' }).props.onPress();
@@ -738,14 +744,24 @@ describe('CheckoutScreen', () => {
     expect(
       tree.root.findByProps({ testID: 'payment-redirect-overlay' }),
     ).toBeDefined();
+    expect(() => tree.root.findByProps({ testID: 'checkout-shell' })).toThrow();
+
+    await act(async () => {
+      onRazorpayOpen?.();
+    });
+
+    expect(tree.root.findByProps({ testID: 'checkout-shell' })).toBeDefined();
+    expect(tree.root.findByProps({ children: 'Aloo Paratha' })).toBeDefined();
     expect(
-      tree.root.findByProps({
-        children: strings.payments.redirectingToPayment,
-      }),
+      tree.root.findByProps({ testID: 'place-order-button' }),
     ).toBeDefined();
+    expect(() =>
+      tree.root.findByProps({ testID: 'payment-redirect-overlay' }),
+    ).toThrow();
     expect(() =>
       tree.root.findByProps({ testID: 'order-processing' }),
     ).toThrow();
+    Platform.OS = originalOS;
   });
 
   it('shows the cancellation message as soon as Razorpay is dismissed', async () => {
