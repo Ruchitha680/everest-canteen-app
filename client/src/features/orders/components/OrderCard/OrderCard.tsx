@@ -1,6 +1,6 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { LoadingArc } from '../../../../components/LoadingIndicator/LoadingArc';
 
 import type { OrderSummary } from '../../types';
@@ -77,7 +77,11 @@ export const OrderCard = memo(function OrderCard({
   chefOngoingView = false,
 }: OrderCardProps) {
   const theme = useTheme();
+  const { width: viewportWidth } = useWindowDimensions();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const useCompactCancelButton =
+    Platform.OS === 'web' &&
+    viewportWidth >= theme.dimensions.desktopBreakpoint;
   const { flags } = useFeatureFlags();
   const statusView = resolveOrderStatusView(order.status);
   const actions = resolveOrderActions({
@@ -543,6 +547,15 @@ export const OrderCard = memo(function OrderCard({
           }
           style={({ pressed }) => [
             styles.footerBand,
+            footerButton.tone === 'cancel' && useCompactCancelButton
+              ? styles.footerCancelCompact
+              : null,
+            footerButton.tone === 'cancel' && useCompactCancelButton
+              ? styles.footerCancelWeb
+              : null,
+            footerButton.tone === 'cancel' && !useCompactCancelButton
+              ? styles.footerCancelMobile
+              : null,
             isReorderButton
               ? styles.footerReorder
               : footerButton.tone === 'cancel'

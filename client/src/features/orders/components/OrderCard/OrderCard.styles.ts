@@ -340,6 +340,17 @@ export const createStyles = ({
       backgroundColor: 'transparent',
       borderColor: colors.cancelInk,
     },
+    footerCancelCompact: {
+      width: 160,
+      minHeight: 44,
+      paddingHorizontal: spacing.md,
+    },
+    footerCancelWeb: {
+      alignSelf: 'flex-end',
+    },
+    footerCancelMobile: {
+      width: '100%',
+    },
     footerCancelLabel: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
