@@ -514,6 +514,8 @@
     "deleteFinalConfirmBody": "Once you confirm, this action cannot be undone.",
     "deleteFinalConfirmAction": "Delete",
     "deleteFinalCancelAction": "Cancel",
+    "deleteProcessingTitle": "Deleting your account",
+    "deleteProcessingMessage": "Please wait while we permanently delete your account.",
     "deleteOngoingOrdersTitle": "You can't delete your account yet",
     "deleteOngoingOrders": "You have ongoing orders that haven't been delivered yet. Please wait for them to complete, then you can delete your account.",
     "deleteError": "Something went wrong while deleting your account. Please try again.",
