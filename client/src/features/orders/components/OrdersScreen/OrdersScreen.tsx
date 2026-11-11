@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 
@@ -51,6 +51,7 @@ export function OrdersScreen() {
     paymentAmount?: string;
   }>();
   const cart = useCart();
+  const [paymentSuccessDismissed, setPaymentSuccessDismissed] = useState(false);
   const { width } = useWindowDimensions();
   const compactTabs = width < TABS_COMPACT_WIDTH;
 
@@ -81,7 +82,7 @@ export function OrdersScreen() {
   const { ongoingOrders } = useOngoingOrders(orders);
 
   const paymentSuccessPopup =
-    params.paymentSuccess === 'true'
+    params.paymentSuccess === 'true' && !paymentSuccessDismissed
       ? {
           variant: 'success' as const,
           title: strings.payments.paymentSuccessTitle,
@@ -94,10 +95,14 @@ export function OrdersScreen() {
       : null;
 
   const closePaymentSuccessPopup = useCallback(() => {
+    setPaymentSuccessDismissed(true);
+    router.setParams({ paymentSuccess: undefined, paymentAmount: undefined });
     router.replace(`/orders?role=${session.role}`);
   }, [router, session.role]);
 
   const keepBrowsingAfterPayment = useCallback(() => {
+    setPaymentSuccessDismissed(true);
+    router.setParams({ paymentSuccess: undefined, paymentAmount: undefined });
     router.replace(`/menu?role=${session.role}`);
   }, [router, session.role]);
 
