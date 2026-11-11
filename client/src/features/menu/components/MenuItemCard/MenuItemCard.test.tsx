@@ -344,7 +344,7 @@ describe('MenuItemCard', () => {
     ).toThrow();
   });
 
-  it('truncates long names to one line and descriptions to two', async () => {
+  it('shows full names and descriptions without line limits', async () => {
     const tree = await renderCard(
       <MenuItemCard item={availableItem} role="user" />,
     );
@@ -352,11 +352,11 @@ describe('MenuItemCard', () => {
     expect(
       tree.root.findByProps({ children: availableItem.name }).props
         .numberOfLines,
-    ).toBe(1);
+    ).toBeUndefined();
     expect(
       tree.root.findByProps({ children: availableItem.description }).props
         .numberOfLines,
-    ).toBe(2);
+    ).toBeUndefined();
   });
 
   it('labels the chef pill as Unavailable when the item is unavailable', async () => {
