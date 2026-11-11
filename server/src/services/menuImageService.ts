@@ -7,7 +7,7 @@ import type { ApiMenuItem } from '../types/menu';
 import { findMenuItem, updateMenuItem } from './menuService';
 import { MenuItemNotFoundError, ValidationError } from './menuService';
 
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 1 * 1024 * 1024;
 
 const OBJECT_PREFIX = 'menu-items';
 const STORAGE_HOST = 'firebasestorage.googleapis.com';
@@ -84,7 +84,7 @@ function assertUploadableImage(file: Express.Multer.File): void {
   assert(typeof file.size === 'number' && file.size > 0, 'image file is empty');
   assert(
     typeof file.size === 'number' && file.size <= MAX_IMAGE_BYTES,
-    'image must be 5 MB or smaller',
+    'image must be 1 MB or smaller',
   );
 }
 

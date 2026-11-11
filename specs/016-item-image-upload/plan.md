@@ -36,7 +36,7 @@ that mirrors the local preview into the menu list and is dropped once the upload
 | Status | Code | When |
 |---|---|---|
 | 200 | — | `{ imageUrl: "https://firebasestorage.googleapis.com/..." }` |
-| 400 | `VALIDATION` | missing file, non-image mime, over 5 MB |
+| 400 | `VALIDATION` | missing file, non-image mime, over 1 MB |
 | 401 | `UNAUTHORIZED` | missing chef authority |
 | 404 | `NOT_FOUND` | unknown item id |
 
@@ -68,7 +68,7 @@ stable. Upload sets `cacheControl: 'public,max-age=31536000,immutable'`.
 | File | Change |
 |---|---|
 | `config/firebase.ts` | **new** `getCanteenStorage()` — admin `Storage`, bucket from `FIREBASE_STORAGE_BUCKET` ?? project default, mirroring `getCanteenFirestore()` |
-| `middleware/uploadImage.ts` *(new)* | multer `memoryStorage`, `limits: { fileSize: 5 MB, files: 1 }`, `fileFilter` on `image/jpeg \| png \| webp` |
+| `middleware/uploadImage.ts` *(new)* | multer `memoryStorage`, `limits: { fileSize: 1 MB, files: 1 }`, `fileFilter` on `image/jpeg \| png \| webp` |
 | `services/menuImageService.ts` *(new)* | `uploadMenuItemImage(id, file)` → verify via `getMenuItem` (throws `MenuItemNotFoundError`), save to the bucket, return the public URL. `deleteMenuItemImageByUrl(imageUrl)` → no-op unless the URL resolves to a Storage path; swallows not-found |
 | `controllers/menuImageController.ts` *(new)* | `uploadMenuItemImageHandler` / `deleteMenuItemImageHandler`, mirroring `menuController.ts:65-81` (`hasChefAuthority` → `denyUnauthorized`, then `handleDomainError`). Maps multer's `LIMIT_FILE_SIZE` to `400 VALIDATION` |
 | `routes/index.ts` | register both routes with `requireAuth, requireChef` |
@@ -116,7 +116,7 @@ no component change. `menuRealtime.ts:48`, `MenuItemCard`, `useCartLines`, `Cart
 ## Risks
 
 - `expo-image-manipulator` on Web is the least certain piece; fallback is to skip the resize and
-  upload picker output directly (the 5 MB guard still applies).
+  upload picker output directly (the 1 MB guard still applies).
 - Web `FormData` needs a real `File`/`Blob`, not RN's `{uri}` shape — `expo-image-picker` supplies
   `asset.file` on Web, but this is the branch most likely to need a tweak.
 - Two new native modules mean Android must build through `expo run:android` / EAS, not Expo Go.

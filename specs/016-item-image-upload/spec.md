@@ -95,7 +95,7 @@ photo on every device.
 - **FR-004**: A newly chosen image MUST preview immediately, before the item is saved.
 - **FR-005**: The upload endpoint MUST be protected by the same auth + chef authority as every
   other menu mutation.
-- **FR-006**: The server MUST reject non-image content types and images over 5 MB with
+- **FR-006**: The server MUST reject non-image content types and images over 1 MB with
   `400 VALIDATION`.
 - **FR-007**: The server MUST reject an upload for an unknown item id with `404 NOT_FOUND`.
 - **FR-008**: On successful upload the server MUST write the public download URL into `imageUrl`
