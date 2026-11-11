@@ -122,7 +122,7 @@ function labelCount(tree: renderer.ReactTestRenderer, value: string): number {
     .filter((child): child is string => child === value).length;
 }
 
-describe('KitchenOrderList cooking request ("Incoming Orders")', () => {
+describe('KitchenOrderList cooking requests', () => {
   const BLOCK = 'kitchen-cooking-request-ORD-2222';
   const TOGGLE = 'kitchen-cooking-request-toggle-ORD-2222';
 

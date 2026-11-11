@@ -335,11 +335,18 @@ export function useKitchenQueueScreen() {
     } finally {
       inFlightRef.current.delete(order.orderId);
       accepting.end(order.orderId);
+      setNotice((current) =>
+        current === strings.kitchen.actionInProgress ? null : current,
+      );
     }
   }
 
   function requestCancel(order: OrderSummary): void {
     if (!refundFeatureEnabled || order.status !== 'Confirmed') {
+      return;
+    }
+    if (inFlightRef.current.has(order.orderId)) {
+      setNotice(strings.kitchen.actionInProgress);
       return;
     }
     setNotice(null);
@@ -357,8 +364,13 @@ export function useKitchenQueueScreen() {
     if (!order || !cancellationReason) {
       return;
     }
+    if (inFlightRef.current.has(order.orderId)) {
+      setNotice(strings.kitchen.actionInProgress);
+      return;
+    }
     setPendingCancelOrder(null);
-    if (!session.uid || inFlightRef.current.has(order.orderId)) {
+    if (!session.uid) {
+      setNotice(strings.kitchen.signInRequired);
       return;
     }
     inFlightRef.current.add(order.orderId);
@@ -390,6 +402,9 @@ export function useKitchenQueueScreen() {
     } finally {
       inFlightRef.current.delete(order.orderId);
       cancelling.end(order.orderId);
+      setNotice((current) =>
+        current === strings.kitchen.actionInProgress ? null : current,
+      );
     }
   }
 

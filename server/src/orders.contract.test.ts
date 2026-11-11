@@ -438,7 +438,7 @@ describe('payments & orders contract', () => {
     });
   });
 
-  describe('PATCH /api/v1/orders/:orderId/status (009 mark as done)', () => {
+  describe('PATCH /api/v1/orders/:orderId/status (009 mark as delivered)', () => {
     const CHEF_TOKEN = { Authorization: 'Bearer chef-token' };
     const DONE_BODY = { status: 'Done' };
 

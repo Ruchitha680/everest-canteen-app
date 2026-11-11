@@ -243,7 +243,7 @@ beforeEach(() => {
 });
 
 describe('KitchenScreen (009 chef queue)', () => {
-  it('shows the queue heading and empty state for a signed-in chef with no pending orders', async () => {
+  it('shows the queue filter and empty state for a chef with no pending orders', async () => {
     const tree = await renderKitchen();
 
     act(() => {
@@ -251,7 +251,7 @@ describe('KitchenScreen (009 chef queue)', () => {
     });
 
     expect(
-      tree.root.findByProps({ children: strings.kitchen.title }),
+      tree.root.findByProps({ testID: 'kitchen-filter-bar' }),
     ).toBeDefined();
 
     expect(tree.root.findByProps({ testID: 'kitchen-empty' })).toBeDefined();
@@ -772,7 +772,7 @@ describe('KitchenScreen (009 chef queue)', () => {
   });
 });
 
-describe('KitchenScreen mark-as-done (009 US2)', () => {
+describe('KitchenScreen mark-as-delivered (009 US2)', () => {
   async function renderWithQueue() {
     const tree = await renderKitchen();
 
@@ -791,7 +791,7 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
     mockMarkOrderDone.mockReset();
   });
 
-  it('renders a mark-as-done button per pending card', async () => {
+  it('renders a mark-as-delivered button per pending card', async () => {
     const tree = await renderWithQueue();
 
     const button = tree.root.findByProps({
@@ -799,12 +799,12 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
     });
 
     expect(button.props.accessibilityLabel).toBe(
-      `${strings.kitchen.markAsDone} ORD-2222`,
+      `${strings.kitchen.markAsDelivered} ORD-2222`,
     );
 
     expect(
       button.findByProps({
-        children: strings.kitchen.markAsDone,
+        children: strings.kitchen.markAsDelivered,
       }),
     ).toBeDefined();
   });
@@ -892,6 +892,47 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
         children: strings.kitchen.markDoneFailed,
       }),
     ).toBeDefined();
+  });
+
+  it('clears the busy state after a failure so the chef can retry', async () => {
+    mockMarkOrderDone.mockRejectedValueOnce(
+      new ApiError(0, 'NETWORK', 'offline'),
+    );
+
+    const tree = await renderWithQueue();
+
+    await act(async () => {
+      tree.root
+        .findByProps({
+          testID: 'mark-done-ORD-2222',
+        })
+        .props.onPress();
+    });
+
+    const button = tree.root.findByProps({
+      testID: 'mark-done-ORD-2222',
+    });
+
+    expect(button.props.disabled).toBe(false);
+    expect(button.props.accessibilityState.busy).toBe(false);
+    expect(
+      button.findByProps({ children: strings.kitchen.markAsDelivered }),
+    ).toBeDefined();
+
+    mockMarkOrderDone.mockResolvedValueOnce({
+      order: { ...ORDER_A, status: 'Done' },
+    });
+
+    jest.useFakeTimers();
+
+    await act(async () => {
+      button.props.onPress();
+      await jest.advanceTimersByTimeAsync(500);
+    });
+
+    jest.useRealTimers();
+
+    expect(mockMarkOrderDone).toHaveBeenCalledTimes(2);
   });
 
   it('treats a CONFLICT rejection as silent convergence', async () => {
@@ -1236,6 +1277,105 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
       ).toThrow();
 
       expect(mockAcceptOrder).toHaveBeenCalledWith('tok-1', 'ORD-2222');
+    });
+
+    it('shows a wait notice instead of opening the cancel dialog while Accept is in flight', async () => {
+      let resolveAccept!: (value: unknown) => void;
+      mockAcceptOrder.mockReturnValue(
+        new Promise((resolve) => {
+          resolveAccept = resolve;
+        }) as never,
+      );
+
+      const tree = await renderKitchen();
+
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      await act(async () => {
+        tree.root
+          .findByProps({ testID: 'accept-order-ORD-2222' })
+          .props.onPress();
+        tree.root
+          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .props.onPress();
+      });
+
+      expect(() =>
+        tree.root.findByProps({ testID: 'order-cancellation-dialog' }),
+      ).toThrow();
+
+      expect(
+        tree.root.findByProps({ testID: 'kitchen-notice' }).props.children,
+      ).toBe(strings.kitchen.actionInProgress);
+
+      await act(async () => {
+        resolveAccept({ order: { ...ORDER_A, status: 'Accepted' } });
+      });
+
+      expect(
+        tree.root.findAllByProps({ testID: 'kitchen-notice' }),
+      ).toHaveLength(0);
+    });
+
+    it('keeps the cancel dialog open and warns when confirming while Accept is in flight', async () => {
+      let resolveAccept!: (value: unknown) => void;
+      mockAcceptOrder.mockReturnValue(
+        new Promise((resolve) => {
+          resolveAccept = resolve;
+        }) as never,
+      );
+
+      const tree = await renderKitchen();
+
+      act(() => {
+        tree.root.findByProps({ children: 'role' }).props.onPress();
+      });
+
+      await act(async () => {
+        mockPushOrders?.([ORDER_A]);
+      });
+
+      act(() => {
+        tree.root
+          .findByProps({ testID: 'cancel-order-ORD-2222' })
+          .props.onPress();
+      });
+
+      await act(async () => {});
+
+      selectChefReason(tree);
+
+      await act(async () => {
+        tree.root
+          .findByProps({ testID: 'accept-order-ORD-2222' })
+          .props.onPress();
+      });
+
+      await act(async () => {
+        tree.root
+          .findByProps({ testID: 'confirm-delete-accept' })
+          .props.onPress();
+      });
+
+      expect(mockCancelOrder).not.toHaveBeenCalled();
+
+      expect(
+        tree.root.findByProps({ testID: 'order-cancellation-dialog' }),
+      ).toBeDefined();
+
+      expect(
+        tree.root.findByProps({ testID: 'kitchen-notice' }).props.children,
+      ).toBe(strings.kitchen.actionInProgress);
+
+      await act(async () => {
+        resolveAccept({ order: { ...ORDER_A, status: 'Accepted' } });
+      });
     });
 
     it('names the exact refund amount in the chef dialog', async () => {
