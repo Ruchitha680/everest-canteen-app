@@ -25,6 +25,7 @@ export const dimensions = {
   modalSheetMaxWidth: 420,
   modalDialogMaxWidth: 520,
   modalConfirmMaxWidth: 420,
+  orderCancellationDialogMaxWidth: 344,
   itemFormModalMaxWidth: 448,
   itemFormModalWideMaxWidth: 512,
   itemFormColumnsBreakpoint: 320,

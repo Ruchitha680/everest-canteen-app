@@ -6,9 +6,10 @@ export const createStyles = ({ colors, spacing, radius, typography }: Theme) =>
     content: { gap: spacing.sm, paddingBottom: 0 },
     title: { ...typography.textStyles.dialogTitle, color: colors.text },
     body: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.md,
-      lineHeight: typography.lineHeight[24],
+      ...typography.textStyles.bodyS,
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
+      letterSpacing: typography.letterSpacing.tight,
       color: colors.textSecondary,
     },
     reasons: { gap: spacing.sm },
@@ -33,20 +34,20 @@ export const createStyles = ({ colors, spacing, radius, typography }: Theme) =>
     actions: {
       flexDirection: 'row',
       gap: spacing.sm,
-      marginTop: spacing.xs,
+      marginTop: spacing.md,
     },
     button: {
       flex: 1,
       minWidth: 0,
-      minHeight: 52,
-      borderRadius: radius.card,
+      minHeight: 44,
+      borderRadius: radius.control,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: spacing.sm,
     },
     keepButton: {
-      borderWidth: 1.5,
-      borderColor: colors.border,
+      borderWidth: 1,
+      borderColor: colors.text,
       backgroundColor: colors.card,
     },
     confirmButton: {
@@ -63,7 +64,7 @@ export const createStyles = ({ colors, spacing, radius, typography }: Theme) =>
     confirmLabel: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
-      color: colors.dialogButtonText,
+      color: colors.onPrimary,
       textAlign: 'center',
     },
   });
