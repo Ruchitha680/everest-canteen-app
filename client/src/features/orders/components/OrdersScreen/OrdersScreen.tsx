@@ -1,10 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  Redirect,
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+} from 'expo-router';
 
 import { isRole } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
@@ -67,6 +72,7 @@ export function OrdersScreen({
 }) {
   const session = useSession();
   const theme = useTheme();
+  const navigation = useNavigation();
   const router = useRouter();
   const params = useLocalSearchParams<{
     paymentSuccess?: string;
@@ -96,6 +102,11 @@ export function OrdersScreen({
   const { orders, ordersLoaded, refreshOrders } = useOrdersHistory({
     statusTab,
   });
+
+  useEffect(
+    () => navigation.addListener('focus', refreshOrders),
+    [navigation, refreshOrders],
+  );
 
   const customerCancel = useCustomerCancel({ refreshOrders });
 
