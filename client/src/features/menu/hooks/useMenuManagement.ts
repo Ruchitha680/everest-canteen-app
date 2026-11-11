@@ -122,9 +122,6 @@ export function useMenuManagement({
     async (draft: ItemDraft) => {
       const isNew = formItem === 'new';
       const saved = saveItem(draft, isNew ? undefined : (formItem as string));
-      if (!draft.imagePreviewUri) {
-        setFormItem(null);
-      }
       const result = await saved;
       if (isNew && result?.itemId) {
         setScrollToItemId(result.itemId);
