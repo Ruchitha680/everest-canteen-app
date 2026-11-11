@@ -243,7 +243,7 @@ beforeEach(() => {
 });
 
 describe('KitchenScreen (009 chef queue)', () => {
-  it('shows the queue heading and empty state for a signed-in chef with no pending orders', async () => {
+  it('shows the queue filter and empty state for a chef with no pending orders', async () => {
     const tree = await renderKitchen();
 
     act(() => {
@@ -251,7 +251,7 @@ describe('KitchenScreen (009 chef queue)', () => {
     });
 
     expect(
-      tree.root.findByProps({ children: strings.kitchen.title }),
+      tree.root.findByProps({ testID: 'kitchen-filter-bar' }),
     ).toBeDefined();
 
     expect(tree.root.findByProps({ testID: 'kitchen-empty' })).toBeDefined();
@@ -799,12 +799,12 @@ describe('KitchenScreen mark-as-done (009 US2)', () => {
     });
 
     expect(button.props.accessibilityLabel).toBe(
-      `${strings.kitchen.markAsDone} ORD-2222`,
+      `${strings.kitchen.markAsDelivered} ORD-2222`,
     );
 
     expect(
       button.findByProps({
-        children: strings.kitchen.markAsDone,
+        children: strings.kitchen.markAsDelivered,
       }),
     ).toBeDefined();
   });
