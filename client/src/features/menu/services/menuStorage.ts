@@ -44,11 +44,13 @@ export async function loadMenuItems(): Promise<MenuItem[] | null> {
   }
 }
 
+export function isRemoteImageUrl(uri: string | null): uri is string {
+  return uri !== null && /^https?:\/\//.test(uri);
+}
+
 function withoutLocalImageUris(items: MenuItem[]): MenuItem[] {
   return items.map((item) =>
-    item.imageUrl !== null && !/^https?:\/\//.test(item.imageUrl)
-      ? { ...item, imageUrl: null }
-      : item,
+    isRemoteImageUrl(item.imageUrl) ? item : { ...item, imageUrl: null },
   );
 }
 
