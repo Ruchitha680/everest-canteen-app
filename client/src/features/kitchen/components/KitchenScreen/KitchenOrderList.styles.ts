@@ -13,13 +13,6 @@ export const createStyles = (
     list: {
       flex: 1,
     },
-    heading: {
-      fontFamily: typography.family.display,
-      fontSize: typography.size[22],
-      lineHeight: typography.lineHeight[22],
-      color: colors.heading,
-      marginBottom: spacing.lg,
-    },
     emptyShell: {
       backgroundColor: colors.card,
       borderWidth: 1,
