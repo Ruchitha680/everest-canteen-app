@@ -27,6 +27,8 @@ export function ProfileDeleteDialogs({
         confirmLabel={strings.profile.deleteConfirmAction}
         cancelLabel={strings.profile.deleteCancelAction}
         loading={deleteLoading}
+        loadingTitle={strings.profile.deleteProcessingTitle}
+        loadingMessage={strings.profile.deleteProcessingMessage}
         error={deleteError}
         errorTitle={
           deleteBlocked
