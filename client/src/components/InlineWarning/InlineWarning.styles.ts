@@ -6,7 +6,7 @@ export function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: theme.spacing.xs,
       paddingVertical: theme.spacing.xs,
       paddingHorizontal: theme.spacing.sm,
@@ -14,10 +14,10 @@ export function createStyles(theme: Theme) {
       borderRadius: theme.radius.control,
     },
     message: {
+      ...theme.typography.wrap,
       fontFamily: theme.typography.family.medium,
       fontSize: theme.typography.size.xs,
       color: theme.colors.warningText,
-      flexShrink: 1,
     },
   });
 }
