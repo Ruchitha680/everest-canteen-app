@@ -44,7 +44,7 @@ const mockAuthHeaders = jest.mocked(authHeaders);
 
 const ORIGINAL_SYNC = process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
 const ORIGINAL_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
-const ORIGINAL_URL = global.URL;
+const ORIGINAL_URL_DESCRIPTOR = Object.getOwnPropertyDescriptor(global, 'URL');
 
 const ITEM_ID = 'custom-1';
 
@@ -78,13 +78,10 @@ describe('menuImageApi', () => {
       value: originalPlatform,
       configurable: true,
     });
-    if (ORIGINAL_URL === undefined) {
-      delete (global as { URL?: typeof URL }).URL;
+    if (ORIGINAL_URL_DESCRIPTOR) {
+      Object.defineProperty(global, 'URL', ORIGINAL_URL_DESCRIPTOR);
     } else {
-      Object.defineProperty(global, 'URL', {
-        value: ORIGINAL_URL,
-        configurable: true,
-      });
+      Reflect.deleteProperty(global, 'URL');
     }
     if (ORIGINAL_SYNC === undefined) {
       delete process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
