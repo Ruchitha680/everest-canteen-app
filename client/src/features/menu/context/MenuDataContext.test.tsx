@@ -951,13 +951,33 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
       });
     });
 
-    it('resolves the save with the reason the server rejected the photo', async () => {
+    it('removes a newly created item when the server rejects its photo', async () => {
       routeFetch({ uploadOk: false });
-      await expect(saveAndAwait(NEW_WITH_PHOTO)).resolves.toEqual({
-        itemId: expect.any(String),
-        photoUrl: null,
-        photoError: 'upload failed',
-      });
+      const { getState } = await stateWith((state) =>
+        state.saveItem(NEW_WITH_PHOTO),
+      );
+
+      await waitFor(
+        () => customItem(getState()) === undefined,
+        'the failed photo item to be removed locally',
+      );
+
+      expect(
+        (global.fetch as jest.Mock).mock.calls.filter(
+          ([url, init]: [string, RequestInit]) =>
+            String(url) === 'http://api.test/api/v1/menu/items' &&
+            init?.method === 'POST',
+        ),
+      ).toHaveLength(1);
+      expect(callsTo('POST', '/image')).toHaveLength(1);
+      expect(callsTo('DELETE', '/image')).toHaveLength(1);
+      expect(
+        (global.fetch as jest.Mock).mock.calls.some(
+          ([url, init]: [string, RequestInit]) =>
+            String(url).match(/\/api\/v1\/menu\/items\/custom-[^/]+$/) &&
+            init?.method === 'DELETE',
+        ),
+      ).toBe(true);
     });
 
     it('creates before uploading so the server can resolve the item', async () => {
@@ -1002,15 +1022,15 @@ describe('MenuDataContext category remote pushes (remote sync on)', () => {
       expect(customItem(getState())?.imageUrl).toBe('file:///tmp/new.jpg');
     });
 
-    it('clears the local preview when the upload is rejected', async () => {
+    it('does not leave a failed photo item in the cached menu', async () => {
       routeFetch({ uploadOk: false });
-      const { getState } = await stateWith((s) => s.saveItem(NEW_WITH_PHOTO));
-
+      await stateWith((state) => state.saveItem(NEW_WITH_PHOTO));
       await waitFor(
-        () => customItem(getState())?.imageUrl === null,
-        'the rejected upload to drop the local preview',
+        () =>
+          latestCachedMenu !== null &&
+          !latestCachedMenu.includes('Paneer Tikka'),
+        'the failed item to be removed from the cached menu',
       );
-      expect(customItem(getState())?.name).toBe('Paneer Tikka');
     });
 
     it('uploads a replacement photo for an existing item', async () => {

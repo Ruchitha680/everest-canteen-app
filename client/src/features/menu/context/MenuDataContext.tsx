@@ -285,6 +285,14 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
         const upload = await trackWrite(
           syncItemPhotoUpload(created.id, pendingPhoto),
         );
+        if (upload.error) {
+          await rollbackCreatedItem(created.id);
+          return {
+            itemId: undefined,
+            photoUrl: null,
+            photoError: upload.error,
+          };
+        }
         applyImageUrl(created.id, upload.imageUrl);
         return {
           itemId: created.id,
@@ -346,12 +354,26 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   }
 
   function deleteItem(itemId: string): void {
+    removeItemLocally(itemId);
+    trackWriteVoid(syncDeletedItem(itemId));
+  }
+
+  function removeItemLocally(itemId: string): void {
     setItems((current) => {
       const next = current.filter((item) => item.id !== itemId);
       itemsRef.current = next;
       return next;
     });
-    trackWriteVoid(syncDeletedItem(itemId));
+  }
+
+  async function rollbackCreatedItem(itemId: string): Promise<void> {
+    removeItemLocally(itemId);
+    await trackWrite(
+      (async () => {
+        await deleteMenuItemPhoto(itemId);
+        await syncDeletedItem(itemId);
+      })(),
+    );
   }
 
   function addCategory(label: string, emoji?: string): void {
