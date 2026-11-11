@@ -158,12 +158,16 @@ export const OrderCard = memo(function OrderCard({
   const showHeaderMarkDone = actions.showMarkDone && Boolean(onMarkDone);
 
   const hasActions = showHeaderCancel || showHeaderAccept || showHeaderMarkDone;
-  const showBadge = !showStatusActions || !hasActions;
+  const hidePlacedStatus =
+    order.status === 'Confirmed' && footerButton?.tone === 'cancel';
+  const showBadge = (!showStatusActions || !hasActions) && !hidePlacedStatus;
 
   const HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
 
   const cookingRequestText = (order.cookingRequest ?? '').trim();
   const hasCookingRequest = cookingRequestText.length > 0;
+  const showCookingInstructionsLabel =
+    chefOngoingView || footerButton?.tone === 'cancel';
   const showRefundStatusCard =
     !chefCancelledView &&
     cancelledRefundView &&
@@ -488,19 +492,19 @@ export const OrderCard = memo(function OrderCard({
         <View
           testID={testIDs?.cookingRequest ?? 'cooking-request'}
           style={
-            chefOngoingView
+            showCookingInstructionsLabel
               ? styles.chefOngoingCookingRequest
               : styles.cookingRequest
           }
         >
-          {chefOngoingView ? (
+          {showCookingInstructionsLabel ? (
             <Text style={styles.chefOngoingCookingLabel}>
               {strings.orders.cookingInstructions}
             </Text>
           ) : null}
           <Text
             style={
-              chefOngoingView
+              showCookingInstructionsLabel
                 ? styles.chefOngoingCookingText
                 : styles.cookingRequestText
             }

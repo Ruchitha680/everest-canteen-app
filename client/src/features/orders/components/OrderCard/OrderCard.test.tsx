@@ -429,7 +429,7 @@ describe('OrderCard', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a disabled footer action and keeps the status badge in the header', async () => {
+  it('shows a disabled cancel action without the placed status badge', async () => {
     const tree = await renderCard(ORDER, {
       showStatusActions: true,
       onCancel: jest.fn(),
@@ -450,9 +450,7 @@ describe('OrderCard', () => {
     expect(() =>
       tree.root.findByProps({ testID: `cancel-order-${ORDER.orderId}` }),
     ).toThrow();
-    expect(
-      tree.root.findByProps({ testID: 'order-status-badge' }),
-    ).toBeDefined();
+    expect(() => tree.root.findByProps({ testID: 'order-status-badge' })).toThrow();
   });
 
   it('shows the busy label in the footer action while cancelling', async () => {
@@ -1109,6 +1107,27 @@ describe('OrderCard cooking requests', () => {
       requestBlock(tree).findByProps({ children: 'less spicy, no onions' }),
     ).toBeDefined();
     expect(occurrencesOf(tree, strings.orders.cookingRequestLabel)).toBe(0);
+  });
+
+  it('shows the labeled instructions panel above the customer cancel button', async () => {
+    const tree = await renderCard(ORDER_WITH_REQUEST, {
+      showContact: false,
+      footerButton: {
+        label: strings.orders.cancelOrderAction,
+        accessibilityLabel: `Cancel order ${ORDER.orderId}`,
+        testID: 'cancel-order-action',
+        tone: 'cancel',
+        onPress: jest.fn(),
+      },
+    });
+
+    const request = requestBlock(tree);
+    expect(
+      request.findByProps({ children: strings.orders.cookingInstructions }),
+    ).toBeDefined();
+    expect(
+      request.findByProps({ children: 'less spicy, no onions' }),
+    ).toBeDefined();
   });
 
   it('shows no request block when the order carries none (FR-010)', async () => {
