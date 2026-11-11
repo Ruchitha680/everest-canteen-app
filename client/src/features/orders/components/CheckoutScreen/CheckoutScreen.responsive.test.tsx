@@ -435,9 +435,7 @@ describe('CheckoutScreen responsive layout and theming', () => {
       expect(footer.borderTopWidth).toBe(1);
       const buttonHeight = Math.round(64 * (390 / 480));
       expect(
-        pressableStyle(
-          tree.root.findByProps({ testID: 'place-order-button' }),
-        ),
+        pressableStyle(tree.root.findByProps({ testID: 'place-order-button' })),
       ).toEqual(
         expect.objectContaining({
           height: buttonHeight,
