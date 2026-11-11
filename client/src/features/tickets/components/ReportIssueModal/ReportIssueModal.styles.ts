@@ -1,12 +1,17 @@
 import { StyleSheet } from 'react-native';
 
+import { createStyles as createPaymentResultStyles } from '../../../orders/components/PaymentResultPopup/PaymentResultPopup.styles';
 import type { Theme } from '../../../../theme/theme';
+import type { Responsive } from '../../../../utils/responsive';
 
 export const createStyles = (
-  { colors, radius, spacing, typography }: Theme,
+  theme: Theme,
   sheetMaxHeight: number,
-) =>
-  StyleSheet.create({
+  responsive: Responsive,
+) => {
+  const { colors, radius, spacing, typography } = theme;
+  const actionStyles = createPaymentResultStyles(theme, 'error', responsive);
+  return StyleSheet.create({
     sheet: {
       maxHeight: sheetMaxHeight,
       gap: spacing.lg,
@@ -42,7 +47,7 @@ export const createStyles = (
       paddingVertical: spacing.sm,
       borderRadius: radius.statusPill,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: colors.cancelInk,
       backgroundColor: colors.actionBg,
     },
     categoryOptionSelected: {
@@ -55,18 +60,18 @@ export const createStyles = (
       color: colors.text,
     },
     categoryOptionLabelSelected: {
-      color: colors.heading,
+      color: colors.textOnAccent,
       fontFamily: typography.family.bold,
     },
     label: {
       ...typography.textStyles.fieldLabel,
       fontFamily: typography.family.bold,
-      color: '#000',
+      color: colors.heading,
     },
     inputLabel: {
       ...typography.textStyles.fieldLabel,
       fontFamily: typography.family.bold,
-      color: '#000',
+      color: colors.heading,
       marginBottom: spacing.xs,
     },
     title: {
@@ -86,40 +91,16 @@ export const createStyles = (
       fontSize: typography.size.xs,
       color: colors.error,
     },
-    actionsRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      gap: spacing.sm,
-      flexShrink: 0,
-    },
-    button: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.button,
-      minHeight: 48,
-      paddingVertical: spacing.md,
-      paddingHorizontal: spacing.lg,
-      backgroundColor: colors.actionBg,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    primaryButton: {
-      backgroundColor: colors.accent,
-      borderColor: colors.accent,
-    },
+    actionsRow: actionStyles.actions,
+    secondaryButton: actionStyles.secondaryButton,
+    secondaryButtonText: actionStyles.secondaryButtonText,
+    primaryButton: actionStyles.primaryButton,
     primaryButtonDisabled: {
       backgroundColor: colors.disabledSurface,
       borderColor: colors.disabledSurface,
     },
-    buttonLabel: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
-      color: colors.textSecondary,
-    },
-    primaryLabel: {
-      color: colors.textOnAccent,
-    },
+    primaryButtonText: actionStyles.primaryButtonText,
   });
+};
 
 export type ReportIssueStyles = ReturnType<typeof createStyles>;
