@@ -51,7 +51,13 @@ const TicketsDataContext = createContext<TicketsDataContextValue | undefined>(
 
 let warnedSnapshotApplyFailed = false;
 
-export function TicketsDataProvider({ children }: { children: ReactNode }) {
+export function TicketsDataProvider({
+  children,
+  enabled = true,
+}: {
+  children: ReactNode;
+  enabled?: boolean;
+}) {
   const { uid, getIdToken } = useSession();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -113,6 +119,9 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    if (!enabled) {
+      return undefined;
+    }
     if (!remoteSyncEnabled() || !uid) {
       setIsLoading(false);
       return undefined;
@@ -182,7 +191,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
       active = false;
       unsubscribe();
     };
-  }, [filters, uid, applyTicketList, getIdToken]);
+  }, [filters, uid, applyTicketList, getIdToken, enabled]);
 
   const applyVisibleTicket = useCallback(
     (updated: Ticket) => {
