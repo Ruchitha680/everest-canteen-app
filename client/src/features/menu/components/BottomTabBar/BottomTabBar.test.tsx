@@ -186,8 +186,13 @@ describe('BottomTabBar', () => {
     ] as const) {
       const tree = await renderBar('orders', () => {}, count);
       const badge = tree.root.findByProps({ testID: 'tab-orders-badge' });
+      const badgeStyle = StyleSheet.flatten(badge.props.style);
 
       expect(badge.findByProps({ children: visible })).toBeDefined();
+      expect(badgeStyle.flexShrink).toBe(0);
+      expect(badge.findByProps({ children: visible }).props.numberOfLines).toBe(
+        1,
+      );
       expect(badge.props.accessibilityLabel).toBe(
         strings.menu.navOrdersBadgeLabel.replace('{count}', String(count)),
       );
@@ -239,8 +244,11 @@ describe('BottomTabBar', () => {
       const badge = flatStyle(tree, 'tab-orders-badge');
       const icon = flatStyle(tree, 'tab-icon-orders');
 
-      expect(badge.top).toBeGreaterThanOrEqual(0);
-      expect(badge.right).toBeGreaterThanOrEqual(0);
+      expect(badge.top).toBe(dimensions.bottomTabBarBadgeTopOffset);
+      expect(badge.right).toBe(dimensions.bottomTabBarBadgeRightInset);
+      expect(badge.top).toBeLessThan(0);
+      expect(badge.right).toBeLessThan(dimensions.bottomTabBarBadgeRingWidth);
+      expect(icon.position).toBe('relative');
       expect(icon.overflow).toBe('visible');
     }
   });
