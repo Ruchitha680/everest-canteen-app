@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Image } from 'react-native';
 import { ALL_CATEGORY_ID, MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData';
 import type {
   ItemDraft,
@@ -17,6 +18,7 @@ import type { MenuCategory, MenuItem, ServiceStatus } from '../types';
 import { logger } from '../../../utils/logger';
 import {
   fetchAndCacheRemoteItems,
+  isRemoteImageUrl,
   loadMenuItems,
   saveMenuItems,
   seedRemoteMenuIfFirstRun,
@@ -217,6 +219,18 @@ export function MenuDataProvider({
     }
     void saveMenuItems(items);
   }, [items, hasRestored]);
+
+  const prefetchedImageUrlsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    for (const item of items) {
+      const uri = item.imageUrl;
+      if (isRemoteImageUrl(uri) && !prefetchedImageUrlsRef.current.has(uri)) {
+        prefetchedImageUrlsRef.current.add(uri);
+        void Promise.resolve(Image.prefetch(uri)).catch(() => undefined);
+      }
+    }
+  }, [items]);
 
   useEffect(() => {
     if (!hasRestored) {
