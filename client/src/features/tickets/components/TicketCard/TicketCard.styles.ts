@@ -209,6 +209,7 @@ export const createStyles = (
       flexShrink: sizes.phone ? 0 : 1,
       minWidth: 0,
       maxWidth: '100%',
+      ...(sizes.phone ? { flexGrow: 1 } : {}),
     },
     actionLabel: {
       flexShrink: sizes.phone ? 0 : 1,
