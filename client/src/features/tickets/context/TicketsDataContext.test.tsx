@@ -242,6 +242,79 @@ describe('TicketsDataContext', () => {
     expect(ctx().tickets.map((entry) => entry.id)).toEqual([created.id]);
   });
 
+  it('reveals a submitted ticket in the Open tab when its category differs from the active filter', async () => {
+    const created = makeTicket({
+      id: 'TKT-400006',
+      title: 'Tap leaking',
+      category: 'plumber',
+    });
+    mockCreateTicket.mockResolvedValue(created);
+
+    await renderTree(<Reader />);
+
+    await act(async () => {
+      ctx().setReportFormOpen(true);
+    });
+    await act(async () => {
+      await ctx().reportTicket({
+        ...DRAFT,
+        title: 'Tap leaking',
+        category: 'plumber',
+      });
+    });
+
+    expect(ctx().tickets.map((entry) => entry.id)).not.toContain(created.id);
+
+    await act(async () => {
+      ctx().setReportFormOpen(false);
+    });
+
+    expect(ctx().tickets.map((entry) => entry.id)).toEqual([created.id]);
+    expect(ctx().filters).toEqual({ status: 'Open', category: 'plumber' });
+  });
+
+  it('reveals a submitted ticket immediately when the form closed before the request resolved and its category differs', async () => {
+    const created = makeTicket({
+      id: 'TKT-400007',
+      title: 'Tap leaking',
+      category: 'plumber',
+    });
+    let resolveCreate!: (ticket: Ticket) => void;
+    mockCreateTicket.mockImplementation(
+      () =>
+        new Promise<Ticket>((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+
+    await renderTree(<Reader />);
+
+    await act(async () => {
+      ctx().setReportFormOpen(true);
+    });
+
+    let reportPromise!: Promise<boolean>;
+    await act(async () => {
+      reportPromise = ctx().reportTicket({
+        ...DRAFT,
+        title: 'Tap leaking',
+        category: 'plumber',
+      });
+    });
+
+    await act(async () => {
+      ctx().setReportFormOpen(false);
+    });
+
+    await act(async () => {
+      resolveCreate(created);
+      await reportPromise;
+    });
+
+    expect(ctx().tickets.map((entry) => entry.id)).toEqual([created.id]);
+    expect(ctx().filters).toEqual({ status: 'Open', category: 'plumber' });
+  });
+
   it('filters the just-created ticket from realtime snapshots until the form closes', async () => {
     const created = makeTicket({ id: 'TKT-400004', title: 'Broken switch' });
     mockCreateTicket.mockResolvedValue(created);
