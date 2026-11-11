@@ -100,11 +100,7 @@ export function ScreenBackHeader({
               />
             </View>
           </Pressable>
-          <AppText
-            variant="sectionHeading"
-            style={styles.screenTitle}
-            numberOfLines={1}
-          >
+          <AppText variant="sectionHeading" style={styles.screenTitle}>
             {title}
           </AppText>
         </View>
