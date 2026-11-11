@@ -29,9 +29,7 @@ export function StatusToggle({
   const accessibilityLabel = isOpen
     ? strings.menu.serviceToggleOpenAccessibilityLabel
     : strings.menu.serviceTogglePausedAccessibilityLabel;
-  const foregroundColor = isOpen
-    ? theme.colors.green
-    : theme.colors.error;
+  const foregroundColor = isOpen ? theme.colors.green : theme.colors.error;
 
   function handleRequestToggle() {
     setConfirmVisible(true);
