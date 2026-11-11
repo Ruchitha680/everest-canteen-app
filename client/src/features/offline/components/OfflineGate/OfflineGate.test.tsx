@@ -141,7 +141,7 @@ describe('OfflineGate (014-offline-screen)', () => {
     ).toBe(true);
   });
 
-  it('overlays the OfflineScreen while offline, keeping children rendered', async () => {
+  it('replaces the app with the OfflineScreen while offline', async () => {
     mockConnectivity.isOffline = true;
     const { tree } = await renderGate();
 
@@ -150,7 +150,7 @@ describe('OfflineGate (014-offline-screen)', () => {
       tree.root
         .findAllByType(Text)
         .some((node) => String(node.props.children).includes('CONTENT')),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('registers an Android BackHandler that swallows back while offline', async () => {

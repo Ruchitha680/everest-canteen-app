@@ -64,8 +64,9 @@ export function OrderCancellationDialog({
     <AppModal
       visible={visible}
       onClose={onCancel}
-      maxWidth={theme.dimensions.modalConfirmMaxWidth}
-      dialogPaddingVertical={theme.spacing.lg}
+      maxWidth={theme.dimensions.orderCancellationDialogMaxWidth}
+      dialogPaddingVertical={theme.spacing.xl}
+      dialogRadius={theme.radius.field}
       presentation="dialog"
     >
       <View style={styles.content} testID="order-cancellation-dialog">
@@ -129,7 +130,7 @@ export function OrderCancellationDialog({
             ]}
           >
             {loading ? (
-              <ActivityIndicator color={theme.colors.dialogButtonText} />
+              <ActivityIndicator color={theme.colors.onPrimary} />
             ) : (
               <Text style={styles.confirmLabel}>
                 {isChef

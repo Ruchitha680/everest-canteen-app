@@ -126,7 +126,7 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
     ).toBe(true);
   });
 
-  it('keeps the requested screen mounted while checking connectivity after reload', async () => {
+  it('keeps the requested screen mounted until the offline verdict replaces it after reload', async () => {
     (NetInfo.fetch as jest.Mock).mockResolvedValue(
       netInfoState(false, false) as unknown as NetInfoState,
     );
@@ -147,7 +147,7 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
       jest.advanceTimersByTime(2000);
     });
 
-    expect(appIsRendered()).toBe(true);
+    expect(appIsRendered()).toBe(false);
     expect(
       tree.root.findAllByProps({ testID: 'offline-screen' }).length,
     ).toBeGreaterThan(0);

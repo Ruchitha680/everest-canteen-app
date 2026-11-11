@@ -16,6 +16,7 @@ export const createStyles = (
   { colors, radius, spacing, shadow, dimensions }: Theme,
   viewportWidth: number,
   dialogPaddingVertical: number = spacing.xl,
+  dialogRadius: number = radius.card,
 ) =>
   StyleSheet.create({
     overlay: {
@@ -54,7 +55,7 @@ export const createStyles = (
     },
     dialog: {
       maxWidth: resolveDialogMaxWidth({ dimensions, spacing }, viewportWidth),
-      borderRadius: radius.card,
+      borderRadius: dialogRadius,
       paddingTop: dialogPaddingVertical,
       paddingHorizontal: spacing.xl,
       paddingBottom: dialogPaddingVertical,

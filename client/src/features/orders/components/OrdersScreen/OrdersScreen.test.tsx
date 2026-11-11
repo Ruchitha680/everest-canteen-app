@@ -20,6 +20,7 @@ jest.mock('expo-router', () => ({
     push: mockRouterPush,
     navigate: mockRouterNavigate,
     replace: mockRouterReplace,
+    setParams: mockRouterSetParams,
   }),
   useIsFocused: () => true,
   useLocalSearchParams: () => mockLocalSearchParams,
@@ -115,6 +116,7 @@ beforeEach(() => {
   mockRouterPush.mockClear();
   mockRouterNavigate.mockClear();
   mockRouterReplace.mockClear();
+  mockRouterSetParams.mockClear();
   mockLocalSearchParams = {};
   mockNavigationFocusCallbacks.length = 0;
 
@@ -127,6 +129,7 @@ beforeEach(() => {
 const mockRouterPush = jest.fn();
 const mockRouterNavigate = jest.fn();
 const mockRouterReplace = jest.fn();
+const mockRouterSetParams = jest.fn();
 let mockLocalSearchParams: Record<string, string> = {};
 
 const mockFocusCallback: { current: (() => void) | null } = {
@@ -646,6 +649,13 @@ describe('OrdersScreen', () => {
     });
 
     expect(mockRouterReplace).toHaveBeenCalledWith('/menu?role=user');
+    expect(mockRouterSetParams).toHaveBeenCalledWith({
+      paymentSuccess: undefined,
+      paymentAmount: undefined,
+    });
+    expect(
+      tree.root.findAllByProps({ testID: 'payment-result-popup' }),
+    ).toHaveLength(0);
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
 });

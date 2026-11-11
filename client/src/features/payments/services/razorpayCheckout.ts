@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 import strings from '../../../constants/strings.json';
-import { lightColors, palette } from '../../../theme/colors';
+import { palette } from '../../../theme/colors';
 import type {
   CheckoutConfirmation,
   CheckoutPrefill,
@@ -11,13 +11,14 @@ import type {
 
 const CHECKOUT_JS_URL =
   'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
-const WEB_CHECKOUT_BACKDROP_COLOR = lightColors.overlay;
+const WEB_CHECKOUT_BACKDROP_COLOR = palette.transparent;
 
 const ONDISMISS_GRACE_MS = 10_000;
 
 const CHECKOUT_SETTLE_TIMEOUT_MS = 180_000;
 
 export interface OpenCheckoutOptions {
+  onOpen?: () => void;
   onDismiss?: () => void;
 }
 
@@ -251,6 +252,7 @@ async function openWebCheckout(
       });
     });
     checkout.open();
+    options.onOpen?.();
     settleTimer = setTimeout(
       () =>
         settle({

@@ -58,6 +58,7 @@ export function useCheckout({
   refreshOrders,
 }: UseCheckoutOptions): {
   placing: boolean;
+  razorpayActive: boolean;
   checkingPaymentStatus: boolean;
   processingOrder: boolean;
   webviewCheckout: WebviewCheckoutState | null;
@@ -71,6 +72,7 @@ export function useCheckout({
   const cart = useCart();
 
   const [placing, setPlacing] = useState(false);
+  const [razorpayActive, setRazorpayActive] = useState(false);
   const [checkingPaymentStatus, setCheckingPaymentStatus] = useState(false);
   const [processingOrder, setProcessingOrder] = useState(false);
   const [paymentPopup, setPaymentPopup] = useState<PaymentPopup | null>(null);
@@ -280,6 +282,7 @@ export function useCheckout({
 
     successAmountRef.current = totals.formattedTotal;
     setPlacing(true);
+    setRazorpayActive(false);
     setCheckingPaymentStatus(false);
 
     try {
@@ -333,7 +336,11 @@ export function useCheckout({
         webviewResolveRef.current = null;
       } else {
         result = await openCheckout(checkoutSession, {
-          onDismiss: () => setCheckingPaymentStatus(true),
+          onOpen: () => setRazorpayActive(true),
+          onDismiss: () => {
+            setRazorpayActive(false);
+            setCheckingPaymentStatus(true);
+          },
         });
       }
 
@@ -401,12 +408,14 @@ export function useCheckout({
       openSuccessPopup();
     } finally {
       setPlacing(false);
+      setRazorpayActive(false);
       setCheckingPaymentStatus(false);
     }
   }
 
   return {
     placing,
+    razorpayActive,
     checkingPaymentStatus,
     processingOrder,
     webviewCheckout,
