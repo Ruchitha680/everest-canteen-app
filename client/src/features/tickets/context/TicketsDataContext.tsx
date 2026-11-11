@@ -66,19 +66,20 @@ export function TicketsDataProvider({
     category: 'electrician',
   });
 
-  const setFilters = useCallback((update: Partial<TicketFilters>) => {
-    setFiltersState((current) => {
-      const next = { ...current, ...update };
-      return next.status === current.status &&
-        next.category === current.category
-        ? current
-        : next;
-    });
-  }, []);
-
   const ticketsRef = useRef<Ticket[]>([]);
   const filtersRef = useRef<TicketFilters>(filters);
   filtersRef.current = filters;
+
+  const setFilters = useCallback((update: Partial<TicketFilters>) => {
+    const current = filtersRef.current;
+    const next = { ...current, ...update };
+    if (next.status === current.status && next.category === current.category) {
+      return;
+    }
+    filtersRef.current = next;
+    setFiltersState(next);
+  }, []);
+
   const [reportFormOpen, setReportFormOpenState] = useState(false);
   const reportFormOpenRef = useRef(false);
 
@@ -243,6 +244,7 @@ export function TicketsDataProvider({
       if (!created) {
         return false;
       }
+      setFilters({ status: 'Open', category: created.category });
       if (reportFormOpenRef.current) {
         pendingHiddenRef.current = {
           id: created.id,
@@ -257,7 +259,7 @@ export function TicketsDataProvider({
       }
       return true;
     },
-    [applyTicketList, revealCreatedTicket],
+    [applyTicketList, revealCreatedTicket, setFilters],
   );
 
   const updateTicket = useCallback(
