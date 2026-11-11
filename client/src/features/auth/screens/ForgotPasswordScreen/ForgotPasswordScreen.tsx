@@ -4,6 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
 import { AppButton } from '../../../../components/AppButton/AppButton';
@@ -12,6 +13,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import type { ValidationMessageKey } from '../../../../types';
 import { useForgotPassword } from '../../hooks/useForgotPassword';
 import type { ForgotPasswordFailureKind } from '../../types';
+import { BrandHeader } from '../../components/BrandHeader/BrandHeader';
 import { createStyles } from './ForgotPasswordScreen.styles';
 
 const FAILURE_COPY: Record<ForgotPasswordFailureKind, string> = {
@@ -32,8 +34,8 @@ export function ForgotPasswordScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(
-    () => createStyles(theme, insets.top, insets.bottom),
-    [theme, insets.top, insets.bottom],
+    () => createStyles(theme, insets.bottom),
+    [theme, insets.bottom],
   );
   const { email, onEmailChange, fieldErrorKey, state, submit } =
     useForgotPassword();
@@ -41,10 +43,27 @@ export function ForgotPasswordScreen() {
   if (state.kind === 'sent') {
     return (
       <View style={styles.screen}>
+        <BrandHeader />
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
+          <Pressable
+            testID="forgot-back-to-login"
+            accessibilityRole="link"
+            style={styles.backLinkRow}
+            onPress={() => router.replace('/sign-in')}
+          >
+            <Feather
+              name="chevron-left"
+              size={theme.typography.size.lg}
+              color={theme.colors.textSecondary}
+              style={styles.backIcon}
+            />
+            <Text style={styles.backLink}>
+              {strings.auth.verify.backToLogin.slice(2)}
+            </Text>
+          </Pressable>
           <View style={styles.sentCard}>
             <View style={styles.iconCircle}>
               <Text style={styles.iconGlyph}>✉️</Text>
@@ -55,15 +74,6 @@ export function ForgotPasswordScreen() {
             <Text style={styles.sentBody}>
               {strings.auth.passwordReset.sentBody}
             </Text>
-            <Pressable
-              testID="forgot-back-to-sign-in"
-              accessibilityRole="button"
-              onPress={() => router.replace('/sign-in')}
-            >
-              <Text style={styles.backLink}>
-                {strings.auth.passwordReset.backToSignIn}
-              </Text>
-            </Pressable>
           </View>
         </ScrollView>
       </View>
@@ -76,12 +86,29 @@ export function ForgotPasswordScreen() {
 
   return (
     <View style={styles.screen}>
+      <BrandHeader />
       <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.form}>
+          <Pressable
+            testID="forgot-back-to-login"
+            accessibilityRole="link"
+            style={styles.backLinkRow}
+            onPress={() => router.replace('/sign-in')}
+          >
+            <Feather
+              name="chevron-left"
+              size={theme.typography.size.lg}
+              color={theme.colors.textSecondary}
+              style={styles.backIcon}
+            />
+            <Text style={styles.backLink}>
+              {strings.auth.verify.backToLogin.slice(2)}
+            </Text>
+          </Pressable>
           <Text style={styles.title}>
             {strings.auth.passwordReset.forgotTitle}
           </Text>
