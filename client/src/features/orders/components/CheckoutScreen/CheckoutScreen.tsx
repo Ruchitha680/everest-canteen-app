@@ -194,7 +194,9 @@ export function CheckoutScreen({
           testID="order-processing"
           message={strings.orders.processingOrder}
         />
-      ) : checkout.placing && !checkout.webviewCheckout ? (
+      ) : checkout.placing &&
+        !checkout.webviewCheckout &&
+        !checkout.razorpayActive ? (
         <ProcessingOverlay
           testID="payment-redirect-overlay"
           message={

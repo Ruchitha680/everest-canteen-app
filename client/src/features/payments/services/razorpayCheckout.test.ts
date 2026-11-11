@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import { palette } from '../../../theme/colors';
 import type { CheckoutSession } from '../types';
 import { openCheckout } from './razorpayCheckout';
 
@@ -175,9 +176,11 @@ describe('razorpayCheckout.openCheckout', () => {
 
     it('passes session options to the web sheet and maps handler success', async () => {
       setWindowRazorpay(FakeWebRazorpay);
+      const onOpen = jest.fn();
 
-      const pending = openCheckout(SESSION);
+      const pending = openCheckout(SESSION, { onOpen });
       await flushMicrotasks();
+      expect(onOpen).toHaveBeenCalledTimes(1);
       expect(capturedWebOptions).toEqual(
         expect.objectContaining({
           key: 'rzp_test_XXXXXXXXXXXX',
@@ -189,7 +192,7 @@ describe('razorpayCheckout.openCheckout', () => {
       );
       expect(capturedWebOptions?.theme).toEqual({
         color: '#ECA508',
-        backdrop_color: 'rgba(37, 35, 31, 0.5)',
+        backdrop_color: palette.transparent,
       });
 
       capturedWebOptions?.handler?.({
