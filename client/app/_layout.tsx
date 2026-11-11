@@ -29,7 +29,7 @@ import {
   MaterialIcons,
 } from '@expo/vector-icons';
 import { FontDisplay } from 'expo-font';
-import { Stack, router } from 'expo-router';
+import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -37,7 +37,10 @@ import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 import { SplashView } from '../src/components/SplashScreen/SplashView';
 import { TooltipHostProvider } from '../src/components/Tooltip/context/TooltipHost';
 import { ToastProvider } from '../src/features/toast/context/ToastContext';
-import { SessionProvider } from '../src/features/auth/context/SessionContext';
+import {
+  SessionProvider,
+  useSession,
+} from '../src/features/auth/context/SessionContext';
 import { CartProvider } from '../src/features/cart/context/CartContext';
 import { CartWarningProvider } from '../src/features/cart/context/CartWarningContext';
 import { CartMenuSync } from '../src/features/cart/context/CartMenuSync';
@@ -125,6 +128,8 @@ function NotificationBootstrap(): React.ReactElement {
 function RootLayoutInner(): React.ReactElement {
   useFCMToken();
 
+  const { isLoading: sessionLoading } = useSession();
+  const pathname = usePathname();
   const theme = useTheme();
 
   useEffect(() => {
@@ -159,11 +164,13 @@ function RootLayoutInner(): React.ReactElement {
     <OfflineProvider>
       <ToastProvider>
         <CartProvider>
-          <MenuDataProvider>
+          <MenuDataProvider waitForSession={sessionLoading}>
             <CartWarningProvider>
               <PaymentLockProvider>
                 <CartMenuSync />
-                <TicketsDataProvider>
+                <TicketsDataProvider
+                  enabled={!sessionLoading && pathname === '/tickets'}
+                >
                   <NotificationBootstrap />
 
                   <FeatureFlagsProvider>
