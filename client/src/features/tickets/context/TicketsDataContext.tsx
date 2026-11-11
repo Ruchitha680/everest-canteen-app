@@ -34,6 +34,7 @@ import type {
 
 interface TicketsDataContextValue {
   tickets: Ticket[];
+  isLoading: boolean;
   filters: TicketFilters;
   setFilters: (update: Partial<TicketFilters>) => void;
   reportTicket: (draft: TicketDraft) => Promise<boolean>;
@@ -50,9 +51,16 @@ const TicketsDataContext = createContext<TicketsDataContextValue | undefined>(
 
 let warnedSnapshotApplyFailed = false;
 
-export function TicketsDataProvider({ children }: { children: ReactNode }) {
+export function TicketsDataProvider({
+  children,
+  enabled = true,
+}: {
+  children: ReactNode;
+  enabled?: boolean;
+}) {
   const { uid, getIdToken } = useSession();
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [filters, setFiltersState] = useState<TicketFilters>({
     status: 'Open',
     category: 'electrician',
@@ -111,10 +119,16 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    if (!enabled) {
+      setIsLoading(false);
+      return undefined;
+    }
     if (!remoteSyncEnabled() || !uid) {
+      setIsLoading(false);
       return undefined;
     }
     let active = true;
+    setIsLoading(true);
     const applyRemote = async (remote: Ticket[]): Promise<void> => {
       if (!active) {
         return;
@@ -158,7 +172,9 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
             resolved.filter((ticket) => matchesFilters(ticket, filters)),
           ),
         );
+        setIsLoading(false);
       } catch (error) {
+        setIsLoading(false);
         if (!warnedSnapshotApplyFailed) {
           warnedSnapshotApplyFailed = true;
           logger.warn(
@@ -176,7 +192,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
       active = false;
       unsubscribe();
     };
-  }, [filters, uid, applyTicketList, getIdToken]);
+  }, [filters, uid, applyTicketList, getIdToken, enabled]);
 
   const applyVisibleTicket = useCallback(
     (updated: Ticket) => {
@@ -306,6 +322,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       tickets,
+      isLoading,
       filters,
       setFilters,
       reportTicket,
@@ -316,6 +333,7 @@ export function TicketsDataProvider({ children }: { children: ReactNode }) {
     }),
     [
       tickets,
+      isLoading,
       filters,
       setFilters,
       reportTicket,

@@ -23,9 +23,14 @@ import { createStyles } from './TicketsScreen.styles';
 interface TicketsScreenProps {
   role: Role;
   isCompact: boolean;
+  showLoadingPreview?: boolean;
 }
 
-export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
+export function TicketsScreen({
+  role,
+  isCompact,
+  showLoadingPreview = false,
+}: TicketsScreenProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -33,6 +38,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
 
   const {
     tickets,
+    isLoading,
     filters,
     setFilters,
     reportTicket,
@@ -135,6 +141,7 @@ export function TicketsScreen({ role, isCompact }: TicketsScreenProps) {
     <View style={styles.screen}>
       <TicketsList
         tickets={visibleTickets}
+        isLoading={isLoading || showLoadingPreview}
         actionError={actionError}
         query={query}
         selectedStatusId={selectedStatusId}

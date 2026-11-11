@@ -26,11 +26,13 @@ import { useResponsive } from '../../../../utils/responsive';
 import { MenuCategoryHeading } from './MenuCategoryHeading';
 import { ViewCartButton } from './ViewCartButton';
 import { createStyles } from './MenuScreen.styles';
+import { LoadingSkeletonList } from '../../../../components/LoadingIndicator/LoadingSkeletonList';
 
 interface MenuScreenProps {
   role: Role;
   isCompact: boolean;
   userUid?: string | null;
+  showLoadingPreview?: boolean;
 }
 
 const keyExtractor = (item: MenuItem) => item.id;
@@ -39,6 +41,7 @@ export function MenuScreen({
   role,
   isCompact,
   userUid = null,
+  showLoadingPreview = false,
 }: MenuScreenProps) {
   const theme = useTheme();
   const responsive = useResponsive();
@@ -49,6 +52,8 @@ export function MenuScreen({
     items,
     categories,
     status,
+    isMenuReady,
+    refreshMenu,
     toggleItemAvailability,
     saveItem,
     deleteItem,
@@ -128,8 +133,9 @@ export function MenuScreen({
     () =>
       navigation.addListener('focus', () => {
         scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
+        refreshMenu();
       }),
-    [navigation, scrollRef],
+    [navigation, refreshMenu],
   );
 
   const itemsRef = useRef(items);
@@ -167,6 +173,7 @@ export function MenuScreen({
   }, [formItem, items]);
 
   const displayItems = itemsSnapshot ?? items;
+  const showLoading = !isMenuReady || showLoadingPreview;
 
   const visibleItems = useMemo(
     () => itemsForCategory(displayItems, selectedCategoryId, role),
@@ -302,11 +309,21 @@ export function MenuScreen({
             ref={scrollRef}
             style={styles.scroll}
             contentContainerStyle={styles.content}
-            data={results}
+            data={showLoading ? [] : results}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
             ListHeaderComponent={listHeader}
-            ListEmptyComponent={listEmpty}
+            ListEmptyComponent={
+              !showLoading ? (
+                listEmpty
+              ) : (
+                <LoadingSkeletonList
+                  label={strings.menu.loadingMenu}
+                  variant="menu"
+                  testID="menu-loading"
+                />
+              )
+            }
             onScrollToIndexFailed={handleScrollToIndexFailed}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}

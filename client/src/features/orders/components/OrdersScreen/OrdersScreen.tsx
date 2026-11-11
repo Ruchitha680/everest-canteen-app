@@ -1,10 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  Redirect,
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+} from 'expo-router';
 
 import { isRole } from '../../../auth/types';
 import { useSession } from '../../../auth/context/SessionContext';
@@ -60,9 +65,14 @@ function filterOrdersByQuery(orders: OrderSummary[], query: string) {
   );
 }
 
-export function OrdersScreen() {
+export function OrdersScreen({
+  showLoadingPreview = false,
+}: {
+  showLoadingPreview?: boolean;
+}) {
   const session = useSession();
   const theme = useTheme();
+  const navigation = useNavigation();
   const router = useRouter();
   const params = useLocalSearchParams<{
     paymentSuccess?: string;
@@ -93,6 +103,11 @@ export function OrdersScreen() {
   const { orders, ordersLoaded, refreshOrders } = useOrdersHistory({
     statusTab,
   });
+
+  useEffect(
+    () => navigation.addListener('focus', refreshOrders),
+    [navigation, refreshOrders],
+  );
 
   const customerCancel = useCustomerCancel({ refreshOrders });
 
@@ -217,7 +232,7 @@ export function OrdersScreen() {
             {statusTab === 'delivered' ? (
               <OrdersTabList
                 orders={visibleDoneOrders}
-                loaded={ordersLoaded}
+                loaded={ordersLoaded && !showLoadingPreview}
                 emptyMessage={
                   searchEmptyMessage ?? strings.orders.deliveredEmpty
                 }
@@ -229,7 +244,7 @@ export function OrdersScreen() {
             ) : statusTab === 'cancelled' ? (
               <OrdersTabList
                 orders={visibleCancelledOrders}
-                loaded={ordersLoaded}
+                loaded={ordersLoaded && !showLoadingPreview}
                 emptyMessage={
                   searchEmptyMessage ?? strings.orders.cancelledEmpty
                 }
@@ -259,7 +274,7 @@ export function OrdersScreen() {
 
                 <OrdersTabList
                   orders={visibleOngoingOrders}
-                  loaded={ordersLoaded}
+                  loaded={ordersLoaded && !showLoadingPreview}
                   emptyMessage={
                     searchEmptyMessage ?? strings.orders.activeEmpty
                   }

@@ -1,5 +1,5 @@
 import renderer, { act } from 'react-test-renderer';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import strings from '../../../../constants/strings.json';
 import { darkColors, lightColors as colors } from '../../../../theme/colors';
 import { getTheme } from '../../../../theme/theme';
@@ -222,7 +222,9 @@ describe('OrderCard', () => {
       testID: 'mark-done-ORD-2633',
     });
 
-    expect(button.findAllByType(ActivityIndicator)).toHaveLength(1);
+    expect(
+      button.findByProps({ testID: 'order-action-loading' }),
+    ).toBeDefined();
     expect(
       button.findAllByProps({ children: strings.kitchen.markAsDelivered }),
     ).toHaveLength(0);
@@ -606,7 +608,7 @@ describe('OrderCard', () => {
     expect(StyleSheet.flatten(label.props.style).color).toBe('#000000');
   });
 
-  it('styles the busy Cancel order spinner with the same cancel ink', async () => {
+  it('renders the animated arc for a busy Cancel order action', async () => {
     const tree = await renderCard(ORDER, {
       footerButton: {
         label: strings.orders.cancelOrderAction,
@@ -619,8 +621,9 @@ describe('OrderCard', () => {
       },
     });
 
-    const spinner = tree.root.findByType(ActivityIndicator);
-    expect(spinner.props.color).toBe('#000000');
+    expect(
+      tree.root.findByProps({ testID: 'order-action-loading' }),
+    ).toBeDefined();
   });
 
   it('styles the Confirmed badge with theme tokens only', async () => {

@@ -1,6 +1,7 @@
 import { act } from 'react';
 import renderer, { type ReactTestRenderer } from 'react-test-renderer';
 import { Text } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import { ThemeProvider } from '../../../theme/ThemeProvider';
 import { OfflineProvider } from './OfflineContext';
@@ -72,18 +73,29 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
     (NetInfo.addEventListener as jest.Mock).mockImplementation(() => jest.fn());
   });
 
-  async function renderApp() {
-    let tree!: ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(
+  function appElement() {
+    return (
+      <SafeAreaProvider
+        initialMetrics={{
+          insets: { top: 0, bottom: 0, left: 0, right: 0 },
+          frame: { x: 0, y: 0, width: 0, height: 0 },
+        }}
+      >
         <ThemeProvider colorScheme="light">
           <OfflineProvider>
             <OfflineGate>
               <Text>CONTENT</Text>
             </OfflineGate>
           </OfflineProvider>
-        </ThemeProvider>,
-      );
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
+  }
+
+  async function renderApp() {
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(appElement());
     });
     return tree;
   }
@@ -114,7 +126,7 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
     ).toBe(true);
   });
 
-  it('regression: reloading with no connectivity never renders the app behind the Offline screen', async () => {
+  it('keeps the requested screen mounted until the offline verdict replaces it after reload', async () => {
     (NetInfo.fetch as jest.Mock).mockResolvedValue(
       netInfoState(false, false) as unknown as NetInfoState,
     );
@@ -126,7 +138,7 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
         .findAllByType(Text)
         .some((node) => String(node.props.children).includes('CONTENT'));
 
-    expect(appIsRendered()).toBe(false);
+    expect(appIsRendered()).toBe(true);
     expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
       0,
     );
@@ -135,6 +147,7 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
       jest.advanceTimersByTime(2000);
     });
 
+    expect(appIsRendered()).toBe(false);
     expect(
       tree.root.findAllByProps({ testID: 'offline-screen' }).length,
     ).toBeGreaterThan(0);
@@ -175,15 +188,9 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
     });
 
     expect(mockCheckReachability).toHaveBeenCalledTimes(1);
-    tree.update(
-      <ThemeProvider colorScheme="light">
-        <OfflineProvider>
-          <OfflineGate>
-            <Text>CONTENT</Text>
-          </OfflineGate>
-        </OfflineProvider>
-      </ThemeProvider>,
-    );
+    await act(async () => {
+      tree.update(appElement());
+    });
 
     expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
       0,
@@ -221,15 +228,9 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
 
     expect(mockCheckReachability).toHaveBeenCalledTimes(1);
     expect(mockSession.retryRestore).toHaveBeenCalledTimes(1);
-    tree.update(
-      <ThemeProvider colorScheme="light">
-        <OfflineProvider>
-          <OfflineGate>
-            <Text>CONTENT</Text>
-          </OfflineGate>
-        </OfflineProvider>
-      </ThemeProvider>,
-    );
+    await act(async () => {
+      tree.update(appElement());
+    });
     expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
       0,
     );

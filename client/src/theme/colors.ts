@@ -1,6 +1,17 @@
 export const palette = {
   brandYellow: '#ECA508',
   brandHeader: '#ECA508',
+  splashBgLight: '#F5EDE1',
+  splashBgDark: '#1B1A17',
+  splashTitleLight: '#26231F',
+  splashTitleDark: '#F5EEE2',
+  splashTaglineLight: '#7A7064',
+  splashTaglineDark: '#A89F8E',
+  splashDotDimLight: '#F0D08A',
+  splashDotMediumLight: '#EDB83F',
+  splashDotDimDark: '#6B5116',
+  splashDotMediumDark: '#B8860B',
+  splashDotBright: '#EBA508',
   primaryInk: '#25231F',
   white: '#FFFFFF',
   lightBg: '#F5EDE2',
@@ -126,7 +137,12 @@ export const palette = {
 } as const;
 
 export const lightColors = {
-  loadingBackground: palette.brandYellow,
+  splashBackground: palette.splashBgLight,
+  splashTitle: palette.splashTitleLight,
+  splashTagline: palette.splashTaglineLight,
+  splashDotDim: palette.splashDotDimLight,
+  splashDotMedium: palette.splashDotMediumLight,
+  splashDotBright: palette.splashDotBright,
   bg: palette.lightBg,
   bgSoft: palette.lightBgSoft,
   surface: palette.lightBg,
@@ -246,7 +262,12 @@ export const lightColors = {
 } as const;
 
 export const darkColors = {
-  loadingBackground: palette.brandYellow,
+  splashBackground: palette.splashBgDark,
+  splashTitle: palette.splashTitleDark,
+  splashTagline: palette.splashTaglineDark,
+  splashDotDim: palette.splashDotDimDark,
+  splashDotMedium: palette.splashDotMediumDark,
+  splashDotBright: palette.splashDotBright,
   bg: palette.darkBg,
   bgSoft: palette.darkBgSoft,
   surface: palette.darkBg,

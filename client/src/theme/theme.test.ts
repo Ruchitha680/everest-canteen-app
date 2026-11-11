@@ -16,7 +16,9 @@ describe('theme', () => {
       expect(theme.spacing).toBeDefined();
       expect(theme.radius).toBeDefined();
       expect(theme.dimensions).toBeDefined();
+      expect(theme.splash).toBeDefined();
       expect(theme.shadow).toBeDefined();
+      expect(theme.splashLogoShadow).toBeDefined();
     });
   });
 
@@ -124,13 +126,18 @@ describe('theme', () => {
     expect(dark.accent).toBe(light.accent);
   });
 
-  it('keeps the brand yellow loading background in both modes', () => {
-    const light = getTheme('light').colors;
-    const dark = getTheme('dark').colors;
+  it('exposes the three static splash dot colors in each mode', () => {
+    const light = getTheme('light');
+    const dark = getTheme('dark');
 
-    expect(light.loadingBackground).toBe('#ECA508');
-    expect(dark.loadingBackground).toBe('#ECA508');
-    expect(dark.loadingBackground).toBe(light.loadingBackground);
+    expect(light.colors.splashDotDim).toBe(light.palette.splashDotDimLight);
+    expect(light.colors.splashDotMedium).toBe(
+      light.palette.splashDotMediumLight,
+    );
+    expect(light.colors.splashDotBright).toBe(light.palette.splashDotBright);
+    expect(dark.colors.splashDotDim).toBe(dark.palette.splashDotDimDark);
+    expect(dark.colors.splashDotMedium).toBe(dark.palette.splashDotMediumDark);
+    expect(dark.colors.splashDotBright).toBe(dark.palette.splashDotBright);
   });
 
   it('flips the inverse ink from dark charcoal to white', () => {
@@ -151,18 +158,34 @@ describe('theme', () => {
     expect(dark.cancelInk).not.toBe(light.cancelInk);
   });
 
-  it('exposes display styles for the splash wordmark and tagline', () => {
+  it('exposes serif and sans styles for the splash wordmark and tagline', () => {
     [getTheme('light'), getTheme('dark')].forEach((theme) => {
-      const { appTitle, appTagline } = theme.typography.textStyles;
+      const { splashTitle, splashTagline } = theme.typography.textStyles;
 
-      expect(appTitle.fontFamily).toBe(theme.typography.family.display);
-      expect(appTitle.fontSize).toBe(48);
-      expect(appTitle.color).toBe(theme.colors.textOnAccent);
+      expect(splashTitle.fontFamily).toBe(theme.typography.family.displayBold);
+      expect(splashTitle.fontSize).toBe(28);
+      expect(splashTitle.color).toBe(theme.colors.splashTitle);
 
-      expect(appTagline.fontFamily).toBe(theme.typography.family.medium);
-      expect(appTagline.fontSize).toBe(16);
-      expect(appTagline.color).toBe(theme.colors.textOnAccent);
+      expect(splashTagline.fontFamily).toBe(theme.typography.family.regular);
+      expect(splashTagline.fontSize).toBe(16);
+      expect(splashTagline.color).toBe(theme.colors.splashTagline);
     });
+  });
+
+  it('exposes distinct light and dark splash colors and logo shadows', () => {
+    const light = getTheme('light');
+    const dark = getTheme('dark');
+
+    expect(light.colors.splashBackground).toBe(light.palette.splashBgLight);
+    expect(dark.colors.splashBackground).toBe(dark.palette.splashBgDark);
+    expect(light.colors.splashTitle).toBe(light.palette.splashTitleLight);
+    expect(dark.colors.splashTitle).toBe(dark.palette.splashTitleDark);
+    expect(light.colors.splashTagline).toBe(light.palette.splashTaglineLight);
+    expect(dark.colors.splashTagline).toBe(dark.palette.splashTaglineDark);
+    expect(light.colors.splashBackground).not.toBe(
+      dark.colors.splashBackground,
+    );
+    expect(light.splashLogoShadow).not.toEqual(dark.splashLogoShadow);
   });
 
   it('inverts non-hero surfaces and text for dark mode', () => {

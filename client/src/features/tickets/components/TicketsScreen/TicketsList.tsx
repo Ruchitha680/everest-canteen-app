@@ -8,6 +8,8 @@ import { TicketCard } from '../TicketCard/TicketCard';
 import { ActionErrorRow } from './ActionErrorRow';
 import { TicketsEmptyState } from './TicketsEmptyState';
 import { createStyles } from './TicketsList.styles';
+import { LoadingSkeletonList } from '../../../../components/LoadingIndicator/LoadingSkeletonList';
+import strings from '../../../../constants/strings.json';
 
 export type TicketRow =
   | { kind: 'error'; rowKey: string }
@@ -19,6 +21,7 @@ const rowKeyExtractor = (row: TicketRow) => row.rowKey;
 
 interface TicketsListProps {
   tickets: Ticket[];
+  isLoading: boolean;
   actionError: string | null;
   query: string;
   selectedStatusId: string;
@@ -36,6 +39,7 @@ interface TicketsListProps {
 
 export function TicketsList({
   tickets,
+  isLoading,
   actionError,
   query,
   selectedStatusId,
@@ -120,7 +124,13 @@ export function TicketsList({
     [styles.cardSeparator],
   );
 
-  const listEmpty = (
+  const listEmpty = isLoading ? (
+    <LoadingSkeletonList
+      label={strings.tickets.loadingTickets}
+      variant="ticket"
+      testID="tickets-loading"
+    />
+  ) : (
     <TicketsEmptyState
       actionError={
         actionError !== null && rows.length === 0 ? actionError : null
@@ -135,7 +145,7 @@ export function TicketsList({
       ref={scrollRef}
       style={styles.scroll}
       contentContainerStyle={styles.content}
-      data={rows}
+      data={isLoading ? [] : rows}
       keyExtractor={rowKeyExtractor}
       renderItem={renderItem}
       ItemSeparatorComponent={renderSeparator}

@@ -74,6 +74,10 @@ describe('SplashScreen', () => {
   });
 
   afterEach(() => {
+    act(() => {
+      treeRoots.forEach((tree) => tree.unmount());
+      treeRoots = [];
+    });
     jest.useRealTimers();
   });
 
@@ -87,7 +91,7 @@ describe('SplashScreen', () => {
     expect(renderedTexts).toContain(strings.app.tagline);
   });
 
-  it('keeps the light splash background in both modes', async () => {
+  it('paints each splash background from the active theme', async () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
 
@@ -102,14 +106,12 @@ describe('SplashScreen', () => {
       darkRoot.root.findByType(View).props.style,
     ).backgroundColor;
 
-    expect(lightBackground).toBe(light.colors.loadingBackground);
-    expect(darkBackground).toBe(dark.colors.loadingBackground);
-    expect(lightBackground).toBe('#ECA508');
-    expect(darkBackground).toBe('#ECA508');
-    expect(lightBackground).toBe(darkBackground);
+    expect(lightBackground).toBe(light.colors.splashBackground);
+    expect(darkBackground).toBe(dark.colors.splashBackground);
+    expect(lightBackground).not.toBe(darkBackground);
   });
 
-  it('draws the wordmark and tagline with the light splash ink in both modes', async () => {
+  it('draws the wordmark and tagline with their splash ink tokens', async () => {
     const light = getTheme('light');
     const dark = getTheme('dark');
 
@@ -119,7 +121,13 @@ describe('SplashScreen', () => {
       root.root.findByProps({ children: strings.app.name }).props.style,
     );
 
-    expect(titleStyle.color).toBe(light.colors.textOnAccent);
+    expect(titleStyle.color).toBe(light.colors.splashTitle);
+
+    const taglineStyle = StyleSheet.flatten(
+      root.root.findByProps({ children: strings.app.tagline }).props.style,
+    );
+
+    expect(taglineStyle.color).toBe(light.colors.splashTagline);
 
     const darkRoot = await renderSplash('dark');
 
@@ -127,12 +135,11 @@ describe('SplashScreen', () => {
       darkRoot.root.findByProps({ children: strings.app.name }).props.style,
     );
 
-    expect(darkTitleStyle.color).toBe(dark.colors.textOnAccent);
-    expect(dark.colors.textOnAccent).toBe(light.colors.textOnAccent);
+    expect(darkTitleStyle.color).toBe(dark.colors.splashTitle);
+    expect(darkTitleStyle.color).not.toBe(titleStyle.color);
   });
 
-  it('renders the official brand logo image above the wordmark', async () => {
-    const theme = getTheme('light');
+  it('renders the official brand logo above the wordmark', async () => {
     const root = await renderSplash();
 
     const images = root.root.findAllByType(Image);
@@ -141,16 +148,19 @@ describe('SplashScreen', () => {
 
     const logoStyle = StyleSheet.flatten(images[0]?.props.style);
 
-    expect(logoStyle?.width).toBe(220);
-    expect(logoStyle?.height).toBe(220);
-    expect(logoStyle?.marginBottom).toBe(theme.spacing.xxl);
+    expect(typeof logoStyle?.width).toBe('number');
+    expect(logoStyle?.width).toBe(logoStyle?.height);
+    expect(logoStyle?.width).toBeGreaterThan(0);
+    expect(images[0]?.props.accessibilityLabel).toBe(
+      strings.splash.logoAccessibilityLabel,
+    );
 
     const [firstText] = root.root.findAllByType(Text);
 
     expect(firstText?.props.children).not.toBe(strings.app.tagline);
   });
 
-  it('styles the wordmark and tagline from the display text styles', async () => {
+  it('styles the wordmark and tagline from the splash text styles', async () => {
     const theme = getTheme('light');
     const root = await renderSplash();
 
@@ -160,18 +170,54 @@ describe('SplashScreen', () => {
 
     const titleStyle = StyleSheet.flatten(title.props.style);
 
-    expect(titleStyle).toEqual(theme.typography.textStyles.appTitle);
-    expect(String(titleStyle?.fontFamily)).toBe(
-      theme.typography.family.display,
+    expect(titleStyle.fontFamily).toBe(
+      theme.typography.textStyles.splashTitle.fontFamily,
     );
+    expect(titleStyle.color).toBe(
+      theme.typography.textStyles.splashTitle.color,
+    );
+    expect(titleStyle.textAlign).toBe('center');
 
     const tagline = root.root.findByProps({
       children: strings.app.tagline,
     });
 
-    expect(StyleSheet.flatten(tagline.props.style)).toEqual(
-      theme.typography.textStyles.appTagline,
+    const taglineStyle = StyleSheet.flatten(tagline.props.style);
+
+    expect(taglineStyle.fontFamily).toBe(
+      theme.typography.textStyles.splashTagline.fontFamily,
     );
+    expect(taglineStyle.color).toBe(
+      theme.typography.textStyles.splashTagline.color,
+    );
+    expect(taglineStyle.textAlign).toBe('center');
+  });
+
+  it('shows a hidden loading status and three static decorative dots', async () => {
+    const theme = getTheme('light');
+    const root = await renderSplash();
+
+    expect(rootHasText(strings.splash.loading)).toBe(true);
+
+    const dots = root.root.findByProps({ testID: 'splash-loading-dots' });
+
+    expect(dots.props['aria-hidden']).toBe(true);
+
+    const dotNodes = dots.findAll(
+      (node) =>
+        node.type === View && node.props.testID === 'splash-loading-dot',
+    );
+
+    expect(dotNodes).toHaveLength(3);
+    expect(
+      dotNodes.map(
+        (dot) => StyleSheet.flatten(dot.props.style).backgroundColor,
+      ),
+    ).toEqual([
+      theme.colors.splashDotDim,
+      theme.colors.splashDotMedium,
+      theme.colors.splashDotBright,
+    ]);
   });
 
   it('keeps the brand visuals and navigates nowhere while loading', async () => {

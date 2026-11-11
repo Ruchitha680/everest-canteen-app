@@ -10,11 +10,11 @@
 }
 
 /* Theme-matched bootstrap background so a cold start or reload never paints a
-   blank white page before React hydrates and mounts its loading screen. The
+   blank white page before React hydrates and mounts the splash view. The
    inline <script> in +html.tsx covers the same window pre-paint. */
 html,
 body {
-  background-color: #f5ede2;
+  background-color: var(--e-canteen-splash-background);
 }
 
 html,
@@ -28,13 +28,6 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-@media (prefers-color-scheme: dark) {
-  html,
-  body {
-    background-color: #1c1a17;
-  }
 }
 
 .razorpay-container,
@@ -51,7 +44,7 @@ input:focus-within {
 
 /* --- Mobile input-zoom prevention ----------------------------------------
    iOS Safari and Android Chrome auto-zoom into any focused input/textarea
-   whose text is under 16px. Every native text control here renders at 16px
+   whose text is under 1rem. Every native text control here renders at 1rem
    already; the !important floor guards all current and future inputs so no
    field can ever slip below the readable threshold and trigger a zoom. */
 html {
@@ -62,7 +55,7 @@ html {
 input,
 textarea,
 select {
-  font-size: 16px !important;
+  font-size: 1rem !important;
 }
 
 /* No double-tap-to-zoom anywhere (pan and pinch zoom still work), so tapping

@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { Tabs } from 'expo-router/js-tabs';
 
-import { usePathname, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 
 import { useActiveColorScheme, useTheme } from '../../src/theme/ThemeProvider';
 
@@ -105,6 +105,8 @@ export default function TabsLayout() {
 
   const pathname = usePathname();
 
+  const params = useLocalSearchParams<{ loadingPreview?: string }>();
+
   const theme = useTheme();
 
   const { width } = useWindowDimensions();
@@ -129,10 +131,6 @@ export default function TabsLayout() {
 
   const ordersCount = isChef ? 0 : ongoingOrderCount;
 
-  // The shared header has no backdrop of its own; it used to sit on each
-  // screen's themed page background. Restore that per-tab backdrop here so
-  // the header area still follows the theme (menu/tickets = surface,
-  // orders/kitchen = pageBg).
   const headerBackdrop =
     activeTab === 'orders' ? theme.colors.pageBg : theme.colors.surface;
 
@@ -150,7 +148,9 @@ export default function TabsLayout() {
       return;
     }
 
-    router.navigate(`/${tab}?role=${role}`);
+    const loadingPreview =
+      __DEV__ && params.loadingPreview === '1' ? '&loadingPreview=1' : '';
+    router.navigate(`/${tab}?role=${role}${loadingPreview}`);
   }
 
   return (

@@ -26,7 +26,18 @@ export function ThemeProvider({
   themeOverride,
 }: ThemeProviderProps) {
   const systemScheme = useColorScheme();
-  const [webScheme, setWebScheme] = useState<ColorSchemeName | null>(null);
+  const [webScheme, setWebScheme] = useState<ColorSchemeName | null>(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+      return null;
+    }
+    try {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light';
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;

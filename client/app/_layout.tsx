@@ -2,7 +2,12 @@ import './global.css';
 import '../src/features/install/services/installPrompt';
 
 import { useEffect, useState } from 'react';
-import { Platform, useColorScheme, type ColorSchemeName } from 'react-native';
+import {
+  Appearance,
+  Platform,
+  useColorScheme,
+  type ColorSchemeName,
+} from 'react-native';
 
 import {
   Outfit_400Regular,
@@ -18,16 +23,24 @@ import {
 } from '@expo-google-fonts/fraunces';
 import { useFonts } from 'expo-font';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
+import {
+  Feather,
+  MaterialCommunityIcons,
+  MaterialIcons,
+} from '@expo/vector-icons';
 import { FontDisplay } from 'expo-font';
-import { Stack, router } from 'expo-router';
+import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
-import { LoadingScreen } from '../src/components/LoadingScreen/LoadingScreen';
+import { SplashView } from '../src/components/SplashScreen/SplashView';
 import { TooltipHostProvider } from '../src/components/Tooltip/context/TooltipHost';
 import { ToastProvider } from '../src/features/toast/context/ToastContext';
-import { SessionProvider } from '../src/features/auth/context/SessionContext';
+import {
+  SessionProvider,
+  useSession,
+} from '../src/features/auth/context/SessionContext';
 import { CartProvider } from '../src/features/cart/context/CartContext';
 import { CartWarningProvider } from '../src/features/cart/context/CartWarningContext';
 import { CartMenuSync } from '../src/features/cart/context/CartMenuSync';
@@ -57,6 +70,9 @@ const WEB_FONT_FAMILIES = [
   'Outfit_600SemiBold',
   'Outfit_700Bold',
   'MaterialSymbols_400Regular',
+  'feather',
+  'material',
+  'material-community',
 ] as const;
 
 const WEB_FONT_WEIGHTS = [400, 500, 600, 700] as const;
@@ -64,14 +80,14 @@ const WEB_FONT_WEIGHTS = [400, 500, 600, 700] as const;
 function loadWebFontFamilies(fonts: FontFaceSet): void {
   for (const family of WEB_FONT_FAMILIES) {
     for (const weight of WEB_FONT_WEIGHTS) {
-      void fonts.load(`${weight} 16px "${family}"`).catch(() => undefined);
+      void fonts.load(`${weight} 1rem "${family}"`).catch(() => undefined);
     }
   }
 }
 
 function areWebFontsReady(fonts: FontFaceSet): boolean {
   return WEB_FONT_FAMILIES.every((family) =>
-    fonts.check(`400 16px "${family}"`),
+    fonts.check(`400 1rem "${family}"`),
   );
 }
 
@@ -112,7 +128,17 @@ function NotificationBootstrap(): React.ReactElement {
 function RootLayoutInner(): React.ReactElement {
   useFCMToken();
 
+  const { isLoading: sessionLoading } = useSession();
+  const pathname = usePathname();
   const theme = useTheme();
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      return;
+    }
+    document.getElementById('e-canteen-splash')?.setAttribute('hidden', '');
+    document.body.setAttribute('data-e-canteen-hydrated', '');
+  }, []);
 
   useEffect(() => {
     if (Platform.OS !== 'android') {
@@ -122,8 +148,6 @@ function RootLayoutInner(): React.ReactElement {
     let cancelled = false;
 
     void (async () => {
-      // The OS dialog pauses and resumes the activity. Only ask once, and only
-      // when the claim succeeds, so the resume can never re-open the dialog.
       if (!(await claimAndroidNotificationLaunchPrompt()) || cancelled) {
         return;
       }
@@ -140,11 +164,13 @@ function RootLayoutInner(): React.ReactElement {
     <OfflineProvider>
       <ToastProvider>
         <CartProvider>
-          <MenuDataProvider>
+          <MenuDataProvider waitForSession={sessionLoading}>
             <CartWarningProvider>
               <PaymentLockProvider>
                 <CartMenuSync />
-                <TicketsDataProvider>
+                <TicketsDataProvider
+                  enabled={!sessionLoading && pathname === '/tickets'}
+                >
                   <NotificationBootstrap />
 
                   <FeatureFlagsProvider>
@@ -182,15 +208,18 @@ function resolveBootstrapScheme(
         ? 'dark'
         : 'light';
     } catch {
-      // Older engines throw on the media query itself; fall back below.
+      return Appearance.getColorScheme() ?? systemScheme ?? 'light';
     }
   }
 
-  return systemScheme ?? 'light';
+  return Appearance.getColorScheme() ?? systemScheme ?? 'light';
 }
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
+    ...Feather.font,
+    ...MaterialIcons.font,
+    ...MaterialCommunityIcons.font,
     Fraunces_400Regular: {
       uri: Fraunces_400Regular,
       display: FontDisplay.BLOCK,
@@ -295,8 +324,7 @@ export default function RootLayout() {
           }
         }
       } catch {
-        // Font-display is a best-effort render fix; a stylesheet that cannot
-        // be patched must not break app startup.
+        return;
       }
     };
 
@@ -360,14 +388,11 @@ export default function RootLayout() {
     };
   }, [fontsLoaded, webFontsReady]);
 
-  if (!fontsLoaded || !webFontsReady) {
-    if (!didMount) {
-      return null;
-    }
-
+  if (Platform.OS !== 'web' && (!fontsLoaded || !webFontsReady)) {
+    if (!didMount) return null;
     return (
       <ThemeProvider colorScheme={bootstrapScheme}>
-        <LoadingScreen />
+        <SplashView />
       </ThemeProvider>
     );
   }
