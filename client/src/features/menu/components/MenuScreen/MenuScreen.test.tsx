@@ -322,7 +322,7 @@ describe('MenuScreen', () => {
     expect(distinctCardIds(tree).length).toBeGreaterThan(0);
   });
 
-  it('keeps menu search and categories visible during the initial remote load', async () => {
+  it('keeps menu heading, search, and categories visible during the initial remote load', async () => {
     jest
       .spyOn(menuStorage, 'seedRemoteMenuIfFirstRun')
       .mockResolvedValue(undefined);
@@ -341,8 +341,9 @@ describe('MenuScreen', () => {
 
     expect(exists(tree, 'menu-search')).toBe(true);
     expect(exists(tree, 'category-filter-bar')).toBe(true);
+    expect(exists(tree, 'category-heading')).toBe(true);
     expect(list.props.data).toHaveLength(0);
-    expect(list.props.ListHeaderComponent).toBeNull();
+    expect(list.props.ListHeaderComponent).not.toBeNull();
     expect(exists(tree, 'menu-loading')).toBe(true);
 
     await act(async () => tree.unmount());
