@@ -72,13 +72,13 @@ export function createStyles(
       justifyContent: 'center',
     },
     screenTitle: {
+      ...typography.wrap,
       fontFamily: isProfile
         ? typography.family.displayBold
         : typography.family.display,
       fontSize: titleSize,
       lineHeight: typography.lineHeightFor(titleSize),
       color: colors.heading,
-      flexShrink: 1,
     },
   });
 }
