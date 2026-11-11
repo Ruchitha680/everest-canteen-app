@@ -6,10 +6,20 @@ jest.mock('../../../../components/AppModal/AppModal', () => ({
   AppModal: ({
     children,
     visible,
+    ...props
   }: {
     children: React.ReactNode;
     visible: boolean;
-  }) => (visible ? <>{children}</> : null),
+    onClose: () => void;
+    closeOnOutsidePress: boolean;
+  }) => {
+    const { View: MockView } = jest.requireActual('react-native');
+    return visible ? (
+      <MockView testID="profile-delete-modal" {...props}>
+        {children}
+      </MockView>
+    ) : null;
+  },
 }));
 
 import strings from '../../../../constants/strings.json';
@@ -214,10 +224,12 @@ describe('ProfileDeleteDialogs', () => {
 
   it('spins and blocks confirm while the deletion is in flight', async () => {
     const onConfirmFirstStep = jest.fn();
+    const onReset = jest.fn();
     const tree = await renderDialogs({
       deleteModalVisible: true,
       deleteLoading: true,
       onConfirmFirstStep,
+      onReset,
     });
 
     expect(
@@ -229,6 +241,21 @@ describe('ProfileDeleteDialogs', () => {
     expect(actionByTestId(tree, 'confirm-dialog-cancel').props.disabled).toBe(
       true,
     );
+    expect(
+      tree.root.findByProps({
+        children: strings.profile.deleteProcessingTitle,
+      }),
+    ).toBeTruthy();
+    expect(
+      tree.root.findByProps({
+        children: strings.profile.deleteProcessingMessage,
+      }),
+    ).toBeTruthy();
+
+    const modal = tree.root.findByProps({ testID: 'profile-delete-modal' });
+    expect(modal.props.closeOnOutsidePress).toBe(false);
+    await act(async () => modal.props.onClose());
+    expect(onReset).not.toHaveBeenCalled();
   });
 
   it('renders one confirmation action for deletion', async () => {
