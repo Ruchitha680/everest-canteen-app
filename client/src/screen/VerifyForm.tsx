@@ -45,7 +45,7 @@ export function VerifyForm({
 
   return (
     <>
-      <BrandHeader variant="signup" />
+      <BrandHeader />
 
       <KeyboardAvoidingContainer style={styles.content}>
         <ScrollView
