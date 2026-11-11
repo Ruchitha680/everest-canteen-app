@@ -204,15 +204,15 @@ describe('menuImageApi', () => {
       );
       mockManipulate.mockResolvedValue({
         uri: 'file:///tmp/resized.jpg',
-        width: 2048,
-        height: 1536,
+        width: 512,
+        height: 384,
       });
 
       const picked = await expectPicked();
 
       expect(mockManipulate).toHaveBeenCalledWith(
         'file:///tmp/huge.jpg',
-        [{ resize: { width: 2048 } }],
+        [{ resize: { width: 512 } }],
         { compress: 0.9, format: 'jpeg' },
       );
       expect(picked).toEqual({
@@ -233,15 +233,15 @@ describe('menuImageApi', () => {
       );
       mockManipulate.mockResolvedValue({
         uri: 'file:///tmp/tall-resized.jpg',
-        width: 1536,
-        height: 2048,
+        width: 384,
+        height: 512,
       });
 
       await expectPicked();
 
       expect(mockManipulate).toHaveBeenCalledWith(
         'file:///tmp/tall.jpg',
-        [{ resize: { height: 2048 } }],
+        [{ resize: { height: 512 } }],
         { compress: 0.9, format: 'jpeg' },
       );
     });
@@ -257,15 +257,15 @@ describe('menuImageApi', () => {
       );
       mockManipulate.mockResolvedValue({
         uri: 'file:///tmp/square-resized.jpg',
-        width: 2048,
-        height: 2048,
+        width: 512,
+        height: 512,
       });
 
       await expectPicked();
 
       expect(mockManipulate).toHaveBeenCalledWith(
         'file:///tmp/square.jpg',
-        [{ resize: { width: 2048 } }],
+        [{ resize: { width: 512 } }],
         { compress: 0.9, format: 'jpeg' },
       );
     });
@@ -273,12 +273,12 @@ describe('menuImageApi', () => {
     it('does not upscale a photo that is already small enough', async () => {
       mockRequestPermissions.mockResolvedValue({ granted: true } as never);
       mockLaunch.mockResolvedValue(
-        pickerResult({ uri: 'file:///tmp/small.png', width: 640, height: 480 }),
+        pickerResult({ uri: 'file:///tmp/small.png', width: 480, height: 360 }),
       );
       mockManipulate.mockResolvedValue({
         uri: 'file:///tmp/reencoded.jpg',
-        width: 640,
-        height: 480,
+        width: 480,
+        height: 360,
       });
 
       await expectPicked();
@@ -295,13 +295,13 @@ describe('menuImageApi', () => {
       mockManipulate
         .mockResolvedValueOnce({
           uri: 'file:///tmp/quality-90.jpg',
-          width: 2048,
-          height: 1365,
+          width: 512,
+          height: 341,
         })
         .mockResolvedValueOnce({
           uri: 'file:///tmp/quality-80.jpg',
-          width: 2048,
-          height: 1365,
+          width: 512,
+          height: 341,
         });
       expoFileMock.__setSize('file:///tmp/quality-90.jpg', 1_500_000);
       expoFileMock.__setSize('file:///tmp/quality-80.jpg', 900_000);
@@ -311,13 +311,13 @@ describe('menuImageApi', () => {
       expect(mockManipulate).toHaveBeenNthCalledWith(
         1,
         'file:///tmp/picked.png',
-        [{ resize: { width: 2048 } }],
+        [{ resize: { width: 512 } }],
         { compress: 0.9, format: 'jpeg' },
       );
       expect(mockManipulate).toHaveBeenNthCalledWith(
         2,
         'file:///tmp/picked.png',
-        [{ resize: { width: 2048 } }],
+        [{ resize: { width: 512 } }],
         { compress: 0.8, format: 'jpeg' },
       );
       expect(picked?.uri).toBe('file:///tmp/quality-80.jpg');
@@ -330,35 +330,35 @@ describe('menuImageApi', () => {
       mockRequestPermissions.mockResolvedValue({ granted: true } as never);
       mockLaunch.mockResolvedValue(pickerResult({ width: 4000, height: 3000 }));
       const oversizedUris = [
-        'file:///tmp/2048-90.jpg',
-        'file:///tmp/2048-80.jpg',
-        'file:///tmp/2048-70.jpg',
-        'file:///tmp/2048-60.jpg',
+        'file:///tmp/512-90.jpg',
+        'file:///tmp/512-80.jpg',
+        'file:///tmp/512-70.jpg',
+        'file:///tmp/512-60.jpg',
       ];
       for (const uri of oversizedUris) {
         mockManipulate.mockResolvedValueOnce({
           uri,
-          width: 2048,
-          height: 1536,
+          width: 512,
+          height: 384,
         });
         expoFileMock.__setSize(uri, 1_500_000);
       }
       mockManipulate.mockResolvedValueOnce({
-        uri: 'file:///tmp/1600-90.jpg',
-        width: 1600,
-        height: 1200,
+        uri: 'file:///tmp/384-90.jpg',
+        width: 384,
+        height: 288,
       });
-      expoFileMock.__setSize('file:///tmp/1600-90.jpg', 950_000);
+      expoFileMock.__setSize('file:///tmp/384-90.jpg', 950_000);
 
       const picked = await expectPicked();
 
       expect(mockManipulate).toHaveBeenCalledTimes(5);
       expect(mockManipulate).toHaveBeenLastCalledWith(
         'file:///tmp/picked.png',
-        [{ resize: { width: 1600 } }],
+        [{ resize: { width: 384 } }],
         { compress: 0.9, format: 'jpeg' },
       );
-      expect(picked?.uri).toBe('file:///tmp/1600-90.jpg');
+      expect(picked?.uri).toBe('file:///tmp/384-90.jpg');
     });
 
     it('shows a clear error and deletes oversized intermediates when no encoding fits', async () => {
@@ -374,8 +374,8 @@ describe('menuImageApi', () => {
         strings.menu.itemPhotoProcessingError,
       );
 
-      expect(mockManipulate).toHaveBeenCalledTimes(16);
-      expect(expoFileMock.__getDeletedUris()).toHaveLength(16);
+      expect(mockManipulate).toHaveBeenCalledTimes(12);
+      expect(expoFileMock.__getDeletedUris()).toHaveLength(12);
     });
 
     it('uses the compressed uri as the local preview source', async () => {
@@ -424,8 +424,8 @@ describe('menuImageApi', () => {
       });
       mockManipulate.mockResolvedValue({
         uri: 'blob:resized-jpeg',
-        width: 2048,
-        height: 1365,
+        width: 512,
+        height: 341,
       });
 
       const picked = await expectPicked();
@@ -437,7 +437,7 @@ describe('menuImageApi', () => {
       });
       expect(mockManipulate).toHaveBeenCalledWith(
         'blob:converted-jpeg',
-        [{ resize: { width: 2048 } }],
+        [{ resize: { width: 512 } }],
         { compress: 0.9, format: 'jpeg' },
       );
       expect(picked?.uri).toBe('blob:resized-jpeg');
