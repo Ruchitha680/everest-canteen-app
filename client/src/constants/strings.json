@@ -438,6 +438,7 @@
     "keepOrderAction": "Keep order",
     "cancelUnrefundable": "This order has no payment record, so it can't be refunded.",
     "cancelNotAllowed": "This order can no longer be cancelled. It may already be accepted.",
+    "actionInProgress": "Please wait for the current action to finish.",
     "accessDenied": "You don't have access to the kitchen queue.",
     "signInRequired": "Please sign in as the chef to view the kitchen queue."
   },
