@@ -7,21 +7,29 @@ describe('StatusToggle styles', () => {
   const light = getTheme('light');
   const dark = getTheme('dark');
 
-  it('uses white labels in light mode and black labels in dark mode', () => {
+  it('uses the brighter status color for labels in both themes', () => {
     const lightStyles = createStyles(light);
     const darkStyles = createStyles(dark);
 
-    expect(StyleSheet.flatten(lightStyles.openLabel).color).toBe('#FFFFFF');
-    expect(StyleSheet.flatten(lightStyles.pausedLabel).color).toBe('#FFFFFF');
-    expect(StyleSheet.flatten(darkStyles.openLabel).color).toBe('#000000');
-    expect(StyleSheet.flatten(darkStyles.pausedLabel).color).toBe('#000000');
+    expect(StyleSheet.flatten(lightStyles.openLabel).color).toBe(
+      light.colors.green,
+    );
+    expect(StyleSheet.flatten(lightStyles.pausedLabel).color).toBe(
+      light.colors.error,
+    );
+    expect(StyleSheet.flatten(darkStyles.openLabel).color).toBe(
+      dark.colors.green,
+    );
+    expect(StyleSheet.flatten(darkStyles.pausedLabel).color).toBe(
+      dark.colors.error,
+    );
   });
 
   it('uses consistent pill dimensions across devices', () => {
     const pill = StyleSheet.flatten(createStyles(light).pill);
 
     expect({ width: pill.minWidth, height: pill.height }).toEqual({
-      width: 104,
+      width: 80,
       height: 36,
     });
   });

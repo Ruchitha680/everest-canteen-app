@@ -291,6 +291,20 @@ describe('ItemFormModal', () => {
     expect(() => findOne(tree, 'form-error-price')).toThrow();
   });
 
+  it('explains an over-limit price immediately and disables Save', async () => {
+    const { tree } = await renderModal();
+
+    await act(async () => {
+      findOne(tree, 'form-item-name').props.onChangeText('Tea');
+      findOne(tree, 'form-item-price').props.onChangeText('501');
+    });
+
+    expect(findOne(tree, 'form-error-price').props.children).toBe(
+      strings.menu.priceTooHigh,
+    );
+    expect(findOne(tree, 'form-save').props.disabled).toBe(true);
+  });
+
   it('clears a field error as soon as the field is edited again', async () => {
     const { tree } = await renderModal();
 

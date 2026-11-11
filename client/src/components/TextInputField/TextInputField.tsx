@@ -18,6 +18,7 @@ interface TextInputFieldProps {
   onChangeText: (text: string) => void;
   placeholder?: string;
   error?: string | null;
+  errorContent?: ReactNode;
   editable?: boolean;
   secureTextEntry?: boolean;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
@@ -51,6 +52,7 @@ export function TextInputField({
   onChangeText,
   placeholder,
   error,
+  errorContent,
   editable = true,
   secureTextEntry = false,
   autoCapitalize = 'sentences',
@@ -158,11 +160,13 @@ export function TextInputField({
         inputShell
       )}
 
-      {error ? (
-        <Text style={styles.error} testID={errorTestID}>
-          {error}
-        </Text>
-      ) : null}
+      {error
+        ? (errorContent ?? (
+            <Text style={styles.error} testID={errorTestID}>
+              {error}
+            </Text>
+          ))
+        : null}
 
       {charCount && maxLength !== undefined ? (
         <View style={styles.charCountRow}>

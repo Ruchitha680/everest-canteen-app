@@ -40,6 +40,9 @@ export const createStyles = (
         },
     badgeOpen: {
       backgroundColor: colors.lightDelete,
+      ...(card
+        ? { paddingHorizontal: (phone ? spacing.sm : spacing.md) + spacing.xs }
+        : {}),
     },
     badgeResolved: {
       backgroundColor: colors.lightGreen,
