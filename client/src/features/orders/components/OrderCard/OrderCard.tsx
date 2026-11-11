@@ -188,10 +188,9 @@ export const OrderCard = memo(function OrderCard({
       {showHeaderCancel && onCancel ? (
         <Pressable
           onPress={onCancel}
-          disabled={actionBusy}
           hitSlop={HIT_SLOP}
           accessibilityRole="button"
-          accessibilityState={{ busy: cancelling, disabled: actionBusy }}
+          accessibilityState={{ busy: cancelling }}
           accessibilityLabel={`${strings.kitchen.cancel} ${order.orderId}`}
           style={({ pressed }) => [
             styles.headerAction,
@@ -279,7 +278,7 @@ export const OrderCard = memo(function OrderCard({
           hitSlop={HIT_SLOP}
           accessibilityRole="button"
           accessibilityState={{ busy: markingDone }}
-          accessibilityLabel={`${strings.kitchen.markAsDone} ${order.orderId}`}
+          accessibilityLabel={`${strings.kitchen.markAsDelivered} ${order.orderId}`}
           style={({ pressed }) => [
             styles.headerAction,
             styles.headerActionSolid,
@@ -288,18 +287,10 @@ export const OrderCard = memo(function OrderCard({
           testID={testIDs?.markDone ?? `mark-done-${order.orderId}`}
         >
           {markingDone ? (
-            <>
-              <ActivityIndicator
-                size="small"
-                color={theme.colors.textOnAccent}
-              />
-              <Text style={styles.headerActionSolidLabel}>
-                {strings.kitchen.marking}
-              </Text>
-            </>
+            <ActivityIndicator size="small" color={theme.colors.textOnAccent} />
           ) : (
             <Text style={styles.headerActionSolidLabel}>
-              {strings.kitchen.markAsDone}
+              {strings.kitchen.markAsDelivered}
             </Text>
           )}
         </Pressable>
