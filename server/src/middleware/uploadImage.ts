@@ -18,7 +18,7 @@ function describeMultipartError(error: unknown): string {
   if (error instanceof multer.MulterError) {
     switch (error.code) {
       case 'LIMIT_FILE_SIZE':
-        return 'image must be 5 MB or smaller';
+        return 'image must be 1 MB or smaller';
       case 'LIMIT_UNEXPECTED_FILE':
         return 'image must be sent as a file field named "image"';
       case 'LIMIT_FILE_COUNT':

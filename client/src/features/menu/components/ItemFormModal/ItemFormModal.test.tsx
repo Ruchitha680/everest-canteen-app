@@ -372,7 +372,7 @@ describe('ItemFormModal', () => {
     expect(drafts[0]!.categoryId).toBe('drinks');
   });
 
-  it('emits a full draft on save and closes via cancel', async () => {
+  it('emits a full draft on save and closes after saving', async () => {
     const drafts: ItemDraft[] = [];
     let closeCalls = 0;
     const { tree } = await renderModal({
@@ -405,9 +405,6 @@ describe('ItemFormModal', () => {
       removeImage: false,
     });
 
-    await act(async () => {
-      findOne(tree, 'form-cancel').props.onPress();
-    });
     expect(closeCalls).toBe(1);
   });
 
@@ -665,7 +662,7 @@ describe('ItemFormModal', () => {
       ).toBe(0);
     });
 
-    it('offers no separate replace or remove control', async () => {
+    it('shows an image remove control over the preview', async () => {
       const { tree } = await renderModal({
         item: ITEM_WITH_PHOTO,
         isEdit: true,
@@ -676,9 +673,7 @@ describe('ItemFormModal', () => {
       expect(
         tree.root.findAllByProps({ testID: 'form-item-photo-replace' }).length,
       ).toBe(0);
-      expect(
-        tree.root.findAllByProps({ testID: 'form-item-photo-remove' }).length,
-      ).toBe(0);
+      expect(findOne(tree, 'form-item-photo-remove')).toBeDefined();
     });
 
     it('uses the photo button as the only picker target', async () => {
@@ -772,7 +767,7 @@ describe('ItemFormModal', () => {
       expect(drafts[0]?.imagePreviewUri).toBe(PREPARED_PHOTO.uri);
     });
 
-    it('keeps the Add Item button disabled until a photo is chosen', async () => {
+    it('allows saving an item without a photo', async () => {
       const drafts: ItemDraft[] = [];
       const { tree } = await renderModal({
         onSave: (d) => {
@@ -782,23 +777,12 @@ describe('ItemFormModal', () => {
 
       await fillValidItem(tree);
 
-      expect(findOne(tree, 'form-save').props.disabled).toBe(true);
-      await act(async () => {
-        findOne(tree, 'form-save').props.onPress();
-      });
-      expect(drafts).toHaveLength(0);
-
-      await act(async () => {
-        findOne(tree, 'form-item-photo-pick').props.onPress();
-      });
-
       expect(findOne(tree, 'form-save').props.disabled).toBe(false);
       await act(async () => {
         findOne(tree, 'form-save').props.onPress();
       });
-
       expect(drafts).toHaveLength(1);
-      expect(drafts[0]?.imagePreviewUri).toBe(PREPARED_PHOTO.uri);
+      expect(drafts[0]?.imagePreviewUri).toBeUndefined();
     });
 
     it('replaces an existing photo with the newly picked one', async () => {
@@ -824,6 +808,27 @@ describe('ItemFormModal', () => {
       expect(drafts[0]?.imagePreviewUri).toBe(PREPARED_PHOTO.uri);
     });
 
+    it('clears the preview and marks the saved photo for removal when × is pressed', async () => {
+      const drafts: ItemDraft[] = [];
+      const { tree } = await renderModal({
+        item: ITEM_WITH_PHOTO,
+        isEdit: true,
+        onSave: (draft) => {
+          drafts.push(draft);
+        },
+      });
+      await act(async () => {
+        findOne(tree, 'form-item-photo-remove').props.onPress();
+      });
+      expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
+      expect(findOne(tree, 'form-item-photo-pick')).toBeDefined();
+      await fillValidItem(tree);
+      await act(async () => {
+        findOne(tree, 'form-save').props.onPress();
+      });
+      expect(drafts[0]?.removeImage).toBe(true);
+    });
+
     it('leaves a stored photo alone when the chef saves without touching it', async () => {
       const drafts: ItemDraft[] = [];
       const { tree } = await renderModal({
@@ -843,7 +848,7 @@ describe('ItemFormModal', () => {
       expect(drafts[0]?.imagePreviewUri).toBeUndefined();
     });
 
-    it('shows the picker error and blocks saving without a photo', async () => {
+    it('shows the picker error but still allows saving without a photo', async () => {
       mockPickMenuImage.mockRejectedValue(
         new Error(
           'Photo library permission is required to add or replace a photo.',
@@ -863,11 +868,11 @@ describe('ItemFormModal', () => {
 
       expect(findOne(tree, 'form-item-photo-error')).toBeDefined();
       expect(() => findOne(tree, 'form-item-photo-preview')).toThrow();
-      expect(findOne(tree, 'form-save').props.disabled).toBe(true);
+      expect(findOne(tree, 'form-save').props.disabled).toBe(false);
       await act(async () => {
         findOne(tree, 'form-save').props.onPress();
       });
-      expect(drafts).toHaveLength(0);
+      expect(drafts).toHaveLength(1);
     });
 
     it('clears a stale photo error once a pick succeeds', async () => {
@@ -949,6 +954,36 @@ describe('ItemFormModal', () => {
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
     });
 
+    it('disables only Save while the selected image is being processed', async () => {
+      let release: (photo: typeof PREPARED_PHOTO) => void = () => {};
+      mockPickMenuImage.mockReturnValue(
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+      );
+      const onSave = jest.fn();
+      const { tree } = await renderModal({ onSave });
+      await fillValidItem(tree);
+
+      await act(async () => {
+        findOne(tree, 'form-item-photo-pick').props.onPress();
+      });
+
+      expect(findOne(tree, 'form-save').props.disabled).toBe(true);
+      expect(findOne(tree, 'form-item-name').props.editable).not.toBe(false);
+      expect(findOne(tree, 'form-cancel').props.disabled).not.toBe(true);
+      await act(async () => {
+        findOne(tree, 'form-item-price').props.onSubmitEditing();
+      });
+      expect(onSave).not.toHaveBeenCalled();
+
+      await act(async () => {
+        release(PREPARED_PHOTO);
+      });
+
+      expect(findOne(tree, 'form-save').props.disabled).toBe(false);
+    });
+
     it('clears the spinner when the chef backs out of the picker', async () => {
       let release: (photo: null) => void = () => {};
       mockPickMenuImage.mockReturnValue(
@@ -995,6 +1030,8 @@ describe('ItemFormModal', () => {
 
       expect(findOne(tree, 'form-item-photo-preview')).toBeDefined();
       expect(findOne(tree, 'form-save').props.disabled).toBe(true);
+      expect(findOne(tree, 'form-item-name').props.editable).not.toBe(false);
+      expect(findOne(tree, 'form-cancel').props.disabled).not.toBe(true);
       expect(() => findOne(tree, 'form-item-photo-busy')).toThrow();
       expect(findOne(tree, 'form-item-photo-change').props.disabled).toBe(
         false,
@@ -1065,12 +1102,18 @@ describe('ItemFormModal', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('saves without an upload when the draft carries no photo', async () => {
-      const onSave = jest.fn(() =>
-        Promise.resolve({ photoUrl: null, photoError: null }),
+    it('shows loading while saving without a photo', async () => {
+      let settle: ((result: ItemSaveResult) => void) | undefined;
+      const onSave = jest.fn(
+        () =>
+          new Promise<ItemSaveResult>((resolve) => {
+            settle = resolve;
+          }),
       );
+      const onClose = jest.fn();
       const { tree } = await renderModal({
         onSave,
+        onClose,
         item: ITEM_WITH_PHOTO,
         isEdit: true,
       });
@@ -1081,6 +1124,14 @@ describe('ItemFormModal', () => {
       });
 
       expect(onSave).toHaveBeenCalledTimes(1);
+      expect(findOne(tree, 'form-save').props.disabled).toBe(true);
+      expect(onClose).not.toHaveBeenCalled();
+
+      await act(async () => {
+        settle?.({ photoUrl: null, photoError: null });
+      });
+
+      expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
 });

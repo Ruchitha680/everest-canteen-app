@@ -213,7 +213,7 @@ describe('menu item image endpoints (contract)', () => {
       const res = await request(app)
         .post(`/api/v1/menu/items/${ITEM_ID}/image`)
         .set(CHEF_HEADER)
-        .attach('image', Buffer.alloc(5 * 1024 * 1024 + 1, 7), {
+        .attach('image', Buffer.alloc(1 * 1024 * 1024 + 1, 7), {
           filename: 'huge.jpg',
           contentType: 'image/jpeg',
         });

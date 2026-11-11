@@ -116,6 +116,7 @@ export function ItemFormModal({
   const [pendingPhoto, setPendingPhoto] = useState<PreparedMenuImage | null>(
     null,
   );
+  const [removeStoredPhoto, setRemoveStoredPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoPhase, setPhotoPhase] = useState<PhotoPhase>('idle');
   const [saving, setSaving] = useState(false);
@@ -140,6 +141,7 @@ export function ItemFormModal({
     setCategoryId(resolveCategoryId(item?.categoryId));
     setErrors({});
     setPendingPhoto(null);
+    setRemoveStoredPhoto(false);
     setPhotoError(null);
     setPhotoPhase('idle');
     setSaving(false);
@@ -149,10 +151,10 @@ export function ItemFormModal({
 
   const photosEnabled = remoteSyncEnabled();
   const storedPhoto = item?.imageUrl ?? null;
-  const previewUri = pendingPhoto?.uri ?? storedPhoto;
+  const previewUri =
+    pendingPhoto?.uri ?? (removeStoredPhoto ? null : storedPhoto);
   const hasPhoto = previewUri !== null;
   const photoBusy = photoPhase === 'loading';
-  const photoRequired = photosEnabled && !hasPhoto;
   const photoControlId = hasPhoto ? 'photo-change' : 'photo-pick';
 
   const numericPrice = Number(price.trim());
@@ -161,8 +163,8 @@ export function ItemFormModal({
     Number.isFinite(numericPrice) &&
     numericPrice > 0 &&
     numericPrice <= 500 &&
-    categoryId.length > 0 &&
-    !photoRequired;
+    categoryId.length > 0;
+  const saveDisabled = !canSave || photoBusy || saving;
 
   const atMinQuantity = quantity <= QUANTITY_FLOOR;
   const atMaxQuantity = quantity >= QUANTITY_CEILING;
@@ -197,6 +199,7 @@ export function ItemFormModal({
         return;
       }
       setPendingPhoto(picked);
+      setRemoveStoredPhoto(false);
       setPhotoError(null);
       setPhotoPhase('idle');
     } catch (error) {
@@ -205,11 +208,14 @@ export function ItemFormModal({
     }
   }
 
+  function removePhoto(): void {
+    setPendingPhoto(null);
+    setRemoveStoredPhoto(Boolean(storedPhoto));
+    setPhotoError(null);
+  }
+
   function submit(): void {
-    if (submittingRef.current) {
-      return;
-    }
-    if (photoRequired) {
+    if (submittingRef.current || photoBusy || saving) {
       return;
     }
     const nextErrors = validateDraft(
@@ -236,13 +242,8 @@ export function ItemFormModal({
       minQuantity: quantity,
       categoryId,
       imagePreviewUri: pendingPhoto?.uri,
-      removeImage: false,
+      removeImage: removeStoredPhoto,
     };
-
-    if (!draft.imagePreviewUri) {
-      onSave(draft);
-      return;
-    }
 
     setSaving(true);
     void (async () => {
@@ -313,6 +314,20 @@ export function ItemFormModal({
                         {strings.menu.itemPhotoEmpty}
                       </Text>
                     )}
+                    {hasPhoto ? (
+                      <Pressable
+                        testID="form-item-photo-remove"
+                        accessibilityRole="button"
+                        accessibilityLabel={strings.menu.itemPhotoRemove}
+                        onPress={removePhoto}
+                        style={({ pressed }) => [
+                          styles.photoRemoveButton,
+                          pressed ? styles.photoRemoveButtonPressed : null,
+                        ]}
+                      >
+                        <Text style={styles.photoRemoveText}>×</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                   <Pressable
                     testID={
@@ -592,18 +607,21 @@ export function ItemFormModal({
             accessibilityLabel={
               openedMode ? strings.menu.saveItem : strings.menu.createItem
             }
-            accessibilityState={{ disabled: !canSave || saving, busy: saving }}
-            disabled={!canSave || saving}
+            accessibilityState={{
+              disabled: saveDisabled,
+              busy: photoBusy || saving,
+            }}
+            disabled={saveDisabled}
             onPress={submit}
             {...focusHandlers('save')}
             style={({ pressed }) => [
               styles.button,
               styles.primaryButton,
-              focusedControl === 'save' && canSave && !saving
+              focusedControl === 'save' && !saveDisabled
                 ? styles.buttonFocused
                 : null,
-              !canSave || saving ? styles.primaryButtonDisabled : null,
-              pressed && canSave && !saving ? styles.buttonPressed : null,
+              saveDisabled ? styles.primaryButtonDisabled : null,
+              pressed && !saveDisabled ? styles.buttonPressed : null,
             ]}
           >
             {saving ? (

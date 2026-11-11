@@ -1,4 +1,6 @@
 import { Platform } from 'react-native';
+import { File as ExpoFile } from 'expo-file-system';
+import strings from '../../../constants/strings.json';
 
 import {
   buildMenuImageUploadPart,
@@ -17,6 +19,11 @@ jest.mock('expo-image-manipulator', () => ({
   SaveFormat: { JPEG: 'jpeg', PNG: 'png', WEBP: 'webp' },
 }));
 
+jest.mock('heic2any', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
 jest.mock('./menuApi', () => ({
   remoteSyncEnabled: jest.fn(),
   authHeaders: jest.fn(),
@@ -24,19 +31,28 @@ jest.mock('./menuApi', () => ({
 
 import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync } from 'expo-image-manipulator';
+import heic2any from 'heic2any';
 
 import { authHeaders, remoteSyncEnabled } from './menuApi';
+
+const expoFileMock = ExpoFile as unknown as {
+  __setSize: (uri: string, size: number) => void;
+  __reset: () => void;
+  __getDeletedUris: () => string[];
+};
 
 const mockRequestPermissions = jest.mocked(
   ImagePicker.requestMediaLibraryPermissionsAsync,
 );
 const mockLaunch = jest.mocked(ImagePicker.launchImageLibraryAsync);
 const mockManipulate = jest.mocked(manipulateAsync);
+const mockConvertHeic = jest.mocked(heic2any);
 const mockRemoteSyncEnabled = jest.mocked(remoteSyncEnabled);
 const mockAuthHeaders = jest.mocked(authHeaders);
 
 const ORIGINAL_SYNC = process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
 const ORIGINAL_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
+const ORIGINAL_URL_DESCRIPTOR = Object.getOwnPropertyDescriptor(global, 'URL');
 
 const ITEM_ID = 'custom-1';
 
@@ -55,6 +71,7 @@ describe('menuImageApi', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    expoFileMock.__reset();
     process.env.EXPO_PUBLIC_API_BASE_URL = 'https://api.example.test';
     mockRemoteSyncEnabled.mockReturnValue(true);
     mockAuthHeaders.mockResolvedValue({ Authorization: 'Bearer id-token' });
@@ -70,6 +87,11 @@ describe('menuImageApi', () => {
       value: originalPlatform,
       configurable: true,
     });
+    if (ORIGINAL_URL_DESCRIPTOR) {
+      Object.defineProperty(global, 'URL', ORIGINAL_URL_DESCRIPTOR);
+    } else {
+      Reflect.deleteProperty(global, 'URL');
+    }
     if (ORIGINAL_SYNC === undefined) {
       delete process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
     } else {
@@ -88,6 +110,8 @@ describe('menuImageApi', () => {
       width: number;
       height: number;
       mimeType: string;
+      fileName: string;
+      file: File;
     }> = {},
   ) {
     return {
@@ -265,6 +289,95 @@ describe('menuImageApi', () => {
       });
     });
 
+    it('reduces JPEG quality until the encoded photo fits within 1 MB', async () => {
+      mockRequestPermissions.mockResolvedValue({ granted: true } as never);
+      mockLaunch.mockResolvedValue(pickerResult());
+      mockManipulate
+        .mockResolvedValueOnce({
+          uri: 'file:///tmp/quality-90.jpg',
+          width: 2048,
+          height: 1365,
+        })
+        .mockResolvedValueOnce({
+          uri: 'file:///tmp/quality-80.jpg',
+          width: 2048,
+          height: 1365,
+        });
+      expoFileMock.__setSize('file:///tmp/quality-90.jpg', 1_500_000);
+      expoFileMock.__setSize('file:///tmp/quality-80.jpg', 900_000);
+
+      const picked = await expectPicked();
+
+      expect(mockManipulate).toHaveBeenNthCalledWith(
+        1,
+        'file:///tmp/picked.png',
+        [{ resize: { width: 2048 } }],
+        { compress: 0.9, format: 'jpeg' },
+      );
+      expect(mockManipulate).toHaveBeenNthCalledWith(
+        2,
+        'file:///tmp/picked.png',
+        [{ resize: { width: 2048 } }],
+        { compress: 0.8, format: 'jpeg' },
+      );
+      expect(picked?.uri).toBe('file:///tmp/quality-80.jpg');
+      expect(expoFileMock.__getDeletedUris()).toEqual([
+        'file:///tmp/quality-90.jpg',
+      ]);
+    });
+
+    it('reduces dimensions after lower qualities still exceed 1 MB', async () => {
+      mockRequestPermissions.mockResolvedValue({ granted: true } as never);
+      mockLaunch.mockResolvedValue(pickerResult({ width: 4000, height: 3000 }));
+      const oversizedUris = [
+        'file:///tmp/2048-90.jpg',
+        'file:///tmp/2048-80.jpg',
+        'file:///tmp/2048-70.jpg',
+        'file:///tmp/2048-60.jpg',
+      ];
+      for (const uri of oversizedUris) {
+        mockManipulate.mockResolvedValueOnce({
+          uri,
+          width: 2048,
+          height: 1536,
+        });
+        expoFileMock.__setSize(uri, 1_500_000);
+      }
+      mockManipulate.mockResolvedValueOnce({
+        uri: 'file:///tmp/1600-90.jpg',
+        width: 1600,
+        height: 1200,
+      });
+      expoFileMock.__setSize('file:///tmp/1600-90.jpg', 950_000);
+
+      const picked = await expectPicked();
+
+      expect(mockManipulate).toHaveBeenCalledTimes(5);
+      expect(mockManipulate).toHaveBeenLastCalledWith(
+        'file:///tmp/picked.png',
+        [{ resize: { width: 1600 } }],
+        { compress: 0.9, format: 'jpeg' },
+      );
+      expect(picked?.uri).toBe('file:///tmp/1600-90.jpg');
+    });
+
+    it('shows a clear error and deletes oversized intermediates when no encoding fits', async () => {
+      mockRequestPermissions.mockResolvedValue({ granted: true } as never);
+      mockLaunch.mockResolvedValue(pickerResult({ width: 4000, height: 3000 }));
+      mockManipulate.mockImplementation(async () => {
+        const uri = `file:///tmp/oversized-${mockManipulate.mock.calls.length}.jpg`;
+        expoFileMock.__setSize(uri, 1_500_000);
+        return { uri, width: 1024, height: 768 };
+      });
+
+      await expect(expectPicked()).rejects.toThrow(
+        strings.menu.itemPhotoProcessingError,
+      );
+
+      expect(mockManipulate).toHaveBeenCalledTimes(16);
+      expect(expoFileMock.__getDeletedUris()).toHaveLength(16);
+    });
+
     it('uses the compressed uri as the local preview source', async () => {
       mockRequestPermissions.mockResolvedValue({ granted: true } as never);
       mockLaunch.mockResolvedValue(pickerResult());
@@ -277,6 +390,60 @@ describe('menuImageApi', () => {
       const picked = await expectPicked();
 
       expect(picked?.uri).toBe('file:///tmp/resized.jpg');
+    });
+
+    it('converts HEIC in the browser before resizing to JPEG', async () => {
+      Object.defineProperty(Platform, 'OS', {
+        value: 'web',
+        configurable: true,
+      });
+      const sourceFile = new File(['heic-data'], 'photo.heic', {
+        type: 'image/heic',
+      });
+      const convertedJpeg = new Blob(['jpeg-data'], { type: 'image/jpeg' });
+      mockRequestPermissions.mockResolvedValue({ granted: true } as never);
+      mockLaunch.mockResolvedValue(
+        pickerResult({
+          uri: 'blob:source-heic',
+          fileName: 'photo.heic',
+          mimeType: 'image/heic',
+          file: sourceFile,
+          width: 3000,
+          height: 2000,
+        }),
+      );
+      mockConvertHeic.mockResolvedValue(convertedJpeg);
+      fetchMock.mockResolvedValue({
+        blob: async () => new Blob([new Uint8Array(900_000)]),
+      });
+      const createObjectURL = jest.fn(() => 'blob:converted-jpeg');
+      const revokeObjectURL = jest.fn();
+      Object.defineProperty(global, 'URL', {
+        value: { createObjectURL, revokeObjectURL },
+        configurable: true,
+      });
+      mockManipulate.mockResolvedValue({
+        uri: 'blob:resized-jpeg',
+        width: 2048,
+        height: 1365,
+      });
+
+      const picked = await expectPicked();
+
+      expect(mockConvertHeic).toHaveBeenCalledWith({
+        blob: sourceFile,
+        toType: 'image/jpeg',
+        quality: 0.9,
+      });
+      expect(mockManipulate).toHaveBeenCalledWith(
+        'blob:converted-jpeg',
+        [{ resize: { width: 2048 } }],
+        { compress: 0.9, format: 'jpeg' },
+      );
+      expect(picked?.uri).toBe('blob:resized-jpeg');
+      expect(createObjectURL).toHaveBeenCalledWith(convertedJpeg);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:converted-jpeg');
+      expect(fetchMock).toHaveBeenCalledWith('blob:resized-jpeg');
     });
 
     it('surfaces a compression failure as a chef-facing error', async () => {

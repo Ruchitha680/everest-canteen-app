@@ -130,7 +130,7 @@ describe('menuImageController', () => {
     });
 
     it('returns 400 when the upload exceeds the size limit', async () => {
-      const oversized = Buffer.alloc(5 * 1024 * 1024 + 1, 1);
+      const oversized = Buffer.alloc(1 * 1024 * 1024 + 1, 1);
 
       const res = await request(app)
         .post(`/api/v1/menu/items/${ITEM_ID}/image`)
@@ -181,7 +181,7 @@ describe('menuImageController', () => {
 
     it('maps a validation failure from the service to 400', async () => {
       mockUpload.mockRejectedValue(
-        new ValidationError('image must be 5 MB or smaller'),
+        new ValidationError('image must be 1 MB or smaller'),
       );
 
       const res = await request(app)
@@ -192,7 +192,7 @@ describe('menuImageController', () => {
         });
 
       expect(res.status).toBe(400);
-      expect(res.body.error.message).toBe('image must be 5 MB or smaller');
+      expect(res.body.error.message).toBe('image must be 1 MB or smaller');
     });
 
     it('maps an unavailable store to 503', async () => {

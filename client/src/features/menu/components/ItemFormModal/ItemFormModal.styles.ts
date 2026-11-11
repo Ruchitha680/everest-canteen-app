@@ -160,6 +160,7 @@ export const createStyles = (
       gap: spacing.md,
     },
     photoTile: {
+      position: 'relative',
       width: dimensions.itemFormPhotoSize,
       height: dimensions.itemFormPhotoSize,
       borderRadius: radius.formControl,
@@ -172,6 +173,28 @@ export const createStyles = (
       width: '100%',
       height: '100%',
     } as ImageStyle,
+    photoRemoveButton: {
+      position: 'absolute',
+      top: spacing.xs,
+      right: spacing.xs,
+      width: spacing.md * 2,
+      height: spacing.md * 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.category,
+      backgroundColor: 'transparent',
+      cursor: 'pointer',
+    },
+    photoRemoveButtonPressed: {
+      opacity: 0.65,
+    },
+    photoRemoveText: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[14],
+      color: colors.text,
+      textAlign: 'center',
+    },
     photoEmptyText: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
