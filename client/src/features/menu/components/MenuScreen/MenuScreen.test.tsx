@@ -19,6 +19,9 @@ import {
 import { TicketsDataProvider } from '../../../tickets/context/TicketsDataContext';
 import { ToastProvider } from '../../../toast/context/ToastContext';
 import { MENU_ITEMS } from '../../data/menuData';
+import * as menuStorage from '../../services/menuStorage';
+import * as categoryStorage from '../../services/categoryStorage';
+import * as canteenStatusStorage from '../../services/canteenStatusStorage';
 import { saveMenuItems } from '../../services/menuStorage';
 import { MenuScreen } from './MenuScreen';
 
@@ -308,11 +311,41 @@ describe('MenuScreen', () => {
     await AsyncStorage.clear();
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('exposes chef management controls', async () => {
     const tree = await renderMenu('chef');
 
     expect(exists(tree, 'section-add-item')).toBe(true);
     expect(distinctCardIds(tree).length).toBeGreaterThan(0);
+  });
+
+  it('keeps menu search and categories visible during the initial remote load', async () => {
+    jest
+      .spyOn(menuStorage, 'seedRemoteMenuIfFirstRun')
+      .mockResolvedValue(undefined);
+    jest
+      .spyOn(menuStorage, 'fetchAndCacheRemoteItems')
+      .mockImplementation(() => new Promise<never>(() => {}));
+    jest
+      .spyOn(categoryStorage, 'fetchAndCacheRemoteCategories')
+      .mockImplementation(() => new Promise<never>(() => {}));
+    jest
+      .spyOn(canteenStatusStorage, 'fetchAndCacheRemoteCanteenStatus')
+      .mockImplementation(() => new Promise<never>(() => {}));
+
+    const tree = await renderTree('user');
+    const list = tree.root.findByType(FlatList);
+
+    expect(exists(tree, 'menu-search')).toBe(true);
+    expect(exists(tree, 'category-filter-bar')).toBe(true);
+    expect(list.props.data).toHaveLength(0);
+    expect(list.props.ListHeaderComponent).toBeNull();
+    expect(exists(tree, 'menu-loading')).toBe(true);
+
+    await act(async () => tree.unmount());
   });
 
   it('shows no chef-only controls for a user', async () => {
