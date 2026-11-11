@@ -118,7 +118,7 @@ export const createStyles = (
     },
     descriptionRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       width: '100%',
     },
     metaIconColumn: {
@@ -146,7 +146,7 @@ export const createStyles = (
     },
     metaLine: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       flexWrap: 'wrap',
     },
     location: {
