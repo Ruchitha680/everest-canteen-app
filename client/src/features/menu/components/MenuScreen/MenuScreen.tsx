@@ -53,6 +53,7 @@ export function MenuScreen({
     categories,
     status,
     isMenuReady,
+    refreshMenu,
     toggleItemAvailability,
     saveItem,
     deleteItem,
@@ -132,8 +133,9 @@ export function MenuScreen({
     () =>
       navigation.addListener('focus', () => {
         scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
+        refreshMenu();
       }),
-    [navigation, scrollRef],
+    [navigation, refreshMenu],
   );
 
   const itemsRef = useRef(items);
