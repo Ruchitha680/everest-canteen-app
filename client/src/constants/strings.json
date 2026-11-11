@@ -351,6 +351,9 @@
   "orders": {
     "ongoing": "Ongoing",
     "delivered": "Delivered",
+    "searchPlaceholder": "Search orders",
+    "searchByOrderOrEmployeePlaceholder": "Search by order or employee",
+    "searchNoResults": "No orders match your search.",
     "deliveredEmpty": "No delivered orders yet.",
     "activeEmpty": "No active orders yet.",
     "totalLabel": "Total",
