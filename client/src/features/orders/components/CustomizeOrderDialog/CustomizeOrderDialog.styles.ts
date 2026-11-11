@@ -22,7 +22,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       fontFamily: typography.family.regular,
       fontSize: typography.size.xs,
       lineHeight: typography.lineHeight[12],
-      color: colors.error,
+      color: colors.textSecondary,
       marginTop: spacing.xs,
       marginBottom: spacing.md,
     },
