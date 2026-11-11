@@ -29,7 +29,7 @@ export const createStyles = (
           height: s(spacing.lg + 18),
           borderRadius: radius.statusPill,
           paddingHorizontal: spacing.md,
-          flexShrink: 1,
+          flexShrink: phone ? 0 : 1,
           minWidth: 0,
         }
       : {

@@ -24,7 +24,7 @@ export const createStyles = (
       ? spacing.xs
       : spacing.sm;
   const actionPaddingX = narrow
-    ? spacing.xs / 2
+    ? spacing.xs
     : sizes.phone
       ? spacing.lg
       : spacing.md;
@@ -206,13 +206,13 @@ export const createStyles = (
       backgroundColor: colors.actionBg,
       borderRadius: radius.button,
       paddingHorizontal: actionPaddingX,
-      flexShrink: 1,
+      flexShrink: sizes.phone ? 0 : 1,
       minWidth: 0,
       maxWidth: '100%',
       ...(sizes.phone ? { flexGrow: 1 } : {}),
     },
     actionLabel: {
-      flexShrink: 1,
+      flexShrink: sizes.phone ? 0 : 1,
       minWidth: 0,
       fontFamily: typography.family.semibold,
       fontSize: actionFontSize,

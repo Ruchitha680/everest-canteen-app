@@ -11,7 +11,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       backgroundColor: colors.searchBg,
       borderWidth: 1,
       borderColor: colors.inputBorder,
-      borderRadius: radius.field,
+      borderRadius: radius.pillControl,
       paddingVertical: spacing.sm + 2,
       paddingHorizontal: spacing.md,
     },

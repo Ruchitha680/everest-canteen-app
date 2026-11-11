@@ -13,14 +13,14 @@ export function createSegmentOverrides({
   return {
     track: {
       height: 48,
-      borderRadius: radius.field,
+      borderRadius: radius.pillControl,
       borderWidth: 1,
       borderColor: colors.borderSoft,
       backgroundColor: colors.trackBg,
       padding: 4,
     },
     segment: {
-      borderRadius: radius.field,
+      borderRadius: radius.pillControl,
     },
     segmentActive: {
       backgroundColor: colors.accent,
