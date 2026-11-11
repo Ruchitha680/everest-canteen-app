@@ -39,12 +39,13 @@ export function OfflineGate({
 
   return (
     <View style={[styles.container, style]}>
-      {isPending ? <LoadingScreen /> : children}
-      {gateOffline ? (
-        <View style={styles.overlay}>
-          <OfflineScreen />
-        </View>
-      ) : null}
+      {isPending ? (
+        <LoadingScreen />
+      ) : gateOffline ? (
+        <OfflineScreen />
+      ) : (
+        children
+      )}
     </View>
   );
 }
