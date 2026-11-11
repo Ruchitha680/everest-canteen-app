@@ -43,7 +43,6 @@ export function CartLineRow({ item }: CartLineRowProps) {
         <View style={styles.nameBlock}>
           <View style={styles.nameRow}>
             <Text
-              numberOfLines={2}
               style={[
                 styles.name,
                 item.isUnavailable && styles.nameUnavailable,
