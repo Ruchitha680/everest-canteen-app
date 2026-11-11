@@ -45,7 +45,7 @@ describe('resolveOrderActions', () => {
   });
 
   describe('feature flag on', () => {
-    it('offers Accept and Cancel instead of Mark as Done on Confirmed', () => {
+    it('offers Accept and Cancel instead of Mark as Delivered on Confirmed', () => {
       expect(
         resolveOrderActions({
           status: 'Confirmed',
@@ -55,7 +55,7 @@ describe('resolveOrderActions', () => {
       ).toEqual({ showMarkDone: false, showAccept: true, showCancel: true });
     });
 
-    it('offers only Mark as Done on Accepted', () => {
+    it('offers only Mark as Delivered on Accepted', () => {
       expect(
         resolveOrderActions({
           status: 'Accepted',
