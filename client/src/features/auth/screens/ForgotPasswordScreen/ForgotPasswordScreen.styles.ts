@@ -1,10 +1,8 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
-import { spacing } from '../../../../theme/spacing';
 
 export const createStyles = (
-  { colors, radius, typography }: Theme,
-  topInset: number = 0,
+  { colors, radius, spacing, typography }: Theme,
   bottomInset: number = 0,
 ) =>
   StyleSheet.create({
@@ -15,15 +13,13 @@ export const createStyles = (
     content: {
       flexGrow: 1,
       paddingHorizontal: spacing.lg,
-      paddingTop: spacing.l + topInset,
+      paddingTop: 16,
       paddingBottom: spacing.l + bottomInset,
     },
     form: {
       width: '100%',
       maxWidth: 420,
       alignSelf: 'center',
-      marginTop: 'auto',
-      marginBottom: 'auto',
     },
     title: {
       fontFamily: typography.family.display,
@@ -51,16 +47,14 @@ export const createStyles = (
     },
     backLink: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
-      color: colors.accent,
-      textAlign: 'center',
-      paddingVertical: spacing.s,
-      borderRadius: radius.field,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
+      color: colors.textSecondary,
+      marginBottom: spacing.l,
     },
     sentCard: {
       alignItems: 'center',
       gap: spacing.s,
-      marginVertical: 'auto',
       width: '100%',
     },
     sentTitle: {

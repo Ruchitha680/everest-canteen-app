@@ -12,6 +12,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import type { ValidationMessageKey } from '../../../../types';
 import { useForgotPassword } from '../../hooks/useForgotPassword';
 import type { ForgotPasswordFailureKind } from '../../types';
+import { BrandHeader } from '../../components/BrandHeader/BrandHeader';
 import { createStyles } from './ForgotPasswordScreen.styles';
 
 const FAILURE_COPY: Record<ForgotPasswordFailureKind, string> = {
@@ -32,8 +33,8 @@ export function ForgotPasswordScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(
-    () => createStyles(theme, insets.top, insets.bottom),
-    [theme, insets.top, insets.bottom],
+    () => createStyles(theme, insets.bottom),
+    [theme, insets.bottom],
   );
   const { email, onEmailChange, fieldErrorKey, state, submit } =
     useForgotPassword();
@@ -41,10 +42,24 @@ export function ForgotPasswordScreen() {
   if (state.kind === 'sent') {
     return (
       <View style={styles.screen}>
+        <BrandHeader />
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
+          <Pressable
+            testID="forgot-back-to-login"
+            accessibilityRole="link"
+            onPress={() => {
+              if (router.canGoBack?.()) {
+                router.back();
+              } else {
+                router.replace('/sign-in');
+              }
+            }}
+          >
+            <Text style={styles.backLink}>{strings.auth.verify.backToLogin}</Text>
+          </Pressable>
           <View style={styles.sentCard}>
             <View style={styles.iconCircle}>
               <Text style={styles.iconGlyph}>✉️</Text>
@@ -76,12 +91,26 @@ export function ForgotPasswordScreen() {
 
   return (
     <View style={styles.screen}>
+      <BrandHeader />
       <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.form}>
+          <Pressable
+            testID="forgot-back-to-login"
+            accessibilityRole="link"
+            onPress={() => {
+              if (router.canGoBack?.()) {
+                router.back();
+              } else {
+                router.replace('/sign-in');
+              }
+            }}
+          >
+            <Text style={styles.backLink}>{strings.auth.verify.backToLogin}</Text>
+          </Pressable>
           <Text style={styles.title}>
             {strings.auth.passwordReset.forgotTitle}
           </Text>
