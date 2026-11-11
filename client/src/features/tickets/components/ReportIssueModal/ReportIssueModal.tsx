@@ -8,6 +8,7 @@ import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 
 import type { TicketDraft, TicketEditDraft } from '../../types';
 
@@ -38,10 +39,11 @@ export function ReportIssueModal({
 }: ReportIssueModalProps) {
   const theme = useTheme();
   const { height: windowHeight } = useWindowDimensions();
+  const responsive = useResponsive();
 
   const styles = useMemo(
-    () => createStyles(theme, maxSheetHeight(windowHeight)),
-    [theme, windowHeight],
+    () => createStyles(theme, maxSheetHeight(windowHeight), responsive),
+    [theme, windowHeight, responsive.width],
   );
 
   const isEditMode = mode === 'edit';
