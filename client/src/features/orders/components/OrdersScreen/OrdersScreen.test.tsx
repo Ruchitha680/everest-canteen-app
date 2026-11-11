@@ -23,6 +23,7 @@ jest.mock('expo-router', () => ({
   }),
   useIsFocused: () => true,
   useLocalSearchParams: () => mockLocalSearchParams,
+  useNavigation: () => mockNavigation,
   useFocusEffect: (effect: () => void | (() => void)) => {
     mockFocusCallback.current = effect as () => void;
   },
@@ -115,6 +116,7 @@ beforeEach(() => {
   mockRouterNavigate.mockClear();
   mockRouterReplace.mockClear();
   mockLocalSearchParams = {};
+  mockNavigationFocusCallbacks.length = 0;
 
   mockSessionUserRef.current = {
     uid: 'user-1',
@@ -129,6 +131,17 @@ let mockLocalSearchParams: Record<string, string> = {};
 
 const mockFocusCallback: { current: (() => void) | null } = {
   current: null,
+};
+
+const mockNavigationFocusCallbacks: Array<() => void> = [];
+
+const mockNavigation = {
+  addListener: (event: string, handler: () => void) => {
+    if (event === 'focus') {
+      mockNavigationFocusCallbacks.push(handler);
+    }
+    return () => undefined;
+  },
 };
 
 function CartProbe({
@@ -430,6 +443,42 @@ describe('OrdersScreen', () => {
       tree.root.findByProps({
         testID: 'orders-history-list',
       }),
+    ).toBeDefined();
+  });
+
+  it('refreshes the order list when the screen regains focus', async () => {
+    mockListOrders.mockResolvedValue({ orders: [] });
+    const tree = await renderOrders();
+
+    act(() => {
+      tree.root.findByProps({ children: 'role' }).props.onPress();
+    });
+
+    await act(async () => {
+      await flushMicrotasks();
+    });
+
+    const refreshed: OrderSummary = {
+      orderId: 'ORD-REFRESH',
+      uid: 'user-1',
+      status: 'Confirmed',
+      createdAt: '2026-08-24T03:00:00.000Z',
+      items: [],
+      amountPaise: 2000,
+      currency: 'INR',
+    };
+
+    mockListOrders.mockClear();
+    mockListOrders.mockResolvedValue({ orders: [refreshed] });
+
+    await act(async () => {
+      mockNavigationFocusCallbacks.forEach((callback) => callback());
+      await flushMicrotasks();
+    });
+
+    expect(mockListOrders).toHaveBeenCalledTimes(1);
+    expect(
+      tree.root.findByProps({ testID: 'order-card-ORD-REFRESH' }),
     ).toBeDefined();
   });
 
