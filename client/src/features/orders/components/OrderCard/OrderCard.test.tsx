@@ -222,7 +222,9 @@ describe('OrderCard', () => {
       testID: 'mark-done-ORD-2633',
     });
 
-    expect(button.findAllByType(ActivityIndicator)).toHaveLength(1);
+    expect(
+      button.findByProps({ testID: 'order-action-loading' }),
+    ).toBeDefined();
     expect(
       button.findAllByProps({ children: strings.kitchen.markAsDelivered }),
     ).toHaveLength(0);

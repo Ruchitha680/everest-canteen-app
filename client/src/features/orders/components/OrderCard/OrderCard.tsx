@@ -297,16 +297,11 @@ export const OrderCard = memo(function OrderCard({
           testID={testIDs?.markDone ?? `mark-done-${order.orderId}`}
         >
           {markingDone ? (
-            <>
-              <LoadingArc
-                size={16}
-                color={theme.colors.textOnAccent}
-                testID="order-action-loading"
-              />
-              <Text style={styles.headerActionSolidLabel}>
-                {strings.kitchen.marking}
-              </Text>
-            </>
+            <LoadingArc
+              size={16}
+              color={theme.colors.textOnAccent}
+              testID="order-action-loading"
+            />
           ) : (
             <Text style={styles.headerActionSolidLabel}>
               {strings.kitchen.markAsDelivered}
