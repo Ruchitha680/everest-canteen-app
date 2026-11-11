@@ -906,7 +906,7 @@ describe('sign out wiring (spec 010)', () => {
   });
 });
 
-describe('delete account double confirmation (spec 010)', () => {
+describe('delete account confirmation', () => {
   const confirmAction = (tree: renderer.ReactTestRenderer) =>
     tree.root.findByProps({ testID: 'confirm-dialog-confirm' });
 
@@ -969,7 +969,7 @@ describe('delete account double confirmation (spec 010)', () => {
     profileService.deleteAccount.mockReset().mockResolvedValue(undefined);
   });
 
-  it('requires a second confirmation before deleting the account', async () => {
+  it('deletes the account after the single confirmation', async () => {
     const profileService = jest.requireMock(
       '../../services/profileService',
     ) as {
@@ -986,21 +986,12 @@ describe('delete account double confirmation (spec 010)', () => {
 
     await pressDialogAction(tree, 'confirm-dialog-confirm');
 
-    expect(deleteAccount).not.toHaveBeenCalled();
-    expect(
-      tree.root.findByProps({
-        children: strings.profile.deleteFinalConfirmTitle,
-      }),
-    ).toBeTruthy();
-
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
-
     expect(deleteAccount).toHaveBeenCalledTimes(1);
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/sign-in');
   });
 
-  it('surfaces the confirm action on the whole button element, not an inner label', async () => {
+  it('keeps the single confirmation action on the whole button element', async () => {
     const profileService = jest.requireMock(
       '../../services/profileService',
     ) as {
@@ -1010,13 +1001,11 @@ describe('delete account double confirmation (spec 010)', () => {
     const tree = await renderScreen();
 
     await openFirstDialog(tree);
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
-
     const confirm = confirmAction(tree);
     expect(typeof confirm.props.onPress).toBe('function');
     expect(
       confirm.findAllByProps({
-        children: strings.profile.deleteFinalConfirmAction,
+        children: strings.profile.deleteConfirmAction,
       }).length,
     ).toBeGreaterThanOrEqual(1);
 
@@ -1040,7 +1029,6 @@ describe('delete account double confirmation (spec 010)', () => {
     const tree = await renderScreen();
 
     await openFirstDialog(tree);
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
     await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     expect(mockSignOutLocally).toHaveBeenCalledTimes(1);
@@ -1069,7 +1057,6 @@ describe('delete account double confirmation (spec 010)', () => {
     const tree = await renderScreen();
 
     await openFirstDialog(tree);
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
     await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     expect(deleteAccount).toHaveBeenCalledTimes(1);
@@ -1114,7 +1101,6 @@ describe('delete account double confirmation (spec 010)', () => {
 
     await openFirstDialog(tree);
     await pressDialogAction(tree, 'confirm-dialog-confirm');
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     expect(
       tree.root.findByProps({ children: strings.profile.deleteError }),
@@ -1142,12 +1128,19 @@ describe('delete account double confirmation (spec 010)', () => {
       deleteAccount: jest.Mock;
     };
     const { deleteAccount } = profileService;
+    let resolveDelete!: () => void;
+    deleteAccount.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
     const tree = await renderScreen();
 
     await openFirstDialog(tree);
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     await act(async () => {
+      confirmAction(tree).props.onPress();
       confirmAction(tree).props.onPress();
       confirmAction(tree).props.onPress();
       await Promise.resolve();
@@ -1156,5 +1149,15 @@ describe('delete account double confirmation (spec 010)', () => {
     });
 
     expect(deleteAccount).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveDelete();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
   });
 });

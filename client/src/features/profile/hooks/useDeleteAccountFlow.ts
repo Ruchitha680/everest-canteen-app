@@ -16,14 +16,12 @@ import { deleteAccount } from '../services/profileService';
 
 export interface DeleteAccountFlow {
   deleteModalVisible: boolean;
-  deleteFinalVisible: boolean;
   deleteLoading: boolean;
   deleteError: string | null;
   deleteBlocked: boolean;
   openDeleteFlow: () => void;
   resetDeleteFlow: () => void;
   confirmFirstStep: () => void;
-  confirmFinalStep: () => Promise<void>;
 }
 
 export function useDeleteAccountFlow({
@@ -36,7 +34,6 @@ export function useDeleteAccountFlow({
   const { getIdToken, clearSession, uid: sessionUid } = useSession();
   const { reset: resetCart } = useCart();
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
-  const [deleteFinalVisible, setDeleteFinalVisible] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBlocked, setDeleteBlocked] = useState(false);
@@ -45,7 +42,6 @@ export function useDeleteAccountFlow({
   const resetDeleteFlow = useCallback(() => {
     inFlightRef.current = false;
     setDeleteModalVisible(false);
-    setDeleteFinalVisible(false);
     setDeleteLoading(false);
     setDeleteError(null);
     setDeleteBlocked(false);
@@ -54,12 +50,6 @@ export function useDeleteAccountFlow({
   const openDeleteFlow = useCallback(() => {
     setDeleteError(null);
     setDeleteModalVisible(true);
-  }, []);
-
-  const confirmFirstStep = useCallback(() => {
-    setDeleteError(null);
-    setDeleteModalVisible(false);
-    setDeleteFinalVisible(true);
   }, []);
 
   const confirmFinalStep = useCallback(async () => {
@@ -111,15 +101,18 @@ export function useDeleteAccountFlow({
     sessionUid,
   ]);
 
+  const confirmFirstStep = useCallback(() => {
+    setDeleteError(null);
+    void confirmFinalStep();
+  }, [confirmFinalStep]);
+
   return {
     deleteModalVisible,
-    deleteFinalVisible,
     deleteLoading,
     deleteError,
     deleteBlocked,
     openDeleteFlow,
     resetDeleteFlow,
     confirmFirstStep,
-    confirmFinalStep,
   };
 }

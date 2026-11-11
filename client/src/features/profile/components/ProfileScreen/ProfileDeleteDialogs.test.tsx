@@ -6,10 +6,20 @@ jest.mock('../../../../components/AppModal/AppModal', () => ({
   AppModal: ({
     children,
     visible,
+    ...props
   }: {
     children: React.ReactNode;
     visible: boolean;
-  }) => (visible ? <>{children}</> : null),
+    onClose: () => void;
+    closeOnOutsidePress: boolean;
+  }) => {
+    const { View: MockView } = jest.requireActual('react-native');
+    return visible ? (
+      <MockView testID="profile-delete-modal" {...props}>
+        {children}
+      </MockView>
+    ) : null;
+  },
 }));
 
 import strings from '../../../../constants/strings.json';
@@ -18,12 +28,10 @@ import { ProfileDeleteDialogs } from './ProfileDeleteDialogs';
 
 interface RenderOptions {
   deleteModalVisible?: boolean;
-  deleteFinalVisible?: boolean;
   deleteLoading?: boolean;
   deleteError?: string | null;
   deleteBlocked?: boolean;
   onConfirmFirstStep?: () => void;
-  onConfirmFinalStep?: () => Promise<void>;
   onReset?: () => void;
 }
 
@@ -36,12 +44,10 @@ async function renderDialogs(
       <ThemeProvider>
         <ProfileDeleteDialogs
           deleteModalVisible={options.deleteModalVisible ?? false}
-          deleteFinalVisible={options.deleteFinalVisible ?? false}
           deleteLoading={options.deleteLoading ?? false}
           deleteError={options.deleteError ?? null}
           deleteBlocked={options.deleteBlocked ?? false}
           onConfirmFirstStep={options.onConfirmFirstStep ?? jest.fn()}
-          onConfirmFinalStep={options.onConfirmFinalStep ?? jest.fn()}
           onReset={options.onReset ?? jest.fn()}
         />
       </ThemeProvider>,
@@ -135,47 +141,41 @@ describe('ProfileDeleteDialogs', () => {
     expect(onConfirmFirstStep).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the final confirmation only after the first step', async () => {
+  it('uses the confirmation action to start deletion', async () => {
     const onConfirmFirstStep = jest.fn();
     const tree = await renderDialogs({
       deleteModalVisible: true,
       onConfirmFirstStep,
     });
 
-    expect(
-      tree.root.findAllByProps({
-        children: strings.profile.deleteFinalConfirmTitle,
-      }),
-    ).toHaveLength(0);
-
     await press(tree, 'confirm-dialog-confirm');
 
     expect(onConfirmFirstStep).toHaveBeenCalledTimes(1);
   });
 
-  it('runs the final step from the second confirmation', async () => {
-    const onConfirmFinalStep = jest.fn().mockResolvedValue(undefined);
+  it('runs deletion from the single confirmation', async () => {
+    const onConfirmFirstStep = jest.fn();
     const onReset = jest.fn();
     const tree = await renderDialogs({
-      deleteFinalVisible: true,
-      onConfirmFinalStep,
+      deleteModalVisible: true,
+      onConfirmFirstStep,
       onReset,
     });
 
     expect(visibleDialogs(tree)).toHaveLength(1);
     expect(
       tree.root.findAllByProps({
-        children: strings.profile.deleteFinalConfirmTitle,
+        children: strings.profile.deleteConfirmTitle,
       }).length,
     ).toBeGreaterThanOrEqual(1);
     expect(
       tree.root.findAllByProps({
-        children: strings.profile.deleteFinalConfirmBody,
+        children: strings.profile.deleteConfirmBody,
       }).length,
     ).toBeGreaterThanOrEqual(1);
 
     await press(tree, 'confirm-dialog-confirm');
-    expect(onConfirmFinalStep).toHaveBeenCalledTimes(1);
+    expect(onConfirmFirstStep).toHaveBeenCalledTimes(1);
 
     await press(tree, 'confirm-dialog-cancel');
     expect(onReset).toHaveBeenCalledTimes(1);
@@ -184,7 +184,7 @@ describe('ProfileDeleteDialogs', () => {
   it('shows the generic failure with an OK that closes the dialog', async () => {
     const onReset = jest.fn();
     const tree = await renderDialogs({
-      deleteFinalVisible: true,
+      deleteModalVisible: true,
       deleteError: strings.profile.deleteError,
       deleteBlocked: false,
       onReset,
@@ -207,7 +207,7 @@ describe('ProfileDeleteDialogs', () => {
 
   it('blames ongoing orders instead of a generic failure when blocked', async () => {
     const tree = await renderDialogs({
-      deleteFinalVisible: true,
+      deleteModalVisible: true,
       deleteError: strings.profile.deleteOngoingOrders,
       deleteBlocked: true,
     });
@@ -223,11 +223,13 @@ describe('ProfileDeleteDialogs', () => {
   });
 
   it('spins and blocks confirm while the deletion is in flight', async () => {
-    const onConfirmFinalStep = jest.fn().mockResolvedValue(undefined);
+    const onConfirmFirstStep = jest.fn();
+    const onReset = jest.fn();
     const tree = await renderDialogs({
-      deleteFinalVisible: true,
+      deleteModalVisible: true,
       deleteLoading: true,
-      onConfirmFinalStep,
+      onConfirmFirstStep,
+      onReset,
     });
 
     expect(
@@ -239,32 +241,35 @@ describe('ProfileDeleteDialogs', () => {
     expect(actionByTestId(tree, 'confirm-dialog-cancel').props.disabled).toBe(
       true,
     );
+    expect(
+      tree.root.findByProps({
+        children: strings.profile.deleteProcessingTitle,
+      }),
+    ).toBeTruthy();
+    expect(
+      tree.root.findByProps({
+        children: strings.profile.deleteProcessingMessage,
+      }),
+    ).toBeTruthy();
+
+    const modal = tree.root.findByProps({ testID: 'profile-delete-modal' });
+    expect(modal.props.closeOnOutsidePress).toBe(false);
+    await act(async () => modal.props.onClose());
+    expect(onReset).not.toHaveBeenCalled();
   });
 
-  it('routes each confirmation to its own step', async () => {
+  it('renders one confirmation action for deletion', async () => {
     const onConfirmFirstStep = jest.fn();
-    const onConfirmFinalStep = jest.fn().mockResolvedValue(undefined);
     const tree = await renderDialogs({
       deleteModalVisible: true,
-      deleteFinalVisible: true,
       onConfirmFirstStep,
-      onConfirmFinalStep,
     });
 
     const confirms = actionsByTestId(tree, 'confirm-dialog-confirm');
-    expect(confirms).toHaveLength(2);
-
+    expect(confirms).toHaveLength(1);
     await act(async () => {
       confirms[0]!.props.onPress();
     });
-    expect(onConfirmFirstStep).toHaveBeenCalledTimes(1);
-    expect(onConfirmFinalStep).not.toHaveBeenCalled();
-
-    await act(async () => {
-      confirms[1]!.props.onPress();
-      await Promise.resolve();
-    });
-    expect(onConfirmFinalStep).toHaveBeenCalledTimes(1);
     expect(onConfirmFirstStep).toHaveBeenCalledTimes(1);
   });
 });

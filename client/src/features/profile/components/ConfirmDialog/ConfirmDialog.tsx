@@ -15,6 +15,8 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel: string;
   loading?: boolean;
+  loadingTitle?: string;
+  loadingMessage?: string;
   error?: string | null;
   errorTitle?: string;
   icon?: string;
@@ -30,6 +32,8 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   loading = false,
+  loadingTitle,
+  loadingMessage,
   error = null,
   errorTitle,
   icon = 'alert-circle',
@@ -41,7 +45,11 @@ export function ConfirmDialog({
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <AppModal visible={visible} onClose={onCancel}>
+    <AppModal
+      visible={visible}
+      onClose={loading ? () => {} : onCancel}
+      closeOnOutsidePress={!loading}
+    >
       <View style={styles.content} testID="confirm-dialog">
         <View style={styles.iconCircle}>
           {loading ? (
@@ -55,9 +63,15 @@ export function ConfirmDialog({
           )}
         </View>
         <Text style={styles.title}>
-          {error ? (errorTitle ?? title) : title}
+          {error
+            ? (errorTitle ?? title)
+            : loading
+              ? (loadingTitle ?? title)
+              : title}
         </Text>
-        <Text style={styles.message}>{error ?? message}</Text>
+        <Text style={styles.message}>
+          {error ?? (loading ? (loadingMessage ?? message) : message)}
+        </Text>
         <View style={styles.actions}>
           {error ? (
             <Pressable
