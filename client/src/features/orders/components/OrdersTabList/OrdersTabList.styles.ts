@@ -14,4 +14,7 @@ export const createStyles = ({ spacing }: Theme) =>
     activeOrders: {
       paddingBottom: spacing.xl,
     },
+    unacceptedNotice: {
+      marginBottom: spacing.md,
+    },
   });

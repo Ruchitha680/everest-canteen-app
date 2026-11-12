@@ -92,11 +92,13 @@ export function OrdersTabList({
       ) : (
         <View style={styles.activeOrders}>
           {showUnacceptedOrderNotice ? (
-            <OrderInfoNotice
-              message={strings.orders.unacceptedOrderDisclaimer}
-              compactSpacing
-              testID="unaccepted-order-disclaimer"
-            />
+            <View style={styles.unacceptedNotice}>
+              <OrderInfoNotice
+                message={strings.orders.unacceptedOrderDisclaimer}
+                compactSpacing
+                testID="unaccepted-order-disclaimer"
+              />
+            </View>
           ) : null}
           {orders.map((order) =>
             animateRows ? (
