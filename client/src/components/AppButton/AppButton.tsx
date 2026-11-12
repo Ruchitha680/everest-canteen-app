@@ -26,6 +26,10 @@ interface AppButtonProps {
   loadingLabel?: string;
   variant?: AppButtonVariant;
   labelStyle?: StyleProp<TextStyle>;
+  borderRadius?: number;
+  minHeight?: number;
+  disabledBackgroundColor?: string;
+  disabledLabelColor?: string;
 }
 
 export function AppButton({
@@ -37,6 +41,10 @@ export function AppButton({
   loadingLabel,
   variant = 'primary',
   labelStyle,
+  borderRadius,
+  minHeight,
+  disabledBackgroundColor,
+  disabledLabelColor,
 }: AppButtonProps) {
   const theme = useTheme();
   const responsive = useResponsive();
@@ -70,12 +78,17 @@ export function AppButton({
     <Pressable
       style={[
         styles.button,
+        minHeight !== undefined ? { minHeight } : null,
+        borderRadius !== undefined ? { borderRadius } : null,
         isProfileVariant ? styles.buttonProfile : null,
         isSoftDestructive ? styles.buttonDestructiveSoft : null,
         isOutlineDestructive ? styles.buttonDestructiveOutline : null,
         isProfileSignOut ? styles.buttonProfileSignOut : null,
         isProfileDelete ? styles.buttonProfileDelete : null,
         busy ? styles.buttonDisabled : null,
+        busy && disabledBackgroundColor
+          ? { backgroundColor: disabledBackgroundColor, opacity: 1 }
+          : null,
       ]}
       onPress={handlePress}
       disabled={busy}
@@ -92,6 +105,7 @@ export function AppButton({
           isProfileSignOut ? styles.labelProfileSignOut : null,
           isProfileDelete ? styles.labelProfileDelete : null,
           labelStyle,
+          busy && disabledLabelColor ? { color: disabledLabelColor } : null,
         ]}
       >
         {loading && loadingLabel ? loadingLabel : label}

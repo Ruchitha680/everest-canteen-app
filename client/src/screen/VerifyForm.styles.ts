@@ -1,7 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../theme/theme';
 import { FORM_MAX_WIDTH } from '../features/auth/utils/layoutConstants';
-import { spacing } from '../theme/spacing';
 
 export const createStyles = (theme: Theme, isCompact: boolean) => {
   return StyleSheet.create({
@@ -9,16 +8,16 @@ export const createStyles = (theme: Theme, isCompact: boolean) => {
       flex: 1,
     },
     contentScroll: {
+      flexGrow: 1,
       alignItems: 'center',
-      paddingHorizontal: spacing.l,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.xxl,
+      paddingHorizontal: theme.spacing.xl,
+      paddingTop: theme.spacing.lg,
+      paddingBottom: theme.spacing.md,
     },
     form: {
       width: '100%',
       maxWidth: FORM_MAX_WIDTH,
     },
-
     title: {
       fontFamily: theme.typography.family.display,
       fontSize: isCompact
@@ -29,22 +28,21 @@ export const createStyles = (theme: Theme, isCompact: boolean) => {
         : theme.typography.lineHeight[28],
       color: theme.colors.introTitle,
       textAlign: 'left',
-      marginBottom: spacing.s,
+      marginBottom: theme.spacing.xs,
     },
     subtitle: {
       fontFamily: theme.typography.family.regular,
       fontSize: theme.typography.size[14],
       lineHeight: theme.typography.lineHeight[14],
-      color: theme.colors.introMuted,
+      color: theme.colors.textSecondary,
       textAlign: 'left',
-      marginBottom: spacing.l,
+      marginBottom: theme.spacing.xl,
     },
     buttonContainer: {
-      marginTop: spacing.m,
-      paddingTop: 4,
+      marginTop: theme.spacing.lg,
     },
     hints: {
-      marginTop: spacing.m,
+      marginTop: theme.spacing.lg,
     },
     hint: {
       fontFamily: theme.typography.family.regular,
@@ -52,7 +50,24 @@ export const createStyles = (theme: Theme, isCompact: boolean) => {
       lineHeight: theme.typography.lineHeight[12],
       color: theme.colors.textSecondary,
       textAlign: 'center',
-      marginTop: spacing.s,
+      marginTop: theme.spacing.sm,
+    },
+    emailHint: {
+      fontFamily: theme.typography.family.regular,
+      fontSize: theme.typography.size[12],
+      lineHeight: theme.typography.lineHeight[12],
+      color: theme.colors.textSecondary,
+      marginTop: theme.spacing.sm,
+    },
+    termsHint: {
+      fontFamily: theme.typography.family.medium,
+      fontSize: theme.typography.size[12],
+      lineHeight: theme.typography.lineHeight[12],
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+      paddingHorizontal: theme.spacing.xl,
+      paddingTop: theme.spacing.sm,
+      paddingBottom: theme.spacing.md,
     },
     recheckLink: {
       fontFamily: theme.typography.family.semibold,
@@ -60,7 +75,7 @@ export const createStyles = (theme: Theme, isCompact: boolean) => {
       lineHeight: theme.typography.lineHeight[14],
       color: theme.colors.error,
       textAlign: 'center',
-      marginTop: spacing.m,
+      marginTop: theme.spacing.lg,
     },
   });
 };

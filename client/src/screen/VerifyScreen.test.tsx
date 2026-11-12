@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Platform, StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
 import { router, useLocalSearchParams } from 'expo-router';
 import strings from '../constants/strings.json';
@@ -142,26 +142,31 @@ describe('VerifyScreen', () => {
 
     expect(
       root.findByProps({
-        children: strings.auth.emailLabel,
+        children: strings.auth.verify.emailLabel,
       }),
     ).toBeTruthy();
     expect(root.findByProps({ children: strings.auth.registration.sendLink }));
+    expect(
+      root.findByProps({ testID: 'register-email-input' }).findByType(TextInput)
+        .props.placeholder,
+    ).toBe(strings.auth.workEmailPlaceholder);
   });
 
   it('uses the sign-in page typography for heading, subtext, link, and CTA', async () => {
+    mockRegistration({ email: '' });
     const root = await renderScreen();
     const theme = getTheme('light');
 
     const brand = root.findByProps({ children: strings.auth.appName });
     const brandStyle = StyleSheet.flatten(brand.props.style);
     expect(brandStyle.fontFamily).toBe(theme.typography.family.display);
-    expect(brandStyle.fontSize).toBe(theme.typography.size[30]);
+    expect(brandStyle.fontSize).toBe(theme.typography.size[28]);
 
     const title = root.findByProps({ children: strings.auth.verify.title });
     const titleStyle = StyleSheet.flatten(title.props.style);
     expect(titleStyle.fontFamily).toBe(theme.typography.family.display);
-    expect(titleStyle.fontSize).toBe(24);
-    expect(titleStyle.lineHeight).toBe(28.8);
+    expect(titleStyle.fontSize).toBe(theme.typography.size[24]);
+    expect(titleStyle.lineHeight).toBe(theme.typography.lineHeight[24]);
     expect(titleStyle.color).toBe(theme.colors.introTitle);
 
     const subtitle = root.findByProps({
@@ -171,22 +176,35 @@ describe('VerifyScreen', () => {
     expect(subtitleStyle.fontFamily).toBe(theme.typography.family.regular);
     expect(subtitleStyle.fontSize).toBe(14);
     expect(subtitleStyle.lineHeight).toBe(19.6);
-    expect(subtitleStyle.color).toBe(theme.colors.introMuted);
+    expect(subtitleStyle.color).toBe(theme.colors.textSecondary);
 
     const backLink = root.findByProps({ testID: 'verify-back-to-login' });
     const backLinkText = backLink.findByProps({
-      children: strings.auth.passwordReset.backToSignIn,
+      children: strings.auth.verify.backToLogin,
     });
     const backLinkStyle = StyleSheet.flatten(backLinkText.props.style);
     expect(backLinkStyle.fontFamily).toBe(theme.typography.family.semibold);
-    expect(backLinkStyle.fontSize).toBe(theme.typography.size.md);
+    expect(backLinkStyle.fontSize).toBe(theme.typography.size.sm);
+    expect(backLinkStyle.color).toBe(theme.colors.heading);
 
     const cta = root.findByProps({
       children: strings.auth.registration.sendLink,
     });
     const ctaStyle = StyleSheet.flatten(cta.props.style);
     expect(ctaStyle.fontFamily).toBe(theme.typography.family.semibold);
-    expect(ctaStyle.fontSize).toBe(theme.typography.size.sm);
+    expect(ctaStyle.fontSize).toBe(theme.typography.size.md);
+
+    const input = root.findByProps({ testID: 'register-email-input' });
+    expect(
+      StyleSheet.flatten(input.findByType(TextInput).props.style).backgroundColor,
+    ).toBe(
+      theme.colors.surface,
+    );
+    const button = cta.parent!;
+    const buttonStyle = StyleSheet.flatten(button.props.style);
+    expect(buttonStyle.backgroundColor).toBe(theme.colors.authDisabledButton);
+    expect(buttonStyle.borderRadius).toBe(theme.radius.control);
+    expect(buttonStyle.minHeight).toBe(theme.dimensions.verificationButtonHeight);
   });
 
   it('constrains the form to the same max width as the sign-in page', () => {

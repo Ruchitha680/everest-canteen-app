@@ -12,9 +12,9 @@ export const createStyles = ({ colors, spacing, typography }: Theme) =>
     },
     backLink: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
-      lineHeight: typography.lineHeight[16],
-      color: colors.textSecondary,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
+      color: colors.heading,
     },
     backIcon: {
       marginRight: spacing.xs,

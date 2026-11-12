@@ -46,7 +46,7 @@ export function VerifyForm({
 
   return (
     <>
-      <BrandHeader />
+      <BrandHeader variant="signup" />
 
       <KeyboardAvoidingContainer style={styles.content}>
         <ScrollView
@@ -57,7 +57,7 @@ export function VerifyForm({
           <View style={styles.form}>
             <AuthBackLink
               testID="verify-back-to-login"
-              label={strings.auth.passwordReset.backToSignIn}
+              label={strings.auth.verify.backToLogin}
               onPress={() => {
                 if (router.canGoBack()) {
                   router.back();
@@ -72,16 +72,19 @@ export function VerifyForm({
             <Text style={styles.subtitle}>{strings.auth.verify.subtitle}</Text>
 
             <AppTextInput
-              label={strings.auth.emailLabel}
-              placeholder={strings.auth.emailPlaceholder}
+              label={strings.auth.verify.emailLabel}
+              placeholder={strings.auth.workEmailPlaceholder}
               value={email}
               onChangeText={onEmailChange}
               error={emailError}
               keyboardType="email-address"
               autoCapitalize="none"
+              backgroundColor={theme.colors.surface}
               selectTextOnFocus
               testID="register-email-input"
             />
+
+            <Text style={styles.emailHint}>{strings.auth.verify.emailHint}</Text>
 
             <View style={styles.buttonContainer}>
               <AppButton
@@ -90,7 +93,11 @@ export function VerifyForm({
                 onPress={onSubmit}
                 disabled={submitDisabled}
                 loading={busy}
-                labelStyle={{ fontSize: theme.typography.size.sm }}
+                borderRadius={theme.radius.control}
+                minHeight={theme.dimensions.verificationButtonHeight}
+                disabledBackgroundColor={theme.colors.authDisabledButton}
+                disabledLabelColor={theme.palette.white}
+                labelStyle={{ fontSize: theme.typography.size.md }}
               />
             </View>
 
@@ -133,6 +140,7 @@ export function VerifyForm({
           </View>
         </ScrollView>
       </KeyboardAvoidingContainer>
+      <Text style={styles.termsHint}>{strings.auth.verify.termsHint}</Text>
     </>
   );
 }

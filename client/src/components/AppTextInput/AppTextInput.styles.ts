@@ -17,7 +17,7 @@ export const createStyles = (theme: Theme) =>
     input: {
       borderWidth: 1,
       borderColor: theme.colors.inputBorder,
-      borderRadius: 16,
+      borderRadius: theme.radius.control,
       backgroundColor: theme.colors.inputBg,
       color: theme.colors.text,
       paddingHorizontal: 10,
