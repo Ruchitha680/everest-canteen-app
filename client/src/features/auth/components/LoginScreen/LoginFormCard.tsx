@@ -3,7 +3,9 @@ import { useMemo } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  type StyleProp,
   View,
+  type ViewStyle,
   useWindowDimensions,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -52,7 +54,7 @@ export function LoginFormCard({
     prompt: string,
     action: string,
     onPress: () => void,
-    rowStyle = styles.registerRow,
+    rowStyle: StyleProp<ViewStyle> = styles.registerRow,
   ) => (
     <View style={rowStyle}>
       <Text style={styles.registerPrompt}>{prompt}</Text>
