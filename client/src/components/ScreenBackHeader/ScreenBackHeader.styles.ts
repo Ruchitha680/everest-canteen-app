@@ -4,8 +4,6 @@ import type { Theme } from '../../theme/theme';
 import type { Responsive } from '../../utils/responsive';
 
 export interface ScreenBackHeaderSizes {
-  backCircleSize?: number;
-  backIconSize?: number;
   titleSize?: number;
 }
 
@@ -21,11 +19,7 @@ export function createStyles(
 ) {
   const { colors, dimensions, profile, spacing, typography } = theme;
   const isProfile = variant === 'profile';
-  const backCircleSize =
-    sizes.backCircleSize ??
-    (isProfile
-      ? responsive.scale(profile.backButtonSize)
-      : dimensions.backButtonSize);
+  const backCircleSize = dimensions.backButtonSize;
   const titleSize =
     sizes.titleSize ??
     (isProfile
@@ -65,9 +59,9 @@ export function createStyles(
       width: backCircleSize,
       height: backCircleSize,
       borderRadius: backCircleSize / 2,
-      backgroundColor: isProfile ? colors.profileControlBg : colors.actionBg,
+      backgroundColor: colors.actionBg,
       borderWidth: dimensions.hairline,
-      borderColor: isProfile ? colors.profileControlBg : colors.border,
+      borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },

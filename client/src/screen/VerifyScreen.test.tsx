@@ -174,11 +174,12 @@ describe('VerifyScreen', () => {
     expect(subtitleStyle.color).toBe(theme.colors.introMuted);
 
     const backLink = root.findByProps({ testID: 'verify-back-to-login' });
-    const backLinkStyle = StyleSheet.flatten(
-      backLink.findByType(Text).props.style,
-    );
+    const backLinkText = backLink.findByProps({
+      children: strings.auth.passwordReset.backToSignIn,
+    });
+    const backLinkStyle = StyleSheet.flatten(backLinkText.props.style);
     expect(backLinkStyle.fontFamily).toBe(theme.typography.family.semibold);
-    expect(backLinkStyle.fontSize).toBe(theme.typography.size.sm);
+    expect(backLinkStyle.fontSize).toBe(theme.typography.size.md);
 
     const cta = root.findByProps({
       children: strings.auth.registration.sendLink,

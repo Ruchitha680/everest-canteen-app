@@ -20,7 +20,7 @@ import {
 import { useMenuData } from '../../../menu/context/MenuDataContext';
 import { useAndroidBackToMenu } from '../../../menu/hooks/useAndroidBackToMenu';
 import { SegmentedToggle } from '../../../../components/SegmentedToggle/SegmentedToggle';
-import { SearchInput } from '../../../menu/components/SearchInput/SearchInput';
+import { SearchInput } from '../../../../components/SearchInput/SearchInput';
 import { OrderCancellationDialog } from '../OrderCancellationDialog/OrderCancellationDialog';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';

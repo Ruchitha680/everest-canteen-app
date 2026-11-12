@@ -1,7 +1,7 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
-import strings from '../../../../constants/strings.json';
-import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import strings from '../../constants/strings.json';
+import { ThemeProvider } from '../../theme/ThemeProvider';
 import { SearchInput } from './SearchInput';
 
 async function renderSearch(value = '') {
@@ -28,6 +28,26 @@ describe('SearchInput', () => {
     expect(
       tree.root.findByProps({ testID: 'menu-search-input' }).props.placeholder,
     ).toBe(strings.menu.searchPlaceholder);
+  });
+
+  it('supports a screen-specific test id prefix', async () => {
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <SearchInput
+            value=""
+            onChangeText={jest.fn()}
+            testIDPrefix="tickets-search"
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    expect(tree.root.findByProps({ testID: 'tickets-search' })).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'tickets-search-input' }),
+    ).toBeDefined();
   });
 
   it('caps the query at a reasonable length', async () => {

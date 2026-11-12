@@ -18,13 +18,7 @@ export const createStyles = (theme: Theme, isCompact: boolean) => {
       width: '100%',
       maxWidth: FORM_MAX_WIDTH,
     },
-    backLink: {
-      fontFamily: theme.typography.family.semibold,
-      fontSize: theme.typography.size.sm,
-      lineHeight: theme.typography.lineHeight[14],
-      color: theme.colors.textSecondary,
-      marginBottom: spacing.l,
-    },
+
     title: {
       fontFamily: theme.typography.family.display,
       fontSize: isCompact

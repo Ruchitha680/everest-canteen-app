@@ -1,11 +1,12 @@
 import { act } from 'react';
-import type * as React from 'react';
+import * as React from 'react';
 import renderer from 'react-test-renderer';
 import { StyleSheet } from 'react-native';
 
 import { getTheme } from '../../../../theme/theme';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
-import { useResponsive, type Responsive } from '../../../../utils/responsive';
+import { useResponsive } from '../../../../utils/responsive';
+import type { Responsive } from '../../../../utils/responsive';
 import { PaymentResultPopup } from './PaymentResultPopup';
 
 jest.mock('../../../../utils/responsive', () => ({
@@ -114,6 +115,25 @@ describe('PaymentResultPopup', () => {
     expect(
       tree.root.findByProps({ testID: 'payment-result-popup-primary-action' }),
     ).toBeDefined();
+  });
+
+  it('uses shared dialog spacing and action layout for the success variant', () => {
+    const tree = renderPopup({
+      variant: 'success',
+      title: 'Payment Successful',
+      message: 'Your order is confirmed.',
+    });
+
+    const box = tree.root.findByProps({ testID: 'payment-result-popup' });
+    const style = flatten(box);
+    expect(style.borderRadius).toBe(theme.radius.card);
+    expect(style.paddingVertical).toBe(theme.spacing.xl);
+    expect(style.paddingHorizontal).toBe(theme.spacing.xl);
+
+    const actions = tree.root.findByProps({ testID: 'payment-result-actions' });
+    const actionsStyle = flatten(actions);
+    expect(actionsStyle.gap).toBe(theme.spacing.sm);
+    expect(actionsStyle.width).toBe('100%');
   });
 
   it('uses the delete accent and an error icon for the error variant', () => {

@@ -18,8 +18,6 @@ export interface ScreenBackHeaderProps {
   headerBackgroundColor?: string;
   showHeaderBorder?: boolean;
   horizontalPadding?: number;
-  backCircleSize?: number;
-  backIconSize?: number;
   titleSize?: number;
   variant?: ScreenBackHeaderVariant;
 }
@@ -33,8 +31,6 @@ export function ScreenBackHeader({
   headerBackgroundColor,
   showHeaderBorder = true,
   horizontalPadding,
-  backCircleSize,
-  backIconSize,
   titleSize,
   variant = 'default',
 }: ScreenBackHeaderProps) {
@@ -43,28 +39,12 @@ export function ScreenBackHeader({
   const styles = useMemo(
     () =>
       createStyles(theme, topInset, responsive, variant, horizontalPadding, {
-        ...(backCircleSize !== undefined ? { backCircleSize } : {}),
         ...(titleSize !== undefined ? { titleSize } : {}),
       }),
-    [
-      theme,
-      topInset,
-      responsive,
-      variant,
-      horizontalPadding,
-      backCircleSize,
-      titleSize,
-    ],
+    [theme, topInset, responsive, variant, horizontalPadding, titleSize],
   );
-  const isProfile = variant === 'profile';
-  const iconSize =
-    backIconSize ??
-    (isProfile
-      ? responsive.scale(theme.profile.backIconSize)
-      : theme.typography.iconSize.md);
-  const hitSlop = isProfile
-    ? responsive.scale(theme.profile.backHitSlop)
-    : theme.spacing.md;
+  const iconSize = theme.typography.iconSize.md;
+  const hitSlop = theme.spacing.md;
 
   return (
     <View

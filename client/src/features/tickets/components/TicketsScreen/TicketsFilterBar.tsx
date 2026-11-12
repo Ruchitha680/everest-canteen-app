@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { SearchInput } from '../../../menu/components/SearchInput/SearchInput';
+import { SearchInput } from '../../../../components/SearchInput/SearchInput';
 import {
   SegmentedToggle,
   type SegmentedToggleOption,

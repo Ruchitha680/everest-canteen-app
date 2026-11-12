@@ -1,23 +1,24 @@
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-
-import strings from '../../../../constants/strings.json';
-import { useTheme } from '../../../../theme/ThemeProvider';
+import strings from '../../constants/strings.json';
+import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './SearchInput.styles';
 
 const MAX_QUERY_LENGTH = 100;
 
-interface SearchInputProps {
+export interface SearchInputProps {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
+  testIDPrefix?: string;
 }
 
 export function SearchInput({
   value,
   onChangeText,
   placeholder = strings.menu.searchPlaceholder,
+  testIDPrefix = 'menu-search',
 }: SearchInputProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -28,18 +29,18 @@ export function SearchInput({
   return (
     <Pressable
       style={[styles.field, isFocused && styles.fieldFocused]}
-      testID="menu-search"
+      testID={testIDPrefix}
       onPress={() => inputRef.current?.focus()}
       accessible={false}
     >
       <Feather
         name="search"
-        size={theme.typography.size.md}
+        size={theme.typography.iconSize.md}
         color={theme.colors.textSecondary}
       />
       <TextInput
         ref={inputRef}
-        testID="menu-search-input"
+        testID={`${testIDPrefix}-input`}
         style={styles.input}
         value={value}
         placeholder={placeholder}
@@ -60,7 +61,7 @@ export function SearchInput({
       />
       {hasQuery ? (
         <Pressable
-          testID="menu-search-clear"
+          testID={`${testIDPrefix}-clear`}
           accessibilityRole="button"
           accessibilityLabel={strings.menu.clearSearch}
           onPress={() => {
@@ -70,7 +71,7 @@ export function SearchInput({
         >
           <Feather
             name="x-circle"
-            size={theme.typography.size.md}
+            size={theme.typography.iconSize.md}
             color={theme.colors.textSecondary}
           />
         </Pressable>
