@@ -53,6 +53,7 @@ export const createStyles = (
     },
     name: {
       ...typography.wrap,
+      marginTop: spacing.m,
       fontFamily: typography.family.semibold,
       fontSize: chef ? typography.size.lg : typography.size.md,
       color: colors.heading,
@@ -73,6 +74,8 @@ export const createStyles = (
       fontFamily: typography.family.semibold,
       fontSize: typography.size.lg,
       color: colors.heading,
+      marginBottom: spacing.m,
+
     },
     minNote: {
       fontFamily: typography.family.regular,
