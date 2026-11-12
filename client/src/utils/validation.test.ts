@@ -51,6 +51,36 @@ describe('validateEverestEmail', () => {
     });
   });
 
+  it('rejects a capitalised domain when lowercase is required', () => {
+    expect(
+      validateEverestEmail('USER@EVEREST.Engineering', {
+        requireLowercaseDomain: true,
+      }),
+    ).toStrictEqual({
+      valid: false,
+      errorKey: 'errorDomainCase',
+    });
+  });
+
+  it('allows a capitalised local part when lowercase is required', () => {
+    expect(
+      validateEverestEmail('USER@everest.engineering', {
+        requireLowercaseDomain: true,
+      }),
+    ).toStrictEqual({ valid: true });
+  });
+
+  it('rejects a capitalised foreign domain as the wrong domain', () => {
+    expect(
+      validateEverestEmail('USER@EVEREST.com', {
+        requireLowercaseDomain: true,
+      }),
+    ).toStrictEqual({
+      valid: false,
+      errorKey: 'errorWrongDomain',
+    });
+  });
+
   it('reads the accepted domain from EXPO_PUBLIC_USER_DOMAIN', () => {
     process.env.EXPO_PUBLIC_USER_DOMAIN = 'test.example';
 
