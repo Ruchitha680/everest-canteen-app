@@ -3,7 +3,7 @@ import type { Theme } from '../../../../theme/theme';
 import { FORM_MAX_WIDTH } from '../../utils/layoutConstants';
 
 export const createStyles = (
-  { colors, palette, radius, spacing, typography, dimensions }: Theme,
+  { colors, radius, spacing, typography, dimensions }: Theme,
   isCompact: boolean,
   scales?: (base: number) => number,
 ) => {
@@ -74,7 +74,7 @@ export const createStyles = (
     submit: {
       minHeight: s(dimensions.authButtonHeight),
       borderRadius: radius.formControl,
-      backgroundColor: colors.black,
+      backgroundColor: colors.authButton,
       alignItems: 'center',
       justifyContent: 'center',
       flexDirection: 'row',
@@ -87,7 +87,7 @@ export const createStyles = (
     submitLabel: {
       fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
-      color: palette.white,
+      color: colors.authButtonText,
     },
   });
 };

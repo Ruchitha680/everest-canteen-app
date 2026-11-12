@@ -904,6 +904,8 @@ describe('LoginScreen theming & responsiveness', () => {
   it('keeps brand surfaces constant while flipping page tokens in dark mode', async () => {
     const dark = getTheme('dark');
     const tree = await renderLoginScreen('dark');
+    expect(dark.colors.authButton).toBe('#F5EDE2');
+    expect(dark.colors.authButtonText).toBe('#25231F');
 
     const views = tree.root.findAllByType(View);
     const screenStyle = StyleSheet.flatten(views[0]!.props.style);
@@ -920,11 +922,11 @@ describe('LoginScreen theming & responsiveness', () => {
         ? submit.props.style({ pressed: false })
         : submit.props.style,
     );
-    expect(submitStyle.backgroundColor).toBe(dark.colors.black);
+    expect(submitStyle.backgroundColor).toBe(dark.colors.authButton);
 
     const label = tree.root.findByProps({ children: strings.auth.signIn });
     expect(StyleSheet.flatten(label.props.style).color).toBe(
-      dark.palette.white,
+      dark.colors.authButtonText,
     );
   });
 
@@ -968,7 +970,7 @@ describe('LoginScreen theming & responsiveness', () => {
 
     const label = tree.root.findByProps({ children: strings.auth.signIn });
     expect(StyleSheet.flatten(label.props.style).color).toBe(
-      theme.palette.white,
+      theme.colors.authButtonText,
     );
   });
 });
