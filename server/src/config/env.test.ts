@@ -3,6 +3,7 @@ import {
   getChefEmail,
   getRazorpayKeyId,
   getRazorpayKeySecret,
+  getRazorpayWebhookSecret,
   getRefundRetryMaxAttempts,
 } from './env';
 
@@ -133,6 +134,7 @@ describe('Razorpay credential accessors (008-razorpay-place-order)', () => {
   function clearRazorpayEnv(): void {
     delete process.env.RAZORPAY_KEY_ID;
     delete process.env.RAZORPAY_KEY_SECRET;
+    delete process.env.RAZORPAY_WEBHOOK_SECRET;
   }
 
   beforeEach(() => {
@@ -163,6 +165,27 @@ describe('Razorpay credential accessors (008-razorpay-place-order)', () => {
 
     Object.assign(process.env, { RAZORPAY_KEY_SECRET: '' });
     expect(() => getRazorpayKeySecret()).toThrow(/RAZORPAY_KEY_SECRET/);
+  });
+
+  it('returns the trimmed webhook secret when configured', () => {
+    Object.assign(process.env, {
+      RAZORPAY_WEBHOOK_SECRET: '  whsec-1  ',
+    });
+
+    expect(getRazorpayWebhookSecret()).toBe('whsec-1');
+  });
+
+  it('throws naming RAZORPAY_WEBHOOK_SECRET when it is missing or blank', () => {
+    expect(() => getRazorpayWebhookSecret()).toThrow(/RAZORPAY_WEBHOOK_SECRET/);
+
+    Object.assign(process.env, { RAZORPAY_WEBHOOK_SECRET: '   ' });
+    expect(() => getRazorpayWebhookSecret()).toThrow(/RAZORPAY_WEBHOOK_SECRET/);
+  });
+
+  it('does not fall back to RAZORPAY_KEY_SECRET', () => {
+    Object.assign(process.env, { RAZORPAY_KEY_SECRET: 'secret-1' });
+
+    expect(() => getRazorpayWebhookSecret()).toThrow(/RAZORPAY_WEBHOOK_SECRET/);
   });
 });
 

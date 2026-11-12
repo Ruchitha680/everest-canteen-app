@@ -131,7 +131,10 @@ export function getRazorpayKeySecret(): string {
 }
 
 export function getRazorpayWebhookSecret(): string {
-  return process.env.RAZORPAY_WEBHOOK_SECRET?.trim() ?? getRazorpayKeySecret();
+  return requireRazorpayVar(
+    process.env.RAZORPAY_WEBHOOK_SECRET,
+    'RAZORPAY_WEBHOOK_SECRET',
+  );
 }
 
 export function getChefEmail(): string {

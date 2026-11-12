@@ -119,7 +119,7 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
   it('serves the menu items stream with event-stream headers', (done) => {
     const req = http.request(
       `http://127.0.0.1:${getPort()}/api/v1/menu/items/stream`,
-      { method: 'GET' },
+      { method: 'GET', headers: CHEF_HEADER },
       (res) => {
         expect(res.statusCode).toBe(200);
         expect(res.headers['content-type']).toContain('text/event-stream');
@@ -144,7 +144,7 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
       price: 80,
     });
 
-    const client = await openSse('/api/v1/menu/items/stream');
+    const client = await openSse('/api/v1/menu/items/stream', CHEF_HEADER);
     try {
       await waitFor(client.received, (raw) => {
         const payload = JSON.parse(raw) as { items?: unknown[] };
@@ -167,7 +167,7 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
       price: 80,
     });
 
-    const client = await openSse('/api/v1/menu/items/stream');
+    const client = await openSse('/api/v1/menu/items/stream', CHEF_HEADER);
     try {
       await waitFor(client.received, (raw) => {
         const payload = JSON.parse(raw) as { items?: unknown[] };
@@ -195,7 +195,7 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
   it('serves the categories stream with event-stream headers', (done) => {
     const req = http.request(
       `http://127.0.0.1:${getPort()}/api/v1/menu/categories/stream`,
-      { method: 'GET' },
+      { method: 'GET', headers: CHEF_HEADER },
       (res) => {
         expect(res.statusCode).toBe(200);
         expect(res.headers['content-type']).toContain('text/event-stream');
@@ -217,7 +217,7 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
       .set(CHEF_HEADER)
       .send({ label: 'Beverages' });
 
-    const client = await openSse('/api/v1/menu/categories/stream');
+    const client = await openSse('/api/v1/menu/categories/stream', CHEF_HEADER);
     try {
       await waitFor(client.received, (raw) => {
         const payload = JSON.parse(raw) as {
@@ -235,7 +235,7 @@ describe('/api/v1/menu/items/stream & /api/v1/menu/categories/stream contract', 
   });
 
   it('pushes an updated category list when a category is created after connect', async () => {
-    const client = await openSse('/api/v1/menu/categories/stream');
+    const client = await openSse('/api/v1/menu/categories/stream', CHEF_HEADER);
     try {
       await waitFor(client.received, (raw) => {
         const payload = JSON.parse(raw) as { categories?: unknown[] };

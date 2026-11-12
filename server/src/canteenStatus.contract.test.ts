@@ -149,7 +149,7 @@ describe('/api/v1/canteen/status contract', () => {
     it('returns 200 with event-stream headers', (done) => {
       const req = http.request(
         `http://127.0.0.1:${getPort()}/api/v1/canteen/status/stream`,
-        { method: 'GET' },
+        { method: 'GET', headers: USER_HEADER },
         (res) => {
           expect(res.statusCode).toBe(200);
           expect(res.headers['content-type']).toContain('text/event-stream');
@@ -173,7 +173,7 @@ describe('/api/v1/canteen/status contract', () => {
 
       const req = http.request(
         `http://127.0.0.1:${port}/api/v1/canteen/status/stream`,
-        { method: 'GET' },
+        { method: 'GET', headers: USER_HEADER },
         (res) => {
           res.on('data', (chunk: Buffer) => {
             buffer += chunk.toString();
