@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import strings from '../../../../constants/strings.json';
-import { AppText } from '../../../../components/AppText/AppText';
+import { ScreenBackHeader } from '../../../../components/ScreenBackHeader/ScreenBackHeader';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useSession } from '../../../auth/context/SessionContext';
 import { isRole } from '../../../auth/types';
@@ -21,10 +20,7 @@ interface LegalPageProps {
 export function LegalPage({ title, children }: LegalPageProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const styles = useMemo(
-    () => createStyles(theme, insets.top),
-    [theme, insets.top],
-  );
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
   const { role } = useSession();
 
@@ -50,30 +46,13 @@ export function LegalPage({ title, children }: LegalPageProps) {
       stickyHeaderIndices={[0]}
       testID="legal-page"
     >
-      <View style={styles.headerBar}>
-        <View style={styles.headerInner}>
-          <View style={styles.headerGroup}>
-            <Pressable
-              onPress={handleBack}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel={strings.legal.backAccessibilityLabel}
-              testID="legal-back"
-            >
-              <View style={styles.backCircle}>
-                <Feather
-                  name="chevron-left"
-                  size={20}
-                  color={theme.colors.heading}
-                />
-              </View>
-            </Pressable>
-            <AppText variant="sectionHeading" style={styles.headerTitle}>
-              {title}
-            </AppText>
-          </View>
-        </View>
-      </View>
+      <ScreenBackHeader
+        title={title}
+        backAccessibilityLabel={strings.legal.backAccessibilityLabel}
+        topInset={insets.top}
+        onBack={handleBack}
+        testIDPrefix="legal"
+      />
       <View style={styles.content}>{children}</View>
     </ScrollView>
   );
