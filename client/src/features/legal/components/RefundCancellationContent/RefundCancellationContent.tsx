@@ -20,8 +20,8 @@ export function RefundCancellationContent() {
 
       <AppText style={styles.sectionTitle}>Cancellation Policy</AppText>
       <AppText style={styles.body}>
-        You can cancel an order yourself at any point while it is not accepted by the chef.
-        Once the chef has accepted the order and preparation has
+        You can cancel an order yourself at any point while it is not accepted
+        by the chef. Once the chef has accepted the order and preparation has
         started, it can no longer be cancelled from the app.
       </AppText>
       <AppText style={styles.body}>
