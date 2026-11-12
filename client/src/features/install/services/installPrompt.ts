@@ -111,6 +111,19 @@ function initialPromptStatus(): InstallPromptStatus {
     : 'checking';
 }
 
+/**
+ * React Native aliases `global.window = global`, so `typeof window` is defined
+ * on native even though there is no `window.location`. Every DOM read below
+ * must therefore be guarded by the platform check, not just by `window`.
+ */
+function hasBrowserLocation(): boolean {
+  return (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    typeof window.location !== 'undefined'
+  );
+}
+
 function buildSnapshot(): InstallPromptSnapshot {
   const hasWindow = typeof window !== 'undefined';
   const isWeb = Platform.OS === 'web' && hasWindow;
@@ -125,7 +138,7 @@ function buildSnapshot(): InstallPromptSnapshot {
     isSafariDesktop: isWeb && isSafariDesktopWeb(),
     isWeb,
     promptStatus,
-    siteUrl: hasWindow ? window.location.host : '',
+    siteUrl: hasBrowserLocation() ? window.location.host : '',
   };
 }
 
@@ -194,7 +207,7 @@ function adoptEarlyInstallPrompt(): void {
 }
 
 function expectedRelatedAppId(): string {
-  if (typeof window === 'undefined') {
+  if (!hasBrowserLocation()) {
     return '/';
   }
   return `${window.location.origin}/`;

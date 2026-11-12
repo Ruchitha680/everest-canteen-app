@@ -95,6 +95,44 @@ describe('installPrompt', () => {
     expect(getInstallPromptSnapshot().promptStatus).toBe('unavailable');
   });
 
+  it('stays safe on native where window exists but has no location', () => {
+    const locationDescriptor = Object.getOwnPropertyDescriptor(
+      window,
+      'location',
+    );
+    let module!: typeof import('./installPrompt');
+
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: undefined,
+    });
+
+    try {
+      jest.isolateModules(() => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const rn = require('react-native') as { Platform: { OS: string } };
+        rn.Platform.OS = 'android';
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        module = require('./installPrompt') as typeof import('./installPrompt');
+      });
+
+      const snapshot = module.getInstallPromptSnapshot();
+
+      expect(snapshot.isWeb).toBe(false);
+      expect(snapshot.siteUrl).toBe('');
+    } finally {
+      if (locationDescriptor) {
+        Object.defineProperty(window, 'location', locationDescriptor);
+      }
+    }
+  });
+
+  it('reports the current site host on web', () => {
+    const { getInstallPromptSnapshot } = loadModule();
+
+    expect(getInstallPromptSnapshot().siteUrl).toBe(window.location.host);
+  });
+
   it('keeps the native prompt when the event arrives before the grace timer', () => {
     const { getInstallPromptSnapshot, INSTALL_PROMPT_GRACE_MS } = loadModule();
 
