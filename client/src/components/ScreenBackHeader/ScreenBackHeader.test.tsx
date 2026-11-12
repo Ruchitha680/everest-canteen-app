@@ -126,18 +126,26 @@ describe('ScreenBackHeader', () => {
     expect(style.borderRadius).toBe(18);
   });
 
-  it('fills the profile back circle white and uses the menu column width', async () => {
+  it('uses the shared back circle treatment across header variants', async () => {
     const theme = getTheme('light');
-    const { tree } = await renderHeader({ variant: 'profile' });
+    const { tree: defaultTree } = await renderHeader();
+    const { tree: profileTree } = await renderHeader({ variant: 'profile' });
 
-    const circle = flatStyle(
-      tree.root.findByProps({ testID: 'profile-back-circle' }),
+    const defaultCircle = flatStyle(
+      defaultTree.root.findByProps({ testID: 'profile-back-circle' }),
     );
-    expect(circle.backgroundColor).toBe(theme.colors.profileControlBg);
-    expect(circle.borderColor).toBe(theme.colors.profileControlBg);
+    const profileCircle = flatStyle(
+      profileTree.root.findByProps({ testID: 'profile-back-circle' }),
+    );
+
+    expect(profileCircle.backgroundColor).toBe(theme.colors.actionBg);
+    expect(profileCircle.borderColor).toBe(theme.colors.border);
+    expect(profileCircle.width).toBe(defaultCircle.width);
+    expect(profileCircle.height).toBe(defaultCircle.height);
+    expect(profileCircle.borderRadius).toBe(defaultCircle.borderRadius);
 
     const inner = flatStyle(
-      tree.root.findByProps({ testID: 'profile-header-inner' }),
+      profileTree.root.findByProps({ testID: 'profile-header-inner' }),
     );
     expect(inner.maxWidth).toBe(dimensions.menuCardMaxWidth);
   });
