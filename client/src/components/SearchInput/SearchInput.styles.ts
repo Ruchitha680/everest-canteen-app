@@ -19,7 +19,8 @@ export const createStyles = ({
       backgroundColor: colors.searchBg,
       borderWidth: 1,
       borderColor: colors.inputBorder,
-      borderRadius: radius.pillControl,
+      borderRadius: radius.control,
+      paddingVertical: spacing.sm + 2,
       paddingHorizontal: spacing.md,
     },
     fieldFocused: {
