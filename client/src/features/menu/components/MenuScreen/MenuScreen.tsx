@@ -16,7 +16,7 @@ import { MenuItemCard } from '../MenuItemCard/MenuItemCard';
 import { EmptyCategoryState } from '../EmptyCategoryState/EmptyCategoryState';
 import { PausedState } from '../PausedState/PausedState';
 import { ItemFormModal } from '../ItemFormModal/ItemFormModal';
-import { SearchInput } from '../SearchInput/SearchInput';
+import { SearchInput } from '../../../../components/SearchInput/SearchInput';
 import { CenteredState } from '../CenteredState/CenteredState';
 import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog';
 import { useMenuSearch } from '../../hooks/useMenuSearch';
