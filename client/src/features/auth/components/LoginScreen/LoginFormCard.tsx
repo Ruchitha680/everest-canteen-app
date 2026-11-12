@@ -13,7 +13,10 @@ import { router } from 'expo-router';
 import strings from '../../../../constants/strings.json';
 import { dimensions } from '../../../../theme/dimensions';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { scale as scaleByWidth } from '../../../../utils/responsive';
+import {
+  BREAKPOINTS,
+  scale as scaleByWidth,
+} from '../../../../utils/responsive';
 import { AuthField } from '../AuthField/AuthField';
 import type { FieldName } from '../../hooks/useLoginForm';
 import { createStyles } from './LoginFormCard.styles';
@@ -44,7 +47,9 @@ export function LoginFormCard({
   const styles = useMemo(
     () =>
       createStyles(theme, isCompact, (base: number) =>
-        scaleByWidth(width, base),
+        Math.round(
+          scaleByWidth(width, base) * (width < BREAKPOINTS.phone ? 1 : 0.8),
+        ),
       ),
     [theme, isCompact, width],
   );
