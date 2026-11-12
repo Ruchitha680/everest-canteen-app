@@ -24,7 +24,12 @@ export function OrderInfoNotice({
   const responsive = useResponsive();
   const styles = useMemo(
     () =>
-      createStyles(theme, isCompact, { scale: responsive.scale }, compactSpacing),
+      createStyles(
+        theme,
+        isCompact,
+        { scale: responsive.scale },
+        compactSpacing,
+      ),
     [theme, isCompact, compactSpacing, responsive.width],
   );
 
