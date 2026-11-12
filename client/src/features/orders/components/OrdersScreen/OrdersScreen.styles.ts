@@ -25,7 +25,7 @@ export function createOrdersSegmentOverrides(
       borderWidth: 1,
       borderColor: colors.textOnSurface,
       backgroundColor: colors.card,
-      padding: compact ? spacing.xs : spacing.sm,
+      padding: spacing.xs,
       gap: innerGap,
     },
     segment: {
