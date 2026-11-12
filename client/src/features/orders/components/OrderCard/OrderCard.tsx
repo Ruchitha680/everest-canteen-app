@@ -79,9 +79,10 @@ export const OrderCard = memo(function OrderCard({
   const theme = useTheme();
   const { width: viewportWidth } = useWindowDimensions();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const useCompactCancelButton =
+  const isDesktopWeb =
     Platform.OS === 'web' &&
     viewportWidth >= theme.dimensions.desktopBreakpoint;
+  const useCompactCancelButton = isDesktopWeb;
   const { flags } = useFeatureFlags();
   const statusView = resolveOrderStatusView(order.status);
   const actions = resolveOrderActions({
@@ -196,6 +197,7 @@ export const OrderCard = memo(function OrderCard({
       style={[
         styles.headerActions,
         chefOngoingView && styles.chefOngoingActions,
+        chefOngoingView && isDesktopWeb && styles.chefOngoingActionsWeb,
       ]}
     >
       {showHeaderCancel && onCancel ? (
@@ -208,7 +210,7 @@ export const OrderCard = memo(function OrderCard({
           style={({ pressed }) => [
             styles.headerAction,
             chefOngoingView && styles.chefOngoingButton,
-            chefOngoingView && styles.chefOngoingCancelButton,
+            chefOngoingView && !isDesktopWeb && styles.chefOngoingCancelButton,
             styles.headerActionOutline,
             pressed && styles.headerActionOutlinePressed,
           ]}
@@ -253,7 +255,7 @@ export const OrderCard = memo(function OrderCard({
           style={({ pressed }) => [
             styles.headerAction,
             chefOngoingView && styles.chefOngoingButton,
-            chefOngoingView && styles.chefOngoingAcceptButton,
+            chefOngoingView && !isDesktopWeb && styles.chefOngoingAcceptButton,
             styles.headerActionSolid,
             pressed && styles.headerActionSolidPressed,
           ]}

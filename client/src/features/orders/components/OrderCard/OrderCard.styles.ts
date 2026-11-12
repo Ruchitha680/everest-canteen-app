@@ -53,6 +53,10 @@ export const createStyles = ({
       gap: 16,
       flexDirection: 'row-reverse',
     },
+    chefOngoingActionsWeb: {
+      alignSelf: 'flex-end',
+      width: 'auto',
+    },
     chefOngoingButton: {
       minHeight: 50,
       borderRadius: 24,
