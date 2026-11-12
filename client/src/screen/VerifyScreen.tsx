@@ -28,7 +28,6 @@ export function VerifyScreen() {
     linkSent,
     hasEmail,
     showForm,
-    blockedAsAlreadyRegistered,
   } = useVerifyScreenFlow();
 
   return (
@@ -47,7 +46,6 @@ export function VerifyScreen() {
           busy={busy}
           detectionState={detection.state}
           onRecheck={() => detection.reCheck()}
-          blockedAsAlreadyRegistered={blockedAsAlreadyRegistered}
         />
       ) : (
         <CompletingInterstitial />

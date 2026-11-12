@@ -370,7 +370,7 @@ describe('VerifyScreen', () => {
     ).toBeTruthy();
   });
 
-  it('blocks a taken email at the verify screen with an already-registered toast and a sign-in link', async () => {
+  it('blocks a taken email at the verify screen with an already-registered toast and no sign-in button', async () => {
     mockRegistration({ validationErrorKey: 'errorEmailAlreadyRegistered' });
 
     const root = await renderScreen();
@@ -392,12 +392,7 @@ describe('VerifyScreen', () => {
     expect(mockRouterReplace).not.toHaveBeenCalled();
     expect(mockRouterBack).not.toHaveBeenCalled();
 
-    const signInLink = root.findByProps({ testID: 'verify-go-signin' });
-    await act(async () => {
-      signInLink.props.onPress();
-    });
-    expect(mockRouterReplace).toHaveBeenCalledTimes(1);
-    expect(mockRouterReplace).toHaveBeenCalledWith('/sign-in');
+    expect(root.findAllByProps({ testID: 'verify-go-signin' })).toHaveLength(0);
   });
 
   it('returns to the login screen when the back link is pressed', async () => {
@@ -767,11 +762,9 @@ describe('VerifyScreen', () => {
       expect(root.findByProps({ testID: 'register-email-input' })).toBeTruthy();
       expect(mockRouterReplace).not.toHaveBeenCalled();
 
-      const signInLink = root.findByProps({ testID: 'verify-go-signin' });
-      await act(async () => {
-        signInLink.props.onPress();
-      });
-      expect(mockRouterReplace).toHaveBeenCalledWith('/sign-in');
+      expect(root.findAllByProps({ testID: 'verify-go-signin' })).toHaveLength(
+        0,
+      );
     });
   });
 });
