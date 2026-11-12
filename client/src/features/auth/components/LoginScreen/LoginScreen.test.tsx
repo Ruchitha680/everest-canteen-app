@@ -164,7 +164,7 @@ describe('LoginScreen', () => {
 
     expect(style.color).toBe(theme.colors.onPrimary);
     expect(style.fontFamily).toBe(theme.typography.family.display);
-    expect(style.fontSize).toBe(theme.typography.size[30]);
+    expect(style.fontSize).toBe(theme.typography.size[28]);
   }, 15000);
 
   it('renders the brand logo badge like the verify screen header', async () => {
@@ -210,7 +210,7 @@ describe('LoginScreen', () => {
     expect(inputs.length).toBe(2);
     expect(inputs[0]!.props.testID).toBe('login-email-input');
     expect(inputs[0]!.props.keyboardType).toBe('email-address');
-    expect(inputs[0]!.props.placeholder).toBe(strings.auth.emailPlaceholder);
+    expect(inputs[0]!.props.placeholder).toBe(strings.auth.workEmailPlaceholder);
   });
 
   it('renders a masked password field and the sign-in action', async () => {
@@ -235,9 +235,14 @@ describe('LoginScreen', () => {
         : submit.props.style,
     );
 
-    expect(style.backgroundColor).toBe(theme.colors.accent);
-    expect(style.borderRadius).toBe(radius.field);
-    expect(style.height).toBe(64);
+    expect(style.backgroundColor).toBe(theme.colors.black);
+    expect(style.borderRadius).toBe(radius.formControl);
+    expect(style.minHeight).toBe(theme.dimensions.authButtonHeight);
+
+    const label = tree.root.findByProps({ children: strings.auth.signIn });
+    expect(StyleSheet.flatten(label.props.style).fontSize).toBe(
+      theme.typography.size.md,
+    );
   });
 
   it('waits for the session to be authenticated before navigating to the menu', async () => {
@@ -516,7 +521,7 @@ describe('LoginScreen validation UX', () => {
           .findByProps({ children: label })
           .parent!.findAllByType(Text)
           .map((node) => node.props.children);
-      const emailTexts = fieldTexts(strings.auth.emailLabel);
+      const emailTexts = fieldTexts(strings.auth.workEmailLabel);
       const passwordTexts = fieldTexts(strings.auth.passwordLabel);
 
       const passwordFieldError = [
@@ -551,7 +556,7 @@ describe('LoginScreen validation UX', () => {
         .findByProps({ children: label })
         .parent!.findAllByType(Text)
         .map((node) => node.props.children);
-    expect(fieldTexts(strings.auth.emailLabel)).toContain(
+    expect(fieldTexts(strings.auth.workEmailLabel)).toContain(
       strings.auth.errors.emailRequired,
     );
     expect(fieldTexts(strings.auth.passwordLabel)).toContain(
@@ -747,7 +752,7 @@ describe('LoginScreen account-not-found toast', () => {
     );
 
     const emailFieldTexts = tree.root
-      .findByProps({ children: strings.auth.emailLabel })
+      .findByProps({ children: strings.auth.workEmailLabel })
       .parent!.findAllByType(Text)
       .map((node) => node.props.children);
     expect(emailFieldTexts).not.toContain(message);
@@ -915,11 +920,11 @@ describe('LoginScreen theming & responsiveness', () => {
         ? submit.props.style({ pressed: false })
         : submit.props.style,
     );
-    expect(submitStyle.backgroundColor).toBe(dark.colors.accent);
+    expect(submitStyle.backgroundColor).toBe(dark.colors.black);
 
     const label = tree.root.findByProps({ children: strings.auth.signIn });
     expect(StyleSheet.flatten(label.props.style).color).toBe(
-      theme.colors.onPrimary,
+      dark.palette.white,
     );
   });
 
@@ -931,7 +936,7 @@ describe('LoginScreen theming & responsiveness', () => {
       children: strings.auth.appName,
     });
     expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(
-      theme.typography.size[30],
+      theme.typography.size[28],
     );
   });
 
@@ -963,7 +968,7 @@ describe('LoginScreen theming & responsiveness', () => {
 
     const label = tree.root.findByProps({ children: strings.auth.signIn });
     expect(StyleSheet.flatten(label.props.style).color).toBe(
-      theme.colors.onPrimary,
+      theme.palette.white,
     );
   });
 });
@@ -992,7 +997,7 @@ describe('LoginScreen intro typography', () => {
     expect(style.fontFamily).toBe(theme.typography.family.display);
     expect(style.fontSize).toBe(theme.typography.size[28]);
     expect(style.lineHeight).toBe(theme.typography.lineHeight[28]);
-    expect(style.color).toBe(theme.colors.introTitle);
+    expect(style.color).toBe(theme.colors.heading);
     expect(style.textAlign).toBe('left');
   });
 
@@ -1002,7 +1007,7 @@ describe('LoginScreen intro typography', () => {
     const scroll = treeRoot().findByType(ScrollView);
     const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
 
-    expect(contentStyle.paddingTop).toBe(16);
+    expect(contentStyle.paddingTop).toBe(theme.spacing.xxl);
     expect(contentStyle.alignItems).toBe('center');
   });
 
@@ -1016,8 +1021,8 @@ describe('LoginScreen intro typography', () => {
     expect(style.fontFamily).toBe(theme.typography.family.regular);
     expect(style.fontSize).toBe(theme.typography.size[14]);
     expect(style.lineHeight).toBe(theme.typography.lineHeight[14]);
-    expect(style.color).toBe(theme.colors.introMuted);
-    expect(style.marginTop).toBe(11);
+    expect(style.color).toBe(theme.colors.textSecondary);
+    expect(style.marginTop).toBe(theme.spacing.sm);
     expect(style.textAlign).toBe('left');
   });
 

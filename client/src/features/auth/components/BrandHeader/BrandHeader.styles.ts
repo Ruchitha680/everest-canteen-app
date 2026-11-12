@@ -41,9 +41,11 @@ export const createStyles = (
     },
     appName: {
       fontFamily: typography.family.display,
-      fontSize: typography.size[30],
-      lineHeight: typography.lineHeight[30],
+      fontSize: typography.size[28],
+      lineHeight: typography.lineHeight[28],
       color: colors.onPrimary,
+      alignSelf: 'center',
+      textAlign: 'center',
     },
   });
 };

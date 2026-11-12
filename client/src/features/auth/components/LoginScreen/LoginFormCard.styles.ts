@@ -2,11 +2,8 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 import { FORM_MAX_WIDTH } from '../../utils/layoutConstants';
 
-const INTRO_SUBTITLE_GAP = 11;
-const SUBMIT_HEIGHT = 64;
-
 export const createStyles = (
-  { colors, radius, spacing, typography }: Theme,
+  { colors, palette, radius, spacing, typography, dimensions }: Theme,
   isCompact: boolean,
   scales?: (base: number) => number,
 ) => {
@@ -16,10 +13,11 @@ export const createStyles = (
       width: '100%',
       maxWidth: FORM_MAX_WIDTH,
       marginTop: spacing.md,
+      flex: 1,
     },
     welcomeTitle: {
       fontFamily: typography.family.display,
-      color: colors.introTitle,
+      color: colors.heading,
       textAlign: 'left',
       fontSize: isCompact ? typography.size[24] : typography.size[28],
       lineHeight: isCompact
@@ -28,10 +26,10 @@ export const createStyles = (
     },
     welcomeSubtitle: {
       fontFamily: typography.family.regular,
-      color: colors.introMuted,
+      color: colors.textSecondary,
       textAlign: 'left',
-      marginTop: INTRO_SUBTITLE_GAP,
-      marginBottom: spacing.m,
+      marginTop: spacing.sm,
+      marginBottom: spacing.xl,
       fontSize: typography.size[14],
       lineHeight: typography.lineHeight[14],
     },
@@ -54,34 +52,42 @@ export const createStyles = (
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.sm,
-      marginTop: spacing.lg,
+      marginTop: 'auto',
+    },
+    forgotRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.sm,
     },
     registerPrompt: {
-      color: colors.introMuted,
-      fontSize: typography.size.md,
+      color: colors.textSecondary,
+      fontSize: typography.size.sm,
     },
     registerAction: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
-      color: colors.accent,
+      fontSize: typography.size.sm,
+      color: colors.heading,
+      textDecorationLine: 'underline',
     },
     submit: {
-      height: s(SUBMIT_HEIGHT),
-      borderRadius: radius.field,
-      backgroundColor: colors.accent,
+      minHeight: s(dimensions.authButtonHeight),
+      borderRadius: radius.formControl,
+      backgroundColor: colors.black,
       alignItems: 'center',
       justifyContent: 'center',
       flexDirection: 'row',
       gap: spacing.sm,
-      marginTop: spacing.md,
+      marginTop: spacing.lg,
     },
     submitDisabled: {
       opacity: 0.7,
     },
     submitLabel: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
-      color: colors.onPrimary,
+      fontSize: typography.size.md,
+      color: palette.white,
     },
   });
 };

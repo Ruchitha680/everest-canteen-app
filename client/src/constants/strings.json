@@ -38,17 +38,19 @@
   "auth": {
     "appName": "E. Canteen",
     "welcomeTitle": "Welcome back",
-    "welcomeSubtitle": "Sign in to your account",
+    "welcomeSubtitle": "Sign in to order from the canteen",
     "emailLabel": "Email address",
     "emailPlaceholder": "you@example.com",
+    "workEmailLabel": "Work email",
+    "workEmailPlaceholder": "name@company.com",
     "passwordLabel": "Password",
     "passwordPlaceholder": "Enter your password",
     "showPasswordAccessibilityLabel": "Show password",
     "hidePasswordAccessibilityLabel": "Hide password",
     "signIn": "Sign In",
     "signingIn": "Signing in…",
-    "registerPrompt": "Don't have an account?",
-    "registerAction": "Register",
+    "registerPrompt": "New here?",
+    "registerAction": "Create an account",
     "forgotPrompt": "Forgot your password?",
     "forgotAction": "Reset it here",
     "sessionExpiredNotice": "Your session has expired. Please sign in again.",
@@ -145,9 +147,12 @@
     },
 
     "verify": {
-      "title": "Create account",
-      "subtitle": "Enter your email to get started",
-      "backToLogin": "< Back to login",
+      "title": "Create an account",
+      "subtitle": "Start with your work email",
+      "backToLogin": "Back to sign in",
+      "emailLabel": "Work email",
+      "emailHint": "We'll send a verification link to this address.",
+      "termsHint": "By continuing, you agree to our canteen's terms.",
       "sending": "Sending…",
       "invalidLink": "This verification link isn't valid.",
       "sessionExpired": "Your verification link has expired. Please register again."
@@ -172,13 +177,13 @@
   },
   "styles": {
     "authHeader": {
-      "paddingTop": 24,
-      "paddingBottom": 28,
-      "gap": 14,
-      "badgeSize": 96,
+      "paddingTop": 80,
+      "paddingBottom": 36,
+      "gap": 16,
+      "badgeSize": 80,
       "badgeRadius": 18,
-      "iconWidth": 68,
-      "iconHeight": 62
+      "iconWidth": 56,
+      "iconHeight": 52
     }
   },
   "menu": {

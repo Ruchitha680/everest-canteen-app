@@ -145,16 +145,16 @@ describe('AuthField', () => {
     ).toBe(false);
   });
 
-  it('styles the field with shared tokens: 64px tall, rounded, card surface, border', async () => {
+  it('styles the field with shared tokens: 72px tall, rounded, surface, border', async () => {
     const tree = await renderAuthField();
 
     const style = StyleSheet.flatten(
       tree.root.findByType(TextInput).props.style,
     );
 
-    expect(style.height).toBe(64);
-    expect(style.borderRadius).toBe(radius.field);
-    expect(style.backgroundColor).toBe(theme.colors.card);
+    expect(style.height).toBe(theme.dimensions.authInputHeight);
+    expect(style.borderRadius).toBe(radius.formControl);
+    expect(style.backgroundColor).toBe(theme.colors.surface);
     expect(style.borderColor).toBe(theme.colors.inputBorder);
   });
 
