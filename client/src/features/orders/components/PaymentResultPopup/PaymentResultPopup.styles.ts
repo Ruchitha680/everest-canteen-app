@@ -118,12 +118,8 @@ export function createStyles(
       paddingHorizontal: theme.spacing.md,
       paddingVertical: isSuccess ? theme.spacing.md + 2 : undefined,
       borderWidth: 1,
-      borderColor: isSuccess
-        ? theme.colors.border
-        : theme.colors.textSecondary,
-      borderRadius: isSuccess
-        ? theme.radius.statusPill
-        : responsive.scale(10),
+      borderColor: isSuccess ? theme.colors.border : theme.colors.textSecondary,
+      borderRadius: isSuccess ? theme.radius.statusPill : responsive.scale(10),
       backgroundColor: isSuccess ? theme.colors.actionBg : 'transparent',
       alignItems: 'center',
       justifyContent: 'center',
@@ -139,9 +135,7 @@ export function createStyles(
       minHeight: responsive.scale(46),
       paddingHorizontal: theme.spacing.md,
       paddingVertical: isSuccess ? theme.spacing.md + 2 : undefined,
-      borderRadius: isSuccess
-        ? theme.radius.statusPill
-        : responsive.scale(10),
+      borderRadius: isSuccess ? theme.radius.statusPill : responsive.scale(10),
       backgroundColor: theme.colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
