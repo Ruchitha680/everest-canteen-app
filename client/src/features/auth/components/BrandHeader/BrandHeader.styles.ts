@@ -31,7 +31,7 @@ export const createStyles = (
       width: s(HEADER_BADGE_SIZE),
       height: s(HEADER_BADGE_SIZE),
       borderRadius: s(HEADER_BADGE_RADIUS),
-      backgroundColor: isLogin ? colors.iconBg : colors.focusE,
+      backgroundColor: colors.iconBg,
       alignItems: 'center',
       justifyContent: 'center',
     },

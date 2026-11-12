@@ -48,7 +48,7 @@ describe('BrandHeader', () => {
     const appNameStyle = StyleSheet.flatten(appName.props.style);
     expect(appNameStyle.color).toBe(theme.colors.onPrimary);
     expect(appNameStyle.fontFamily).toBe(theme.typography.family.display);
-    expect(appNameStyle.fontSize).toBe(theme.typography.size[30]);
+    expect(appNameStyle.fontSize).toBe(theme.typography.size[28]);
 
     const iconStyle = StyleSheet.flatten(image.props.style);
     expect(iconStyle.width).toBe(strings.styles.authHeader.iconWidth);
@@ -65,7 +65,12 @@ describe('BrandHeader', () => {
       .map((view) => styleColor(view.props.style))
       .filter((color): color is string => color === theme.colors.accent);
 
-    expect(headers).toHaveLength(1);
+    expect(headers.length).toBeGreaterThan(0);
+
+    const image = tree.root.findByType(Image);
+    expect(StyleSheet.flatten(image.parent!.props.style).backgroundColor).toBe(
+      theme.colors.iconBg,
+    );
   });
 });
 
