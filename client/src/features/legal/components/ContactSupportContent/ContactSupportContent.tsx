@@ -19,7 +19,7 @@ export function ContactSupportContent() {
 
       <AppText style={styles.sectionTitle}>Email Assistance</AppText>
       <AppText style={styles.body}>
-        For the following types of queries, contact: rameshsankhua7@gmail.com
+        For the following types of queries, contact: everestadmin007@gmail.com
       </AppText>
       <Bullets
         items={[
