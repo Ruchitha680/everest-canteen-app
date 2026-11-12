@@ -1,8 +1,13 @@
 import { StyleSheet } from 'react-native';
-import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
-  StyleSheet.create({
+import { createStyles as createActionStyles } from '../../../orders/components/PaymentResultPopup/PaymentResultPopup.styles';
+import type { Theme } from '../../../../theme/theme';
+import type { Responsive } from '../../../../utils/responsive';
+
+export const createStyles = (theme: Theme, responsive: Responsive) => {
+  const { colors, spacing, typography } = theme;
+  const actionStyles = createActionStyles(theme, 'error', responsive);
+  return StyleSheet.create({
     content: {
       alignItems: 'center',
       gap: spacing.sm,
@@ -29,38 +34,31 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       textAlign: 'center',
     },
     actions: {
-      flexDirection: 'row',
-      gap: spacing.sm,
+      ...actionStyles.actions,
+      width: '100%',
       alignSelf: 'stretch',
       marginTop: spacing.sm + 2,
     },
     button: {
       flex: 1,
       alignSelf: 'stretch',
-      flexDirection: 'row',
-      gap: spacing.s,
-      borderRadius: radius.statusPill,
-      paddingVertical: spacing.md + 2,
-      paddingHorizontal: spacing.md,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     cancelButton: {
+      ...actionStyles.secondaryButton,
       backgroundColor: colors.actionBg,
-      borderWidth: 1,
       borderColor: colors.border,
     },
     confirmButton: {
+      ...actionStyles.primaryButton,
       backgroundColor: colors.profileSolid,
     },
     cancelLabel: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      ...actionStyles.secondaryButtonText,
       color: colors.textSecondary,
     },
     confirmLabel: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      ...actionStyles.primaryButtonText,
       color: colors.profileSolidOn,
     },
   });
+};
