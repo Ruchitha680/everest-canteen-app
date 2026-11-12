@@ -142,7 +142,8 @@
       "errors": {
         "emailRequired": "Email is required.",
         "emailInvalid": "Enter a valid email address.",
-        "emailWrongDomain": "Only Everest Engineering emails are accepted."
+        "emailWrongDomain": "Only Everest Engineering emails are accepted.",
+        "emailDomainCase": "Please type the domain in lowercase."
       }
     },
 

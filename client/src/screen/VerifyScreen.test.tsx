@@ -358,6 +358,18 @@ describe('VerifyScreen', () => {
     ).toBeTruthy();
   });
 
+  it('asks for a lowercase domain when the domain is capitalised', async () => {
+    mockRegistration({ validationErrorKey: 'errorDomainCase' });
+
+    const root = await renderScreen();
+
+    expect(
+      root.findByProps({
+        children: strings.auth.signUp.errors.emailDomainCase,
+      }),
+    ).toBeTruthy();
+  });
+
   it('blocks a taken email at the verify screen with an already-registered toast and a sign-in link', async () => {
     mockRegistration({ validationErrorKey: 'errorEmailAlreadyRegistered' });
 
