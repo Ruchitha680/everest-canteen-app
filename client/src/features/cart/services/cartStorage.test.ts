@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {
@@ -7,6 +8,7 @@ import {
   isValidCartQuantities,
   loadCookingRequest,
   saveCookingRequest,
+  subscribeToCartStorage,
 } from './cartStorage';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -326,5 +328,51 @@ describe('saveCookingRequest', () => {
     await expect(
       saveCookingRequest('user-1', 'less spicy'),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('subscribeToCartStorage', () => {
+  const originalOS = Platform.OS;
+
+  afterEach(() => {
+    Platform.OS = originalOS;
+  });
+
+  it('listens to web storage changes for the current user keys', () => {
+    Platform.OS = 'web';
+    const handler = jest.fn();
+    const addSpy = jest.spyOn(window, 'addEventListener');
+    const removeSpy = jest.spyOn(window, 'removeEventListener');
+
+    const unsubscribe = subscribeToCartStorage('user-1', handler);
+
+    const storageListener = addSpy.mock.calls.find(
+      ([eventName]) => eventName === 'storage',
+    )?.[1] as ((event: StorageEvent) => void) | undefined;
+
+    expect(storageListener).toBeDefined();
+
+    storageListener?.({ key: 'cart:user-1' } as StorageEvent);
+    storageListener?.({ key: 'cartCookingRequest:user-1' } as StorageEvent);
+    storageListener?.({ key: 'cart:other' } as StorageEvent);
+    storageListener?.({ key: null } as StorageEvent);
+
+    expect(handler).toHaveBeenCalledTimes(3);
+
+    unsubscribe();
+
+    expect(removeSpy).toHaveBeenCalledWith('storage', storageListener);
+  });
+
+  it('returns a no-op outside web', () => {
+    Platform.OS = 'ios';
+    const handler = jest.fn();
+    const addSpy = jest.spyOn(window, 'addEventListener');
+
+    const unsubscribe = subscribeToCartStorage('user-1', handler);
+    unsubscribe();
+
+    expect(addSpy).not.toHaveBeenCalledWith('storage', expect.any(Function));
+    expect(handler).not.toHaveBeenCalled();
   });
 });
