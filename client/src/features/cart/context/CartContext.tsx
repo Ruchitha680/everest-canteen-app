@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import type { ReactNode } from 'react';
 
 import { ApiError } from '../../../services/api/apiClient';
@@ -24,6 +24,7 @@ import {
   saveCartQuantities,
   loadCookingRequest,
   saveCookingRequest,
+  subscribeToCartStorage,
 } from '../services/cartStorage';
 import { useSession } from '../../auth/context/SessionContext';
 
@@ -281,6 +282,100 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const quantitiesRef = useRef(quantities);
   quantitiesRef.current = quantities;
+
+  const uidRef = useRef(uid);
+  uidRef.current = uid;
+  const cookingRequestRef = useRef(cookingRequest);
+  cookingRequestRef.current = cookingRequest;
+  const hydratedRef = useRef(hydrated);
+  hydratedRef.current = hydrated;
+
+  const refreshFromStorage = useCallback(async () => {
+    if (!hydratedRef.current) {
+      return;
+    }
+    const currentUid = uidRef.current;
+    const [loaded, loadedRequest] = await Promise.all([
+      loadCartQuantities(currentUid),
+      loadCookingRequest(currentUid),
+    ]);
+    if (currentUid !== uidRef.current) {
+      return;
+    }
+    const snapshot = JSON.stringify(loaded);
+    if (snapshot !== lastPersistedRef.current) {
+      lastPersistedRef.current = snapshot;
+      setQuantities(loaded);
+    }
+    if (loadedRequest !== lastPersistedRequestRef.current) {
+      lastPersistedRequestRef.current = loadedRequest;
+      setCookingRequestState(loadedRequest);
+    }
+  }, []);
+
+  const refreshFromServer = useCallback(async () => {
+    const currentUid = uidRef.current;
+    if (!hydratedRef.current || currentUid === null) {
+      return;
+    }
+    try {
+      const restored = await getCart();
+      if (!restored || currentUid !== uidRef.current) {
+        return;
+      }
+      const adopted = quantitiesFromServerCart(restored.items);
+      const snapshot = JSON.stringify(adopted);
+      lastSyncedRef.current = snapshot;
+      lastPersistedRef.current = snapshot;
+      setQuantities(adopted);
+    } catch {
+      return;
+    }
+  }, []);
+
+  const refreshCart = useCallback(async () => {
+    await refreshFromStorage();
+    await refreshFromServer();
+  }, [refreshFromStorage, refreshFromServer]);
+
+  useEffect(() => {
+    if (!hydrated) {
+      return undefined;
+    }
+    return subscribeToCartStorage(uid, () => {
+      void refreshFromStorage();
+    });
+  }, [hydrated, uid, refreshFromStorage]);
+
+  useEffect(() => {
+    if (!hydrated) {
+      return undefined;
+    }
+    if (Platform.OS === 'web') {
+      const handleVisibility = () => {
+        if (document.visibilityState === 'visible') {
+          void refreshCart();
+        }
+      };
+      const handleFocus = () => {
+        void refreshCart();
+      };
+      window.addEventListener('focus', handleFocus);
+      document.addEventListener('visibilitychange', handleVisibility);
+      return () => {
+        window.removeEventListener('focus', handleFocus);
+        document.removeEventListener('visibilitychange', handleVisibility);
+      };
+    }
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void refreshCart();
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [hydrated, refreshCart]);
 
   const increment = useCallback(
     (itemId: string, minQuantity?: number, maxQuantity?: number) => {
