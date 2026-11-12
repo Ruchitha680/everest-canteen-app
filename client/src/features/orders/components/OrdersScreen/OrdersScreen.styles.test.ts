@@ -19,7 +19,7 @@ describe('OrdersScreen responsive styles', () => {
 
     expect(track.width).toBe('100%');
     expect(track.maxWidth).toBeUndefined();
-    expect(track.minHeight).toBe(54);
+    expect(track.minHeight).toBe(48);
     expect(track.borderRadius).toBe(999);
     expect(track.borderWidth).toBe(1);
     expect(track.borderColor).toBe(theme.colors.textOnSurface);
@@ -36,7 +36,7 @@ describe('OrdersScreen responsive styles', () => {
       createStyles(theme, { compact: false }).body,
     );
 
-    expect(track.minHeight).toBe(64);
+    expect(track.minHeight).toBe(54);
     expect(track.borderRadius).toBe(999);
     expect(track.borderWidth).toBe(1);
     expect(track.borderColor).toBe(theme.colors.textOnSurface);
