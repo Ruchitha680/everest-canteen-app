@@ -61,8 +61,11 @@ export function AuthField({
 }: AuthFieldProps) {
   const theme = useTheme();
   const responsive = useResponsive();
+  const fieldScale = !responsive.isPhone
+    ? (base: number) => Math.round(base * 0.8)
+    : responsive.scale;
   const styles = useMemo(
-    () => createStyles(theme, { scale: responsive.scale }),
+    () => createStyles(theme, { scale: fieldScale }),
     [theme, responsive.width],
   );
   const [secureVisible, setSecureVisible] = useState(false);
