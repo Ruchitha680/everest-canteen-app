@@ -12,11 +12,11 @@ export function createSegmentOverrides({
 >): SegmentedToggleStyleOverrides {
   return {
     track: {
-      height: 48,
+      height: 54,
       borderRadius: radius.pillControl,
       borderWidth: 1,
-      borderColor: colors.borderSoft,
-      backgroundColor: colors.trackBg,
+      borderColor: colors.textOnSurface,
+      backgroundColor: colors.card,
       padding: 4,
     },
     segment: {
@@ -26,6 +26,7 @@ export function createSegmentOverrides({
       backgroundColor: colors.accent,
       borderWidth: 1,
       borderColor: colors.accent,
+      borderRadius: radius.pillControl,
     },
     label: {
       fontFamily: typography.family.semibold,

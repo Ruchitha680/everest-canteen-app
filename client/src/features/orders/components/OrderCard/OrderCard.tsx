@@ -1,6 +1,6 @@
 import { AppText as Text } from '../../../../components/AppText/AppText';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { LoadingArc } from '../../../../components/LoadingIndicator/LoadingArc';
 
 import type { OrderSummary } from '../../types';
@@ -77,7 +77,12 @@ export const OrderCard = memo(function OrderCard({
   chefOngoingView = false,
 }: OrderCardProps) {
   const theme = useTheme();
+  const { width: viewportWidth } = useWindowDimensions();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const isDesktopWeb =
+    Platform.OS === 'web' &&
+    viewportWidth >= theme.dimensions.desktopBreakpoint;
+  const useCompactCancelButton = isDesktopWeb;
   const { flags } = useFeatureFlags();
   const statusView = resolveOrderStatusView(order.status);
   const actions = resolveOrderActions({
@@ -158,12 +163,16 @@ export const OrderCard = memo(function OrderCard({
   const showHeaderMarkDone = actions.showMarkDone && Boolean(onMarkDone);
 
   const hasActions = showHeaderCancel || showHeaderAccept || showHeaderMarkDone;
-  const showBadge = !showStatusActions || !hasActions;
+  const hidePlacedStatus =
+    order.status === 'Confirmed' && footerButton?.tone === 'cancel';
+  const showBadge = (!showStatusActions || !hasActions) && !hidePlacedStatus;
 
   const HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 };
 
   const cookingRequestText = (order.cookingRequest ?? '').trim();
   const hasCookingRequest = cookingRequestText.length > 0;
+  const showCookingInstructionsLabel =
+    chefOngoingView || footerButton?.tone === 'cancel';
   const showRefundStatusCard =
     !chefCancelledView &&
     cancelledRefundView &&
@@ -188,6 +197,7 @@ export const OrderCard = memo(function OrderCard({
       style={[
         styles.headerActions,
         chefOngoingView && styles.chefOngoingActions,
+        chefOngoingView && isDesktopWeb && styles.chefOngoingActionsWeb,
       ]}
     >
       {showHeaderCancel && onCancel ? (
@@ -200,7 +210,7 @@ export const OrderCard = memo(function OrderCard({
           style={({ pressed }) => [
             styles.headerAction,
             chefOngoingView && styles.chefOngoingButton,
-            chefOngoingView && styles.chefOngoingCancelButton,
+            chefOngoingView && !isDesktopWeb && styles.chefOngoingCancelButton,
             styles.headerActionOutline,
             pressed && styles.headerActionOutlinePressed,
           ]}
@@ -245,7 +255,7 @@ export const OrderCard = memo(function OrderCard({
           style={({ pressed }) => [
             styles.headerAction,
             chefOngoingView && styles.chefOngoingButton,
-            chefOngoingView && styles.chefOngoingAcceptButton,
+            chefOngoingView && !isDesktopWeb && styles.chefOngoingAcceptButton,
             styles.headerActionSolid,
             pressed && styles.headerActionSolidPressed,
           ]}
@@ -488,19 +498,19 @@ export const OrderCard = memo(function OrderCard({
         <View
           testID={testIDs?.cookingRequest ?? 'cooking-request'}
           style={
-            chefOngoingView
+            showCookingInstructionsLabel
               ? styles.chefOngoingCookingRequest
               : styles.cookingRequest
           }
         >
-          {chefOngoingView ? (
+          {showCookingInstructionsLabel ? (
             <Text style={styles.chefOngoingCookingLabel}>
               {strings.orders.cookingInstructions}
             </Text>
           ) : null}
           <Text
             style={
-              chefOngoingView
+              showCookingInstructionsLabel
                 ? styles.chefOngoingCookingText
                 : styles.cookingRequestText
             }
@@ -539,6 +549,15 @@ export const OrderCard = memo(function OrderCard({
           }
           style={({ pressed }) => [
             styles.footerBand,
+            footerButton.tone === 'cancel' && useCompactCancelButton
+              ? styles.footerCancelCompact
+              : null,
+            footerButton.tone === 'cancel' && useCompactCancelButton
+              ? styles.footerCancelWeb
+              : null,
+            footerButton.tone === 'cancel' && !useCompactCancelButton
+              ? styles.footerCancelMobile
+              : null,
             isReorderButton
               ? styles.footerReorder
               : footerButton.tone === 'cancel'

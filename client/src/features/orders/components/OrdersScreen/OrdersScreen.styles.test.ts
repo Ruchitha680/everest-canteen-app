@@ -19,8 +19,11 @@ describe('OrdersScreen responsive styles', () => {
 
     expect(track.width).toBe('100%');
     expect(track.maxWidth).toBeUndefined();
-    expect(track.minHeight).toBe(44);
-    expect(label.fontSize).toBe(theme.typography.size[12]);
+    expect(track.minHeight).toBe(54);
+    expect(track.borderRadius).toBe(999);
+    expect(track.borderWidth).toBe(1);
+    expect(track.borderColor).toBe(theme.colors.textOnSurface);
+    expect(label.fontSize).toBe(theme.typography.size[14]);
     expect(body.paddingHorizontal).toBe(theme.spacing.lg);
   });
 
@@ -32,8 +35,11 @@ describe('OrdersScreen responsive styles', () => {
       createStyles(theme, { compact: false }).body,
     );
 
-    expect(track.minHeight).toBe(52);
-    expect(label.fontSize).toBe(theme.typography.size.sm);
+    expect(track.minHeight).toBe(64);
+    expect(track.borderRadius).toBe(999);
+    expect(track.borderWidth).toBe(1);
+    expect(track.borderColor).toBe(theme.colors.textOnSurface);
+    expect(label.fontSize).toBe(theme.typography.size.md);
     expect(body.paddingHorizontal).toBe(theme.spacing.xl);
   });
 
@@ -55,8 +61,10 @@ describe('OrdersScreen responsive styles', () => {
     const overrides = createOrdersSegmentOverrides(dark, { compact: false });
     const active = StyleSheet.flatten(overrides.segmentActive);
     const activeLabel = StyleSheet.flatten(overrides.labelActive);
+    const inactiveLabel = StyleSheet.flatten(overrides.label);
 
     expect(active.backgroundColor).toBe(dark.colors.accent);
     expect(activeLabel.color).toBe(dark.colors.onPrimary);
+    expect(inactiveLabel.color).toBe(dark.palette.white);
   });
 });

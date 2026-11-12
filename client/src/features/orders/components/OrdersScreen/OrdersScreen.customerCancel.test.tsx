@@ -256,9 +256,9 @@ describe('customer cancel on the Orders screen', () => {
     expect(() =>
       tree.root.findByProps({ testID: 'mark-done-ORD-2633' }),
     ).toThrow();
-    expect(
+    expect(() =>
       tree.root.findByProps({ testID: 'order-status-badge' }),
-    ).toBeDefined();
+    ).toThrow();
     expect(() => tree.root.findByProps({ testID: 'order-total' })).toThrow();
   });
 
@@ -270,9 +270,9 @@ describe('customer cancel on the Orders screen', () => {
       tree.root.findByProps({ testID: 'cancel-order-ORD-2633' }).props
         .accessibilityState.disabled,
     ).toBe(true);
-    expect(
+    expect(() =>
       tree.root.findByProps({ testID: 'order-status-badge' }),
-    ).toBeDefined();
+    ).toThrow();
   });
 
   it('asks for confirmation before sending the request', async () => {

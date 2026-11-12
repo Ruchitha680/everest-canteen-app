@@ -7,47 +7,48 @@ interface ResponsiveOptions {
 }
 
 export function createOrdersSegmentOverrides(
-  {
-    colors,
-    radius,
-    spacing,
-    typography,
-  }: Pick<Theme, 'colors' | 'radius' | 'spacing' | 'typography'>,
+  theme: Theme,
   { compact }: ResponsiveOptions,
 ): SegmentedToggleStyleOverrides {
+  const { colors, spacing, typography, palette } = theme;
+  const inactiveLabelColor =
+    colors.textSecondary === palette.darkMuted
+      ? palette.white
+      : colors.textSecondary;
   const innerGap = compact ? spacing.xs / 2 : spacing.xs;
 
   return {
     track: {
       width: '100%',
-      minHeight: compact ? 44 : 52,
-      borderRadius: radius.field,
+      minHeight: compact ? 54 : 64,
+      borderRadius: 999,
       borderWidth: 1,
-      borderColor: colors.borderSoft,
-      backgroundColor: colors.trackBg,
-      padding: innerGap,
+      borderColor: colors.textOnSurface,
+      backgroundColor: colors.card,
+      padding: compact ? spacing.xs : spacing.sm,
       gap: innerGap,
     },
     segment: {
       minWidth: 0,
-      borderRadius: radius.field,
+      borderRadius: 999,
       paddingHorizontal: compact ? spacing.xs / 2 : spacing.sm,
     },
     segmentActive: {
       backgroundColor: colors.accent,
       borderWidth: 1,
       borderColor: colors.accent,
+      borderRadius: 999,
     },
     labelRow: {
       gap: innerGap,
     },
     label: {
       fontFamily: typography.family.semibold,
-      fontSize: compact ? typography.size[12] : typography.size.sm,
+      fontSize: compact ? typography.size[14] : typography.size.md,
       lineHeight: compact
-        ? typography.lineHeight[12]
-        : typography.lineHeight[14],
-      color: colors.textSecondary,
+        ? typography.lineHeight[14]
+        : typography.lineHeight[16],
+      color: inactiveLabelColor,
     },
     labelActive: {
       fontFamily: typography.family.semibold,

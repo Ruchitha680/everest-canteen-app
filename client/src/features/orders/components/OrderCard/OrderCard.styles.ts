@@ -53,6 +53,10 @@ export const createStyles = ({
       gap: 16,
       flexDirection: 'row-reverse',
     },
+    chefOngoingActionsWeb: {
+      alignSelf: 'flex-end',
+      width: 'auto',
+    },
     chefOngoingButton: {
       minHeight: 50,
       borderRadius: 24,
@@ -65,22 +69,26 @@ export const createStyles = ({
     },
     chefOngoingCookingRequest: {
       alignSelf: 'stretch',
-      backgroundColor: colors.totalCream,
-      borderRadius: 24,
-      paddingHorizontal: 24,
-      paddingVertical: 20,
-      gap: 8,
+      backgroundColor: colors.tint,
+      borderRadius: 18,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      gap: 2,
     },
     chefOngoingCookingLabel: {
+      alignSelf: 'stretch',
       fontFamily: typography.family.bold,
       fontSize: typography.size.sm,
       color: colors.text,
+      textAlign: 'left',
     },
     chefOngoingCookingText: {
+      alignSelf: 'stretch',
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       lineHeight: typography.lineHeight[24],
       color: colors.text,
+      textAlign: 'left',
       ...typography.wrap,
     },
     deliveredOrderId: {
@@ -335,6 +343,17 @@ export const createStyles = ({
     footerCancel: {
       backgroundColor: 'transparent',
       borderColor: colors.cancelInk,
+    },
+    footerCancelCompact: {
+      width: 160,
+      minHeight: 44,
+      paddingHorizontal: spacing.md,
+    },
+    footerCancelWeb: {
+      alignSelf: 'flex-end',
+    },
+    footerCancelMobile: {
+      width: '100%',
     },
     footerCancelLabel: {
       fontFamily: typography.family.semibold,

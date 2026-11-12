@@ -55,8 +55,13 @@ describe('createSegmentOverrides', () => {
     const theme = getTheme('light');
     const overrides = createSegmentOverrides(theme);
     const active = StyleSheet.flatten(overrides.segmentActive);
+    const track = StyleSheet.flatten(overrides.track);
 
     expect(active.backgroundColor).toBe(theme.colors.accent);
+    expect(active.borderRadius).toBe(theme.radius.pillControl);
+    expect(track.borderRadius).toBe(theme.radius.pillControl);
+    expect(track.borderWidth).toBe(1);
+    expect(track.borderColor).toBe(theme.colors.textOnSurface);
     expect(active.shadowOpacity).toBeUndefined();
     expect(StyleSheet.flatten(overrides.labelActive).color).toBe(
       theme.colors.onPrimary,
@@ -67,6 +72,9 @@ describe('createSegmentOverrides', () => {
     const theme = getTheme('dark');
     const overrides = createSegmentOverrides(theme);
 
+    expect(StyleSheet.flatten(overrides.track).borderColor).toBe(
+      theme.colors.textOnSurface,
+    );
     expect(StyleSheet.flatten(overrides.segmentActive).backgroundColor).toBe(
       theme.colors.accent,
     );
