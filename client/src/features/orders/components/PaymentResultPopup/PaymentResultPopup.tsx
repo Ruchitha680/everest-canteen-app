@@ -104,7 +104,7 @@ export function PaymentResultPopup({
                 <Text style={styles.amountValue}>{amount}</Text>
               </View>
             ) : null}
-            <View style={styles.actions}>
+            <View style={styles.actions} testID="payment-result-actions">
               <Pressable
                 onPress={(event) => {
                   event?.stopPropagation?.();
