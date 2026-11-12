@@ -45,22 +45,7 @@ export const createStyles = (
       marginTop: spacing.m,
       textAlign: 'center',
     },
-    backLinkRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      alignSelf: 'flex-start',
-      marginBottom: spacing.l,
-      paddingVertical: spacing.xs,
-    },
-    backLink: {
-      fontFamily: typography.family.semibold,
-      fontSize: typography.size.md,
-      lineHeight: typography.lineHeight[16],
-      color: colors.textSecondary,
-    },
-    backIcon: {
-      marginRight: spacing.xs,
-    },
+
     sentCard: {
       alignItems: 'center',
       gap: spacing.s,
