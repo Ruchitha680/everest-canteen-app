@@ -12,6 +12,23 @@ const parseMultipartImage = multer({
     files: 1,
     fields: 0,
   },
+  // Firebase Functions buffers the request before invoking Express, leaving
+  // Multer's default request stream empty. Feed Busboy the original body.
+  streamHandler: (req, busboy) => {
+    const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
+    if (rawBody) {
+      (busboy as NodeJS.WritableStream & { end: (chunk: Buffer) => void }).end(
+        rawBody,
+      );
+      return;
+    }
+    req.pipe(busboy);
+  },
+} as Parameters<typeof multer>[0] & {
+  streamHandler: (
+    req: Request,
+    busboy: NodeJS.WritableStream,
+  ) => void;
 }).single('image');
 
 function describeMultipartError(error: unknown): string {
