@@ -25,10 +25,7 @@ const parseMultipartImage = multer({
     req.pipe(busboy);
   },
 } as Parameters<typeof multer>[0] & {
-  streamHandler: (
-    req: Request,
-    busboy: NodeJS.WritableStream,
-  ) => void;
+  streamHandler: (req: Request, busboy: NodeJS.WritableStream) => void;
 }).single('image');
 
 function describeMultipartError(error: unknown): string {
