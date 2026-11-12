@@ -100,12 +100,30 @@ describe('OfflineScreen (014-offline-screen)', () => {
     });
   }
 
-  it('renders the WifiOff icon in light mode', async () => {
+  it('renders the offline icon in light mode', async () => {
     const tree = await renderScreen('light');
 
+    expect(tree.root.findByProps({ name: 'wifi-off' })).toBeTruthy();
+  });
+
+  it('themes the icon tile and icon for light and dark mode', async () => {
+    const light = await renderScreen('light');
+    const dark = await renderScreen('dark');
+
     expect(
-      tree.root.findByProps({ testID: 'lucide-icon-WifiOff' }),
-    ).toBeTruthy();
+      light.root.findByProps({ testID: 'offline-icon-badge' }).props.style
+        .backgroundColor,
+    ).toBe(getTheme('light').colors.iconTileBg);
+    expect(
+      dark.root.findByProps({ testID: 'offline-icon-badge' }).props.style
+        .backgroundColor,
+    ).toBe(getTheme('dark').colors.iconTileBg);
+    expect(light.root.findByProps({ name: 'wifi-off' }).props.color).toBe(
+      getTheme('light').colors.textSecondary,
+    );
+    expect(dark.root.findByProps({ name: 'wifi-off' }).props.color).toBe(
+      getTheme('dark').colors.textSecondary,
+    );
   });
 
   it('renders the offline title and message', async () => {
@@ -134,7 +152,7 @@ describe('OfflineScreen (014-offline-screen)', () => {
     const order: InOrder[] = [];
     const collect = (node: ReactTestInstance) => {
       const props = node.props as Record<string, unknown>;
-      if (props.testID === 'lucide-icon-RefreshCw') order.push({ icon: true });
+      if (props.name === 'refresh-cw') order.push({ icon: true });
       if (node.type === Text) order.push({ text: props.children });
       node.children.forEach((child) => {
         if (typeof child === 'string') {
