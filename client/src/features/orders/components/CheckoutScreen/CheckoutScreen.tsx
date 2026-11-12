@@ -213,7 +213,6 @@ export function CheckoutScreen({
               backAccessibilityLabel={strings.common.backAccessibilityLabel}
               topInset={insets.top}
               headerBackgroundColor={theme.colors.checkoutBg}
-              showHeaderBorder={false}
               horizontalPadding={responsive.gutter}
               titleSize={theme.typography.size.xl}
               onBack={() => {
