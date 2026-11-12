@@ -1,8 +1,9 @@
 import { act } from 'react';
 import type { ComponentProps } from 'react';
-import { Text, TextInput } from 'react-native';
+import { StyleSheet, Text, TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
 import { ThemeProvider } from '../../theme/ThemeProvider';
+import { getTheme } from '../../theme/theme';
 import { AppTextInput } from './AppTextInput';
 
 describe('AppTextInput', () => {
@@ -61,6 +62,13 @@ describe('AppTextInput', () => {
 
     const texts = root.findAllByType(Text).map((node) => node.props.children);
     expect(texts).not.toContain(errorMessage);
+  });
+
+  it('uses the shared form-control radius for the email field', async () => {
+    const { root } = await renderInput();
+
+    const style = StyleSheet.flatten(root.findByType(TextInput).props.style);
+    expect(style.borderRadius).toBe(getTheme('light').radius.control);
   });
 
   it('passes returnKeyType through to the native TextInput', async () => {

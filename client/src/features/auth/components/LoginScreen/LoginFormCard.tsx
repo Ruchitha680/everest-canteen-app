@@ -3,7 +3,9 @@ import { useMemo } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  type StyleProp,
   View,
+  type ViewStyle,
   useWindowDimensions,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -52,8 +54,9 @@ export function LoginFormCard({
     prompt: string,
     action: string,
     onPress: () => void,
+    rowStyle: StyleProp<ViewStyle> = styles.registerRow,
   ) => (
-    <View style={styles.registerRow}>
+    <View style={rowStyle}>
       <Text style={styles.registerPrompt}>{prompt}</Text>
       <Pressable testID={testID} accessibilityRole="link" onPress={onPress}>
         <Text style={styles.registerAction}>{action}</Text>
@@ -74,8 +77,8 @@ export function LoginFormCard({
       <Text style={styles.welcomeSubtitle}>{strings.auth.welcomeSubtitle}</Text>
       <AuthField
         testID="login-email-input"
-        label={strings.auth.emailLabel}
-        placeholder={strings.auth.emailPlaceholder}
+        label={strings.auth.workEmailLabel}
+        placeholder={strings.auth.workEmailPlaceholder}
         value={email}
         onChangeText={onEmailChange}
         keyboardType="email-address"
@@ -102,6 +105,7 @@ export function LoginFormCard({
         strings.auth.forgotPrompt,
         strings.auth.forgotAction,
         () => router.push('/forgot-password'),
+        styles.forgotRow,
       )}
       <Pressable
         testID="login-submit"

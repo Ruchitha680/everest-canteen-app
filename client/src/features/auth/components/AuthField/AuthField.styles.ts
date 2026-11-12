@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, radius, spacing, typography }: Theme,
+  { colors, radius, spacing, typography, dimensions }: Theme,
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
   },
@@ -23,9 +23,9 @@ export const createStyles = (
       position: 'relative',
     },
     input: {
-      height: s(64),
-      borderRadius: radius.field,
-      backgroundColor: colors.inputBg,
+      height: s(dimensions.authInputHeight),
+      borderRadius: radius.formControl,
+      backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.inputBorder,
       paddingHorizontal: spacing.lg,

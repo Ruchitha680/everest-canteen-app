@@ -1,8 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-const INTRO_TOP_PADDING = 16;
-
 export const createStyles = (
   { colors, spacing }: Theme,
   bottomInset: number = 0,
@@ -18,8 +16,9 @@ export const createStyles = (
     formContainer: {
       alignItems: 'center',
       paddingHorizontal: spacing.lg,
-      paddingTop: INTRO_TOP_PADDING,
+      paddingTop: spacing.xxl,
       paddingBottom: spacing.l + bottomInset,
+      flexGrow: 1,
     },
   });
 };

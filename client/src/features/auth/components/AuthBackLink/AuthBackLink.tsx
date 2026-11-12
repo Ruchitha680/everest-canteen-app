@@ -26,7 +26,7 @@ export function AuthBackLink({ label, onPress, testID }: AuthBackLinkProps) {
       <Feather
         name="chevron-left"
         size={theme.typography.size.lg}
-        color={theme.colors.textSecondary}
+        color={theme.colors.heading}
         style={styles.backIcon}
       />
       <Text style={styles.backLink}>{label}</Text>
