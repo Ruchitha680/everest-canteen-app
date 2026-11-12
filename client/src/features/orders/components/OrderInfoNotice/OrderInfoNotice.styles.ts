@@ -8,10 +8,11 @@ export const createStyles = (
   sizes: { scale: (base: number) => number } = {
     scale: (base: number) => Math.round(base),
   },
+  compactSpacing = false,
 ) => {
   const s = sizes.scale;
   return StyleSheet.create({
-    feeDisclaimer: {
+    notice: {
       flexDirection: 'row',
       alignItems: 'flex-start',
       alignSelf: 'stretch',
@@ -20,11 +21,11 @@ export const createStyles = (
       paddingHorizontal: isCompact ? spacing.sm : spacing.lg,
       backgroundColor: colors.pillCream,
       borderRadius: s(16),
-      marginTop: spacing.md,
-      marginBottom: spacing.md,
+      marginTop: compactSpacing ? 0 : spacing.md,
+      marginBottom: compactSpacing ? 0 : spacing.md,
     },
-    feeDisclaimerIcon: {},
-    feeDisclaimerText: {
+    icon: {},
+    text: {
       ...typography.wrap,
       flex: 1,
       color: colors.text,
