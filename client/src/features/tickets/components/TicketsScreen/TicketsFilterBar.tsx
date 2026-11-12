@@ -41,7 +41,13 @@ export function TicketsFilterBar({
     () => createStyles(theme, { compact: isCompact }),
     [theme, isCompact],
   );
-  const segmentStyles = useMemo(() => createSegmentOverrides(theme), [theme]);
+  const segmentStyles = useMemo(() => {
+    const overrides = createSegmentOverrides(theme);
+    return {
+      ...overrides,
+      track: [overrides.track, { backgroundColor: theme.colors.card }],
+    };
+  }, [theme]);
 
   const statusOptions = useMemo<SegmentedToggleOption[]>(
     () =>

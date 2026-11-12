@@ -169,7 +169,7 @@ describe('TicketCard', () => {
         for (const pill of [resolve, details]) {
           const pillStyle = StyleSheet.flatten(pill.props.style);
           expect(pillStyle.flexBasis).toBeUndefined();
-          expect(pillStyle.flexGrow).toBe(1);
+          expect(pillStyle.flexGrow).toBeUndefined();
         }
 
         const fontSize = StyleSheet.flatten(
@@ -178,7 +178,7 @@ describe('TicketCard', () => {
         expect(fontSize).toBe(
           width < BREAKPOINTS.narrowPhone
             ? fontSizeScale[11]
-            : fontSizeScale[12],
+            : fontSizeScale[14],
         );
       }
     } finally {
@@ -343,10 +343,12 @@ describe('TicketCard', () => {
     );
   });
 
-  it('moves the created time to its own line on phone widths', async () => {
+  it('keeps the created time inline on phone widths', async () => {
     mockDimensions.mockReturnValue({ width: 390, height: 844 });
     const tree = await renderCard(makeTicket());
     const timeRow = findOne(tree, 'ticket-meta-time-t-1');
-    expect(JSON.stringify(timeRow.props.style)).toContain('flexBasis":"100%');
+    expect(JSON.stringify(timeRow.props.style)).not.toContain(
+      'flexBasis":"100%',
+    );
   });
 });
