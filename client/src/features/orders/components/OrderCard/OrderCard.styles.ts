@@ -25,19 +25,19 @@ export const createStyles = ({
     chefDeliveredCard: {
       borderWidth: 0,
       borderRadius: 24,
-      padding: 24,
-      gap: 20,
+      padding: 16,
+      gap: 12,
     },
     chefCancelledCard: {
       borderWidth: 0,
       borderRadius: 32,
-      padding: 32,
-      gap: 20,
+      padding: 16,
+      gap: 12,
     },
     chefCancelledBadge: {
       backgroundColor: colors.cardBorderWarm,
-      minHeight: 48,
-      paddingHorizontal: 20,
+      minHeight: 40,
+      paddingHorizontal: 16,
     },
     chefCancelledDivider: {
       marginHorizontal: 0,
@@ -45,12 +45,12 @@ export const createStyles = ({
     chefOngoingCard: {
       borderWidth: 0,
       borderRadius: 28,
-      padding: 32,
-      gap: 24,
+      padding: 16,
+      gap: 12,
     },
     chefOngoingActions: {
       width: '100%',
-      gap: 16,
+      gap: 12,
       flexDirection: 'row-reverse',
     },
     chefOngoingActionsWeb: {
@@ -58,7 +58,7 @@ export const createStyles = ({
       width: 'auto',
     },
     chefOngoingButton: {
-      minHeight: 50,
+      minHeight: 44,
       borderRadius: 24,
       paddingHorizontal: 16,
     },

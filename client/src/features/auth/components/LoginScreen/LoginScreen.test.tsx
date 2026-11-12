@@ -239,12 +239,36 @@ describe('LoginScreen', () => {
 
     expect(style.backgroundColor).toBe(theme.colors.black);
     expect(style.borderRadius).toBe(radius.formControl);
-    expect(style.minHeight).toBe(theme.dimensions.authButtonHeight);
+    expect(style.minHeight).toBe(
+      Math.round(theme.dimensions.authButtonHeight * 0.8),
+    );
+
+    const emailInput = tree.root.findByProps({ testID: 'login-email-input' });
+    expect(
+      StyleSheet.flatten(emailInput.findByType(TextInput).props.style).height,
+    ).toBe(Math.round(theme.dimensions.authInputHeight * 0.8));
 
     const label = tree.root.findByProps({ children: strings.auth.signIn });
     expect(StyleSheet.flatten(label.props.style).fontSize).toBe(
       theme.typography.size.md,
     );
+  });
+
+  it('keeps auth controls full-size on phone widths', async () => {
+    mockDimensions.mockReturnValue({ width: 480, height: 844 });
+    const tree = await renderLoginScreen();
+    const submit = tree.root.findByProps({ testID: 'login-submit' });
+    const buttonStyle = StyleSheet.flatten(
+      typeof submit.props.style === 'function'
+        ? submit.props.style({ pressed: false })
+        : submit.props.style,
+    );
+    const emailInput = tree.root.findByProps({ testID: 'login-email-input' });
+
+    expect(buttonStyle.minHeight).toBe(theme.dimensions.authButtonHeight);
+    expect(
+      StyleSheet.flatten(emailInput.findByType(TextInput).props.style).height,
+    ).toBe(theme.dimensions.authInputHeight);
   });
 
   it('waits for the session to be authenticated before navigating to the menu', async () => {
