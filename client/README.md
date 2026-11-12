@@ -29,7 +29,7 @@ The client for the Everest Canteen (E-Canteen) app — a React Native + Expo app
 
 - [React Native](https://reactnative.dev) with [Expo](https://expo.dev) and [React Native Web](https://necolas.github.io/react-native-web/).
 - Routing via [Expo Router](https://docs.expo.dev/router/introduction/); language is [TypeScript](https://www.typescriptlang.org).
-- Custom theme (`src/theme/`), fonts via [@expo-google-fonts](https://www.npmjs.com/package/@expo-google-fonts/poppins), icons via [lucide-react-native](https://lucide.dev) and [@expo/vector-icons](https://docs.expo.dev/guides/icons/).
+- Custom theme (`src/theme/`), Fraunces display and Outfit body fonts via [@expo-google-fonts](https://www.npmjs.com/package/@expo-google-fonts), icons via [lucide-react-native](https://lucide.dev) and [@expo/vector-icons](https://docs.expo.dev/guides/icons/).
 - Local storage via [@react-native-async-storage/async-storage](https://react-native-async-storage.github.io/async-storage/).
 - Backend integration: [Firebase](https://firebase.google.com) (Auth, Firestore, Cloud Messaging) and [Notifee](https://notifee.app) for native notifications.
 - Payments via [react-native-razorpay](https://www.npmjs.com/package/react-native-razorpay) and [react-native-webview](https://github.com/react-native-webview/react-native-webview).
