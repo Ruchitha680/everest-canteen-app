@@ -30,6 +30,7 @@ export const createStyles = (
       : spacing.md;
   const actionFontSize = narrow ? typography.size[11] : typography.size.sm;
   const actionPillHeight = s(spacing.lg + 28);
+  const actionDetailsPillHeight = s(spacing.lg + 20);
   return StyleSheet.create({
     card: {
       flexDirection: 'row',
@@ -194,7 +195,7 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      height: actionPillHeight,
+      height: actionDetailsPillHeight,
       borderWidth: 1,
       borderColor: colors.heading,
       backgroundColor: colors.actionBg,

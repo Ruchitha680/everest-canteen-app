@@ -24,7 +24,9 @@ export const createStyles = (
       marginTop: compactSpacing ? 0 : spacing.md,
       marginBottom: compactSpacing ? 0 : spacing.md,
     },
-    icon: {},
+    icon: {
+      lineHeight: s(typography.lineHeight[14]),
+    },
     text: {
       ...typography.wrap,
       flex: 1,
