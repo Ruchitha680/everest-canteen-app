@@ -6,6 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import { AppModal } from '../../../../components/AppModal/AppModal';
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 import { createStyles } from './ConfirmDialog.styles';
 
 interface ConfirmDialogProps {
@@ -42,13 +43,19 @@ export function ConfirmDialog({
   onOk,
 }: ConfirmDialogProps) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const responsive = useResponsive();
+  const styles = useMemo(
+    () => createStyles(theme, responsive),
+    [theme, responsive],
+  );
 
   return (
     <AppModal
       visible={visible}
       onClose={loading ? () => {} : onCancel}
       closeOnOutsidePress={!loading}
+      maxWidth={theme.dimensions.modalConfirmMaxWidth}
+      presentation="dialog"
     >
       <View style={styles.content} testID="confirm-dialog">
         <View style={styles.iconCircle}>
