@@ -32,6 +32,7 @@ jest.mock('../services/cartStorage', () => ({
   isValidCartQuantities: jest.fn(),
   loadCookingRequest: jest.fn(),
   saveCookingRequest: jest.fn(),
+  subscribeToCartStorage: jest.fn(() => jest.fn()),
 }));
 
 const mockLoadCart = jest.mocked(loadCartQuantities);
