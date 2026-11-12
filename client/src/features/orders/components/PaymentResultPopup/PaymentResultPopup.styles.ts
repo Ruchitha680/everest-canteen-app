@@ -16,6 +16,9 @@ export function createStyles(
     theme.colors.card === theme.palette.white
       ? theme.colors.totalCream
       : theme.colors.actionBg;
+  const iconCircleSize = isSuccess
+    ? theme.spacing.xxl + theme.spacing.lg
+    : responsive.scale(36);
   return StyleSheet.create({
     overlay: {
       flex: 1,
@@ -27,16 +30,16 @@ export function createStyles(
       width: '88%',
       maxWidth: CARD_MAX_WIDTH,
       backgroundColor: theme.colors.card,
-      borderRadius: responsive.scale(18),
+      borderRadius: isSuccess ? theme.radius.card : responsive.scale(18),
       ...theme.shadow,
       elevation: 10,
       shadowOpacity: 0.22,
       shadowRadius: 20,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: responsive.scale(8),
-      paddingVertical: responsive.scale(24),
-      paddingHorizontal: responsive.scale(20),
+      gap: isSuccess ? theme.spacing.sm : responsive.scale(8),
+      paddingVertical: isSuccess ? theme.spacing.xl : responsive.scale(24),
+      paddingHorizontal: isSuccess ? theme.spacing.xl : responsive.scale(20),
       opacity: 0,
       transform: [{ scale: 0.92 }],
     },
@@ -45,39 +48,48 @@ export function createStyles(
       transform: [{ scale: 1 }],
     },
     iconCircle: {
-      width: responsive.scale(variant === 'success' ? 52 : 36),
-      height: responsive.scale(variant === 'success' ? 52 : 36),
-      borderRadius: responsive.scale(variant === 'success' ? 26 : 18),
+      width: iconCircleSize,
+      height: iconCircleSize,
+      borderRadius: iconCircleSize / 2,
       backgroundColor: isSuccess ? theme.colors.lightGreen : 'transparent',
       borderWidth: 0,
       alignItems: 'center',
       justifyContent: 'center',
+      marginBottom: isSuccess ? theme.spacing.xs : 0,
     },
     title: {
-      fontFamily: theme.typography.family.display,
-      fontSize: responsive.scale(20),
-      lineHeight: responsive.scale(26),
+      fontFamily: isSuccess
+        ? theme.typography.family.bold
+        : theme.typography.family.display,
+      fontSize: isSuccess ? theme.typography.size.md : responsive.scale(20),
+      lineHeight: isSuccess
+        ? theme.typography.lineHeightFor(theme.typography.size.md)
+        : responsive.scale(26),
       color: theme.colors.heading,
       textAlign: 'center',
-      marginTop: responsive.scale(4),
+      marginTop: isSuccess ? 0 : responsive.scale(4),
     },
     message: {
       ...theme.typography.wrap,
-      fontFamily: theme.typography.family.medium,
-      fontSize: responsive.scale(13),
-      lineHeight: responsive.scale(18),
+      fontFamily: isSuccess
+        ? theme.typography.family.regular
+        : theme.typography.family.medium,
+      fontSize: isSuccess ? theme.typography.size.sm : responsive.scale(13),
+      lineHeight: isSuccess
+        ? theme.typography.lineHeight[14]
+        : responsive.scale(18),
       color: theme.colors.textSecondary,
       textAlign: 'center',
-      paddingHorizontal: theme.spacing.xs,
+      paddingHorizontal: isSuccess ? 0 : theme.spacing.xs,
     },
     amountRow: {
       width: '100%',
       minHeight: responsive.scale(46),
-      marginTop: responsive.scale(10),
+      marginTop: isSuccess ? theme.spacing.xs : responsive.scale(10),
       paddingHorizontal: responsive.scale(14),
       borderWidth: 1,
       borderColor: theme.colors.border,
-      borderRadius: responsive.scale(12),
+      borderRadius: theme.radius.control,
       backgroundColor: amountRowBackground,
       flexDirection: 'row',
       alignItems: 'center',
@@ -85,49 +97,58 @@ export function createStyles(
     },
     amountLabel: {
       fontFamily: theme.typography.family.regular,
-      fontSize: responsive.scale(12),
+      fontSize: theme.typography.size.sm,
       color: theme.colors.textSecondary,
     },
     amountValue: {
-      fontFamily: theme.typography.family.display,
-      fontSize: responsive.scale(16),
+      fontFamily: theme.typography.family.semibold,
+      fontSize: theme.typography.size.md,
       color: theme.colors.heading,
     },
     actions: {
-      width: '96%',
-      alignSelf: 'center',
+      width: '100%',
+      alignSelf: 'stretch',
       flexDirection: 'row',
-      gap: responsive.scale(8),
-      marginTop: responsive.scale(6),
+      gap: theme.spacing.sm,
+      marginTop: isSuccess ? theme.spacing.sm + 2 : responsive.scale(6),
     },
     secondaryButton: {
       flex: 1,
       minHeight: responsive.scale(46),
-      paddingHorizontal: responsive.scale(8),
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: isSuccess ? theme.spacing.md + 2 : undefined,
       borderWidth: 1,
-      borderColor: theme.colors.textSecondary,
-      borderRadius: responsive.scale(10),
+      borderColor: isSuccess
+        ? theme.colors.border
+        : theme.colors.textSecondary,
+      borderRadius: isSuccess
+        ? theme.radius.statusPill
+        : responsive.scale(10),
+      backgroundColor: isSuccess ? theme.colors.actionBg : 'transparent',
       alignItems: 'center',
       justifyContent: 'center',
     },
     secondaryButtonText: {
       fontFamily: theme.typography.family.semibold,
-      fontSize: responsive.scale(12),
-      color: theme.colors.heading,
+      fontSize: theme.typography.size.sm,
+      color: isSuccess ? theme.colors.textSecondary : theme.colors.heading,
       textAlign: 'center',
     },
     primaryButton: {
       flex: 1,
       minHeight: responsive.scale(46),
-      paddingHorizontal: responsive.scale(8),
-      borderRadius: responsive.scale(10),
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: isSuccess ? theme.spacing.md + 2 : undefined,
+      borderRadius: isSuccess
+        ? theme.radius.statusPill
+        : responsive.scale(10),
       backgroundColor: theme.colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
     },
     primaryButtonText: {
       fontFamily: theme.typography.family.semibold,
-      fontSize: responsive.scale(12),
+      fontSize: theme.typography.size.sm,
       color: theme.colors.onPrimary,
       textAlign: 'center',
     },
