@@ -62,6 +62,7 @@ export function createStyles(
       marginTop: responsive.scale(4),
     },
     message: {
+      ...theme.typography.wrap,
       fontFamily: theme.typography.family.medium,
       fontSize: responsive.scale(13),
       lineHeight: responsive.scale(18),

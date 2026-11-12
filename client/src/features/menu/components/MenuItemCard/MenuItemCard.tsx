@@ -65,12 +65,8 @@ export const MenuItemCard = memo(function MenuItemCard({
         </View>
         <View style={[styles.side, unavailable && styles.contentMuted]}>
           <View style={styles.content}>
-            <Text numberOfLines={1} style={styles.name}>
-              {item.name}
-            </Text>
-            <Text numberOfLines={2} style={styles.description}>
-              {item.description}
-            </Text>
+            <Text style={styles.name}>{item.name}</Text>
+            <Text style={styles.description}>{item.description}</Text>
             {item.minQuantity !== null ? (
               <Text style={styles.minNote}>
                 {strings.menu.minQuantityNote.replace(

@@ -91,9 +91,7 @@ export const TicketCard = memo(function TicketCard({
                   color={theme.colors.muted}
                 />
               </View>
-              <Text style={styles.description} numberOfLines={2}>
-                {ticket.description}
-              </Text>
+              <Text style={styles.description}>{ticket.description}</Text>
             </View>
           ) : null}
           <TicketCardMeta ticket={ticket} styles={styles} />

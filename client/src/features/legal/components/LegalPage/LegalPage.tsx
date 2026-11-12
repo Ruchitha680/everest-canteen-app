@@ -68,11 +68,7 @@ export function LegalPage({ title, children }: LegalPageProps) {
                 />
               </View>
             </Pressable>
-            <AppText
-              variant="sectionHeading"
-              style={styles.headerTitle}
-              numberOfLines={1}
-            >
+            <AppText variant="sectionHeading" style={styles.headerTitle}>
               {title}
             </AppText>
           </View>

@@ -91,7 +91,7 @@ export function PaymentResultPopup({
                 ? strings.payments.paymentFailedTitle
                 : popup.title}
             </Text>
-            <Text style={styles.message} numberOfLines={3}>
+            <Text style={styles.message}>
               {popup.variant === 'error'
                 ? strings.payments.paymentFailed
                 : popup.message}

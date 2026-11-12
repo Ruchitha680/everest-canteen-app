@@ -1370,7 +1370,7 @@ describe('TicketsScreen', () => {
     upsertServerTicket(shared);
 
     await act(async () => {
-      findOne(tree, 'category-pill-other').props.onPress();
+      pushTickets(serverTickets);
     });
 
     const cards = new Set(

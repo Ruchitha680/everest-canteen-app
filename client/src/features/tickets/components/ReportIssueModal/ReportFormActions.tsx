@@ -28,9 +28,9 @@ export function ReportFormActions({
         accessibilityRole="button"
         accessibilityLabel={strings.tickets.cancel}
         onPress={onClose}
-        style={styles.button}
+        style={styles.secondaryButton}
       >
-        <Text style={styles.buttonLabel}>{strings.tickets.cancel}</Text>
+        <Text style={styles.secondaryButtonText}>{strings.tickets.cancel}</Text>
       </Pressable>
       <Pressable
         testID="report-submit"
@@ -44,7 +44,6 @@ export function ReportFormActions({
           void form.submit();
         }}
         style={[
-          styles.button,
           styles.primaryButton,
           form.submitting ? styles.primaryButtonDisabled : null,
         ]}
@@ -52,7 +51,7 @@ export function ReportFormActions({
         {form.submitting ? (
           <ActivityIndicator color={theme.colors.textOnAccent} />
         ) : (
-          <Text style={[styles.buttonLabel, styles.primaryLabel]}>
+          <Text style={styles.primaryButtonText}>
             {isEditMode ? strings.tickets.saveChanges : strings.tickets.submit}
           </Text>
         )}

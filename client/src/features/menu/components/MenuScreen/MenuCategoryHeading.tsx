@@ -42,9 +42,7 @@ export function MenuCategoryHeading({
     <View style={styles.sectionHeading} testID="category-heading">
       <View style={styles.headingLeft}>
         <Text style={styles.sectionEmoji}>{selectedCategory?.emoji}</Text>
-        <Text numberOfLines={1} style={styles.sectionTitle}>
-          {title}
-        </Text>
+        <Text style={styles.sectionTitle}>{title}</Text>
       </View>
 
       <View style={styles.headingActions}>

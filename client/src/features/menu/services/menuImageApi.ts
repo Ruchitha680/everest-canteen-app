@@ -10,7 +10,7 @@ import { authHeaders, remoteSyncEnabled } from './menuApi';
 
 const MAX_UPLOAD_BYTES = 1 * 1024 * 1024;
 
-const MAX_DIMENSIONS = [2048, 1600, 1280, 1024] as const;
+const MAX_DIMENSIONS = [512, 384, 256] as const;
 
 const JPEG_QUALITIES = [0.9, 0.8, 0.7, 0.6] as const;
 

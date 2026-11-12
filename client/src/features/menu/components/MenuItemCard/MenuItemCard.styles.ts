@@ -52,11 +52,13 @@ export const createStyles = (
       opacity: 0.55,
     },
     name: {
+      ...typography.wrap,
       fontFamily: typography.family.semibold,
       fontSize: chef ? typography.size.lg : typography.size.md,
       color: colors.heading,
     },
     description: {
+      ...typography.wrap,
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.textSecondary,
