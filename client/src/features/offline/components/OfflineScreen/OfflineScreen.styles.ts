@@ -7,7 +7,7 @@ export interface OfflineScreenLayout {
 }
 
 export const createStyles = (
-  { colors, spacing, typography }: Theme,
+  { colors, dimensions, radius, spacing, typography }: Theme,
   { scale, isCompact }: OfflineScreenLayout,
 ) =>
   StyleSheet.create({
@@ -24,39 +24,40 @@ export const createStyles = (
       alignItems: 'center',
     },
     iconBadge: {
-      width: scale(96),
-      height: scale(96),
-      borderRadius: 999,
-      backgroundColor: colors.accentSoft,
+      width: dimensions.offlineBadgeSize,
+      height: dimensions.offlineBadgeSize,
+      borderRadius: dimensions.offlineBadgeSize / 2,
+      backgroundColor: colors.iconTileBg,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: scale(28),
+      marginBottom: spacing.xl,
     },
     title: {
       fontFamily: typography.family.display,
-      fontSize: typography.size[24],
-      lineHeight: typography.lineHeight[24],
+      fontSize: typography.size[32],
+      lineHeight: typography.lineHeight[32],
       color: colors.heading,
       textAlign: 'center',
     },
     message: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.md,
+      lineHeight: typography.lineHeightFor(typography.size.md),
       color: colors.textSecondary,
       textAlign: 'center',
-      marginTop: spacing.sm,
+      marginTop: spacing.md,
       maxWidth: scale(340),
     },
     buttonWrap: {
-      marginTop: spacing.xl,
+      marginTop: spacing.xxl,
       alignSelf: 'stretch',
       alignItems: 'center',
     },
     retryButton: {
       backgroundColor: colors.accent,
-      borderRadius: 16,
+      borderRadius: radius.appButton,
       paddingVertical: spacing.md,
-      paddingHorizontal: spacing.m,
+      paddingHorizontal: spacing.l,
       alignItems: 'center',
       justifyContent: 'center',
       flexDirection: 'row',
@@ -67,7 +68,8 @@ export const createStyles = (
     },
     retryLabel: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeightFor(typography.size.md),
       color: colors.textOnAccent,
       textAlign: 'center',
     },
