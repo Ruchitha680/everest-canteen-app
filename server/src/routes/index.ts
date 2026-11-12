@@ -150,7 +150,7 @@ export function createRouter(): Router {
   );
 
   router.get('/api/v1/menu/items', listMenuHandler);
-  router.get('/api/v1/menu/items/stream', menuItemsStreamHandler);
+  router.get('/api/v1/menu/items/stream', requireAuth, menuItemsStreamHandler);
 
   router.post(
     '/api/v1/menu/items',
@@ -187,7 +187,11 @@ export function createRouter(): Router {
   router.post('/api/v1/menu/seed', requireAuth, requireChef, seedMenuHandler);
 
   router.get('/api/v1/menu/categories', listCategoriesHandler);
-  router.get('/api/v1/menu/categories/stream', menuCategoriesStreamHandler);
+  router.get(
+    '/api/v1/menu/categories/stream',
+    requireAuth,
+    menuCategoriesStreamHandler,
+  );
   router.post(
     '/api/v1/menu/categories',
     requireAuth,
@@ -208,7 +212,11 @@ export function createRouter(): Router {
     requireChef,
     putCanteenStatusHandler,
   );
-  router.get('/api/v1/canteen/status/stream', canteenStatusStreamHandler);
+  router.get(
+    '/api/v1/canteen/status/stream',
+    requireAuth,
+    canteenStatusStreamHandler,
+  );
 
   router.get('/api/v1/orders/stream', requireAuth, ordersStreamHandler);
   router.get(
