@@ -84,7 +84,9 @@ export function VerifyForm({
               testID="register-email-input"
             />
 
-            <Text style={styles.emailHint}>{strings.auth.verify.emailHint}</Text>
+            <Text style={styles.emailHint}>
+              {strings.auth.verify.emailHint}
+            </Text>
 
             <View style={styles.buttonContainer}>
               <AppButton

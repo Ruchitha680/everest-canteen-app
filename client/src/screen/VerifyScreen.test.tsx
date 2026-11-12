@@ -196,18 +196,19 @@ describe('VerifyScreen', () => {
 
     const input = root.findByProps({ testID: 'register-email-input' });
     expect(
-      StyleSheet.flatten(input.findByType(TextInput).props.style).backgroundColor,
-    ).toBe(
-      theme.colors.surface,
-    );
+      StyleSheet.flatten(input.findByType(TextInput).props.style)
+        .backgroundColor,
+    ).toBe(theme.colors.surface);
     const button = cta.parent!;
     const buttonStyle = StyleSheet.flatten(button.props.style);
     expect(buttonStyle.backgroundColor).toBe(theme.colors.authDisabledButton);
     expect(buttonStyle.borderRadius).toBe(theme.radius.control);
-    expect(buttonStyle.minHeight).toBe(theme.dimensions.verificationButtonHeight);
-    expect(
-      StyleSheet.flatten(cta.props.style).color,
-    ).toBe(theme.colors.authDisabledButtonText);
+    expect(buttonStyle.minHeight).toBe(
+      theme.dimensions.verificationButtonHeight,
+    );
+    expect(StyleSheet.flatten(cta.props.style).color).toBe(
+      theme.colors.authDisabledButtonText,
+    );
   });
 
   it('uses dark text for the disabled send-link action in dark mode', async () => {

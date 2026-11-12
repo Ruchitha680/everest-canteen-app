@@ -210,7 +210,9 @@ describe('LoginScreen', () => {
     expect(inputs.length).toBe(2);
     expect(inputs[0]!.props.testID).toBe('login-email-input');
     expect(inputs[0]!.props.keyboardType).toBe('email-address');
-    expect(inputs[0]!.props.placeholder).toBe(strings.auth.workEmailPlaceholder);
+    expect(inputs[0]!.props.placeholder).toBe(
+      strings.auth.workEmailPlaceholder,
+    );
   });
 
   it('renders a masked password field and the sign-in action', async () => {
