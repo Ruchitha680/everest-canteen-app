@@ -13,6 +13,7 @@ const EMAIL_ERROR_COPY: Partial<Record<ValidationMessageKey, string>> = {
   errorRequired: strings.auth.signUp.errors.emailRequired,
   errorInvalidFormat: strings.auth.signUp.errors.emailInvalid,
   errorWrongDomain: strings.auth.errors.organizationOnly,
+  errorDomainCase: strings.auth.signUp.errors.emailDomainCase,
 };
 
 export function VerifyScreen() {

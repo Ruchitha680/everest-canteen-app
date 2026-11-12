@@ -4,6 +4,7 @@ export type ValidationMessageKey =
   | 'errorRequired'
   | 'errorInvalidFormat'
   | 'errorWrongDomain'
+  | 'errorDomainCase'
   | 'errorEmailAlreadyRegistered';
 
 export type EmailFormatErrorKey = Exclude<

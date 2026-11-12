@@ -23,7 +23,9 @@ export function useRegistration() {
       return;
     }
 
-    const validation = validateEverestEmail(email);
+    const validation = validateEverestEmail(email, {
+      requireLowercaseDomain: true,
+    });
     if (!validation.valid) {
       setValidationErrorKey(validation.errorKey ?? null);
       setSubmitState('idle');

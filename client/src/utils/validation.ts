@@ -7,6 +7,10 @@ export interface EmailValidationResult {
   errorKey?: EmailFormatErrorKey;
 }
 
+interface ValidateEverestEmailOptions {
+  requireLowercaseDomain?: boolean;
+}
+
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 const PERSON_NAME_PATTERN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
@@ -16,7 +20,10 @@ function getConfiguredDomain(): string {
   return (process.env.EXPO_PUBLIC_USER_DOMAIN ?? '').trim();
 }
 
-export function validateEverestEmail(rawEmail: string): EmailValidationResult {
+export function validateEverestEmail(
+  rawEmail: string,
+  options: ValidateEverestEmailOptions = {},
+): EmailValidationResult {
   const email = rawEmail.trim();
 
   if (!email) {
@@ -28,10 +35,15 @@ export function validateEverestEmail(rawEmail: string): EmailValidationResult {
   }
 
   const allowedDomain = getConfiguredDomain().toLowerCase();
-  const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase();
+  const rawDomain = email.slice(email.lastIndexOf('@') + 1);
+  const domain = rawDomain.toLowerCase();
 
   if (!allowedDomain || domain !== allowedDomain) {
     return { valid: false, errorKey: 'errorWrongDomain' };
+  }
+
+  if (options.requireLowercaseDomain && rawDomain !== domain) {
+    return { valid: false, errorKey: 'errorDomainCase' };
   }
 
   return { valid: true };

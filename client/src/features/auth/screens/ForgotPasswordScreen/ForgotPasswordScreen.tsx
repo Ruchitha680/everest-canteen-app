@@ -28,6 +28,7 @@ const FIELD_ERROR_COPY: Record<
   errorRequired: strings.auth.passwordReset.emailRequired,
   errorInvalidFormat: strings.auth.passwordReset.emailInvalid,
   errorWrongDomain: strings.auth.passwordReset.everestOnly,
+  errorDomainCase: strings.auth.signUp.errors.emailDomainCase,
 };
 
 export function ForgotPasswordScreen() {
