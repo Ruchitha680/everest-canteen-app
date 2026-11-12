@@ -282,6 +282,14 @@ export function OrdersScreen({
                   onCancelOrder={customerCancel.requestCancel}
                   canCancelOrder={customerCancel.canCancel}
                   cancellingOrderId={cancellingOrderId}
+                  showUnacceptedOrderNotice={
+                    session.role !== 'chef' &&
+                    ordersLoaded &&
+                    !showLoadingPreview &&
+                    visibleOngoingOrders.some(
+                      (order) => order.status === 'Confirmed',
+                    )
+                  }
                 />
               </>
             )}

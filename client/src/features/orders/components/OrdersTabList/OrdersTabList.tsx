@@ -9,6 +9,7 @@ import { EmptyOrdersCard } from '../EmptyOrdersCard/EmptyOrdersCard';
 import { OrderCard, type OrderCardFooterButton } from '../OrderCard/OrderCard';
 import { createStyles } from './OrdersTabList.styles';
 import { LoadingSkeletonList } from '../../../../components/LoadingIndicator/LoadingSkeletonList';
+import { OrderInfoNotice } from '../OrderInfoNotice/OrderInfoNotice';
 
 interface OrdersTabListProps {
   orders: OrderSummary[];
@@ -24,6 +25,7 @@ interface OrdersTabListProps {
   cancelledRefundView?: boolean;
   chefDeliveredView?: boolean;
   chefCancelledView?: boolean;
+  showUnacceptedOrderNotice?: boolean;
 }
 
 export function OrdersTabList({
@@ -40,6 +42,7 @@ export function OrdersTabList({
   cancelledRefundView = false,
   chefDeliveredView = false,
   chefCancelledView = false,
+  showUnacceptedOrderNotice = false,
 }: OrdersTabListProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -88,6 +91,13 @@ export function OrdersTabList({
         </View>
       ) : (
         <View style={styles.activeOrders}>
+          {showUnacceptedOrderNotice ? (
+            <OrderInfoNotice
+              message={strings.orders.unacceptedOrderDisclaimer}
+              compactSpacing
+              testID="unaccepted-order-disclaimer"
+            />
+          ) : null}
           {orders.map((order) =>
             animateRows ? (
               <Animated.View
