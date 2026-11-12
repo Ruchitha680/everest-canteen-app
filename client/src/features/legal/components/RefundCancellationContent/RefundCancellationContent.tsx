@@ -20,8 +20,8 @@ export function RefundCancellationContent() {
 
       <AppText style={styles.sectionTitle}>Cancellation Policy</AppText>
       <AppText style={styles.body}>
-        You can cancel an order yourself at any point while it is still in the
-        Placed state. Once the chef has accepted the order and preparation has
+        You can cancel an order yourself at any point while it is not accepted
+        by the chef. Once the chef has accepted the order and preparation has
         started, it can no longer be cancelled from the app.
       </AppText>
       <AppText style={styles.body}>
@@ -51,7 +51,7 @@ export function RefundCancellationContent() {
         For questions concerning refunds or payment-related concerns, users can
         contact:
       </AppText>
-      <Bullets items={['Email: rameshsankhua7@gmail.com']} />
+      <Bullets items={['Email: everestadmin007@gmail.com']} />
       <AppText style={styles.body}>
         Users may also refer to the Contact & Support section for additional
         assistance.
