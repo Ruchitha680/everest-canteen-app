@@ -23,7 +23,7 @@ The backend API for the Everest Canteen (E-Canteen) app — a Node.js + TypeScri
 - Orders: place, list, and update status (confirmed / delivered); completed orders auto-clean after 72 hours via Firestore TTL.
 - Payments: Razorpay order creation and verification (test mode).
 - Tickets: raise, list, update status, and notify on raise/resolve.
-- Canteen open/closed status for chefs.
+- Canteen service status (`open` / `paused`) for chefs.
 
 ## Tech Stack
 
@@ -71,7 +71,7 @@ For deployment, the Express app is exported as the Cloud Function `api` in `src/
 - `/api/v1/orders*` — create/place orders and update status (chef-gated status updates).
 - `/api/v1/payments/order` — create a Razorpay checkout session (test mode).
 - `/api/v1/tickets*` — raise, list, and update tickets.
-- `/api/v1/canteen/status` — get/update the canteen open-closed status (chef-gated).
+- `/api/v1/canteen/status` — get/update the canteen service status, `open` or `paused` (chef-gated).
 
 ## Testing
 
