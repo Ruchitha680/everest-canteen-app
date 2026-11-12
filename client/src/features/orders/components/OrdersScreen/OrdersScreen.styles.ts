@@ -20,7 +20,7 @@ export function createOrdersSegmentOverrides(
   return {
     track: {
       width: '100%',
-      minHeight: compact ? 54 : 64,
+      minHeight: compact ? 48 : 54,
       borderRadius: 999,
       borderWidth: 1,
       borderColor: colors.textOnSurface,
