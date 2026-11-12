@@ -450,7 +450,9 @@ describe('OrderCard', () => {
     expect(() =>
       tree.root.findByProps({ testID: `cancel-order-${ORDER.orderId}` }),
     ).toThrow();
-    expect(() => tree.root.findByProps({ testID: 'order-status-badge' })).toThrow();
+    expect(() =>
+      tree.root.findByProps({ testID: 'order-status-badge' }),
+    ).toThrow();
   });
 
   it('shows the busy label in the footer action while cancelling', async () => {
