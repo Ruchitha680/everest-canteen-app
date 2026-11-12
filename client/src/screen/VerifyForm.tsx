@@ -8,6 +8,7 @@ import { AppTextInput } from '../components/AppTextInput/AppTextInput';
 import { AppButton } from '../components/AppButton/AppButton';
 import { KeyboardAvoidingContainer } from '../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { BrandHeader } from '../features/auth/components/BrandHeader/BrandHeader';
+import { AuthBackLink } from '../features/auth/components/AuthBackLink/AuthBackLink';
 import type { DetectionState } from '../features/auth/types';
 import { dimensions } from '../theme/dimensions';
 import { useTheme } from '../theme/ThemeProvider';
@@ -54,9 +55,9 @@ export function VerifyForm({
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.form}>
-            <Pressable
-              accessibilityRole="link"
+            <AuthBackLink
               testID="verify-back-to-login"
+              label={strings.auth.passwordReset.backToSignIn}
               onPress={() => {
                 if (router.canGoBack()) {
                   router.back();
@@ -64,11 +65,7 @@ export function VerifyForm({
                   router.replace('/sign-in');
                 }
               }}
-            >
-              <Text style={styles.backLink}>
-                {strings.auth.verify.backToLogin}
-              </Text>
-            </Pressable>
+            />
 
             <Text style={styles.title}>{strings.auth.verify.title}</Text>
 
