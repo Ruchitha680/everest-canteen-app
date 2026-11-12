@@ -96,7 +96,7 @@ export function VerifyForm({
                 borderRadius={theme.radius.control}
                 minHeight={theme.dimensions.verificationButtonHeight}
                 disabledBackgroundColor={theme.colors.authDisabledButton}
-                disabledLabelColor={theme.palette.white}
+                disabledLabelColor={theme.colors.authDisabledButtonText}
                 labelStyle={{ fontSize: theme.typography.size.md }}
               />
             </View>

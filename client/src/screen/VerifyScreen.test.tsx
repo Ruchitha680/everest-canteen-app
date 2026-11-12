@@ -88,11 +88,11 @@ function mockRegistration(
   });
 }
 
-async function renderTree() {
+async function renderTree(colorScheme: 'light' | 'dark' = 'light') {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
-      <ThemeProvider colorScheme="light">
+      <ThemeProvider colorScheme={colorScheme}>
         <VerifyScreen />
       </ThemeProvider>,
     );
@@ -100,8 +100,8 @@ async function renderTree() {
   return tree;
 }
 
-async function renderScreen() {
-  const tree = await renderTree();
+async function renderScreen(colorScheme: 'light' | 'dark' = 'light') {
+  const tree = await renderTree(colorScheme);
   return tree.root;
 }
 
@@ -205,6 +205,23 @@ describe('VerifyScreen', () => {
     expect(buttonStyle.backgroundColor).toBe(theme.colors.authDisabledButton);
     expect(buttonStyle.borderRadius).toBe(theme.radius.control);
     expect(buttonStyle.minHeight).toBe(theme.dimensions.verificationButtonHeight);
+    expect(
+      StyleSheet.flatten(cta.props.style).color,
+    ).toBe(theme.colors.authDisabledButtonText);
+  });
+
+  it('uses dark text for the disabled send-link action in dark mode', async () => {
+    mockRegistration({ email: '' });
+    const root = await renderScreen('dark');
+    const theme = getTheme('dark');
+    const cta = root.findByProps({
+      children: strings.auth.registration.sendLink,
+    });
+
+    expect(StyleSheet.flatten(cta.props.style).color).toBe(
+      theme.colors.authDisabledButtonText,
+    );
+    expect(theme.colors.authDisabledButtonText).toBe('#25231F');
   });
 
   it('constrains the form to the same max width as the sign-in page', () => {
