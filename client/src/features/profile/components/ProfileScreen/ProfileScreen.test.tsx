@@ -80,6 +80,7 @@ jest.mock('../../../notifications/services/fcmTokenService', () => ({
 
 const mockClearCartQuantities: jest.Mock<Promise<void>, [string]> = jest.fn();
 jest.mock('../../../cart/services/cartStorage', () => ({
+  subscribeToCartStorage: jest.fn(() => jest.fn()),
   clearCartQuantities: (uid: string) => mockClearCartQuantities(uid),
 }));
 

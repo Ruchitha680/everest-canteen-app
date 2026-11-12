@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 import type { CartQuantities } from '../context/CartContext';
 import { logger } from '../../../utils/logger';
@@ -130,4 +131,26 @@ export async function markSeededSweepRun(userId: string | null): Promise<void> {
       error,
     );
   }
+}
+
+export function subscribeToCartStorage(
+  userId: string | null,
+  handler: () => void,
+): () => void {
+  if (Platform.OS !== 'web') {
+    return () => undefined;
+  }
+  const cartKey = storageKey(userId);
+  const requestKey = cookingRequestStorageKey(userId);
+  const listener = (event: StorageEvent) => {
+    if (
+      event.key === cartKey ||
+      event.key === requestKey ||
+      event.key === null
+    ) {
+      handler();
+    }
+  };
+  window.addEventListener('storage', listener);
+  return () => window.removeEventListener('storage', listener);
 }

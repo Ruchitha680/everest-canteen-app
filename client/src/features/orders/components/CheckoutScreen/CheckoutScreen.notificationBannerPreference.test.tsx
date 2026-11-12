@@ -28,6 +28,7 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('../../../cart/services/cartStorage', () => ({
+  subscribeToCartStorage: jest.fn(() => jest.fn()),
   loadCartQuantities: jest.fn().mockResolvedValue({}),
   saveCartQuantities: jest.fn().mockResolvedValue(undefined),
   clearCartQuantities: jest.fn().mockResolvedValue(undefined),
