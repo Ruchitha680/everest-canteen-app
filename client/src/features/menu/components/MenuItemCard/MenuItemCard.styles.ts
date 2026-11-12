@@ -75,7 +75,6 @@ export const createStyles = (
       fontSize: typography.size.lg,
       color: colors.heading,
       marginBottom: spacing.m,
-
     },
     minNote: {
       fontFamily: typography.family.regular,
