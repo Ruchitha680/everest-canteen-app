@@ -112,6 +112,12 @@ export async function completeAccount(
 
   const reestablished = await establishRegistrationSession(email);
   if (!reestablished.ok) {
+    if (reestablished.kind === 'alreadyCompleted') {
+      // The profile was already completed (for example, a retry after the
+      // first save succeeded). Treat it as success so the UI leaves the form
+      // and routes to the menu instead of showing "session expired".
+      return;
+    }
     throw new ProfileCompletionError(
       'link',
       strings.auth.registration.sessionExpired,

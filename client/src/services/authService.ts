@@ -7,8 +7,9 @@ function actionCodeSettings(email: string) {
   const base = (
     isWebPlatform()
       ? webContinueUrl()
-      : (process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ??
-        nativeContinueUrl())
+      : Platform.OS === 'android'
+        ? androidContinueUrl()
+        : nativeContinueUrl()
   ).trim();
   const separator = base.includes('?') ? '&' : '?';
   return {
@@ -27,6 +28,13 @@ function webContinueUrl(): string {
 
 function nativeContinueUrl(): string {
   return 'everestcanteen://complete-profile';
+}
+
+function androidContinueUrl(): string {
+  return (
+    process.env.EXPO_PUBLIC_VERIFICATION_CONTINUE_URL ??
+    'https://everest-canteen-71e5a.web.app/auth-action-redirect'
+  );
 }
 
 export async function sendRegistrationLink(
