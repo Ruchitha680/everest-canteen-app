@@ -21,14 +21,8 @@ export function VerifyScreen() {
 
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const {
-    registration,
-    detection,
-    busy,
-    linkSent,
-    hasEmail,
-    showForm,
-  } = useVerifyScreenFlow();
+  const { registration, detection, busy, linkSent, hasEmail, showForm } =
+    useVerifyScreenFlow();
 
   return (
     <View style={styles.screen}>
