@@ -54,6 +54,18 @@
           "data": [
             {
               "scheme": "https",
+              "host": "everest-canteen-71e5a.firebaseapp.com",
+              "pathPrefix": "/__/auth/action"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
               "host": "everest-canteen-71e5a.web.app",
               "pathPrefix": "/screen/reset-password"
             }
