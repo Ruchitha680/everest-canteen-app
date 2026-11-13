@@ -127,6 +127,55 @@ describe('TicketsDataContext', () => {
     expect(mockSubscribe).not.toHaveBeenCalled();
   });
 
+  it('keeps loaded tickets visible without a loader when re-enabled', async () => {
+    const ticket = makeTicket();
+    let tree!: renderer.ReactTestRenderer;
+
+    await act(async () => {
+      tree = renderer.create(
+        <TicketsDataProvider enabled={false}>
+          <Reader />
+        </TicketsDataProvider>,
+      );
+    });
+
+    await act(async () => {
+      tree.update(
+        <TicketsDataProvider enabled>
+          <Reader />
+        </TicketsDataProvider>,
+      );
+    });
+
+    expect(ctx().isLoading).toBe(true);
+
+    await act(async () => {
+      pushTickets?.([ticket]);
+    });
+
+    expect(ctx().tickets).toEqual([ticket]);
+    expect(ctx().isLoading).toBe(false);
+
+    await act(async () => {
+      tree.update(
+        <TicketsDataProvider enabled={false}>
+          <Reader />
+        </TicketsDataProvider>,
+      );
+    });
+
+    await act(async () => {
+      tree.update(
+        <TicketsDataProvider enabled>
+          <Reader />
+        </TicketsDataProvider>,
+      );
+    });
+
+    expect(ctx().tickets).toEqual([ticket]);
+    expect(ctx().isLoading).toBe(false);
+  });
+
   it('hydrates from the live snapshot scoped to the viewer', async () => {
     const mine = makeTicket();
     initialTickets = [mine];

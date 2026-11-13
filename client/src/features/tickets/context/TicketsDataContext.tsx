@@ -69,6 +69,9 @@ export function TicketsDataProvider({
   const ticketsRef = useRef<Ticket[]>([]);
   const filtersRef = useRef<TicketFilters>(filters);
   filtersRef.current = filters;
+  const hasLoadedRef = useRef(false);
+  const lastFiltersRef = useRef(filters);
+  const lastUidRef = useRef(uid);
 
   const setFilters = useCallback((update: Partial<TicketFilters>) => {
     const current = filtersRef.current;
@@ -129,7 +132,16 @@ export function TicketsDataProvider({
       return undefined;
     }
     let active = true;
-    setIsLoading(true);
+    const filtersChanged = lastFiltersRef.current !== filters;
+    const uidChanged = lastUidRef.current !== uid;
+    lastFiltersRef.current = filters;
+    lastUidRef.current = uid;
+    if (uidChanged) {
+      hasLoadedRef.current = false;
+    }
+    if (!hasLoadedRef.current || filtersChanged || uidChanged) {
+      setIsLoading(true);
+    }
     const applyRemote = async (remote: Ticket[]): Promise<void> => {
       if (!active) {
         return;
@@ -173,6 +185,7 @@ export function TicketsDataProvider({
             resolved.filter((ticket) => matchesFilters(ticket, filters)),
           ),
         );
+        hasLoadedRef.current = true;
         setIsLoading(false);
       } catch (error) {
         setIsLoading(false);

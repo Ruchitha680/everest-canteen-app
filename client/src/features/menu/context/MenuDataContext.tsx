@@ -171,7 +171,6 @@ export function MenuDataProvider({
       return undefined;
     }
     let cancelled = false;
-    setIsMenuReady(false);
     const remoteReads = Promise.allSettled([
       (async () => {
         await seedRemoteMenuIfFirstRun(MENU_ITEMS);

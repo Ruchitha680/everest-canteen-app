@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useSession } from '../../auth/context/SessionContext';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
@@ -22,20 +22,35 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [ordersLoaded, setOrdersLoaded] = useState(false);
   const [ordersRefresh, setOrdersRefresh] = useState(0);
+  const loadedOnceRef = useRef(false);
+
+  const markLoaded = useCallback(() => {
+    loadedOnceRef.current = true;
+    setOrdersLoaded(true);
+  }, []);
+
+  const beginLoading = useCallback(() => {
+    if (!loadedOnceRef.current) {
+      setOrdersLoaded(false);
+    }
+  }, []);
 
   useEffect(() => {
     let mounted = true;
+    loadedOnceRef.current = false;
     setOrders([]);
     setOrdersLoaded(false);
     const shouldWaitForRemote = remoteSyncEnabled();
 
     const refresh = () => {
       void loadUserOrders().then((cached) => {
-        if (mounted) {
-          setOrders(cached ?? []);
-          if (!shouldWaitForRemote) {
-            setOrdersLoaded(true);
-          }
+        if (!mounted) {
+          return;
+        }
+        const next = cached ?? [];
+        setOrders(next);
+        if (!shouldWaitForRemote || next.length > 0) {
+          markLoaded();
         }
       });
     };
@@ -48,17 +63,17 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
       mounted = false;
       unsubscribe();
     };
-  }, [session.user?.uid]);
+  }, [session.user?.uid, markLoaded]);
 
   useEffect(() => {
     if (remoteSyncEnabled()) {
       if (statusTab === undefined) {
-        setOrdersLoaded(true);
+        markLoaded();
         return undefined;
       }
 
       let cancelled = false;
-      setOrdersLoaded(false);
+      beginLoading();
       session
         .getIdToken()
         .then((token) => (token ? listOrders(token) : null))
@@ -70,7 +85,7 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
         .catch(() => undefined)
         .finally(() => {
           if (!cancelled) {
-            setOrdersLoaded(true);
+            markLoaded();
           }
         });
 
@@ -80,6 +95,7 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
     }
 
     let cancelled = false;
+    beginLoading();
 
     session
       .getIdToken()
@@ -88,32 +104,30 @@ export function useOrdersHistory({ statusTab }: UseOrdersHistoryOptions): {
         if (!cancelled && response) {
           setOrders(response.orders);
         }
-
-        if (!cancelled) {
-          setOrdersLoaded(true);
-        }
       })
-      .catch(() => {
+      .catch(() => undefined)
+      .finally(() => {
         if (!cancelled) {
-          setOrdersLoaded(true);
+          markLoaded();
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [statusTab, session.user?.uid, ordersRefresh]);
+  }, [statusTab, session.user?.uid, ordersRefresh, beginLoading, markLoaded]);
 
   const refreshOrders = useCallback(() => {
+    beginLoading();
     void loadUserOrders().then((cached) => {
-      setOrders(cached ?? []);
-      if (!remoteSyncEnabled()) {
-        setOrdersLoaded(true);
+      const next = cached ?? [];
+      setOrders(next);
+      if (!remoteSyncEnabled() || next.length > 0) {
+        markLoaded();
       }
     });
-    setOrdersLoaded(false);
     setOrdersRefresh((count) => count + 1);
-  }, []);
+  }, [beginLoading, markLoaded]);
 
   return { orders, ordersLoaded, refreshOrders };
 }
