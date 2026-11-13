@@ -3,14 +3,15 @@ import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = ({
   colors,
-  fonts,
   radius,
   spacing,
   shadow,
+  typography,
 }: Theme) =>
   StyleSheet.create({
     shadowWrap: {
       ...shadow,
+      marginTop: 0,
       marginBottom: spacing.lg,
     },
     card: {
@@ -21,19 +22,20 @@ export const createStyles = ({
     },
     strip: {
       width: 8,
-      backgroundColor: colors.activeTab,
+      backgroundColor: colors.accent,
       alignSelf: 'stretch',
     },
     content: {
       flex: 1,
-      paddingVertical: spacing.lg,
+      minWidth: 0,
+      paddingVertical: spacing.md,
       paddingLeft: spacing.lg,
-      paddingRight: spacing.xl + spacing.sm,
+      paddingRight: spacing.lg,
     },
     headerRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: spacing.xl,
+      gap: spacing.md,
     },
     iconCircle: {
       width: 28,
@@ -46,33 +48,35 @@ export const createStyles = ({
       flexShrink: 0,
     },
     iconLetter: {
-      fontFamily: fonts.semibold,
-      fontSize: 16,
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[16],
       color: colors.muted,
     },
     textColumn: {
       flex: 1,
+      minWidth: 0,
       gap: spacing.xs,
     },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+    },
     heading: {
-      fontFamily: fonts.extrabold,
-      fontSize: 15,
-      lineHeight: 20,
+      flex: 1,
+      minWidth: 0,
       color: colors.heading,
     },
     body: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      lineHeight: 18,
       color: colors.textSecondary,
-      flexShrink: 1,
       minWidth: 0,
     },
     enableButton: {
       alignSelf: 'flex-start',
-      marginTop: spacing.md,
+      marginTop: spacing.sm,
       minWidth: 96,
-      minHeight: 38,
+      minHeight: 40,
       paddingHorizontal: spacing.lg,
       alignItems: 'center',
       justifyContent: 'center',
@@ -82,14 +86,15 @@ export const createStyles = ({
       borderRadius: radius.control,
     },
     enableLabel: {
-      fontFamily: fonts.semibold,
-      fontSize: 15,
+      ...typography.wrap,
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
       color: colors.muted,
     },
     closeButton: {
-      position: 'absolute',
-      top: spacing.lg,
-      right: spacing.lg,
-      padding: spacing.xs,
+      width: 24,
+      height: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });

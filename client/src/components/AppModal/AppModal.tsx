@@ -8,66 +8,61 @@ import {
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
+  type GestureResponderEvent,
 } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  SlideInDown,
+  SlideOutDown,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { dimensions } from '../../theme/dimensions';
-import { createStyles } from './AppModal.styles';
+import { motion } from '../../theme/motion';
+import { createStyles, resolveDialogMaxWidth } from './AppModal.styles';
 
 interface AppModalProps {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
-  /** Panel width cap; defaults to the app-wide sheet width. */
   maxWidth?: number;
-  /** Allow tapping the dimmed overlay to close. Defaults to true. */
+  dialogPaddingVertical?: number;
+  dialogRadius?: number;
   closeOnOutsidePress?: boolean;
+  presentation?: 'auto' | 'dialog';
 }
 
-/**
- * Time to wait after the keyboard is shown before recomputing the layout.
- * The Android resize/pan handling needs time to settle; acting too early can
- * base the math on a mid-animation frame.
- */
 const SETTLE_DELAY_MS = 300;
 
-/**
- * Shared modal wrapper used by every form/confirmation popup. Under the
- * app-wide mobile breakpoint it presents as a bottom sheet anchored to the
- * bottom edge (rounded top corners, safe-area aware); above it the same
- * content becomes a centered dialog card floating over the dimmed screen.
- *
- * Keyboard handling: the container below the content panel is measured with
- * onLayout so the math never depends on the (unreliable, activity-scoped)
- * `Dimensions` window height. When the keyboard appears we lift the panel so
- * its bottom edge meets the keyboard top. If the OS already resized the modal
- * window (classic `adjustResize`), the container ends there on its own and the
- * computed inset is zero — so we never double-shrink the form.
- */
 export function AppModal({
   visible,
   onClose,
   children,
   maxWidth,
+  dialogPaddingVertical,
+  dialogRadius,
   closeOnOutsidePress = true,
+  presentation = 'auto',
 }: AppModalProps) {
   const theme = useTheme();
+  const isAndroid = Platform.OS === 'android';
   const { width } = useWindowDimensions();
-  const styles = createStyles(theme, width);
+  const styles = useMemo(
+    () => createStyles(theme, width, dialogPaddingVertical, dialogRadius),
+    [theme, width, dialogPaddingVertical, dialogRadius],
+  );
   const insets = useSafeAreaInsets();
-
-  // Bottom padding (in dp) we must add under the panel so it ends above the
-  // keyboard. Computed from the measured container, so it is legitimately
-  // zero whenever the OS already resized the modal window to fit.
   const [keyboardInset, setKeyboardInset] = useState(0);
-  // Latest measured height of the keyboard-aware container (dp).
   const [avoidHeight, setAvoidHeight] = useState(0);
+  const [closing, setClosing] = useState(false);
+  const [sheetReady, setSheetReady] = useState(!isAndroid);
   const lastKeyboardHeightRef = useRef(0);
   const keyboardActiveRef = useRef(false);
-  // Layout of the keyboard-aware container, measured relative to the overlay.
   const avoidLayoutRef = useRef({ y: 0, height: 0 });
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const recomputeInset = useCallback((keyboardHeight: number) => {
     if (keyboardHeight <= 0) {
@@ -86,8 +81,9 @@ export function AppModal({
       const { y, height } = event.nativeEvent.layout;
       avoidLayoutRef.current = { y, height };
       setAvoidHeight(height);
-      // The settle timer may fire before the container has resized; as soon
-      // as the layout settles, recompute against the fresh measurement.
+      if (isAndroid && height >= Dimensions.get('screen').height - 1) {
+        setSheetReady(true);
+      }
       if (
         keyboardActiveRef.current &&
         lastKeyboardHeightRef.current > 0 &&
@@ -96,7 +92,7 @@ export function AppModal({
         recomputeInset(lastKeyboardHeightRef.current);
       }
     },
-    [recomputeInset],
+    [recomputeInset, isAndroid],
   );
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -133,8 +129,6 @@ export function AppModal({
     };
   }, [recomputeInset]);
 
-  // Refresh the inset each time the modal opens so a keyboard session left
-  // over from the screen behind it is measured against a fresh layout.
   const prevVisibleRef = useRef(false);
   useEffect(() => {
     const openedNow = visible && !prevVisibleRef.current;
@@ -142,17 +136,34 @@ export function AppModal({
     if (!openedNow || Platform.OS === 'web') {
       return;
     }
+    const readyTimer = isAndroid
+      ? setTimeout(() => setSheetReady(true), SETTLE_DELAY_MS)
+      : null;
+    if (!isAndroid) {
+      setSheetReady(true);
+    }
     if (lastKeyboardHeightRef.current > 0) {
       recomputeInset(lastKeyboardHeightRef.current);
     } else {
       setKeyboardInset(0);
     }
-  }, [visible, recomputeInset]);
-  // Web always presents as a centered dialog — a narrow browser window
-  // still gets the popup, never the mobile bottom sheet.
-  const isDialog = Platform.OS === 'web' || width > dimensions.mobileMaxWidth;
-  // Layout rect of the content panel, measured relative to the overlay so a
-  // tap on the overlay can be judged as inside/outside the panel.
+    return () => {
+      if (readyTimer) {
+        clearTimeout(readyTimer);
+      }
+    };
+  }, [visible, recomputeInset, isAndroid]);
+
+  useEffect(() => {
+    if (!visible) {
+      setSheetReady(!isAndroid);
+    }
+  }, [visible, isAndroid]);
+
+  const isDialog =
+    presentation === 'dialog' ||
+    Platform.OS === 'web' ||
+    width > dimensions.mobileMaxWidth;
   const panelLayout = useRef({ x: 0, y: 0, width: 0, height: 0 });
 
   const panelMaxHeight = useMemo(() => {
@@ -165,69 +176,146 @@ export function AppModal({
     return avoidHeight - keyboardInset - bottomInset;
   }, [keyboardInset, avoidHeight, insets.bottom, isDialog, theme.spacing.lg]);
 
-  return (
-    <Modal
-      transparent
-      visible={visible}
-      animationType={isDialog ? 'fade' : 'slide'}
-      onRequestClose={onClose}
+  const handlePanelLayout = useCallback((event: LayoutChangeEvent) => {
+    const { x, y, width, height } = event.nativeEvent.layout;
+    panelLayout.current = { x, y, width, height };
+  }, []);
+
+  const requestClose = useCallback(() => {
+    if (!visible || closing) {
+      return;
+    }
+    setClosing(true);
+    closingTimerRef.current = setTimeout(() => {
+      closingTimerRef.current = null;
+      onClose();
+    }, motion.transition.screen.exit);
+  }, [visible, closing, onClose]);
+
+  const handleOverlayPress = useCallback(
+    (event: GestureResponderEvent) => {
+      if (!closeOnOutsidePress) {
+        return;
+      }
+      const { locationX, locationY } = event?.nativeEvent ?? {};
+      if (typeof locationX === 'number' && typeof locationY === 'number') {
+        const { x, y, width, height } = panelLayout.current;
+        const insidePanel =
+          locationX >= x &&
+          locationX <= x + width &&
+          locationY >= y &&
+          locationY <= y + height;
+        if (insidePanel) {
+          return;
+        }
+      }
+      requestClose();
+    },
+    [closeOnOutsidePress, requestClose],
+  );
+
+  useEffect(() => {
+    if (!visible && closing) {
+      setClosing(false);
+    }
+  }, [visible, closing]);
+
+  useEffect(
+    () => () => {
+      if (closingTimerRef.current) {
+        clearTimeout(closingTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const resolvedMaxWidth = isDialog
+    ? resolveDialogMaxWidth(theme, width, maxWidth)
+    : maxWidth;
+
+  const panelStyle = [
+    styles.panel,
+    isDialog ? styles.dialog : styles.sheet,
+    resolvedMaxWidth !== undefined ? { maxWidth: resolvedMaxWidth } : null,
+    !isDialog && {
+      paddingBottom: Math.max(insets.bottom, theme.spacing.lg),
+    },
+    !isDialog &&
+      keyboardInset > 0 && {
+        marginBottom: keyboardInset,
+      },
+    panelMaxHeight !== undefined && { maxHeight: panelMaxHeight },
+  ];
+
+  const dialogContent = (
+    <Pressable
+      style={styles.overlay}
+      onPress={handleOverlayPress}
+      testID="bottom-sheet-overlay"
+    >
+      <View
+        testID="bottom-sheet-avoid"
+        onLayout={handleAvoidLayout}
+        style={[styles.avoid, styles.avoidCentered]}
+      >
+        <View
+          testID="bottom-sheet-panel"
+          style={panelStyle}
+          onLayout={handlePanelLayout}
+        >
+          {children}
+        </View>
+      </View>
+    </Pressable>
+  );
+
+  const sheetContent = (
+    <Animated.View
+      entering={FadeIn.duration(motion.transition.screen.enter)}
+      exiting={FadeOut.duration(motion.transition.screen.exit)}
+      style={styles.overlay}
     >
       <Pressable
-        style={styles.overlay}
-        onPress={(event) => {
-          if (!closeOnOutsidePress) {
-            return;
-          }
-          // rnw and native both report the tap relative to the overlay;
-          // the panel is measured in the same coordinate space.
-          const { locationX, locationY } = event?.nativeEvent ?? {};
-          if (typeof locationX === 'number' && typeof locationY === 'number') {
-            const { x, y, width, height } = panelLayout.current;
-            const insidePanel =
-              locationX >= x &&
-              locationX <= x + width &&
-              locationY >= y &&
-              locationY <= y + height;
-            if (insidePanel) {
-              return;
-            }
-          }
-          onClose();
-        }}
+        style={styles.overlayTouch}
+        onPress={handleOverlayPress}
         testID="bottom-sheet-overlay"
       >
         <View
           testID="bottom-sheet-avoid"
           onLayout={handleAvoidLayout}
-          style={[
-            styles.avoid,
-            isDialog ? styles.avoidCentered : styles.avoidSheet,
-          ]}
+          style={[styles.avoid, styles.avoidSheet]}
         >
-          <View
-            testID="bottom-sheet-panel"
-            style={[
-              styles.panel,
-              isDialog ? styles.dialog : styles.sheet,
-              maxWidth !== undefined ? { maxWidth } : null,
-              !isDialog && {
-                paddingBottom: Math.max(insets.bottom, theme.spacing.lg),
-              },
-              !isDialog &&
-                keyboardInset > 0 && {
-                  marginBottom: keyboardInset,
-                },
-              panelMaxHeight !== undefined && { maxHeight: panelMaxHeight },
-            ]}
-            onLayout={(event) => {
-              const { x, y, width, height } = event.nativeEvent.layout;
-              panelLayout.current = { x, y, width, height };
-            }}
-          >
-            {children}
-          </View>
+          {sheetReady ? (
+            <Animated.View
+              entering={SlideInDown.duration(motion.transition.screen.enter)}
+              exiting={SlideOutDown.duration(motion.transition.screen.exit)}
+              style={styles.sheetSlide}
+              testID="bottom-sheet-slide"
+            >
+              <View
+                testID="bottom-sheet-panel"
+                style={panelStyle}
+                onLayout={handlePanelLayout}
+              >
+                {children}
+              </View>
+            </Animated.View>
+          ) : null}
         </View>
       </Pressable>
+    </Animated.View>
+  );
+
+  return (
+    <Modal
+      transparent
+      visible={visible}
+      animationType={isDialog ? 'fade' : 'none'}
+      statusBarTranslucent={Platform.OS === 'android'}
+      navigationBarTranslucent={Platform.OS === 'android'}
+      onRequestClose={requestClose}
+    >
+      {visible && !closing ? (isDialog ? dialogContent : sheetContent) : null}
     </Modal>
   );
 }

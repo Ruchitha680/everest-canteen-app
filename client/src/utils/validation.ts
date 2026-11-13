@@ -1,11 +1,17 @@
 import type { EmailFormatErrorKey } from '../types';
+import { COUNTRY_CODE_PREFIX } from '../constants/phone';
+import strings from '../constants/strings.json';
 
 export interface EmailValidationResult {
   valid: boolean;
   errorKey?: EmailFormatErrorKey;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+interface ValidateEverestEmailOptions {
+  requireLowercaseDomain?: boolean;
+}
+
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INDIAN_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 const PERSON_NAME_PATTERN = /^[A-Za-z]+(?: [A-Za-z]+)*$/;
 export const NAME_MAX_LENGTH = 20;
@@ -14,7 +20,10 @@ function getConfiguredDomain(): string {
   return (process.env.EXPO_PUBLIC_USER_DOMAIN ?? '').trim();
 }
 
-export function validateEverestEmail(rawEmail: string): EmailValidationResult {
+export function validateEverestEmail(
+  rawEmail: string,
+  options: ValidateEverestEmailOptions = {},
+): EmailValidationResult {
   const email = rawEmail.trim();
 
   if (!email) {
@@ -26,19 +35,20 @@ export function validateEverestEmail(rawEmail: string): EmailValidationResult {
   }
 
   const allowedDomain = getConfiguredDomain().toLowerCase();
-  const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase();
+  const rawDomain = email.slice(email.lastIndexOf('@') + 1);
+  const domain = rawDomain.toLowerCase();
 
   if (!allowedDomain || domain !== allowedDomain) {
     return { valid: false, errorKey: 'errorWrongDomain' };
   }
 
+  if (options.requireLowercaseDomain && rawDomain !== domain) {
+    return { valid: false, errorKey: 'errorDomainCase' };
+  }
+
   return { valid: true };
 }
 
-/**
- * Accepts @everest.engineering emails OR the configured chef email.
- * Used by the forgot-password flow so the chef can reset their password.
- */
 export function validateChefOrEverestEmail(
   rawEmail: string,
 ): EmailValidationResult {
@@ -64,49 +74,41 @@ export function validateChefOrEverestEmail(
   return validateEverestEmail(email);
 }
 
-/**
- * Shared Indian mobile validation: expects a bare 10-digit number starting
- * with 6–9. Both registration and profile-edit screens reuse this.
- */
 export function validateIndianMobile(rawNumber: string): string | null {
   const value = rawNumber.trim();
   if (value.length === 0) {
-    return 'Please enter your mobile number.';
+    return strings.profile.editValidation.phoneRequired;
   }
   if (!INDIAN_MOBILE_PATTERN.test(value)) {
-    return 'Enter a valid 10-digit mobile number starting with 6-9.';
+    return strings.profile.editValidation.phoneInvalid;
   }
   return null;
 }
 
-/**
- * Shared person-name validation: letters and single spaces only.
- */
 export function validatePersonName(rawName: string): string | null {
   const name = rawName.trim();
   if (name.length === 0) {
-    return 'Please enter your full name.';
+    return strings.profile.editValidation.nameRequired;
   }
   if (/ {2}/.test(name)) {
-    return 'Please remove extra spaces in the name.';
+    return strings.profile.editValidation.nameSpacing;
   }
   if (name.length > NAME_MAX_LENGTH) {
-    return `Name must be ${NAME_MAX_LENGTH} characters or fewer`;
+    return strings.profile.editValidation.nameTooLong.replace(
+      '{max}',
+      String(NAME_MAX_LENGTH),
+    );
   }
   if (!PERSON_NAME_PATTERN.test(name)) {
-    return 'Name should contain letters only.';
+    return strings.profile.editValidation.nameInvalid;
   }
   return null;
 }
 
-/**
- * Strips country-code prefix (+91, +1, etc.) returning bare digits.
- * Used by profile-edit to normalize phone before sending to the server.
- */
 export function stripPhonePrefix(phone: string): string {
   const trimmed = phone.trim();
-  if (trimmed.startsWith('+91')) {
-    return trimmed.slice(3);
+  if (trimmed.startsWith(COUNTRY_CODE_PREFIX)) {
+    return trimmed.slice(COUNTRY_CODE_PREFIX.length);
   }
   if (trimmed.startsWith('+')) {
     return trimmed.slice(1);

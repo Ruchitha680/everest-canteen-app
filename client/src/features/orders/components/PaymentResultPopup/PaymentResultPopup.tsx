@@ -1,52 +1,59 @@
-import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, Pressable, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
+import strings from '../../../../constants/strings.json';
 import { useResponsive } from '../../../../utils/responsive';
 import type { PaymentPopup } from '../../types';
 import { createStyles } from './PaymentResultPopup.styles';
 
-const SUCCESS_AUTO_DISMISS_MS = 4000;
-
 interface PaymentResultPopupProps {
   popup: PaymentPopup | null;
+  amount?: string;
   onClose: () => void;
+  onRetry?: () => void;
+  onKeepBrowsing?: () => void;
   testID?: string;
 }
 
 export function PaymentResultPopup({
   popup,
+  amount = '',
   onClose,
+  onRetry = onClose,
+  onKeepBrowsing = onClose,
   testID = 'payment-result-popup',
 }: PaymentResultPopupProps) {
   const theme = useTheme();
   const responsive = useResponsive();
   const [cardVisible, setCardVisible] = useState(false);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const hadPopupRef = useRef(false);
 
   useEffect(() => {
+    const hadPopup = hadPopupRef.current;
+    hadPopupRef.current = popup !== null;
+
     if (!popup) {
+      setCardVisible(false);
       return;
     }
+
+    if (hadPopup) {
+      setCardVisible(true);
+      return;
+    }
+
     setCardVisible(false);
     const reveal = setTimeout(() => setCardVisible(true), 50);
     return () => clearTimeout(reveal);
   }, [popup]);
 
-  useEffect(() => {
-    if (!popup || popup.variant !== 'success') {
-      return;
-    }
-    const dismiss = setTimeout(
-      () => onCloseRef.current(),
-      SUCCESS_AUTO_DISMISS_MS,
-    );
-    return () => clearTimeout(dismiss);
-  }, [popup]);
-
-  const styles = createStyles(theme, popup?.variant ?? 'error', responsive);
+  const styles = useMemo(
+    () => createStyles(theme, popup?.variant ?? 'error', responsive),
+    [theme, popup?.variant, responsive.width],
+  );
 
   return (
     <Modal
@@ -67,27 +74,10 @@ export function PaymentResultPopup({
             accessibilityRole="alert"
             testID={testID}
           >
-            {popup.variant !== 'success' && (
-              <Pressable
-                onPress={onClose}
-                style={styles.dismissButton}
-                accessibilityRole="button"
-                accessibilityLabel="Dismiss"
-                hitSlop={8}
-                testID={`${testID}-dismiss`}
-              >
-                <MaterialIcons
-                  name="close"
-                  size={14}
-                  color={theme.colors.delete}
-                />
-              </Pressable>
-            )}
-
             <View style={styles.iconCircle}>
               <MaterialIcons
-                name={popup.variant === 'success' ? 'check-circle' : 'error'}
-                size={responsive.scale(26)}
+                name={popup.variant === 'success' ? 'check' : 'error-outline'}
+                size={responsive.scale(popup.variant === 'success' ? 20 : 36)}
                 color={
                   popup.variant === 'success'
                     ? theme.colors.success
@@ -96,10 +86,56 @@ export function PaymentResultPopup({
                 testID="payment-result-icon"
               />
             </View>
-            <Text style={styles.title}>{popup.title}</Text>
-            <Text style={styles.message} numberOfLines={3}>
-              {popup.message}
+            <Text style={styles.title}>
+              {popup.variant === 'error'
+                ? strings.payments.paymentFailedTitle
+                : popup.title}
             </Text>
+            <Text style={styles.message}>
+              {popup.variant === 'error'
+                ? strings.payments.paymentFailed
+                : popup.message}
+            </Text>
+            {popup.variant === 'success' ? (
+              <View style={styles.amountRow}>
+                <Text style={styles.amountLabel}>
+                  {strings.payments.amountPaid}
+                </Text>
+                <Text style={styles.amountValue}>{amount}</Text>
+              </View>
+            ) : null}
+            <View style={styles.actions} testID="payment-result-actions">
+              <Pressable
+                onPress={(event) => {
+                  event?.stopPropagation?.();
+                  (popup.variant === 'success' ? onKeepBrowsing : onClose)();
+                }}
+                style={styles.secondaryButton}
+                accessibilityRole="button"
+                testID={`${testID}-secondary-action`}
+              >
+                <Text style={styles.secondaryButtonText}>
+                  {popup.variant === 'success'
+                    ? strings.payments.keepBrowsing
+                    : strings.common.close}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={(event) => {
+                  event?.stopPropagation?.();
+                  (popup.variant === 'success' ? onClose : onRetry)();
+                }}
+                style={styles.primaryButton}
+                accessibilityRole="button"
+                testID={`${testID}-primary-action`}
+              >
+                <Text style={styles.primaryButtonText}>
+                  {popup.variant === 'success'
+                    ? strings.payments.viewOrder
+                    : strings.payments.retry}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         )}
       </Pressable>

@@ -6,8 +6,8 @@ import {
   validateEmail,
 } from './authService';
 
-const CHEF_EMAIL = 'everestadmin007@gmail.com';
-const CHEF_PASSWORD = '31@Aug26';
+const CHEF_EMAIL = 'chef.user@example.com';
+const CHEF_PASSWORD = 'test-password-123';
 const USER_DOMAIN = '@everest.engineering';
 
 const mockSignInWithCustomToken = jest.fn();
@@ -18,6 +18,7 @@ const mockCheckSession = jest.fn();
 const mockLogoutSession = jest.fn();
 const mockStoreOwnSession = jest.fn();
 const mockGetOwnSession = jest.fn();
+const mockGetDeviceId = jest.fn();
 const mockRequestPasswordLogin = jest.fn();
 const mockEncryptPassword = jest.fn();
 
@@ -37,6 +38,9 @@ jest.mock('../services/sessionTracker', () => ({
   storeOwnSession: (uid: string, sessionId: string) =>
     mockStoreOwnSession(uid, sessionId),
   getOwnSession: (uid: string) => mockGetOwnSession(uid),
+}));
+jest.mock('./deviceIdentity', () => ({
+  getDeviceId: (...args: unknown[]) => mockGetDeviceId(...args),
 }));
 jest.mock('../../../services/authApi', () => ({
   requestPasswordLogin: (...args: unknown[]) =>
@@ -89,6 +93,8 @@ beforeEach(() => {
   mockStoreOwnSession.mockReset();
   mockGetOwnSession.mockReset();
   mockGetOwnSession.mockResolvedValue('own-session-1');
+  mockGetDeviceId.mockReset();
+  mockGetDeviceId.mockResolvedValue('device-1');
   mockRequestPasswordLogin.mockReset();
   mockRequestPasswordLogin.mockResolvedValue({
     ok: true,

@@ -18,7 +18,7 @@ import { radius } from '../../../../theme/radius';
 import { signIn } from '../../services/authService';
 import type { Role, SessionConflictInfo, SignInResult } from '../../types';
 import { LoginScreen } from './LoginScreen';
-import { FORM_MAX_WIDTH } from './LoginScreen.styles';
+import { FORM_MAX_WIDTH } from '../../utils/layoutConstants';
 import {
   DEFAULT_TOAST_DURATION_MS,
   TOAST_EXIT_DURATION_MS,
@@ -119,6 +119,15 @@ function textInputs(root: renderer.ReactTestInstance) {
   return root.findAllByType(TextInput);
 }
 
+function headerView(tree: renderer.ReactTestRenderer) {
+  return tree.root
+    .findAllByType(View)
+    .find(
+      (view) =>
+        StyleSheet.flatten(view.props.style).backgroundColor === '#ECA508',
+    )!;
+}
+
 async function submitWith(root: renderer.ReactTestInstance, email: string) {
   const [emailInput, passwordInput] = textInputs(root);
   await act(async () => {
@@ -147,21 +156,22 @@ describe('LoginScreen', () => {
     mockSignIn.mockReset();
   });
 
-  it('renders the white wordmark on the brand header', async () => {
+  it('renders the charcoal wordmark on the brand header', async () => {
     const tree = await renderLoginScreen();
 
     const appName = tree.root.findByProps({ children: strings.auth.appName });
     const style = StyleSheet.flatten(appName.props.style);
 
-    expect(style.color).toBe(theme.palette.white);
-    expect(style.fontFamily).toBe(theme.fonts.semibold);
-    expect(style.fontSize).toBe(strings.styles.authHeader.wordmarkSize);
+    expect(style.color).toBe(theme.colors.onPrimary);
+    expect(style.fontFamily).toBe(theme.typography.family.display);
+    expect(style.fontSize).toBe(theme.typography.size[28]);
   }, 15000);
 
   it('renders the brand logo badge like the verify screen header', async () => {
     const tree = await renderLoginScreen();
 
-    const header = tree.root.findByProps({ testID: 'login-header' });
+    const image = tree.root.findByType(Image);
+    const header = headerView(tree);
     const headerStyle = StyleSheet.flatten(header.props.style);
     expect(headerStyle.backgroundColor).toBe('#ECA508');
     expect(headerStyle.paddingTop).toBe(strings.styles.authHeader.paddingTop);
@@ -169,7 +179,6 @@ describe('LoginScreen', () => {
       strings.styles.authHeader.paddingBottom,
     );
 
-    const image = tree.root.findByType(Image);
     const imageStyle = StyleSheet.flatten(image.props.style);
     expect(imageStyle.width).toBe(strings.styles.authHeader.iconWidth);
     expect(imageStyle.height).toBe(strings.styles.authHeader.iconHeight);
@@ -201,7 +210,9 @@ describe('LoginScreen', () => {
     expect(inputs.length).toBe(2);
     expect(inputs[0]!.props.testID).toBe('login-email-input');
     expect(inputs[0]!.props.keyboardType).toBe('email-address');
-    expect(inputs[0]!.props.placeholder).toBeUndefined();
+    expect(inputs[0]!.props.placeholder).toBe(
+      strings.auth.workEmailPlaceholder,
+    );
   });
 
   it('renders a masked password field and the sign-in action', async () => {
@@ -210,7 +221,7 @@ describe('LoginScreen', () => {
 
     expect(inputs[1]!.props.secureTextEntry).toBe(true);
     expect(inputs[1]!.props.testID).toBe('login-password-input');
-    expect(inputs[1]!.props.placeholder).toBeUndefined();
+    expect(inputs[1]!.props.placeholder).toBe(strings.auth.passwordPlaceholder);
     expect(
       tree.root.findByProps({ children: strings.auth.signIn }),
     ).toBeDefined();
@@ -226,9 +237,38 @@ describe('LoginScreen', () => {
         : submit.props.style,
     );
 
-    expect(style.backgroundColor).toBe(theme.colors.accent);
-    expect(style.borderRadius).toBe(radius.field);
-    expect(style.height).toBe(64);
+    expect(style.backgroundColor).toBe(theme.colors.black);
+    expect(style.borderRadius).toBe(radius.formControl);
+    expect(style.minHeight).toBe(
+      Math.round(theme.dimensions.authButtonHeight * 0.8),
+    );
+
+    const emailInput = tree.root.findByProps({ testID: 'login-email-input' });
+    expect(
+      StyleSheet.flatten(emailInput.findByType(TextInput).props.style).height,
+    ).toBe(Math.round(theme.dimensions.authInputHeight * 0.8));
+
+    const label = tree.root.findByProps({ children: strings.auth.signIn });
+    expect(StyleSheet.flatten(label.props.style).fontSize).toBe(
+      theme.typography.size.md,
+    );
+  });
+
+  it('keeps auth controls full-size on phone widths', async () => {
+    mockDimensions.mockReturnValue({ width: 480, height: 844 });
+    const tree = await renderLoginScreen();
+    const submit = tree.root.findByProps({ testID: 'login-submit' });
+    const buttonStyle = StyleSheet.flatten(
+      typeof submit.props.style === 'function'
+        ? submit.props.style({ pressed: false })
+        : submit.props.style,
+    );
+    const emailInput = tree.root.findByProps({ testID: 'login-email-input' });
+
+    expect(buttonStyle.minHeight).toBe(theme.dimensions.authButtonHeight);
+    expect(
+      StyleSheet.flatten(emailInput.findByType(TextInput).props.style).height,
+    ).toBe(theme.dimensions.authInputHeight);
   });
 
   it('waits for the session to be authenticated before navigating to the menu', async () => {
@@ -261,7 +301,6 @@ describe('LoginScreen', () => {
       'chaitanya@everest.engineering',
       'whatever-non-empty',
     );
-    // Still not authenticated: must NOT navigate to the menu (would bounce).
     await act(async () => {
       tree.update(
         <SafeAreaProvider
@@ -278,7 +317,6 @@ describe('LoginScreen', () => {
     });
     expect(mockReplace).not.toHaveBeenCalled();
 
-    // Session role resolves → navigate with the user role.
     mockSession.isAuthenticated = true;
     mockSession.role = 'user';
     await act(async () => {
@@ -384,13 +422,11 @@ describe('LoginScreen session-conflict continue-here', () => {
     await act(async () => {
       continueBtn.props.onPress();
     });
-    // Still not authenticated: must NOT bounce to the menu or sign-in.
     await act(async () => {
       tree.update(element());
     });
     expect(mockReplace).not.toHaveBeenCalled();
 
-    // Session role resolves → navigate.
     mockSession.isAuthenticated = true;
     mockSession.role = role;
     await act(async () => {
@@ -419,8 +455,6 @@ describe('LoginScreen session-conflict continue-here', () => {
       goBackBtn.props.onPress();
     });
 
-    // Closes the prompt, clears the login attempt on this device, and revokes
-    // the local Firebase sign-in without touching the other active session.
     expect(mockConflict.goBack).toHaveBeenCalled();
     expect(mockSession.clearSession).toHaveBeenCalled();
     expect(mockSignOutLocally).toHaveBeenCalled();
@@ -513,7 +547,7 @@ describe('LoginScreen validation UX', () => {
           .findByProps({ children: label })
           .parent!.findAllByType(Text)
           .map((node) => node.props.children);
-      const emailTexts = fieldTexts(strings.auth.emailLabel);
+      const emailTexts = fieldTexts(strings.auth.workEmailLabel);
       const passwordTexts = fieldTexts(strings.auth.passwordLabel);
 
       const passwordFieldError = [
@@ -548,7 +582,7 @@ describe('LoginScreen validation UX', () => {
         .findByProps({ children: label })
         .parent!.findAllByType(Text)
         .map((node) => node.props.children);
-    expect(fieldTexts(strings.auth.emailLabel)).toContain(
+    expect(fieldTexts(strings.auth.workEmailLabel)).toContain(
       strings.auth.errors.emailRequired,
     );
     expect(fieldTexts(strings.auth.passwordLabel)).toContain(
@@ -670,7 +704,6 @@ describe('LoginScreen validation UX', () => {
       submit.props.onPress();
     });
 
-    // Session resolves → navigate only once authenticated.
     mockSession.isAuthenticated = true;
     mockSession.role = 'user';
     await act(async () => {
@@ -745,7 +778,7 @@ describe('LoginScreen account-not-found toast', () => {
     );
 
     const emailFieldTexts = tree.root
-      .findByProps({ children: strings.auth.emailLabel })
+      .findByProps({ children: strings.auth.workEmailLabel })
       .parent!.findAllByType(Text)
       .map((node) => node.props.children);
     expect(emailFieldTexts).not.toContain(message);
@@ -827,7 +860,6 @@ describe('LoginScreen submission trust', () => {
       });
     });
 
-    // Session resolves → navigate only once authenticated.
     mockSession.isAuthenticated = true;
     mockSession.role = 'user';
     await act(async () => {
@@ -898,12 +930,14 @@ describe('LoginScreen theming & responsiveness', () => {
   it('keeps brand surfaces constant while flipping page tokens in dark mode', async () => {
     const dark = getTheme('dark');
     const tree = await renderLoginScreen('dark');
+    expect(dark.colors.authButton).toBe('#F5EDE2');
+    expect(dark.colors.authButtonText).toBe('#25231F');
 
     const views = tree.root.findAllByType(View);
     const screenStyle = StyleSheet.flatten(views[0]!.props.style);
     expect(screenStyle.backgroundColor).toBe(dark.colors.surface);
 
-    const header = tree.root.findByProps({ testID: 'login-header' });
+    const header = headerView(tree);
     expect(StyleSheet.flatten(header.props.style).backgroundColor).toBe(
       '#ECA508',
     );
@@ -914,11 +948,11 @@ describe('LoginScreen theming & responsiveness', () => {
         ? submit.props.style({ pressed: false })
         : submit.props.style,
     );
-    expect(submitStyle.backgroundColor).toBe(dark.colors.accent);
+    expect(submitStyle.backgroundColor).toBe(dark.colors.authButton);
 
     const label = tree.root.findByProps({ children: strings.auth.signIn });
     expect(StyleSheet.flatten(label.props.style).color).toBe(
-      theme.palette.white,
+      dark.colors.authButtonText,
     );
   });
 
@@ -930,7 +964,7 @@ describe('LoginScreen theming & responsiveness', () => {
       children: strings.auth.appName,
     });
     expect(StyleSheet.flatten(appName.props.style).fontSize).toBe(
-      strings.styles.authHeader.wordmarkSize,
+      theme.typography.size[28],
     );
   });
 
@@ -940,7 +974,7 @@ describe('LoginScreen theming & responsiveness', () => {
     const narrow = await renderLoginScreen();
 
     for (const tree of [wide, narrow]) {
-      const header = tree.root.findByProps({ testID: 'login-header' });
+      const header = headerView(tree);
       const headerStyle = StyleSheet.flatten(header.props.style);
       expect(headerStyle.backgroundColor).toBe('#ECA508');
       expect(headerStyle.height).toBeUndefined();
@@ -957,12 +991,12 @@ describe('LoginScreen theming & responsiveness', () => {
     expect(StyleSheet.flatten(form.props.style).maxWidth).toBe(FORM_MAX_WIDTH);
   });
 
-  it('keeps the button label white in light mode too', async () => {
+  it('uses charcoal button label text on amber in light mode', async () => {
     const tree = await renderLoginScreen('light');
 
     const label = tree.root.findByProps({ children: strings.auth.signIn });
     expect(StyleSheet.flatten(label.props.style).color).toBe(
-      theme.palette.white,
+      theme.colors.authButtonText,
     );
   });
 });
@@ -981,17 +1015,17 @@ describe('LoginScreen intro typography', () => {
     return currentTree!.root;
   }
 
-  it('styles the heading as a bold left-aligned Poppins at 34px #4A4A4A', async () => {
+  it('styles the heading as a compact, wide-layout Fraunces title', async () => {
     currentTree = await renderLoginScreen('light');
 
     const style = StyleSheet.flatten(
       findText(strings.auth.welcomeTitle).props.style,
     );
 
-    expect(style.fontFamily).toBe('Poppins_700Bold');
-    expect(style.fontSize).toBe(34);
-    expect(style.lineHeight).toBe(41);
-    expect(style.color).toBe('#4A4A4A');
+    expect(style.fontFamily).toBe(theme.typography.family.display);
+    expect(style.fontSize).toBe(theme.typography.size[28]);
+    expect(style.lineHeight).toBe(theme.typography.lineHeight[28]);
+    expect(style.color).toBe(theme.colors.heading);
     expect(style.textAlign).toBe('left');
   });
 
@@ -1001,21 +1035,22 @@ describe('LoginScreen intro typography', () => {
     const scroll = treeRoot().findByType(ScrollView);
     const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
 
-    expect(contentStyle.paddingTop).toBe(16);
+    expect(contentStyle.paddingTop).toBe(theme.spacing.xxl);
     expect(contentStyle.alignItems).toBe('center');
   });
 
-  it('styles the subtitle as a light sans-serif at 19px #A5A5A5, 11px under the heading', async () => {
+  it('styles the subtitle as readable Outfit body text under the heading', async () => {
     currentTree = await renderLoginScreen('light');
 
     const style = StyleSheet.flatten(
       findText(strings.auth.welcomeSubtitle).props.style,
     );
 
-    expect(style.fontFamily).toBe(theme.fonts.regular);
-    expect(style.fontSize).toBe(19);
-    expect(style.color).toBe('#A5A5A5');
-    expect(style.marginTop).toBe(11);
+    expect(style.fontFamily).toBe(theme.typography.family.regular);
+    expect(style.fontSize).toBe(theme.typography.size[14]);
+    expect(style.lineHeight).toBe(theme.typography.lineHeight[14]);
+    expect(style.color).toBe(theme.colors.textSecondary);
+    expect(style.marginTop).toBe(theme.spacing.sm);
     expect(style.textAlign).toBe('left');
   });
 

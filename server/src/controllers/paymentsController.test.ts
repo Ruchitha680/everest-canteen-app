@@ -10,7 +10,14 @@ import {
   PaymentProviderError,
   createCheckoutSession,
 } from '../services/paymentsService';
-import { paymentsController } from './paymentsController';
+import {
+  OrderValidationError,
+  resolvePaymentStatus,
+} from '../services/orderService';
+import {
+  paymentsController,
+  paymentsResolveController,
+} from './paymentsController';
 
 jest.mock('../services/paymentsService', () => ({
   createCheckoutSession: jest.fn(),
@@ -19,8 +26,13 @@ jest.mock('../services/paymentsService', () => ({
   MenuItemUnavailableError: class MenuItemUnavailableError extends Error {},
   PaymentProviderError: class PaymentProviderError extends Error {},
 }));
+jest.mock('../services/orderService', () => ({
+  resolvePaymentStatus: jest.fn(),
+  OrderValidationError: class OrderValidationError extends Error {},
+}));
 
 const mockCreateCheckoutSession = jest.mocked(createCheckoutSession);
+const mockResolvePaymentStatus = jest.mocked(resolvePaymentStatus);
 
 const SESSION_RESPONSE: CheckoutSessionResponse = {
   razorpayOrderId: 'order_RB58MiP5SPFYyM',
@@ -30,14 +42,18 @@ const SESSION_RESPONSE: CheckoutSessionResponse = {
   displayTotal: '₹20.98',
 };
 
-function buildApp(): Express {
+function buildApp(withUid = true, email?: string): Express {
   const app = express();
   app.use(express.json());
-  app.use((req, _res, next) => {
-    (req as { uid?: string }).uid = 'user-1';
-    next();
-  });
+  if (withUid) {
+    app.use((req, _res, next) => {
+      (req as { uid?: string; email?: string }).uid = 'user-1';
+      (req as { uid?: string; email?: string }).email = email;
+      next();
+    });
+  }
   app.post('/api/v1/payments/order', paymentsController);
+  app.post('/api/v1/payments/resolve', paymentsResolveController);
   app.use(errorHandler);
   return app;
 }
@@ -59,9 +75,48 @@ describe('paymentsController', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toStrictEqual(SESSION_RESPONSE);
-    expect(mockCreateCheckoutSession).toHaveBeenCalledWith('user-1', [
-      { itemId: 'x', quantity: 2 },
-    ]);
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      'user-1',
+      [{ itemId: 'x', quantity: 2 }],
+      undefined,
+      undefined,
+    );
+  });
+
+  it('forwards the authenticated email to the checkout session', async () => {
+    app = buildApp(true, 'customer@example.com');
+    mockCreateCheckoutSession.mockResolvedValue(SESSION_RESPONSE);
+
+    const res = await request(app)
+      .post('/api/v1/payments/order')
+      .send({ items: [{ itemId: 'x', quantity: 2 }] });
+
+    expect(res.status).toBe(200);
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      'user-1',
+      [{ itemId: 'x', quantity: 2 }],
+      undefined,
+      'customer@example.com',
+    );
+  });
+
+  it('forwards an order-level cooking request from the body', async () => {
+    mockCreateCheckoutSession.mockResolvedValue(SESSION_RESPONSE);
+
+    const res = await request(app)
+      .post('/api/v1/payments/order')
+      .send({
+        items: [{ itemId: 'x', quantity: 2 }],
+        cookingRequest: 'less spicy',
+      });
+
+    expect(res.status).toBe(200);
+    expect(mockCreateCheckoutSession).toHaveBeenCalledWith(
+      'user-1',
+      [{ itemId: 'x', quantity: 2 }],
+      'less spicy',
+      undefined,
+    );
   });
 
   it('maps domain errors to their contract statuses', async () => {
@@ -99,6 +154,86 @@ describe('paymentsController', () => {
     mockCreateCheckoutSession.mockRejectedValue(new Error('boom'));
 
     const res = await request(app).post('/api/v1/payments/order').send({});
+
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('INTERNAL');
+  });
+
+  it('rejects with 401 when no uid is present', async () => {
+    const noUidApp = buildApp(false);
+
+    const res = await request(noUidApp)
+      .post('/api/v1/payments/order')
+      .send({ items: [] });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHORIZED');
+    expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('paymentsResolveController', () => {
+  let app: Express;
+  const resolved = {
+    paid: true as const,
+    orderId: 'ORD-1',
+  };
+
+  beforeEach(() => {
+    app = buildApp();
+    mockResolvePaymentStatus.mockReset();
+  });
+
+  it('returns the resolved payment status on success', async () => {
+    mockResolvePaymentStatus.mockResolvedValue(resolved);
+
+    const res = await request(app)
+      .post('/api/v1/payments/resolve')
+      .send({ razorpayOrderId: 'order_abc', fcmToken: 'tok-1' });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toStrictEqual(resolved);
+    expect(mockResolvePaymentStatus).toHaveBeenCalledWith(
+      'order_abc',
+      'user-1',
+      {
+        email: undefined,
+        fcmToken: 'tok-1',
+      },
+    );
+  });
+
+  it('maps validation failures to a 400 envelope', async () => {
+    mockResolvePaymentStatus.mockRejectedValue(
+      new OrderValidationError('Invalid payment signature'),
+    );
+
+    const res = await request(app)
+      .post('/api/v1/payments/resolve')
+      .send({ razorpayOrderId: 'order_abc' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION');
+  });
+
+  it('rejects with 401 when no uid is present', async () => {
+    const noUidApp = buildApp(false);
+
+    const res = await request(noUidApp)
+      .post('/api/v1/payments/resolve')
+      .send({ razorpayOrderId: 'order_abc' });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHORIZED');
+    expect(mockResolvePaymentStatus).not.toHaveBeenCalled();
+  });
+
+  it('surfaces unexpected failures as 500 INTERNAL via errorHandler', async () => {
+    mockResolvePaymentStatus.mockRejectedValue(new Error('boom'));
+
+    const res = await request(app)
+      .post('/api/v1/payments/resolve')
+      .send({ razorpayOrderId: 'order_abc' });
 
     expect(res.status).toBe(500);
     expect(res.body.error.code).toBe('INTERNAL');

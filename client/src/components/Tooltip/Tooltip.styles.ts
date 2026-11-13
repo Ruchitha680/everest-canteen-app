@@ -28,7 +28,6 @@ export function createStyles(theme: Theme) {
       ...theme.shadow,
       zIndex: 20,
     },
-    // Host-overlay variant: no `bottom: '100%'` anchor (the host sets top/left).
     bubblePlain: {
       position: 'absolute',
       minWidth: 120,
@@ -43,23 +42,30 @@ export function createStyles(theme: Theme) {
     },
     arrow: {
       position: 'absolute',
-      bottom: -arrowSize,
       alignSelf: 'center',
       width: 0,
       height: 0,
       borderLeftWidth: arrowSize,
       borderRightWidth: arrowSize,
-      borderTopWidth: arrowSize,
       borderLeftColor: 'transparent',
       borderRightColor: 'transparent',
+    },
+    arrowAbove: {
+      bottom: -arrowSize,
+      borderTopWidth: arrowSize,
       borderTopColor: bubbleBg,
+    },
+    arrowBelow: {
+      top: -arrowSize,
+      borderBottomWidth: arrowSize,
+      borderBottomColor: bubbleBg,
     },
     text: {
       color: bubbleText,
       fontSize: theme.typography.size.xs,
-      lineHeight: theme.typography.size.sm + 2,
+      lineHeight: theme.typography.lineHeight[12],
       textAlign: 'center',
-      fontFamily: theme.fonts.medium,
+      fontFamily: theme.typography.family.medium,
     },
   });
 }

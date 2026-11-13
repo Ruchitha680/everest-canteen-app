@@ -1,6 +1,5 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
-import { fonts } from '../../theme/fonts';
 
 export const createStyles = ({
   colors,
@@ -19,7 +18,7 @@ export const createStyles = ({
       justifyContent: 'space-between',
       backgroundColor: colors.surface,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: colors.inputBorder,
       borderRadius: radius.field,
       paddingVertical: spacing.md - 2,
       paddingHorizontal: spacing.lg,
@@ -27,17 +26,13 @@ export const createStyles = ({
     },
     value: {
       flex: 1,
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.text,
     },
     placeholder: {
-      color: colors.muted,
+      color: colors.placeholder,
     },
-    /* Root layer rendered inline inside the hosting read (not a detached
-       Modal) so the dropdown stays visually within the form card on mobile.
-       Absolutely positioned so it overlays the surrounding content without
-       affecting layout flow. */
     dropdownLayer: {
       position: 'absolute',
       top: 0,
@@ -46,8 +41,6 @@ export const createStyles = ({
       bottom: 0,
       zIndex: 10,
     },
-    /* Invisible full-card press-catcher; taps anywhere outside the option
-       list close it. Sat below the list but above the card's content. */
     dropdownBackdrop: {
       position: 'absolute',
       top: 0,
@@ -56,21 +49,18 @@ export const createStyles = ({
       bottom: 0,
       zIndex: 10,
     },
-    /* Floating card positioned at the trigger's local coordinates inside the
-       hosting read — above the backdrop — scrolling internally past its cap. */
     list: {
       position: 'absolute',
       zIndex: 20,
-      backgroundColor: colors.card,
+      backgroundColor: colors.inputBg,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: colors.inputBorder,
       borderRadius: radius.control,
       overflow: 'hidden',
       ...shadow,
       elevation: 8,
     },
-    /* Neutralizes the inline-anchor leftovers (`right`, margin) since the
-       floating layer positions purely by measured left/width/top|bottom. */
+
     listFloating: {
       right: undefined,
       marginTop: 0,
@@ -87,7 +77,7 @@ export const createStyles = ({
     },
     optionLabel: {
       flex: 1,
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.text,
     },

@@ -4,52 +4,59 @@ import type { Theme } from '../../../../theme/theme';
 interface AppHeaderStyleParams {
   compact: boolean;
   topInset: number;
+  gutter?: number;
 }
 
 export const createStyles = (
-  { colors, radius, spacing, typography, fonts, dimensions }: Theme,
-  { compact, topInset }: AppHeaderStyleParams,
+  { colors, radius, spacing, typography, dimensions }: Theme,
+  { compact, topInset, gutter = spacing.xl }: AppHeaderStyleParams,
 ) =>
   StyleSheet.create({
     header: {
-      paddingTop: (compact ? spacing.md : spacing.xl) + topInset,
-      paddingBottom: spacing.md,
+      paddingTop: spacing.xl + topInset,
+      paddingBottom: spacing.sm,
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.md,
+      minHeight: dimensions.avatarSize,
+      gap: compact ? spacing.sm : spacing.md,
+      paddingVertical: spacing.xs,
     },
     greetingBlock: {
       flex: 1,
       flexShrink: 1,
-      gap: 2,
+      minWidth: 0,
+      gap: spacing.xs,
     },
     greeting: {
-      fontFamily: fonts.bold,
-      fontSize: compact ? typography.size.lg : typography.size.xl,
-      color: colors.heading,
+      ...(compact
+        ? typography.textStyles.headerGreetingCompact
+        : typography.textStyles.headerGreeting),
+      letterSpacing: typography.letterSpacing.tight,
     },
     subtitle: {
-      fontFamily: typography.family.medium,
-      fontSize: typography.size.sm,
-      color: colors.muted,
+      ...typography.textStyles.headerSubtitle,
+      letterSpacing: typography.letterSpacing.normal,
     },
     navRow: {
       flexDirection: 'row',
+      alignItems: 'center',
       gap: spacing.sm,
     },
     navPill: {
+      position: 'relative',
+      overflow: 'visible',
       borderRadius: radius.statusPill,
       paddingVertical: spacing.sm - 2,
       paddingHorizontal: spacing.md,
-      backgroundColor: colors.card,
+      backgroundColor: colors.navBg,
       borderWidth: 1,
       borderColor: colors.border,
     },
     navPillActive: {
-      backgroundColor: colors.accentSoft,
-      borderColor: colors.accentSoft,
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
     },
     navPillDisabled: {
       opacity: 0.5,
@@ -57,26 +64,50 @@ export const createStyles = (
     navLabel: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
-      color: colors.inactiveTab,
+      color: colors.muted,
     },
-    ordersDot: {
+    ordersBadge: {
       position: 'absolute',
-      top: 4,
-      right: 6,
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-      backgroundColor: colors.splashBackground,
+      top: dimensions.bottomTabBarBadgeTopOffset,
+      right: dimensions.bottomTabBarBadgeRightInset,
+      minWidth: dimensions.bottomTabBarBadgeMinSize,
+      height: dimensions.bottomTabBarBadgeMinSize,
+      paddingHorizontal: spacing.xs,
+      borderRadius: radius.statusPill,
+      backgroundColor: colors.navBadgeBg,
+      boxShadow: [
+        {
+          offsetX: 0,
+          offsetY: 0,
+          blurRadius: 0,
+          spreadDistance: dimensions.bottomTabBarBadgeRingWidth,
+          color: colors.navBadgeRing,
+        },
+      ],
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
     },
-    ordersDotWarning: {
-      backgroundColor: colors.danger,
+    ordersBadgeText: {
+      flexShrink: 0,
+      fontFamily: typography.family.bold,
+      fontSize: typography.size[12],
+      lineHeight: typography.lineHeight[12],
+      color: colors.navBadgeText,
     },
     navLabelActive: {
-      fontFamily: fonts.bold,
-      color: colors.accent,
+      fontFamily: typography.family.semibold,
+      color: colors.onPrimary,
     },
     navLabelDisabled: {
       color: colors.muted,
+    },
+    rightGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 0,
+      flexWrap: 'nowrap',
+      gap: spacing.sm,
     },
     avatar: {
       width: dimensions.avatarSize,
@@ -87,9 +118,9 @@ export const createStyles = (
       justifyContent: 'center',
     },
     avatarInitial: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.display,
       fontSize: typography.size.md,
-      color: colors.textPrimary,
+      color: colors.textOnAccent,
     },
     skeletonNameShape: {
       alignSelf: 'flex-start',
@@ -108,6 +139,6 @@ export const createStyles = (
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: gutter,
     },
   });

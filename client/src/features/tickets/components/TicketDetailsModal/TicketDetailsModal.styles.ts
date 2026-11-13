@@ -2,41 +2,48 @@ import { Platform, StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  fonts,
-  spacing,
-  radius,
-  typography,
-  palette,
-}: Theme) =>
+export const createStyles = (
+  { colors, spacing, radius, typography, palette }: Theme,
+  sheetMaxHeight?: number,
+) =>
   StyleSheet.create({
     sheet: {
       gap: spacing.md,
       paddingBottom: spacing.sm,
+      maxHeight: sheetMaxHeight,
+      overflow: 'hidden',
+      flexShrink: 0.5,
     },
     heading: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.lg,
-      color: colors.heading,
+      ...typography.textStyles.modalHeading,
     },
     headerRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
+      flexShrink: 0,
     },
     message: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.muted,
     },
     errorText: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.xs,
       color: colors.error,
     },
     content: {
       gap: spacing.md,
+      flexGrow: 1,
+      flexShrink: 1,
+    },
+    scroll: {
+      flexGrow: 1,
+      flexShrink: 1,
+    },
+    footer: {
+      flexShrink: 0,
     },
     rows: {
       flexDirection: 'column',
@@ -45,7 +52,7 @@ export const createStyles = ({
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: spacing.md,
-      paddingVertical: spacing.sm,
+      paddingVertical: spacing.md,
     },
     divider: {
       height: StyleSheet.hairlineWidth,
@@ -57,38 +64,30 @@ export const createStyles = ({
     detailLabel: {
       ...typography.wrap,
       flex: 1,
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
       color: colors.muted,
     },
     detailValue: {
       ...typography.wrap,
       flex: 2,
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.text,
     },
-    statusBadge: {
-      alignSelf: 'flex-start',
-      borderRadius: radius.statusPill,
-      paddingHorizontal: spacing.md + 2,
-      paddingVertical: spacing.xs + 2,
+    descriptionBlock: {
+      gap: spacing.sm,
+      padding: spacing.md,
+      marginTop: spacing.xs,
+      borderRadius: radius.field,
+      backgroundColor: colors.inputBg,
     },
-    statusOpen: {
-      backgroundColor: colors.lightDelete,
-    },
-    statusResolved: {
-      backgroundColor: colors.lightGreen,
-    },
-    statusBadgeText: {
-      fontFamily: fonts.semibold,
+    descriptionValue: {
+      ...typography.wrap,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
-    },
-    statusOpenText: {
-      color: colors.error,
-    },
-    statusResolvedText: {
-      color: colors.green,
+      lineHeight: typography.lineHeight[16],
+      color: colors.text,
     },
     loadingOverlay: {
       flex: 1,
@@ -98,7 +97,7 @@ export const createStyles = ({
       backgroundColor: colors.overlay,
     },
     loadingLabel: {
-      fontFamily: fonts.medium,
+      fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
       color: colors.muted,
     },
@@ -112,3 +111,5 @@ export const createStyles = ({
       borderRadius: radius.button,
     },
   });
+
+export type TicketDetailsStyles = ReturnType<typeof createStyles>;

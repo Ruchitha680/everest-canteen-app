@@ -1,7 +1,8 @@
 import { act } from 'react';
-import { Dimensions, Text } from 'react-native';
+import { Dimensions, Modal, Platform, StyleSheet, Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { spacing } from '../../theme/spacing';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { AppModal } from './AppModal';
 
@@ -50,6 +51,12 @@ function pressOverlay(
   });
 }
 
+async function flushClose() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 260));
+  });
+}
+
 async function renderPanelWithLayout(
   tree: renderer.ReactTestRenderer,
   layout = PANEL_LAYOUT,
@@ -60,6 +67,38 @@ async function renderPanelWithLayout(
     });
   });
   return tree;
+}
+
+async function settleAndroidSheet(tree: renderer.ReactTestRenderer) {
+  await act(async () => {
+    tree.root.findByProps({ testID: 'bottom-sheet-avoid' }).props.onLayout({
+      nativeEvent: {
+        layout: {
+          x: 0,
+          y: 0,
+          width: 400,
+          height: Dimensions.get('screen').height,
+        },
+      },
+    });
+  });
+}
+
+async function renderOnAndroid(
+  overrides: Partial<React.ComponentProps<typeof AppModal>> = {},
+) {
+  const descriptor = Object.getOwnPropertyDescriptor(Platform, 'OS');
+  Object.defineProperty(Platform, 'OS', {
+    configurable: true,
+    value: 'android',
+  });
+  try {
+    return await renderModal(overrides, 400);
+  } finally {
+    if (descriptor) {
+      Object.defineProperty(Platform, 'OS', descriptor);
+    }
+  }
 }
 
 describe('AppModal', () => {
@@ -76,6 +115,8 @@ describe('AppModal', () => {
     await renderPanelWithLayout(tree);
 
     await pressOverlay(tree, 200, 40);
+    expect(closeCalls).toBe(0);
+    await flushClose();
 
     expect(closeCalls).toBe(1);
   });
@@ -110,6 +151,8 @@ describe('AppModal', () => {
     expect(closeCalls).toBe(0);
 
     await pressOverlay(tree, 200, 40);
+    expect(closeCalls).toBe(0);
+    await flushClose();
     expect(closeCalls).toBe(1);
   });
 
@@ -123,6 +166,52 @@ describe('AppModal', () => {
         expect.objectContaining({ justifyContent: 'flex-end' }),
       ]),
     );
+  });
+
+  it('lets the Android sheet reach the screen bottom edge', async () => {
+    const tree = await renderOnAndroid();
+
+    const modal = tree.root.findByType(Modal);
+    expect(modal.props.statusBarTranslucent).toBe(true);
+    expect(modal.props.navigationBarTranslucent).toBe(true);
+  });
+
+  it('keeps the Android sheet anchored to the bottom with one bottom inset', async () => {
+    const tree = await renderOnAndroid();
+    await settleAndroidSheet(tree);
+
+    expect(StyleSheet.flatten(panelOf(tree).props.style)?.paddingBottom).toBe(
+      spacing.lg,
+    );
+    expect(
+      tree.root.findByProps({ testID: 'bottom-sheet-avoid' }).props.style,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ justifyContent: 'flex-end' }),
+      ]),
+    );
+  });
+
+  it('waits for Android full-height layout before rendering the sheet', async () => {
+    const tree = await renderOnAndroid();
+
+    expect(
+      tree.root.findAllByProps({ testID: 'bottom-sheet-slide' }),
+    ).toHaveLength(0);
+    await settleAndroidSheet(tree);
+    expect(
+      tree.root.findAllByProps({ testID: 'bottom-sheet-slide' }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('bounds the sheet slide so tall content can scroll', async () => {
+    const tree = await renderModal({}, 400);
+
+    expect(
+      StyleSheet.flatten(
+        tree.root.findByProps({ testID: 'bottom-sheet-slide' }).props.style,
+      )?.maxHeight,
+    ).toBe('100%');
   });
 
   it('presents as a centered dialog above the mobile breakpoint', async () => {
@@ -143,6 +232,72 @@ describe('AppModal', () => {
     } finally {
       act(() => {
         Dimensions.set({ window: original });
+      });
+    }
+  });
+
+  it('centres a requested dialog with edge gutters on a phone viewport', async () => {
+    const originalWindow = Dimensions.get('window');
+    const viewportWidth = 393;
+    act(() => {
+      Dimensions.set({
+        window: { ...originalWindow, width: viewportWidth },
+      });
+    });
+    try {
+      const tree = await renderModal(
+        { presentation: 'dialog', maxWidth: 420 },
+        viewportWidth,
+      );
+
+      expect(
+        tree.root.findByProps({ testID: 'bottom-sheet-avoid' }).props.style,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ justifyContent: 'center' }),
+        ]),
+      );
+      expect(panelOf(tree).props.style).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            maxWidth: viewportWidth - spacing.xl * 2,
+          }),
+        ]),
+      );
+    } finally {
+      act(() => {
+        Dimensions.set({ window: originalWindow });
+      });
+    }
+  });
+
+  it('keeps an explicit dialog width inside the viewport gutters', async () => {
+    const originalWindow = Dimensions.get('window');
+    const originalOS = Platform.OS;
+    const viewportWidth = 393;
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    act(() => {
+      Dimensions.set({
+        window: { ...originalWindow, width: viewportWidth },
+      });
+    });
+    try {
+      const tree = await renderModal({ maxWidth: 420 }, viewportWidth);
+
+      expect(panelOf(tree).props.style).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            maxWidth: viewportWidth - spacing.xl * 2,
+          }),
+        ]),
+      );
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        value: originalOS,
+        configurable: true,
+      });
+      act(() => {
+        Dimensions.set({ window: originalWindow });
       });
     }
   });

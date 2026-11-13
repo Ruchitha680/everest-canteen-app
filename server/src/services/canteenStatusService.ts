@@ -5,17 +5,10 @@ import { emitCanteenStatusChange } from './canteenStatusEvents';
 import { resolveStoreMode, warnInMemoryOnce } from './storeMode';
 import { ValidationError, withFirestore } from './menuService';
 
-/**
- * Service-level Open/Paused state for the canteen (spec 006 toggle made
- * durable by spec 007's shared store). One document drives every client:
- * the chef flips it, users see the paused screen without a reload.
- */
-
 const STATUS_DOC_PATH = ['config', 'serviceStatus'] as const;
 
 let memoryStatus: CanteenStatus = 'open';
 
-/** Test-only: resets the dev-only in-memory status between scenarios. */
 export function __resetCanteenStatusForTests(): void {
   memoryStatus = 'open';
 }

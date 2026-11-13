@@ -1,8 +1,12 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useMemo } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import { AppModal } from '../../../../components/AppModal/AppModal';
+import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useResponsive } from '../../../../utils/responsive';
 import { createStyles } from './ConfirmDialog.styles';
 
 interface ConfirmDialogProps {
@@ -11,8 +15,10 @@ interface ConfirmDialogProps {
   message: string;
   confirmLabel: string;
   cancelLabel: string;
-  loading: boolean;
-  error: string | null;
+  loading?: boolean;
+  loadingTitle?: string;
+  loadingMessage?: string;
+  error?: string | null;
   errorTitle?: string;
   icon?: string;
   onConfirm: () => void;
@@ -26,8 +32,10 @@ export function ConfirmDialog({
   message,
   confirmLabel,
   cancelLabel,
-  loading,
-  error,
+  loading = false,
+  loadingTitle,
+  loadingMessage,
+  error = null,
   errorTitle,
   icon = 'alert-circle',
   onConfirm,
@@ -35,10 +43,20 @@ export function ConfirmDialog({
   onOk,
 }: ConfirmDialogProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const responsive = useResponsive();
+  const styles = useMemo(
+    () => createStyles(theme, responsive),
+    [theme, responsive],
+  );
 
   return (
-    <AppModal visible={visible} onClose={onCancel}>
+    <AppModal
+      visible={visible}
+      onClose={loading ? () => {} : onCancel}
+      closeOnOutsidePress={!loading}
+      maxWidth={theme.dimensions.modalConfirmMaxWidth}
+      presentation="dialog"
+    >
       <View style={styles.content} testID="confirm-dialog">
         <View style={styles.iconCircle}>
           {loading ? (
@@ -52,9 +70,15 @@ export function ConfirmDialog({
           )}
         </View>
         <Text style={styles.title}>
-          {error ? (errorTitle ?? title) : title}
+          {error
+            ? (errorTitle ?? title)
+            : loading
+              ? (loadingTitle ?? title)
+              : title}
         </Text>
-        <Text style={styles.message}>{error ?? message}</Text>
+        <Text style={styles.message}>
+          {error ?? (loading ? (loadingMessage ?? message) : message)}
+        </Text>
         <View style={styles.actions}>
           {error ? (
             <Pressable
@@ -64,7 +88,7 @@ export function ConfirmDialog({
               onPress={onOk}
               hitSlop={8}
             >
-              <Text style={styles.confirmLabel}>OK</Text>
+              <Text style={styles.confirmLabel}>{strings.common.ok}</Text>
             </Pressable>
           ) : (
             <>
@@ -87,7 +111,7 @@ export function ConfirmDialog({
                 hitSlop={8}
               >
                 {loading ? (
-                  <ActivityIndicator color={theme.colors.textPrimary} />
+                  <ActivityIndicator color={theme.colors.textOnAccent} />
                 ) : (
                   <Text style={styles.confirmLabel}>{confirmLabel}</Text>
                 )}

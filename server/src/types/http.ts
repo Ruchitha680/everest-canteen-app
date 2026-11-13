@@ -24,6 +24,7 @@ export type ApiErrorCode =
   | 'EMAIL_ALREADY_REGISTERED'
   | 'UNAUTHORIZED'
   | 'MENU_STORE_UNAVAILABLE'
+  | 'PHOTO_STORAGE_UNAVAILABLE'
   | 'ONGOING_ORDERS'
   | 'INVALID_TOKEN'
   | 'SESSION_NOT_FOUND'
@@ -32,7 +33,9 @@ export type ApiErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'INVALID_ENCRYPTED_PASSWORD'
   | 'ACCOUNT_DISABLED'
-  | 'WEAK_PASSWORD';
+  | 'WEAK_PASSWORD'
+  | 'UNPROCESSABLE'
+  | 'PAYMENT_NOT_CAPTURED';
 
 export interface ApiErrorResponse {
   error: {

@@ -206,8 +206,11 @@ describe('ForgotPasswordScreen', () => {
     findText(root, strings.auth.passwordReset.sentBody);
     expect(mockReplace).not.toHaveBeenCalled();
     expect(
-      root.findAllByProps({ testID: 'forgot-back-to-sign-in' }).length,
+      root.findAllByProps({ testID: 'forgot-back-to-login' }).length,
     ).toBeGreaterThan(0);
+    expect(
+      root.findAllByProps({ testID: 'forgot-back-to-sign-in' }),
+    ).toHaveLength(0);
     expect(
       root.findAllByProps({
         accessibilityLabel: strings.auth.passwordReset.emailLabel,
@@ -222,7 +225,7 @@ describe('ForgotPasswordScreen', () => {
 
     const root = await renderScreen();
     const backButton = root.findByProps({
-      testID: 'forgot-back-to-sign-in',
+      testID: 'forgot-back-to-login',
     });
 
     await act(async () => {

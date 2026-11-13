@@ -1,50 +1,52 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  fonts,
-}: Theme) =>
+export const createStyles = (
+  { colors, palette, radius, spacing, typography }: Theme,
+  isDark = false,
+) =>
   StyleSheet.create({
     pill: {
+      minHeight: 40,
       flexDirection: 'row',
       alignItems: 'center',
-      alignSelf: 'flex-end',
-      gap: spacing.xs,
-      backgroundColor: colors.accentSoft,
-      borderRadius: radius.statusPill,
-      paddingVertical: spacing.xs,
-      paddingHorizontal: spacing.sm,
+      justifyContent: 'center',
+      backgroundColor: 'transparent',
+      borderWidth: 1,
+      borderColor: colors.text,
+      borderRadius: radius.control,
+      paddingVertical: 2,
+      paddingHorizontal: spacing.xs,
     },
     pillDisabled: {
       backgroundColor: colors.actionBg,
     },
     step: {
+      width: 28,
+      height: 26,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: spacing.xs - 1,
-      paddingHorizontal: spacing.xs + 1,
     },
     actionDisabled: {
       opacity: 0.4,
     },
     symbol: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.sm + 2,
-      color: colors.accent,
-      lineHeight: typography.size.md + 4,
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size[16],
+      color: isDark ? palette.white : colors.text,
+      lineHeight: typography.lineHeight[16],
+    },
+    incrementSymbol: {
+      color: isDark ? palette.white : palette.black,
     },
     textDisabled: {
       color: colors.disabled,
     },
     count: {
-      minWidth: 17,
+      minWidth: 20,
       textAlign: 'center',
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
-      color: colors.accent,
+      color: colors.text,
     },
   });

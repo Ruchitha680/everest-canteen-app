@@ -45,9 +45,9 @@ describe('profileService', () => {
 
   describe('resolveIdentityEmail', () => {
     it('prefers the authenticated Firebase email for users', () => {
-      mockGetAuthenticatedEmail.mockReturnValue('Divya@Everest.Engineering');
+      mockGetAuthenticatedEmail.mockReturnValue('Test@Everest.Engineering');
 
-      expect(resolveIdentityEmail('user')).toBe('divya@everest.engineering');
+      expect(resolveIdentityEmail('user')).toBe('test@everest.engineering');
     });
 
     it('falls back to the pending registration email for users', () => {
@@ -106,7 +106,7 @@ describe('profileService', () => {
 
   describe('deriveInitial', () => {
     it('uses the first letter of the display name uppercased', () => {
-      expect(deriveInitial('divya', 'user')).toBe('D');
+      expect(deriveInitial('member', 'user')).toBe('M');
       expect(deriveInitial('Chef Ramesh', 'chef')).toBe('C');
     });
 
@@ -122,27 +122,27 @@ describe('profileService', () => {
       mockApiGet.mockResolvedValue({
         user: {
           uid: 'uid-1',
-          fullName: 'Divya Swarupa',
-          email: 'divya@everest.engineering',
+          fullName: 'Test Member',
+          email: 'member@everest.engineering',
           phoneNumber: '+911234567890',
         },
       });
 
       const view = await fetchProfileByEmail(
-        ' Divya@Everest.Engineering ',
+        ' Test@Everest.Engineering ',
         'user',
       );
 
       expect(mockApiGet).toHaveBeenCalledWith(
-        '/api/v1/users/profile?email=divya%40everest.engineering',
+        '/api/v1/users/profile?email=test%40everest.engineering',
         { authToken: 'token-1' },
       );
       expect(view).toEqual({
         role: 'user',
         uid: 'uid-1',
-        initial: 'D',
-        displayName: 'Divya Swarupa',
-        email: 'divya@everest.engineering',
+        initial: 'T',
+        displayName: 'Test Member',
+        email: 'test@everest.engineering',
         phoneNumber: '+911234567890',
       });
     });
@@ -151,16 +151,16 @@ describe('profileService', () => {
       mockApiGet.mockResolvedValue({
         user: {
           uid: 'u1',
-          email: 'divya@everest.engineering',
-          fullName: 'Divya Swarupa',
+          email: 'member@everest.engineering',
+          fullName: 'Test Member',
           phoneNumber: null,
         },
       });
 
-      await fetchProfileByEmail('divya@everest.engineering', 'user');
+      await fetchProfileByEmail('member@everest.engineering', 'user');
 
       expect(mockApiGet).toHaveBeenCalledWith(
-        '/api/v1/users/profile?email=divya%40everest.engineering',
+        '/api/v1/users/profile?email=member%40everest.engineering',
         { authToken: 'token-1' },
       );
     });
@@ -222,8 +222,8 @@ describe('profileService', () => {
       });
       mockApiGet.mockReturnValue(pending);
 
-      const first = fetchProfileByEmail('divya@everest.engineering', 'user');
-      const second = fetchProfileByEmail('divya@everest.engineering', 'user');
+      const first = fetchProfileByEmail('member@everest.engineering', 'user');
+      const second = fetchProfileByEmail('member@everest.engineering', 'user');
 
       await Promise.resolve();
       await Promise.resolve();
@@ -242,14 +242,14 @@ describe('profileService', () => {
 
       await saveProfileEdits({
         uid: ' uid-9 ',
-        fullName: '  Divya Swarupa  ',
+        fullName: '  Test Member  ',
         phoneNumber: ' +911234567890 ',
       });
 
       expect(mockApiPatch).toHaveBeenCalledWith(
         '/api/v1/users/profile',
         {
-          fullName: 'Divya Swarupa',
+          fullName: 'Test Member',
           phoneNumber: '1234567890',
         },
         { authToken: 'token-1' },

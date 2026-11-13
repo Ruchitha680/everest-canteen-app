@@ -1,23 +1,18 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  fonts,
-}: Theme) =>
+export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
     pill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      backgroundColor: colors.card,
+      minHeight: 44,
+      backgroundColor: colors.chipOffBg,
       borderWidth: 1,
-      borderColor: colors.inactiveCategoryBorder,
+      borderColor: colors.border,
       borderRadius: radius.category,
-      paddingVertical: spacing.sm + 2,
+      paddingVertical: spacing.sm + 1,
       paddingHorizontal: spacing.lg,
     },
     pillActive: {
@@ -28,15 +23,15 @@ export const createStyles = ({
       opacity: 0.8,
     },
     emoji: {
-      fontSize: typography.size.sm,
+      fontSize: typography.size.md,
     },
     label: {
       fontFamily: typography.family.medium,
       fontSize: typography.size.sm,
-      color: colors.textSecondary,
+      color: colors.chipOffText,
     },
     labelActive: {
-      fontFamily: fonts.bold,
+      fontFamily: typography.family.semibold,
       color: colors.textOnAccent,
     },
   });

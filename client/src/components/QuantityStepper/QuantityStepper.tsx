@@ -1,13 +1,23 @@
+import { AppText as Text } from '../AppText/AppText';
+import { useMemo, useRef } from 'react';
 import {
   Pressable,
-  Text,
   View,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
-import { useTheme } from '../../theme/ThemeProvider';
+import { motion } from '../../theme/motion';
+import strings from '../../constants/strings.json';
+import { useActiveColorScheme, useTheme } from '../../theme/ThemeProvider';
+import { haptics } from '../../utils/haptics';
 import { Tooltip } from '../Tooltip/Tooltip';
 import { createStyles } from './QuantityStepper.styles';
 
@@ -17,48 +27,63 @@ export interface QuantityStepperStyleOverrides {
   count?: StyleProp<TextStyle>;
 }
 
-interface QuantityStepperProps {
+export interface QuantityStepperProps {
   quantity: number;
   onIncrement: () => void;
   onDecrement: () => void;
   disabled?: boolean;
-  /** Hard floor: "−" no-ops (and renders disabled) at this count. */
   min?: number;
-  /** Hard ceiling: "+" no-ops (and renders disabled) at this count. */
+  allowEmpty?: boolean;
+  collapseAtMin?: boolean;
   max?: number;
-  /** Optional explanation shown on the "−" button when it is disabled at the
-   *  minimum bound. */
   minTooltip?: string;
-  /** Optional explanation shown on the "+" button when it is disabled at the
-   *  maximum bound. */
   maxTooltip?: string;
+  tooltipMaxWidth?: number;
   testID?: string;
   styleOverrides?: QuantityStepperStyleOverrides;
 }
 
-/**
- * Compact − / count / + pill anchored to the bottom-right of an item card,
- * feeding the shared cart. Quantity is clamped at zero by the cart context,
- * so rapid taps can never go negative (spec 006). Optional min/max bounds
- * disable the corresponding button at the edges (e.g. the Min Qty field's
- * 1–20 range) without changing any other behavior.
- */
 export function QuantityStepper({
   quantity,
   onIncrement,
   onDecrement,
   disabled = false,
   min,
+  allowEmpty = false,
+  collapseAtMin = false,
   max,
   minTooltip,
   maxTooltip,
+  tooltipMaxWidth,
   testID = 'quantity-stepper',
   styleOverrides,
 }: QuantityStepperProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
-  const atMin = min !== undefined && quantity <= min;
+  const activeScheme = useActiveColorScheme();
+  const styles = useMemo(
+    () => createStyles(theme, activeScheme === 'dark'),
+    [theme, activeScheme],
+  );
+
+  const enforcedMin = min !== undefined && min > 1;
+  const effectiveMin = allowEmpty ? (enforcedMin ? (min as number) : 0) : min;
+  const decrementFloor = collapseAtMin && allowEmpty ? 0 : effectiveMin;
+
+  const atMin = decrementFloor !== undefined && quantity <= decrementFloor;
   const atMax = max !== undefined && quantity >= max;
+  const sharedAnchorRef = useRef<React.ElementRef<typeof Pressable>>(null);
+
+  const countScale = useSharedValue(1);
+  const countStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: countScale.value }],
+  }));
+
+  function bumpCount(): void {
+    countScale.value = withTiming(1.12, {
+      duration: motion.duration.short1,
+    });
+    countScale.value = withSpring(1, motion.spring.fast);
+  }
 
   return (
     <View
@@ -70,19 +95,30 @@ export function QuantityStepper({
       ]}
     >
       <Tooltip
-        content={atMin ? (minTooltip ?? '') : ''}
+        content={enforcedMin && atMin ? (minTooltip ?? '') : ''}
+        maxWidth={tooltipMaxWidth}
+        anchorRef={sharedAnchorRef}
         testID={`${testID}-decrement-tooltip`}
       >
         <Pressable
           testID={`${testID}-decrement`}
           accessibilityRole="button"
-          accessibilityLabel="Decrease quantity"
+          accessibilityLabel={strings.common.decreaseQuantity}
           accessibilityState={{ disabled: disabled || atMin }}
           disabled={disabled}
-          onPress={disabled || atMin ? undefined : onDecrement}
+          onPress={
+            disabled || atMin
+              ? undefined
+              : () => {
+                  bumpCount();
+                  haptics.light();
+                  onDecrement();
+                }
+          }
           style={[styles.step, (disabled || atMin) && styles.actionDisabled]}
         >
           <Text
+            testID={`${testID}-decrement-symbol`}
             style={[
               styles.symbol,
               styleOverrides?.symbol,
@@ -93,32 +129,48 @@ export function QuantityStepper({
           </Text>
         </Pressable>
       </Tooltip>
-      <Text
+
+      <Animated.Text
         testID={`${testID}-count`}
         style={[
           styles.count,
           styleOverrides?.count,
           disabled && styles.textDisabled,
+          countStyle,
         ]}
       >
         {quantity}
-      </Text>
+      </Animated.Text>
+
       <Tooltip
         content={atMax ? (maxTooltip ?? '') : ''}
+        maxWidth={tooltipMaxWidth}
+        anchorRef={sharedAnchorRef}
         testID={`${testID}-increment-tooltip`}
       >
         <Pressable
           testID={`${testID}-increment`}
+          ref={sharedAnchorRef}
           accessibilityRole="button"
-          accessibilityLabel="Increase quantity"
+          accessibilityLabel={strings.common.increaseQuantity}
           accessibilityState={{ disabled: disabled || atMax }}
           disabled={disabled}
-          onPress={disabled || atMax ? undefined : onIncrement}
+          onPress={
+            disabled || atMax
+              ? undefined
+              : () => {
+                  bumpCount();
+                  haptics.light();
+                  onIncrement();
+                }
+          }
           style={[styles.step, (disabled || atMax) && styles.actionDisabled]}
         >
           <Text
+            testID={`${testID}-increment-symbol`}
             style={[
               styles.symbol,
+              styles.incrementSymbol,
               styleOverrides?.symbol,
               (disabled || atMax) && styles.textDisabled,
             ]}

@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -7,19 +8,30 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Image } from 'react-native';
 import { ALL_CATEGORY_ID, MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData';
-import type { ItemDraft } from '../components/ItemFormModal/ItemFormModal';
+import type {
+  ItemDraft,
+  ItemSaveResult,
+} from '../components/ItemFormModal/ItemFormModal';
 import type { MenuCategory, MenuItem, ServiceStatus } from '../types';
+import { logger } from '../../../utils/logger';
 import {
   fetchAndCacheRemoteItems,
+  isRemoteImageUrl,
   loadMenuItems,
   saveMenuItems,
   seedRemoteMenuIfFirstRun,
   subscribeToMenuItems,
   syncCreatedItem,
   syncDeletedItem,
+  syncItemPhotoUpload,
   syncUpdatedItem,
 } from '../services/menuStorage';
+import {
+  deleteMenuItemPhoto,
+  preparedMenuImageFromUri,
+} from '../services/menuImageApi';
 import {
   BASE_CATEGORIES,
   fetchAndCacheRemoteCategories,
@@ -41,31 +53,34 @@ import {
   syncCanteenStatusChange,
 } from '../services/canteenStatusStorage';
 
-/**
- * Simulated backend latency for status saves so the pill shows its SAVING
- * moment; the real persistence (cache + shared store) happens right after.
- */
 export const STATUS_SAVE_LATENCY_MS = 500;
+
+function valueIfFulfilled<T>(
+  result: PromiseSettledResult<T>,
+  label: string,
+): T | null {
+  if (result.status === 'fulfilled') {
+    return result.value;
+  }
+  logger.warn(`[Menu] ${label} remote read failed:`, result.reason);
+  return null;
+}
 
 export interface MenuDataContextValue {
   items: MenuItem[];
   categories: MenuCategory[];
   status: ServiceStatus;
-  /**
-   * True once the persisted cache has been restored AND the first remote sync
-   * pass has completed, so `items` reflects the live shared menu.
-   */
   isMenuReady: boolean;
+  refreshMenu: () => void;
   isSavingStatus: boolean;
   toggleStatus: () => void;
   toggleItemAvailability: (itemId: string) => void;
-  saveItem: (draft: ItemDraft, existingItemId?: string) => void;
+  saveItem: (
+    draft: ItemDraft,
+    existingItemId?: string,
+  ) => Promise<ItemSaveResult>;
   deleteItem: (itemId: string) => void;
   addCategory: (label: string, emoji?: string) => void;
-  /**
-   * Removes a custom category. Default categories and categories that still
-   * contain items are left untouched and return false.
-   */
   deleteCategory: (categoryId: string) => boolean;
 }
 
@@ -73,82 +88,129 @@ const MenuDataContext = createContext<MenuDataContextValue | undefined>(
   undefined,
 );
 
-export function MenuDataProvider({ children }: { children: ReactNode }) {
+export function MenuDataProvider({
+  children,
+  waitForSession = false,
+}: {
+  children: ReactNode;
+  waitForSession?: boolean;
+}) {
   const [items, setItems] = useState<MenuItem[]>(MENU_ITEMS);
   const [categories, setCategories] = useState<MenuCategory[]>(MENU_CATEGORIES);
   const [status, setStatus] = useState<ServiceStatus>('open');
   const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [hasRestored, setHasRestored] = useState(false);
   const [isMenuReady, setIsMenuReady] = useState(false);
-  /** Set once the chef edits anything locally; blocks stale remote overwrites. */
-  const dirtyRef = useRef(false);
-  // Latest-committed snapshots so rapid taps read fresh state instead of a
-  // stale render closure (see toggleItemAvailability / toggleStatus).
+  const [remoteRefresh, setRemoteRefresh] = useState(0);
+  const pendingWritesRef = useRef(0);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const categoriesRef = useRef(categories);
   categoriesRef.current = categories;
   const statusRef = useRef(status);
   statusRef.current = status;
+  const isMenuReadyRef = useRef(isMenuReady);
+  isMenuReadyRef.current = isMenuReady;
 
-  // Restore persisted state once on mount: local cache first for instant
-  // paint, then the shared store (spec 007). Until restore resolves, saves
-  // are held back so the seed never overwrites the stored copy.
+  function hasPendingWrites(): boolean {
+    return pendingWritesRef.current > 0;
+  }
+
+  function trackWrite<T>(work: Promise<T>): Promise<T> {
+    pendingWritesRef.current += 1;
+    return work.finally(() => {
+      pendingWritesRef.current -= 1;
+    });
+  }
+
+  function trackWriteVoid(work: Promise<unknown>): void {
+    void trackWrite(work);
+  }
+
+  const refreshMenu = useCallback(() => {
+    if (hasRestored && !waitForSession && isMenuReadyRef.current) {
+      setRemoteRefresh((current) => current + 1);
+    }
+  }, [hasRestored, waitForSession]);
+
   useEffect(() => {
     let cancelled = false;
+
+    const localMenu = loadMenuItems().then((stored) => {
+      if (!cancelled && stored) {
+        setItems(stored);
+      }
+    });
+    const localStatus = loadCanteenStatus().then((stored) => {
+      if (!cancelled && stored) {
+        setStatus(stored);
+      }
+    });
+    const localCategories = loadCategories().then((stored) => {
+      if (!cancelled && stored && stored.length > 0) {
+        categoriesRef.current = stored;
+        setCategories(stored);
+      }
+    });
+
     void (async () => {
-      const stored = await loadMenuItems();
+      await Promise.allSettled([localMenu, localStatus, localCategories]);
       if (cancelled) {
         return;
       }
-      if (stored) {
-        setItems(stored);
-      }
       setHasRestored(true);
-
-      const storedStatus = await loadCanteenStatus();
-      if (!cancelled && storedStatus) {
-        setStatus(storedStatus);
-      }
-
-      // Restore custom categories so a refreshed session keeps the chef's
-      // added buckets (the built-in defaults are implicit).
-      const storedCategories = await loadCategories();
-      if (!cancelled && storedCategories && storedCategories.length > 0) {
-        categoriesRef.current = storedCategories;
-        setCategories(storedCategories);
-      }
-
-      // Bootstrap the shared store from the seed on its very first run,
-      // then adopt the shared list as authoritative (unless the chef
-      // already changed something during this launch).
-      await seedRemoteMenuIfFirstRun(MENU_ITEMS);
-      const remote = await fetchAndCacheRemoteItems();
-      if (!cancelled && remote !== null && !dirtyRef.current) {
-        setItems(remote.length > 0 ? remote : MENU_ITEMS);
-      }
-
-      // The shared Open/Paused decision wins once it is reachable.
-      const remoteStatus = await fetchAndCacheRemoteCanteenStatus();
-      if (!cancelled && remoteStatus) {
-        setStatus(remoteStatus);
-      }
-
-      // Adopt the shared category list (defaults + any chef-created customs).
-      const remoteCategories = await fetchAndCacheRemoteCategories();
-      if (!cancelled && remoteCategories && !dirtyRef.current) {
-        categoriesRef.current = remoteCategories;
-        setCategories(remoteCategories);
-      }
-
-      if (!cancelled) {
-        setIsMenuReady(true);
-      }
     })();
+
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!hasRestored || waitForSession) {
+      return undefined;
+    }
+    let cancelled = false;
+    const remoteReads = Promise.allSettled([
+      (async () => {
+        await seedRemoteMenuIfFirstRun(MENU_ITEMS);
+        return fetchAndCacheRemoteItems();
+      })(),
+      fetchAndCacheRemoteCanteenStatus(),
+      fetchAndCacheRemoteCategories(),
+    ]);
+
+    void remoteReads.then(([remoteItems, remoteStatus, remoteCategories]) => {
+      if (cancelled) {
+        return;
+      }
+
+      const itemsResult = valueIfFulfilled(remoteItems, 'menu items');
+      if (itemsResult !== null && !hasPendingWrites()) {
+        setItems(itemsResult.length > 0 ? itemsResult : MENU_ITEMS);
+      }
+
+      const statusResult = valueIfFulfilled(remoteStatus, 'canteen status');
+      if (statusResult) {
+        setStatus(statusResult);
+      }
+
+      const categoriesResult = valueIfFulfilled(
+        remoteCategories,
+        'menu categories',
+      );
+      if (categoriesResult && !hasPendingWrites()) {
+        categoriesRef.current = categoriesResult;
+        setCategories(categoriesResult);
+      }
+
+      setIsMenuReady(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasRestored, waitForSession, remoteRefresh]);
 
   useEffect(() => {
     if (!hasRestored) {
@@ -157,6 +219,18 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     void saveMenuItems(items);
   }, [items, hasRestored]);
 
+  const prefetchedImageUrlsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    for (const item of items) {
+      const uri = item.imageUrl;
+      if (isRemoteImageUrl(uri) && !prefetchedImageUrlsRef.current.has(uri)) {
+        prefetchedImageUrlsRef.current.add(uri);
+        void Promise.resolve(Image.prefetch(uri)).catch(() => undefined);
+      }
+    }
+  }, [items]);
+
   useEffect(() => {
     if (!hasRestored) {
       return;
@@ -164,16 +238,10 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     void saveCategories(categories);
   }, [categories, hasRestored]);
 
-  // Live-follow writes made elsewhere: another web tab (storage events) or
-  // the shared API poll — every open view shows the same list without a
-  // manual reload.
   useEffect(() => {
     const unsubscribe = subscribeToMenuItems(() => {
       void loadMenuItems().then((stored) => {
-        // A local chef change makes this session authoritative: ignore stale
-        // remote snapshots so an in-flight Firestore read can't revert an
-        // optimistic hide/show toggle.
-        if (stored && !dirtyRef.current) {
+        if (stored && !hasPendingWrites()) {
           itemsRef.current = stored;
           setItems(stored);
         }
@@ -182,12 +250,10 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // Same live-follow for the chef's Open/Paused decision, so users land on
-  // the paused screen without reloading.
   useEffect(() => {
     const unsubscribe = subscribeToCanteenStatus(() => {
       void loadCanteenStatus().then((stored) => {
-        if (stored && !dirtyRef.current) {
+        if (stored && !hasPendingWrites()) {
           statusRef.current = stored;
           setStatus(stored);
         }
@@ -196,16 +262,11 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // Live-follow the shared category list so chef-created categories reach
-  // open screens without a reload. The subscribed list holds only custom
-  // categories (defaults live in constants), so merge them back on.
   useEffect(() => {
     const unsubscribe = subscribeToCategories(() => {
       void loadCategories().then((stored) => {
-        if (stored && !dirtyRef.current) {
+        if (stored && !hasPendingWrites()) {
           const merged = mergeCategories(BASE_CATEGORIES, stored);
-          // Skip when identical: realtime snapshots deliver the same data over
-          // and over, and a fresh reference would churn consumers for nothing.
           if (!sameCategories(merged, categoriesRef.current)) {
             categoriesRef.current = merged;
             setCategories(merged);
@@ -217,8 +278,6 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   function toggleItemAvailability(itemId: string): void {
-    // Read from itemsRef, not the render closure: rapid Hide/Show taps must
-    // each see the previous tap's outcome even before React re-renders.
     const target = itemsRef.current.find((item) => item.id === itemId);
     if (!target) {
       return;
@@ -227,61 +286,144 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     const nextItems = itemsRef.current.map((item) =>
       item.id === itemId ? { ...item, isAvailable: nextAvailable } : item,
     );
-    dirtyRef.current = true;
     itemsRef.current = nextItems;
     setItems(nextItems);
-    void syncUpdatedItem(itemId, { isAvailable: nextAvailable });
+    trackWriteVoid(syncUpdatedItem(itemId, { isAvailable: nextAvailable }));
   }
 
-  function saveItem(draft: ItemDraft, existingItemId?: string): void {
-    dirtyRef.current = true;
+  function saveItem(
+    draft: ItemDraft,
+    existingItemId?: string,
+  ): Promise<ItemSaveResult> {
+    const { imagePreviewUri, removeImage, ...fields } = draft;
+    const pendingPhoto = imagePreviewUri
+      ? preparedMenuImageFromUri(imagePreviewUri)
+      : null;
+    const nothingToUpload = (itemId: string): ItemSaveResult => ({
+      itemId,
+      photoUrl: null,
+      photoError: null,
+    });
+
     if (existingItemId === undefined) {
       const created: MenuItem = {
         id: `custom-${Date.now()}`,
-        categoryId: draft.categoryId,
-        name: draft.name,
-        description: draft.description,
-        price: draft.price,
-        imageUrl: null,
+        ...fields,
+        imageUrl: pendingPhoto?.uri ?? null,
         isAvailable: true,
-        minQuantity: draft.minQuantity,
-        maxQuantity: draft.maxQuantity,
       };
       setItems((current) => {
         const next = [...current, created];
         itemsRef.current = next;
         return next;
       });
-      void syncCreatedItem(created);
-      return;
+      return (async () => {
+        const pushed = await trackWrite(
+          syncCreatedItem({ ...created, imageUrl: null }),
+        );
+        if (!pendingPhoto || !pushed) {
+          return nothingToUpload(created.id);
+        }
+        const upload = await trackWrite(
+          syncItemPhotoUpload(created.id, pendingPhoto),
+        );
+        if (upload.error) {
+          await rollbackCreatedItem(created.id);
+          return {
+            itemId: undefined,
+            photoUrl: null,
+            photoError: upload.error,
+          };
+        }
+        applyImageUrl(created.id, upload.imageUrl);
+        return {
+          itemId: created.id,
+          photoUrl: upload.imageUrl,
+          photoError: upload.error,
+        };
+      })();
     }
+
+    const previousImageUrl =
+      itemsRef.current.find((item) => item.id === existingItemId)?.imageUrl ??
+      null;
+
     setItems((current) => {
       const next = current.map((item) =>
-        item.id === existingItemId ? { ...item, ...draft } : item,
+        item.id === existingItemId
+          ? {
+              ...item,
+              ...fields,
+              imageUrl: pendingPhoto?.uri ?? item.imageUrl,
+            }
+          : item,
       );
       itemsRef.current = next;
       return next;
     });
-    void syncUpdatedItem(existingItemId, draft);
+
+    if (!pendingPhoto) {
+      if (removeImage) {
+        applyImageUrl(existingItemId, null);
+        trackWriteVoid(deleteMenuItemPhoto(existingItemId));
+        return Promise.resolve(nothingToUpload(existingItemId));
+      }
+      trackWriteVoid(syncUpdatedItem(existingItemId, fields));
+      return Promise.resolve(nothingToUpload(existingItemId));
+    }
+    return (async () => {
+      await trackWrite(syncUpdatedItem(existingItemId, fields));
+      const upload = await trackWrite(
+        syncItemPhotoUpload(existingItemId, pendingPhoto),
+      );
+      applyImageUrl(existingItemId, upload.imageUrl ?? previousImageUrl);
+      return {
+        itemId: existingItemId,
+        photoUrl: upload.imageUrl,
+        photoError: upload.error,
+      };
+    })();
+  }
+
+  function applyImageUrl(itemId: string, imageUrl: string | null): void {
+    setItems((current) => {
+      const next = current.map((item) =>
+        item.id === itemId ? { ...item, imageUrl } : item,
+      );
+      itemsRef.current = next;
+      return next;
+    });
   }
 
   function deleteItem(itemId: string): void {
-    dirtyRef.current = true;
+    removeItemLocally(itemId);
+    trackWriteVoid(syncDeletedItem(itemId));
+  }
+
+  function removeItemLocally(itemId: string): void {
     setItems((current) => {
       const next = current.filter((item) => item.id !== itemId);
       itemsRef.current = next;
       return next;
     });
-    void syncDeletedItem(itemId);
+  }
+
+  async function rollbackCreatedItem(itemId: string): Promise<void> {
+    removeItemLocally(itemId);
+    await trackWrite(
+      (async () => {
+        await deleteMenuItemPhoto(itemId);
+        await syncDeletedItem(itemId);
+      })(),
+    );
   }
 
   function addCategory(label: string, emoji?: string): void {
-    dirtyRef.current = true;
     const created = makeCategory(label, emoji);
     const next = orderCategories([...categoriesRef.current, created]);
     categoriesRef.current = next;
     setCategories(next);
-    void syncCreatedCategory(created);
+    trackWriteVoid(syncCreatedCategory(created));
   }
 
   function deleteCategory(categoryId: string): boolean {
@@ -289,21 +431,17 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
     if (!category || category.isDefault || category.id === ALL_CATEGORY_ID) {
       return false;
     }
-    // A category that still contains items must not be deleted; the caller
-    // shows a targeted notice instead.
+
     if (itemsRef.current.some((item) => item.categoryId === categoryId)) {
       return false;
     }
-    dirtyRef.current = true;
     const next = categoriesRef.current.filter((c) => c.id !== categoryId);
     categoriesRef.current = next;
     setCategories(next);
-    void syncDeletedCategory(categoryId);
+    trackWriteVoid(syncDeletedCategory(categoryId));
     return true;
   }
 
-  // Short SAVING beat for the pill, then persist the flip: local cache
-  // immediately, shared store fire-and-forget (offline tolerance SC-004).
   function toggleStatus(): void {
     if (isSavingStatus) {
       return;
@@ -326,6 +464,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       categories,
       status,
       isMenuReady,
+      refreshMenu,
       isSavingStatus,
       toggleStatus,
       toggleItemAvailability,
@@ -334,7 +473,7 @@ export function MenuDataProvider({ children }: { children: ReactNode }) {
       addCategory,
       deleteCategory,
     }),
-    [items, categories, status, isMenuReady, isSavingStatus],
+    [items, categories, status, isMenuReady, refreshMenu, isSavingStatus],
   );
 
   return (

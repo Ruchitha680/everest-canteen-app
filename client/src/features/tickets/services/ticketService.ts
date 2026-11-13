@@ -1,45 +1,40 @@
-import { ALL_CATEGORY_ID, type Ticket, type TicketStatus } from '../types';
+import { ALL_CATEGORY_ID, type Ticket, type TicketFilters } from '../types';
+import strings from '../../../constants/strings.json';
 import { resolveNamesBatch } from './userNameResolver';
 
-/**
- * Sorts tickets: Open first, then Resolved; within each group, newest first.
- * Returns a new array (never mutates the input).
- */
-export function sortTickets(tickets: Ticket[]): Ticket[] {
-  return [...tickets].sort((a, b) => {
-    const aOpen = a.status === 'Open' ? 0 : 1;
-    const bOpen = b.status === 'Open' ? 0 : 1;
-    if (aOpen !== bOpen) {
-      return aOpen - bOpen;
+export function matchesFilters(
+  ticket: Ticket,
+  filters: TicketFilters | undefined,
+): boolean {
+  if (!filters) {
+    return true;
+  }
+  if (filters.status && ticket.status !== filters.status) {
+    return false;
+  }
+  if (filters.category && filters.category !== ALL_CATEGORY_ID) {
+    if (ticket.category !== filters.category) {
+      return false;
     }
-    const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-    const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-    return bTime - aTime;
+  }
+  return true;
+}
+
+export function sortTicketsNewestFirst(tickets: Ticket[]): Ticket[] {
+  return [...tickets].sort((a, b) => {
+    if (a.createdAt === b.createdAt) {
+      return 0;
+    }
+    if (!a.createdAt) {
+      return 1;
+    }
+    if (!b.createdAt) {
+      return -1;
+    }
+    return b.createdAt.localeCompare(a.createdAt);
   });
 }
 
-export function ticketsForCategory(
-  tickets: Ticket[],
-  categoryId: string,
-): Ticket[] {
-  if (categoryId === ALL_CATEGORY_ID) {
-    return tickets;
-  }
-  return tickets.filter((ticket) => ticket.category === categoryId);
-}
-
-export function ticketsForStatus(
-  tickets: Ticket[],
-  status: TicketStatus,
-): Ticket[] {
-  return tickets.filter((ticket) => ticket.status === status);
-}
-
-/**
- * Pure merge of one server-confirmed ticket (from a mutation response or a
- * realtime snapshot): replaces by id, prepends when unseen. Idempotent, so
- * snapshot and mutation responses can arrive in any order.
- */
 export function applyTicketUpdate(
   tickets: Ticket[],
   updated: Ticket,
@@ -53,14 +48,8 @@ export function applyTicketUpdate(
   return next;
 }
 
-const UNKNOWN_MEMBER = 'Unknown member';
+const UNKNOWN_MEMBER = strings.common.unknownCustomer;
 
-/**
- * Replaces every "Unknown member" display name with the real name fetched
- * from the server.  The lookup is cached so repeated calls for the same uid
- * are instant.  Only touched tickets are re-rendered; the rest keep their
- * object identity so React skips them.
- */
 export async function resolveUnknownNames(
   tickets: Ticket[],
   token?: string,

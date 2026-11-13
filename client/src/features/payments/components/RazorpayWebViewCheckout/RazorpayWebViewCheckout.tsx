@@ -4,6 +4,7 @@ import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
+import strings from '../../../../constants/strings.json';
 import type { CheckoutResult, CheckoutSession } from '../../types';
 
 interface Props {
@@ -11,9 +12,6 @@ interface Props {
   onResult: (result: CheckoutResult) => void;
 }
 
-// Razorpay can fire the success handler after ondismiss; for UPI that can be
-// the full external-app round-trip. Keep the grace window at least that long
-// so a genuine success never collapses into a spurious 'cancelled'.
 const CHECKOUT_JS_URL =
   'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
 const ONDISMISS_GRACE_MS = 10_000;
@@ -23,6 +21,7 @@ function buildCheckoutHtml(
   brandColor: string,
   bgColor: string,
   textColor: string,
+  loadingFontSize: number,
 ): string {
   const escaped = JSON.stringify({
     key: session.keyId,
@@ -30,8 +29,12 @@ function buildCheckoutHtml(
     amount: session.amountPaise,
     currency: session.currency,
     name: 'E-Canteen',
+    ...(session.prefill ? { prefill: session.prefill } : {}),
     theme: { color: brandColor },
   });
+
+  const loadingLabel = strings.payments.paymentWindowLoading;
+  const failureText = JSON.stringify(strings.payments.paymentFailed);
 
   return `<!DOCTYPE html>
 <html>
@@ -41,11 +44,11 @@ function buildCheckoutHtml(
 <script src="${CHECKOUT_JS_URL}"></script>
 <style>
   body { margin: 0; background: ${bgColor}; display: flex; justify-content: center; align-items: center; height: 100vh; font-family: -apple-system, sans-serif; }
-  .loading { color: ${textColor}; font-size: 16px; }
+  .loading { color: ${textColor}; font-size: ${loadingFontSize}px; }
 </style>
 </head>
 <body>
-<div class="loading">Loading payment...</div>
+<div class="loading">${loadingLabel}</div>
 <script>
 (function() {
   var options = ${escaped};
@@ -79,7 +82,7 @@ function buildCheckoutHtml(
   rzp.on('payment.failed', function(response) {
     settle({
       kind: 'failed',
-      message: response.error ? response.error.description : 'Payment failed'
+      message: response.error ? response.error.description : ${failureText}
     });
   });
   rzp.open();
@@ -126,7 +129,10 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
       } catch {
         if (!resolvedRef.current) {
           resolvedRef.current = true;
-          onResult({ kind: 'failed', message: 'Unexpected payment response' });
+          onResult({
+            kind: 'failed',
+            message: strings.payments.unexpectedPaymentResponse,
+          });
         }
       }
     },
@@ -149,6 +155,7 @@ export function RazorpayWebViewCheckout({ session, onResult }: Props) {
         theme.colors.accent,
         theme.colors.card,
         theme.colors.textSecondary,
+        theme.typography.size.md,
       ),
     [session, theme],
   );

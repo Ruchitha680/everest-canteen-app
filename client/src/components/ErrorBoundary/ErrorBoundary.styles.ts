@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../theme/theme';
 
-export const createStyles = ({ colors, fonts, radius, spacing }: Theme) =>
+export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
     container: {
       flex: 1,
@@ -12,8 +12,9 @@ export const createStyles = ({ colors, fonts, radius, spacing }: Theme) =>
       backgroundColor: colors.surface,
     },
     title: {
-      fontFamily: fonts.bold,
-      fontSize: 24,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[20],
+      lineHeight: typography.lineHeight[20],
       color: colors.heading,
       marginBottom: spacing.md,
     },
@@ -25,8 +26,9 @@ export const createStyles = ({ colors, fonts, radius, spacing }: Theme) =>
       flexGrow: 1,
     },
     message: {
-      fontFamily: fonts.regular,
-      fontSize: 16,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
       color: colors.error,
       textAlign: 'center',
     },
@@ -38,8 +40,9 @@ export const createStyles = ({ colors, fonts, radius, spacing }: Theme) =>
       backgroundColor: colors.accent,
     },
     buttonLabel: {
-      fontFamily: fonts.semibold,
-      fontSize: 16,
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
       color: colors.textOnAccent,
     },
   });

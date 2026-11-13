@@ -2,7 +2,8 @@ import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../theme/theme';
 
-export type CardPadding = 'default' | 'compact' | 'tight';
+export type CardPadding = 'default' | 'compact' | 'tight' | 'none';
+export type CardVariant = 'default' | 'profile';
 
 const PADDING_SCALE = {
   default: 'l',
@@ -10,25 +11,28 @@ const PADDING_SCALE = {
   tight: 'md',
 } as const;
 
-/**
- * `radius` lets dense feature cards adopt the Menu card's 18pt corner
- * (`radius.field`) instead of the shared 28pt surface corner.
- */
 export function createStyles(
   theme: Theme,
   padding: CardPadding = 'default',
   borderRadius?: number,
+  variant: CardVariant = 'default',
 ) {
-  const { colors, radius, spacing } = theme;
+  const { colors, dimensions, profile, radius, spacing } = theme;
+  const isProfile = variant === 'profile';
 
   return StyleSheet.create({
     card: {
       width: '100%',
-      backgroundColor: colors.card,
-      borderRadius: borderRadius ?? radius.card,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      padding: spacing[PADDING_SCALE[padding]],
+      backgroundColor: isProfile ? colors.profileCardBg : colors.card,
+      borderRadius: isProfile
+        ? profile.cardRadius
+        : (borderRadius ?? radius.card),
+      borderWidth: isProfile ? 0 : dimensions.hairline,
+      borderColor: colors.border,
+      padding: padding === 'none' ? 0 : spacing[PADDING_SCALE[padding]],
+      ...(isProfile
+        ? { ...theme.profileCardShadow, overflow: 'hidden' as const }
+        : null),
     },
   });
 }

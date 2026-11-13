@@ -1,10 +1,11 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useEffect, useMemo, useRef } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import strings from '../../../../constants/strings.json';
+import { AuthStatusScreen } from '../../components/AuthStatusScreen/AuthStatusScreen';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { PrimaryButton } from '../../../../components/PrimaryButton/PrimaryButton';
 import { useDeepLinkVerification } from '../../hooks/useDeepLinkVerification';
 import { notifyOriginalTab } from '../../services/emailLinkHandoff';
 import { createStyles } from './EmailVerifiedScreen.styles';
@@ -35,38 +36,24 @@ export function EmailVerifiedScreen() {
 
   if (deepLink.isProcessing) {
     return (
-      <View
-        style={[
-          styles.container,
-          { alignItems: 'center', justifyContent: 'center' },
-        ]}
-      >
-        <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={[styles.subtitle, { marginTop: 16, textAlign: 'center' }]}>
-          {strings.auth.emailVerified.processing}
-        </Text>
-      </View>
+      <AuthStatusScreen
+        containerStyle={styles.container}
+        messageStyle={styles.subtitle}
+        processingMessage={strings.auth.emailVerified.processing}
+      />
     );
   }
 
   if (deepLink.error) {
     return (
-      <View
-        style={[
-          styles.container,
-          { alignItems: 'center', justifyContent: 'center', padding: 24 },
-        ]}
-      >
-        <Text
-          style={[styles.subtitle, { textAlign: 'center', marginBottom: 16 }]}
-        >
-          {deepLink.error}
-        </Text>
-        <PrimaryButton
-          title={strings.auth.emailVerified.backToVerify}
-          onPress={() => router.replace('/screen/verify')}
-        />
-      </View>
+      <AuthStatusScreen
+        containerStyle={styles.container}
+        messageStyle={styles.subtitle}
+        processingMessage={strings.auth.emailVerified.processing}
+        error={deepLink.error}
+        actionTitle={strings.auth.emailVerified.backToVerify}
+        onAction={() => router.replace('/screen/verify')}
+      />
     );
   }
 

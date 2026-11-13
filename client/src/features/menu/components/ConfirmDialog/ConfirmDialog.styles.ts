@@ -1,51 +1,46 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  radius,
-  spacing,
-  typography,
-  fonts,
-}: Theme) =>
+export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
     content: {
       alignItems: 'center',
-      gap: spacing.sm,
-      paddingBottom: spacing.md,
+      gap: spacing.xs,
+      paddingBottom: 0,
     },
     iconCircle: {
-      width: spacing.xxl + spacing.lg,
-      height: spacing.xxl + spacing.lg,
-      borderRadius: (spacing.xxl + spacing.lg) / 2,
+      width: spacing.xl + spacing.md,
+      height: spacing.xl + spacing.md,
+      borderRadius: (spacing.xl + spacing.md) / 2,
       backgroundColor: colors.lightDelete,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: spacing.xs,
+      marginBottom: 0,
     },
     title: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.md + 2,
-      color: colors.heading,
+      ...typography.textStyles.modalHeading,
       textAlign: 'center',
     },
     body: {
       fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
-      lineHeight: typography.size.sm + 6,
+      lineHeight: typography.lineHeight[14],
       color: colors.textSecondary,
       textAlign: 'center',
     },
     actions: {
       flexDirection: 'row',
-      gap: spacing.sm,
+      gap: spacing.s,
       alignSelf: 'stretch',
-      marginTop: spacing.sm + 2,
+      justifyContent: 'center',
+      marginTop: spacing.xs,
     },
     button: {
       flex: 1,
+      maxWidth: 130,
       borderRadius: radius.statusPill,
-      paddingVertical: spacing.md + 2,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.md,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -54,20 +49,16 @@ export const createStyles = ({
       borderWidth: 1,
       borderColor: colors.border,
     },
-    // Same treatment as the menu card's Delete pill: soft red surface,
-    // red border and red text.
     deleteButton: {
       backgroundColor: colors.lightDelete,
       borderWidth: 1,
       borderColor: colors.deleteBorder,
     },
-    // Resolve variant: brand accent surface, accent border and accent text.
     resolveButton: {
       backgroundColor: colors.accentSoft,
       borderWidth: 1,
       borderColor: colors.accent,
     },
-    // Info variant: same brand accent treatment as resolve.
     infoButton: {
       backgroundColor: colors.accentSoft,
       borderWidth: 1,
@@ -75,25 +66,74 @@ export const createStyles = ({
     },
     cancelLabel: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      fontSize: typography.size.xs,
       color: colors.textSecondary,
     },
     deleteLabel: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      fontSize: typography.size.xs,
       color: colors.delete,
     },
     resolveLabel: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      fontSize: typography.size.xs,
       color: colors.accent,
     },
     infoLabel: {
       fontFamily: typography.family.semibold,
-      fontSize: typography.size.sm,
+      fontSize: typography.size.xs,
       color: colors.accent,
     },
     confirmButtonDisabled: {
       opacity: 0.6,
+    },
+    serviceContent: {
+      gap: spacing.sm,
+    },
+    serviceIconCircle: {
+      width: spacing.xl * 2,
+      height: spacing.xl * 2,
+      borderRadius: spacing.xl,
+      backgroundColor: 'transparent',
+      borderWidth: 1,
+      marginBottom: spacing.xs,
+    },
+    serviceTitle: {
+      ...typography.textStyles.dialogTitle,
+      textAlign: 'center',
+    },
+    serviceActions: {
+      gap: spacing.md,
+      marginTop: spacing.md,
+    },
+    serviceButton: {
+      flex: 1,
+      minWidth: 0,
+      height: spacing.xl * 2,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.md,
+    },
+    serviceCancelButton: {
+      backgroundColor: 'transparent',
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    openButton: {
+      backgroundColor: colors.accent,
+    },
+    pauseButton: {
+      backgroundColor: colors.delete,
+    },
+    serviceButtonLabel: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size.sm,
+    },
+    serviceCancelLabel: {
+      color: colors.textSecondary,
+    },
+    serviceConfirmLabel: {
+      color: colors.dialogButtonText,
     },
   });

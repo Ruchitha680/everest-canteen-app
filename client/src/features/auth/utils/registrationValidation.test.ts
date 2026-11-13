@@ -1,9 +1,9 @@
 import strings from '../../../constants/strings.json';
+import { NAME_MAX_LENGTH } from '../../../utils/validation';
 import {
   validateRegistration,
   validateFullName,
   validateEmail,
-  NAME_MAX_LENGTH,
 } from './registrationValidation';
 
 const registration = strings.auth.registration;

@@ -1,11 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
@@ -31,16 +26,14 @@ export function AddCategoryModal({
 }: AddCategoryModalProps) {
   const theme = useTheme();
   const { width: viewportWidth } = useWindowDimensions();
-  const styles = createStyles(theme, viewportWidth);
+  const styles = useMemo(
+    () => createStyles(theme, viewportWidth),
+    [theme, viewportWidth],
+  );
   const [label, setLabel] = useState('');
   const [selectedIcon, setSelectedIcon] = useState(CATEGORY_ICONS[0] ?? '');
   const [submitted, setSubmitted] = useState(false);
   const submittingRef = useRef(false);
-
-  // A genuine open (mount starting open, or transitioning closed→open) starts
-  // from a clean slate. Live category/emoji updates while open never re-fire,
-  // and a failed validation (e.g. duplicate name) is preserved on the same
-  // open so the chef's typed label and chosen icon are not lost.
   const prevVisibleRef = useRef<boolean | null>(null);
   useEffect(() => {
     const previouslyVisible = prevVisibleRef.current;
@@ -55,8 +48,6 @@ export function AddCategoryModal({
   }, [visible]);
 
   const validLabel = label.trim();
-  // Must start with a letter — spaces, numbers and special characters are
-  // allowed after the first character.
   const labelStartsWithLetter = /^[A-Za-z]/.test(validLabel);
   const labelIsDuplicate = existingLabels.some(
     (existing) => existing.toLowerCase() === validLabel.toLowerCase(),
@@ -95,6 +86,7 @@ export function AddCategoryModal({
 
           <TextInputField
             label={strings.menu.categoryNameLabel}
+            placeholder={strings.menu.categoryNamePlaceholder}
             testID="add-category-name"
             errorTestID="add-category-error"
             value={label}
@@ -114,38 +106,42 @@ export function AddCategoryModal({
             returnKeyType="done"
             onSubmitEditing={submit}
             selectTextOnFocus
+            style={styles.field}
+            labelStyle={styles.inputLabel}
             onChangeText={(text) => {
               setLabel(text);
               setSubmitted(false);
             }}
           />
 
-          <Text style={styles.label}>{strings.menu.pickIconLabel}</Text>
-          <View style={styles.iconGrid} testID="add-category-icon-grid">
-            {CATEGORY_ICONS.map((name) => {
-              const active = name === selectedIcon;
-              return (
-                <Pressable
-                  key={name}
-                  testID={`add-category-icon-${name}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => {
-                    setSelectedIcon(name);
-                  }}
-                  style={[styles.iconTile, active && styles.iconTileSelected]}
-                >
-                  <Text
-                    style={[
-                      styles.iconGlyph,
-                      active && styles.iconGlyphSelected,
-                    ]}
+          <View style={styles.fieldBlock}>
+            <Text style={styles.label}>{strings.menu.pickIconLabel}</Text>
+            <View style={styles.iconGrid} testID="add-category-icon-grid">
+              {CATEGORY_ICONS.map((name) => {
+                const active = name === selectedIcon;
+                return (
+                  <Pressable
+                    key={name}
+                    testID={`add-category-icon-${name}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      setSelectedIcon(name);
+                    }}
+                    style={[styles.iconTile, active && styles.iconTileSelected]}
                   >
-                    {name}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    <Text
+                      style={[
+                        styles.iconGlyph,
+                        active && styles.iconGlyphSelected,
+                      ]}
+                    >
+                      {name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </ScrollView>
 

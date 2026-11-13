@@ -37,6 +37,8 @@ jest.mock('../services/sessionTracker', () => ({
   getOwnSession: (uid: string) => mockGetOwnSession(uid),
   storeOwnSession: (uid: string, sessionId: string) =>
     mockStoreOwnSession(uid, sessionId),
+  reclaimSession: (uid: string, opts?: { fcmToken?: string }) =>
+    mockReclaimSession(uid, opts),
   markSessionInvalidated: () => mockMarkSessionInvalidated(),
   hasSignedOutSignal: (uid: string) => mockHasSignedOutSignal(uid),
   hasInvalidationSignal: (uid: string) => mockHasInvalidationSignal(uid),
@@ -45,6 +47,7 @@ jest.mock('../services/sessionTracker', () => ({
 jest.mock('../services/sessionService', () => ({
   getSessionStatus: () => mockGetSessionStatus(),
   checkSession: (...args: unknown[]) => mockCheckSession(...args),
+  logoutSession: (...args: unknown[]) => mockLogoutSession(...args),
 }));
 
 jest.mock('../../notifications/hooks/useFCMToken', () => ({
@@ -63,10 +66,12 @@ const mockGetOwnSession = jest.fn();
 const mockStoreOwnSession = jest.fn();
 const mockGetSessionStatus = jest.fn();
 const mockCheckSession = jest.fn();
+const mockLogoutSession = jest.fn();
 const mockMarkSessionInvalidated = jest.fn();
 const mockGetDeviceFCMToken = jest.fn();
 const mockHasSignedOutSignal = jest.fn();
 const mockHasInvalidationSignal = jest.fn();
+const mockReclaimSession = jest.fn();
 
 import { SessionProvider, useSession } from './SessionContext';
 
@@ -152,16 +157,30 @@ describe('SessionContext', () => {
     mockGetOwnSession.mockReset();
     mockGetSessionStatus.mockReset();
     mockCheckSession.mockReset();
+    mockLogoutSession.mockReset();
     mockStoreOwnSession.mockReset();
     mockGetDeviceFCMToken.mockReset();
     mockMarkSessionInvalidated.mockReset();
     mockHasSignedOutSignal.mockReset();
     mockHasInvalidationSignal.mockReset();
+    mockReclaimSession.mockReset();
     // A genuine remote expiry (no sibling sentinel) stays 'expired'.
     mockHasSignedOutSignal.mockReturnValue(false);
     mockHasInvalidationSignal.mockReturnValue(false);
     mockFirebaseSignOut.mockResolvedValue(undefined);
     mockGetDeviceFCMToken.mockResolvedValue(null);
+    mockLogoutSession.mockResolvedValue({ ok: true, sessionId: 'own-session' });
+    mockReclaimSession.mockImplementation(
+      async (uid: string, opts?: { fcmToken?: string }) => {
+        const result = await mockCheckSession({
+          sessionId: 'restore-session-id',
+          fcmToken: opts?.fcmToken ?? undefined,
+        });
+        if (result?.ok && result.status === 'registered') {
+          mockStoreOwnSession(uid, result.sessionId ?? 'restore-session-id');
+        }
+      },
+    );
     // Default re-verification state: the server's active session is NOT this
     // tab's own, so the invalidation routine is allowed to sign out.
     mockGetSessionStatus.mockResolvedValue({
@@ -207,14 +226,12 @@ describe('SessionContext', () => {
     const listener = captureListener();
     mockFetchUserRole.mockResolvedValueOnce({ ok: false });
 
-    // Email-link verification materializes a user whose role cannot load.
     await act(async () => {
       listener.emit({ uid: 'uid-new', email: 'new@everest.engineering' });
     });
     await settle(tree);
     expect(captured.isAuthenticated).toBe(false);
 
-    // Create Account signs the Firebase session out internally.
     await act(async () => {
       listener.emit(null);
     });
@@ -269,14 +286,11 @@ describe('SessionContext', () => {
   it('keeps a role published via setRole even when the re-fetch fails', async () => {
     const tree = await renderProvider();
     const listener = captureListener();
-    // The async /users/profile re-fetch fails (transient network), but an
-    // active sign-in already published the role synchronously via setRole.
     mockFetchUserRole.mockResolvedValue({ ok: false });
 
     await act(async () => {
       listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
     });
-    // LoginScreen calls onSignIn -> setRole right after the signIn resolves.
     await act(async () => {
       tree.root.findByProps({ testID: 'probe' }).props.onPress();
     });
@@ -291,9 +305,6 @@ describe('SessionContext', () => {
     const listener = captureListener();
     mockFetchUserRole.mockResolvedValue({ ok: false });
 
-    // LoginScreen publishes the role once the signIn promise settles; the
-    // Firebase auth-state event for the same user has not fired yet (it is
-    // queued behind the token refresh / session-check latency).
     await act(async () => {
       tree.root.findByProps({ testID: 'probe' }).props.onPress();
     });
@@ -318,8 +329,6 @@ describe('SessionContext', () => {
     });
     await settle(tree);
 
-    // A second determination for the same member (e.g. an id-token refresh)
-    // must not wipe the already-resolved role while its re-fetch is in flight.
     mockFetchUserRole.mockResolvedValue({ ok: false });
     await act(async () => {
       listener.emit({ uid: 'uid-9', email: 'member@everest.engineering' });
@@ -525,6 +534,7 @@ describe('SessionContext', () => {
       'loading:false|auth:false|role:null|user:null|reason:invalidated',
     );
     expect(mockClearOwnSession).toHaveBeenCalledWith('uid-9');
+    expect(mockLogoutSession).toHaveBeenCalledWith('own-session');
     expect(mockMarkSessionInvalidated).toHaveBeenCalled();
     expect(mockFirebaseSignOut).toHaveBeenCalledTimes(1);
 
@@ -579,12 +589,9 @@ describe('SessionContext', () => {
       'loading:false|auth:false|role:null|user:null|reason:signedOut',
     );
     expect(mockClearOwnSession).toHaveBeenCalledWith('uid-9');
-    // The sibling already signs the shared Firebase session out; this tab
-    // must not run the invalidation takeover routine.
     expect(mockFirebaseSignOut).not.toHaveBeenCalled();
     expect(mockMarkSessionInvalidated).not.toHaveBeenCalled();
 
-    // The auth-null fired by the sibling's Firebase sign-out stays silent.
     await act(async () => {
       listener.emit(null);
     });
@@ -604,8 +611,6 @@ describe('SessionContext', () => {
     });
     await settle(tree);
 
-    // The sibling wrote its sign-out sentinel, but this tab's storage event is
-    // still throttled/queued when the shared Firebase session's auth-null lands.
     await act(async () => {
       listener.emit(null);
     });
@@ -626,9 +631,6 @@ describe('SessionContext', () => {
     });
     await settle(tree);
 
-    // The sibling's takeover tab wrote its invalidation sentinel and then
-    // signed the shared Firebase session out; this tab's storage event is still
-    // queued when the auth-null lands.
     await act(async () => {
       listener.emit(null);
     });
@@ -648,7 +650,6 @@ describe('SessionContext', () => {
     });
     await settle(tree);
 
-    // This tab has just taken over: the server's active session is its own.
     mockGetSessionStatus.mockResolvedValue({
       ok: true,
       status: 'active',

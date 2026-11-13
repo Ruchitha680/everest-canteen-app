@@ -1,4 +1,3 @@
-import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
 import { createPaymentIntent } from '../models/paymentIntentModel';
 import { getMenuItem } from '../models/menuModel';
 import type {
@@ -7,6 +6,8 @@ import type {
   PaymentIntentItem,
 } from '../types/payments';
 import { MenuItemNotFoundError, MenuItemUnavailableError } from './cartService';
+import { RAZORPAY_ORDERS_URL, razorpayCredentials } from './razorpayClient';
+import { formatRupees } from '../utils/currency';
 
 export class CheckoutValidationError extends Error {
   constructor(message: string) {
@@ -24,14 +25,45 @@ export class PaymentProviderError extends Error {
 
 export { MenuItemNotFoundError, MenuItemUnavailableError };
 
-const RAZORPAY_ORDERS_URL = 'https://api.razorpay.com/v1/orders';
+const MAX_COOKING_REQUEST_LENGTH = 200;
 
-function mergeAndValidateItems(rawItems: unknown): Map<string, number> {
+interface MergedCheckoutItem {
+  itemId: string;
+  quantity: number;
+}
+
+function normalizeCookingRequest(value: unknown): string | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value !== 'string') {
+    throw new CheckoutValidationError('cookingRequest must be a string');
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > MAX_COOKING_REQUEST_LENGTH) {
+    throw new CheckoutValidationError(
+      'cookingRequest must be at most 200 characters',
+    );
+  }
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function normalizePrefillEmail(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.includes('@') ? trimmed : undefined;
+}
+
+function mergeAndValidateItems(
+  rawItems: unknown,
+): Map<string, MergedCheckoutItem> {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     throw new CheckoutValidationError('items must be a non-empty array');
   }
 
-  const merged = new Map<string, number>();
+  const merged = new Map<string, MergedCheckoutItem>();
   for (const raw of rawItems) {
     const entry = (raw ?? {}) as Partial<CheckoutItemRequest>;
     const itemId = typeof entry.itemId === 'string' ? entry.itemId.trim() : '';
@@ -50,7 +82,11 @@ function mergeAndValidateItems(rawItems: unknown): Map<string, number> {
       );
     }
 
-    merged.set(itemId, (merged.get(itemId) ?? 0) + quantity);
+    const existing = merged.get(itemId);
+    merged.set(itemId, {
+      itemId,
+      quantity: (existing?.quantity ?? 0) + quantity,
+    });
   }
 
   return merged;
@@ -59,16 +95,20 @@ function mergeAndValidateItems(rawItems: unknown): Map<string, number> {
 export async function createCheckoutSession(
   uid: string,
   rawItems: unknown,
+  rawCookingRequest?: unknown,
+  rawEmail?: unknown,
 ): Promise<CheckoutSessionResponse> {
   const merged = mergeAndValidateItems(rawItems);
+  const cookingRequest = normalizeCookingRequest(rawCookingRequest);
+  const prefillEmail = normalizePrefillEmail(rawEmail);
 
   const intentItems: PaymentIntentItem[] = [];
   let amountPaise = 0;
-  for (const [itemId, quantity] of merged) {
-    const item = await getMenuItem(itemId);
+  for (const entry of merged.values()) {
+    const item = await getMenuItem(entry.itemId);
     if (!item) {
       throw new MenuItemNotFoundError(
-        `Menu item "${itemId}" is not on the menu`,
+        `Menu item "${entry.itemId}" is not on the menu`,
       );
     }
     if (!item.available) {
@@ -77,31 +117,26 @@ export async function createCheckoutSession(
       );
     }
     intentItems.push({
-      itemId,
+      itemId: entry.itemId,
       name: item.name,
       unitPriceRupees: item.price,
-      quantity,
+      quantity: entry.quantity,
     });
-    amountPaise += Math.round(item.price * 100) * quantity;
+    amountPaise += Math.round(item.price * 100) * entry.quantity;
   }
 
-  let keyId: string;
-  let keySecret: string;
-  try {
-    keyId = getRazorpayKeyId();
-    keySecret = getRazorpayKeySecret();
-  } catch {
+  const credentials = await razorpayCredentials();
+  if (credentials === null) {
     throw new PaymentProviderError('payment provider not configured');
   }
 
-  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
   let providerResponse: Response;
   try {
     providerResponse = await fetch(RAZORPAY_ORDERS_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Basic ${auth}`,
+        Authorization: credentials.authHeader,
       },
       body: JSON.stringify({
         amount: amountPaise,
@@ -134,15 +169,17 @@ export async function createCheckoutSession(
     items: intentItems,
     amountPaise,
     currency: 'INR',
+    ...(cookingRequest !== undefined ? { cookingRequest } : {}),
     status: 'pending',
     createdAt: new Date().toISOString(),
   });
 
   return {
     razorpayOrderId: payload.id,
-    keyId,
+    keyId: credentials.keyId,
     amountPaise,
     currency: 'INR',
-    displayTotal: `₹${(amountPaise / 100).toFixed(2)}`,
+    displayTotal: formatRupees(amountPaise),
+    ...(prefillEmail ? { prefill: { email: prefillEmail } } : {}),
   };
 }

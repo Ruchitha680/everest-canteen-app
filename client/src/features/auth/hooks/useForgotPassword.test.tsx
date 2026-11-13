@@ -118,7 +118,6 @@ describe('useForgotPassword', () => {
     const harness = createHarness({ requestReset });
     await harness.render();
 
-    // Stale error from an invalid attempt must clear once the input is valid.
     await act(async () => {
       await harness.state.submit();
     });

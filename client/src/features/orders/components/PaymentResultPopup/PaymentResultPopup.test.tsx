@@ -1,11 +1,12 @@
 import { act } from 'react';
-import type * as React from 'react';
+import * as React from 'react';
 import renderer from 'react-test-renderer';
 import { StyleSheet } from 'react-native';
 
 import { getTheme } from '../../../../theme/theme';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
-import { useResponsive, type Responsive } from '../../../../utils/responsive';
+import { useResponsive } from '../../../../utils/responsive';
+import type { Responsive } from '../../../../utils/responsive';
 import { PaymentResultPopup } from './PaymentResultPopup';
 
 jest.mock('../../../../utils/responsive', () => ({
@@ -21,6 +22,7 @@ const DEFAULT_RESPONSIVE: Responsive = {
   width: 480,
   height: 800,
   scale: (base: number) => base,
+  gutter: 16,
   isCompact: true,
   isPhone: true,
   isTablet: false,
@@ -75,12 +77,14 @@ describe('PaymentResultPopup', () => {
     const box = tree.root.findByProps({ testID: 'payment-result-popup' });
     const style = flatten(box);
     expect(style.backgroundColor).toBe(theme.colors.card);
-    expect(style.borderRadius).toBe(theme.radius.control);
-    expect(style.aspectRatio).toBe(1);
+    expect(style.borderRadius).toBe(DEFAULT_RESPONSIVE.scale(18));
 
-    expect(tree.root.findByProps({ children: 'Payment Failed' })).toBeDefined();
+    expect(tree.root.findByProps({ children: 'Payment failed' })).toBeDefined();
     expect(
-      tree.root.findByProps({ children: 'Please try again.' }),
+      tree.root.findByProps({
+        children:
+          "Your payment didn't go through. Your cart is saved, so you can try again.",
+      }),
     ).toBeDefined();
   });
 
@@ -91,20 +95,45 @@ describe('PaymentResultPopup', () => {
       message: 'Payment successful. Order is confirmed.',
     });
     const icon = tree.root.findByProps({ testID: 'payment-result-icon' });
-    expect(icon.props.name).toBe('check-circle');
+    expect(icon.props.name).toBe('check');
     expect(icon.props.color).toBe(theme.colors.success);
   });
 
-  it('hides the dismiss button for the success variant', () => {
+  it('shows the amount row and both actions for the success variant', () => {
     const tree = renderPopup({
       variant: 'success',
       title: 'Payment Successful',
       message: 'Your order is confirmed.',
     });
 
-    expect(() =>
-      tree.root.findByProps({ testID: 'payment-result-popup-dismiss' }),
-    ).toThrow();
+    expect(tree.root.findByProps({ children: 'Amount paid' })).toBeDefined();
+    expect(
+      tree.root.findByProps({
+        testID: 'payment-result-popup-secondary-action',
+      }),
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ testID: 'payment-result-popup-primary-action' }),
+    ).toBeDefined();
+  });
+
+  it('uses shared dialog spacing and action layout for the success variant', () => {
+    const tree = renderPopup({
+      variant: 'success',
+      title: 'Payment Successful',
+      message: 'Your order is confirmed.',
+    });
+
+    const box = tree.root.findByProps({ testID: 'payment-result-popup' });
+    const style = flatten(box);
+    expect(style.borderRadius).toBe(theme.radius.card);
+    expect(style.paddingVertical).toBe(theme.spacing.xl);
+    expect(style.paddingHorizontal).toBe(theme.spacing.xl);
+
+    const actions = tree.root.findByProps({ testID: 'payment-result-actions' });
+    const actionsStyle = flatten(actions);
+    expect(actionsStyle.gap).toBe(theme.spacing.sm);
+    expect(actionsStyle.width).toBe('100%');
   });
 
   it('uses the delete accent and an error icon for the error variant', () => {
@@ -114,8 +143,24 @@ describe('PaymentResultPopup', () => {
       message: 'Please try again.',
     });
     const icon = tree.root.findByProps({ testID: 'payment-result-icon' });
-    expect(icon.props.name).toBe('error');
+    expect(icon.props.name).toBe('error-outline');
     expect(icon.props.color).toBe(theme.colors.delete);
+  });
+
+  it('uses the reference failure title and copy for not-completed payments', () => {
+    const tree = renderPopup({
+      variant: 'error',
+      title: 'Payment Not Completed',
+      message: 'Provider-specific failure details.',
+    });
+
+    expect(tree.root.findByProps({ children: 'Payment failed' })).toBeDefined();
+    expect(
+      tree.root.findByProps({
+        children:
+          "Your payment didn't go through. Your cart is saved, so you can try again.",
+      }),
+    ).toBeDefined();
   });
 
   it('calls onClose when the dismiss affordance is pressed', () => {
@@ -125,7 +170,7 @@ describe('PaymentResultPopup', () => {
       onClose,
     );
     const dismiss = tree.root.findByProps({
-      testID: 'payment-result-popup-dismiss',
+      testID: 'payment-result-popup-secondary-action',
     });
     act(() => {
       dismiss.props.onPress();
@@ -133,7 +178,7 @@ describe('PaymentResultPopup', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('auto-dismisses after 4 seconds for the success variant', async () => {
+  it('keeps the success popup open until the user dismisses it', async () => {
     jest.useFakeTimers();
     const onClose = jest.fn();
     renderPopup(
@@ -142,14 +187,9 @@ describe('PaymentResultPopup', () => {
     );
 
     await act(async () => {
-      jest.advanceTimersByTime(3999);
+      jest.advanceTimersByTime(5000);
     });
     expect(onClose).not.toHaveBeenCalled();
-
-    await act(async () => {
-      jest.advanceTimersByTime(1);
-    });
-    expect(onClose).toHaveBeenCalledTimes(1);
 
     jest.useRealTimers();
   });
@@ -170,7 +210,7 @@ describe('PaymentResultPopup', () => {
     jest.useRealTimers();
   });
 
-  it('uses a smaller square width and tighter padding on compact (mobile) screens', () => {
+  it('uses a reference-width card with compact padding on mobile screens', () => {
     const tree = renderPopup(
       {
         variant: 'error',
@@ -183,12 +223,13 @@ describe('PaymentResultPopup', () => {
 
     const box = tree.root.findByProps({ testID: 'payment-result-popup' });
     const style = flatten(box);
-    expect(style.width).toBe('58%');
-    expect(style.paddingVertical).toBeLessThan(16);
-    expect(style.paddingHorizontal).toBeLessThan(16);
+    expect(style.width).toBe('88%');
+    expect(style.maxWidth).toBe(340);
+    expect(style.paddingVertical).toBe(24);
+    expect(style.paddingHorizontal).toBe(20);
   });
 
-  it('keeps the fixed square width and standard padding on wider (web) screens', () => {
+  it('limits the dialog width and uses spacious padding on wider screens', () => {
     const tree = renderPopup(
       {
         variant: 'error',
@@ -208,8 +249,9 @@ describe('PaymentResultPopup', () => {
 
     const box = tree.root.findByProps({ testID: 'payment-result-popup' });
     const style = flatten(box);
-    expect(style.width).toBe(264);
-    expect(style.paddingVertical).toBe(theme.spacing.lg);
-    expect(style.paddingHorizontal).toBe(theme.spacing.lg);
+    expect(style.width).toBe('88%');
+    expect(style.maxWidth).toBe(340);
+    expect(style.paddingVertical).toBe(24);
+    expect(style.paddingHorizontal).toBe(20);
   });
 });

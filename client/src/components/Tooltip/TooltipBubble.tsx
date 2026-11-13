@@ -1,6 +1,8 @@
-import { Text, View } from 'react-native';
+import { AppText as Text } from '../AppText/AppText';
+import { View, type StyleProp, type TextStyle } from 'react-native';
 import type { LayoutChangeEvent, MouseEvent } from 'react-native';
 
+import type { VerticalSide } from './positioning';
 import type { TooltipStyles } from './Tooltip.styles';
 
 type WebBubbleHandlers = {
@@ -8,7 +10,13 @@ type WebBubbleHandlers = {
   onMouseLeave?: (event: MouseEvent) => void;
 };
 
-/** Shared bubble body with a bottom arrow that tracks the trigger horizontally. */
+export interface TooltipBubblePlacement {
+  left: number;
+  top: number;
+  arrowShift: number;
+  side: VerticalSide;
+}
+
 export function TooltipBubble({
   styles,
   content,
@@ -16,17 +24,21 @@ export function TooltipBubble({
   testID,
   onLayout,
   extraStyle,
+  maxWidth,
   interactive = false,
+  textStyle,
   onMouseEnter,
   onMouseLeave,
 }: {
   styles: TooltipStyles;
   content: string;
-  placement: { left: number; top: number; arrowShift: number };
+  placement: TooltipBubblePlacement;
   testID?: string;
   onLayout?: (event: LayoutChangeEvent) => void;
   extraStyle?: Record<string, unknown>;
+  maxWidth?: number;
   interactive?: boolean;
+  textStyle?: StyleProp<TextStyle>;
 } & WebBubbleHandlers) {
   return (
     <View
@@ -35,6 +47,7 @@ export function TooltipBubble({
       {...({ onMouseEnter, onMouseLeave } as WebBubbleHandlers)}
       style={[
         styles.bubblePlain,
+        maxWidth !== undefined && { maxWidth },
         { left: placement.left, top: placement.top },
         interactive ? { pointerEvents: 'auto' } : { pointerEvents: 'none' },
         extraStyle,
@@ -43,12 +56,13 @@ export function TooltipBubble({
       <View
         style={[
           styles.arrow,
+          placement.side === 'below' ? styles.arrowBelow : styles.arrowAbove,
           placement.arrowShift !== 0 && {
             transform: [{ translateX: placement.arrowShift }],
           },
         ]}
       />
-      <Text style={styles.text}>{content}</Text>
+      <Text style={[styles.text, textStyle]}>{content}</Text>
     </View>
   );
 }

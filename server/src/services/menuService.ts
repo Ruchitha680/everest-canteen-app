@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   ensureFirebaseAdminApp,
   getCanteenFirestore,
+  getMenuImageBucket,
 } from '../config/firebase';
 import {
   isImplicitInMemory,
@@ -18,6 +21,13 @@ import type {
   UpdateMenuItemRequest,
 } from '../types/menu';
 import { emitMenuItemsChange } from './menuItemsEvents';
+import { publicUrlFor, storageObjectPathFor } from './menuImageService';
+
+const SEED_MENU_IDS = new Set<string>(
+  JSON.parse(
+    readFileSync(join(__dirname, '../../scripts/menu-items.json'), 'utf8'),
+  ).map((item: { id: string }) => item.id),
+);
 
 export class MenuItemNotFoundError extends Error {
   constructor(id: string) {
@@ -33,11 +43,6 @@ export class ValidationError extends Error {
   }
 }
 
-/**
- * Thrown when the configured store cannot serve requests (e.g. Firestore
- * credentials missing/invalid). Clients are expected to keep serving their
- * last cached menu when they see this.
- */
 export class MenuStoreUnavailableError extends Error {
   constructor(detail: string) {
     super(`Menu store unavailable: ${detail}`);
@@ -46,14 +51,11 @@ export class MenuStoreUnavailableError extends Error {
 }
 
 const COLLECTION_ID = 'menuItems';
-/** Reserved for the future multi-branch layout; every v1 record uses it. */
 export const DEFAULT_BRANCH_ID = 'everest-hq';
-/** Default ceiling applied to seeded items unless explicitly overridden. */
 export const DEFAULT_MAX_QUANTITY = 20;
 
 const memoryItems = new Map<string, MenuRecord>();
 
-/** Test-only: clears the dev-only in-memory store between scenarios. */
 export function __resetInMemoryStoreForTests(): void {
   memoryItems.clear();
   resetInMemoryWarningsForTests();
@@ -67,6 +69,10 @@ function assert(condition: unknown, message: string): asserts condition {
 
 function trimmed(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function assertStorableImageUrl(value: string): void {
+  assert(/^https?:\/\//.test(value.trim()), 'imageUrl must be an http(s) URL');
 }
 
 export function validateCreateRequest(
@@ -103,6 +109,9 @@ export function validateCreateRequest(
       typeof request.imageUrl === 'string',
     'imageUrl must be null or a string',
   );
+  if (typeof request.imageUrl === 'string') {
+    assertStorableImageUrl(request.imageUrl);
+  }
   assert(
     request.minQuantity === undefined ||
       request.minQuantity === null ||
@@ -155,6 +164,9 @@ export function validateUpdateRequest(
       request.imageUrl === null || typeof request.imageUrl === 'string',
       'imageUrl must be null or a string',
     );
+    if (typeof request.imageUrl === 'string') {
+      assertStorableImageUrl(request.imageUrl);
+    }
     patch.imageUrl = request.imageUrl;
   }
   if (request.isAvailable !== undefined) {
@@ -193,8 +205,6 @@ function stripInternalFields(record: MenuRecord): ApiMenuItem {
     imageUrl: record.imageUrl ?? null,
     isAvailable: record.isAvailable,
     minQuantity: record.minQuantity ?? null,
-    // Legacy docs predating the maxQuantity field carry no value; default
-    // them to the standard ceiling so the "+" button is always bounded.
     maxQuantity:
       typeof record.maxQuantity === 'number'
         ? record.maxQuantity
@@ -202,12 +212,6 @@ function stripInternalFields(record: MenuRecord): ApiMenuItem {
   };
 }
 
-/**
- * Runs a Firestore operation, translating unexpected failures (missing or
- * invalid credentials, network errors) into MenuStoreUnavailableError while
- * letting domain validation errors bubble through untouched. Shared with
- * other services backed by the same store.
- */
 export async function withFirestore<T>(
   operation: () => Promise<T>,
 ): Promise<T> {
@@ -240,11 +244,6 @@ async function memoryList(): Promise<MenuRecord[]> {
   return [...memoryItems.values()].sort((a, b) => a.createdAt - b.createdAt);
 }
 
-/**
- * Implicit in-memory mode (no MENU_STORE, no Firebase credentials) is
- * read-only: mutations fail loudly instead of silently writing to a store
- * that dies with the process.
- */
 function ensureDurableMutations(): void {
   if (isImplicitInMemory()) {
     throw new MenuStoreUnavailableError(
@@ -261,6 +260,22 @@ export async function listMenuItems(): Promise<ApiMenuItem[]> {
       ? await firestoreList()
       : await memoryList();
   return records.map(stripInternalFields);
+}
+
+export async function findMenuItem(id: string): Promise<ApiMenuItem | null> {
+  if (resolveStoreMode() === 'firestore') {
+    return withFirestore(async () => {
+      const snapshot = await getCanteenFirestore()
+        .collection(COLLECTION_ID)
+        .doc(id)
+        .get();
+      return snapshot.exists
+        ? stripInternalFields(snapshot.data() as MenuRecord)
+        : null;
+    });
+  }
+  const record = memoryItems.get(id);
+  return record ? stripInternalFields(record) : null;
 }
 
 export async function createMenuItem(
@@ -363,10 +378,6 @@ export async function deleteMenuItem(id: string): Promise<void> {
   emitMenuItemsChange();
 }
 
-/**
- * One-time bootstrap helper: inserts only ids that do not exist yet, so
- * re-running never duplicates items or clobbers chef-made changes.
- */
 export async function seedMenuItems(
   items: ApiMenuItem[],
 ): Promise<SeedMenuResponse> {
@@ -398,9 +409,21 @@ export async function seedMenuItems(
           skipped += 1;
           continue;
         }
+        let derivedImageUrl = item.imageUrl ?? null;
+        if (!derivedImageUrl && item.id && SEED_MENU_IDS.has(item.id)) {
+          try {
+            const bucket = getMenuImageBucket().name;
+            derivedImageUrl = publicUrlFor(
+              bucket,
+              storageObjectPathFor(item.id, 'image/jpeg'),
+            );
+          } catch {
+            derivedImageUrl = null;
+          }
+        }
         await docRef.set({
           ...item,
-          imageUrl: item.imageUrl ?? null,
+          imageUrl: derivedImageUrl,
           minQuantity: item.minQuantity ?? null,
           maxQuantity: item.maxQuantity ?? DEFAULT_MAX_QUANTITY,
           isAvailable: item.isAvailable ?? true,

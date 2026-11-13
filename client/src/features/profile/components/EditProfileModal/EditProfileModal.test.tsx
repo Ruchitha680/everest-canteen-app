@@ -14,14 +14,15 @@ import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { getTheme } from '../../../../theme/theme';
 import type { ProfileView } from '../../types';
 import { EditProfileModal } from './EditProfileModal';
+import { createStyles } from './EditProfileModal.styles';
 import { NAME_MAX_LENGTH } from '../../../../utils/validation';
 
 const PROFILE: ProfileView = {
   role: 'user',
   uid: 'uid-1',
   initial: 'D',
-  displayName: 'Divya Swarupa',
-  email: 'divya@everest.engineering',
+  displayName: 'Test Member',
+  email: 'member@everest.engineering',
   phoneNumber: '+911234567890',
 };
 
@@ -75,11 +76,21 @@ beforeEach(() => {
 });
 
 describe('EditProfileModal', () => {
+  it('adds theme spacing between fields and action buttons', () => {
+    const theme = getTheme('light');
+    const styles = createStyles(theme);
+
+    expect(StyleSheet.flatten(styles.fieldsGroup).gap).toBe(theme.spacing.lg);
+    expect(StyleSheet.flatten(styles.actionsRow).marginTop).toBe(
+      theme.spacing.sm,
+    );
+  });
+
   it('prefills name and phone fields from the current profile', async () => {
     const tree = await renderModal();
 
     expect(inputByTestId(tree, 'edit-input-name').props.value).toBe(
-      'Divya Swarupa',
+      'Test Member',
     );
     expect(inputByTestId(tree, 'edit-input-phone').props.value).toBe(
       '1234567890',
@@ -105,7 +116,7 @@ describe('EditProfileModal', () => {
 
     await act(async () => {
       inputByTestId(tree, 'edit-input-name').props.onChangeText!(
-        'Divya S' as never,
+        'Test M' as never,
       );
       inputByTestId(tree, 'edit-input-phone').props.onChangeText!(
         '+919876543210' as never,
@@ -117,7 +128,7 @@ describe('EditProfileModal', () => {
 
     expect(mockSaveProfileEdits).toHaveBeenCalledWith({
       uid: 'uid-1',
-      fullName: 'Divya S',
+      fullName: 'Test M',
       phoneNumber: '9876543210',
     });
     expect(onSaved).toHaveBeenCalledTimes(1);
@@ -146,7 +157,7 @@ describe('EditProfileModal', () => {
 
     await act(async () => {
       inputByTestId(tree, 'edit-input-name').props.onChangeText!(
-        'Divya123' as never,
+        'Test123' as never,
       );
     });
     await act(async () => {
@@ -166,7 +177,7 @@ describe('EditProfileModal', () => {
 
     await act(async () => {
       inputByTestId(tree, 'edit-input-name').props.onChangeText!(
-        'Divya  Swarupa' as never,
+        'Test  Member' as never,
       );
     });
     await act(async () => {
@@ -299,7 +310,7 @@ describe('EditProfileModal', () => {
 
     await act(async () => {
       inputByTestId(tree, 'edit-input-name').props.onChangeText!(
-        'Divya Swarupa' as never,
+        'Test Member' as never,
       );
     });
 
@@ -385,7 +396,7 @@ describe('EditProfileModal', () => {
 
       await act(async () => {
         inputByTestId(tree, 'edit-input-name').props.onChangeText!(
-          'Divya S' as never,
+          'Test M' as never,
         );
         inputByTestId(tree, 'edit-input-phone').props.onChangeText!(
           '+919876543210' as never,

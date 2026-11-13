@@ -188,4 +188,24 @@ describe('/api/v1/tickets/stream contract', () => {
       client.destroy();
     }
   });
+
+  it('passes status and category filters through to the list', async () => {
+    mockListTicketsForViewer.mockResolvedValue(TICKETS);
+    const client = await openSse(
+      '/api/v1/tickets/stream?status=Resolved&category=plumber',
+      USER_HEADER,
+    );
+    try {
+      await waitFor(client.received, (raw) => {
+        const payload = JSON.parse(raw) as { tickets?: unknown[] };
+        return Array.isArray(payload.tickets);
+      });
+      expect(mockListTicketsForViewer).toHaveBeenCalledWith('user-1', false, {
+        status: 'Resolved',
+        category: 'plumber',
+      });
+    } finally {
+      client.destroy();
+    }
+  });
 });

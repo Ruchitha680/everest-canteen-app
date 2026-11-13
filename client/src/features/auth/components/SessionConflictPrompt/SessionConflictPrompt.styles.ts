@@ -1,14 +1,7 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  fonts,
-  palette,
-  radius,
-  spacing,
-  typography,
-}: Theme) =>
+export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
     overlay: {
       ...StyleSheet.absoluteFill,
@@ -26,19 +19,20 @@ export const createStyles = ({
       alignItems: 'center',
     },
     title: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.lg,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[20],
+      lineHeight: typography.lineHeight[20],
       color: colors.text,
       textAlign: 'center',
       marginBottom: spacing.sm,
     },
     message: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: spacing.xl,
-      lineHeight: 22,
+      lineHeight: typography.lineHeight[16],
     },
     buttonContainer: {
       width: '100%',
@@ -54,9 +48,9 @@ export const createStyles = ({
       backgroundColor: colors.accent,
     },
     primaryButtonText: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
-      color: palette.white,
+      color: colors.onPrimary,
     },
     secondaryButton: {
       backgroundColor: colors.surface,
@@ -64,7 +58,7 @@ export const createStyles = ({
       borderColor: colors.border,
     },
     secondaryButtonText: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
       color: colors.text,
     },
@@ -79,7 +73,7 @@ export const createStyles = ({
       paddingVertical: spacing.l,
     },
     loadingText: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.textSecondary,
     },
@@ -91,7 +85,7 @@ export const createStyles = ({
       width: '100%',
     },
     errorText: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
       color: colors.delete,
       textAlign: 'center',

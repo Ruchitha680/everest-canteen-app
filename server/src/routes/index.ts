@@ -1,12 +1,10 @@
 import { Router, type RequestHandler } from 'express';
-import { statusHandler } from '../controllers/statusController';
 import {
   loginHandler,
   setPasswordHandler,
 } from '../controllers/authController';
 import { registrationStatusHandler } from '../controllers/registrationStatusController';
 import { registrationSessionHandler } from '../controllers/registrationSessionController';
-import { passwordResetInvalidateHandler } from '../controllers/passwordResetController';
 import {
   getUserProfileHandler,
   patchUserProfileHandler,
@@ -14,6 +12,7 @@ import {
   deleteUserProfileHandler,
 } from '../controllers/userProfileController';
 import { userExistsHandler } from '../controllers/userExistsController';
+import { featureFlagsController } from '../controllers/configController';
 import {
   cartController,
   cartGetController,
@@ -27,6 +26,7 @@ import { razorpayWebhookController } from '../controllers/webhookController';
 import {
   kitchenListController,
   kitchenStreamHandler,
+  orderCancelController,
   orderStatusUpdateController,
   ordersCreateController,
   ordersListController,
@@ -34,6 +34,7 @@ import {
 } from '../controllers/ordersController';
 import { requireAuth } from '../middleware/requireAuth';
 import { requireChef } from '../middleware/requireChef';
+import { requireRefundFeature } from '../middleware/requireRefundFeature';
 import { safeguardResponse } from '../middleware/safeguardResponse';
 import {
   createMenuItemHandler,
@@ -43,6 +44,14 @@ import {
   seedMenuHandler,
   updateMenuItemHandler,
 } from '../controllers/menuController';
+import {
+  deleteMenuItemImageHandler,
+  uploadMenuItemImageHandler,
+} from '../controllers/menuImageController';
+import {
+  handleMenuImageUploadError,
+  uploadMenuImage,
+} from '../middleware/uploadImage';
 import {
   createCategoryHandler,
   deleteCategoryHandler,
@@ -56,7 +65,6 @@ import {
 } from '../controllers/canteenStatusController';
 import {
   resolveNamesController,
-  ticketsCleanupController,
   ticketsCreateController,
   ticketsDeleteController,
   ticketsGetController,
@@ -82,8 +90,6 @@ import {
 export function createRouter(): Router {
   const router = Router();
 
-  // Data-leak guard for every API registered below: strips internal/sensitive
-  // fields from every `res.json` payload before it leaves the server.
   router.use(safeguardResponse);
 
   const noIdentityCache: RequestHandler = (_req, res, next) => {
@@ -94,18 +100,10 @@ export function createRouter(): Router {
   router.use('/api/v1/auth/registration-status', noIdentityCache);
   router.use('/api/v1/auth/registration-session', noIdentityCache);
 
-  router.get('/api/status', statusHandler);
   router.get('/api/v1/auth/registration-status', registrationStatusHandler);
   router.post('/api/v1/auth/registration-session', registrationSessionHandler);
-  router.post(
-    '/api/v1/auth/password-reset-invalidate',
-    passwordResetInvalidateHandler,
-  );
   router.post('/api/v1/auth/login', loginHandler);
   router.post('/api/v1/auth/password', requireAuth, setPasswordHandler);
-  // Profile reads/writes are self-scoped: the handlers derive the identity
-  // from the verified ID token (requireAuth) and ignore any uid/email in the
-  // request, so no caller can read or modify another member's account.
   router.get('/api/v1/users/profile', requireAuth, getUserProfileHandler);
   router.post('/api/v1/users/profile', requireAuth, saveUserProfileHandler);
   router.patch('/api/v1/users/profile', requireAuth, patchUserProfileHandler);
@@ -128,6 +126,8 @@ export function createRouter(): Router {
   router.post('/api/v1/orders', requireAuth, ordersCreateController);
   router.get('/api/v1/orders', requireAuth, ordersListController);
 
+  router.get('/api/v1/config/features', requireAuth, featureFlagsController);
+
   router.get(
     '/api/v1/kitchen/orders',
     requireAuth,
@@ -142,8 +142,15 @@ export function createRouter(): Router {
     orderStatusUpdateController,
   );
 
+  router.post(
+    '/api/v1/orders/:orderId/cancel',
+    requireAuth,
+    requireRefundFeature,
+    orderCancelController,
+  );
+
   router.get('/api/v1/menu/items', listMenuHandler);
-  router.get('/api/v1/menu/items/stream', menuItemsStreamHandler);
+  router.get('/api/v1/menu/items/stream', requireAuth, menuItemsStreamHandler);
 
   router.post(
     '/api/v1/menu/items',
@@ -163,10 +170,28 @@ export function createRouter(): Router {
     requireChef,
     deleteMenuItemHandler,
   );
+  router.post(
+    '/api/v1/menu/items/:id/image',
+    requireAuth,
+    requireChef,
+    uploadMenuImage,
+    uploadMenuItemImageHandler,
+    handleMenuImageUploadError,
+  );
+  router.delete(
+    '/api/v1/menu/items/:id/image',
+    requireAuth,
+    requireChef,
+    deleteMenuItemImageHandler,
+  );
   router.post('/api/v1/menu/seed', requireAuth, requireChef, seedMenuHandler);
 
   router.get('/api/v1/menu/categories', listCategoriesHandler);
-  router.get('/api/v1/menu/categories/stream', menuCategoriesStreamHandler);
+  router.get(
+    '/api/v1/menu/categories/stream',
+    requireAuth,
+    menuCategoriesStreamHandler,
+  );
   router.post(
     '/api/v1/menu/categories',
     requireAuth,
@@ -187,7 +212,11 @@ export function createRouter(): Router {
     requireChef,
     putCanteenStatusHandler,
   );
-  router.get('/api/v1/canteen/status/stream', canteenStatusStreamHandler);
+  router.get(
+    '/api/v1/canteen/status/stream',
+    requireAuth,
+    canteenStatusStreamHandler,
+  );
 
   router.get('/api/v1/orders/stream', requireAuth, ordersStreamHandler);
   router.get(
@@ -217,27 +246,11 @@ export function createRouter(): Router {
     ticketsResolveController,
   );
   router.post(
-    '/api/v1/tickets/cleanup',
-    requireAuth,
-    requireChef,
-    ticketsCleanupController,
-  );
-  router.post(
     '/api/v1/users/resolve-names',
     requireAuth,
     resolveNamesController,
   );
 
-  router.post(
-    '/api/v1/users/notification-token',
-    requireAuth,
-    registerFCMTokenHandler,
-  );
-  router.delete(
-    '/api/v1/users/notification-token',
-    requireAuth,
-    removeFCMTokenHandler,
-  );
   router.patch(
     '/api/v1/users/notification-preference',
     requireAuth,

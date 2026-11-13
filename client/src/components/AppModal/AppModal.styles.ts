@@ -1,15 +1,34 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
+export function resolveDialogMaxWidth(
+  { dimensions, spacing }: Pick<Theme, 'dimensions' | 'spacing'>,
+  viewportWidth: number,
+  requestedMaxWidth: number = dimensions.modalDialogMaxWidth,
+): number {
+  return Math.min(
+    requestedMaxWidth,
+    Math.max(0, viewportWidth - spacing.xl * 2),
+  );
+}
+
 export const createStyles = (
   { colors, radius, spacing, shadow, dimensions }: Theme,
-  /** Viewport width, used to inset the mobile dialog from the screen edges. */
   viewportWidth: number,
+  dialogPaddingVertical: number = spacing.xl,
+  dialogRadius: number = radius.card,
 ) =>
   StyleSheet.create({
     overlay: {
       flex: 1,
       backgroundColor: colors.overlay,
+    },
+    overlayTouch: {
+      flex: 1,
+    },
+    sheetSlide: {
+      width: '100%',
+      maxHeight: '100%',
     },
     avoid: {
       flex: 1,
@@ -35,16 +54,11 @@ export const createStyles = (
       paddingHorizontal: spacing.xl,
     },
     dialog: {
-      // Keep an even inset from the screen edges on narrow/web viewports so
-      // the dialog reads as a centered card instead of stretching edge-to-edge.
-      maxWidth: Math.min(
-        dimensions.modalDialogMaxWidth,
-        Math.max(0, viewportWidth - spacing.xl * 2),
-      ),
-      borderRadius: 16,
-      paddingTop: spacing.xl,
+      maxWidth: resolveDialogMaxWidth({ dimensions, spacing }, viewportWidth),
+      borderRadius: dialogRadius,
+      paddingTop: dialogPaddingVertical,
       paddingHorizontal: spacing.xl,
-      paddingBottom: spacing.xl,
+      paddingBottom: dialogPaddingVertical,
       ...shadow,
       elevation: 24,
     },

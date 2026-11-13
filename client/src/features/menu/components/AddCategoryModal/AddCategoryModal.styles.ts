@@ -2,7 +2,7 @@ import { Platform, StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export const createStyles = (
-  { colors, radius, spacing, typography, fonts, dimensions }: Theme,
+  { colors, radius, spacing, typography, dimensions }: Theme,
   viewportWidth: number,
 ) => {
   const isDialog =
@@ -39,18 +39,24 @@ export const createStyles = (
       flexShrink: 1,
     },
     sheetContent: {
-      gap: spacing.sm,
+      gap: spacing.xs,
+    },
+    field: {
+      marginBottom: 0,
+    },
+    fieldBlock: {
+      gap: spacing.xs,
     },
     title: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.lg,
-      color: colors.heading,
-      marginBottom: spacing.sm,
+      ...typography.textStyles.modalHeading,
+      marginBottom: 0,
     },
     label: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.sm,
-      color: colors.heading,
+      ...typography.textStyles.fieldLabel,
+    },
+    inputLabel: {
+      ...typography.textStyles.fieldLabel,
+      marginBottom: spacing.xs,
     },
     iconGrid: {
       flexDirection: 'row',
@@ -72,7 +78,7 @@ export const createStyles = (
       backgroundColor: colors.accentSoft,
     },
     iconGlyph: {
-      fontSize: typography.size.lg - 4,
+      fontSize: typography.size[16],
     },
     iconGlyphSelected: {
       fontSize: typography.size.lg,
@@ -81,7 +87,6 @@ export const createStyles = (
       flexDirection: 'row',
       justifyContent: 'flex-end',
       gap: spacing.sm,
-      marginTop: spacing.sm,
     },
     button: {
       flex: 1,
@@ -98,7 +103,7 @@ export const createStyles = (
       borderColor: colors.accent,
     },
     buttonLabel: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.sm,
       color: colors.textSecondary,
     },

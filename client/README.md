@@ -29,7 +29,7 @@ The client for the Everest Canteen (E-Canteen) app — a React Native + Expo app
 
 - [React Native](https://reactnative.dev) with [Expo](https://expo.dev) and [React Native Web](https://necolas.github.io/react-native-web/).
 - Routing via [Expo Router](https://docs.expo.dev/router/introduction/); language is [TypeScript](https://www.typescriptlang.org).
-- Custom theme (`src/theme/`), fonts via [@expo-google-fonts](https://www.npmjs.com/package/@expo-google-fonts/poppins), icons via [lucide-react-native](https://lucide.dev) and [@expo/vector-icons](https://docs.expo.dev/guides/icons/).
+- Custom theme (`src/theme/`), Fraunces display and Outfit body fonts via [@expo-google-fonts](https://www.npmjs.com/package/@expo-google-fonts), icons via [lucide-react-native](https://lucide.dev) and [@expo/vector-icons](https://docs.expo.dev/guides/icons/).
 - Local storage via [@react-native-async-storage/async-storage](https://react-native-async-storage.github.io/async-storage/).
 - Backend integration: [Firebase](https://firebase.google.com) (Auth, Firestore, Cloud Messaging) and [Notifee](https://notifee.app) for native notifications.
 - Payments via [react-native-razorpay](https://www.npmjs.com/package/react-native-razorpay) and [react-native-webview](https://github.com/react-native-webview/react-native-webview).
@@ -64,7 +64,7 @@ From the `client/` folder:
 1. Android: `npx expo start --android` (or press `a`) — start a virtual device in Android Studio first.
 2. Web: `npx expo start --web` (or press `w`).
 
-Menu item images are served from `client/public/images/food/` on web (paths like `/images/food/<item-id>.jpg`); Android bundles the same images at build time via the `foodImageAssets` map in `src/features/menu/data/foodImageAssets.ts`.
+Menu item images are fetched from Firebase Cloud Storage: `imageUrl` holds a public `https://firebasestorage.googleapis.com/...` URL. Nothing is bundled in the app, so the 59 seed photos cost no APK or web-bundle size. Items and their `imageUrl`s come from the `menuItems` collection.
 
 ## Testing
 

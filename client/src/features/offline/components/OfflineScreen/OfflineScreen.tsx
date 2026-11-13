@@ -1,6 +1,7 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { RefreshCw, WifiOff } from 'lucide-react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import strings from '../../../../constants/strings.json';
 import {
@@ -67,7 +68,11 @@ export function OfflineScreen() {
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          <WifiOff size={responsive.scale(48)} color={theme.colors.onSplash} />
+          <Feather
+            name="wifi-off"
+            size={theme.dimensions.offlineIconSize}
+            color={theme.colors.textSecondary}
+          />
         </View>
         <Text role="heading" style={styles.title}>
           {strings.offline.title}
@@ -88,10 +93,10 @@ export function OfflineScreen() {
             {checking ? (
               <ActivityIndicator color={theme.colors.textOnAccent} />
             ) : (
-              <RefreshCw
-                size={responsive.scale(18)}
+              <Feather
+                name="refresh-cw"
+                size={theme.dimensions.offlineRetryIconSize}
                 color={theme.colors.textOnAccent}
-                strokeWidth={2.4}
               />
             )}
             <Text style={styles.retryLabel}>

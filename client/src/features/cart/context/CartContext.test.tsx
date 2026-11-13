@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, StrictMode } from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
 import { ApiError } from '../../../services/api/apiClient';
@@ -7,13 +7,17 @@ import {
   loadCartQuantities,
   saveCartQuantities,
   clearCartQuantities,
+  loadCookingRequest,
+  saveCookingRequest,
 } from '../services/cartStorage';
 import { CartProvider, useCart } from '../context/CartContext';
 
 jest.mock('../services/cartApi', () => ({
   addItemToCart: jest.fn(),
   getCart: jest.fn(),
-  removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  removeCartItemLocally: jest
+    .fn()
+    .mockResolvedValue({ ok: true, synced: false }),
   setCart: jest.fn(),
 }));
 
@@ -26,11 +30,16 @@ jest.mock('../services/cartStorage', () => ({
   saveCartQuantities: jest.fn(),
   clearCartQuantities: jest.fn(),
   isValidCartQuantities: jest.fn(),
+  loadCookingRequest: jest.fn(),
+  saveCookingRequest: jest.fn(),
+  subscribeToCartStorage: jest.fn(() => jest.fn()),
 }));
 
 const mockLoadCart = jest.mocked(loadCartQuantities);
 const mockSaveCart = jest.mocked(saveCartQuantities);
 const mockClearCart = jest.mocked(clearCartQuantities);
+const mockLoadRequest = jest.mocked(loadCookingRequest);
+const mockSaveRequest = jest.mocked(saveCookingRequest);
 
 let mockSessionUid: string | null = null;
 
@@ -73,6 +82,10 @@ beforeEach(() => {
   mockSaveCart.mockResolvedValue(undefined);
   mockClearCart.mockReset();
   mockClearCart.mockResolvedValue(undefined);
+  mockLoadRequest.mockReset();
+  mockLoadRequest.mockResolvedValue('');
+  mockSaveRequest.mockReset();
+  mockSaveRequest.mockResolvedValue(undefined);
   mockSessionUid = null;
 });
 
@@ -99,19 +112,33 @@ async function flushDebounce() {
   });
 }
 
-async function renderStateProbe() {
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
+async function renderStateProbe(strict = false) {
   let latest!: ReturnType<typeof useCart>;
   function StateProbe() {
     latest = useCart();
     return null;
   }
-  let tree!: renderer.ReactTestRenderer;
-  await act(async () => {
-    tree = renderer.create(
+  const renderTree = () => {
+    const content = (
       <CartProvider>
         <StateProbe />
-      </CartProvider>,
+      </CartProvider>
     );
+    return strict ? <StrictMode>{content}</StrictMode> : content;
+  };
+  let tree!: renderer.ReactTestRenderer;
+  await act(async () => {
+    tree = renderer.create(renderTree());
     jest.runAllTimers();
     await Promise.resolve();
   });
@@ -129,6 +156,13 @@ async function renderStateProbe() {
     async longPress() {
       await act(async () => {
         latest.decrement('item-1');
+      });
+    },
+    async rerender() {
+      await act(async () => {
+        tree.update(renderTree());
+        jest.runAllTimers();
+        await Promise.resolve();
       });
     },
     unmount: async () => {
@@ -218,6 +252,38 @@ describe('CartContext', () => {
 
     expect(text.props.children).toBe(25);
     expect(Number.isInteger(text.props.children)).toBe(true);
+  });
+});
+
+describe('CartContext replace', () => {
+  it('replaces the whole cart with the given quantities', async () => {
+    const probe = await renderStateProbe();
+
+    await act(async () => {
+      probe.state().replace({ 'item-a': 2, 'item-b': 1 });
+    });
+    await act(async () => {
+      jest.runAllTimers();
+      await Promise.resolve();
+    });
+
+    expect(probe.state().quantities).toEqual({ 'item-a': 2, 'item-b': 1 });
+  });
+
+  it('drops empty ids and clamps invalid quantities', async () => {
+    const probe = await renderStateProbe();
+
+    await act(async () => {
+      probe
+        .state()
+        .replace({ '': 1, 'item-a': 0, 'item-b': -3, 'item-c': 2.7 });
+    });
+    await act(async () => {
+      jest.runAllTimers();
+      await Promise.resolve();
+    });
+
+    expect(probe.state().quantities).toEqual({ 'item-c': 2 });
   });
 });
 
@@ -530,6 +596,30 @@ describe('CartContext minQuantity', () => {
     expect(latest.hasItems).toBe(false);
   });
 
+  it('removes item entirely when decrementing below minQuantity', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 2 });
+
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+
+    await act(async () => {
+      latest.decrement('item-1', 5);
+    });
+
+    expect(latest.quantityOf('item-1')).toBe(0);
+    expect(latest.hasItems).toBe(false);
+  });
+
   it('decrements normally when above minQuantity', async () => {
     mockLoadCart.mockResolvedValue({ 'item-1': 5 });
 
@@ -690,6 +780,82 @@ describe('CartContext server restore', () => {
     expect(session.state().quantityOf('local-only')).toBe(2);
   });
 
+  it('hydrates the server cart under StrictMode', async () => {
+    mockSessionUid = 'user-1';
+    mockLoadCart.mockResolvedValue({ 'local-only': 2 });
+    mockGetCart.mockResolvedValue(
+      serverCart([{ itemId: 'server-only', qty: 5 }]),
+    );
+
+    const session = await renderStateProbe(true);
+
+    expect(session.state().hydrated).toBe(true);
+    expect(session.state().quantityOf('server-only')).toBe(5);
+    expect(session.state().quantityOf('local-only')).toBe(0);
+
+    await session.unmount();
+  });
+
+  it('ignores a superseded uid hydration response', async () => {
+    mockSessionUid = 'user-a';
+    mockLoadCart.mockResolvedValue({});
+    const firstRequest = deferred<Awaited<ReturnType<typeof getCart>>>();
+    const secondRequest = deferred<Awaited<ReturnType<typeof getCart>>>();
+    mockGetCart
+      .mockReturnValueOnce(firstRequest.promise)
+      .mockReturnValueOnce(secondRequest.promise);
+
+    const session = await renderStateProbe();
+    expect(session.state().hydrated).toBe(false);
+
+    mockSessionUid = 'user-b';
+    await session.rerender();
+    expect(mockGetCart).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      secondRequest.resolve(serverCart([{ itemId: 'from-b', qty: 2 }]));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(session.state().quantityOf('from-b')).toBe(2);
+
+    await act(async () => {
+      firstRequest.resolve(serverCart([{ itemId: 'from-a', qty: 9 }]));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(session.state().quantityOf('from-a')).toBe(0);
+    expect(session.state().quantityOf('from-b')).toBe(2);
+
+    await session.unmount();
+  });
+
+  it('ignores a hydration response that resolves after unmount', async () => {
+    mockSessionUid = 'user-1';
+    mockLoadCart.mockResolvedValue({});
+    const pending = deferred<Awaited<ReturnType<typeof getCart>>>();
+    mockGetCart.mockReturnValue(pending.promise);
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    try {
+      const session = await renderStateProbe();
+      expect(session.state().hydrated).toBe(false);
+
+      await session.unmount();
+      await act(async () => {
+        pending.resolve(serverCart([{ itemId: 'late', qty: 1 }]));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   it('persists the adopted server cart under the user key', async () => {
     mockSessionUid = 'user-1';
     mockLoadCart.mockResolvedValue({ 'local-only': 2 });
@@ -826,5 +992,221 @@ describe('CartContext persistence', () => {
     expect(mockLoadCart).toHaveBeenCalled();
     expect(session.state().quantityOf('item-1')).toBe(0);
     expect(session.state().hasItems).toBe(false);
+  });
+});
+
+describe('CartContext cooking request', () => {
+  it('stores one order-level request as trimmed text', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('  less spicy  ');
+    });
+
+    expect(session.state().cookingRequest).toBe('less spicy');
+  });
+
+  it('keeps emoji and interior line breaks intact', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('less spicy 🌶️\nno onions');
+    });
+
+    expect(session.state().cookingRequest).toBe('less spicy 🌶️\nno onions');
+  });
+
+  it('clears the request when the saved text is empty or whitespace only', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('no onions');
+    });
+    expect(session.state().cookingRequest).toBe('no onions');
+
+    await act(async () => {
+      session.state().setCookingRequest('   ');
+    });
+    expect(session.state().cookingRequest).toBe('');
+
+    await act(async () => {
+      session.state().setCookingRequest('no onions');
+    });
+    await act(async () => {
+      session.state().setCookingRequest('');
+    });
+    expect(session.state().cookingRequest).toBe('');
+  });
+
+  it('keeps the request when an item is removed from the cart', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('less spicy');
+      session.state().increment('item-1');
+    });
+    expect(session.state().cookingRequest).toBe('less spicy');
+
+    await act(async () => {
+      session.state().remove('item-1');
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(session.state().cookingRequest).toBe('less spicy');
+  });
+
+  it('hydrates the stored order-level request', async () => {
+    mockLoadRequest.mockResolvedValue('less spicy');
+    mockLoadCart.mockResolvedValue({ 'item-1': 2 });
+
+    const session = await renderStateProbe();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(session.state().cookingRequest).toBe('less spicy');
+  });
+
+  it('clears the request on reset()', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('less spicy');
+    });
+    expect(session.state().cookingRequest).toBe('less spicy');
+
+    await act(async () => {
+      session.state().reset();
+    });
+
+    expect(session.state().cookingRequest).toBe('');
+  });
+
+  it('persists the request under the per-user key', async () => {
+    mockSessionUid = 'user-1';
+    mockGetCart.mockResolvedValue(null);
+    const session = await renderStateProbe();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      session.state().setCookingRequest('less spicy');
+    });
+    await flushDebounce();
+
+    expect(mockSaveRequest).toHaveBeenCalledWith('user-1', 'less spicy');
+  });
+
+  it('saves an empty request after reset()', async () => {
+    const session = await renderStateProbe();
+
+    await act(async () => {
+      session.state().setCookingRequest('less spicy');
+    });
+    await flushDebounce();
+    mockSaveRequest.mockClear();
+
+    await act(async () => {
+      session.state().reset();
+    });
+    await flushDebounce();
+
+    expect(mockSaveRequest).toHaveBeenCalledWith(null, '');
+  });
+});
+
+describe('CartContext ordering', () => {
+  async function renderProbe() {
+    let latest!: ReturnType<typeof useCart>;
+    function StateProbe() {
+      latest = useCart();
+      return null;
+    }
+    await act(async () => {
+      renderer.create(
+        <CartProvider>
+          <StateProbe />
+        </CartProvider>,
+      );
+    });
+    return {
+      state: () => latest,
+      async increment(itemId: string) {
+        await act(async () => {
+          latest.increment(itemId);
+        });
+      },
+      async decrement(itemId: string) {
+        await act(async () => {
+          latest.decrement(itemId);
+        });
+      },
+    };
+  }
+
+  beforeEach(() => {
+    mockLoadCart.mockResolvedValue({});
+  });
+
+  it('places the most recently added item first', async () => {
+    const session = await renderProbe();
+
+    await session.increment('item-1');
+    await session.increment('item-2');
+
+    expect(Object.keys(session.state().quantities)).toEqual([
+      'item-2',
+      'item-1',
+    ]);
+  });
+
+  it('keeps an existing item in place when its quantity increases', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 1, 'item-2': 1 });
+    const session = await renderProbe();
+
+    expect(Object.keys(session.state().quantities)).toEqual([
+      'item-1',
+      'item-2',
+    ]);
+
+    await session.increment('item-2');
+
+    expect(Object.keys(session.state().quantities)).toEqual([
+      'item-1',
+      'item-2',
+    ]);
+  });
+
+  it('keeps an existing item in place when its quantity decreases', async () => {
+    mockLoadCart.mockResolvedValue({ 'item-1': 2, 'item-2': 3 });
+    const session = await renderProbe();
+
+    expect(Object.keys(session.state().quantities)).toEqual([
+      'item-1',
+      'item-2',
+    ]);
+
+    await session.decrement('item-2');
+
+    expect(Object.keys(session.state().quantities)).toEqual([
+      'item-1',
+      'item-2',
+    ]);
+    expect(session.state().quantities['item-2']).toBe(2);
+  });
+
+  it('drops a line from the ordering once it reaches zero', async () => {
+    const session = await renderProbe();
+
+    await session.increment('item-1');
+    await session.increment('item-2');
+    await session.decrement('item-1');
+
+    expect(Object.keys(session.state().quantities)).toEqual(['item-2']);
   });
 });

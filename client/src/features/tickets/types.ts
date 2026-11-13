@@ -1,8 +1,14 @@
+import strings from '../../constants/strings.json';
+
 export type TicketStatus = 'Open' | 'Resolved';
+
+export interface TicketFilters {
+  status: TicketStatus;
+  category: string;
+}
 
 export type TicketCategoryId = 'electrician' | 'plumber' | 'cleaner' | 'other';
 
-/** Pseudo-category for the "All" tab — not a Firestore value. */
 export const ALL_CATEGORY_ID = 'all';
 
 export interface TicketCategory {
@@ -15,8 +21,8 @@ export const OPEN_TAB_ID = 'open';
 export const RESOLVED_TAB_ID = 'resolved';
 
 export const STATUS_TABS: TicketCategory[] = [
-  { id: OPEN_TAB_ID, label: 'Open', emoji: '🕒' },
-  { id: RESOLVED_TAB_ID, label: 'Resolved', emoji: '✅' },
+  { id: OPEN_TAB_ID, label: strings.tickets.statusOpen, emoji: '🕒' },
+  { id: RESOLVED_TAB_ID, label: strings.tickets.statusResolved, emoji: '✅' },
 ];
 
 export interface Ticket {
@@ -24,29 +30,17 @@ export interface Ticket {
   title: string;
   location: string;
   category: TicketCategoryId;
-  /** Optional free-form detail captured at raise time; never edited later. */
   description: string;
-  /**
-   * Relative display label (e.g. "Just now"); offline seeds keep their static
-   * labels while synced tickets derive it from `createdAt`.
-   */
   time: string;
-  /** ISO timestamp from the server; null for local-only/offline tickets. */
   createdAt: string | null;
-  /** Firebase Auth uid of the raiser; '' for anonymous offline seeds. */
   raisedByUid: string;
-  /** Whether the raiser was a User or the Chef (spec 012 visual only). */
   raisedByRole: 'user' | 'chef';
-  /** Display name shown in the chef-only "Raised by" details row. */
   raisedByName: string;
   status: TicketStatus;
-  /** Mirror of the server idempotency guard (spec 012); not rendered. */
   notificationSent?: boolean;
-  /** ISO timestamp of the Chef notification send (spec 012); not rendered. */
   notifiedAt?: string;
 }
 
-/** Draft payload accepted from the Report an Issue form. */
 export interface TicketDraft {
   title: string;
   location: string;
@@ -54,16 +48,22 @@ export interface TicketDraft {
   description?: string;
 }
 
-/** Fields the edit form may change (spec 010 US1). */
 export type TicketEditDraft = Pick<
   TicketDraft,
   'title' | 'location' | 'category' | 'description'
 >;
 
 export const TICKET_CATEGORIES: TicketCategory[] = [
-  { id: ALL_CATEGORY_ID, label: 'All', emoji: '📋' },
-  { id: 'electrician', label: 'Electrician', emoji: '⚡' },
-  { id: 'plumber', label: 'Plumber', emoji: '🔧' },
-  { id: 'cleaner', label: 'Cleaner', emoji: '🧹' },
-  { id: 'other', label: 'Other', emoji: '📦' },
+  { id: ALL_CATEGORY_ID, label: strings.tickets.categoryAll, emoji: '📋' },
+  {
+    id: 'electrician',
+    label: strings.tickets.categoryElectrician,
+    emoji: '⚡',
+  },
+  { id: 'plumber', label: strings.tickets.categoryPlumber, emoji: '🔧' },
+  { id: 'cleaner', label: strings.tickets.categoryCleaner, emoji: '🧹' },
+  { id: 'other', label: strings.tickets.categoryOther, emoji: '📦' },
 ];
+
+export const SELECTABLE_TICKET_CATEGORIES: TicketCategory[] =
+  TICKET_CATEGORIES.filter((category) => category.id !== ALL_CATEGORY_ID);

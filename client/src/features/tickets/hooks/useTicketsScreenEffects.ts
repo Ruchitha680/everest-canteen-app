@@ -1,0 +1,93 @@
+import { useEffect } from 'react';
+import type { RefObject } from 'react';
+import { Platform } from 'react-native';
+
+import { OPEN_TAB_ID, RESOLVED_TAB_ID } from '../types';
+
+interface NavigationLike {
+  addListener: (event: 'focus' | 'blur', callback: () => void) => () => void;
+}
+
+interface ScrollToTop {
+  scrollToOffset: (params: { offset: number; animated?: boolean }) => void;
+}
+
+interface TicketsScreenEffectsOptions {
+  navigation: NavigationLike;
+  scrollRef: RefObject<ScrollToTop | null>;
+  setQuery: (value: string) => void;
+  selectedCategoryId: string;
+  selectedStatusId: string;
+  setSelectedStatusId: (value: string) => void;
+  setDetailsTicketId: (ticketId: string | null) => void;
+  deepLinkTicketId?: string;
+  deepLinkTab?: string;
+  dismissOverlays: () => void;
+}
+
+export function useTicketsScreenEffects({
+  navigation,
+  scrollRef,
+  setQuery,
+  selectedCategoryId,
+  selectedStatusId,
+  setSelectedStatusId,
+  setDetailsTicketId,
+  deepLinkTicketId,
+  deepLinkTab,
+  dismissOverlays,
+}: TicketsScreenEffectsOptions) {
+  useEffect(() => {
+    scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [selectedStatusId, selectedCategoryId, scrollRef]);
+
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        scrollRef.current?.scrollToOffset({ offset: 0, animated: false });
+        setSelectedStatusId(OPEN_TAB_ID);
+      }),
+    [navigation, scrollRef, setSelectedStatusId],
+  );
+
+  useEffect(
+    () => navigation.addListener('blur', dismissOverlays),
+    [navigation, dismissOverlays],
+  );
+
+  useEffect(() => {
+    setQuery('');
+  }, [selectedCategoryId, selectedStatusId, setQuery]);
+
+  useEffect(() => {
+    if (typeof deepLinkTicketId === 'string' && deepLinkTicketId.length > 0) {
+      setDetailsTicketId(deepLinkTicketId);
+    }
+  }, [deepLinkTicketId, setDetailsTicketId]);
+
+  useEffect(() => {
+    if (deepLinkTab === RESOLVED_TAB_ID) {
+      setSelectedStatusId(RESOLVED_TAB_ID);
+    }
+  }, [deepLinkTab, setSelectedStatusId]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      return undefined;
+    }
+
+    const onMessage = (event: MessageEvent): void => {
+      const { type, ticketId: eventTicketId } = event.data ?? {};
+
+      if (type === 'OPEN_TICKET' && typeof eventTicketId === 'string') {
+        setDetailsTicketId(eventTicketId);
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+
+    return () => {
+      window.removeEventListener('message', onMessage);
+    };
+  }, [setDetailsTicketId]);
+}

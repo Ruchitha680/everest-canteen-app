@@ -1,5 +1,6 @@
+import { AppText as Text } from '../AppText/AppText';
 import { useMemo, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './AppTextInput.styles';
 
@@ -17,6 +18,7 @@ interface AppTextInputProps {
   selectTextOnFocus?: boolean;
   maxLength?: number;
   editable?: boolean;
+  backgroundColor?: string;
 }
 
 export function AppTextInput({
@@ -33,6 +35,7 @@ export function AppTextInput({
   selectTextOnFocus,
   maxLength,
   editable,
+  backgroundColor,
 }: AppTextInputProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -44,6 +47,7 @@ export function AppTextInput({
       <TextInput
         style={[
           styles.input,
+          backgroundColor ? { backgroundColor } : null,
           focused && !error ? styles.inputFocused : null,
           error ? styles.inputError : null,
         ]}

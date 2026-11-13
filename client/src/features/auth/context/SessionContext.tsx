@@ -14,21 +14,20 @@ import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { unregisterPushTokens } from '../../notifications/services/fcmTokenService';
 import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import { fetchUserRole } from '../services/roleService';
-import { generateSessionId } from '../services/authService';
 import {
-  subscribeToSessionInvalidation,
-  subscribeToSessionSignedOut,
-  startSessionStatusPolling,
-  startHeartbeatPolling,
-  startAppStateHeartbeat,
   clearOwnSession,
   getOwnSession,
   hasInvalidationSignal,
   hasSignedOutSignal,
   markSessionInvalidated,
-  storeOwnSession,
+  reclaimSession,
+  startAppStateHeartbeat,
+  startHeartbeatPolling,
+  startSessionStatusPolling,
+  subscribeToSessionInvalidation,
+  subscribeToSessionSignedOut,
 } from '../services/sessionTracker';
-import { checkSession, getSessionStatus } from '../services/sessionService';
+import { getSessionStatus, logoutSession } from '../services/sessionService';
 import type { Role, SessionEndReason } from '../types';
 
 interface SessionUser {
@@ -45,6 +44,7 @@ interface SessionValue {
   uid: string | null;
   setRole: (role: Role) => void;
   getIdToken: () => Promise<string | null>;
+  idToken: string | null;
   clearSession: () => void;
   dismissSessionEndedNotice: () => void;
   retryRestore: () => void;
@@ -89,15 +89,8 @@ async function reclaimSessionOnRestore(uid: string): Promise<void> {
   if (status.status !== 'none') {
     return;
   }
-  const sessionId = generateSessionId();
   const fcmToken = await getDeviceFCMToken().catch(() => null);
-  const result = await checkSession({
-    sessionId,
-    fcmToken: fcmToken ?? undefined,
-  });
-  if (result.ok && result.status === 'registered') {
-    storeOwnSession(uid, sessionId);
-  }
+  await reclaimSession(uid, { fcmToken: fcmToken ?? undefined });
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -146,6 +139,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return;
       }
       userRef.current = user;
+      (user as { getIdToken?: () => Promise<string> } | null)
+        ?.getIdToken?.()
+        .then((t: string) => {
+          if (mountedRef.current && userRef.current === user) {
+            setIdToken(t);
+          }
+        });
       signingOutRef.current = false;
       wasAuthenticatedRef.current = false;
       if (mountedRef.current) {
@@ -192,6 +192,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         user ? { uid: user.uid, email: user.email ?? '' } : null,
         wasResolvedBefore,
       );
+      void (user as { getIdToken?: () => Promise<string>; uid?: string } | null)
+        ?.getIdToken?.()
+        .then((t: string) => {
+          if (mountedRef.current && userRef.current?.uid === user?.uid) {
+            setIdToken(t);
+          }
+        });
     });
     return unsubscribe;
   }, [handleAuthEvent]);
@@ -209,11 +216,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       void (async () => {
         if (mountedRef.current) {
           const status = await getSessionStatus().catch(() => null);
-          if (status?.ok && status.status === 'active' && status.sessionId) {
-            const ownSessionId = await getOwnSession(user.uid).catch(
-              () => null,
-            );
-            if (ownSessionId && ownSessionId === status.sessionId) {
+          if (status) {
+            if (status.ok) {
+              if (status.status === 'active' && status.sessionId) {
+                const ownSessionId = await getOwnSession(user.uid).catch(
+                  () => null,
+                );
+                if (ownSessionId && ownSessionId === status.sessionId) {
+                  return;
+                }
+              }
+            } else if (status.error !== 'invalidCredentials') {
               return;
             }
           }
@@ -226,7 +239,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         wasAuthenticatedRef.current = false;
         userRef.current = null;
         setState({ ...IDLE_STATE, reason: 'invalidated' });
+        const ownSessionId = await getOwnSession(user.uid).catch(() => null);
         clearOwnSession(user.uid);
+        await logoutSession(ownSessionId ?? undefined).catch(() => undefined);
         await unregisterPushTokens(getIdToken).catch(() => undefined);
         markSessionInvalidated();
         void firebaseSignOut(getFirebaseAuth()).catch(() => {});
@@ -276,12 +291,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, role: next }));
   }, []);
 
+  const [idToken, setIdToken] = useState<string | null>(null);
+
   const getIdToken = useCallback(async () => {
     const user = readCurrentUser();
     if (!user?.getIdToken) {
+      setIdToken(null);
       return null;
     }
-    return user.getIdToken();
+    const token = await user.getIdToken();
+    setIdToken(token);
+    return token;
   }, []);
 
   const clearSession = useCallback(() => {
@@ -314,6 +334,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       setRole,
       getIdToken,
+      idToken,
       clearSession,
       dismissSessionEndedNotice,
       retryRestore,
@@ -325,6 +346,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       state.reason,
       setRole,
       getIdToken,
+      idToken,
       clearSession,
       dismissSessionEndedNotice,
       retryRestore,

@@ -1,10 +1,8 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
-import { spacing } from '../../../../theme/spacing';
 
 export const createStyles = (
-  { colors, fonts, radius, typography }: Theme,
-  topInset: number = 0,
+  { colors, radius, spacing, typography }: Theme,
   bottomInset: number = 0,
 ) =>
   StyleSheet.create({
@@ -15,24 +13,23 @@ export const createStyles = (
     content: {
       flexGrow: 1,
       paddingHorizontal: spacing.lg,
-      paddingTop: spacing.l + topInset,
+      paddingTop: 16,
       paddingBottom: spacing.l + bottomInset,
     },
     form: {
       width: '100%',
       maxWidth: 420,
       alignSelf: 'center',
-      marginTop: 'auto',
-      marginBottom: 'auto',
     },
     title: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.lg,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[20],
+      lineHeight: typography.lineHeight[20],
       color: colors.heading,
       marginBottom: spacing.s,
     },
     subtitle: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.textSecondary,
       marginBottom: spacing.xl,
@@ -41,35 +38,28 @@ export const createStyles = (
       marginTop: spacing.m,
     },
     failure: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.sm,
-      lineHeight: 20,
+      lineHeight: typography.lineHeight[14],
       color: colors.danger,
       marginTop: spacing.m,
       textAlign: 'center',
     },
-    backLink: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.md,
-      color: colors.accent,
-      textAlign: 'center',
-      paddingVertical: spacing.s,
-      borderRadius: radius.field,
-    },
+
     sentCard: {
       alignItems: 'center',
       gap: spacing.s,
-      marginVertical: 'auto',
       width: '100%',
     },
     sentTitle: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.lg,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[20],
+      lineHeight: typography.lineHeight[20],
       color: colors.heading,
       textAlign: 'center',
     },
     sentBody: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.textSecondary,
       textAlign: 'center',

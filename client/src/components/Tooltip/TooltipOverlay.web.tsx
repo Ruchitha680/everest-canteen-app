@@ -60,6 +60,7 @@ function WebBubble({
           trigger,
           { ...bubbleSize, x: 0, y: 0 },
           { width: viewport.width, height: viewport.height },
+          entry.placement,
         )
       : null;
 
@@ -70,10 +71,19 @@ function WebBubble({
       styles={entry.styles}
       content={entry.content}
       onLayout={onBubbleLayout}
-      placement={placement ?? { left: -10000, top: -10000, arrowShift: 0 }}
+      placement={
+        placement ?? {
+          left: -10000,
+          top: -10000,
+          arrowShift: 0,
+          side: entry.placement,
+        }
+      }
       testID={`tooltip-${entry.id}-bubble`}
       extraStyle={{ position: 'fixed', opacity: placed ? 1 : 0 }}
       interactive
+      textStyle={entry.textStyle}
+      maxWidth={entry.maxWidth}
       onMouseEnter={() => onBubbleHover(entry.id, true)}
       onMouseLeave={() => onBubbleHover(entry.id, false)}
     />,

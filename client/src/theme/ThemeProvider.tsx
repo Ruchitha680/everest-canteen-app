@@ -12,15 +12,32 @@ import { getTheme, type Theme } from './theme';
 
 const ThemeContext = createContext<Theme | undefined>(undefined);
 const ActiveSchemeContext = createContext<ColorSchemeName | null>(null);
+const DEFAULT_THEME = getTheme('light');
 
 interface ThemeProviderProps {
   children: ReactNode;
   colorScheme?: ColorSchemeName | null;
+  themeOverride?: Theme;
 }
 
-export function ThemeProvider({ children, colorScheme }: ThemeProviderProps) {
+export function ThemeProvider({
+  children,
+  colorScheme,
+  themeOverride,
+}: ThemeProviderProps) {
   const systemScheme = useColorScheme();
-  const [webScheme, setWebScheme] = useState<ColorSchemeName | null>(null);
+  const [webScheme, setWebScheme] = useState<ColorSchemeName | null>(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+      return null;
+    }
+    try {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light';
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -36,13 +53,11 @@ export function ThemeProvider({ children, colorScheme }: ThemeProviderProps) {
   const resolvedScheme =
     colorScheme ?? (Platform.OS === 'web' ? webScheme : systemScheme);
   const activeScheme = resolvedScheme ?? systemScheme;
-  const theme = useMemo(() => getTheme(activeScheme), [activeScheme]);
+  const theme = useMemo(
+    () => themeOverride ?? getTheme(activeScheme),
+    [activeScheme, themeOverride],
+  );
 
-  // Keep Chrome/Firefox autofill paint in lockstep with the resolved theme.
-  // Without a reset the browser paints an inconsistent black/navy/blue fill
-  // over autofilled fields. Injecting a theme-tuned tint (soft blue in light,
-  // navy in dark, like Gmail) right where the theme is resolved guarantees
-  // autofill colors always match what is rendered.
   useEffect(() => {
     if (Platform.OS !== 'web') {
       return;
@@ -72,6 +87,10 @@ export function useTheme(): Theme {
     throw new Error('useTheme must be used within a ThemeProvider');
   }
   return theme;
+}
+
+export function useThemeOrDefault(): Theme {
+  return useContext(ThemeContext) ?? DEFAULT_THEME;
 }
 
 export function useActiveColorScheme(): ColorSchemeName | null {

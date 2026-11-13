@@ -1,10 +1,12 @@
 import { act } from 'react';
-import { Text, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 import renderer from 'react-test-renderer';
 
 import strings from '../../../../constants/strings.json';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { palette } from '../../../../theme/colors';
+import { fontSizeScale } from '../../../../theme/typography';
+import { BREAKPOINTS } from '../../../../utils/responsive';
 import type { Ticket } from '../../types';
 import { TicketCard } from './TicketCard';
 
@@ -135,6 +137,53 @@ describe('TicketCard', () => {
       pill.props.onPress();
     });
     expect(onResolve).toHaveBeenCalledWith('t-1');
+  });
+
+  it('keeps the status and both actions on one row at phone widths', async () => {
+    try {
+      for (const width of [
+        BREAKPOINTS.phone - 1,
+        BREAKPOINTS.narrowPhone - 1,
+      ] as const) {
+        mockDimensions.mockReturnValue({ width, height: 844 });
+        let tree!: renderer.ReactTestRenderer;
+        await act(async () => {
+          tree = renderer.create(
+            <ThemeProvider>
+              <TicketCard
+                ticket={makeTicket()}
+                role="chef"
+                onResolve={jest.fn()}
+                onShowDetails={jest.fn()}
+              />
+            </ThemeProvider>,
+          );
+        });
+
+        const resolve = findOne(tree, 'resolve-t-1');
+        const details = findOne(tree, 'view-details-t-1');
+        const rowStyle = StyleSheet.flatten(resolve.parent?.props.style);
+        expect(rowStyle.flexWrap).toBe('nowrap');
+        expect(rowStyle.width).toBe('100%');
+
+        for (const pill of [resolve, details]) {
+          const pillStyle = StyleSheet.flatten(pill.props.style);
+          expect(pillStyle.flexBasis).toBeUndefined();
+          expect(pillStyle.flexGrow).toBeUndefined();
+        }
+
+        const fontSize = StyleSheet.flatten(
+          resolve.findByType(Text).props.style,
+        ).fontSize;
+        expect(fontSize).toBe(
+          width < BREAKPOINTS.narrowPhone
+            ? fontSizeScale[11]
+            : fontSizeScale[14],
+        );
+      }
+    } finally {
+      mockDimensions.mockReturnValue({ width: 1280, height: 800 });
+    }
   });
 
   it('hides the resolve pill for already-resolved tickets even for chefs', async () => {
@@ -273,7 +322,7 @@ describe('TicketCard', () => {
     expect(card.props.onPress).toBeUndefined();
   });
 
-  it('shows "Raised by you" badge when sessionUid matches the ticket owner', async () => {
+  it('does not show the raised-by badge in the card for its owner', async () => {
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
       tree = renderer.create(
@@ -282,16 +331,6 @@ describe('TicketCard', () => {
         </ThemeProvider>,
       );
     });
-    expect(exists(tree, 'raised-by-you-t-1')).toBe(true);
-  });
-
-  it('hides "Raised by you" badge when sessionUid does not match', async () => {
-    const tree = await renderCard(makeTicket(), 'user');
-    expect(exists(tree, 'raised-by-you-t-1')).toBe(false);
-  });
-
-  it('does not show "Raised by you" badge when sessionUid is not provided', async () => {
-    const tree = await renderCard(makeTicket(), 'user');
     expect(exists(tree, 'raised-by-you-t-1')).toBe(false);
   });
 
@@ -304,10 +343,12 @@ describe('TicketCard', () => {
     );
   });
 
-  it('moves the created time to its own line on phone widths', async () => {
+  it('keeps the created time inline on phone widths', async () => {
     mockDimensions.mockReturnValue({ width: 390, height: 844 });
     const tree = await renderCard(makeTicket());
     const timeRow = findOne(tree, 'ticket-meta-time-t-1');
-    expect(JSON.stringify(timeRow.props.style)).toContain('flexBasis":"100%');
+    expect(JSON.stringify(timeRow.props.style)).not.toContain(
+      'flexBasis":"100%',
+    );
   });
 });

@@ -80,6 +80,7 @@ jest.mock('../../../notifications/services/fcmTokenService', () => ({
 
 const mockClearCartQuantities: jest.Mock<Promise<void>, [string]> = jest.fn();
 jest.mock('../../../cart/services/cartStorage', () => ({
+  subscribeToCartStorage: jest.fn(() => jest.fn()),
   clearCartQuantities: (uid: string) => mockClearCartQuantities(uid),
 }));
 
@@ -111,6 +112,8 @@ jest.mock('../../services/notificationPreference', () => ({
 import strings from '../../../../constants/strings.json';
 import { ApiError } from '../../../../services/api/apiClient';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { dimensions } from '../../../../theme/dimensions';
+import { getTheme } from '../../../../theme/theme';
 import type { ProfileLoadState } from '../../types';
 import { ProfileScreen } from './ProfileScreen';
 
@@ -127,8 +130,8 @@ const READY_USER: ProfileLoadState = {
     role: 'user',
     uid: 'u-1',
     initial: 'D',
-    displayName: 'Divya Swarupa',
-    email: 'divya@everest.engineering',
+    displayName: 'Test Member',
+    email: 'member@everest.engineering',
     phoneNumber: '+911234567890',
   },
 };
@@ -175,12 +178,14 @@ function actionInstance(
 function flatStyle(
   instance: renderer.ReactTestInstance,
 ): Record<string, unknown> {
-  return Object.assign(
-    {},
-    ...((instance.props.style as Array<Record<string, unknown>>) ?? []).filter(
-      Boolean,
-    ),
-  );
+  const style = instance.props.style as
+    Record<string, unknown> | Array<Record<string, unknown>> | undefined;
+
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.filter(Boolean));
+  }
+
+  return Object.assign({}, style ?? {});
 }
 
 beforeEach(() => {
@@ -205,8 +210,8 @@ describe('ProfileScreen', () => {
       const initial = tree.root.findByProps({ testID: 'profile-initial' });
       expect(initial.props.children).toBe('D');
       const json = JSON.stringify(tree.toJSON());
-      expect(json).toContain('"backgroundColor":"#E3A73B"');
-      expect(json).toContain('"color":"#FFFFFF"');
+      expect(json).toContain('"backgroundColor":"#ECA508"');
+      expect(json).toContain('"color":"#25231F"');
     });
 
     it('wraps the back chevron in a circular container', async () => {
@@ -214,7 +219,22 @@ describe('ProfileScreen', () => {
 
       const json = JSON.stringify(tree.toJSON());
       expect(tree.root.findByProps({ testID: 'profile-back' })).toBeTruthy();
-      expect(json).toContain('"borderRadius":18');
+      expect(json).toContain('"borderRadius":24');
+    });
+
+    it('uses the menu column width and white edit control fill', async () => {
+      const theme = getTheme('light');
+      const tree = await renderScreen();
+
+      const content = flatStyle(
+        tree.root.findByProps({ testID: 'profile-content' }),
+      );
+      expect(content.maxWidth).toBe(dimensions.menuCardMaxWidth);
+
+      const editCircle = flatStyle(
+        tree.root.findByProps({ testID: 'profile-edit-circle' }),
+      );
+      expect(editCircle.backgroundColor).toBe(theme.colors.profileControlBg);
     });
 
     it('does not show a role badge for the user role', async () => {
@@ -253,7 +273,7 @@ describe('ProfileScreen', () => {
       ).toBeGreaterThanOrEqual(1);
       expect(
         tree.root.findAllByProps({
-          children: 'divya@everest.engineering'.toLowerCase(),
+          children: 'member@everest.engineering'.toLowerCase(),
         }).length,
       ).toBeGreaterThanOrEqual(2);
       expect(
@@ -447,6 +467,191 @@ describe('ProfileScreen', () => {
       });
     });
 
+    describe('iOS notification hints (web)', () => {
+      const originalOS = Platform.OS;
+      const originalUserAgent = navigator.userAgent;
+      const originalMaxTouchPoints = navigator.maxTouchPoints;
+      const originalPlatform = navigator.platform;
+      const originalMatchMedia = window.matchMedia;
+
+      const IOS_TOUCH_POINTS = 5;
+
+      beforeEach(() => {
+        (Platform as { OS: string }).OS = 'web';
+      });
+
+      afterAll(() => {
+        (Platform as { OS: string }).OS = originalOS;
+        Object.defineProperty(navigator, 'userAgent', {
+          value: originalUserAgent,
+          configurable: true,
+        });
+        Object.defineProperty(navigator, 'maxTouchPoints', {
+          value: originalMaxTouchPoints,
+          configurable: true,
+        });
+        Object.defineProperty(navigator, 'platform', {
+          value: originalPlatform,
+          configurable: true,
+        });
+        window.matchMedia = originalMatchMedia;
+      });
+
+      function setUserAgent(userAgent: string): void {
+        Object.defineProperty(navigator, 'userAgent', {
+          value: userAgent,
+          configurable: true,
+        });
+      }
+
+      function setDeviceHints({
+        maxTouchPoints,
+        platform,
+      }: {
+        maxTouchPoints: number;
+        platform?: string;
+      }): void {
+        Object.defineProperty(navigator, 'maxTouchPoints', {
+          value: maxTouchPoints,
+          configurable: true,
+        });
+        if (platform !== undefined) {
+          Object.defineProperty(navigator, 'platform', {
+            value: platform,
+            configurable: true,
+          });
+        }
+      }
+
+      function hintCount(tree: renderer.ReactTestRenderer): number {
+        return tree.root
+          .findAllByProps({ testID: 'profile-notifications-ios-hint' })
+          .filter((node) => typeof node.type === 'string').length;
+      }
+
+      const IOS_SAFARI_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+      const IOS_CHROME_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.0.0 Mobile/15E148 Safari/604.1';
+      const IOS_FIREFOX_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/124.0 Mobile/15E148 Safari/604.1';
+      const IOS_EDGE_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/124.0 Mobile/15E148 Safari/604.1';
+      const IOS_DDG_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 DuckDuckGo/7 Safari/604.1';
+      const IOS_IPADOS_DESKTOP_UA =
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+      const DESKTOP_CHROME_UA =
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+      const ANDROID_CHROME_UA =
+        'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+
+      function expectHintToShow(
+        tree: renderer.ReactTestRenderer,
+        copy: string,
+      ): void {
+        expect(tree.root.findByProps({ children: copy })).toBeTruthy();
+      }
+
+      const ADD_TO_HOME_SCREEN_COPY =
+        strings.profile.notificationIOSAddToHomeScreenHint;
+      const USE_SAFARI_COPY = strings.profile.notificationIOSUseSafariHint;
+
+      it.each([
+        ['Safari', IOS_SAFARI_UA],
+        ['DuckDuckGo', IOS_DDG_UA],
+      ])('shows the Home Screen hint on iPhone %s', async (_name, ua) => {
+        setUserAgent(ua);
+        setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(1);
+        expectHintToShow(tree, ADD_TO_HOME_SCREEN_COPY);
+      });
+
+      it.each([
+        ['Chrome', IOS_CHROME_UA],
+        ['Firefox', IOS_FIREFOX_UA],
+        ['Edge', IOS_EDGE_UA],
+      ])(
+        'asks iPhone %s users to open the app in Safari',
+        async (_name, ua) => {
+          setUserAgent(ua);
+          setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+          const tree = await renderScreen();
+
+          expect(hintCount(tree)).toBe(1);
+          expectHintToShow(tree, USE_SAFARI_COPY);
+        },
+      );
+
+      it('shows the Home Screen hint on an iPad reporting a macOS desktop user agent', async () => {
+        setUserAgent(IOS_IPADOS_DESKTOP_UA);
+        setDeviceHints({
+          maxTouchPoints: IOS_TOUCH_POINTS,
+          platform: 'MacIntel',
+        });
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(1);
+        expectHintToShow(tree, ADD_TO_HOME_SCREEN_COPY);
+      });
+
+      it('shows no hint on a desktop browser emulating an iPhone user agent', async () => {
+        setUserAgent(IOS_SAFARI_UA);
+        setDeviceHints({ maxTouchPoints: 1, platform: 'MacIntel' });
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(0);
+      });
+
+      it('shows no hint on iOS Safari when running as an installed Home Screen app', async () => {
+        setUserAgent(IOS_SAFARI_UA);
+        setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+        window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+          matches: query === '(display-mode: standalone)',
+          media: query,
+          onchange: null,
+          addListener: jest.fn(),
+          removeListener: jest.fn(),
+          addEventListener: jest.fn(),
+          removeEventListener: jest.fn(),
+          dispatchEvent: jest.fn(),
+        }));
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(0);
+      });
+
+      it('shows no hint on desktop web browsers', async () => {
+        setUserAgent(DESKTOP_CHROME_UA);
+        setDeviceHints({ maxTouchPoints: 0 });
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(0);
+      });
+
+      it('shows no hint on Android browsers despite having touch points', async () => {
+        setUserAgent(ANDROID_CHROME_UA);
+        setDeviceHints({
+          maxTouchPoints: IOS_TOUCH_POINTS,
+          platform: 'Linux armv8l',
+        });
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(0);
+      });
+
+      it('shows no hint when not running on the web', async () => {
+        (Platform as { OS: string }).OS = 'android';
+        setUserAgent(IOS_SAFARI_UA);
+        setDeviceHints({ maxTouchPoints: IOS_TOUCH_POINTS });
+        const tree = await renderScreen();
+
+        expect(hintCount(tree)).toBe(0);
+      });
+    });
+
     it('renders a single edit entry point beside the display name, not in the card', async () => {
       const tree = await renderScreen();
 
@@ -467,7 +672,7 @@ describe('ProfileScreen', () => {
       ).toHaveLength(0);
       expect(
         tree.root.findByProps({ testID: 'profile-name-row' }).findAllByProps({
-          children: 'Divya Swarupa',
+          children: 'Test Member',
         }).length,
       ).toBeGreaterThanOrEqual(1);
       expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
@@ -487,19 +692,19 @@ describe('ProfileScreen', () => {
       ).toBeGreaterThanOrEqual(1);
     });
 
-    it('renders Sign Out as the soft destructive action and Delete Account as outline', async () => {
+    it('renders Sign Out as the soft destructive action and Delete Account as solid destructive', async () => {
       const tree = await renderScreen();
 
       const signOutStyle = flatStyle(
         actionInstance(tree, strings.profile.signOut),
       );
-      expect(signOutStyle.backgroundColor).toBe('#F9E2E2');
+      expect(signOutStyle.backgroundColor).toBe('#F6E1DE');
 
       const deleteStyle = flatStyle(
         actionInstance(tree, strings.profile.deleteAccount),
       );
-      expect(deleteStyle.backgroundColor).toBe('transparent');
-      expect(deleteStyle.borderWidth).toBe(1);
+      expect(deleteStyle.backgroundColor).toBe('#A3352B');
+      expect(deleteStyle.borderWidth).toBe(0);
     });
 
     it('makes the whole Delete Account box the press target, not just the label', async () => {
@@ -509,7 +714,7 @@ describe('ProfileScreen', () => {
       const style = flatStyle(deleteAction);
       expect(style.paddingVertical).toBeDefined();
       expect(style.paddingHorizontal).toBeDefined();
-      expect(style.borderWidth).toBe(1);
+      expect(style.borderWidth).toBe(0);
 
       await act(async () => {
         deleteAction.props.onPress();
@@ -544,6 +749,8 @@ describe('ProfileScreen', () => {
       const darkJson = JSON.stringify(darkTree.toJSON());
 
       expect(lightJson).toContain('"backgroundColor":"#FFFFFF"');
+      expect(darkJson).toContain('"backgroundColor":"#1A1917"');
+      expect(darkJson).toContain('"backgroundColor":"#3C3731"');
       expect(darkJson).not.toContain('"backgroundColor":"#FFFFFF"');
     });
   });
@@ -681,9 +888,6 @@ describe('sign out wiring (spec 010)', () => {
 
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockAuthSignOut).toHaveBeenCalledTimes(1);
-    // Navigation is reactively handled by AuthGuard once clearSession flips
-    // isAuthenticated to false — the hook no longer navigates itself, which
-    // prevents the Sign-In page from rendering twice (the blink).
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
@@ -695,7 +899,6 @@ describe('sign out wiring (spec 010)', () => {
       await Promise.resolve();
     });
 
-    // FR-017 guard: only the button behavior changed.
     expect(
       tree.root.findAllByProps({
         accessibilityRole: 'button',
@@ -704,7 +907,7 @@ describe('sign out wiring (spec 010)', () => {
   });
 });
 
-describe('delete account double confirmation (spec 010)', () => {
+describe('delete account confirmation', () => {
   const confirmAction = (tree: renderer.ReactTestRenderer) =>
     tree.root.findByProps({ testID: 'confirm-dialog-confirm' });
 
@@ -767,7 +970,7 @@ describe('delete account double confirmation (spec 010)', () => {
     profileService.deleteAccount.mockReset().mockResolvedValue(undefined);
   });
 
-  it('requires a second confirmation before deleting the account', async () => {
+  it('deletes the account after the single confirmation', async () => {
     const profileService = jest.requireMock(
       '../../services/profileService',
     ) as {
@@ -784,21 +987,12 @@ describe('delete account double confirmation (spec 010)', () => {
 
     await pressDialogAction(tree, 'confirm-dialog-confirm');
 
-    expect(deleteAccount).not.toHaveBeenCalled();
-    expect(
-      tree.root.findByProps({
-        children: strings.profile.deleteFinalConfirmTitle,
-      }),
-    ).toBeTruthy();
-
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
-
     expect(deleteAccount).toHaveBeenCalledTimes(1);
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith('/sign-in');
   });
 
-  it('surfaces the confirm action on the whole button element, not an inner label', async () => {
+  it('keeps the single confirmation action on the whole button element', async () => {
     const profileService = jest.requireMock(
       '../../services/profileService',
     ) as {
@@ -808,15 +1002,11 @@ describe('delete account double confirmation (spec 010)', () => {
     const tree = await renderScreen();
 
     await openFirstDialog(tree);
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
-
     const confirm = confirmAction(tree);
-    // The full button element (the whole action pill) carries the press
-    // handler, so a tap anywhere on it triggers the confirmation.
     expect(typeof confirm.props.onPress).toBe('function');
     expect(
       confirm.findAllByProps({
-        children: strings.profile.deleteFinalConfirmAction,
+        children: strings.profile.deleteConfirmAction,
       }).length,
     ).toBeGreaterThanOrEqual(1);
 
@@ -840,7 +1030,6 @@ describe('delete account double confirmation (spec 010)', () => {
     const tree = await renderScreen();
 
     await openFirstDialog(tree);
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
     await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     expect(mockSignOutLocally).toHaveBeenCalledTimes(1);
@@ -870,7 +1059,6 @@ describe('delete account double confirmation (spec 010)', () => {
 
     await openFirstDialog(tree);
     await pressDialogAction(tree, 'confirm-dialog-confirm');
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     expect(deleteAccount).toHaveBeenCalledTimes(1);
     expect(
@@ -899,7 +1087,6 @@ describe('delete account double confirmation (spec 010)', () => {
     expectNoDialogRemains(tree);
     expect(mockClearSession).not.toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalledWith('/sign-in');
-    // The profile action is available again for a later attempt.
     expect(actionInstance(tree, strings.profile.deleteAccount)).toBeTruthy();
   });
 
@@ -914,7 +1101,6 @@ describe('delete account double confirmation (spec 010)', () => {
     const tree = await renderScreen();
 
     await openFirstDialog(tree);
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
     await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     expect(
@@ -943,12 +1129,19 @@ describe('delete account double confirmation (spec 010)', () => {
       deleteAccount: jest.Mock;
     };
     const { deleteAccount } = profileService;
+    let resolveDelete!: () => void;
+    deleteAccount.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
     const tree = await renderScreen();
 
     await openFirstDialog(tree);
-    await pressDialogAction(tree, 'confirm-dialog-confirm');
 
     await act(async () => {
+      confirmAction(tree).props.onPress();
       confirmAction(tree).props.onPress();
       confirmAction(tree).props.onPress();
       await Promise.resolve();
@@ -957,5 +1150,15 @@ describe('delete account double confirmation (spec 010)', () => {
     });
 
     expect(deleteAccount).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveDelete();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
   });
 });

@@ -13,21 +13,25 @@ import {
   resolvePaymentStatus,
 } from '../services/orderService';
 import { failure, ok } from '../utils/responses';
+import { logger } from '../utils/logger';
 
 export function paymentsController(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  const { uid } = req as AuthenticatedRequest;
-  const { items } = (req.body ?? {}) as { items?: unknown };
+  const { uid, email } = req as AuthenticatedRequest;
+  const { items, cookingRequest } = (req.body ?? {}) as {
+    items?: unknown;
+    cookingRequest?: unknown;
+  };
 
   if (!uid) {
     failure(res, 401, 'UNAUTHORIZED', 'Authentication required');
     return;
   }
 
-  createCheckoutSession(uid, items)
+  createCheckoutSession(uid, items, cookingRequest, email)
     .then((session) => ok(res, session))
     .catch((err: unknown) => {
       if (err instanceof CheckoutValidationError) {
@@ -43,21 +47,15 @@ export function paymentsController(
         return;
       }
       if (err instanceof PaymentProviderError) {
-        console.error(`[Payment] Provider error: ${err.message}`);
+        logger.error(`[Payment] Provider error: ${err.message}`);
         failure(res, 500, 'INTERNAL', err.message);
         return;
       }
-      console.error('[Payment] Unexpected error:', err);
+      logger.error('[Payment] Unexpected error:', err);
       next(err);
     });
 }
 
-/**
- * Resolves a checkout that ended without a client-side success signal
- * (`unconfirmed` / dropped UPI redirect). Asks Razorpay for the payment state
- * so the app can show "Payment successful" and surface the Confirmed order
- * without waiting on the webhook.
- */
 export function paymentsResolveController(
   req: Request,
   res: Response,
@@ -88,7 +86,7 @@ export function paymentsResolveController(
         failure(res, 400, 'VALIDATION', err.message);
         return;
       }
-      console.error('[Payment] Resolve error:', err);
+      logger.error('[Payment] Resolve error:', err);
       next(err);
     });
 }

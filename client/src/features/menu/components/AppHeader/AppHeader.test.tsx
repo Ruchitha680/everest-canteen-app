@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { StyleSheet } from 'react-native';
 import renderer from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -19,7 +20,11 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
   useProfile: () => mockUseProfile(),
 }));
 
+import strings from '../../../../constants/strings.json';
+import { darkColors, lightColors } from '../../../../theme/colors';
+import { dimensions } from '../../../../theme/dimensions';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
+import { spacing } from '../../../../theme/spacing';
 import type { Role } from '../../../auth/types';
 import { AppHeader } from './AppHeader';
 
@@ -27,8 +32,8 @@ const READY = {
   role: 'user',
   uid: 'u-1',
   initial: 'D',
-  displayName: 'Divya Swarupa',
-  email: 'divya@everest.engineering',
+  displayName: 'Test Member',
+  email: 'member@everest.engineering',
   phoneNumber: null,
 };
 
@@ -37,12 +42,14 @@ let now = 1_000_000;
 async function renderHeader(
   role: Role = 'user',
   overrides: Record<string, unknown> = {},
+  colorScheme: 'light' | 'dark' = 'light',
 ): Promise<renderer.ReactTestRenderer> {
-  return renderElement(<AppHeader role={role} {...overrides} />);
+  return renderElement(<AppHeader role={role} {...overrides} />, colorScheme);
 }
 
 async function renderElement(
   element: React.ReactElement,
+  colorScheme: 'light' | 'dark' = 'light',
 ): Promise<renderer.ReactTestRenderer> {
   const wrapped = (
     <SafeAreaProvider
@@ -51,7 +58,7 @@ async function renderElement(
         frame: { x: 0, y: 0, width: 0, height: 0 },
       }}
     >
-      <ThemeProvider colorScheme="light">{element}</ThemeProvider>
+      <ThemeProvider colorScheme={colorScheme}>{element}</ThemeProvider>
     </SafeAreaProvider>
   );
   let tree!: renderer.ReactTestRenderer;
@@ -80,6 +87,95 @@ beforeEach(() => {
 
 afterAll(() => {
   jest.restoreAllMocks();
+});
+
+describe('AppHeader layout', () => {
+  it.each([
+    ['menu', true, spacing.sm],
+    ['menu', false, spacing.sm],
+    ['tickets', true, spacing.sm],
+    ['tickets', false, spacing.sm],
+    ['orders', true, spacing.sm],
+    ['orders', false, spacing.sm],
+  ] as const)(
+    'uses the expected bottom spacing for %s at compact=%s',
+    async (activeTab, isCompact, expectedPaddingBottom) => {
+      const tree = await renderHeader('user', { activeTab, isCompact });
+      const header = tree.root.findByProps({ testID: 'app-header' });
+
+      expect(StyleSheet.flatten(header.props.style).paddingBottom).toBe(
+        expectedPaddingBottom,
+      );
+    },
+  );
+});
+
+describe('AppHeader service subtitle', () => {
+  it('shows the paused subtitle to users while the menu is paused', async () => {
+    const tree = await renderHeader('user', { status: 'paused' });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userPausedSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('keeps the normal user subtitle while the menu is open', async () => {
+    const tree = await renderHeader('user', { status: 'open' });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userGreetingSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('shows the orders subtitle on the orders tab', async () => {
+    const tree = await renderHeader('user', { activeTab: 'orders' });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userOrdersSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userGreetingSubtitle }),
+    ).toHaveLength(0);
+  });
+
+  it('shows the tickets subtitle on the tickets tab', async () => {
+    const tree = await renderHeader('user', { activeTab: 'tickets' });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userTicketsSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('keeps the orders subtitle even while the menu is paused', async () => {
+    const tree = await renderHeader('user', {
+      activeTab: 'orders',
+      status: 'paused',
+    });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userOrdersSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userPausedSubtitle }),
+    ).toHaveLength(0);
+  });
+
+  it('keeps the chef subtitle even while the menu is paused', async () => {
+    const tree = await renderHeader('chef', { status: 'paused' });
+
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.chefGreetingSubtitle })
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ children: strings.menu.userPausedSubtitle }),
+    ).toHaveLength(0);
+  });
 });
 
 describe('AppHeader avatar navigation', () => {
@@ -165,5 +261,56 @@ describe('AppHeader avatar navigation', () => {
     const avatar = avatarStep(tree);
     expect(avatar.props.onPress).toBeUndefined();
     expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+describe('AppHeader order count', () => {
+  it('renders the ongoing order count on the Orders nav pill', async () => {
+    const tree = await renderHeader('user', { ordersCount: 2 });
+    const badge = tree.root.findByProps({ testID: 'nav-orders-badge' });
+
+    expect(badge.findByProps({ children: '2' })).toBeDefined();
+    expect(badge.props.accessibilityLabel).toBe(
+      strings.menu.navOrdersBadgeLabel.replace('{count}', '2'),
+    );
+    expect(StyleSheet.flatten(badge.props.style).boxShadow[0].color).toBe(
+      lightColors.navBadgeRing,
+    );
+    expect(StyleSheet.flatten(badge.props.style).top).toBe(
+      dimensions.bottomTabBarBadgeTopOffset,
+    );
+    expect(StyleSheet.flatten(badge.props.style).right).toBe(
+      dimensions.bottomTabBarBadgeRightInset,
+    );
+    expect(StyleSheet.flatten(badge.props.style).top).toBeLessThan(0);
+    expect(StyleSheet.flatten(badge.props.style).right).toBeLessThan(
+      dimensions.bottomTabBarBadgeRingWidth,
+    );
+  });
+
+  it('uses the dark theme ring in wide navigation', async () => {
+    const tree = await renderHeader('user', { ordersCount: 2 }, 'dark');
+    const badge = tree.root.findByProps({ testID: 'nav-orders-badge' });
+
+    expect(StyleSheet.flatten(badge.props.style).boxShadow[0].color).toBe(
+      darkColors.navBadgeRing,
+    );
+  });
+
+  it('keeps wide navigation badge counts readable and capped at 99+', async () => {
+    const tree = await renderHeader('user', { ordersCount: 120 });
+    const badge = tree.root.findByProps({ testID: 'nav-orders-badge' });
+
+    expect(badge.findByProps({ children: '99+' })).toBeDefined();
+    expect(badge.findByProps({ children: '99+' }).props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(badge.props.style).flexShrink).toBe(0);
+  });
+
+  it('hides the count when it is zero', async () => {
+    const tree = await renderHeader('user', { ordersCount: 0 });
+
+    expect(() =>
+      tree.root.findByProps({ testID: 'nav-orders-badge' }),
+    ).toThrow();
   });
 });

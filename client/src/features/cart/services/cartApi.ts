@@ -27,8 +27,6 @@ export interface AddItemResult {
 
 const LOCAL_ONLY_RESULT: AddItemResult = { ok: true, synced: false };
 
-/** Validates a server cart payload so malformed responses never reach the
- * cart context (guards carried over from the raw-fetch implementation). */
 function parseCart(payload: unknown): ServerCart | null {
   const cart = (payload as { cart?: unknown } | null)?.cart;
   if (typeof cart !== 'object' || cart === null) {
@@ -69,11 +67,6 @@ function malformedCartError(): ApiError {
   return new ApiError(200, 'UNKNOWN', 'Malformed cart response');
 }
 
-/**
- * Fetches the user's server-side cart. Returns null when the user has no
- * server cart yet (or remote sync / auth is unavailable) so callers can
- * distinguish "no cart on server" from "empty cart".
- */
 export async function getCart(): Promise<ServerCart | null> {
   if (!remoteSyncEnabled()) {
     return null;
@@ -97,12 +90,10 @@ export async function getCart(): Promise<ServerCart | null> {
 
 export async function addItemToCart(itemId: string): Promise<AddItemResult> {
   if (!remoteSyncEnabled()) {
-    // Env-gated sync stays off — pure local cart behaviour.
     return LOCAL_ONLY_RESULT;
   }
   const token = await currentTokenOrNull();
   if (!token) {
-    // No authenticated session yet — keep the pre-auth local-cart behaviour.
     return LOCAL_ONLY_RESULT;
   }
   const result = await apiPost<{ cart: unknown }>(
@@ -117,11 +108,6 @@ export async function addItemToCart(itemId: string): Promise<AddItemResult> {
   return { ok: true, synced: true, cart };
 }
 
-/**
- * Mirrors the full local cart to the server so payment confirmation can
- * snapshot the exact items the user sees. Quantities of 0 remove the item.
- * Without an authenticated session this is a local no-op.
- */
 export async function setCart(
   quantities: Record<string, number>,
 ): Promise<AddItemResult> {
@@ -147,8 +133,6 @@ export async function setCart(
   return { ok: true, synced: true, cart };
 }
 
-export async function removeItemFromCart(
-  _itemId: string,
-): Promise<AddItemResult> {
+export async function removeCartItemLocally(): Promise<AddItemResult> {
   return LOCAL_ONLY_RESULT;
 }

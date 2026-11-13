@@ -1,13 +1,13 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 
-const MODAL_WIDTH = 420;
+const MODAL_WIDTH = 560;
 const MODAL_RADIUS = 28;
 const HEADING_BODY_GAP = 10;
 const MOBILE_SIDE_MARGIN = 40;
 
 export const createStyles = (
-  { colors, fonts, spacing, shadow, dimensions }: Theme,
+  { colors, spacing, shadow, dimensions, typography }: Theme,
   viewportWidth: number,
 ) => {
   const isWide = viewportWidth >= dimensions.desktopBreakpoint;
@@ -29,7 +29,7 @@ export const createStyles = (
       ...shadow,
       paddingTop: spacing.xl,
       paddingHorizontal: spacing.xl,
-      paddingBottom: spacing.lg,
+      paddingBottom: spacing.xl,
     },
     closeButton: {
       position: 'absolute',
@@ -42,20 +42,17 @@ export const createStyles = (
       justifyContent: 'center',
     },
     heading: {
-      fontFamily: fonts.extrabold,
-      fontSize: 15,
-      lineHeight: 20,
+      ...typography.textStyles.modalHeading,
       color: colors.textOnSurface,
       textAlign: 'left',
     },
     body: {
-      fontFamily: fonts.regular,
-      fontSize: 13,
-      lineHeight: 18,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size[14],
+      lineHeight: typography.lineHeight[14],
       color: colors.text,
       textAlign: 'left',
       marginTop: isWide ? HEADING_BODY_GAP : spacing.sm,
-      flexShrink: 1,
       minWidth: 0,
     },
   });

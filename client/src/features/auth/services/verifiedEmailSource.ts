@@ -1,4 +1,5 @@
 import type { VerifiedEmailSource } from '../types';
+import { logger } from '../../../utils/logger';
 
 const TEMPORARY_VERIFIED_EMAIL = 'verified.user@example.com';
 const PENDING_REGISTRATION_EMAIL_KEY = 'everest.pendingRegistrationEmail';
@@ -32,9 +33,6 @@ export function clearVerifiedEmail(): void {
   sessionVerifiedEmail = null;
 }
 
-// Resolves the claimed identity for the deferred-registration flow: the
-// in-memory value set when the emailed link landed, falling back to the
-// remembered registration email (covers a fresh tab opening the link).
 export const deferredVerifiedEmailSource: VerifiedEmailSource = {
   getVerifiedEmail: async () =>
     sessionVerifiedEmail ?? peekPendingRegistrationEmail(),
@@ -59,8 +57,11 @@ function writeStoredPendingRegistrationEmail(value: string | null): void {
     } else {
       globalThis.localStorage?.setItem(PENDING_REGISTRATION_EMAIL_KEY, value);
     }
-  } catch {
-    // Storage unavailable (private mode, SSR) — memory layer still works.
+  } catch (error) {
+    logger.warn(
+      `Pending registration email write failed for "${PENDING_REGISTRATION_EMAIL_KEY}"`,
+      error,
+    );
   }
 }
 
@@ -110,8 +111,11 @@ function writeStoredPendingAuthLink(value: string | null): void {
     } else {
       globalThis.localStorage?.setItem(PENDING_AUTH_LINK_KEY, value);
     }
-  } catch {
-    // Storage unavailable (private mode, SSR) — memory layer still works.
+  } catch (error) {
+    logger.warn(
+      `Pending auth link write failed for "${PENDING_AUTH_LINK_KEY}"`,
+      error,
+    );
   }
 }
 
@@ -156,8 +160,11 @@ function writeStoredUnverifiedObservation(value: boolean): void {
     } else {
       globalThis.localStorage?.removeItem(UNVERIFIED_OBSERVATION_KEY);
     }
-  } catch {
-    // Storage unavailable (private mode, SSR) — memory layer still works.
+  } catch (error) {
+    logger.warn(
+      `Unverified observation write failed for "${UNVERIFIED_OBSERVATION_KEY}"`,
+      error,
+    );
   }
 }
 

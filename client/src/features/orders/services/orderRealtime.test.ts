@@ -1,14 +1,5 @@
-import { Platform } from 'react-native';
-
 import type { OrderSummary } from '../types';
-import {
-  realtimeOrdersSupported,
-  subscribeRemoteUserOrders,
-} from './orderRealtime';
-
-jest.mock('react-native', () => ({
-  Platform: { OS: 'web' },
-}));
+import { subscribeRemoteUserOrders } from './orderRealtime';
 
 type SnapshotHandler = (snapshot: {
   docs: Array<{ id: string; data: () => unknown }>;
@@ -52,19 +43,8 @@ const DOC = {
 };
 
 describe('orderRealtime (009 customer channel)', () => {
-  const ORIGINAL_ENV = { ...process.env };
-
   beforeEach(() => {
-    Platform.OS = 'web';
-    process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = 'on';
-  });
-
-  afterEach(() => {
-    process.env = ORIGINAL_ENV;
-  });
-
-  it('is supported on web when remote sync is on', () => {
-    expect(realtimeOrdersSupported()).toBe(true);
+    jest.clearAllMocks();
   });
 
   it('scopes the snapshot to the signed-in uid, newest first', () => {
@@ -102,7 +82,7 @@ describe('orderRealtime (009 customer channel)', () => {
     ]);
   });
 
-  it('passes unsubscribe through and surfaces errors to the fallback hook', () => {
+  it('passes unsubscribe through and surfaces errors', () => {
     const onError = jest.fn();
     const unsubscribe = subscribeRemoteUserOrders('user-1', jest.fn(), onError);
 

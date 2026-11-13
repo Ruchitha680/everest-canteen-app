@@ -3,7 +3,7 @@ jest.mock('../../../profile/hooks/useProfile', () => ({
 }));
 
 import { act } from 'react';
-import { Pressable, Text } from 'react-native';
+import { FlatList, Pressable, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import renderer from 'react-test-renderer';
 import { router } from 'expo-router';
@@ -17,12 +17,14 @@ import {
   useMenuData,
 } from '../../context/MenuDataContext';
 import { TicketsDataProvider } from '../../../tickets/context/TicketsDataContext';
+import { ToastProvider } from '../../../toast/context/ToastContext';
 import { MENU_ITEMS } from '../../data/menuData';
+import * as menuStorage from '../../services/menuStorage';
+import * as categoryStorage from '../../services/categoryStorage';
+import * as canteenStatusStorage from '../../services/canteenStatusStorage';
+import { saveMenuItems } from '../../services/menuStorage';
 import { MenuScreen } from './MenuScreen';
-import { pressSelectTrigger } from '../../../../components/AppSelect/testing';
 
-// The first render compiles the full screen (providers, icons, lists) and
-// can exceed Jest's 5s default on a loaded machine.
 jest.setTimeout(20000);
 
 jest.mock('expo-status-bar', () => ({
@@ -31,11 +33,12 @@ jest.mock('expo-status-bar', () => ({
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({
-    push: jest.fn(),
+    push: mockPush,
     replace: jest.fn(),
-    navigate: mockNavigate,
+    navigate: jest.fn(),
   }),
   useNavigation: () => ({ addListener: jest.fn(() => jest.fn()) }),
+  usePathname: () => '/menu',
   router: {
     push: jest.fn(),
     replace: jest.fn(),
@@ -46,7 +49,9 @@ jest.mock('expo-router', () => ({
 jest.mock('../../../cart/services/cartApi', () => ({
   addItemToCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
   getCart: jest.fn().mockResolvedValue(null),
-  removeItemFromCart: jest.fn().mockResolvedValue({ ok: true, synced: false }),
+  removeCartItemLocally: jest
+    .fn()
+    .mockResolvedValue({ ok: true, synced: false }),
   setCart: jest.fn().mockResolvedValue({ ok: true, synced: true }),
 }));
 
@@ -67,15 +72,33 @@ jest.mock('../../../auth/context/SessionContext', () => ({
 }));
 
 jest.mock('../../../cart/services/cartStorage', () => ({
+  subscribeToCartStorage: jest.fn(() => jest.fn()),
   loadCartQuantities: jest.fn().mockResolvedValue({}),
   saveCartQuantities: jest.fn().mockResolvedValue(undefined),
   clearCartQuantities: jest.fn().mockResolvedValue(undefined),
+  loadCookingRequest: jest.fn().mockResolvedValue(''),
+  saveCookingRequest: jest.fn().mockResolvedValue(undefined),
 }));
 
-const mockPush = router.push as jest.Mock;
-const mockNavigate = jest.fn();
+const mockRenderCounts: Record<string, number> = {};
 
-/** Sibling probe that flips the shared service status inside one provider. */
+jest.mock('../MenuItemCard/MenuItemCard', () => {
+  const actual = jest.requireActual(
+    '../MenuItemCard/MenuItemCard',
+  ) as typeof import('../MenuItemCard/MenuItemCard');
+  const ReactModule = jest.requireActual('react') as typeof import('react');
+  const CountingMenuItemCard = ReactModule.memo(function CountingMenuItemCard(
+    props: import('react').ComponentProps<typeof actual.MenuItemCard>,
+  ) {
+    mockRenderCounts[props.item.id] =
+      (mockRenderCounts[props.item.id] ?? 0) + 1;
+    return ReactModule.createElement(actual.MenuItemCard, props);
+  });
+  return { MenuItemCard: CountingMenuItemCard };
+});
+
+const mockPush = router.push as jest.Mock;
+
 function StatusFlipper() {
   const { toggleStatus } = useMenuData();
   return (
@@ -85,7 +108,6 @@ function StatusFlipper() {
   );
 }
 
-/** Sibling probe that adds a custom category for chef-management tests. */
 function CategoryAdder() {
   const { addCategory } = useMenuData();
   return (
@@ -100,7 +122,6 @@ function CategoryAdder() {
   );
 }
 
-/** Sibling probe that removes a seed item, simulating a realtime sync overwrite. */
 function ItemRemover() {
   const { deleteItem } = useMenuData();
   return (
@@ -128,14 +149,16 @@ async function renderTree(
         }}
       >
         <ThemeProvider>
-          <CartProvider>
-            <MenuDataProvider>
-              <TicketsDataProvider>
-                <MenuScreen role={role} isCompact={isCompact} />
-                {withFlipper ? <StatusFlipper /> : null}
-              </TicketsDataProvider>
-            </MenuDataProvider>
-          </CartProvider>
+          <ToastProvider>
+            <CartProvider>
+              <MenuDataProvider>
+                <TicketsDataProvider>
+                  <MenuScreen role={role} isCompact={isCompact} />
+                  {withFlipper ? <StatusFlipper /> : null}
+                </TicketsDataProvider>
+              </MenuDataProvider>
+            </CartProvider>
+          </ToastProvider>
         </ThemeProvider>
       </SafeAreaProvider>,
     );
@@ -146,7 +169,6 @@ async function renderTree(
 const renderMenu = (role: 'chef' | 'user', isCompact = false) =>
   renderTree(role, isCompact);
 
-/** Chef and user screens sharing ONE data source, for cross-role assertions. */
 async function renderBothRoles() {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
@@ -158,14 +180,16 @@ async function renderBothRoles() {
         }}
       >
         <ThemeProvider>
-          <CartProvider>
-            <MenuDataProvider>
-              <TicketsDataProvider>
-                <MenuScreen role="chef" isCompact={false} />
-                <MenuScreen role="user" isCompact={false} />
-              </TicketsDataProvider>
-            </MenuDataProvider>
-          </CartProvider>
+          <ToastProvider>
+            <CartProvider>
+              <MenuDataProvider>
+                <TicketsDataProvider>
+                  <MenuScreen role="chef" isCompact={false} />
+                  <MenuScreen role="user" isCompact={false} />
+                </TicketsDataProvider>
+              </MenuDataProvider>
+            </CartProvider>
+          </ToastProvider>
         </ThemeProvider>
       </SafeAreaProvider>,
     );
@@ -173,7 +197,6 @@ async function renderBothRoles() {
   return tree;
 }
 
-/** Chef screen with an ItemRemover probe for simulating sync overwrites. */
 async function renderWithRemover(role: 'chef' | 'user' = 'chef') {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
@@ -185,14 +208,16 @@ async function renderWithRemover(role: 'chef' | 'user' = 'chef') {
         }}
       >
         <ThemeProvider>
-          <CartProvider>
-            <MenuDataProvider>
-              <TicketsDataProvider>
-                <MenuScreen role={role} isCompact={false} />
-                <ItemRemover />
-              </TicketsDataProvider>
-            </MenuDataProvider>
-          </CartProvider>
+          <ToastProvider>
+            <CartProvider>
+              <MenuDataProvider>
+                <TicketsDataProvider>
+                  <MenuScreen role={role} isCompact={false} />
+                  <ItemRemover />
+                </TicketsDataProvider>
+              </MenuDataProvider>
+            </CartProvider>
+          </ToastProvider>
         </ThemeProvider>
       </SafeAreaProvider>,
     );
@@ -204,10 +229,6 @@ function texts(tree: renderer.ReactTestRenderer) {
   return tree.root.findAllByType(Text).map((node) => node.props.children);
 }
 
-/**
- * The jest-expo ScrollView mock double-renders children in the renderer
- * tree, so lookups dedupe by testID before asserting.
- */
 function findOne(tree: renderer.ReactTestRenderer, testID: string) {
   const all = tree.root.findAll((node) => node.props.testID === testID);
   if (all.length === 0) {
@@ -216,11 +237,22 @@ function findOne(tree: renderer.ReactTestRenderer, testID: string) {
   return all[0]!;
 }
 
+function findFirstAddButton(tree: renderer.ReactTestRenderer) {
+  const all = tree.root.findAll(
+    (node) =>
+      typeof node.props.testID === 'string' &&
+      node.props.testID.startsWith('add-to-cart-'),
+  );
+  if (all.length === 0) {
+    throw new Error('No Add button found');
+  }
+  return all[0]!;
+}
+
 function exists(tree: renderer.ReactTestRenderer, testID: string): boolean {
   return tree.root.findAll((node) => node.props.testID === testID).length > 0;
 }
 
-/** Distinct card ids, deduped against the ScrollView mock double-render. */
 function distinctCardIds(tree: renderer.ReactTestRenderer): string[] {
   const ids = tree.root
     .findAll(
@@ -232,40 +264,108 @@ function distinctCardIds(tree: renderer.ReactTestRenderer): string[] {
   return [...new Set(ids)];
 }
 
-/** Every rendered copy of one card (duplicated by the ScrollView mock). */
+const RENDER_WINDOW = 10;
+
+function expectedWindow(categoryId: string): Set<string> {
+  return new Set(
+    MENU_ITEMS.filter((item) => item.categoryId === categoryId)
+      .map((item) => `menu-item-${item.id}`)
+      .slice(0, RENDER_WINDOW),
+  );
+}
+
 function cardsById(tree: renderer.ReactTestRenderer, id: string) {
   return tree.root.findAll((node) => node.props.testID === `menu-item-${id}`);
+}
+
+async function fillNewItem(
+  tree: renderer.ReactTestRenderer,
+  name: string,
+  price: string,
+) {
+  await act(async () => {
+    findOne(tree, 'form-item-name').props.onChangeText(name);
+  });
+  await act(async () => {
+    findOne(tree, 'form-item-description').props.onChangeText(
+      `${name} description`,
+    );
+  });
+  await act(async () => {
+    findOne(tree, 'form-item-price').props.onChangeText(price);
+  });
+}
+
+function skeletonsInCard(tree: renderer.ReactTestRenderer, id: string): number {
+  const card = cardsById(tree, id)[0];
+  return card
+    ? card.findAll((node) => node.props.testID === 'skeleton-image').length
+    : -1;
 }
 
 describe('MenuScreen', () => {
   beforeEach(async () => {
     mockPush.mockClear();
+    for (const key of Object.keys(mockRenderCounts)) {
+      delete mockRenderCounts[key];
+    }
     await AsyncStorage.clear();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('exposes chef management controls', async () => {
     const tree = await renderMenu('chef');
 
-    expect(exists(tree, 'fab-add-item')).toBe(true);
+    expect(exists(tree, 'section-add-item')).toBe(true);
     expect(distinctCardIds(tree).length).toBeGreaterThan(0);
+  });
+
+  it('keeps menu heading, search, and categories visible during the initial remote load', async () => {
+    jest
+      .spyOn(menuStorage, 'seedRemoteMenuIfFirstRun')
+      .mockResolvedValue(undefined);
+    jest
+      .spyOn(menuStorage, 'fetchAndCacheRemoteItems')
+      .mockImplementation(() => new Promise<never>(() => {}));
+    jest
+      .spyOn(categoryStorage, 'fetchAndCacheRemoteCategories')
+      .mockImplementation(() => new Promise<never>(() => {}));
+    jest
+      .spyOn(canteenStatusStorage, 'fetchAndCacheRemoteCanteenStatus')
+      .mockImplementation(() => new Promise<never>(() => {}));
+
+    const tree = await renderTree('user');
+    const list = tree.root.findByType(FlatList);
+
+    expect(exists(tree, 'menu-search')).toBe(true);
+    expect(exists(tree, 'category-filter-bar')).toBe(true);
+    expect(exists(tree, 'category-heading')).toBe(true);
+    expect(list.props.data).toHaveLength(0);
+    expect(list.props.ListHeaderComponent).not.toBeNull();
+    expect(exists(tree, 'menu-loading')).toBe(true);
+
+    await act(async () => tree.unmount());
   });
 
   it('shows no chef-only controls for a user', async () => {
     const tree = await renderMenu('user');
 
     expect(exists(tree, 'status-toggle')).toBe(false);
-    expect(exists(tree, 'fab-add-item')).toBe(false);
+    expect(exists(tree, 'section-add-item')).toBe(false);
   });
 
-  it('shows the floating add button for chefs only', async () => {
+  it('shows the section add button for chefs only', async () => {
     const compactTree = await renderMenu('chef', true);
-    expect(exists(compactTree, 'fab-add-item')).toBe(true);
+    expect(exists(compactTree, 'section-add-item')).toBe(true);
 
     const desktopTree = await renderMenu('chef', false);
-    expect(exists(desktopTree, 'fab-add-item')).toBe(true);
+    expect(exists(desktopTree, 'section-add-item')).toBe(true);
 
     const userTree = await renderMenu('user');
-    expect(exists(userTree, 'fab-add-item')).toBe(false);
+    expect(exists(userTree, 'section-add-item')).toBe(false);
   });
 
   it('hides the View Cart button for users when the cart is empty', async () => {
@@ -282,7 +382,7 @@ describe('MenuScreen', () => {
     const tree = await renderMenu('user');
 
     await act(async () => {
-      findOne(tree, 'quantity-stepper-increment').props.onPress();
+      findFirstAddButton(tree).props.onPress();
     });
     expect(exists(tree, 'view-cart-button')).toBe(true);
 
@@ -299,8 +399,6 @@ describe('MenuScreen', () => {
       await act(async () => {
         findOne(tree, 'quantity-stepper-decrement').props.onPress();
       });
-      // The button stays mounted while it animates out; run the animation to
-      // completion so it unmounts.
       await act(async () => {
         jest.advanceTimersByTime(400);
       });
@@ -310,18 +408,65 @@ describe('MenuScreen', () => {
     }
   });
 
-  it('takes the user to the cart/checkout flow when View Cart is tapped', async () => {
-    mockNavigate.mockClear();
+  it('disables the View Cart button as soon as the cart is emptied', async () => {
     const tree = await renderMenu('user');
 
     await act(async () => {
-      findOne(tree, 'quantity-stepper-increment').props.onPress();
+      findFirstAddButton(tree).props.onPress();
+    });
+
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        findOne(tree, 'quantity-stepper-decrement').props.onPress();
+      });
+      expect(findOne(tree, 'view-cart-anim').props.pointerEvents).toBe('none');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('updates cart quantity without showing an add-to-cart toast', async () => {
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findFirstAddButton(tree).props.onPress();
+    });
+    expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(1);
+    expect(tree.root.findAllByProps({ testID: 'global-toast' })).toHaveLength(
+      0,
+    );
+
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+      });
+      await act(async () => {
+        findOne(tree, 'quantity-stepper-increment').props.onPress();
+      });
+
+      expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(2);
+      expect(tree.root.findAllByProps({ testID: 'global-toast' })).toHaveLength(
+        0,
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('takes the user to the cart/checkout flow when View Cart is tapped', async () => {
+    mockPush.mockClear();
+    const tree = await renderMenu('user');
+
+    await act(async () => {
+      findFirstAddButton(tree).props.onPress();
     });
     await act(async () => {
       findOne(tree, 'view-cart-button').props.onPress();
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith('/orders?role=user&tab=ongoing');
+    expect(mockPush).toHaveBeenCalledWith('/checkout?role=user');
   });
 
   it('adds a new item through the form modal under the chosen category', async () => {
@@ -332,7 +477,7 @@ describe('MenuScreen', () => {
     });
 
     await act(async () => {
-      findOne(tree, 'fab-add-item').props.onPress();
+      findOne(tree, 'section-add-item').props.onPress();
     });
     expect(exists(tree, 'item-form-modal')).toBe(true);
 
@@ -346,10 +491,9 @@ describe('MenuScreen', () => {
     await typeInto('form-item-description', 'Warm honey lemon tea');
     await typeInto('form-item-price', '45');
     await act(async () => {
-      findOne(tree, 'form-item-min-qty-increment').props.onPress();
+      findOne(tree, 'form-item-qty-increment').props.onPress();
     });
 
-    await pressSelectTrigger(tree, 'form-category');
     await act(async () => {
       findOne(tree, 'form-category-option-breakfast').props.onPress();
     });
@@ -362,9 +506,173 @@ describe('MenuScreen', () => {
     await act(async () => {
       findOne(tree, 'category-pill-breakfast').props.onPress('breakfast');
     });
+    await act(async () => {
+      findOne(tree, 'menu-search-input').props.onChangeText('Honey Tea');
+    });
     const breakfastIds = distinctCardIds(tree);
-    expect(breakfastIds.some((id) => id.startsWith('menu-item-custom-'))).toBe(
-      true,
+    expect(breakfastIds).toHaveLength(1);
+    expect(breakfastIds[0]).toMatch(/^menu-item-custom-/);
+  });
+
+  it('shows the newly added card as soon as the popup closes', async () => {
+    const tree = await renderMenu('chef');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-lunch').props.onPress('lunch');
+    });
+    const before = distinctCardIds(tree);
+    expect(before.length).toBeGreaterThan(0);
+
+    await act(async () => {
+      findOne(tree, 'section-add-item').props.onPress();
+    });
+    await fillNewItem(tree, 'Sweet Lassi', '60');
+
+    const countsBeforeSave = { ...mockRenderCounts };
+
+    await act(async () => {
+      findOne(tree, 'form-save').props.onPress();
+    });
+
+    expect(exists(tree, 'item-form-modal')).toBe(false);
+
+    const after = distinctCardIds(tree);
+    const added = after.filter((id) => !before.includes(id));
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatch(/^menu-item-custom-/);
+    for (const id of before) {
+      expect(after).toContain(id);
+    }
+
+    const data = tree.root.findByType(FlatList).props.data as Array<{
+      id: string;
+    }>;
+    expect(data.some((entry) => entry.id.startsWith('custom-'))).toBe(true);
+
+    const reRendered = Object.entries(countsBeforeSave).filter(
+      ([id, count]) => mockRenderCounts[id] !== count,
+    );
+    expect(reRendered).toEqual([]);
+  });
+
+  it('shows the edited card as soon as the popup closes', async () => {
+    const tree = await renderMenu('chef');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-lunch').props.onPress('lunch');
+    });
+    const before = distinctCardIds(tree);
+
+    await act(async () => {
+      findOne(tree, 'edit-lunch-curd-rice').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'form-item-name').props.onChangeText('Curd Rice Special');
+    });
+
+    const countsBeforeSave = { ...mockRenderCounts };
+
+    await act(async () => {
+      findOne(tree, 'form-save').props.onPress();
+    });
+
+    expect(exists(tree, 'item-form-modal')).toBe(false);
+    expect(
+      tree.root.findAllByProps({ children: 'Curd Rice Special' }).length,
+    ).toBeGreaterThan(0);
+    expect(distinctCardIds(tree)).toEqual(before);
+
+    const reRendered = Object.entries(countsBeforeSave).filter(
+      ([id, count]) => mockRenderCounts[id] !== count,
+    );
+    expect(reRendered.map(([id]) => id)).toEqual(['lunch-curd-rice']);
+  });
+
+  it('leaves untouched cards exactly as they were when the popup closes', async () => {
+    const untouchedId = 'breakfast-aloo-paratha';
+    const storedPhotoUrl = `https://cdn.example.com/menu-items%2F${untouchedId}.jpg?alt=media`;
+    await saveMenuItems(
+      MENU_ITEMS.map((entry) =>
+        entry.id === untouchedId
+          ? { ...entry, imageUrl: storedPhotoUrl }
+          : entry,
+      ),
+    );
+    const tree = await renderMenu('chef');
+
+    expect(skeletonsInCard(tree, untouchedId)).toBeGreaterThan(0);
+    await act(async () => {
+      const card = cardsById(tree, untouchedId)[0]!;
+      const image = card.findAll(
+        (node) => node.props.testID === 'food-image',
+      )[0]!;
+      image.props.onLoad();
+    });
+    expect(skeletonsInCard(tree, untouchedId)).toBe(0);
+
+    await act(async () => {
+      findOne(tree, 'section-add-item').props.onPress();
+    });
+    expect(exists(tree, 'item-form-modal')).toBe(true);
+    await act(async () => {
+      findOne(tree, 'form-cancel').props.onPress();
+    });
+    expect(exists(tree, 'item-form-modal')).toBe(false);
+    expect(skeletonsInCard(tree, untouchedId)).toBe(0);
+
+    await act(async () => {
+      findOne(tree, 'section-add-item').props.onPress();
+    });
+    await fillNewItem(tree, 'Sweet Lassi', '60');
+    await act(async () => {
+      findOne(tree, 'form-save').props.onPress();
+    });
+
+    expect(exists(tree, 'item-form-modal')).toBe(false);
+    expect(skeletonsInCard(tree, untouchedId)).toBe(0);
+    expect(exists(tree, `menu-item-${untouchedId}`)).toBe(true);
+  });
+
+  it('scrolls the freshly added card into view after the popup closes', async () => {
+    const tree = await renderMenu('chef');
+
+    await act(async () => {
+      findOne(tree, 'category-pill-lunch').props.onPress('lunch');
+    });
+
+    const list = tree.root.findByType(FlatList);
+    const scrollToIndexSpy = jest.fn();
+    (
+      list.instance as unknown as { scrollToIndex: (params: unknown) => void }
+    ).scrollToIndex = scrollToIndexSpy;
+
+    await act(async () => {
+      findOne(tree, 'section-add-item').props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'form-cancel').props.onPress();
+    });
+    expect(scrollToIndexSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      findOne(tree, 'section-add-item').props.onPress();
+    });
+    await fillNewItem(tree, 'Sweet Lassi', '60');
+    await act(async () => {
+      findOne(tree, 'form-save').props.onPress();
+    });
+
+    const data = tree.root.findByType(FlatList).props.data as Array<{
+      id: string;
+    }>;
+    const newIndex = data.findIndex((entry) => entry.id.startsWith('custom-'));
+    expect(newIndex).toBeGreaterThan(0);
+    expect(scrollToIndexSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        index: newIndex,
+        animated: true,
+        viewPosition: 0.5,
+      }),
     );
   });
 
@@ -399,13 +707,10 @@ describe('MenuScreen', () => {
       tree.root.findAllByProps({ children: strings.menu.saveItem }).length,
     ).toBeGreaterThan(0);
 
-    // Simulate a realtime sync overwrite removing the item from context
     await act(async () => {
       findOne(tree, 'remove-item').props.onPress();
     });
 
-    // isEdit is derived from formItem state, not the items lookup — must
-    // still say Save, never fall back to Add Item.
     expect(
       tree.root.findAllByProps({ children: strings.menu.saveItem }).length,
     ).toBeGreaterThan(0);
@@ -417,9 +722,8 @@ describe('MenuScreen', () => {
   it('replaces the user browsing area with the paused message and restores it', async () => {
     const tree = await renderTree('user', false, true);
 
-    // Put something in the cart first; pausing must not wipe it.
     await act(async () => {
-      findOne(tree, 'quantity-stepper-increment').props.onPress();
+      findFirstAddButton(tree).props.onPress();
     });
     expect(findOne(tree, 'quantity-stepper-count').props.children).toBe(1);
 
@@ -433,12 +737,10 @@ describe('MenuScreen', () => {
       });
 
       expect(exists(tree, 'service-paused-state')).toBe(true);
-      expect(
-        texts(tree).some((child) =>
-          String(child).includes("Sorry, we're unavailable right now"),
-        ),
-      ).toBe(true);
+      expect(texts(tree)).toContain(strings.menu.pausedStateTitle);
+      expect(texts(tree)).toContain(strings.menu.pausedStateBody);
       expect(distinctCardIds(tree)).toHaveLength(0);
+      expect(findOne(tree, 'view-cart-anim').props.pointerEvents).toBe('none');
 
       await act(async () => {
         findOne(tree, 'flip-status').props.onPress();
@@ -486,7 +788,8 @@ describe('MenuScreen', () => {
     const breakfastCount = MENU_ITEMS.filter(
       (item) => item.categoryId === 'breakfast',
     ).length;
-    expect(distinctCardIds(tree)).toHaveLength(breakfastCount);
+    expect(breakfastCount).toBeGreaterThan(RENDER_WINDOW);
+    expect(new Set(distinctCardIds(tree))).toEqual(expectedWindow('breakfast'));
 
     await act(async () => {
       findOne(tree, 'category-pill-lunch').props.onPress('lunch');
@@ -498,6 +801,27 @@ describe('MenuScreen', () => {
       ),
     );
     expect(new Set(distinctCardIds(tree))).toEqual(lunchIds);
+  });
+
+  it('mounts only the first window of cards and keeps the chrome mounted', async () => {
+    const tree = await renderMenu('chef');
+
+    const ordered = MENU_ITEMS.map((item) => `menu-item-${item.id}`);
+    expect(ordered.length).toBeGreaterThan(RENDER_WINDOW);
+    expect(distinctCardIds(tree)).toEqual(ordered.slice(0, RENDER_WINDOW));
+    expect(exists(tree, `menu-item-${ordered[ordered.length - 1]}`)).toBe(
+      false,
+    );
+
+    expect(exists(tree, 'category-filter-bar')).toBe(true);
+    expect(exists(tree, 'category-heading')).toBe(true);
+  });
+
+  it('labels the all-category heading and exposes the same-row add action', async () => {
+    const tree = await renderMenu('chef');
+
+    expect(exists(tree, 'section-add-item')).toBe(true);
+    expect(texts(tree)).toContain(strings.menu.allItems);
   });
 
   it('renders the empty state for a category with zero items', async () => {
@@ -531,10 +855,7 @@ describe('MenuScreen', () => {
     await act(async () => {
       findOne(tree, 'menu-search-input').props.onChangeText('   ');
     });
-    const breakfastCount = MENU_ITEMS.filter(
-      (entry) => entry.categoryId === 'breakfast',
-    ).length;
-    expect(distinctCardIds(tree)).toHaveLength(breakfastCount);
+    expect(new Set(distinctCardIds(tree))).toEqual(expectedWindow('breakfast'));
   });
 
   it('shows a dedicated state when no item matches the search', async () => {
@@ -581,11 +902,14 @@ describe('MenuScreen', () => {
 
     const card = findOne(tree, `menu-item-${target.id}`);
     expect(
-      card.findAllByProps({ children: strings.menu.unavailableBadge }).length,
+      card.findAllByProps({ testID: 'item-unavailable-badge' }),
+    ).toHaveLength(0);
+    expect(
+      card.findAllByProps({ children: strings.menu.hideItem }).length,
     ).toBeGreaterThan(0);
   });
 
-  it('marks unavailable items with a badge and disabled stepper for users', async () => {
+  it('marks unavailable items without an image badge and disables the Add action for users', async () => {
     const tree = await renderMenu('user');
 
     await act(async () => {
@@ -595,11 +919,14 @@ describe('MenuScreen', () => {
     const eggBiryani = MENU_ITEMS.find((item) => item.name === 'Egg Biryani')!;
     const card = findOne(tree, `menu-item-${eggBiryani.id}`);
     expect(
-      card.findAllByProps({ children: strings.menu.unavailableBadge }).length,
+      card.findAllByProps({ testID: 'item-unavailable-badge' }),
+    ).toHaveLength(0);
+    expect(
+      card.findAllByProps({ children: strings.menu.unavailableToday }).length,
     ).toBeGreaterThan(0);
     expect(
       card.findAll(
-        (node) => node.props.testID === 'quantity-stepper-increment',
+        (node) => node.props.testID === `add-to-cart-${eggBiryani.id}`,
       )[0]!.props.disabled,
     ).toBe(true);
   });
@@ -612,25 +939,29 @@ describe('MenuScreen', () => {
     });
 
     const drinks = MENU_ITEMS.filter((item) => item.categoryId === 'drinks');
+    const lastDrink = drinks[drinks.length - 1]!;
+    expect(drinks.length).toBeGreaterThan(RENDER_WINDOW);
 
-    // Remove every drink one by one; the final deletion empties the category.
-    for (const drink of [...drinks].reverse()) {
-      await act(async () => {
-        findOne(tree, `delete-${drink.id}`).props.onPress();
-      });
-      await act(async () => {
-        findOne(tree, 'confirm-delete-accept').props.onPress();
-      });
-    }
+    await act(async () => {
+      findOne(tree, 'menu-search-input').props.onChangeText(lastDrink.name);
+    });
+    expect(distinctCardIds(tree)).toEqual([`menu-item-${lastDrink.id}`]);
 
-    expect(exists(tree, 'empty-category-state')).toBe(true);
+    await act(async () => {
+      findOne(tree, `delete-${lastDrink.id}`).props.onPress();
+    });
+    await act(async () => {
+      findOne(tree, 'confirm-delete-accept').props.onPress();
+    });
+
+    expect(exists(tree, `menu-item-${lastDrink.id}`)).toBe(false);
+    expect(exists(tree, 'search-empty-state')).toBe(true);
   });
 
   it('hides an item into the unavailable treatment and reflects it for users', async () => {
     const target = MENU_ITEMS.find(
       (item) => item.categoryId === 'breakfast' && item.isAvailable,
     )!;
-    // One provider feeds both screens; a change on one must reach the other.
     const tree = await renderBothRoles();
 
     const chefCopies = () =>
@@ -639,60 +970,68 @@ describe('MenuScreen', () => {
           card.findAll((node) => node.props.testID === 'chef-actions').length >
           0,
       );
+    const userActionOf = (card: renderer.ReactTestInstance) =>
+      card.findAll(
+        (node) =>
+          node.props.testID === `add-to-cart-${target.id}` ||
+          node.props.testID === 'quantity-stepper-increment',
+      )[0]!;
     const userCopies = () =>
       cardsById(tree, target.id).filter(
         (card) =>
           card.findAll(
-            (node) => node.props.testID === 'quantity-stepper-increment',
+            (node) =>
+              node.props.testID === `add-to-cart-${target.id}` ||
+              node.props.testID === 'quantity-stepper-increment',
           ).length > 0,
       );
-    const stepperOf = (card: renderer.ReactTestInstance) =>
-      card.findAll(
-        (node) => node.props.testID === 'quantity-stepper-increment',
-      )[0]!;
 
     expect(chefCopies().length).toBeGreaterThan(0);
     expect(userCopies().length).toBeGreaterThan(0);
-    expect(userCopies().every((card) => !stepperOf(card).props.disabled)).toBe(
-      true,
-    );
+    expect(
+      userCopies().every((card) => !userActionOf(card).props.disabled),
+    ).toBe(true);
 
-    // Chef hides: both screens gain badge, chef gains Show, stepper locks.
     await act(async () => {
       findOne(tree, `hide-${target.id}`).props.onPress();
     });
 
     for (const card of [...chefCopies(), ...userCopies()]) {
       expect(
-        card.findAllByProps({ children: strings.menu.unavailableBadge }).length,
-      ).toBeGreaterThan(0);
+        card.findAllByProps({ testID: 'item-unavailable-badge' }),
+      ).toHaveLength(0);
     }
+    expect(
+      userCopies().every(
+        (card) =>
+          card.findAllByProps({ children: strings.menu.unavailableToday })
+            .length > 0,
+      ),
+    ).toBe(true);
     expect(
       chefCopies().every(
         (card) =>
-          card.findAllByProps({ children: strings.menu.showItem }).length > 0,
+          card.findAllByProps({ children: strings.menu.hideItem }).length > 0,
       ),
     ).toBe(true);
-    expect(userCopies().every((card) => stepperOf(card).props.disabled)).toBe(
-      true,
-    );
+    expect(
+      userCopies().every((card) => userActionOf(card).props.disabled),
+    ).toBe(true);
 
-    // Chef shows it again; everything reverts on both screens.
     await act(async () => {
       findOne(tree, `hide-${target.id}`).props.onPress();
     });
 
     expect(
-      chefCopies().every((card) => {
-        const badges = card.findAllByProps({
-          testID: 'item-unavailable-badge',
-        });
-        return badges.length === 0;
-      }),
+      userCopies().every(
+        (card) =>
+          card.findAllByProps({ children: strings.menu.unavailableToday })
+            .length === 0,
+      ),
     ).toBe(true);
-    expect(userCopies().every((card) => !stepperOf(card).props.disabled)).toBe(
-      true,
-    );
+    expect(
+      userCopies().every((card) => !userActionOf(card).props.disabled),
+    ).toBe(true);
   });
 });
 
@@ -708,14 +1047,16 @@ describe('MenuScreen category management', () => {
           }}
         >
           <ThemeProvider>
-            <CartProvider>
-              <MenuDataProvider>
-                <TicketsDataProvider>
-                  <MenuScreen role="chef" isCompact={false} />
-                  <CategoryAdder />
-                </TicketsDataProvider>
-              </MenuDataProvider>
-            </CartProvider>
+            <ToastProvider>
+              <CartProvider>
+                <MenuDataProvider>
+                  <TicketsDataProvider>
+                    <MenuScreen role="chef" isCompact={false} />
+                    <CategoryAdder />
+                  </TicketsDataProvider>
+                </MenuDataProvider>
+              </CartProvider>
+            </ToastProvider>
           </ThemeProvider>
         </SafeAreaProvider>,
       );
@@ -723,7 +1064,6 @@ describe('MenuScreen category management', () => {
     return tree;
   }
 
-  /** Finds the first dynamic custom-category pill testID suffix. */
   function customCategoryId(tree: renderer.ReactTestRenderer): string | null {
     const node = tree.root.findAll(
       (n) =>
@@ -736,15 +1076,31 @@ describe('MenuScreen category management', () => {
     return String(node.props.testID).replace('category-pill-', '');
   }
 
+  async function addCustomCategory(
+    tree: renderer.ReactTestRenderer,
+  ): Promise<string> {
+    await act(async () => {
+      findOne(tree, 'category-adder').props.onPress();
+    });
+    const customId = customCategoryId(tree);
+    expect(customId).not.toBeNull();
+    return customId!;
+  }
+
   beforeEach(async () => {
     await AsyncStorage.clear();
+  });
+
+  it('does not show the add-category affordance for chefs', async () => {
+    const tree = await renderChefWithAdder();
+
+    expect(exists(tree, 'category-add')).toBe(false);
+    expect(exists(tree, 'section-add-item')).toBe(true);
   });
 
   it('does not show a delete button for default categories', async () => {
     const tree = await renderChefWithAdder();
 
-    expect(exists(tree, 'category-add')).toBe(true);
-    // "All" is the initial selection and is never deletable.
     expect(exists(tree, 'category-heading-delete')).toBe(false);
   });
 
@@ -752,92 +1108,28 @@ describe('MenuScreen category management', () => {
     const tree = await renderMenu('user');
 
     expect(exists(tree, 'category-add')).toBe(false);
+    expect(exists(tree, 'section-add-item')).toBe(false);
   });
 
-  it('adds a category through the modal and shows its delete button', async () => {
+  it('shows a delete button once a custom category is selected', async () => {
     const tree = await renderChefWithAdder();
 
-    await act(async () => {
-      findOne(tree, 'category-add').props.onPress();
-    });
-    expect(exists(tree, 'add-category-modal')).toBe(true);
-
-    await act(async () => {
-      findOne(tree, 'add-category-name').props.onChangeText('Desserts');
-    });
-    await act(async () => {
-      findOne(tree, 'add-category-save').props.onPress();
-    });
-    expect(exists(tree, 'add-category-modal')).toBe(false);
-
-    // The new custom category now exists as a pill; select it to surface the
-    // heading delete button.
-    const customId = customCategoryId(tree);
-    expect(customId).not.toBeNull();
+    const customId = await addCustomCategory(tree);
     await act(async () => {
       findOne(tree, `category-pill-${customId}`).props.onPress(customId);
     });
     expect(exists(tree, 'category-heading-delete')).toBe(true);
 
-    // Default selection still never surfaces the delete affordance.
     await act(async () => {
       findOne(tree, 'category-pill-breakfast').props.onPress('breakfast');
     });
     expect(exists(tree, 'category-heading-delete')).toBe(false);
   });
 
-  it('does not flag a brand-new category as an existing duplicate when adding', async () => {
-    const tree = await renderChefWithAdder();
-
-    await act(async () => {
-      findOne(tree, 'category-add').props.onPress();
-    });
-    // A fresh setup never sustains a sticky error before saving.
-    expect(exists(tree, 'add-category-error')).toBe(false);
-
-    await act(async () => {
-      findOne(tree, 'add-category-name').props.onChangeText('Snacks');
-    });
-    // Before saving, no validation error surfaces.
-    expect(exists(tree, 'add-category-error')).toBe(false);
-
-    await act(async () => {
-      findOne(tree, 'add-category-save').props.onPress();
-    });
-    // "Snacks" already exists — the duplicate surfaces only after saving.
-    expect(exists(tree, 'add-category-error')).toBe(true);
-
-    // Replace with a genuinely new name; the stale duplicate clears and no
-    // flash persists for the name being created.
-    await act(async () => {
-      findOne(tree, 'add-category-name').props.onChangeText('Desserts');
-    });
-    expect(exists(tree, 'add-category-error')).toBe(false);
-
-    // Clicking Add inserts "Desserts" optimistically but must not make the
-    // just-created category count as its own duplicate.
-    await act(async () => {
-      findOne(tree, 'add-category-save').props.onPress();
-    });
-    expect(exists(tree, 'add-category-error')).toBe(false);
-  });
-
   it('deletes an empty custom category after confirmation', async () => {
     const tree = await renderChefWithAdder();
 
-    // Add an empty custom category ("Empty" has no items).
-    await act(async () => {
-      findOne(tree, 'category-add').props.onPress();
-    });
-    await act(async () => {
-      findOne(tree, 'add-category-name').props.onChangeText('Empty');
-    });
-    await act(async () => {
-      findOne(tree, 'add-category-save').props.onPress();
-    });
-
-    // Select the custom category so its heading delete button appears.
-    const targetId = customCategoryId(tree)!;
+    const targetId = await addCustomCategory(tree);
     await act(async () => {
       findOne(tree, `category-pill-${targetId}`).props.onPress(targetId);
     });
@@ -858,29 +1150,16 @@ describe('MenuScreen category management', () => {
   it('returns to the All tab when the selected category is deleted', async () => {
     const tree = await renderChefWithAdder();
 
-    // Add an empty custom category and make it the active tab.
-    await act(async () => {
-      findOne(tree, 'category-add').props.onPress();
-    });
-    await act(async () => {
-      findOne(tree, 'add-category-name').props.onChangeText('Empty');
-    });
-    await act(async () => {
-      findOne(tree, 'add-category-save').props.onPress();
-    });
-
-    const targetId = customCategoryId(tree)!;
+    const targetId = await addCustomCategory(tree);
     await act(async () => {
       findOne(tree, `category-pill-${targetId}`).props.onPress(targetId);
     });
 
-    // The freshly added custom tab is now selected.
     expect(
       findOne(tree, `category-pill-${targetId}`).props.accessibilityState
         .selected,
     ).toBe(true);
 
-    // Deleting it via the heading delete button must reset to "All".
     await act(async () => {
       findOne(tree, 'category-heading-delete').props.onPress();
     });

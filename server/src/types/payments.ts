@@ -3,12 +3,22 @@ export interface CheckoutItemRequest {
   quantity: number;
 }
 
+export interface CheckoutRequestBody {
+  items: CheckoutItemRequest[];
+  cookingRequest?: string;
+}
+
+export interface CheckoutPrefill {
+  email?: string;
+}
+
 export interface CheckoutSessionResponse {
   razorpayOrderId: string;
   keyId: string;
   amountPaise: number;
   currency: 'INR';
   displayTotal: string;
+  prefill?: CheckoutPrefill;
 }
 
 export interface PaymentIntentItem {
@@ -26,6 +36,7 @@ export interface PaymentIntent {
   items: PaymentIntentItem[];
   amountPaise: number;
   currency: 'INR';
+  cookingRequest?: string;
   status: PaymentIntentStatus;
   createdAt: string;
   razorpayPaymentId?: string;

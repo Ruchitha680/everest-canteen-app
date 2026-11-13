@@ -1,0 +1,11 @@
+export const ORDER_TTL_HOURS = 72;
+export const CANCELLED_REFUND_TTL_DAYS = 15;
+export const TTL_BATCH_SIZE = 500;
+
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+
+export const MS_PER_HOUR =
+  MS_PER_SECOND * SECONDS_PER_MINUTE * MINUTES_PER_HOUR;
+export const MS_PER_DAY = MS_PER_HOUR * 24;

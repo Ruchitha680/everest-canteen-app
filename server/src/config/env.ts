@@ -13,9 +13,22 @@ function parsePort(rawPort: string | undefined): number {
   if (rawPort === undefined || rawPort === '') {
     return DEFAULT_PORT;
   }
-  const parsed = Number(rawPort);
-  if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65535) {
-    throw new Error(`Invalid environment variable PORT: "${rawPort}"`);
+  return parseIntEnv(rawPort, 'PORT', { min: 1, max: 65535 });
+}
+
+function parseIntEnv(
+  raw: string,
+  variableName: string,
+  bounds: { min?: number; max?: number; hint?: string } = {},
+): number {
+  const parsed = Number(raw);
+  const min = bounds.min ?? Number.MIN_SAFE_INTEGER;
+  const max = bounds.max ?? Number.MAX_SAFE_INTEGER;
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(
+      `Invalid environment variable ${variableName}: "${raw}"` +
+        (bounds.hint === undefined ? '' : ` ${bounds.hint}`),
+    );
   }
   return parsed;
 }
@@ -59,6 +72,29 @@ function parseCorsOrigins(rawOrigins: string | undefined): string[] {
     .filter((origin) => origin.length > 0);
 }
 
+/**
+ * Converts a configured origin (or origin pattern with `*` subdomain
+ * wildcards, e.g. `https://everest-canteen-71e5a--*.web.app`) into an anchored
+ * RegExp so preview-channel hosts can be allow-listed.
+ */
+export function originToRegExp(pattern: string): RegExp {
+  const source = pattern
+    .split('*')
+    .map((segment) => segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[^/]+');
+  return new RegExp(`^${source}$`);
+}
+
+export function isOriginAllowed(
+  origin: string | undefined,
+  corsOrigins: string[],
+): boolean {
+  if (!origin) {
+    return false;
+  }
+  return corsOrigins.some((pattern) => originToRegExp(pattern).test(origin));
+}
+
 export function loadEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): EnvironmentConfig {
@@ -95,11 +131,10 @@ export function getRazorpayKeySecret(): string {
 }
 
 export function getRazorpayWebhookSecret(): string {
-  // A dedicated webhook secret is preferred, but falling back to the key
-  // secret keeps webhook signature verification working even when the
-  // dashboard webhook secret is unset (RAZORPAY_KEY_SECRET is already injected
-  // into the api function).
-  return process.env.RAZORPAY_WEBHOOK_SECRET?.trim() ?? getRazorpayKeySecret();
+  return requireRazorpayVar(
+    process.env.RAZORPAY_WEBHOOK_SECRET,
+    'RAZORPAY_WEBHOOK_SECRET',
+  );
 }
 
 export function getChefEmail(): string {
@@ -131,4 +166,42 @@ export function getLoginPrivateKey(): string {
     );
   }
   return value;
+}
+
+export const REFUND_FEATURE_VAR = 'REFUND_FEATURE';
+
+const TRUTHY_FLAG_VALUES = new Set(['on', 'true', '1', 'yes']);
+
+export function refundFeatureEnabled(): boolean {
+  const value = process.env[REFUND_FEATURE_VAR]?.trim().toLowerCase() ?? '';
+  return TRUTHY_FLAG_VALUES.has(value);
+}
+
+const DEFAULT_REFUND_RETRY_MAX_ATTEMPTS = 12;
+
+export function getRefundRetryMaxAttempts(): number {
+  const raw = process.env.REFUND_RETRY_MAX_ATTEMPTS?.trim();
+  if (!raw) {
+    return DEFAULT_REFUND_RETRY_MAX_ATTEMPTS;
+  }
+  return parseIntEnv(raw, 'REFUND_RETRY_MAX_ATTEMPTS', {
+    min: 1,
+    hint: '(expected a positive integer)',
+  });
+}
+
+export function getCloudTasksLocation(): string {
+  return process.env.CLOUD_TASKS_LOCATION?.trim() || 'asia-south1';
+}
+
+export function getCloudTasksQueue(): string {
+  return process.env.CLOUD_TASKS_QUEUE?.trim() || 'auto-cancel-orders';
+}
+
+export function getCloudTasksProjectId(): string {
+  return (
+    process.env.GOOGLE_CLOUD_PROJECT?.trim() ||
+    process.env.GCLOUD_PROJECT?.trim() ||
+    ''
+  );
 }

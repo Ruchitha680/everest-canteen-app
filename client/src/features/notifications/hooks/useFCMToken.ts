@@ -5,26 +5,12 @@ import { PermissionsAndroid, Platform } from 'react-native';
 import { useSession } from '../../auth/context/SessionContext';
 import { updateSessionFcmToken } from '../../auth/services/sessionService';
 import { hasNativeFirebaseMessaging } from '../../../services/firebase/firebase';
+import { logger } from '../../../utils/logger';
 import {
   registerFCMToken,
   rememberPushToken,
 } from '../services/fcmTokenService';
 import type { NotificationTokenKind } from '../types';
-
-/**
- * Registers the signed-in user's push destination(s) with the backend once
- * they authenticate:
- * - Web browsers request Notification permission (only when the browser has
- *   not decided yet) and store a Firebase Cloud Messaging token (kind 'web').
- *   Those same tokens power the order-notification flow's web delivery. Chrome
- *   rotates the token whenever the service worker registration is replaced, so
- *   this hook also re-registers rotated tokens (onTokenRefresh /
- *   controllerchange) — otherwise pushes silently stop arriving.
- * - Android uses the native Firebase Cloud Messaging SDK
- *   (@react-native-firebase/messaging) and stores the token under the same
- *   kind 'web', so both platforms fan out over FCM only. Spec 013 removed the
- *   Expo push service from the order path entirely — Expo Go is unsupported.
- */
 
 async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
   try {
@@ -33,7 +19,6 @@ async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
     );
 
     if (swRegistration.waiting || swRegistration.installing) {
-      // Force the waiting worker to activate so the newest handler is used.
       const sw = swRegistration.waiting ?? swRegistration.installing;
       if (sw) {
         sw.postMessage({ type: 'SKIP_WAITING' });
@@ -62,6 +47,9 @@ async function registerWebSw(): Promise<ServiceWorkerRegistration | null> {
 
 const WEB_TOKEN_CACHE_KEY = 'everest-canteen/fcm/web-token';
 
+let warnedWebTokenAcquireFailed = false;
+let warnedNativeTokenAcquireFailed = false;
+
 function readCachedWebToken(): string | null {
   try {
     return (
@@ -85,17 +73,14 @@ function writeCachedWebToken(token: string | null): void {
     } else {
       localStorage.removeItem(WEB_TOKEN_CACHE_KEY);
     }
-  } catch {
-    // localStorage unavailable (private mode / blocked) — non-fatal.
+  } catch (error) {
+    logger.warn(
+      `Web FCM token cache write failed for "${WEB_TOKEN_CACHE_KEY}"`,
+      error,
+    );
   }
 }
 
-/**
- * Reads an FCM token for the given service-worker registration, caching the
- * result for the order-flow read. Shared by getWebFCMToken() (one-shot reads)
- * and registerWebToken() (initial fetch + controllerchange rotations). Errors
- * propagate to the caller so each path applies its own retry/cache fallback.
- */
 async function readWebFCMToken(
   app: FirebaseApp,
   vapidKey: string,
@@ -120,15 +105,6 @@ async function readWebFCMToken(
   return token || null;
 }
 
-/**
- * Returns the browser's current Firebase Cloud Messaging token without
- * installing the long-lived registration listeners, so the order flow can
- * target a confirmation notification at the exact device placing the order
- * (delivered to the backend as `deviceToken`). getToken() can abort when
- * Chrome races rapid service-worker updates ("AbortError: Registration failed
- * - push service error"); in that case the last known-good cached token is
- * returned so the session can still be registered.
- */
 export async function getWebFCMToken(): Promise<string | null> {
   if (Platform.OS !== 'web') {
     return null;
@@ -155,30 +131,18 @@ export async function getWebFCMToken(): Promise<string | null> {
 
     return readWebFCMToken(app, vapidKey, swRegistration);
   } catch {
-    // getToken() can abort when Chrome races concurrent registrations
-    // across rapid tab reloads with:
-    // "AbortError: Registration failed - push service error".
-    //
-    // Fall back to the last known-good token so this session can still
-    // be registered and continue receiving notifications.
     return readCachedWebToken();
   }
 }
 
-/**
- * Returns this platform's current FCM token without installing the long-lived
- * registration listeners. Bridges web and Android:
- * - web: browser FCM token (see getWebFCMToken).
- * - android: native Firebase Cloud Messaging token via @react-native-firebase.
- * Used so a login/order request can carry the device token the server needs to
- * store as the active session token and target notifications only at this
- * device. Returns null when FCM is unavailable or the read fails.
- */
 export async function getDeviceFCMToken(): Promise<string | null> {
   if (Platform.OS === 'web') {
     return getWebFCMToken();
   }
   if (Platform.OS !== 'android' || !hasNativeFirebaseMessaging()) {
+    return null;
+  }
+  if (!(await shouldRegisterDeviceToken())) {
     return null;
   }
   try {
@@ -190,7 +154,33 @@ export async function getDeviceFCMToken(): Promise<string | null> {
   }
 }
 
-async function requestWebPermission(): Promise<boolean> {
+async function shouldRegisterDeviceToken(): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return true;
+  }
+  try {
+    const {
+      isDeviceTokenRegistrationAllowed,
+      readDeviceNotificationStatus,
+      readNotificationChoice,
+    } = await import('../../profile/services/notificationPreference');
+    return isDeviceTokenRegistrationAllowed(
+      await readNotificationChoice(),
+      await readDeviceNotificationStatus(),
+    );
+  } catch {
+    return true;
+  }
+}
+
+export async function requestWebNotificationPermission(): Promise<boolean> {
+  if (
+    typeof window === 'undefined' ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator)
+  ) {
+    return false;
+  }
   if (typeof Notification === 'undefined') {
     return false;
   }
@@ -200,16 +190,19 @@ async function requestWebPermission(): Promise<boolean> {
   if (Notification.permission === 'denied') {
     return false;
   }
-  const result = await Notification.requestPermission();
-  return result === 'granted';
+  try {
+    const result = await Notification.requestPermission();
+    return result === 'granted';
+  } catch {
+    return false;
+  }
 }
 
-/**
- * Handles the full web registration flow: registers the SW, obtains the FCM
- * token, stores it, and keeps it fresh by re-registering rotated tokens
- * (`onTokenRefresh` + `controllerchange`). Returns a cleanup handler.
- */
-async function registerWebToken(
+async function requestWebPermission(): Promise<boolean> {
+  return requestWebNotificationPermission();
+}
+
+async function registerWebTokenCore(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
   isCancelled: () => boolean,
 ): Promise<() => void> {
@@ -219,11 +212,6 @@ async function registerWebToken(
     typeof navigator === 'undefined' ||
     !('serviceWorker' in navigator)
   ) {
-    return () => {};
-  }
-
-  const granted = await requestWebPermission();
-  if (!granted) {
     return () => {};
   }
 
@@ -242,26 +230,29 @@ async function registerWebToken(
     return () => {};
   }
 
+  let active = true;
   const acquire = async (): Promise<void> => {
     try {
       const token = await readWebFCMToken(app, vapidKey, swRegistration);
-      if (token && !isCancelled()) {
+      if (token && !isCancelled() && active) {
         await onToken(token, 'web');
       }
-    } catch {
-      // Transient getToken() failures (e.g. Chrome abort racing a fresh
-      // service worker) are retried via the controllerchange listener.
+    } catch (error) {
+      if (!warnedWebTokenAcquireFailed) {
+        warnedWebTokenAcquireFailed = true;
+        logger.warn(
+          'Web FCM token acquisition failed: push notifications stay off ' +
+            'until the next token refresh.',
+          error,
+        );
+      }
     }
   };
 
   await acquire();
 
-  // Chrome rotates the FCM token whenever the service worker registration is
-  // replaced. The browser keeps the NEW token; without re-registering it,
-  // pushes to the stored (now-stale) token silently never arrive. Listen for
-  // the new controller taking over and re-fetch the (rotated) token.
   const onControllerChange = () => {
-    if (!isCancelled()) {
+    if (!isCancelled() && active) {
       void acquire();
     }
   };
@@ -271,6 +262,7 @@ async function registerWebToken(
   );
 
   return () => {
+    active = false;
     navigator.serviceWorker.removeEventListener(
       'controllerchange',
       onControllerChange,
@@ -278,41 +270,39 @@ async function registerWebToken(
   };
 }
 
-/**
- * Requests the notification permission on Android (POST_NOTIFICATIONS on
- * Android 13+). The OS only shows the dialog while the verdict is
- * NOT_DETERMINED, so calling this from the root layout at app startup shows
- * the prompt on the first open and is a no-op on every later launch between
- * opens. React Native core is used instead of the deprecated iOS-only
- * `@react-native-firebase/messaging` requestPermission, which on Android just
- * resolves AUTHORIZED without ever prompting. The permission is independent of
- * the native Firebase SDK, so no FCM guard gates the request. FCM tokens
- * themselves can still be obtained without the permission, so a denial must
- * never block registration or spam the console. Never throws; returns the
- * outcome so callers can react to (or reason about) a permanent denial.
- */
-export async function requestDeviceNotificationPermission(): Promise<
-  'granted' | 'denied' | 'never_ask_again' | null
-> {
+async function registerWebToken(
+  onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
+  isCancelled: () => boolean,
+): Promise<() => void> {
+  const granted = await requestWebPermission();
+  if (!granted) {
+    return () => {};
+  }
+  return registerWebTokenCore(onToken, isCancelled);
+}
+
+type DevicePermissionRequestResult =
+  'granted' | 'denied' | 'never_ask_again' | null;
+
+let pendingDevicePermissionRequest: Promise<DevicePermissionRequestResult> | null =
+  null;
+
+export async function requestDeviceNotificationPermission(): Promise<DevicePermissionRequestResult> {
   if (Platform.OS !== 'android') {
     return null;
   }
+  // Two overlapping requests launch the OS dialog twice and can leave the
+  // permission result racing the resume event. Share one request per burst.
+  pendingDevicePermissionRequest ??= PermissionsAndroid.request(
+    PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+  ).catch(() => null);
   try {
-    return await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-    );
-  } catch {
-    return null;
+    return await pendingDevicePermissionRequest;
+  } finally {
+    pendingDevicePermissionRequest = null;
   }
 }
 
-/**
- * Handles the Android registration flow with the native FCM SDK: obtains a
- * Firebase token, registers it under kind 'web' (shared with browsers), and
- * re-registers rotated tokens. Returns a cleanup handler that removes the
- * token-refresh listener. The POST_NOTIFICATIONS prompt is owned by
- * requestDeviceNotificationPermission() at app startup, not this hook.
- */
 async function registerAndroidToken(
   onToken: (token: string, kind: NotificationTokenKind) => Promise<void>,
   isCancelled: () => boolean,
@@ -324,14 +314,23 @@ async function registerAndroidToken(
   const messaging = getMessaging();
 
   const acquire = async (): Promise<void> => {
+    if (!(await shouldRegisterDeviceToken())) {
+      return;
+    }
     try {
       const token = await messaging.getToken();
       if (token && !isCancelled()) {
         await onToken(token, 'web');
       }
-    } catch {
-      // Best-effort: a token read failure at this moment is non-fatal and
-      // the refresh listener will retry whenever Firebase issues a token.
+    } catch (error) {
+      if (!warnedNativeTokenAcquireFailed) {
+        warnedNativeTokenAcquireFailed = true;
+        logger.warn(
+          'Device FCM token acquisition failed: push notifications stay off ' +
+            'until the next token refresh.',
+          error,
+        );
+      }
     }
   };
 
@@ -348,16 +347,34 @@ async function registerAndroidToken(
   };
 }
 
+async function registerTokenWithBackend(
+  token: string,
+  kind: NotificationTokenKind,
+  idToken: string,
+): Promise<void> {
+  await registerFCMToken(token, kind, idToken);
+  rememberPushToken(token, kind);
+  await updateSessionFcmToken(token).catch(() => undefined);
+}
+
 export function useFCMToken(): void {
-  const { getIdToken, isAuthenticated } = useSession();
+  const { getIdToken, isAuthenticated, uid } = useSession();
   const tokenRef = useRef<string | null>(null);
   const idTokenRef = useRef<string | null>(null);
+  const ownerUidRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !uid) {
       idTokenRef.current = null;
       tokenRef.current = null;
+      ownerUidRef.current = null;
       return;
+    }
+
+    if (ownerUidRef.current !== uid) {
+      ownerUidRef.current = uid;
+      tokenRef.current = null;
+      idTokenRef.current = null;
     }
 
     let cancelled = false;
@@ -374,12 +391,8 @@ export function useFCMToken(): void {
         return;
       }
       idTokenRef.current = idToken;
-      await registerFCMToken(token, kind, idToken);
+      await registerTokenWithBackend(token, kind, idToken);
       tokenRef.current = token;
-      rememberPushToken(token, kind);
-      // Link the FCM token to the active session so the server can filter
-      // notifications to only this device. Best-effort: failure is non-fatal.
-      await updateSessionFcmToken(token).catch(() => undefined);
     }
 
     let cleanup: (() => void) | null = null;
@@ -394,11 +407,92 @@ export function useFCMToken(): void {
       .then((dispose) => {
         cleanup = dispose;
       })
-      .catch(() => undefined);
+      .catch((err: unknown) => {
+        console.warn(
+          `[FCM] could not register a push token for uid ${uid}:`,
+          err,
+        );
+      });
+
+    let permissionCleanup: (() => void) | null = null;
+    const onPermissionChange = () => {
+      if (
+        cancelled ||
+        typeof Notification === 'undefined' ||
+        Notification.permission !== 'granted'
+      ) {
+        return;
+      }
+      const reRegister = registerWebTokenCore(
+        (token, kind) => onToken(token, kind),
+        () => cancelled,
+      );
+      reRegister
+        .then((dispose) => {
+          if (cancelled) {
+            dispose();
+            return;
+          }
+          cleanup?.();
+          cleanup = dispose;
+        })
+        .catch((err: unknown) => {
+          console.warn(
+            `[FCM] could not re-register a push token for uid ${uid}:`,
+            err,
+          );
+        });
+    };
+
+    if (
+      Platform.OS === 'web' &&
+      typeof navigator !== 'undefined' &&
+      navigator.permissions &&
+      typeof navigator.permissions.query === 'function'
+    ) {
+      navigator.permissions
+        .query({ name: 'notifications' })
+        .then((status) => {
+          if (cancelled) {
+            return;
+          }
+          status.addEventListener('change', onPermissionChange);
+          permissionCleanup = () =>
+            status.removeEventListener('change', onPermissionChange);
+        })
+        .catch(() => undefined);
+    }
 
     return () => {
       cancelled = true;
+      permissionCleanup?.();
       cleanup?.();
     };
-  }, [getIdToken, isAuthenticated]);
+  }, [getIdToken, isAuthenticated, uid]);
+}
+
+export async function enableWebNotifications(
+  getIdToken: () => Promise<string | null>,
+): Promise<boolean> {
+  if (
+    Platform.OS !== 'web' ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator)
+  ) {
+    return false;
+  }
+  const granted = await requestWebNotificationPermission();
+  if (!granted) {
+    return false;
+  }
+  const idToken = await getIdToken().catch(() => null);
+  if (!idToken) {
+    return false;
+  }
+
+  await registerWebTokenCore(
+    (token, kind) => registerTokenWithBackend(token, kind, idToken),
+    () => false,
+  ).catch(() => undefined);
+  return true;
 }

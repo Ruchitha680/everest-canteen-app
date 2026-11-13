@@ -24,7 +24,16 @@
     ],
     "headers": [
       {
-        "source": "**/*.@(js|css|woff2|png|jpg|jpeg|gif|svg|ico)",
+        "source": "/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(js|css|woff|woff2|ttf|otf|eot|png|jpg|jpeg|gif|svg|ico)",
         "headers": [
           {
             "key": "Cache-Control",
@@ -74,5 +83,8 @@
         "rules": "firestore.rules"
       }
     ]
+  },
+  "storage": {
+    "rules": "storage.rules"
   }
 }

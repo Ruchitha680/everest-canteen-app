@@ -1,11 +1,21 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 
 import { getRazorpayWebhookSecret } from '../config/env';
 import {
   getPaymentIntent,
   markPaymentIntentFailed,
 } from '../models/paymentIntentModel';
+import { markOrderRefundByPaymentId } from '../models/orderModel';
 import { createOrderForPaidIntent } from './orderService';
+import { verifyCapturedPayment } from './razorpayPayments';
+import type { PaymentIntent } from '../types/payments';
+import { asNonEmptyString, asRoundedAmount } from '../utils/coercion';
+import { timingSafeEquals } from '../utils/timingSafeEquals';
+import { logger } from '../utils/logger';
+import {
+  fetchPaymentBankReferenceNumber,
+  fetchRefundBankReferenceNumber,
+} from './refundService';
 
 export class WebhookSignatureError extends Error {
   constructor() {
@@ -17,16 +27,11 @@ export class WebhookSignatureError extends Error {
 const PAYMENT_AUTHORIZED_EVENT = 'payment.authorized';
 const PAYMENT_CAPTURED_EVENT = 'payment.captured';
 const PAYMENT_FAILED_EVENT = 'payment.failed';
+const REFUND_PROCESSED_EVENT = 'refund.processed';
+const REFUND_FAILED_EVENT = 'refund.failed';
 
-// UPI captures can differ from the intent amount by a few paise; tolerate a
-// small delta so a legitimate payment is never refused as tampered.
 const AMOUNT_DELTA_TOLERANCE_PAISE = 100;
 
-/**
- * Accepts a Razorpay signature payload (possibly several comma-separated) in
- * either the documented `sha256=<hex>` form or bare `<hex>` (some server-side
- * layers hand the value to the function without the algorithm prefix).
- */
 function signaturesMatch(expected: string, provided: string): boolean {
   const candidates = provided
     .split(',')
@@ -34,14 +39,7 @@ function signaturesMatch(expected: string, provided: string): boolean {
     .map((part) =>
       part.startsWith('sha256=') ? part.slice('sha256='.length) : part,
     );
-  return candidates.some((candidate) => {
-    const expectedBytes = Buffer.from(expected, 'utf8');
-    const providedBytes = Buffer.from(candidate, 'utf8');
-    if (expectedBytes.length !== providedBytes.length) {
-      return false;
-    }
-    return timingSafeEqual(expectedBytes, providedBytes);
-  });
+  return candidates.some((candidate) => timingSafeEquals(expected, candidate));
 }
 
 interface RazorpayPaymentEntity {
@@ -58,7 +56,16 @@ interface RazorpayWebhookPayload {
     payment?: {
       entity?: RazorpayPaymentEntity;
     };
+    refund?: {
+      entity?: RazorpayRefundWebhookEntity;
+    };
   };
+}
+
+interface RazorpayRefundWebhookEntity {
+  id?: unknown;
+  payment_id?: unknown;
+  acquirer_data?: { rrn?: unknown; arn?: unknown; utr?: unknown } | null;
 }
 
 function paymentEntity(payload: RazorpayWebhookPayload): RazorpayPaymentEntity {
@@ -66,23 +73,13 @@ function paymentEntity(payload: RazorpayWebhookPayload): RazorpayPaymentEntity {
   return inner ? { ...inner } : {};
 }
 
-function asString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim().length > 0
-    ? value.trim()
-    : undefined;
+function refundEntity(
+  payload: RazorpayWebhookPayload,
+): RazorpayRefundWebhookEntity {
+  const inner = payload?.payload?.refund?.entity;
+  return inner ? { ...inner } : {};
 }
 
-function asAmount(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.round(value)
-    : undefined;
-}
-
-/**
- * Verifies the Razorpay webhook signature against the configured webhook
- * secret (RAZORPAY_WEBHOOK_SECRET from Secret Manager, falling back to the
- * Razorpay key secret), returning the secret that matched.
- */
 export function verifyRazorpayWebhookSignature(
   rawBody: string,
   signatureHeader: string,
@@ -95,12 +92,6 @@ export function verifyRazorpayWebhookSignature(
   return secret;
 }
 
-/**
- * Handles Razorpay webhook events (payment.captured / payment.failed). The webhook
- * is the hard authority that a payment was really captured: it builds the order
- * from the checkout's payment intent snapshot (never a mutable cart), exactly
- * like the client-confirm path, and is idempotent against duplicate deliveries.
- */
 export async function handleRazorpayWebhook(
   rawBody: string,
   signatureHeader: string,
@@ -111,18 +102,18 @@ export async function handleRazorpayWebhook(
   try {
     payload = JSON.parse(rawBody) as RazorpayWebhookPayload;
   } catch {
-    console.error('[Webhook] Ignoring unparseable payload body');
+    logger.error('[Webhook] Ignoring unparseable payload body');
     return;
   }
 
   const event = typeof payload.event === 'string' ? payload.event : 'unknown';
   const entity = paymentEntity(payload);
-  const razorpayPaymentId = asString(entity.id);
-  const razorpayOrderId = asString(entity.order_id);
+  const razorpayPaymentId = asNonEmptyString(entity.id);
+  const razorpayOrderId = asNonEmptyString(entity.order_id);
 
   if (event === PAYMENT_CAPTURED_EVENT) {
     if (!razorpayOrderId || !razorpayPaymentId) {
-      console.warn(
+      logger.warn(
         `[Webhook] payment.captured without order_id/payment id; ignoring (event=${event})`,
       );
       return;
@@ -133,25 +124,18 @@ export async function handleRazorpayWebhook(
 
   if (event === PAYMENT_AUTHORIZED_EVENT) {
     if (!razorpayOrderId || !razorpayPaymentId) {
-      console.warn(
+      logger.warn(
         `[Webhook] payment.authorized without order_id/payment id; ignoring`,
       );
       return;
     }
 
-    // UPI debits the customer's account at authorization time, so an
-    // authorized UPI payment is money already received. Create the order
-    // immediately (idempotent against payment.captured and the client) rather
-    // than waiting for a capture event that some UPI payments never emit
-    // (Razorpay issue #430: payments stuck in "Authorized" with funds gone).
     if (entity.method === 'upi') {
-      await handlePaidPayment(razorpayOrderId, razorpayPaymentId, entity);
+      await handleAuthorizedPayment(razorpayOrderId, razorpayPaymentId, entity);
       return;
     }
 
-    // Non-UPI methods authorize first and capture later; the order is created
-    // on capture only, so log the pre-capture state instead of acting on it.
-    console.log(
+    logger.info(
       `[Webhook] payment.authorized for order ${razorpayOrderId} ` +
         `(payment ${razorpayPaymentId}); awaiting capture`,
     );
@@ -165,34 +149,96 @@ export async function handleRazorpayWebhook(
     return;
   }
 
-  console.log(`[Webhook] Ignoring unsupported event=${event}`);
+  if (event === REFUND_PROCESSED_EVENT || event === REFUND_FAILED_EVENT) {
+    const refund = refundEntity(payload);
+    const refundPaymentId =
+      asNonEmptyString(refund.payment_id) ?? razorpayPaymentId;
+    const refundId = asNonEmptyString(refund.id);
+    const acquirerData = refund.acquirer_data;
+    let refundBankReferenceNumber =
+      asNonEmptyString(acquirerData?.rrn) ??
+      asNonEmptyString(acquirerData?.arn) ??
+      asNonEmptyString(acquirerData?.utr);
+
+    if (!refundPaymentId) {
+      logger.warn(
+        `[Webhook] ${event} without a payment id; ignoring (event=${event})`,
+      );
+      return;
+    }
+
+    if (
+      !refundBankReferenceNumber &&
+      refundId &&
+      event === REFUND_PROCESSED_EVENT
+    ) {
+      refundBankReferenceNumber =
+        await fetchRefundBankReferenceNumber(refundId);
+    }
+    if (!refundBankReferenceNumber && event === REFUND_PROCESSED_EVENT) {
+      refundBankReferenceNumber =
+        await fetchPaymentBankReferenceNumber(refundPaymentId);
+    }
+
+    await handleRefundSettled(
+      refundPaymentId,
+      event === REFUND_PROCESSED_EVENT ? 'processed' : 'failed',
+      refundId,
+      refundBankReferenceNumber,
+    );
+    return;
+  }
+
+  logger.info(`[Webhook] Ignoring unsupported event=${event}`);
 }
 
-async function handlePaidPayment(
+async function handleRefundSettled(
+  razorpayPaymentId: string,
+  refundStatus: 'processed' | 'failed',
+  refundId?: string,
+  refundBankReferenceNumber?: string,
+): Promise<void> {
+  if (refundBankReferenceNumber) {
+    await markOrderRefundByPaymentId(
+      razorpayPaymentId,
+      refundStatus,
+      refundId,
+      refundBankReferenceNumber,
+    );
+  } else {
+    await markOrderRefundByPaymentId(razorpayPaymentId, refundStatus, refundId);
+  }
+  logger.info(
+    `[Webhook] refund.${refundStatus} for payment ${razorpayPaymentId} ` +
+      `(refund ${refundId ?? 'unknown'}) reconciled`,
+  );
+}
+
+async function pendingIntentForPayment(
   razorpayOrderId: string,
   razorpayPaymentId: string,
   entity: RazorpayPaymentEntity,
-): Promise<void> {
+): Promise<PaymentIntent | null> {
   const intent = await getPaymentIntent(razorpayOrderId);
   if (!intent) {
-    console.warn(
+    logger.warn(
       `[Webhook] No payment intent for order ${razorpayOrderId}; ignoring`,
     );
-    return;
+    return null;
   }
   if (intent.status !== 'pending') {
-    console.log(
+    logger.info(
       `[Webhook] paymentIntent ${razorpayOrderId} already ${intent.status}; ignoring duplicate delivery`,
     );
-    return;
+    return null;
   }
 
-  const paidAmount = asAmount(entity.amount);
+  const paidAmount = asRoundedAmount(entity.amount);
   if (
     paidAmount !== undefined &&
     Math.abs(paidAmount - intent.amountPaise) > AMOUNT_DELTA_TOLERANCE_PAISE
   ) {
-    console.error(
+    logger.error(
       `[Webhook] Amount mismatch for order ${razorpayOrderId}: ` +
         `paid ${paidAmount} paise vs intent ${intent.amountPaise} paise; ` +
         'refusing to create an order from this payment',
@@ -204,8 +250,25 @@ async function handlePaidPayment(
         'webhook amount mismatch',
       );
     } catch (err) {
-      console.error('[Webhook] Failed to mark mismatched intent failed:', err);
+      logger.error('[Webhook] Failed to mark mismatched intent failed:', err);
     }
+    return null;
+  }
+
+  return intent;
+}
+
+async function handlePaidPayment(
+  razorpayOrderId: string,
+  razorpayPaymentId: string,
+  entity: RazorpayPaymentEntity,
+): Promise<void> {
+  const intent = await pendingIntentForPayment(
+    razorpayOrderId,
+    razorpayPaymentId,
+    entity,
+  );
+  if (!intent) {
     return;
   }
 
@@ -213,8 +276,47 @@ async function handlePaidPayment(
     intent,
     razorpayPaymentId,
   });
-  console.log(
+  logger.info(
     `[Webhook] paid ${razorpayOrderId}: ` +
+      `${created ? 'created' : 'already exists'} order ${order.orderId}`,
+  );
+}
+
+async function handleAuthorizedPayment(
+  razorpayOrderId: string,
+  razorpayPaymentId: string,
+  entity: RazorpayPaymentEntity,
+): Promise<void> {
+  const intent = await pendingIntentForPayment(
+    razorpayOrderId,
+    razorpayPaymentId,
+    entity,
+  );
+  if (!intent) {
+    return;
+  }
+
+  const verification = await verifyCapturedPayment({
+    razorpayOrderId,
+    razorpayPaymentId,
+    expectedAmountPaise: intent.amountPaise,
+  });
+
+  if (verification.kind !== 'paid') {
+    logger.info(
+      `[Webhook] payment.authorized for order ${razorpayOrderId} ` +
+        `(payment ${razorpayPaymentId}); awaiting capture ` +
+        `(${verification.kind}: ${verification.reason})`,
+    );
+    return;
+  }
+
+  const { order, created } = await createOrderForPaidIntent({
+    intent,
+    razorpayPaymentId,
+  });
+  logger.info(
+    `[Webhook] captured ${razorpayOrderId}: ` +
       `${created ? 'created' : 'already exists'} order ${order.orderId}`,
   );
 }
@@ -225,7 +327,7 @@ async function handlePaymentFailed(
 ): Promise<void> {
   const intent = await getPaymentIntent(razorpayOrderId);
   if (!intent || intent.status !== 'pending') {
-    console.log(
+    logger.info(
       `[Webhook] payment.failed for ${razorpayOrderId} (status=${intent?.status ?? 'no intent'}); ignoring`,
     );
     return;

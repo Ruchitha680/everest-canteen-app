@@ -10,11 +10,11 @@ import {
   editOwnTicket,
   getTicketDetails,
   listTicketsForViewer,
-  purgeResolvedTickets,
   reportTicket,
   resolveTicketAsChef,
   resolveTicketMemberContacts,
 } from '../services/ticketService';
+import type { TicketListFilters } from '../services/ticketService';
 import { isChefIdentity } from '../middleware/requireChef';
 import { created, failure, ok } from '../utils/responses';
 import { writeSseStream } from '../utils/sse';
@@ -53,7 +53,34 @@ function readTicketId(req: Request): string {
   return typeof req.params.ticketId === 'string' ? req.params.ticketId : '';
 }
 
-/** Chef authority gates both the full list and resolve (identity-based). */
+function readQueryValue(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+function readTicketFilters(req: Request): TicketListFilters | undefined {
+  const query = req.query ?? {};
+  const rawStatus = readQueryValue(query.status);
+  const rawCategory = readQueryValue(query.category);
+  const status =
+    rawStatus === 'Open' || rawStatus === 'Resolved' ? rawStatus : undefined;
+  const category =
+    rawCategory === undefined || rawCategory === 'all'
+      ? undefined
+      : rawCategory;
+  if (status === undefined && category === undefined) {
+    return undefined;
+  }
+  return { status, category };
+}
+
+function fetchTicketList(
+  uid: string,
+  chef: boolean,
+  filters?: TicketListFilters,
+): ReturnType<typeof listTicketsForViewer> {
+  return filters === undefined
+    ? listTicketsForViewer(uid, chef)
+    : listTicketsForViewer(uid, chef, filters);
+}
 function isChef(req: Request): boolean {
   return isChefIdentity(req);
 }
@@ -67,7 +94,7 @@ export function ticketsListController(
   if (!uid) {
     return;
   }
-  listTicketsForViewer(uid, isChef(req))
+  fetchTicketList(uid, isChef(req), readTicketFilters(req))
     .then((result) => ok(res, result))
     .catch((err: unknown) => {
       if (!sendTicketError(err, res)) {
@@ -170,31 +197,19 @@ export function ticketsResolveController(
     });
 }
 
-export function ticketsCleanupController(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
-  if (!requireUid(req, res)) {
-    return;
-  }
-  purgeResolvedTickets()
-    .then((deleted) => ok(res, { deleted }))
-    .catch(next);
-}
-
 export function ticketsStreamHandler(req: Request, res: Response): void {
   const uid = requireUid(req, res);
   if (!uid) {
     return;
   }
   const chef = isChef(req);
+  const filters = readTicketFilters(req);
   writeSseStream(req, res, (send) => {
-    void listTicketsForViewer(uid, chef)
+    void fetchTicketList(uid, chef, filters)
       .then(({ tickets }) => send({ tickets }))
       .catch(() => undefined);
     return onTicketsChange(() => {
-      void listTicketsForViewer(uid, chef)
+      void fetchTicketList(uid, chef, filters)
         .then(({ tickets }) => send({ tickets }))
         .catch(() => undefined);
     });

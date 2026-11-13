@@ -3,6 +3,7 @@ import {
   checkActionCode,
   signInWithCustomToken,
 } from 'firebase/auth';
+import { Platform } from 'react-native';
 import type { RegistrationSessionResult } from '../types';
 import { requestRegistrationSession } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
@@ -33,14 +34,6 @@ export async function establishRegistrationSession(
   }
 }
 
-// The emailed SIGN-IN link landing in the app proves inbox ownership, but
-// per the deferred-registration flow nothing is provisioned yet: the raw
-// link is stashed so Create Account can authenticate + create the account
-// with the chosen password later.
-//
-// On native deep links window.location.href is meaningless, so when an
-// oobCode is available we reconstruct the Firebase auth-action URL that
-// signInWithEmailLink expects.
 export async function stashEmailLinkForDeferredAuthentication(
   oobCode?: string,
 ): Promise<void> {
@@ -55,7 +48,13 @@ export async function stashEmailLinkForDeferredAuthentication(
       `&oobCode=${encodeURIComponent(oobCode)}` +
       `&apiKey=${encodeURIComponent(apiKey)}`;
     rememberPendingAuthLink(link);
-  } else {
+  } else if (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    typeof window.location !== 'undefined'
+  ) {
+    // React Native aliases `window` to `global`, so `window.location` only
+    // exists in the browser.
     rememberPendingAuthLink(window.location.href);
   }
 }

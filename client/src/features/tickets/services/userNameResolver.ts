@@ -1,8 +1,7 @@
 import { apiPost } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { logger } from '../../../utils/logger';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
-
-const UNKNOWN_MEMBER = 'Unknown member';
 
 export interface UserContact {
   name?: string;
@@ -11,13 +10,10 @@ export interface UserContact {
 
 const cache = new Map<string, UserContact>();
 
-/**
- * Resolves a user's display name and phone through the authenticated server
- * endpoint (`/api/v1/users/resolve-names`). The server reads profiles with the
- * Admin SDK, which bypasses Firestore client rules — so this works even when
- * the client's direct Firestore read of `users/{uid}` is blocked or not
- * governed by the deployed rules.
- */
+let warnedContactResolveFailed = false;
+let warnedNamesBatchWithTokenFailed = false;
+let warnedNamesBatchFailed = false;
+
 async function resolveViaApi(uid: string): Promise<UserContact> {
   const currentUser = getFirebaseAuth().currentUser;
   const authToken = currentUser ? await currentUser.getIdToken() : null;
@@ -30,16 +26,6 @@ async function resolveViaApi(uid: string): Promise<UserContact> {
   return map.get(uid) ?? {};
 }
 
-/**
- * Resolves a user's display name and phone.
- *
- * When an auth token is supplied the lookup goes through the authenticated
- * server endpoint (`/api/v1/users/resolve-names`), which reads profiles with
- * the Admin SDK and therefore works even when the client's direct Firestore
- * read of `users/{uid}` is blocked by the deployed security rules.
- *
- * Without a token it falls back to the authenticated Firebase user token.
- */
 export async function resolveUserContact(
   uid: string,
   token?: string,
@@ -67,22 +53,9 @@ export async function resolveUserContact(
 
     return entry;
   } catch {
-    // Lookup failed — keep graceful fallback.
     cache.set(uid, {});
     return {};
   }
-}
-
-export async function resolveUserName(uid: string): Promise<string> {
-  if (!uid) {
-    return UNKNOWN_MEMBER;
-  }
-
-  const contact = await resolveUserContact(uid);
-
-  return contact.name && contact.name !== UNKNOWN_MEMBER
-    ? contact.name
-    : UNKNOWN_MEMBER;
 }
 
 export async function resolveNamesBatch(
@@ -124,15 +97,19 @@ export async function resolveNamesBatch(
       }
 
       return result;
-    } catch {
-      // Server lookup failed — fall back to cached names above.
+    } catch (error) {
+      if (!warnedNamesBatchWithTokenFailed) {
+        warnedNamesBatchWithTokenFailed = true;
+        logger.warn(
+          'Ticket name batch lookup failed: showing only already-known names',
+          error,
+        );
+      }
     }
 
     return new Map();
   }
 
-  // No caller-provided token. Resolve using the currently
-  // authenticated Firebase user's ID token.
   try {
     const currentUser = getFirebaseAuth().currentUser;
     const authToken = currentUser ? await currentUser.getIdToken() : null;
@@ -140,8 +117,14 @@ export async function resolveNamesBatch(
     if (authToken) {
       await resolveContactsViaApi(uncached, authToken);
     }
-  } catch {
-    // Server lookup failed — fall back to cached names below.
+  } catch (error) {
+    if (!warnedNamesBatchFailed) {
+      warnedNamesBatchFailed = true;
+      logger.warn(
+        'Ticket name batch lookup failed: showing only already-known names',
+        error,
+      );
+    }
   }
 
   const result = new Map<string, string>();
@@ -170,13 +153,6 @@ interface ResolveUserNamesResponse {
   phones?: Record<string, string>;
 }
 
-/**
- * Resolves display names AND phones for a batch of uids by calling the
- * authenticated server endpoint (`/api/v1/users/resolve-names`). The server
- * reads profiles with the Admin SDK, which bypasses Firestore client rules —
- * so this works even when the client's direct Firestore read of `users/{uid}`
- * is blocked or not governed by the deployed rules.
- */
 export async function resolveContactsViaApi(
   uids: string[],
   authToken: string,
@@ -213,8 +189,14 @@ export async function resolveContactsViaApi(
       cache.set(uid, entry);
       result.set(uid, entry);
     }
-  } catch {
-    // Server lookup failed — return whatever was cached.
+  } catch (error) {
+    if (!warnedContactResolveFailed) {
+      warnedContactResolveFailed = true;
+      logger.warn(
+        'Contact name lookup failed: tickets keep showing "Unknown member"',
+        error,
+      );
+    }
   }
 
   return result;

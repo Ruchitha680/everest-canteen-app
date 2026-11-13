@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
 export function createStyles(theme: Theme) {
-  const { colors, fonts, spacing, typography } = theme;
+  const { colors, spacing, typography } = theme;
 
   return StyleSheet.create({
     overlay: {
@@ -29,19 +29,29 @@ export function createStyles(theme: Theme) {
     },
     sheetContent: {
       padding: spacing.l,
-      gap: spacing.md,
+      gap: spacing.xs,
     },
     scroll: {
       flexShrink: 1,
     },
     title: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.lg,
-      color: colors.heading,
       textAlign: 'center',
+    },
+    field: {
+      marginBottom: 0,
+    },
+    label: {
+      ...typography.textStyles.fieldLabel,
+    },
+    inputLabel: {
+      ...typography.textStyles.fieldLabel,
+      marginBottom: spacing.xs,
     },
     fieldGroup: {
       gap: spacing.xs,
+    },
+    fieldsGroup: {
+      gap: spacing.lg,
     },
     infoText: {
       color: colors.error,
@@ -55,8 +65,8 @@ export function createStyles(theme: Theme) {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginTop: spacing.xs,
       gap: spacing.md,
+      marginTop: spacing.sm,
     },
     actionButton: {
       flex: 1,

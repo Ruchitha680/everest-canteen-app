@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
@@ -7,26 +7,15 @@ import { createStyles } from './SkeletonImage.styles';
 
 interface SkeletonImageProps {
   desaturated?: boolean;
-  /**
-   * True when there is no real photo behind this block (item created without
-   * an image, or its URI failed). Renders the same neutral block as a calm,
-   * non-pulsing placeholder with the app's food glyph instead of the loading
-   * shimmer.
-   */
   missing?: boolean;
 }
 
-/**
- * Placeholder shown by FoodImage while a photo loads or when the URI is
- * missing/broken (spec 006, FR-2). Fills its positioned parent; one shared
- * look on chef and user sides, light and dark mode.
- */
 export function SkeletonImage({
   desaturated,
   missing = false,
 }: SkeletonImageProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const pulse = useRef(new Animated.Value(0.55)).current;
 
   useEffect(() => {

@@ -1,6 +1,5 @@
 import type { UserDocument } from '../types/user';
 import {
-  getChefNotificationTokens,
   getTokenRecordsByUid,
   registerToken,
   removeToken,
@@ -46,25 +45,6 @@ function makeStore(collectionHandlers: Record<string, unknown>): {
   return { collection, doc };
 }
 
-function makeChefStore(
-  docs: Array<{ data: Partial<UserDocument>; ref?: unknown }>,
-) {
-  mockGetStore.mockReturnValue({
-    collection: () => ({
-      where: () => ({
-        get: () =>
-          Promise.resolve({
-            empty: docs.length === 0,
-            docs: docs.map((d) => ({ data: () => d.data, ref: d.ref ?? {} })),
-          }),
-        limit: () => ({
-          get: () => Promise.resolve({ empty: true, docs: [] }),
-        }),
-      }),
-    }),
-  } as never);
-}
-
 describe('getTokenRecordsByUid notification preference gating', () => {
   it('returns tokens when notifications are enabled (or unset)', async () => {
     const { doc, collection } = makeStore({
@@ -101,49 +81,6 @@ describe('getTokenRecordsByUid notification preference gating', () => {
       },
     });
     await expect(getTokenRecordsByUid('user-1')).resolves.toEqual([]);
-  });
-});
-
-describe('getChefNotificationTokens notification preference gating', () => {
-  it('excludes chefs who disabled notifications', async () => {
-    makeChefStore([
-      { data: { notificationTokens: [] }, ref: {} },
-      {
-        data: {
-          notificationsEnabled: false,
-          notificationTokens: [
-            { kind: 'web', token: 'disabled-chef', registeredAt: 't' },
-          ],
-        },
-        ref: {},
-      },
-      {
-        data: {
-          notificationsEnabled: true,
-          notificationTokens: [
-            { kind: 'web', token: 'enabled-chef', registeredAt: 't' },
-          ],
-        },
-        ref: {},
-      },
-    ]);
-    const tokens = await getChefNotificationTokens();
-    expect(tokens.map((token) => token.token)).toEqual(['enabled-chef']);
-  });
-
-  it('returns [] when no chefs are enabled', async () => {
-    makeChefStore([
-      {
-        data: {
-          notificationsEnabled: false,
-          notificationTokens: [
-            { kind: 'web', token: 'off', registeredAt: 't' },
-          ],
-        },
-        ref: {},
-      },
-    ]);
-    await expect(getChefNotificationTokens()).resolves.toEqual([]);
   });
 });
 

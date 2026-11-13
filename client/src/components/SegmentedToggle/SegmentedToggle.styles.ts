@@ -1,5 +1,43 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
+import type { SegmentedToggleStyleOverrides } from './SegmentedToggle';
+
+export function createSegmentOverrides({
+  colors,
+  radius,
+  typography,
+}: Pick<
+  Theme,
+  'colors' | 'radius' | 'typography'
+>): SegmentedToggleStyleOverrides {
+  return {
+    track: {
+      height: 54,
+      borderRadius: radius.pillControl,
+      borderWidth: 1,
+      borderColor: colors.textOnSurface,
+      backgroundColor: colors.card,
+      padding: 4,
+    },
+    segment: {
+      borderRadius: radius.pillControl,
+    },
+    segmentActive: {
+      backgroundColor: colors.accent,
+      borderWidth: 1,
+      borderColor: colors.accent,
+      borderRadius: radius.pillControl,
+    },
+    label: {
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size[14],
+      color: colors.muted,
+    },
+    labelActive: {
+      color: colors.onPrimary,
+    },
+  };
+}
 
 export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
@@ -14,20 +52,26 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     },
     segment: {
       flex: 1,
+      minWidth: 0,
       alignItems: 'center',
       justifyContent: 'center',
       paddingVertical: spacing.sm,
       borderRadius: radius.field,
     },
     segmentActive: {
-      backgroundColor: colors.splashBackground,
+      backgroundColor: colors.accent,
     },
     labelRow: {
+      width: '100%',
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: 0,
       gap: spacing.xs,
     },
     label: {
+      flexShrink: 1,
+      minWidth: 0,
       fontFamily: typography.family.medium,
       fontSize: typography.size.md,
       color: colors.muted,
@@ -37,6 +81,7 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
       color: colors.onPrimary,
     },
     badge: {
+      flexShrink: 0,
       backgroundColor: colors.pillCream,
       borderRadius: 10,
       minWidth: 18,
@@ -50,8 +95,8 @@ export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
     },
     badgeText: {
       fontFamily: typography.family.semibold,
-      fontSize: 11,
-      lineHeight: 14,
+      fontSize: typography.size[12],
+      lineHeight: typography.lineHeight[12],
       color: colors.orangeValue,
     },
     badgeTextActive: {

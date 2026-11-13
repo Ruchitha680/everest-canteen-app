@@ -1,14 +1,17 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
+import { viewCartBarClearance } from './viewCartBarLayout';
 
 interface MenuScreenStyleParams {
   compact: boolean;
   bottomInset?: number;
+  hasCartBar?: boolean;
+  gutter: number;
 }
 
 export const createStyles = (
-  { colors, spacing, typography, fonts, dimensions, radius, shadow }: Theme,
-  { compact, bottomInset = 0 }: MenuScreenStyleParams,
+  { colors, spacing, dimensions }: Theme,
+  { compact, bottomInset = 0, hasCartBar, gutter }: MenuScreenStyleParams,
 ) =>
   StyleSheet.create({
     screen: {
@@ -19,121 +22,38 @@ export const createStyles = (
       flex: 1,
     },
     content: {
-      paddingHorizontal: spacing.xl,
-      paddingBottom: compact ? spacing.xxl + 40 : spacing.xxl,
+      paddingHorizontal: gutter,
+      paddingBottom: hasCartBar
+        ? viewCartBarClearance(compact, bottomInset)
+        : compact
+          ? spacing.xxl + 40
+          : spacing.xxl,
       alignSelf: 'center',
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
-      gap: spacing.md,
     },
-
     pausedContent: {
-      flexGrow: 1,
+      flex: 1,
       justifyContent: 'center',
     },
-    menuColumn: {
-      gap: spacing.md,
-      paddingTop: spacing.xs,
+    filterBarShell: {
+      paddingHorizontal: gutter,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.md,
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: dimensions.menuCardMaxWidth,
     },
-    filterBarSticky: {
-      backgroundColor: colors.surface,
+    filterBar: {
       gap: spacing.md,
       paddingTop: 0,
       paddingBottom: spacing.sm,
     },
-    sectionHeading: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      marginTop: 0,
+    listHeader: {
+      paddingTop: spacing.xs,
+      paddingBottom: spacing.md,
     },
-    sectionEmoji: {
-      fontSize: typography.size.md,
-    },
-    sectionTitle: {
-      flexShrink: 1,
-      fontFamily: fonts.extrabold,
-      fontSize: compact ? typography.size.md : typography.size.lg,
-      color: colors.heading,
-    },
-    headingDeleteButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginLeft: 'auto',
-      gap: spacing.xs + 2,
-      paddingVertical: spacing.sm - 1,
-      paddingHorizontal: spacing.md,
-      borderRadius: radius.statusPill,
-      backgroundColor: colors.lightDelete,
-      borderWidth: 1,
-      borderColor: colors.deleteBorder,
-    },
-    headingDeletePressed: {
-      opacity: 0.7,
-    },
-    headingDeleteIcon: {
-      fontSize: typography.size.sm,
-    },
-    headingDeleteLabel: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.sm,
-      color: colors.delete,
-    },
-    cardList: {
-      alignItems: 'flex-start',
-      gap: spacing.md + 2,
-    },
-    fab: {
-      position: 'absolute',
-      right: spacing.xl,
-      bottom: compact ? bottomInset + 45 : spacing.xxl - 12,
-      width: dimensions.avatarSize,
-      height: dimensions.avatarSize,
-      borderRadius: dimensions.avatarSize / 2,
-      backgroundColor: colors.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: shadow.shadowColor,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.2,
-      shadowRadius: 8,
-      elevation: 6,
-    },
-    fabIcon: {
-      fontFamily: fonts.regular,
-      fontSize: typography.size.lg,
-      color: colors.textPrimary,
-      lineHeight: 20,
-    },
-    cartButton: {
-      position: 'absolute',
-      alignSelf: 'center',
-      bottom: compact ? bottomInset + 45 : spacing.xxl - 12,
-      borderRadius: radius.button,
-      backgroundColor: colors.accent,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.sm,
-      shadowColor: shadow.shadowColor,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.2,
-      shadowRadius: 8,
-      elevation: 6,
-    },
-    cartButtonIcon: {
-      color: colors.textPrimary,
-    },
-    cartButtonLabel: {
-      fontFamily: fonts.extrabold,
-      fontSize: typography.size.sm,
-      color: colors.textPrimary,
-    },
-    tabBarSpacer: {
-      height: 76,
-    },
-    tabBar: {
-      marginTop: 'auto',
+    listItem: {
+      paddingBottom: spacing.md + 2,
     },
   });

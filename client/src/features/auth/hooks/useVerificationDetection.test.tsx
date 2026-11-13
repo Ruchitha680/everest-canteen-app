@@ -73,6 +73,7 @@ let onVerified: jest.Mock;
 let onUnrecoverable: jest.Mock;
 let probeActive = true;
 let probePendingEmail: string | null = 'alice@everest.engineering';
+let hookTree: renderer.ReactTestRenderer | undefined;
 function HookProbe(): null {
   latest = useVerificationDetection({
     pendingEmail: probePendingEmail,
@@ -85,7 +86,13 @@ function HookProbe(): null {
 
 async function renderHook(): Promise<void> {
   await act(async () => {
-    renderer.create(<HookProbe />);
+    hookTree = renderer.create(<HookProbe />);
+  });
+}
+
+async function rerenderHook(): Promise<void> {
+  await act(async () => {
+    hookTree!.update(<HookProbe />);
   });
 }
 
@@ -483,6 +490,32 @@ describe('useVerificationDetection awaited-verification polling', () => {
     await advanceOnePollInterval();
 
     expect(mockCheckRegistrationStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not settle a poll that finishes after Verify loses focus', async () => {
+    let resolveStatus!: (status: 'verified') => void;
+    mockCheckRegistrationStatus.mockReturnValue(
+      new Promise<'verified'>((resolve) => {
+        resolveStatus = resolve;
+      }),
+    );
+    mockEstablishRegistrationSession.mockResolvedValue({ ok: true });
+
+    await renderHook();
+    await advanceOnePollInterval();
+
+    probeActive = false;
+    await rerenderHook();
+
+    await act(async () => {
+      resolveStatus('verified');
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockEstablishRegistrationSession).not.toHaveBeenCalled();
+    expect(onVerified).not.toHaveBeenCalled();
+    expect(latest.state).toBe('idle');
   });
 });
 

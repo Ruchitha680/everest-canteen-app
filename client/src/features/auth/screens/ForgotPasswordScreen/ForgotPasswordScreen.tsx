@@ -1,5 +1,6 @@
+import { AppText as Text } from '../../../../components/AppText/AppText';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +12,8 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import type { ValidationMessageKey } from '../../../../types';
 import { useForgotPassword } from '../../hooks/useForgotPassword';
 import type { ForgotPasswordFailureKind } from '../../types';
+import { AuthBackLink } from '../../components/AuthBackLink/AuthBackLink';
+import { BrandHeader } from '../../components/BrandHeader/BrandHeader';
 import { createStyles } from './ForgotPasswordScreen.styles';
 
 const FAILURE_COPY: Record<ForgotPasswordFailureKind, string> = {
@@ -18,8 +21,6 @@ const FAILURE_COPY: Record<ForgotPasswordFailureKind, string> = {
   transient: strings.auth.passwordReset.requestFailed,
 };
 
-// Password reset only ever surfaces format/domain issues; the duplicate-email
-// key belongs exclusively to the registration flow.
 const FIELD_ERROR_COPY: Record<
   Exclude<ValidationMessageKey, 'errorEmailAlreadyRegistered'>,
   string
@@ -27,26 +28,32 @@ const FIELD_ERROR_COPY: Record<
   errorRequired: strings.auth.passwordReset.emailRequired,
   errorInvalidFormat: strings.auth.passwordReset.emailInvalid,
   errorWrongDomain: strings.auth.passwordReset.everestOnly,
+  errorDomainCase: strings.auth.signUp.errors.emailDomainCase,
 };
 
 export function ForgotPasswordScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(
-    () => createStyles(theme, insets.top, insets.bottom),
-    [theme, insets.top, insets.bottom],
+    () => createStyles(theme, insets.bottom),
+    [theme, insets.bottom],
   );
   const { email, onEmailChange, fieldErrorKey, state, submit } =
     useForgotPassword();
 
   if (state.kind === 'sent') {
-    // FR-019: stay on this confirmed view until the user chooses to leave.
     return (
       <View style={styles.screen}>
+        <BrandHeader />
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
+          <AuthBackLink
+            testID="forgot-back-to-login"
+            label={strings.auth.passwordReset.backToSignIn}
+            onPress={() => router.replace('/sign-in')}
+          />
           <View style={styles.sentCard}>
             <View style={styles.iconCircle}>
               <Text style={styles.iconGlyph}>✉️</Text>
@@ -57,15 +64,6 @@ export function ForgotPasswordScreen() {
             <Text style={styles.sentBody}>
               {strings.auth.passwordReset.sentBody}
             </Text>
-            <Pressable
-              testID="forgot-back-to-sign-in"
-              accessibilityRole="button"
-              onPress={() => router.replace('/sign-in')}
-            >
-              <Text style={styles.backLink}>
-                {strings.auth.passwordReset.backToSignIn}
-              </Text>
-            </Pressable>
           </View>
         </ScrollView>
       </View>
@@ -78,12 +76,18 @@ export function ForgotPasswordScreen() {
 
   return (
     <View style={styles.screen}>
+      <BrandHeader />
       <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.form}>
+          <AuthBackLink
+            testID="forgot-back-to-login"
+            label={strings.auth.passwordReset.backToSignIn}
+            onPress={() => router.replace('/sign-in')}
+          />
           <Text style={styles.title}>
             {strings.auth.passwordReset.forgotTitle}
           </Text>
@@ -92,6 +96,7 @@ export function ForgotPasswordScreen() {
           </Text>
           <TextInputField
             label={strings.auth.passwordReset.emailLabel}
+            placeholder={strings.auth.passwordReset.emailPlaceholder}
             value={email}
             onChangeText={onEmailChange}
             keyboardType="email-address"

@@ -21,6 +21,7 @@ import {
   sendTicketResolvedNotification,
 } from './notificationService';
 import { emitTicketsChange } from './ticketsEvents';
+import { logger } from '../utils/logger';
 import type {
   TicketCategoryId,
   TicketDocument,
@@ -49,7 +50,6 @@ export class TicketAccessDeniedError extends Error {
   }
 }
 
-/** Open-only lifecycle violations: editing or resolving a Resolved ticket. */
 export class TicketStateConflictError extends Error {
   constructor(message: string) {
     super(message);
@@ -79,10 +79,6 @@ function readTrimmed(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/**
- * Shared create/update field validation: trims the inputs and enforces the
- * required fields plus the fixed category set. Returns the clean values.
- */
 function parseTicketFields(raw: unknown): {
   title: string;
   location: string;
@@ -155,7 +151,7 @@ export async function reportTicket(
         await sendTicketRaisedNotification(document);
       }
     } catch (error) {
-      console.error(
+      logger.error(
         `[Ticket] Failed to notify Chef for ${document.ticketId}`,
         error,
       );
@@ -181,13 +177,37 @@ async function ensureRaisedByName(
   return ticket;
 }
 
-/** Every member sees every ticket (team-wide queue), newest first. */
+export interface TicketListFilters {
+  status?: 'Open' | 'Resolved';
+  category?: string;
+}
+
+function matchesTicketFilters(
+  ticket: TicketDocument,
+  filters?: TicketListFilters,
+): boolean {
+  if (!filters) {
+    return true;
+  }
+  if (filters.status !== undefined && ticket.status !== filters.status) {
+    return false;
+  }
+  if (filters.category !== undefined && ticket.category !== filters.category) {
+    return false;
+  }
+  return true;
+}
+
 export async function listTicketsForViewer(
   _uid: string,
   _isChef: boolean,
+  filters?: TicketListFilters,
 ): Promise<TicketsListResponse> {
   const tickets = await listAllTickets();
-  const resolved = await Promise.all(tickets.map(ensureRaisedByName));
+  const matched = filters
+    ? tickets.filter((ticket) => matchesTicketFilters(ticket, filters))
+    : tickets;
+  const resolved = await Promise.all(matched.map(ensureRaisedByName));
   sortByNewest(resolved);
   return { tickets: resolved };
 }
@@ -207,7 +227,6 @@ async function requireVisibleTicket(
   return ticket;
 }
 
-/** Any member may open any ticket's details (team-wide visibility). */
 export async function getTicketDetails(
   ticketId: string,
   _uid: string,
@@ -290,7 +309,7 @@ export async function resolveTicketAsChef(
     try {
       await sendTicketResolvedNotification(resolved);
     } catch (error) {
-      console.error(
+      logger.error(
         `[Ticket] Failed to notify reporter for ${resolved.ticketId}`,
         error,
       );

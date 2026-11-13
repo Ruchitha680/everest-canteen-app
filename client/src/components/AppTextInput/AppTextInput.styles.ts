@@ -1,7 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../theme/theme';
 import { spacing } from '../../theme/spacing';
-import { typography } from '../../theme/typography';
 
 export const createStyles = (theme: Theme) =>
   StyleSheet.create({
@@ -11,19 +10,21 @@ export const createStyles = (theme: Theme) =>
     label: {
       fontFamily: theme.typography.family.medium,
       fontSize: theme.typography.size.sm,
+      lineHeight: theme.typography.lineHeight[14],
       color: theme.colors.heading,
       marginBottom: spacing.s,
     },
     input: {
       borderWidth: 1,
-      borderColor: theme.colors.border,
-      borderRadius: 16,
-      backgroundColor: theme.colors.card,
+      borderColor: theme.colors.inputBorder,
+      borderRadius: theme.radius.control,
+      backgroundColor: theme.colors.inputBg,
       color: theme.colors.text,
       paddingHorizontal: 10,
       paddingVertical: 12,
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.md,
+      fontFamily: theme.typography.family.regular,
+      fontSize: theme.typography.size.md,
+      lineHeight: theme.typography.lineHeight[16],
     },
     inputError: {
       borderColor: theme.colors.error,
@@ -32,8 +33,9 @@ export const createStyles = (theme: Theme) =>
       borderColor: theme.colors.focus,
     },
     error: {
-      fontFamily: typography.family.regular,
-      fontSize: typography.size.md,
+      fontFamily: theme.typography.family.regular,
+      fontSize: theme.typography.size.sm,
+      lineHeight: theme.typography.lineHeight[14],
       color: theme.colors.error,
       marginTop: spacing.s,
     },

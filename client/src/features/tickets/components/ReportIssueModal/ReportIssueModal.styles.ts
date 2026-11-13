@@ -1,16 +1,21 @@
 import { StyleSheet } from 'react-native';
 
+import { createStyles as createPaymentResultStyles } from '../../../orders/components/PaymentResultPopup/PaymentResultPopup.styles';
 import type { Theme } from '../../../../theme/theme';
+import type { Responsive } from '../../../../utils/responsive';
 
 export const createStyles = (
-  { colors, radius, spacing, typography, fonts }: Theme,
+  theme: Theme,
   sheetMaxHeight: number,
-) =>
-  StyleSheet.create({
+  responsive: Responsive,
+) => {
+  const { colors, radius, spacing, typography } = theme;
+  const actionStyles = createPaymentResultStyles(theme, 'error', responsive);
+  return StyleSheet.create({
     sheet: {
       maxHeight: sheetMaxHeight,
-      gap: spacing.md,
-      paddingBottom: spacing.md,
+      gap: spacing.lg,
+      paddingBottom: spacing.lg,
       overflow: 'hidden',
       flexShrink: 0.5,
     },
@@ -19,59 +24,83 @@ export const createStyles = (
       flexShrink: 1,
     },
     sheetContent: {
-      gap: spacing.sm + 2,
+      gap: spacing.md,
+      paddingBottom: spacing.xs,
+    },
+    field: {
+      marginBottom: 0,
     },
     fieldBlock: {
-      gap: spacing.xs,
-    },
-    label: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.sm,
-      color: colors.heading,
-    },
-    title: {
-      fontFamily: fonts.bold,
-      fontSize: typography.size.lg,
-      color: colors.heading,
-      marginBottom: spacing.xs,
-      flexShrink: 0,
-    },
-    errorText: {
-      fontFamily: fonts.medium,
-      fontSize: typography.size.xs,
-      color: colors.error,
-    },
-    actionsRow: {
-      flexDirection: 'row',
-      justifyContent: 'flex-end',
       gap: spacing.sm,
-      flexShrink: 0,
     },
-    button: {
-      flex: 1,
+    categoryOptions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    categoryOption: {
+      minHeight: 48,
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: radius.statusPill,
-      paddingVertical: spacing.sm + 2,
       paddingHorizontal: spacing.lg,
-      backgroundColor: colors.actionBg,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.statusPill,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: colors.cancelInk,
+      backgroundColor: colors.actionBg,
     },
-    primaryButton: {
+    categoryOptionSelected: {
       backgroundColor: colors.accent,
       borderColor: colors.accent,
     },
+    categoryOptionLabel: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.sm,
+      color: colors.text,
+    },
+    categoryOptionLabelSelected: {
+      color: colors.textOnAccent,
+      fontFamily: typography.family.bold,
+    },
+    label: {
+      ...typography.textStyles.fieldLabel,
+      fontFamily: typography.family.bold,
+      color: colors.heading,
+    },
+    inputLabel: {
+      ...typography.textStyles.fieldLabel,
+      fontFamily: typography.family.bold,
+      color: colors.heading,
+      marginBottom: spacing.xs,
+    },
+    title: {
+      ...typography.textStyles.modalHeading,
+      marginBottom: 0,
+      flexShrink: 0,
+    },
+    subtitle: {
+      ...typography.wrap,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.md,
+      color: colors.muted,
+      marginTop: -spacing.md,
+    },
+    errorText: {
+      fontFamily: typography.family.medium,
+      fontSize: typography.size.xs,
+      color: colors.error,
+    },
+    actionsRow: actionStyles.actions,
+    secondaryButton: actionStyles.secondaryButton,
+    secondaryButtonText: actionStyles.secondaryButtonText,
+    primaryButton: actionStyles.primaryButton,
     primaryButtonDisabled: {
       backgroundColor: colors.disabledSurface,
       borderColor: colors.disabledSurface,
     },
-    buttonLabel: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.sm,
-      color: colors.textSecondary,
-    },
-    primaryLabel: {
-      color: colors.textOnAccent,
-    },
+    primaryButtonText: actionStyles.primaryButtonText,
   });
+};
+
+export type ReportIssueStyles = ReturnType<typeof createStyles>;

@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { AppText as Text } from '../AppText/AppText';
+import { useMemo, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import strings from '../../constants/strings.json';
 import { useTheme } from '../../theme/ThemeProvider';
 import { TextInputField } from '../TextInputField/TextInputField';
@@ -31,7 +32,7 @@ export function PasswordInputField({
   selectTextOnFocus,
 }: PasswordInputFieldProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [visible, setVisible] = useState(false);
   const suppressBlurRef = useRef(false);
 

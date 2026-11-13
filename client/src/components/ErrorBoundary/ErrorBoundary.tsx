@@ -1,12 +1,13 @@
-import { Component, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { AppText as Text } from '../AppText/AppText';
+import { Component, type ReactNode, useMemo } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 
+import strings from '../../constants/strings.json';
 import { useTheme } from '../../theme/ThemeProvider';
 import { createStyles } from './ErrorBoundary.styles';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
-  /** Optional label for the retry button; defaults to a general string. */
   retryLabel?: string;
 }
 
@@ -14,13 +15,6 @@ interface ErrorBoundaryState {
   error: Error | null;
 }
 
-/**
- * Catches render/lifecycle errors from its subtree so a single failing
- * screen can never take down the whole app (release APKs red-boxless). When
- * an error is caught it renders the message plus a retry button that resets
- * the subtree — useful both as a safety net and to surface the actual error
- * text on-device while debugging.
- */
 export class ErrorBoundary extends Component<
   ErrorBoundaryProps,
   ErrorBoundaryState
@@ -59,11 +53,11 @@ function ErrorBoundaryMessage({
   onRetry: () => void;
 }) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.container} testID="error-boundary">
-      <Text style={styles.title}>Something went wrong</Text>
+      <Text style={styles.title}>{strings.common.errorTitle}</Text>
       <ScrollView
         style={styles.messageScroll}
         contentContainerStyle={styles.messageContent}
@@ -78,7 +72,9 @@ function ErrorBoundaryMessage({
         style={styles.button}
         onPress={onRetry}
       >
-        <Text style={styles.buttonLabel}>{retryLabel ?? 'Try again'}</Text>
+        <Text style={styles.buttonLabel}>
+          {retryLabel ?? strings.common.tryAgain}
+        </Text>
       </Pressable>
     </View>
   );

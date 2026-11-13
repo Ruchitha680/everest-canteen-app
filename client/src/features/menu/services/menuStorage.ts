@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { MenuItem } from '../types';
+import { logger } from '../../../utils/logger';
 import {
   fetchRemoteMenuItems,
   pushMenuItemDelete,
@@ -10,23 +11,13 @@ import {
   remoteSyncEnabled,
   seedRemoteMenuItems,
 } from './menuApi';
-import {
-  realtimeMenuItemsSSESupported,
-  realtimeMenuSupported,
-  subscribeRemoteMenu,
-  subscribeRemoteMenuItemsSSE,
-} from './menuRealtime';
+import { uploadMenuItemPhoto, type PreparedMenuImage } from './menuImageApi';
+import { subscribeRemoteMenu } from './menuRealtime';
+import { subscribeWithRealtimeRecovery } from '../../../services/realtimeRecovery';
 
-const MENU_ITEMS_STORAGE_KEY = 'menu.items.v1';
+const MENU_ITEMS_STORAGE_KEY = 'menu.items.v2';
 const SEED_PUSHED_STORAGE_KEY = 'menu.seedPushed.v1';
 
-/** How often a synced client polls the shared API for chef changes. */
-export const REMOTE_POLL_INTERVAL_MS = 2000;
-
-/**
- * Default ceiling applied to persisted items that predate the maxQuantity
- * field, so existing cached menus still cap orders at a sane limit.
- */
 const FALLBACK_MAX_QUANTITY = 20;
 
 function normalizeItems(items: MenuItem[]): MenuItem[] {
@@ -37,10 +28,6 @@ function normalizeItems(items: MenuItem[]): MenuItem[] {
   }));
 }
 
-/**
- * Loads the persisted menu item list. Returns null when nothing valid is
- * stored yet so callers can fall back to the seeded data.
- */
 export async function loadMenuItems(): Promise<MenuItem[] | null> {
   try {
     const raw = await AsyncStorage.getItem(MENU_ITEMS_STORAGE_KEY);
@@ -57,16 +44,27 @@ export async function loadMenuItems(): Promise<MenuItem[] | null> {
   }
 }
 
-/**
- * Persists the full menu item list under a single storage key.
- * Storage failures are swallowed: the in-memory list stays authoritative
- * for the running session and the next successful change re-persists it.
- */
+export function isRemoteImageUrl(uri: string | null): uri is string {
+  return uri !== null && /^https?:\/\//.test(uri);
+}
+
+function withoutLocalImageUris(items: MenuItem[]): MenuItem[] {
+  return items.map((item) =>
+    isRemoteImageUrl(item.imageUrl) ? item : { ...item, imageUrl: null },
+  );
+}
+
 export async function saveMenuItems(items: MenuItem[]): Promise<void> {
   try {
-    await AsyncStorage.setItem(MENU_ITEMS_STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    // Non-fatal: persistence is best-effort until a real backend exists.
+    await AsyncStorage.setItem(
+      MENU_ITEMS_STORAGE_KEY,
+      JSON.stringify(withoutLocalImageUris(items)),
+    );
+  } catch (error) {
+    logger.warn(
+      `Menu cache write failed for "${MENU_ITEMS_STORAGE_KEY}"`,
+      error,
+    );
   }
 }
 
@@ -77,7 +75,7 @@ function warnRemoteUnavailableOnce(): void {
     return;
   }
   warnedRemoteUnavailable = true;
-  console.warn(
+  logger.warn(
     'Menu remote sync unavailable: the shared store is not accepting changes. ' +
       'The app will keep serving the local copy until the server recovers.',
   );
@@ -86,12 +84,12 @@ function warnRemoteUnavailableOnce(): void {
 function logUnsynced(operation: string, rejected: boolean): void {
   if (rejected) {
     warnRemoteUnavailableOnce();
-    console.warn(
+    logger.warn(
       `Menu remote sync: ${operation} could not be synced ` +
         '(the server rejected the write).',
     );
   } else {
-    console.info(`Menu remote sync disabled: ${operation} stays local only.`);
+    logger.info(`Menu remote sync disabled: ${operation} stays local only.`);
   }
 }
 
@@ -102,12 +100,12 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
+  logger.warn(
+    'Menu realtime snapshot failed: falling back to the cached copy. ' +
+      'Live menu updates may be stale until the connection recovers.',
+  );
 }
 
-/**
- * Pulls the shared list from the API and refreshes the local cache with it.
- * Returns null when remote sync is off or unreachable (offline tolerance).
- */
 export async function fetchAndCacheRemoteItems(): Promise<MenuItem[] | null> {
   const items = await fetchRemoteMenuItems();
   if (items === null) {
@@ -120,15 +118,14 @@ export async function fetchAndCacheRemoteItems(): Promise<MenuItem[] | null> {
   return items;
 }
 
-/** Fire-and-forget push of a newly created item to the shared store. */
-export async function syncCreatedItem(item: MenuItem): Promise<void> {
+export async function syncCreatedItem(item: MenuItem): Promise<boolean> {
   const pushed = await pushNewMenuItem(item);
   if (!pushed) {
     logUnsynced('create', remoteSyncEnabled());
   }
+  return pushed;
 }
 
-/** Fire-and-forget push of an item edit or hide/show toggle. */
 export async function syncUpdatedItem(
   id: string,
   patch: Partial<Omit<MenuItem, 'id'>>,
@@ -139,7 +136,6 @@ export async function syncUpdatedItem(
   }
 }
 
-/** Fire-and-forget removal of an item from the shared store. */
 export async function syncDeletedItem(id: string): Promise<void> {
   const pushed = await pushMenuItemDelete(id);
   if (!pushed) {
@@ -147,11 +143,28 @@ export async function syncDeletedItem(id: string): Promise<void> {
   }
 }
 
-/**
- * One-time idempotent bootstrap of the shared store from the static seed
- * dataset (spec 007 FR-6). Safe to call on every launch: it only pushes
- * when remote sync is on, the flag was never set, and the server accepted.
- */
+interface ItemPhotoUploadResult {
+  imageUrl: string | null;
+  error: string | null;
+}
+
+export async function syncItemPhotoUpload(
+  id: string,
+  image: PreparedMenuImage,
+): Promise<ItemPhotoUploadResult> {
+  if (!remoteSyncEnabled()) {
+    return { imageUrl: null, error: null };
+  }
+  try {
+    return { imageUrl: await uploadMenuItemPhoto(id, image), error: null };
+  } catch (error) {
+    logUnsynced(`photo upload for "${id}"`, true);
+    const message = (error as Error).message;
+    logger.warn(`Menu photo upload for "${id}" was rejected: ${message}`);
+    return { imageUrl: null, error: message };
+  }
+}
+
 export async function seedRemoteMenuIfFirstRun(
   seedItems: MenuItem[],
 ): Promise<void> {
@@ -168,8 +181,11 @@ export async function seedRemoteMenuIfFirstRun(
     if (result !== null) {
       await AsyncStorage.setItem(SEED_PUSHED_STORAGE_KEY, '1');
     }
-  } catch {
-    // Flag handling must never break app startup.
+  } catch (error) {
+    logger.warn(
+      `Menu seed flag update failed for "${SEED_PUSHED_STORAGE_KEY}"`,
+      error,
+    );
   }
 }
 
@@ -186,73 +202,23 @@ export function subscribeToMenuItems(handler: () => void): () => void {
     unsubscribers.push(() => window.removeEventListener('storage', listener));
   }
 
-  function startPolling(): () => void {
-    let stopped = false;
-    const timer = setInterval(() => {
-      void (async () => {
-        const remote = await fetchRemoteMenuItems();
-        if (stopped || remote === null) {
-          return;
-        }
-        const currentRaw = await AsyncStorage.getItem(MENU_ITEMS_STORAGE_KEY);
-        if (JSON.stringify(remote) !== currentRaw) {
-          await saveMenuItems(remote);
-          handler();
-        }
-      })();
-    }, REMOTE_POLL_INTERVAL_MS);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }
-
-  let stopPolling: (() => void) | null = null;
-
   if (remoteSyncEnabled()) {
-    if (realtimeMenuSupported()) {
-      try {
-        unsubscribers.push(
-          subscribeRemoteMenu(
-            (items) => {
-              void saveMenuItems(items).then(handler);
-            },
-            // Snapshot failed (network/rules): leave the last items on screen.
-            // Polling over HTTP on a timer would add steady load on web, so we
-            // avoid it; the screen refetches on focus/mount instead.
-            () => {
-              warnSnapshotFailedOnce();
-            },
-          ),
-        );
-      } catch {
-        // Firebase init can throw when the web config is incomplete.
-        warnSnapshotFailedOnce();
-      }
-    } else if (realtimeMenuItemsSSESupported()) {
-      let fellBack = false;
-      const startFallbackPolling = () => {
-        if (!fellBack) {
-          fellBack = true;
-          stopPolling = startPolling();
-        }
-      };
-      try {
-        unsubscribers.push(
-          subscribeRemoteMenuItemsSSE((items) => {
-            void saveMenuItems(items).then(handler);
-          }, startFallbackPolling),
-        );
-      } catch {
-        startFallbackPolling();
-      }
-    } else {
-      stopPolling = startPolling();
+    try {
+      unsubscribers.push(
+        subscribeWithRealtimeRecovery<MenuItem[]>({
+          subscribe: (onItems, onError) =>
+            subscribeRemoteMenu(onItems, onError),
+          refresh: fetchRemoteMenuItems,
+          onValue: (items) => void saveMenuItems(items).then(handler),
+          onError: warnSnapshotFailedOnce,
+        }),
+      );
+    } catch {
+      warnSnapshotFailedOnce();
     }
   }
 
   return () => {
-    stopPolling?.();
     unsubscribers.forEach((unsubscribe) => unsubscribe());
   };
 }

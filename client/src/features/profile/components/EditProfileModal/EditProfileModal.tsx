@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
@@ -7,34 +7,10 @@ import { AppButton } from '../../../../components/AppButton/AppButton';
 import { KeyboardAvoidingContainer } from '../../../../components/KeyboardAvoidingContainer/KeyboardAvoidingContainer';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { NAME_MAX_LENGTH } from '../../../../utils/validation';
+import { useEditProfileForm } from '../../hooks/useEditProfileForm';
 import type { ProfileView } from '../../types';
-import { saveProfileEdits } from '../../services/profileService';
 import { createStyles } from './EditProfileModal.styles';
-import {
-  validatePersonName,
-  validateIndianMobile,
-  stripPhonePrefix,
-  NAME_MAX_LENGTH,
-} from '../../../../utils/validation';
-
-/** Per-field copy shown directly beneath the offending input. */
-interface FieldErrors {
-  fullName?: string;
-  phoneNumber?: string;
-}
-
-function validateFullName(value: string): string | undefined {
-  return validatePersonName(value) ?? undefined;
-}
-
-function validatePhoneNumber(value: string): string | undefined {
-  const phone = value.trim();
-  if (phone.length === 0) {
-    return strings.profile.editValidation.phoneRequired;
-  }
-  const sharedError = validateIndianMobile(stripPhonePrefix(phone));
-  return sharedError ? strings.profile.editValidation.phoneInvalid : undefined;
-}
 
 interface EditProfileModalProps {
   visible: boolean;
@@ -43,12 +19,6 @@ interface EditProfileModalProps {
   onSaved: () => void;
 }
 
-/**
- * Single edit entry point for the Profile screen (round 4): opens from the
- * pencil beside the display name and updates Full Name and Phone via the
- * server API. Email is immutable and preserved server-side. `onSaved` lets
- * the screen refetch stored truth.
- */
 export function EditProfileModal({
   visible,
   profile,
@@ -58,97 +28,17 @@ export function EditProfileModal({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const [fullName, setFullName] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
-  const [saveFailed, setSaveFailed] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (visible) {
-      setFullName(profile.displayName);
-      const raw = profile.phoneNumber ?? '';
-      setPhoneNumber(raw ? stripPhonePrefix(raw) : '');
-      setFieldErrors({});
-      setInfoMessage(null);
-      setSaveFailed(false);
-      setSaving(false);
-    }
-  }, [visible, profile]);
-
-  function updateName(value: string): void {
-    setFullName(value);
-    if (fieldErrors.fullName) {
-      setFieldErrors((current) => ({ ...current, fullName: undefined }));
-    }
-    if (infoMessage) {
-      setInfoMessage(null);
-    }
-  }
-
-  function updatePhone(value: string): void {
-    const digits = value.replace(/\D+/g, '');
-    setPhoneNumber(
-      digits.length === 12 && digits.startsWith('91')
-        ? digits.slice(2)
-        : digits,
-    );
-    if (fieldErrors.phoneNumber) {
-      setFieldErrors((current) => ({ ...current, phoneNumber: undefined }));
-    }
-    if (infoMessage) {
-      setInfoMessage(null);
-    }
-  }
-
-  async function handleSave(): Promise<void> {
-    // Check if anything actually changed.
-    const originalPhone = profile.phoneNumber ?? '';
-    const normalizedOriginal = stripPhonePrefix(originalPhone);
-    const nameChanged = fullName.trim() !== (profile.displayName ?? '').trim();
-    const phoneChanged = phoneNumber.trim() !== normalizedOriginal.trim();
-    if (!nameChanged && !phoneChanged) {
-      setInfoMessage(strings.profile.editNoChanges);
-      return;
-    }
-
-    // Validate every field independently so all problems surface at once,
-    // each directly beneath its own input (real-world form behaviour).
-    const nextErrors: FieldErrors = {};
-    const nameError = validateFullName(fullName);
-    if (nameError) {
-      nextErrors.fullName = nameError;
-    }
-    const phoneError = validatePhoneNumber(phoneNumber);
-    if (phoneError) {
-      nextErrors.phoneNumber = phoneError;
-    }
-    if (nameError || phoneError) {
-      setFieldErrors(nextErrors);
-      setSaveFailed(false);
-      return;
-    }
-    if (!profile.uid) {
-      setSaveFailed(true);
-      return;
-    }
-    setSaving(true);
-    setFieldErrors({});
-    setSaveFailed(false);
-    try {
-      await saveProfileEdits({
-        uid: profile.uid,
-        fullName,
-        phoneNumber,
-      });
-      onSaved();
-    } catch {
-      setSaveFailed(true);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const {
+    fullName,
+    phoneNumber,
+    fieldErrors,
+    infoMessage,
+    saveFailed,
+    saving,
+    updateName,
+    updatePhone,
+    save,
+  } = useEditProfileForm({ visible, profile, onSaved });
 
   return (
     <Modal
@@ -170,39 +60,47 @@ export function EditProfileModal({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              <AppText variant="sectionHeading" style={styles.title}>
+              <AppText variant="modalHeading" style={styles.title}>
                 {strings.profile.editSheetTitle}
               </AppText>
 
-              <View style={styles.fieldGroup} testID="edit-field-name">
-                <TextInputField
-                  label={strings.profile.rows.fullName}
-                  value={fullName}
-                  onChangeText={updateName}
-                  editable={!saving}
-                  maxLength={NAME_MAX_LENGTH}
-                  testID="edit-input-name"
-                  error={fieldErrors.fullName}
-                  returnKeyType="next"
-                  selectTextOnFocus
-                />
-              </View>
+              <View style={styles.fieldsGroup}>
+                <View style={styles.fieldGroup} testID="edit-field-name">
+                  <TextInputField
+                    label={strings.profile.rows.fullName}
+                    placeholder={strings.profile.fullNamePlaceholder}
+                    value={fullName}
+                    onChangeText={updateName}
+                    editable={!saving}
+                    maxLength={NAME_MAX_LENGTH}
+                    testID="edit-input-name"
+                    error={fieldErrors.fullName}
+                    returnKeyType="next"
+                    style={styles.field}
+                    labelStyle={styles.inputLabel}
+                    selectTextOnFocus
+                  />
+                </View>
 
-              <View style={styles.fieldGroup} testID="edit-field-phone">
-                <TextInputField
-                  label={strings.profile.rows.phone}
-                  value={phoneNumber}
-                  onChangeText={updatePhone}
-                  keyboardType="phone-pad"
-                  editable={!saving}
-                  testID="edit-input-phone"
-                  error={fieldErrors.phoneNumber}
-                  returnKeyType="done"
-                  onSubmitEditing={() => {
-                    void handleSave();
-                  }}
-                  selectTextOnFocus
-                />
+                <View style={styles.fieldGroup} testID="edit-field-phone">
+                  <TextInputField
+                    label={strings.profile.rows.phone}
+                    placeholder={strings.profile.phonePlaceholder}
+                    value={phoneNumber}
+                    onChangeText={updatePhone}
+                    keyboardType="phone-pad"
+                    editable={!saving}
+                    testID="edit-input-phone"
+                    error={fieldErrors.phoneNumber}
+                    returnKeyType="done"
+                    style={styles.field}
+                    labelStyle={styles.inputLabel}
+                    onSubmitEditing={() => {
+                      void save();
+                    }}
+                    selectTextOnFocus
+                  />
+                </View>
               </View>
 
               {infoMessage ? (
@@ -231,7 +129,7 @@ export function EditProfileModal({
                   <AppButton
                     label={strings.profile.editSave}
                     onPress={() => {
-                      void handleSave();
+                      void save();
                     }}
                     disabled={saving}
                     testID="edit-save"

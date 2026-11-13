@@ -6,6 +6,7 @@ import {
   apiPost,
 } from '../../../services/api/apiClient';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import strings from '../../../constants/strings.json';
 import { remoteSyncEnabled } from '../../menu/services/menuApi';
 import { formatOrderTimestamp } from '../../orders/components/OrderCard/formatOrderTimestamp';
 import type {
@@ -13,6 +14,7 @@ import type {
   TicketCategoryId,
   TicketEditDraft,
   TicketDraft,
+  TicketFilters,
 } from '../types';
 
 const TICKET_CATEGORIES: TicketCategoryId[] = [
@@ -35,12 +37,6 @@ interface ServerTicket {
   raisedByName?: unknown;
 }
 
-/**
- * REST access to the tickets API (spec 010). Like cartApi, every call carries
- * the Firebase ID token; chef-scoped calls additionally send the shared
- * x-menu-write-token guard. Traffic stays gated behind the same remote-sync
- * env flag as menu/cart so plain dev runs never hit the network.
- */
 export async function currentTokenOrNull(): Promise<string | null> {
   try {
     const user = getFirebaseAuth().currentUser;
@@ -53,16 +49,6 @@ export async function currentTokenOrNull(): Promise<string | null> {
   }
 }
 
-function chefHeader(isChef: boolean): Record<string, string> {
-  // TEMPORARY pre-auth stub until spec 003 tokens land (menuApi parity).
-  const token = process.env.EXPO_PUBLIC_MENU_WRITE_TOKEN?.trim();
-  if (!isChef || !token) {
-    return {};
-  }
-  return { 'x-menu-write-token': token };
-}
-
-/** Maps one server document onto the UI ticket; null when unusable. */
 export function toTicket(doc: ServerTicket): Ticket | null {
   const id = typeof doc.ticketId === 'string' ? doc.ticketId : '';
   const title = typeof doc.title === 'string' ? doc.title : '';
@@ -79,14 +65,14 @@ export function toTicket(doc: ServerTicket): Ticket | null {
     location,
     category,
     description: typeof doc.description === 'string' ? doc.description : '',
-    time: createdAt ? formatOrderTimestamp(createdAt) : 'Just now',
+    time: createdAt ? formatOrderTimestamp(createdAt) : strings.common.justNow,
     createdAt,
     raisedByUid: typeof doc.uid === 'string' ? doc.uid : '',
     raisedByRole: doc.raisedByRole === 'chef' ? 'chef' : 'user',
     raisedByName:
       typeof doc.raisedByName === 'string' && doc.raisedByName.length > 0
         ? doc.raisedByName
-        : 'Unknown member',
+        : strings.common.unknownCustomer,
     status: doc.status === 'Resolved' ? 'Resolved' : 'Open',
   };
 }
@@ -129,27 +115,39 @@ async function request<T>(
   }
 }
 
-/** Full list for the viewer (own tickets as user, all with chef authority). */
-export function fetchTickets(isChef: boolean): Promise<Ticket[] | null> {
+function ticketListPath(filters?: TicketFilters): string {
+  if (!filters) {
+    return '/api/v1/tickets';
+  }
+  const params: string[] = [];
+  if (filters.status) {
+    params.push(`status=${encodeURIComponent(filters.status)}`);
+  }
+  if (filters.category) {
+    params.push(`category=${encodeURIComponent(filters.category)}`);
+  }
+  return params.length > 0
+    ? `/api/v1/tickets?${params.join('&')}`
+    : '/api/v1/tickets';
+}
+
+export function fetchTickets(
+  filters?: TicketFilters,
+): Promise<Ticket[] | null> {
   return request(async (token) =>
     parseTickets(
-      await apiGet<unknown>('/api/v1/tickets', {
+      await apiGet<unknown>(ticketListPath(filters), {
         authToken: token,
-        ...chefHeaderOptions(isChef),
       }),
     ),
   );
 }
 
-export function fetchTicketDetails(
-  ticketId: string,
-  isChef: boolean,
-): Promise<Ticket | null> {
+export function fetchTicketDetails(ticketId: string): Promise<Ticket | null> {
   return request(async (token) =>
     parseTicket(
       await apiGet<unknown>(`/api/v1/tickets/${encodeURIComponent(ticketId)}`, {
         authToken: token,
-        ...chefHeaderOptions(isChef),
       }),
     ),
   );
@@ -180,22 +178,18 @@ export function updateTicketRequest(
   );
 }
 
-export function resolveTicketRequest(
-  ticketId: string,
-  isChef: boolean,
-): Promise<Ticket | null> {
+export function resolveTicketRequest(ticketId: string): Promise<Ticket | null> {
   return request(async (token) =>
     parseTicket(
       await apiPost<unknown>(
         `/api/v1/tickets/${encodeURIComponent(ticketId)}/resolve`,
         {},
-        { authToken: token, ...chefHeaderOptions(isChef) },
+        { authToken: token },
       ),
     ),
   );
 }
 
-/** Permanently deletes the caller's own ticket server-side. */
 export function deleteTicketRequest(
   ticketId: string,
 ): Promise<{ deleted: true } | null> {
@@ -210,10 +204,4 @@ export function deleteTicketRequest(
     }
     return { deleted: true };
   });
-}
-
-function chefHeaderOptions(isChef: boolean): {
-  headers: Record<string, string>;
-} {
-  return { headers: chefHeader(isChef) };
 }

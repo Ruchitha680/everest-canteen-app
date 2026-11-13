@@ -1,4 +1,11 @@
-import { ApiError, apiGet, apiPost } from './apiClient';
+import {
+  ApiError,
+  apiGet,
+  apiPost,
+  apiPut,
+  apiPatch,
+  apiDelete,
+} from './apiClient';
 import { onNetworkRequestFailed } from './networkEvents';
 
 const ORIGINAL_FETCH = global.fetch;
@@ -117,6 +124,51 @@ describe('apiClient auth support (008-razorpay-place-order)', () => {
     unsubscribe();
   });
 
+  it('does not emit networkRequestFailed when the request was aborted', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onNetworkRequestFailed(listener);
+    const abortError = Object.assign(new Error('Aborted'), {
+      name: 'AbortError',
+    });
+    mockFetchOnce(async () => {
+      throw abortError;
+    });
+
+    await expect(apiGet('/api/v1/orders')).rejects.toMatchObject({
+      code: 'NETWORK',
+      status: 0,
+    });
+
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('does not emit networkRequestFailed for abort rejections phrased as messages', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onNetworkRequestFailed(listener);
+    mockFetchOnce(async () => {
+      throw new Error('The operation was aborted');
+    });
+
+    await expect(apiGet('/api/v1/orders')).rejects.toBeInstanceOf(ApiError);
+
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('still emits for errors that are not aborts', async () => {
+    const listener = jest.fn();
+    const unsubscribe = onNetworkRequestFailed(listener);
+    mockFetchOnce(async () => {
+      throw new TypeError('Network request failed');
+    });
+
+    await expect(apiGet('/api/v1/orders')).rejects.toBeInstanceOf(ApiError);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
   it('does not emit networkRequestFailed on successful responses', async () => {
     const listener = jest.fn();
     const unsubscribe = onNetworkRequestFailed(listener);
@@ -139,6 +191,65 @@ describe('apiClient auth support (008-razorpay-place-order)', () => {
 
     expect(listener).not.toHaveBeenCalled();
     unsubscribe();
+  });
+
+  it('merges caller-supplied extra headers into the request', async () => {
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, {}));
+
+    await apiGet('/api/v1/orders', {
+      authToken: 't',
+      headers: { 'X-Trace': 'abc' },
+    });
+
+    const headers = fetchMock.mock.calls[0][1].headers;
+    expect(headers['X-Trace']).toBe('abc');
+    expect(headers.Authorization).toBe('Bearer t');
+  });
+
+  it('tolerates a non-JSON error body with a default message', async () => {
+    mockFetchOnce(async () => {
+      return {
+        ok: false,
+        status: 500,
+        json: async () => {
+          throw new Error('not json');
+        },
+      } as unknown as Response;
+    });
+
+    await expect(apiGet('/api/v1/orders')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 500,
+      code: 'UNKNOWN',
+      message: 'Request failed with status 500',
+    });
+  });
+
+  it('supports PATCH requests', async () => {
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, { ok: 1 }));
+
+    await expect(
+      apiPatch('/api/v1/items/1', { name: 'x' }, { authToken: 't' }),
+    ).resolves.toEqual({ ok: 1 });
+    expect(fetchMock.mock.calls[0][1].method).toBe('PATCH');
+  });
+
+  it('supports DELETE requests', async () => {
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, { ok: 1 }));
+
+    await expect(
+      apiDelete('/api/v1/items/1', { authToken: 't' }),
+    ).resolves.toEqual({ ok: 1 });
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+  });
+
+  it('supports PUT requests', async () => {
+    const fetchMock = mockFetchOnce(async () => jsonResponse(200, { ok: 1 }));
+
+    await expect(
+      apiPut('/api/v1/status', { status: 'paused' }, { authToken: 't' }),
+    ).resolves.toEqual({ ok: 1 });
+    expect(fetchMock.mock.calls[0][1].method).toBe('PUT');
   });
 });
 

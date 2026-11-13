@@ -5,6 +5,7 @@ jest.mock('react-native-webview', () => ({
 jest.mock('../../../../theme/ThemeProvider', () => ({
   useTheme: () => ({
     colors: { accent: '#EAB308', card: '#FFFFFF', textSecondary: '#666666' },
+    typography: { size: { md: 18 } },
   }),
 }));
 
@@ -23,6 +24,7 @@ const SESSION: CheckoutSession = {
   amountPaise: 4000,
   currency: 'INR',
   displayTotal: '₹40.00',
+  prefill: { email: 'customer@example.com' },
 };
 
 function renderWebView() {
@@ -55,6 +57,20 @@ describe('RazorpayWebViewCheckout', () => {
     );
   });
 
+  it('passes the checkout prefill email to Razorpay', () => {
+    const tree = renderWebView();
+    const html = getInjectedHtml(tree);
+
+    expect(html).toContain('"prefill":{"email":"customer@example.com"}');
+  });
+
+  it('uses the shared typography scale for the payment loading label', () => {
+    const tree = renderWebView();
+    const html = getInjectedHtml(tree);
+
+    expect(html).toContain('font-size: 18px');
+  });
+
   it('posts success last-writer-wins via a settled guard so a late handler beats a dismissal', () => {
     const tree = renderWebView();
     const html = getInjectedHtml(tree);
@@ -62,8 +78,6 @@ describe('RazorpayWebViewCheckout', () => {
     expect(html).toContain('var settled = false;');
     expect(html).toContain('if (settled) {');
     expect(html).toContain('function settle(payload)');
-    // ondismiss defers past a grace window so a genuine success wins; the
-    // unresolved case is reported as 'unconfirmed', never a hard 'cancelled'.
     expect(html).toContain('setTimeout(function() {');
     expect(html).toContain("kind: 'unconfirmed'");
   });

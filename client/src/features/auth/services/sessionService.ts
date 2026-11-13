@@ -37,7 +37,11 @@ async function getIdToken(): Promise<string | null> {
 export async function checkSession(params: {
   sessionId: string;
   takeover?: boolean;
-  deviceInfo?: { userAgent?: string; platform?: 'web' | 'android' };
+  deviceInfo?: {
+    userAgent?: string;
+    platform?: 'web' | 'android';
+    deviceId?: string;
+  };
   fcmToken?: string;
 }): Promise<SessionCheckResult> {
   const token = await getIdToken();
@@ -220,27 +224,6 @@ export async function sendHeartbeat(
   } catch {
     return { ok: false };
   }
-}
-
-export function sendLogoutBeacon(sessionId?: string): void {
-  const user = getFirebaseAuth().currentUser;
-  if (!user) {
-    return;
-  }
-  void user
-    .getIdToken()
-    .then((token) => {
-      void fetch(`${apiBaseUrl()}/api/v1/sessions/logout`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ sessionId }),
-        keepalive: true,
-      });
-    })
-    .catch(() => undefined);
 }
 
 export async function updateSessionFcmToken(

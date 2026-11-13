@@ -1,14 +1,7 @@
 import { StyleSheet } from 'react-native';
 import type { Theme } from '../../../../theme/theme';
 
-export const createStyles = ({
-  colors,
-  fonts,
-  palette,
-  radius,
-  spacing,
-  typography,
-}: Theme) =>
+export const createStyles = ({ colors, radius, spacing, typography }: Theme) =>
   StyleSheet.create({
     overlay: {
       ...StyleSheet.absoluteFill,
@@ -26,23 +19,24 @@ export const createStyles = ({
       alignItems: 'center',
     },
     icon: {
-      fontSize: 48,
+      fontSize: typography.iconSize.xl,
       marginBottom: spacing.md,
     },
     title: {
-      fontFamily: fonts.semibold,
-      fontSize: typography.size.lg,
+      fontFamily: typography.family.display,
+      fontSize: typography.size[20],
+      lineHeight: typography.lineHeight[20],
       color: colors.text,
       textAlign: 'center',
       marginBottom: spacing.sm,
     },
     message: {
-      fontFamily: fonts.regular,
+      fontFamily: typography.family.regular,
       fontSize: typography.size.md,
       color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: spacing.xl,
-      lineHeight: 22,
+      lineHeight: typography.lineHeight[16],
     },
     dismissButton: {
       width: '100%',
@@ -56,8 +50,8 @@ export const createStyles = ({
       opacity: 0.8,
     },
     dismissButtonText: {
-      fontFamily: fonts.semibold,
+      fontFamily: typography.family.semibold,
       fontSize: typography.size.md,
-      color: palette.white,
+      color: colors.onPrimary,
     },
   });

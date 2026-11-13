@@ -21,7 +21,8 @@ export const createStyles = (
     },
     title: {
       fontFamily: typography.family.display,
-      fontSize: typography.size.lg,
+      fontSize: typography.size[24],
+      lineHeight: typography.lineHeight[24],
       color: colors.textOnSurface,
       textAlign: 'center',
     },

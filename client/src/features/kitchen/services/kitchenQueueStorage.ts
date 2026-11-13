@@ -1,15 +1,13 @@
-import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { OrderSummary } from '../../orders/types';
-import { remoteSyncEnabled } from '../../menu/services/menuApi';
-import { REMOTE_POLL_INTERVAL_MS } from '../../menu/services/menuStorage';
+import { setCachedOrderStatus } from '../../orders/services/cachedOrderStatus';
+import { subscribeToOrderList } from '../../orders/services/orderListSubscription';
+import { isOrderSummary } from '../../orders/services/orderSummaryGuard';
+import { logger } from '../../../utils/logger';
+import { subscribeRemotePendingOrders } from './kitchenRealtime';
 import { fetchPendingKitchenQueue } from './kitchenApi';
-import {
-  realtimeKitchenSSESupported,
-  subscribeRemotePendingOrders,
-  subscribeRemotePendingOrdersSSE,
-} from './kitchenRealtime';
+import { getFirebaseAuth } from '../../../services/firebase/firebase';
 
 export const KITCHEN_QUEUE_STORAGE_KEY = 'kitchen.queue.v1';
 
@@ -20,32 +18,12 @@ function warnSnapshotFailedOnce(): void {
     return;
   }
   warnedSnapshotFailed = true;
-}
-
-/**
- * Persistence + sync for the chef's pending queue, mirroring the shared
- * machinery in canteenStatusStorage.ts: an AsyncStorage cache for instant
- * paint and offline tolerance, a Firestore snapshot channel on web, and an
- * authenticated API poll fallback everywhere else.
- */
-
-function isOrderSummary(value: unknown): value is OrderSummary {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const record = value as Record<string, unknown>;
-  return (
-    typeof record.orderId === 'string' &&
-    typeof record.uid === 'string' &&
-    (record.status === 'Confirmed' || record.status === 'Done') &&
-    typeof record.createdAt === 'string' &&
-    Array.isArray(record.items) &&
-    typeof record.amountPaise === 'number' &&
-    record.currency === 'INR'
+  logger.warn(
+    'Kitchen queue snapshot failed: showing the cached queue. ' +
+      'Live order updates may be stale until the connection recovers.',
   );
 }
 
-/** Loads the cached queue; null when nothing valid is stored yet. */
 export async function loadKitchenQueue(): Promise<OrderSummary[] | null> {
   try {
     const raw = await AsyncStorage.getItem(KITCHEN_QUEUE_STORAGE_KEY);
@@ -63,33 +41,18 @@ export async function loadKitchenQueue(): Promise<OrderSummary[] | null> {
   }
 }
 
-/** Persists the queue; failures are non-fatal like the other caches. */
 export async function saveKitchenQueue(orders: OrderSummary[]): Promise<void> {
   try {
     await AsyncStorage.setItem(
       KITCHEN_QUEUE_STORAGE_KEY,
       JSON.stringify(orders),
     );
-  } catch {}
-}
-
-export async function fetchAndCacheRemoteKitchenQueue(
-  authToken: string,
-): Promise<OrderSummary[] | null> {
-  try {
-    const result = await fetchPendingKitchenQueue(authToken);
-    await saveKitchenQueue(result.orders);
-    return result.orders;
-  } catch {
-    return null;
+  } catch (error) {
+    logger.warn(
+      `Kitchen queue write failed for "${KITCHEN_QUEUE_STORAGE_KEY}"`,
+      error,
+    );
   }
-}
-
-function compareDescending(a: OrderSummary, b: OrderSummary): number {
-  if (a.createdAt !== b.createdAt) {
-    return a.createdAt < b.createdAt ? 1 : -1;
-  }
-  return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
 }
 
 export async function optimisticallyRemoveOrder(
@@ -106,102 +69,40 @@ export async function optimisticallyRemoveOrder(
   return removed;
 }
 
-export async function restoreOrder(order: OrderSummary): Promise<void> {
-  const queue = (await loadKitchenQueue()) ?? [];
-  if (queue.some((entry) => entry.orderId === order.orderId)) {
-    return;
-  }
-  await saveKitchenQueue(
-    [...queue, order].sort((a, b) => compareDescending(a, b)),
+export async function optimisticallySetOrderStatus(
+  orderId: string,
+  status: OrderSummary['status'],
+): Promise<void> {
+  await setCachedOrderStatus(
+    loadKitchenQueue,
+    saveKitchenQueue,
+    orderId,
+    status,
   );
 }
 
 export function subscribeToKitchenQueue(
   handler: () => void,
-  getAuthToken: () => Promise<string | null>,
+  includeRefundStatuses = false,
 ): () => void {
-  const unsubscribers: Array<() => void> = [];
-
-  if (Platform.OS === 'web') {
-    const listener = (event: StorageEvent) => {
-      if (event.key === KITCHEN_QUEUE_STORAGE_KEY || event.key === null) {
-        handler();
+  return subscribeToOrderList({
+    handler,
+    storageKey: KITCHEN_QUEUE_STORAGE_KEY,
+    save: saveKitchenQueue,
+    warnSnapshotFailedOnce,
+    includeRefundStatuses,
+    fallbackRefresh: async () => {
+      const user = getFirebaseAuth().currentUser;
+      if (!user) {
+        return null;
       }
-    };
-    window.addEventListener('storage', listener);
-    unsubscribers.push(() => window.removeEventListener('storage', listener));
-  }
-
-  function startPolling(): () => void {
-    let stopped = false;
-    const timer = setInterval(() => {
-      void (async () => {
-        const authToken = await getAuthToken();
-        if (!authToken) {
-          return;
-        }
-        const previous = await loadKitchenQueue();
-        const remote = await fetchAndCacheRemoteKitchenQueue(authToken);
-        if (!stopped && remote !== null && remote !== previous) {
-          handler();
-        }
-      })();
-    }, REMOTE_POLL_INTERVAL_MS);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }
-
-  let stopPolling: (() => void) | null = null;
-
-  if (remoteSyncEnabled()) {
-    if (Platform.OS === 'web') {
       try {
-        unsubscribers.push(
-          subscribeRemotePendingOrders(
-            (orders) => {
-              void saveKitchenQueue(orders).then(handler);
-            },
-            // Snapshot failed (network/rules): keep the known queue on screen.
-            // A timer HTTP poll here would flood the web network tab, so we
-            // rely on focus/mount refetches instead.
-            () => {
-              warnSnapshotFailedOnce();
-            },
-          ),
-        );
+        return (await fetchPendingKitchenQueue(await user.getIdToken())).orders;
       } catch {
-        warnSnapshotFailedOnce();
+        return null;
       }
-    } else if (realtimeKitchenSSESupported()) {
-      let fellBack = false;
-      const startFallbackPolling = () => {
-        if (!fellBack) {
-          fellBack = true;
-          stopPolling = startPolling();
-        }
-      };
-      try {
-        unsubscribers.push(
-          subscribeRemotePendingOrdersSSE(
-            (orders) => {
-              void saveKitchenQueue(orders).then(handler);
-            },
-            startFallbackPolling,
-            getAuthToken,
-          ),
-        );
-      } catch {
-        startFallbackPolling();
-      }
-    } else {
-      stopPolling = startPolling();
-    }
-  }
-
-  return () => {
-    stopPolling?.();
-    unsubscribers.forEach((unsubscribe) => unsubscribe());
-  };
+    },
+    subscribeSnapshot: (onOrders, onError, statuses) =>
+      subscribeRemotePendingOrders(onOrders, onError, statuses),
+  });
 }

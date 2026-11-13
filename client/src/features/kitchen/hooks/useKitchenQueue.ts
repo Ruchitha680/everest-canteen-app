@@ -1,37 +1,39 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { OrderSummary } from '../../orders/types';
+import { compareNewestFirst } from '../../orders/services/compareNewestFirst';
 import {
   loadKitchenQueue,
   subscribeToKitchenQueue,
 } from '../services/kitchenQueueStorage';
 
-function compareNewestFirst(a: OrderSummary, b: OrderSummary): number {
-  if (a.createdAt !== b.createdAt) {
-    return a.createdAt < b.createdAt ? 1 : -1;
-  }
-  return a.orderId < b.orderId ? 1 : a.orderId > b.orderId ? -1 : 0;
-}
-
-export function useKitchenQueue(getAuthToken: () => Promise<string | null>): {
+export function useKitchenQueue(
+  includeRefundStatuses = false,
+  enabled = true,
+): {
   orders: OrderSummary[];
   refresh: () => void;
 } {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
-  const getTokenRef = useRef(getAuthToken);
-  getTokenRef.current = getAuthToken;
 
   const refresh = useCallback(() => {
+    if (!enabled) {
+      setOrders([]);
+      return;
+    }
     void loadKitchenQueue().then((queue) => {
-      // Newest first regardless of which channel last wrote the cache.
       setOrders(queue ? [...queue].sort(compareNewestFirst) : []);
     });
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
+    if (!enabled) {
+      setOrders([]);
+      return undefined;
+    }
     refresh();
-    return subscribeToKitchenQueue(refresh, () => getTokenRef.current());
-  }, [refresh]);
+    return subscribeToKitchenQueue(refresh, includeRefundStatuses);
+  }, [refresh, includeRefundStatuses, enabled]);
 
   return { orders, refresh };
 }

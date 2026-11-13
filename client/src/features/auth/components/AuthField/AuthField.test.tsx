@@ -9,6 +9,7 @@ import type { AuthFieldProps } from './AuthField';
 import { AuthField } from './AuthField';
 
 const theme = getTheme('light');
+const PLACEHOLDER = 'Enter email';
 
 async function renderAuthField(
   overrides: Partial<AuthFieldProps> = {},
@@ -16,7 +17,7 @@ async function renderAuthField(
   let tree!: renderer.ReactTestRenderer;
   const props: AuthFieldProps = {
     label: strings.auth.emailLabel,
-    placeholder: strings.auth.emailPlaceholder,
+    placeholder: PLACEHOLDER,
     value: '',
     onChangeText: () => {},
     ...overrides,
@@ -42,7 +43,7 @@ describe('AuthField', () => {
     ).toBeDefined();
 
     const input = tree.root.findByType(TextInput);
-    expect(input.props.placeholder).toBe(strings.auth.emailPlaceholder);
+    expect(input.props.placeholder).toBe(PLACEHOLDER);
     expect(input.props.value).toBe('chaitanya@everest.engineering');
   });
 
@@ -144,20 +145,22 @@ describe('AuthField', () => {
     ).toBe(false);
   });
 
-  it('styles the field with shared tokens: 64px tall, rounded, card surface, border', async () => {
+  it('uses a compact field height at wide viewports with themed radius and colors', async () => {
     const tree = await renderAuthField();
 
     const style = StyleSheet.flatten(
       tree.root.findByType(TextInput).props.style,
     );
 
-    expect(style.height).toBe(64);
-    expect(style.borderRadius).toBe(radius.field);
-    expect(style.backgroundColor).toBe(theme.colors.card);
-    expect(style.borderColor).toBe(theme.colors.cardBorder);
+    expect(style.height).toBe(
+      Math.round(theme.dimensions.authInputHeight * 0.8),
+    );
+    expect(style.borderRadius).toBe(radius.formControl);
+    expect(style.backgroundColor).toBe(theme.colors.surface);
+    expect(style.borderColor).toBe(theme.colors.inputBorder);
   });
 
-  it('labels the field in the medium Poppins weight using the heading color', async () => {
+  it('labels the field in the medium Outfit weight using the heading color', async () => {
     const tree = await renderAuthField();
 
     const labelStyle = StyleSheet.flatten(

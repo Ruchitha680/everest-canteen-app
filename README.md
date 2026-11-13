@@ -20,6 +20,8 @@ This project allows the user to order food from the canteen where user can able 
 
 - [Testing](#testing)
 
+- [Versioning & Releases](#versioning--releases)
+
 - [Contribution](#contribution)
 
 - [Contact](#contact)
@@ -40,17 +42,19 @@ This project allows the user to order food from the canteen where user can able 
 
 - Completed orders are automatically cleaned up after 72 hours (Firestore TTL).
 
-- Admin can manage menu items, view all orders, and control the canteen's open/closed status.
+- Cancelled orders are automatically cleaned up 15 days after their refund is processed (Firestore TTL). Orders awaiting or retrying a refund are kept.
+
+- Chef can manage menu items, view all orders, and pause/resume canteen service.
 
 ## Tech Stack
 
 - **Frontend** — [React Native](https://reactnative.dev) with [Expo](https://expo.dev) ([React Native Web](https://necolas.github.io/react-native-web/) for the web build, [Expo Router](https://docs.expo.dev/router/introduction/) for navigation, [TypeScript](https://www.typescriptlang.org)), supporting Android & Web.
-    - **UI & styling** — custom theme (`client/src/theme/`), fonts via [@expo-google-fonts](https://www.npmjs.com/package/@expo-google-fonts/poppins) (Poppins, Playfair Display), icons via [lucide-react-native](https://lucide.dev) and [@expo/vector-icons](https://docs.expo.dev/guides/icons/).
+    - **UI & styling** — custom theme (`client/src/theme/`), Fraunces display and Outfit body fonts via [@expo-google-fonts](https://www.npmjs.com/package/@expo-google-fonts), icons via [lucide-react-native](https://lucide.dev) and [@expo/vector-icons](https://docs.expo.dev/guides/icons/).
     - **Local storage** — [@react-native-async-storage/async-storage](https://react-native-async-storage.github.io/async-storage/).
 
 - **Backend** — [Node.js](https://nodejs.org) + [Express](https://expressjs.com) hosted as [Firebase Cloud Functions](https://firebase.google.com/docs/functions), using the [Firebase Admin SDK](https://firebase.google.com/docs/reference/admin/node).
 
-- **Database** — [Cloud Firestore](https://firebase.google.com/docs/firestore) with realtime menu/order sync; native TTL cleans up completed orders after 72 hours (spec 013).
+- **Database** — [Cloud Firestore](https://firebase.google.com/docs/firestore) with realtime menu/order sync; native TTL cleans up completed orders after 72 hours and processed cancelled orders after 15 days (specs 013 and 018).
 
 - **Authentication** — [Firebase Authentication](https://firebase.google.com/docs/auth) (email/password sign-up & sign-in, password reset).
 
@@ -59,6 +63,7 @@ This project allows the user to order food from the canteen where user can able 
 - **Payments** — [Razorpay](https://razorpay.com) in test mode via [react-native-razorpay](https://www.npmjs.com/package/react-native-razorpay) and [react-native-webview](https://github.com/react-native-webview/react-native-webview).
 
 - **Secrets & environment** — [Infisical](https://infisical.com) CLI for runtime-injected secrets (`infisical run`).
+
 
 - **Tooling & quality gates** — [TypeScript](https://www.typescriptlang.org), [Jest](https://jestjs.io) + [jest-expo](https://docs.expo.dev/develop/unit-testing/) + [Supertest](https://github.com/ladjs/supertest), [ESLint](https://eslint.org) + [typescript-eslint](https://typescript-eslint.io), [Prettier](https://prettier.io), [concurrently](https://www.npmjs.com/package/concurrently), [expo-doctor](https://docs.expo.dev/doctors/).
 
@@ -137,10 +142,11 @@ Deployed environments must instead set a strong `MENU_WRITE_TOKEN`.
 - **Payments:** online payments use Razorpay in **test mode** — server secrets
   are injected from Infisical (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`; see
   `server/.env.example`). Never commit real credentials.
-- **Menu images:** item photos referenced by `imageUrl` paths like
-  `/images/food/<item-id>.jpg` are served from `client/public/images/food/` on
-  web; Android bundles the same images at build time through the
-  `foodImageAssets` map in `client/src/features/menu/data/foodImageAssets.ts`.
+- **Menu images:** every item photo lives in Firebase Cloud Storage under
+  `menu-items/<item-id>.<jpg|png|webp>`, and `imageUrl` holds its public
+  `https://firebasestorage.googleapis.com/...` URL. The 59 seed photos were
+  migrated out of the repository by spec 017; `imageUrl` must therefore be an
+  `http(s)` URL.
 - **Notifications:** order-status notifications use Firebase Cloud Messaging —
   a web service worker (`client/public/firebase-messaging-sw-v3.js`) and native
   Android notifications via `notifee`.
@@ -191,10 +197,63 @@ Other quality gates:
 
 Run from the repository root:
 
-    npm run ttl:enable:dev   # activate the 72h Firestore TTL on orders + backfill legacy done orders
+    npm run ttl:enable:dev   # activate Firestore TTL on orders + backfill legacy done and processed cancelled orders
     npm run seed:menu        # seed the menu from server/scripts/menu-items.json
     npm run menu:export-seed # regenerate menu-items.json from the live menu
+    npm run menu:images:migrate       # upload the seed photos to Cloud Storage + backfill imageUrl (spec 017)
+    npm run menu:images:migrate:dev   # same, with credentials from the Infisical dev env
     npm run dev:proxy        # local API proxy for development
+    npm run version:check    # fail if client/server package versions drift from root
+    npm run version:sync     # propagate the root version to client/server packages
+
+## Versioning & Releases
+
+The root `package.json` `version` is the single source of truth (Semantic
+`Major.Minor.Patch`). Everything else is derived:
+
+- `client/app.config.ts` reads it and computes `expo.version` plus
+  `android.versionCode` (`major*1_000_000 + minor*10_000 + patch`).
+- `scripts/sync-version.mjs` (run automatically on `npm version` via the `version`
+  lifecycle script) copies it into `client/package.json` and `server/package.json`.
+- The web build writes `client/dist/version.json` with `{ version, gitSha, builtAt }`
+  so any deployed link can identify its build.
+
+Cut a release from a clean tree:
+
+    npm run release                 # patch bump + deploy + tag
+    npm run release -- --minor      # minor bump
+    npm run release -- --major      # major bump
+
+`release` bumps the version, deploys the web build to a 30-day Firebase Hosting
+preview channel named `v<major>-<minor>-<patch>`, promotes that exact snapshot to
+`live`, and prints the shareable preview link. Related helpers:
+
+    npm run releases:versions   # list every version Hosting still retains
+    npm run releases:list       # list active preview channels and their URLs
+    npm run release:open -- <channel>   # open a channel link
+    npm run release:preview -- <channel> --expires 30d   # channel only, no live promote
+
+Version IDs live in **Firebase Hosting itself** — nothing is recorded in the
+repository. `releases:versions` reads them from the Hosting API. The Firebase
+console "Hash" for a release is the last 6 characters of its full VERSION_ID.
+
+**View a previous version without touching live** (view-only preview links):
+
+    npm run release:link -- 5a2001               # console "Hash" of the version
+    npm run release:link -- @a947ba209f5a2001    # full Hosting VERSION_ID
+
+The script copies the exact saved snapshot to a preview channel `link-<slug>`
+(expires in 30 days). Run it again after expiry to get a fresh link. The live
+site is never modified. To find an older version, use the Firebase console
+Hosting dashboard or `npm run releases:versions`.
+
+Android versioning rides along: `scripts/build-apk.sh` and
+`scripts/build-android.sh` run `expo prebuild -p android` before Gradle so the
+generated `versionName`/`versionCode` match the current version.
+
+`menu:images:migrate` is one-time and idempotent. Add `-- --dry-run` to report
+without writing, or `-- --print-urls` to print the derived Storage URLs
+without touching Storage.
 
 
 ## Contribution

@@ -1,20 +1,34 @@
 import { Image, NativeModules, Platform } from 'react-native';
+
+import { palette } from '../../../theme/colors';
 import { getNotificationsEnabledSync } from '../../profile/services/notificationPreference';
+import strings from '../../../constants/strings.json';
+
 import appLogoSrc from '../../../../assets/images/e-canteen-logo.png';
 
 const TICKET_CHANNEL_ID = 'tickets';
 const ORDERS_CHANNEL_ID = 'orders';
 
-/** Brand gold accent tinting the Android notification status-bar icon. */
-const NOTIFICATION_ACCENT_COLOR = '#E3A73B';
+const NOTIFICATION_ACCENT_COLOR = palette.brandYellow;
 
-/** Resolves the app logo so Android OS notifications can render it as the large icon. */
 function getAppLogoUri(): string | undefined {
   try {
     return Image.resolveAssetSource(appLogoSrc)?.uri;
   } catch {
     return undefined;
   }
+}
+
+export type WebNotificationDiagnostic = {
+  swSeenAt?: string;
+  receivedAt?: string;
+  lastReceived?: string;
+};
+
+let webDiagnostic: WebNotificationDiagnostic = {};
+
+export function getWebNotificationDiagnostic(): WebNotificationDiagnostic {
+  return { ...webDiagnostic };
 }
 
 function isAndroid(): boolean {
@@ -27,6 +41,7 @@ function hasNotifeeNativeModule(): boolean {
 
 type NotifeeModule = typeof import('@notifee/react-native');
 type FireMessagingModule = typeof import('@react-native-firebase/messaging');
+
 type RemoteMessage = {
   notification?: {
     title?: string | null;
@@ -35,28 +50,23 @@ type RemoteMessage = {
   data?: Record<string, unknown> | null;
 };
 
-// Lazy singletons: both channel setup and listener wiring need the same
-// native modules; caching the load keeps a single import (and a single native
-// instance) and never executes these bundles on web.
 let notifeePromise: Promise<NotifeeModule | undefined> | undefined;
+
 function loadNotifee(): Promise<NotifeeModule | undefined> {
   notifeePromise ??= import('@notifee/react-native').catch(() => undefined);
   return notifeePromise;
 }
 
 let fireMessagingPromise: Promise<FireMessagingModule | undefined> | undefined;
+
 function loadFireMessaging(): Promise<FireMessagingModule | undefined> {
   fireMessagingPromise ??= import('@react-native-firebase/messaging').catch(
     () => undefined,
   );
+
   return fireMessagingPromise;
 }
 
-/**
- * Displays an FCM message as an OS notification on Android via Notifee. The
- * channel is chosen from the payload so order confirmations ("orders") and
- * raised tickets ("tickets") surface under their own channel.
- */
 async function displayAndroidNotification(
   notifee: NotifeeModule['default'] | undefined,
   remoteMessage: RemoteMessage | undefined,
@@ -64,14 +74,20 @@ async function displayAndroidNotification(
   if (!notifee || !remoteMessage) {
     return;
   }
-  // Respect the user's in-app notification toggle (foreground delivery).
+
   if (!getNotificationsEnabledSync()) {
     return;
   }
+
   const data = (remoteMessage.data ?? {}) as Record<string, string>;
+
   const title =
-    remoteMessage.notification?.title ?? data.title ?? 'New Notification';
+    remoteMessage.notification?.title ??
+    data.title ??
+    strings.common.newNotification;
+
   const body = remoteMessage.notification?.body ?? data.body ?? '';
+
   const isTicket = typeof data.ticketId === 'string';
   const appLogoUri = getAppLogoUri();
 
@@ -91,23 +107,20 @@ async function displayAndroidNotification(
   });
 }
 
-/**
- * Registers the Android push stack once at app startup:
- * - creates the Notifee notification channels,
- * - installs the FCM headless handler so pushes arriving while the app is
- *   killed or backgrounded are still rendered as OS notifications.
- */
 export function configureNotificationHandler(): void {
   if (!isAndroid() || !hasNotifeeNativeModule()) {
     return;
   }
+
   void (async () => {
     try {
       const notifeeModule = await loadNotifee();
       const notifee = notifeeModule?.default;
+
       if (!notifeeModule || !notifee) {
         return;
       }
+
       const { AndroidImportance } = notifeeModule;
 
       await notifee.createChannel({
@@ -115,6 +128,7 @@ export function configureNotificationHandler(): void {
         name: 'Tickets',
         importance: AndroidImportance.HIGH,
       });
+
       await notifee.createChannel({
         id: ORDERS_CHANNEL_ID,
         name: 'Orders',
@@ -122,9 +136,11 @@ export function configureNotificationHandler(): void {
       });
 
       const messagingModule = await loadFireMessaging();
+
       if (!messagingModule) {
         return;
       }
+
       messagingModule
         .getMessaging()
         .setBackgroundMessageHandler(async (remoteMessage) => {
@@ -142,11 +158,13 @@ export function addNotificationListeners(
   if (Platform.OS === 'web') {
     return addWebNotificationListeners(onTapped);
   }
+
   if (isAndroid()) {
     return hasNotifeeNativeModule()
       ? addAndroidNotificationListeners(onTapped)
       : () => {};
   }
+
   return () => {};
 }
 
@@ -159,15 +177,15 @@ function addAndroidNotificationListeners(
     try {
       const notifeeModule = await loadNotifee();
       const notifee = notifeeModule?.default;
+
       if (!notifeeModule || !notifee) {
         return;
       }
+
       const { EventType } = notifeeModule;
 
       const applied = new Set<() => void>();
 
-      // Tap handling: notification pressed while the app is in the foreground
-      // or in the background but still running.
       applied.add(
         notifee.onForegroundEvent(({ type, detail }) => {
           if (type === EventType.PRESS && detail?.notification) {
@@ -176,19 +194,18 @@ function addAndroidNotificationListeners(
         }),
       );
 
-      // Warm start: a notification tap that launched the app.
       const initial = await notifee.getInitialNotification();
+
       if (initial?.notification?.data) {
         onTapped(initial.notification.data);
       }
 
-      // Foreground delivery: FCM messages do not display on their own while
-      // the app holds the screen, so every message is re-rendered through
-      // Notifee as an OS popup.
       const messagingModule = await loadFireMessaging();
+
       if (!messagingModule) {
         return;
       }
+
       applied.add(
         messagingModule.getMessaging().onMessage((remoteMessage) => {
           void displayAndroidNotification(notifee, remoteMessage);
@@ -200,9 +217,11 @@ function addAndroidNotificationListeners(
           try {
             unsub();
           } catch {
-            // Listener already removed — non-fatal.
+            // A listener that already threw on removal must not block the
+            // rest of the cleanup.
           }
         }
+
         applied.clear();
       };
     } catch {
@@ -216,12 +235,8 @@ function addAndroidNotificationListeners(
 }
 
 function addWebNotificationListeners(
-  _onTapped: (data: Record<string, unknown>) => void,
+  onTapped: (data: Record<string, unknown>) => void,
 ): () => void {
-  // The Firebase web messaging SDK throws `messaging/unsupported-browser`
-  // when Service Workers are unavailable (including native runtimes). Only
-  // attempt the web push stack when the browser truly supports it, and never
-  // let a nested rejection surface as an uncaught error.
   const supported =
     typeof window !== 'undefined' &&
     typeof navigator !== 'undefined' &&
@@ -233,55 +248,63 @@ function addWebNotificationListeners(
 
   let unsubscribe: (() => void) | null = null;
 
+  const swMessageHandler = (event: MessageEvent) => {
+    const type = event.data?.type;
+
+    if (type === 'OPEN_TICKET' && event.data.ticketId) {
+      onTapped({
+        ticketId: event.data.ticketId,
+        ...(typeof event.data.ticketType === 'string' && event.data.ticketType
+          ? { type: event.data.ticketType }
+          : {}),
+      });
+
+      return;
+    }
+
+    if (type === 'OPEN_ORDERS') {
+      onTapped({ type: 'open-orders' });
+      return;
+    }
+
+    if (type === 'PUSH_SEEN') {
+      webDiagnostic = {
+        ...webDiagnostic,
+        swSeenAt: new Date().toLocaleTimeString(),
+      };
+    }
+  };
+
+  navigator.serviceWorker.addEventListener('message', swMessageHandler);
+
   import('firebase/messaging')
     .then(({ getMessaging, onMessage, isSupported }) =>
       isSupported().then((ok) => {
         if (!ok) {
           return;
         }
+
         import('firebase/app')
           .then(({ getApp, getApps }) => {
             const app = getApps().length > 0 ? getApp() : undefined;
+
             if (!app) {
               return;
             }
+
             const messaging = getMessaging(app);
+
             unsubscribe = onMessage(messaging, (payload) => {
-              const enabled = getNotificationsEnabledSync();
-
-              const title =
-                payload.notification?.title ??
-                (payload.data?.title as string) ??
-                'New Notification';
-              const body =
-                payload.notification?.body ??
-                (payload.data?.body as string) ??
-                '';
-
-              const permission =
-                typeof Notification !== 'undefined'
-                  ? Notification.permission
-                  : 'unsupported';
-
-              // Respect the user's in-app notification toggle.
-              if (permission === 'granted' && enabled) {
-                const ticketId = payload.data?.ticketId;
-                const notification = new Notification(title, {
-                  body,
-                  icon: '/app-icon-192.png',
-                  badge: '/app-icon-192.png',
-                  tag: `everest-ticket-${ticketId ?? 'push'}`,
-                });
-                notification.onclick = () => {
-                  window.focus();
-                  if (ticketId) {
-                    window.postMessage(
-                      { type: 'OPEN_TICKET', ticketId },
-                      window.location.origin,
-                    );
-                  }
-                };
-              }
+              webDiagnostic = {
+                ...webDiagnostic,
+                receivedAt: new Date().toLocaleTimeString(),
+                lastReceived:
+                  payload.notification?.title ??
+                  (typeof payload.data?.title === 'string'
+                    ? payload.data.title
+                    : '') ??
+                  'push',
+              };
             });
           })
           .catch(() => undefined);
@@ -291,5 +314,7 @@ function addWebNotificationListeners(
 
   return () => {
     unsubscribe?.();
+
+    navigator.serviceWorker.removeEventListener('message', swMessageHandler);
   };
 }

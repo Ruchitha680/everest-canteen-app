@@ -1,29 +1,54 @@
 import { StyleSheet } from 'react-native';
 
 import type { Theme } from '../../../../theme/theme';
+import { BREAKPOINTS } from '../../../../utils/responsive';
 
 export const createStyles = (
-  { colors, dimensions, fonts, spacing, radius, typography }: Theme,
-  sizes: { scale: (base: number) => number; phone: boolean } = {
+  { colors, dimensions, spacing, radius, typography }: Theme,
+  sizes: {
+    scale: (base: number) => number;
+    phone: boolean;
+    width?: number;
+  } = {
     scale: (base: number) => Math.round(base),
     phone: false,
   },
 ) => {
   const s = sizes.scale;
-  const actionPillHeight = s(spacing.lg + 22);
+  const narrow =
+    sizes.phone &&
+    (sizes.width ?? Number.POSITIVE_INFINITY) < BREAKPOINTS.narrowPhone;
+  const actionGap = narrow
+    ? spacing.xs / 2
+    : sizes.phone
+      ? spacing.xs
+      : spacing.sm;
+  const actionPaddingX = narrow
+    ? spacing.xs
+    : sizes.phone
+      ? spacing.lg
+      : spacing.md;
+  const actionFontSize = narrow ? typography.size[11] : typography.size.sm;
+  const actionPillHeight = s(spacing.lg + 28);
+  const actionDetailsPillHeight = s(spacing.lg + 20);
   return StyleSheet.create({
     card: {
       flexDirection: 'row',
       backgroundColor: colors.card,
-      borderColor: colors.cardBorder,
-      borderRadius: radius.ticketCard,
-      borderWidth: 1,
-      padding: s(spacing.lg + 6),
-      minHeight: s(140),
+      borderRadius: s(24),
+      padding: s(spacing.lg + 4),
+      minHeight: s(170),
       width: '100%',
       maxWidth: dimensions.menuCardMaxWidth,
       alignSelf: 'center',
       overflow: 'hidden',
+      ...({
+        elevation: 2,
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+      } as const),
     },
     dotGutter: {
       marginRight: spacing.md,
@@ -55,89 +80,94 @@ export const createStyles = (
     cardActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xs,
+      gap: spacing.sm + 1,
       flexShrink: 0,
     },
     editIconButton: {
-      padding: spacing.sm,
-      borderRadius: radius.button,
+      width: s(44),
+      height: s(44),
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.heading,
+      borderRadius: s(22),
+    },
+    deleteIconButton: {
+      width: s(44),
+      height: s(44),
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.heading,
+      borderRadius: s(22),
     },
     title: {
       ...typography.wrap,
-      fontFamily: fonts.bold,
-      fontSize: s(typography.size.md),
-      lineHeight: s(typography.size.md + 6),
+      fontFamily: typography.family.semibold,
+      fontSize: typography.size[18],
+      lineHeight: typography.lineHeight[18],
       color: colors.heading,
     },
     metaStack: {
       alignItems: 'flex-start',
-      gap: spacing.md + 2,
+      gap: spacing.md,
       marginTop: spacing.md,
+    },
+    descriptionRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      width: '100%',
+    },
+    metaIconColumn: {
+      width: s(24),
+      flexShrink: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    description: {
+      ...typography.wrap,
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.md,
+      lineHeight: typography.lineHeight[18],
+      color: colors.muted,
+      flex: 1,
     },
     actionRow: {
       flexDirection: 'row',
+      flexWrap: 'nowrap',
       alignItems: 'center',
-      gap: spacing.sm,
+      gap: actionGap,
+      width: '100%',
+      marginTop: spacing.xs,
+      marginLeft: -(10 + spacing.md),
     },
     metaLine: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       flexWrap: 'wrap',
-      gap: spacing.sm,
     },
     location: {
       ...typography.wrap,
-      fontFamily: fonts.regular,
-      fontSize: s(typography.size.sm),
-      lineHeight: s(typography.size.sm + 4),
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
       color: colors.muted,
-      flex: 1,
+      flexShrink: 1,
+      minWidth: 0,
     },
     metaTimeRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
+      marginLeft: spacing.sm,
       flexShrink: 0,
-      ...(sizes.phone ? { flexBasis: '100%' } : {}),
     },
     time: {
-      fontFamily: fonts.regular,
-      fontSize: s(typography.size.sm),
-      lineHeight: s(typography.size.sm + 4),
+      fontFamily: typography.family.regular,
+      fontSize: typography.size.sm,
+      lineHeight: typography.lineHeight[14],
       color: colors.muted,
       flexShrink: 0,
-    },
-    badge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      height: actionPillHeight,
-      borderRadius: radius.statusPill,
-      paddingHorizontal: spacing.md,
-      flexShrink: 1,
-      minWidth: 0,
-    },
-    badgeOpen: {
-      backgroundColor: colors.lightDelete,
-    },
-    badgeOpenText: {
-      flexShrink: 1,
-      minWidth: 0,
-      fontFamily: fonts.semibold,
-      fontSize: s(typography.size.xs),
-      color: colors.error,
-      textAlign: 'center',
-    },
-    badgeResolved: {
-      backgroundColor: colors.lightGreen,
-    },
-    badgeResolvedText: {
-      flexShrink: 1,
-      minWidth: 0,
-      fontFamily: fonts.semibold,
-      fontSize: s(typography.size.xs),
-      color: colors.green,
-      textAlign: 'center',
     },
     resolvePill: {
       flexDirection: 'row',
@@ -145,10 +175,10 @@ export const createStyles = (
       justifyContent: 'center',
       height: actionPillHeight,
       borderWidth: 1,
-      borderColor: colors.greenBorder,
+      borderColor: colors.green,
       backgroundColor: colors.lightGreen,
       borderRadius: radius.button,
-      paddingHorizontal: spacing.md,
+      paddingHorizontal: actionPaddingX,
       flexShrink: 1,
       minWidth: 0,
       maxWidth: '100%',
@@ -156,8 +186,8 @@ export const createStyles = (
     resolveLabel: {
       flexShrink: 1,
       minWidth: 0,
-      fontFamily: fonts.semibold,
-      fontSize: s(typography.size.sm),
+      fontFamily: typography.family.semibold,
+      fontSize: actionFontSize,
       color: colors.green,
       textAlign: 'center',
     },
@@ -165,33 +195,25 @@ export const createStyles = (
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      height: actionPillHeight,
+      height: actionDetailsPillHeight,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: colors.heading,
       backgroundColor: colors.actionBg,
       borderRadius: radius.button,
-      paddingHorizontal: spacing.md,
-      flexShrink: 1,
+      paddingHorizontal: actionPaddingX,
+      flexShrink: sizes.phone ? 0 : 1,
       minWidth: 0,
       maxWidth: '100%',
     },
     actionLabel: {
-      flexShrink: 1,
+      flexShrink: sizes.phone ? 0 : 1,
       minWidth: 0,
-      fontFamily: fonts.semibold,
-      fontSize: s(typography.size.sm),
-      color: colors.textSecondary,
+      fontFamily: typography.family.semibold,
+      fontSize: actionFontSize,
+      color: colors.heading,
       textAlign: 'center',
-    },
-    raisedByBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-    },
-    raisedByText: {
-      fontFamily: fonts.regular,
-      fontSize: s(typography.size.sm),
-      color: colors.textSecondary,
     },
   });
 };
+
+export type TicketCardStyles = ReturnType<typeof createStyles>;

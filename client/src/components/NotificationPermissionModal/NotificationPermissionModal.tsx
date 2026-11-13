@@ -1,10 +1,6 @@
-import {
-  Modal,
-  Pressable,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { AppText as Text } from '../AppText/AppText';
+import { useMemo } from 'react';
+import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import strings from '../../constants/strings.json';
@@ -29,7 +25,7 @@ export function NotificationPermissionModal({
 }: NotificationPermissionModalProps) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const styles = createStyles(theme, width);
+  const styles = useMemo(() => createStyles(theme, width), [theme, width]);
 
   return (
     <Modal

@@ -1,4 +1,6 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useMemo, useRef } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
@@ -12,11 +14,15 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   title: string;
   body: string;
-  variant?: 'delete' | 'resolve' | 'info';
+  variant?: 'delete' | 'resolve' | 'info' | 'open' | 'pause';
   confirmLabel?: string;
+  cancelLabel?: string;
   loading?: boolean;
-  /** Hides the cancel button, leaving a single confirmation/dismiss action. */
   hideCancel?: boolean;
+  presentation?: 'auto' | 'dialog';
+  containerTestID?: string;
+  cancelTestID?: string;
+  confirmTestID?: string;
 }
 
 export function ConfirmDialog({
@@ -27,59 +33,126 @@ export function ConfirmDialog({
   body,
   variant = 'delete',
   confirmLabel,
+  cancelLabel = strings.menu.cancel,
   loading = false,
   hideCancel = false,
+  presentation = 'auto',
+  containerTestID = 'confirm-dialog',
+  cancelTestID = 'confirm-delete-cancel',
+  confirmTestID = 'confirm-delete-accept',
 }: ConfirmDialogProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const isResolve = variant === 'resolve';
   const isInfo = variant === 'info';
-  const iconName = isResolve ? 'check-circle' : isInfo ? 'info' : 'trash-2';
+  const isOpen = variant === 'open';
+  const isPause = variant === 'pause';
+  const isService = isOpen || isPause;
+  const iconName = isOpen
+    ? 'play-circle'
+    : isPause
+      ? 'pause'
+      : isResolve
+        ? 'check-circle'
+        : isInfo
+          ? 'info'
+          : 'trash-2';
   const iconColor =
-    isResolve || isInfo ? theme.colors.accent : theme.colors.delete;
+    isOpen || isResolve || isInfo ? theme.colors.accent : theme.colors.delete;
   const iconBg =
     isResolve || isInfo ? theme.colors.accentSoft : theme.colors.lightDelete;
+  const iconBorderColor = isOpen
+    ? theme.colors.accent
+    : isPause
+      ? theme.colors.deleteBorder
+      : undefined;
   const buttonLabel =
     confirmLabel ??
-    (isResolve ? strings.menu.confirm : strings.menu.deleteItem);
+    (isResolve || isOpen || isPause
+      ? strings.menu.confirm
+      : strings.menu.deleteItem);
+
+  const lastBodyRef = useRef(body);
+  if (body) {
+    lastBodyRef.current = body;
+  }
+  const shownBody = body || lastBodyRef.current;
 
   return (
-    <AppModal visible={visible} onClose={onCancel}>
-      <View style={styles.content} testID="confirm-dialog">
-        <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
+    <AppModal
+      visible={visible}
+      onClose={onCancel}
+      maxWidth={theme.dimensions.modalConfirmMaxWidth}
+      presentation={presentation}
+    >
+      <View
+        style={[styles.content, isService ? styles.serviceContent : null]}
+        testID={containerTestID}
+      >
+        <View
+          style={[
+            styles.iconCircle,
+            !isService ? { backgroundColor: iconBg } : null,
+            isService ? styles.serviceIconCircle : null,
+            isService ? { borderColor: iconBorderColor } : null,
+          ]}
+        >
           <Feather
             name={iconName}
-            size={theme.typography.size.lg}
+            size={
+              isService ? theme.typography.size.xl : theme.typography.size.md
+            }
             color={iconColor}
           />
         </View>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.body}>{body}</Text>
-        <View style={styles.actions}>
+        <Text style={[styles.title, isService ? styles.serviceTitle : null]}>
+          {title}
+        </Text>
+        <Text style={styles.body}>{shownBody}</Text>
+        <View
+          style={[styles.actions, isService ? styles.serviceActions : null]}
+        >
           {!hideCancel ? (
             <Pressable
-              testID="confirm-delete-cancel"
+              testID={cancelTestID}
               accessibilityRole="button"
-              accessibilityLabel={strings.menu.cancel}
-              style={[styles.button, styles.cancelButton]}
+              accessibilityLabel={cancelLabel}
+              style={
+                isService
+                  ? [styles.serviceButton, styles.serviceCancelButton]
+                  : [styles.button, styles.cancelButton]
+              }
               onPress={onCancel}
             >
-              <Text style={styles.cancelLabel}>{strings.menu.cancel}</Text>
+              <Text
+                numberOfLines={isService ? 1 : undefined}
+                style={
+                  isService
+                    ? [styles.serviceButtonLabel, styles.serviceCancelLabel]
+                    : styles.cancelLabel
+                }
+              >
+                {cancelLabel}
+              </Text>
             </Pressable>
           ) : null}
           <Pressable
-            testID="confirm-delete-accept"
+            testID={confirmTestID}
             accessibilityRole="button"
             accessibilityLabel={buttonLabel}
             accessibilityState={{ disabled: loading }}
             disabled={loading}
             style={[
-              styles.button,
-              isResolve
-                ? styles.resolveButton
-                : isInfo
-                  ? styles.infoButton
-                  : styles.deleteButton,
+              isService ? styles.serviceButton : styles.button,
+              isOpen
+                ? styles.openButton
+                : isPause
+                  ? styles.pauseButton
+                  : isResolve
+                    ? styles.resolveButton
+                    : isInfo
+                      ? styles.infoButton
+                      : styles.deleteButton,
               loading ? styles.confirmButtonDisabled : null,
             ]}
             onPress={onConfirm}
@@ -87,20 +160,25 @@ export function ConfirmDialog({
             {loading ? (
               <ActivityIndicator
                 color={
-                  isResolve || isInfo
-                    ? theme.colors.accent
-                    : theme.colors.delete
+                  isService
+                    ? theme.colors.dialogButtonText
+                    : isResolve || isInfo
+                      ? theme.colors.accent
+                      : theme.colors.delete
                 }
                 size="small"
               />
             ) : (
               <Text
+                numberOfLines={isService ? 1 : undefined}
                 style={
-                  isResolve
-                    ? styles.resolveLabel
-                    : isInfo
-                      ? styles.infoLabel
-                      : styles.deleteLabel
+                  isService
+                    ? [styles.serviceButtonLabel, styles.serviceConfirmLabel]
+                    : isResolve
+                      ? styles.resolveLabel
+                      : isInfo
+                        ? styles.infoLabel
+                        : styles.deleteLabel
                 }
               >
                 {buttonLabel}

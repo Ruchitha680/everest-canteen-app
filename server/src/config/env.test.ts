@@ -1,5 +1,11 @@
-import { loadEnv } from './env';
-import { getChefEmail, getRazorpayKeyId, getRazorpayKeySecret } from './env';
+import { isOriginAllowed, loadEnv } from './env';
+import {
+  getChefEmail,
+  getRazorpayKeyId,
+  getRazorpayKeySecret,
+  getRazorpayWebhookSecret,
+  getRefundRetryMaxAttempts,
+} from './env';
 
 const ORIGINAL_ENV = { ...process.env };
 const VALID_ENV = { EXPO_PUBLIC_USER_DOMAIN: 'everest.engineering' };
@@ -57,6 +63,49 @@ describe('loadEnv', () => {
   });
 });
 
+describe('CORS origin matching (preview channels)', () => {
+  const PRODUCTION_AND_PREVIEW_ORIGINS = [
+    'https://everest-canteen-71e5a.web.app',
+    'https://everest-canteen-71e5a--*.web.app',
+  ];
+
+  it('allows an exact production origin', () => {
+    expect(
+      isOriginAllowed(
+        'https://everest-canteen-71e5a.web.app',
+        PRODUCTION_AND_PREVIEW_ORIGINS,
+      ),
+    ).toBe(true);
+  });
+
+  it('allows a Firebase Hosting preview channel origin via wildcard pattern', () => {
+    expect(
+      isOriginAllowed(
+        'https://everest-canteen-71e5a--link-5063738d-kktbgzwe.web.app',
+        PRODUCTION_AND_PREVIEW_ORIGINS,
+      ),
+    ).toBe(true);
+  });
+
+  it('allows exact localhost dev origins', () => {
+    expect(
+      isOriginAllowed('http://localhost:8090', ['http://localhost:8090']),
+    ).toBe(true);
+  });
+
+  it('rejects unknown origins', () => {
+    expect(
+      isOriginAllowed('http://evil.example', PRODUCTION_AND_PREVIEW_ORIGINS),
+    ).toBe(false);
+  });
+
+  it('rejects missing origins', () => {
+    expect(isOriginAllowed(undefined, PRODUCTION_AND_PREVIEW_ORIGINS)).toBe(
+      false,
+    );
+  });
+});
+
 describe('loadEnv EXPO_PUBLIC_USER_DOMAIN (FR-007)', () => {
   beforeEach(() => {
     delete process.env.EXPO_PUBLIC_USER_DOMAIN;
@@ -85,6 +134,7 @@ describe('Razorpay credential accessors (008-razorpay-place-order)', () => {
   function clearRazorpayEnv(): void {
     delete process.env.RAZORPAY_KEY_ID;
     delete process.env.RAZORPAY_KEY_SECRET;
+    delete process.env.RAZORPAY_WEBHOOK_SECRET;
   }
 
   beforeEach(() => {
@@ -116,6 +166,27 @@ describe('Razorpay credential accessors (008-razorpay-place-order)', () => {
     Object.assign(process.env, { RAZORPAY_KEY_SECRET: '' });
     expect(() => getRazorpayKeySecret()).toThrow(/RAZORPAY_KEY_SECRET/);
   });
+
+  it('returns the trimmed webhook secret when configured', () => {
+    Object.assign(process.env, {
+      RAZORPAY_WEBHOOK_SECRET: '  whsec-1  ',
+    });
+
+    expect(getRazorpayWebhookSecret()).toBe('whsec-1');
+  });
+
+  it('throws naming RAZORPAY_WEBHOOK_SECRET when it is missing or blank', () => {
+    expect(() => getRazorpayWebhookSecret()).toThrow(/RAZORPAY_WEBHOOK_SECRET/);
+
+    Object.assign(process.env, { RAZORPAY_WEBHOOK_SECRET: '   ' });
+    expect(() => getRazorpayWebhookSecret()).toThrow(/RAZORPAY_WEBHOOK_SECRET/);
+  });
+
+  it('does not fall back to RAZORPAY_KEY_SECRET', () => {
+    Object.assign(process.env, { RAZORPAY_KEY_SECRET: 'secret-1' });
+
+    expect(() => getRazorpayWebhookSecret()).toThrow(/RAZORPAY_WEBHOOK_SECRET/);
+  });
 });
 
 describe('Chef email accessor (009-realtime-order-sync)', () => {
@@ -137,5 +208,63 @@ describe('Chef email accessor (009-realtime-order-sync)', () => {
     Object.assign(process.env, { CHEF_EMAIL: '   ' });
 
     expect(() => getChefEmail()).toThrow(/CHEF_EMAIL/);
+  });
+});
+
+describe('getRefundRetryMaxAttempts (016-order-cancellation-refund)', () => {
+  beforeEach(() => {
+    delete process.env.REFUND_RETRY_MAX_ATTEMPTS;
+  });
+
+  it('falls back to 12 when the variable is unset', () => {
+    expect(getRefundRetryMaxAttempts()).toBe(12);
+  });
+
+  it('falls back to 12 when the variable is blank or whitespace only', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '' });
+    expect(getRefundRetryMaxAttempts()).toBe(12);
+
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '   ' });
+    expect(getRefundRetryMaxAttempts()).toBe(12);
+  });
+
+  it('returns a trimmed positive integer', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '  5  ' });
+
+    expect(getRefundRetryMaxAttempts()).toBe(5);
+  });
+
+  it('allows a single attempt', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '1' });
+
+    expect(getRefundRetryMaxAttempts()).toBe(1);
+  });
+
+  it('throws naming the variable when it is not an integer', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: 'many' });
+
+    expect(() => getRefundRetryMaxAttempts()).toThrow(
+      /Invalid environment variable REFUND_RETRY_MAX_ATTEMPTS: "many"/,
+    );
+  });
+
+  it('throws naming the variable when it is zero or negative', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '0' });
+    expect(() => getRefundRetryMaxAttempts()).toThrow(
+      /REFUND_RETRY_MAX_ATTEMPTS: "0" \(expected a positive integer\)/,
+    );
+
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '-3' });
+    expect(() => getRefundRetryMaxAttempts()).toThrow(
+      /REFUND_RETRY_MAX_ATTEMPTS: "-3" \(expected a positive integer\)/,
+    );
+  });
+
+  it('throws when it is a fractional number', () => {
+    Object.assign(process.env, { REFUND_RETRY_MAX_ATTEMPTS: '2.5' });
+
+    expect(() => getRefundRetryMaxAttempts()).toThrow(
+      /REFUND_RETRY_MAX_ATTEMPTS: "2.5"/,
+    );
   });
 });

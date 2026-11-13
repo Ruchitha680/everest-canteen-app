@@ -158,6 +158,7 @@ describe('useRegistration', () => {
     ['   ', 'errorRequired'],
     ['abc@@x', 'errorInvalidFormat'],
     ['bob@gmail.com', 'errorWrongDomain'],
+    ['alice@Everest.engineering', 'errorDomainCase'],
   ] as const)(
     'rejects %j with %s and never touches the services',
     async (rawInput, expectedKey) => {
@@ -229,7 +230,7 @@ describe('useRegistration', () => {
   it('normalizes the email casing before the availability check', async () => {
     await renderHook();
     act(() => {
-      latest.onEmailChange('Taken@Everest.Engineering');
+      latest.onEmailChange('Taken@everest.engineering');
     });
     mockCheckEmailAvailability.mockResolvedValue({
       status: 'alreadyRegistered',

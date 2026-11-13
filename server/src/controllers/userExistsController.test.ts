@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import request from 'supertest';
 import { userExistsHandler } from './userExistsController';
 import { userDocumentExists } from '../services/userDirectoryService';
+import { errorHandler } from '../middleware/errorHandler';
 
 jest.mock('../services/userDirectoryService', () => ({
   userDocumentExists: jest.fn(),
@@ -12,6 +13,7 @@ const mockUserDocumentExists = jest.mocked(userDocumentExists);
 function buildApp(): Express {
   const app = express();
   app.get('/api/v1/users/exists', userExistsHandler);
+  app.use(errorHandler);
   return app;
 }
 
@@ -109,5 +111,16 @@ describe('userExistsController', () => {
     expect(mockUserDocumentExists).toHaveBeenCalledWith(
       'alice@everest.engineering',
     );
+  });
+
+  it('forwards service failures to the error handler as 500', async () => {
+    mockUserDocumentExists.mockRejectedValue(new Error('firestore down'));
+
+    const res = await request(app)
+      .get('/api/v1/users/exists')
+      .query({ email: 'alice@everest.engineering' });
+
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('INTERNAL');
   });
 });

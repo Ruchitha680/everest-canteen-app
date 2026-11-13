@@ -1,4 +1,6 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useMemo } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
@@ -12,11 +14,6 @@ interface NotificationBannerProps {
   testID?: string;
 }
 
-/**
- * Orders-Ongoing banner shown while the user has items in the cart but
- * order notifications are turned off. Presentational only - visibility and
- * dismissal are owned by the OrdersScreen.
- */
 export function NotificationBanner({
   onEnable,
   onDismiss,
@@ -24,7 +21,7 @@ export function NotificationBanner({
   testID,
 }: NotificationBannerProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.shadowWrap} testID={testID}>
@@ -38,10 +35,38 @@ export function NotificationBanner({
             </View>
 
             <View style={styles.textColumn}>
-              <Text style={styles.heading} testID="notification-banner-title">
-                {strings.orders.notificationBannerTitle}
-              </Text>
-              <Text style={styles.body} testID="notification-banner-body">
+              <View style={styles.titleRow}>
+                <Text
+                  variant="toastTitle"
+                  style={styles.heading}
+                  testID="notification-banner-title"
+                >
+                  {strings.orders.notificationBannerTitle}
+                </Text>
+
+                <Pressable
+                  testID="notification-banner-close"
+                  onPress={onDismiss}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    strings.orders.notificationBannerCloseLabel
+                  }
+                  hitSlop={10}
+                  style={styles.closeButton}
+                >
+                  <MaterialIcons
+                    name="close"
+                    size={22}
+                    color={theme.colors.muted}
+                  />
+                </Pressable>
+              </View>
+
+              <Text
+                variant="body"
+                style={styles.body}
+                testID="notification-banner-body"
+              >
                 {strings.orders.notificationBannerBody}
               </Text>
 
@@ -68,17 +93,6 @@ export function NotificationBanner({
             </View>
           </View>
         </View>
-
-        <Pressable
-          testID="notification-banner-close"
-          onPress={onDismiss}
-          accessibilityRole="button"
-          accessibilityLabel={strings.orders.notificationBannerCloseLabel}
-          hitSlop={8}
-          style={styles.closeButton}
-        >
-          <MaterialIcons name="close" size={22} color={theme.colors.muted} />
-        </Pressable>
       </View>
     </View>
   );

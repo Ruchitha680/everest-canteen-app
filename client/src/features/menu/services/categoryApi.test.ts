@@ -103,5 +103,30 @@ describe('categoryApi', () => {
       const result = await fetchRemoteCategories();
       expect(result).toEqual([]);
     });
+
+    it('returns null for a non-ok category fetch', async () => {
+      global.fetch = fetchMock({ ok: false });
+      await expect(fetchRemoteCategories()).resolves.toBeNull();
+    });
+
+    it('returns null for a malformed category payload', async () => {
+      global.fetch = fetchMock({
+        ok: true,
+        json: async () => ({ nope: true }),
+      });
+      await expect(fetchRemoteCategories()).resolves.toBeNull();
+    });
+
+    it('returns null when the category fetch rejects', async () => {
+      global.fetch = jest.fn().mockRejectedValue(new Error('down'));
+      await expect(fetchRemoteCategories()).resolves.toBeNull();
+    });
+
+    it('treats a network failure as a failed category push', async () => {
+      global.fetch = jest.fn().mockRejectedValue(new Error('down'));
+
+      await expect(pushNewCategory(CATEGORY)).resolves.toBe(false);
+      await expect(pushCategoryDelete('custom-123')).resolves.toBe(false);
+    });
   });
 });

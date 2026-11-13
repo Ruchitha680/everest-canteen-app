@@ -1,15 +1,14 @@
 import type { MenuItem, ServiceStatus } from '../types';
 import { getAuthenticatedIdToken } from '../../../services/firebase/firebase';
 import { apiBaseUrl } from '../../../services/registrationApi';
+import { logger } from '../../../utils/logger';
 
 export function remoteSyncEnabled(): boolean {
   return process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC === 'on';
 }
 
-export async function writeHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
+export async function authHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
   const token = process.env.EXPO_PUBLIC_MENU_WRITE_TOKEN?.trim();
   if (token) {
     headers['x-menu-write-token'] = token;
@@ -20,8 +19,17 @@ export async function writeHeaders(): Promise<Record<string, string>> {
     if (idToken) {
       headers.Authorization = `Bearer ${idToken}`;
     }
-  } catch {}
+  } catch (error) {
+    logger.warn(
+      'Menu request header auth failed: sending it unauthenticated',
+      error,
+    );
+  }
   return headers;
+}
+
+export async function writeHeaders(): Promise<Record<string, string>> {
+  return { 'Content-Type': 'application/json', ...(await authHeaders()) };
 }
 
 function parseItems(payload: unknown): MenuItem[] | null {
@@ -62,14 +70,14 @@ async function mutate(url: string, init: RequestInit): Promise<boolean> {
     const response = await fetch(url, init);
     if (!response.ok) {
       const body = await response.text().catch(() => '');
-      console.warn(
+      logger.warn(
         `Menu API ${init.method ?? 'GET'} ${url} failed with status ` +
           `${response.status}${body.trim() ? `: ${body.trim().slice(0, 200)}` : ''}`,
       );
     }
     return response.ok;
   } catch (error) {
-    console.warn(
+    logger.warn(
       `Menu API ${init.method ?? 'GET'} ${url} failed: ` +
         `${(error as Error).message ?? 'network error'}`,
     );
@@ -140,11 +148,6 @@ export async function seedRemoteMenuItems(
   }
 }
 
-/**
- * Canteen Open/Paused state over the same API. The value is a single
- * string, so both directions stay tiny and failure-tolerant like the
- * item helpers above.
- */
 function parseStatus(payload: unknown): ServiceStatus | null {
   const status = (payload as { status?: unknown } | null)?.status;
   return status === 'open' || status === 'paused' ? status : null;

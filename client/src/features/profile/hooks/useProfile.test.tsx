@@ -66,8 +66,8 @@ describe('useProfile', () => {
     mockLoadProfile.mockResolvedValue({
       role: 'user',
       initial: 'D',
-      displayName: 'Divya',
-      email: 'divya@everest.engineering',
+      displayName: 'Test',
+      email: 'member@everest.engineering',
       phoneNumber: null,
     });
     const { states, Probe } = createProbe();
@@ -82,22 +82,22 @@ describe('useProfile', () => {
     if (!ready || ready.status !== 'ready') {
       throw new Error(`expected ready state, got ${ready?.status ?? 'none'}`);
     }
-    expect(ready.profile.displayName).toBe('Divya');
+    expect(ready.profile.displayName).toBe('Test');
   });
 
   it('shows the cached profile immediately on mount without a loading spinner', async () => {
     mockPeekCachedProfile.mockReturnValue({
       role: 'user',
       initial: 'D',
-      displayName: 'Divya',
-      email: 'divya@everest.engineering',
+      displayName: 'Test',
+      email: 'member@everest.engineering',
       phoneNumber: null,
     });
     mockLoadProfile.mockResolvedValue({
       role: 'user',
       initial: 'D',
-      displayName: 'Divya',
-      email: 'divya@everest.engineering',
+      displayName: 'Test',
+      email: 'member@everest.engineering',
       phoneNumber: null,
     });
     const { states, Probe } = createProbe();
@@ -109,7 +109,7 @@ describe('useProfile', () => {
     expect(states.some((state) => state.status === 'loading')).toBe(false);
     const first = states[0];
     if (first?.status === 'refreshing') {
-      expect(first.profile.displayName).toBe('Divya');
+      expect(first.profile.displayName).toBe('Test');
     } else {
       throw new Error(
         `expected refreshing state, got ${first?.status ?? 'none'}`,
@@ -119,10 +119,10 @@ describe('useProfile', () => {
     if (!ready || ready.status !== 'ready') {
       throw new Error(`expected ready state, got ${ready?.status ?? 'none'}`);
     }
-    expect(ready.profile.displayName).toBe('Divya');
+    expect(ready.profile.displayName).toBe('Test');
     expect(mockSetCachedProfile).toHaveBeenCalledWith(
       'fixed@everest.engineering',
-      expect.objectContaining({ displayName: 'Divya' }),
+      expect.objectContaining({ displayName: 'Test' }),
     );
   });
 
@@ -164,8 +164,8 @@ describe('useProfile', () => {
     mockLoadProfile.mockResolvedValueOnce({
       role: 'user',
       initial: 'D',
-      displayName: 'Divya',
-      email: 'divya@everest.engineering',
+      displayName: 'Test',
+      email: 'member@everest.engineering',
       phoneNumber: null,
     });
     const { states, Probe } = createProbe();
@@ -189,8 +189,8 @@ describe('useProfile', () => {
     mockLoadProfile.mockResolvedValueOnce({
       role: 'user',
       initial: 'D',
-      displayName: 'Divya',
-      email: 'divya@everest.engineering',
+      displayName: 'Test',
+      email: 'member@everest.engineering',
       phoneNumber: null,
     });
     mockLoadProfile.mockResolvedValueOnce({
@@ -207,7 +207,7 @@ describe('useProfile', () => {
     });
     expect(states[states.length - 1]).toMatchObject({
       status: 'ready',
-      profile: { displayName: 'Divya' },
+      profile: { displayName: 'Test' },
     });
 
     const retryTrigger = tree.root.findByProps({ children: 'retry' });
@@ -218,7 +218,7 @@ describe('useProfile', () => {
     const refreshing = states.find((state) => state.status === 'refreshing');
     expect(refreshing).toBeTruthy();
     if (refreshing?.status === 'refreshing') {
-      expect(refreshing.profile.displayName).toBe('Divya');
+      expect(refreshing.profile.displayName).toBe('Test');
     }
     const ready = states[states.length - 1];
     if (!ready || ready.status !== 'ready') {

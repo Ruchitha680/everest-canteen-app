@@ -1,6 +1,7 @@
 import { act } from 'react';
 import renderer, { type ReactTestRenderer } from 'react-test-renderer';
 import { Text } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import { ThemeProvider } from '../../../theme/ThemeProvider';
 import { OfflineProvider } from './OfflineContext';
@@ -9,10 +10,16 @@ jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 import { OfflineGate } from '../components/OfflineGate/OfflineGate';
 
 const mockCheckReachability = jest.fn();
+const mockVerifyOnline = jest.fn();
 
-jest.mock('../services/reachability', () => ({
-  checkReachability: () => mockCheckReachability(),
-}));
+jest.mock('../services/reachability', () => {
+  const actual = jest.requireActual('../services/reachability');
+  return {
+    ...actual,
+    checkReachability: () => mockCheckReachability(),
+    verifyOnline: () => mockVerifyOnline(),
+  };
+});
 
 const mockSession = {
   isLoading: false,
@@ -52,6 +59,8 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
   beforeEach(() => {
     jest.useFakeTimers();
     mockCheckReachability.mockReset();
+    mockVerifyOnline.mockReset();
+    mockVerifyOnline.mockResolvedValue(true);
     mockSession.role = 'user';
     mockSession.isLoading = false;
     mockSession.user = { uid: 'uid-1', email: 'member@everest.engineering' };
@@ -59,27 +68,40 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
     (NetInfo.fetch as jest.Mock).mockResolvedValue(
       netInfoState(true, true) as unknown as NetInfoState,
     );
+    (NetInfo.refresh as jest.Mock).mockClear();
     (NetInfo.addEventListener as jest.Mock).mockClear();
     (NetInfo.addEventListener as jest.Mock).mockImplementation(() => jest.fn());
   });
 
-  async function renderApp() {
-    let tree!: ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(
+  function appElement() {
+    return (
+      <SafeAreaProvider
+        initialMetrics={{
+          insets: { top: 0, bottom: 0, left: 0, right: 0 },
+          frame: { x: 0, y: 0, width: 0, height: 0 },
+        }}
+      >
         <ThemeProvider colorScheme="light">
           <OfflineProvider>
             <OfflineGate>
               <Text>CONTENT</Text>
             </OfflineGate>
           </OfflineProvider>
-        </ThemeProvider>,
-      );
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
+  }
+
+  async function renderApp() {
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(appElement());
     });
     return tree;
   }
 
-  const enterOffline = async () => {
+  const enterOffline = async (verificationSaysOnline = false) => {
+    mockVerifyOnline.mockResolvedValue(verificationSaysOnline);
     await act(async () => {
       netInfoListener()(netInfoState(false, false));
     });
@@ -87,6 +109,49 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
       jest.advanceTimersByTime(2000);
     });
   };
+
+  it('does not block a reload whose first offline reading is stale — verification says online', async () => {
+    const tree = await renderApp();
+
+    await enterOffline(true);
+
+    expect(mockVerifyOnline).toHaveBeenCalled();
+    expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
+      0,
+    );
+    expect(
+      tree.root
+        .findAllByType(Text)
+        .some((node) => String(node.props.children).includes('CONTENT')),
+    ).toBe(true);
+  });
+
+  it('keeps the requested screen mounted until the offline verdict replaces it after reload', async () => {
+    (NetInfo.fetch as jest.Mock).mockResolvedValue(
+      netInfoState(false, false) as unknown as NetInfoState,
+    );
+    mockVerifyOnline.mockResolvedValue(false);
+    const tree = await renderApp();
+
+    const appIsRendered = () =>
+      tree.root
+        .findAllByType(Text)
+        .some((node) => String(node.props.children).includes('CONTENT'));
+
+    expect(appIsRendered()).toBe(true);
+    expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
+      0,
+    );
+
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+
+    expect(appIsRendered()).toBe(false);
+    expect(
+      tree.root.findAllByProps({ testID: 'offline-screen' }).length,
+    ).toBeGreaterThan(0);
+  });
 
   it('shows the overlay on a real offline reading and hides it on auto-recovery (no retry)', async () => {
     const tree = await renderApp();
@@ -123,15 +188,9 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
     });
 
     expect(mockCheckReachability).toHaveBeenCalledTimes(1);
-    tree.update(
-      <ThemeProvider colorScheme="light">
-        <OfflineProvider>
-          <OfflineGate>
-            <Text>CONTENT</Text>
-          </OfflineGate>
-        </OfflineProvider>
-      </ThemeProvider>,
-    );
+    await act(async () => {
+      tree.update(appElement());
+    });
 
     expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
       0,
@@ -169,15 +228,9 @@ describe('Offline user journey (014-offline-screen) — real connectivity', () =
 
     expect(mockCheckReachability).toHaveBeenCalledTimes(1);
     expect(mockSession.retryRestore).toHaveBeenCalledTimes(1);
-    tree.update(
-      <ThemeProvider colorScheme="light">
-        <OfflineProvider>
-          <OfflineGate>
-            <Text>CONTENT</Text>
-          </OfflineGate>
-        </OfflineProvider>
-      </ThemeProvider>,
-    );
+    await act(async () => {
+      tree.update(appElement());
+    });
     expect(tree.root.findAllByProps({ testID: 'offline-screen' })).toHaveLength(
       0,
     );

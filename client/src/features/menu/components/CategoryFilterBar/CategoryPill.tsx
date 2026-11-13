@@ -1,4 +1,6 @@
-import { Pressable, Text } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useMemo } from 'react';
+import { Pressable } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { MenuCategory } from '../../types';
@@ -12,7 +14,7 @@ interface CategoryPillProps {
 
 export function CategoryPill({ category, active, onPress }: CategoryPillProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <Pressable

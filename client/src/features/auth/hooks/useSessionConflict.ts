@@ -3,11 +3,12 @@ import { Platform } from 'react-native';
 
 import strings from '../../../constants/strings.json';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
+import { logger } from '../../../utils/logger';
 import { getDeviceFCMToken } from '../../notifications/hooks/useFCMToken';
 import { generateSessionId } from '../services/authService';
 import { checkSession } from '../services/sessionService';
+import { getDeviceId } from '../services/deviceIdentity';
 import {
-  clearOwnSession,
   storeOwnSession,
   markSessionInvalidated,
 } from '../services/sessionTracker';
@@ -31,11 +32,6 @@ function withTimeout<T>(
   ]);
 }
 
-/**
- * Best-effort FCM token read for conflict handling. On the web this performs a
- * service-worker registration plus a push-service getToken() call that can
- * stall for many seconds; the conflict/takeover flow must never wait on it.
- */
 function getFcmTokenBounded(): Promise<string | null> {
   return withTimeout(
     getDeviceFCMToken().catch(() => null),
@@ -75,7 +71,6 @@ export function useSessionConflict(): UseSessionConflictReturn {
       pendingSessionIdRef.current = sessionId;
 
       try {
-        // Best-effort: a token failure must never prevent conflict detection.
         const fcmToken = await getFcmTokenBounded();
         const result = await checkSession({
           sessionId,
@@ -85,10 +80,6 @@ export function useSessionConflict(): UseSessionConflictReturn {
         if (result.ok && result.status === 'conflict') {
           setConflictInfoState(result.existingSession);
           pendingSessionIdRef.current = sessionId;
-          const uid = getFirebaseAuth().currentUser?.uid;
-          if (uid) {
-            clearOwnSession(uid);
-          }
         } else if (!result.ok) {
           setError(strings.auth.session.checkFailed);
         }
@@ -115,15 +106,22 @@ export function useSessionConflict(): UseSessionConflictReturn {
 
       try {
         const sessionId = generateSessionId();
-        const deviceInfo: { platform?: 'web' | 'android' } = {
-          platform:
-            typeof Platform !== 'undefined' && Platform.OS === 'web'
-              ? 'web'
-              : 'android',
+        const platform: 'web' | 'android' =
+          typeof Platform !== 'undefined' && Platform.OS === 'web'
+            ? 'web'
+            : 'android';
+        const fcmTokenPromise = getFcmTokenBounded();
+        const deviceId = await getDeviceId().catch(() => null);
+        const deviceInfo: {
+          platform?: 'web' | 'android';
+          deviceId?: string;
+        } = {
+          platform,
+          deviceId: deviceId ?? undefined,
         };
 
         // Best-effort: a token failure must never prevent a takeover attempt.
-        const fcmToken = await getFcmTokenBounded();
+        const fcmToken = await fcmTokenPromise;
         const attempt = (): Promise<SessionCheckResult> =>
           withTimeout(
             checkSession({
@@ -137,18 +135,17 @@ export function useSessionConflict(): UseSessionConflictReturn {
           );
         let result = await attempt();
 
-        // A stale or expired Firebase ID token is the most common cause of a
-        // failed takeover. Force-refresh the token once and retry before giving
-        // up — the second attempt carries a fresh credential.
         if (!result.ok) {
           const auth = getFirebaseAuth();
           const uid = auth.currentUser?.uid;
           if (uid) {
             try {
               await auth.currentUser.getIdToken(true);
-            } catch {
-              // Token refresh itself failed — fall through to the retry; the
-              // server will reject it again but the error is now accurate.
+            } catch (error) {
+              logger.warn(
+                'Session takeover: id token refresh failed before retrying',
+                error,
+              );
             }
           }
           result = await attempt();
@@ -160,7 +157,6 @@ export function useSessionConflict(): UseSessionConflictReturn {
           if (uid) {
             storeOwnSession(uid, sessionId);
           }
-          // Notify any other tab of this same browser that its session ended.
           markSessionInvalidated();
           setConflictInfoState(null);
           return { ok: true, sessionId };
@@ -179,10 +175,6 @@ export function useSessionConflict(): UseSessionConflictReturn {
   const goBack = useCallback(async (): Promise<void> => {
     setError(null);
     setConflictInfoState(null);
-    const uid = getFirebaseAuth().currentUser?.uid;
-    if (uid) {
-      clearOwnSession(uid);
-    }
   }, []);
 
   const reset = useCallback(() => {

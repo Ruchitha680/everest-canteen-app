@@ -1,8 +1,25 @@
-import NetInfo from '@react-native-community/netinfo';
-import { checkReachability } from './reachability';
+import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
+import {
+  checkReachability,
+  classifyNetInfoState,
+  configureReachability,
+  verifyOnline,
+} from './reachability';
 
 const ORIGINAL_FETCH = global.fetch;
 const ORIGINAL_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
+
+function netInfoState(
+  isConnected: boolean | null,
+  isInternetReachable: boolean | null,
+): NetInfoState {
+  return {
+    type: 'wifi',
+    isConnected,
+    isInternetReachable,
+    details: null,
+  } as unknown as NetInfoState;
+}
 
 function setFetch(
   impl?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
@@ -29,6 +46,40 @@ afterEach(() => {
   } else {
     process.env.EXPO_PUBLIC_API_BASE_URL = ORIGINAL_BASE_URL;
   }
+});
+
+describe('configureReachability (014-offline-screen)', () => {
+  it('configures tuned timeouts and a real reachability test', () => {
+    configureReachability();
+
+    expect(NetInfo.configure).toHaveBeenCalledWith({
+      reachabilityRequestTimeout: 4000,
+      reachabilityShortTimeout: 5000,
+      reachabilityLongTimeout: 60000,
+      reachabilityTest: expect.any(Function) as () => Promise<boolean>,
+    });
+  });
+
+  it('regression: the reachability test must not report success unconditionally', async () => {
+    configureReachability();
+
+    const options = (NetInfo.configure as jest.Mock).mock.calls[0][0] as {
+      reachabilityTest: (response: Response) => Promise<boolean>;
+    };
+
+    await expect(
+      options.reachabilityTest({ status: 204 } as unknown as Response),
+    ).resolves.toBe(true);
+    await expect(
+      options.reachabilityTest({ status: 404 } as unknown as Response),
+    ).resolves.toBe(true);
+    await expect(
+      options.reachabilityTest({ status: 500 } as unknown as Response),
+    ).resolves.toBe(false);
+    await expect(
+      options.reachabilityTest({ status: 503 } as unknown as Response),
+    ).resolves.toBe(false);
+  });
 });
 
 describe('checkReachability (014-offline-screen)', () => {
@@ -118,5 +169,77 @@ describe('checkReachability (014-offline-screen)', () => {
     await jest.advanceTimersByTimeAsync(5000);
 
     await expect(promise).resolves.toBe(false);
+  });
+});
+
+describe('classifyNetInfoState (014-offline-screen)', () => {
+  it('treats a confirmed interface that reached the internet as online', () => {
+    expect(classifyNetInfoState(netInfoState(true, true))).toBe('online');
+  });
+
+  it('treats a missing network interface as offline', () => {
+    expect(classifyNetInfoState(netInfoState(false, false))).toBe('offline');
+  });
+
+  it('regression: a failed reachability probe is unproven, not offline', () => {
+    expect(classifyNetInfoState(netInfoState(true, false))).toBe('unknown');
+  });
+
+  it('treats an undetermined reading as unproven', () => {
+    expect(classifyNetInfoState(netInfoState(null, null))).toBe('unknown');
+    expect(classifyNetInfoState(netInfoState(true, null))).toBe('unknown');
+    expect(classifyNetInfoState(netInfoState(null, false))).toBe('unknown');
+  });
+});
+
+describe('verifyOnline (014-offline-screen)', () => {
+  it('confirms online when the backend answers', async () => {
+    (NetInfo.refresh as jest.Mock).mockResolvedValue(
+      netInfoState(true, true) as unknown as NetInfoState,
+    );
+
+    await expect(verifyOnline()).resolves.toBe(true);
+  });
+
+  it('reports offline without probing when there is no interface', async () => {
+    (NetInfo.refresh as jest.Mock).mockResolvedValue(
+      netInfoState(false, false) as unknown as NetInfoState,
+    );
+    const fetchSpy = jest.fn(async () => ({ ok: true }) as unknown as Response);
+    setFetch(fetchSpy);
+
+    await expect(verifyOnline()).resolves.toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('regression: a failed reachability probe still goes online if the backend answers', async () => {
+    (NetInfo.refresh as jest.Mock).mockResolvedValue(
+      netInfoState(true, false) as unknown as NetInfoState,
+    );
+
+    await expect(verifyOnline()).resolves.toBe(true);
+  });
+
+  it('reports offline when connected but the backend is unreachable', async () => {
+    (NetInfo.refresh as jest.Mock).mockResolvedValue(
+      netInfoState(true, null) as unknown as NetInfoState,
+    );
+    setFetch(async () => {
+      throw new TypeError('Network request failed');
+    });
+
+    await expect(verifyOnline()).resolves.toBe(false);
+  });
+
+  it('does not probe the empty base URL when the API host is not configured', async () => {
+    process.env.EXPO_PUBLIC_API_BASE_URL = '';
+    (NetInfo.refresh as jest.Mock).mockResolvedValue(
+      netInfoState(true, null) as unknown as NetInfoState,
+    );
+    const fetchSpy = jest.fn(async () => ({ ok: true }) as unknown as Response);
+    setFetch(fetchSpy);
+
+    await expect(verifyOnline()).resolves.toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

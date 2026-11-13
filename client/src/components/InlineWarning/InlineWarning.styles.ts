@@ -6,18 +6,18 @@ export function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: theme.spacing.xs,
       paddingVertical: theme.spacing.xs,
       paddingHorizontal: theme.spacing.sm,
-      backgroundColor: theme.colors.warningBackground,
+      backgroundColor: theme.colors.pillCream,
       borderRadius: theme.radius.control,
     },
     message: {
+      ...theme.typography.wrap,
       fontFamily: theme.typography.family.medium,
       fontSize: theme.typography.size.xs,
       color: theme.colors.warningText,
-      flexShrink: 1,
     },
   });
 }

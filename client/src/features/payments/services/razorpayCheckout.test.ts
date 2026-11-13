@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import { palette } from '../../../theme/colors';
 import type { CheckoutSession } from '../types';
 import { openCheckout } from './razorpayCheckout';
 
@@ -18,6 +19,7 @@ const SESSION: CheckoutSession = {
   amountPaise: 2098,
   currency: 'INR',
   displayTotal: '₹20.98',
+  prefill: { email: 'customer@example.com' },
 };
 
 type CapturedOptions = {
@@ -26,7 +28,9 @@ type CapturedOptions = {
   amount?: number;
   currency?: string;
   name?: string;
-  theme?: { color?: string };
+  prefill?: { email?: string };
+  theme?: { color?: string; backdrop_color?: string };
+  config?: { display?: { hide?: Array<{ method?: string }> } };
   handler?: (response: {
     razorpay_order_id: string;
     razorpay_payment_id: string;
@@ -110,6 +114,7 @@ describe('razorpayCheckout.openCheckout', () => {
           order_id: 'order_RB58MiP5SPFYyM',
           amount: 2098,
           currency: 'INR',
+          prefill: { email: 'customer@example.com' },
         }),
       );
       expect(result).toStrictEqual({
@@ -143,6 +148,21 @@ describe('razorpayCheckout.openCheckout', () => {
         message: 'gateway timeout',
       });
     });
+
+    it('sends no Checkout.js display config so native UPI stays available', async () => {
+      mockNativeOpen.mockResolvedValue({
+        razorpay_order_id: 'order_RB58MiP5SPFYyM',
+        razorpay_payment_id: 'pay_android_upi',
+        razorpay_signature: '9ef4ff',
+      } as never);
+
+      await openCheckout(SESSION);
+
+      const nativePayload = mockNativeOpen.mock.calls[0]?.[0] as
+        Record<string, unknown> | undefined;
+      expect(nativePayload).toBeDefined();
+      expect(nativePayload?.config).toBeUndefined();
+    });
   });
 
   describe('web (checkout.js)', () => {
@@ -156,18 +176,24 @@ describe('razorpayCheckout.openCheckout', () => {
 
     it('passes session options to the web sheet and maps handler success', async () => {
       setWindowRazorpay(FakeWebRazorpay);
+      const onOpen = jest.fn();
 
-      const pending = openCheckout(SESSION);
+      const pending = openCheckout(SESSION, { onOpen });
       await flushMicrotasks();
+      expect(onOpen).toHaveBeenCalledTimes(1);
       expect(capturedWebOptions).toEqual(
         expect.objectContaining({
           key: 'rzp_test_XXXXXXXXXXXX',
           order_id: 'order_RB58MiP5SPFYyM',
           amount: 2098,
           currency: 'INR',
+          prefill: { email: 'customer@example.com' },
         }),
       );
-      expect(capturedWebOptions?.theme).toBeDefined();
+      expect(capturedWebOptions?.theme).toEqual({
+        color: '#ECA508',
+        backdrop_color: palette.transparent,
+      });
 
       capturedWebOptions?.handler?.({
         razorpay_order_id: 'order_RB58MiP5SPFYyM',
@@ -183,6 +209,26 @@ describe('razorpayCheckout.openCheckout', () => {
           razorpaySignature: 'sig_web',
         },
       });
+    });
+
+    it('omits prefill when the checkout session has no email', async () => {
+      setWindowRazorpay(FakeWebRazorpay);
+      const sessionWithoutPrefill = {
+        ...SESSION,
+        prefill: undefined,
+      };
+
+      const pending = openCheckout(sessionWithoutPrefill);
+      await flushMicrotasks();
+
+      expect(capturedWebOptions).not.toHaveProperty('prefill');
+
+      capturedWebOptions?.handler?.({
+        razorpay_order_id: 'order_RB58MiP5SPFYyM',
+        razorpay_payment_id: 'pay_web_no_email',
+        razorpay_signature: 'sig_web',
+      });
+      await pending;
     });
 
     it('maps modal dismissal to a cancelled result only after the settle grace window', async () => {
@@ -231,6 +277,25 @@ describe('razorpayCheckout.openCheckout', () => {
       jest.useRealTimers();
     });
 
+    it('invokes the dismissal callback as soon as the web modal is dismissed', async () => {
+      jest.useFakeTimers();
+      setWindowRazorpay(FakeWebRazorpay);
+      const onDismiss = jest.fn();
+
+      const pending = openCheckout(SESSION, { onDismiss });
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      capturedWebOptions?.modal?.ondismiss?.();
+
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(11_000);
+      await expect(pending).resolves.toMatchObject({
+        kind: 'unconfirmed',
+      });
+      jest.useRealTimers();
+    });
+
     it('lets a genuine success inside the grace window win over a dismissal', async () => {
       jest.useFakeTimers();
       setWindowRazorpay(FakeWebRazorpay);
@@ -253,6 +318,67 @@ describe('razorpayCheckout.openCheckout', () => {
         kind: 'success',
         confirmation: {
           razorpayPaymentId: 'pay_web_1',
+        },
+      });
+      jest.useRealTimers();
+    });
+
+    it('sends no display config so UPI stays visible on web', async () => {
+      setWindowRazorpay(FakeWebRazorpay);
+
+      const pending = openCheckout(SESSION);
+      await flushMicrotasks();
+
+      expect(capturedWebOptions?.config).toBeUndefined();
+
+      capturedWebOptions?.handler?.({
+        razorpay_order_id: 'order_RB58MiP5SPFYyM',
+        razorpay_payment_id: 'pay_web_upi',
+        razorpay_signature: 'sig_web',
+      });
+      await pending;
+    });
+
+    it('resolves as unconfirmed when the sheet never reports back', async () => {
+      jest.useFakeTimers();
+      setWindowRazorpay(FakeWebRazorpay);
+
+      const pending = openCheckout(SESSION);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(jest.getTimerCount()).toBe(1);
+      jest.advanceTimersByTime(180_000);
+
+      await expect(pending).resolves.toMatchObject({
+        kind: 'unconfirmed',
+      });
+      jest.useRealTimers();
+    });
+
+    it('clears the settle cap once a payment succeeds', async () => {
+      jest.useFakeTimers();
+      setWindowRazorpay(FakeWebRazorpay);
+
+      const pending = openCheckout(SESSION);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      capturedWebOptions?.handler?.({
+        razorpay_order_id: 'order_RB58MiP5SPFYyM',
+        razorpay_payment_id: 'pay_web_upi',
+        razorpay_signature: 'sig_web',
+      });
+      expect(jest.getTimerCount()).toBe(0);
+
+      jest.advanceTimersByTime(180_000);
+
+      await expect(pending).resolves.toMatchObject({
+        kind: 'success',
+        confirmation: {
+          razorpayPaymentId: 'pay_web_upi',
         },
       });
       jest.useRealTimers();

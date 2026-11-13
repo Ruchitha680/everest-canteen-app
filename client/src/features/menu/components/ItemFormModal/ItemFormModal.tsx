@@ -1,17 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import strings from '../../../../constants/strings.json';
 import { AppModal } from '../../../../components/AppModal/AppModal';
-import { AppSelect } from '../../../../components/AppSelect/AppSelect';
-import { QuantityStepper } from '../../../../components/QuantityStepper/QuantityStepper';
 import { TextInputField } from '../../../../components/TextInputField/TextInputField';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { MenuCategory, MenuItem } from '../../types';
 import { ALL_CATEGORY_ID } from '../../data/menuData';
+import { remoteSyncEnabled } from '../../services/menuApi';
+import {
+  pickMenuImage,
+  type PreparedMenuImage,
+} from '../../services/menuImageApi';
 import {
   sanitizePriceInput,
   validateDraft,
+  validatePrice,
   type ItemFormErrors,
 } from './itemFormValidation';
 import { createStyles } from './ItemFormModal.styles';
@@ -23,7 +34,17 @@ export interface ItemDraft {
   minQuantity: number | null;
   maxQuantity?: number | null;
   categoryId: string;
+  imagePreviewUri?: string;
+  removeImage?: boolean;
 }
+
+export interface ItemSaveResult {
+  itemId?: string;
+  photoUrl: string | null;
+  photoError: string | null;
+}
+
+type PhotoPhase = 'idle' | 'loading';
 
 interface ItemFormModalProps {
   visible: boolean;
@@ -31,27 +52,15 @@ interface ItemFormModalProps {
   items?: MenuItem[];
   defaultCategoryId?: string;
   item?: MenuItem | null;
-  /**
-   * Whether the sheet is editing an existing item as opposed to creating a
-   * new one. Drives the title/save-button labels independently of `item`,
-   * which a realtime data sync may briefly drop out from under an open
-   * edit (in that case we still must say Save, never Add Item).
-   */
   isEdit?: boolean;
-  onSave: (draft: ItemDraft) => void;
+  onSave: (draft: ItemDraft) => void | Promise<ItemSaveResult>;
   onClose: () => void;
 }
 
-const DEFAULT_MIN_QUANTITY = 1;
-const DEFAULT_MAX_QUANTITY = 20;
-/** Stepper bounds for Min Qty — same floor the validator enforces. */
-const MIN_QTY_FLOOR = 1;
-const MIN_QTY_CEILING = 20;
-/** Stepper bounds for Max Qty — must stay at or above the minimum. */
-const MAX_QTY_FLOOR = 1;
-const MAX_QTY_CEILING = 50;
+const DEFAULT_QUANTITY = 1;
+const QUANTITY_FLOOR = 1;
+const QUANTITY_CEILING = 20;
 
-/** Chef create/edit modal over local static data (spec 006, US1). */
 export function ItemFormModal({
   visible,
   categories,
@@ -63,16 +72,33 @@ export function ItemFormModal({
   onClose,
 }: ItemFormModalProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
-
-  // The "All" pseudo-category is a browsing filter, never a real bucket to
-  // file an item under — keep it out of the add/edit dropdown.
-  const selectableCategories = categories.filter(
-    (category) => category.id !== ALL_CATEGORY_ID,
+  const { width: viewportWidth, height: viewportHeight } =
+    useWindowDimensions();
+  const modalMaxWidth =
+    viewportWidth >= theme.dimensions.desktopBreakpoint
+      ? theme.dimensions.itemFormModalWideMaxWidth
+      : theme.dimensions.itemFormModalMaxWidth;
+  const modalWidth = Math.min(
+    modalMaxWidth,
+    Math.max(0, viewportWidth - theme.spacing.xl * 2),
+  );
+  const columnsStacked =
+    modalWidth < theme.dimensions.itemFormColumnsBreakpoint;
+  const contentMaxHeight = Math.max(
+    0,
+    Math.round(viewportHeight * theme.dimensions.itemFormViewportMaxRatio) -
+      theme.spacing.xl * 2,
+  );
+  const styles = useMemo(
+    () => createStyles(theme, { columnsStacked, contentMaxHeight }),
+    [theme, columnsStacked, contentMaxHeight],
   );
 
-  // Resolve a valid selectable category, falling back to the first real one
-  // (e.g. when the current tab is "All").
+  const selectableCategories = useMemo(
+    () => categories.filter((category) => category.id !== ALL_CATEGORY_ID),
+    [categories],
+  );
+
   function resolveCategoryId(preferred?: string | null): string {
     const candidate = preferred ?? defaultCategoryId;
     const matched = selectableCategories.find((c) => c.id === candidate);
@@ -82,39 +108,29 @@ export function ItemFormModal({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
-  const [minQuantity, setMinQuantity] = useState(DEFAULT_MIN_QUANTITY);
-  const [maxQuantity, setMaxQuantity] = useState(DEFAULT_MAX_QUANTITY);
+  const [quantity, setQuantity] = useState(DEFAULT_QUANTITY);
   const [categoryId, setCategoryId] = useState(
     resolveCategoryId(item?.categoryId),
   );
-  // Owns the category dropdown's open state so it can be dismissed the moment
-  // the chef focuses or types in any other field, keeping the option list from
-  // overlapping its neighbors.
-  const [categoryOpen, setCategoryOpen] = useState(false);
+
   const [errors, setErrors] = useState<ItemFormErrors>({});
+  const [pendingPhoto, setPendingPhoto] = useState<PreparedMenuImage | null>(
+    null,
+  );
+  const [removeStoredPhoto, setRemoveStoredPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoPhase, setPhotoPhase] = useState<PhotoPhase>('idle');
+  const [saving, setSaving] = useState(false);
+  const [focusedControl, setFocusedControl] = useState<string | null>(null);
   const submittingRef = useRef(false);
-  // Bounds the category dropdown so its list stays inside this modal card.
-  const sheetRef = useRef<View>(null);
-  // Edit/add mode snapshot from the latest OPEN. The props flip back to
-  // add-mode the instant the chef hits Cancel/Save, but the modal stays
-  // mounted while it animates out — re-deriving the labels live would show
-  // "Add Item" during the whole close transition. Locking the mode at open
-  // keeps the sheet reading "Save"/"Edit Item" until it fully closes.
+
   const [openedMode, setOpenedMode] = useState(isEdit);
 
-  // Every open starts from a clean slate; closing discards any draft. This
-  // resets only on the open/close transition so live category or item updates
-  // (e.g. the realtime Firestore/poll channel) never clear the draft the chef
-  // is typing. The first render counts as an open when initially visible (e.g.
-  // the modal mounts straight into Edit mode).
   const prevVisibleRef = useRef<boolean | null>(null);
   useEffect(() => {
     const previouslyVisible = prevVisibleRef.current;
     prevVisibleRef.current = visible;
-    // Reset on the open transition and on the first render when the modal
-    // starts open (e.g. it mounts straight into Edit). Live category or item
-    // updates while open never re-fire this, so a typed draft survives the
-    // realtime Firestore/poll channel.
+
     if (!visible || previouslyVisible) {
       return;
     }
@@ -122,25 +138,49 @@ export function ItemFormModal({
     setName(item?.name ?? '');
     setDescription(item?.description ?? '');
     setPrice(item ? String(item.price) : '');
-    setMinQuantity(item?.minQuantity ?? DEFAULT_MIN_QUANTITY);
-    setMaxQuantity(item?.maxQuantity ?? DEFAULT_MAX_QUANTITY);
+    setQuantity(item?.minQuantity ?? DEFAULT_QUANTITY);
     setCategoryId(resolveCategoryId(item?.categoryId));
-    setCategoryOpen(false);
     setErrors({});
+    setPendingPhoto(null);
+    setRemoveStoredPhoto(false);
+    setPhotoError(null);
+    setPhotoPhase('idle');
+    setSaving(false);
+    setFocusedControl(null);
     submittingRef.current = false;
   }, [visible, item, isEdit]);
 
+  const photosEnabled = remoteSyncEnabled();
+  const storedPhoto = item?.imageUrl ?? null;
+  const previewUri =
+    pendingPhoto?.uri ?? (removeStoredPhoto ? null : storedPhoto);
+  const hasPhoto = previewUri !== null;
+  const photoBusy = photoPhase === 'loading';
+  const photoControlId = hasPhoto ? 'photo-change' : 'photo-pick';
+
   const numericPrice = Number(price.trim());
+  const priceValidationError = validatePrice(price);
+  const visiblePriceError =
+    errors.price ?? (price.trim().length > 0 ? priceValidationError : null);
   const canSave =
     name.trim().length > 0 &&
-    Number.isFinite(numericPrice) &&
-    numericPrice > 0 &&
-    numericPrice <= 500 &&
+    priceValidationError === null &&
     categoryId.length > 0;
+  const saveDisabled = !canSave || photoBusy || saving;
+
+  const atMinQuantity = quantity <= QUANTITY_FLOOR;
+  const atMaxQuantity = quantity >= QUANTITY_CEILING;
+
+  function focusHandlers(id: string) {
+    return {
+      onFocus: () => setFocusedControl(id),
+      onBlur: () =>
+        setFocusedControl((current) => (current === id ? null : current)),
+    };
+  }
 
   function chooseCategory(id: string): void {
     setCategoryId(id);
-    // Uniqueness depends on the category, so a duplicate error must go.
     setErrors((current) =>
       current.name === strings.menu.nameDuplicate
         ? { ...current, name: undefined }
@@ -148,18 +188,36 @@ export function ItemFormModal({
     );
   }
 
-  function changeMinQuantity(next: number): void {
-    setMinQuantity(Math.min(MIN_QTY_CEILING, Math.max(MIN_QTY_FLOOR, next)));
-    setErrors((current) => ({ ...current, minQty: undefined }));
+  function changeQuantity(next: number): void {
+    setQuantity(Math.min(QUANTITY_CEILING, Math.max(QUANTITY_FLOOR, next)));
   }
 
-  function changeMaxQuantity(next: number): void {
-    setMaxQuantity(Math.min(MAX_QTY_CEILING, Math.max(MAX_QTY_FLOOR, next)));
-    setErrors((current) => ({ ...current, maxQty: undefined }));
+  async function choosePhoto(): Promise<void> {
+    setPhotoPhase('loading');
+    try {
+      const picked = await pickMenuImage();
+      if (!picked) {
+        setPhotoPhase('idle');
+        return;
+      }
+      setPendingPhoto(picked);
+      setRemoveStoredPhoto(false);
+      setPhotoError(null);
+      setPhotoPhase('idle');
+    } catch (error) {
+      setPhotoPhase('idle');
+      setPhotoError((error as Error).message);
+    }
+  }
+
+  function removePhoto(): void {
+    setPendingPhoto(null);
+    setRemoveStoredPhoto(Boolean(storedPhoto));
+    setPhotoError(null);
   }
 
   function submit(): void {
-    if (submittingRef.current) {
+    if (submittingRef.current || photoBusy || saving) {
       return;
     }
     const nextErrors = validateDraft(
@@ -167,8 +225,7 @@ export function ItemFormModal({
         name,
         description,
         price,
-        minQuantity: String(minQuantity),
-        maxQuantity: String(maxQuantity),
+        minQuantity: String(quantity),
         categoryId,
       },
       items,
@@ -178,22 +235,51 @@ export function ItemFormModal({
       setErrors(nextErrors);
       return;
     }
-    // Latch against rapid double-taps adding the item twice; the reset
-    // effect clears the latch when the sheet reopens.
+
     submittingRef.current = true;
-    onSave({
+    const draft: ItemDraft = {
       name: name.trim(),
       description: description.trim(),
       price: Math.floor(numericPrice * 100) / 100,
-      minQuantity,
-      maxQuantity,
+      minQuantity: quantity,
       categoryId,
-    });
+      imagePreviewUri: pendingPhoto?.uri,
+      removeImage: removeStoredPhoto,
+    };
+
+    setSaving(true);
+    void (async () => {
+      let result: ItemSaveResult | void;
+      try {
+        result = await onSave(draft);
+      } catch (error) {
+        submittingRef.current = false;
+        setSaving(false);
+        setPhotoError((error as Error).message);
+        return;
+      }
+      if (result?.photoError) {
+        submittingRef.current = false;
+        setSaving(false);
+        setPhotoError(result.photoError);
+        return;
+      }
+      submittingRef.current = false;
+      setSaving(false);
+      onClose();
+    })();
   }
 
   return (
-    <AppModal visible={visible} onClose={onClose} closeOnOutsidePress={false}>
-      <View ref={sheetRef} style={styles.sheet} testID="item-form-modal">
+    <AppModal
+      visible={visible}
+      onClose={onClose}
+      closeOnOutsidePress={false}
+      presentation="dialog"
+      maxWidth={modalMaxWidth}
+      dialogPaddingVertical={theme.spacing.xl}
+    >
+      <View style={styles.sheet} testID="item-form-modal">
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.sheetContent}
@@ -205,15 +291,119 @@ export function ItemFormModal({
               ? strings.menu.editItemTitle
               : strings.menu.addItemTitle}
           </Text>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>
+              {strings.menu.itemPhotoLabel}
+            </Text>
+            {photosEnabled ? (
+              <>
+                <View style={styles.photoRow}>
+                  <View style={styles.photoTile}>
+                    {hasPhoto && previewUri ? (
+                      <Image
+                        testID="form-item-photo-preview"
+                        accessibilityLabel={strings.menu.itemPhotoLabel}
+                        source={{ uri: previewUri }}
+                        resizeMode="cover"
+                        style={styles.photoPreview}
+                      />
+                    ) : (
+                      <Text
+                        style={styles.photoEmptyText}
+                        testID="form-item-photo-empty"
+                      >
+                        {strings.menu.itemPhotoEmpty}
+                      </Text>
+                    )}
+                    {hasPhoto ? (
+                      <Pressable
+                        testID="form-item-photo-remove"
+                        accessibilityRole="button"
+                        accessibilityLabel={strings.menu.itemPhotoRemove}
+                        onPress={removePhoto}
+                        style={({ pressed }) => [
+                          styles.photoRemoveButton,
+                          pressed ? styles.photoRemoveButtonPressed : null,
+                        ]}
+                      >
+                        <Text style={styles.photoRemoveText}>×</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  <Pressable
+                    testID={
+                      hasPhoto
+                        ? 'form-item-photo-change'
+                        : 'form-item-photo-pick'
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      hasPhoto
+                        ? strings.menu.itemPhotoChange
+                        : strings.menu.itemPhotoAdd
+                    }
+                    onPress={() => {
+                      void choosePhoto();
+                    }}
+                    disabled={photoBusy}
+                    {...focusHandlers(photoControlId)}
+                    style={({ pressed }) => [
+                      styles.uploadButton,
+                      pressed && !photoBusy ? styles.uploadButtonPressed : null,
+                      focusedControl === photoControlId
+                        ? styles.uploadButtonFocused
+                        : null,
+                      photoBusy ? styles.uploadButtonDisabled : null,
+                    ]}
+                  >
+                    <Text style={styles.uploadButtonText}>
+                      {hasPhoto
+                        ? strings.menu.itemPhotoChange
+                        : strings.menu.itemPhotoAdd}
+                    </Text>
+                    {photoBusy ? (
+                      <ActivityIndicator
+                        testID="form-item-photo-busy"
+                        size="small"
+                        color={theme.colors.accent}
+                      />
+                    ) : null}
+                  </Pressable>
+                </View>
+                <Text style={styles.photoHint} testID="form-item-photo-hint">
+                  {strings.menu.itemPhotoAddFormats}
+                </Text>
+              </>
+            ) : (
+              <Text
+                style={styles.photoNotice}
+                testID="form-item-photo-sync-off"
+              >
+                {strings.menu.itemPhotoSyncOff}
+              </Text>
+            )}
+            {photoError ? (
+              <Text style={styles.errorText} testID="form-item-photo-error">
+                {photoError}
+              </Text>
+            ) : null}
+          </View>
+
           <TextInputField
             label={strings.menu.itemNameLabel}
+            placeholder={strings.menu.itemNamePlaceholder}
             testID="form-item-name"
             errorTestID="form-error-name"
             value={name}
             error={errors.name}
             autoCapitalize="words"
             returnKeyType="next"
-            onFocus={() => setCategoryOpen(false)}
+            style={styles.field}
+            labelStyle={styles.inputLabel}
+            shellStyle={styles.inputShell}
+            focusShellStyle={styles.inputFocused}
+            inputStyle={styles.inputCentered}
             onChangeText={(text) => {
               setName(text);
               setErrors((current) => ({ ...current, name: undefined }));
@@ -221,31 +411,41 @@ export function ItemFormModal({
           />
           <TextInputField
             label={strings.menu.itemDescriptionLabel}
+            placeholder={strings.menu.itemDescriptionPlaceholder}
             testID="form-item-description"
             errorTestID="form-error-description"
             value={description}
             error={errors.description}
             multiline
             returnKeyType="next"
-            onFocus={() => setCategoryOpen(false)}
+            style={styles.field}
+            labelStyle={styles.inputLabel}
+            shellStyle={styles.multilineShell}
+            focusShellStyle={styles.inputFocused}
+            inputStyle={styles.multilineInput}
             onChangeText={(text) => {
               setDescription(text);
               setErrors((current) => ({ ...current, description: undefined }));
             }}
           />
-          <View style={styles.fieldRow}>
+          <View style={styles.fieldsRow}>
             <View style={styles.halfField}>
               <TextInputField
                 label={strings.menu.itemPriceLabel}
+                placeholder={strings.menu.itemPricePlaceholder}
                 testID="form-item-price"
                 errorTestID="form-error-price"
                 value={price}
-                error={errors.price}
+                error={visiblePriceError}
+                shellStyle={styles.inputShell}
+                focusShellStyle={styles.inputFocused}
+                inputStyle={styles.inputCentered}
                 keyboardType="numeric"
                 returnKeyType="done"
+                style={styles.field}
+                labelStyle={styles.inputLabel}
                 onSubmitEditing={submit}
                 selectTextOnFocus
-                onFocus={() => setCategoryOpen(false)}
                 onChangeText={(text) => {
                   setPrice(sanitizePriceInput(text));
                   setErrors((current) => ({ ...current, price: undefined }));
@@ -254,90 +454,191 @@ export function ItemFormModal({
             </View>
             <View style={styles.halfField}>
               <View style={styles.fieldBlock}>
-                <Text style={styles.label}>{strings.menu.itemMinQtyLabel}</Text>
-                <View style={styles.stepperSlot}>
-                  <QuantityStepper
-                    testID="form-item-min-qty"
-                    quantity={minQuantity}
-                    min={MIN_QTY_FLOOR}
-                    max={MIN_QTY_CEILING}
-                    onIncrement={() => {
-                      changeMinQuantity(minQuantity + 1);
-                    }}
-                    onDecrement={() => {
-                      changeMinQuantity(minQuantity - 1);
-                    }}
-                  />
-                </View>
-                {errors.minQty ? (
-                  <Text style={styles.errorText} testID="form-error-min-qty">
-                    {errors.minQty}
+                <Text style={styles.sectionLabel}>
+                  {strings.menu.itemQuantityLabel}
+                </Text>
+                <View style={styles.stepperShell} testID="form-item-qty">
+                  <Text
+                    testID="form-item-qty-count"
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    style={styles.quantityValue}
+                  >
+                    {quantity}
                   </Text>
-                ) : null}
-              </View>
-            </View>
-            <View style={styles.halfField}>
-              <View style={styles.fieldBlock}>
-                <Text style={styles.label}>{strings.menu.itemMaxQtyLabel}</Text>
-                <View style={styles.stepperSlot}>
-                  <QuantityStepper
-                    testID="form-item-max-qty"
-                    quantity={maxQuantity}
-                    min={MAX_QTY_FLOOR}
-                    max={MAX_QTY_CEILING}
-                    onIncrement={() => {
-                      changeMaxQuantity(maxQuantity + 1);
-                    }}
-                    onDecrement={() => {
-                      changeMaxQuantity(maxQuantity - 1);
-                    }}
-                  />
+                  <View style={styles.quantityDivider} />
+                  <Pressable
+                    testID="form-item-qty-decrement"
+                    accessibilityRole="button"
+                    accessibilityLabel="Decrease quantity"
+                    accessibilityState={{ disabled: atMinQuantity }}
+                    disabled={atMinQuantity}
+                    onPress={
+                      atMinQuantity
+                        ? undefined
+                        : () => {
+                            changeQuantity(quantity - 1);
+                          }
+                    }
+                    {...focusHandlers('qty-decrement')}
+                    style={({ pressed }) => [
+                      styles.quantityAction,
+                      atMinQuantity ? styles.quantityActionDisabled : null,
+                      focusedControl === 'qty-decrement' && !atMinQuantity
+                        ? styles.quantityActionFocused
+                        : null,
+                      pressed && !atMinQuantity
+                        ? styles.quantityActionPressed
+                        : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.quantitySymbol,
+                        atMinQuantity ? styles.quantitySymbolDisabled : null,
+                      ]}
+                    >
+                      −
+                    </Text>
+                  </Pressable>
+                  <View style={styles.quantityDivider} />
+                  <Pressable
+                    testID="form-item-qty-increment"
+                    accessibilityRole="button"
+                    accessibilityLabel="Increase quantity"
+                    accessibilityState={{ disabled: atMaxQuantity }}
+                    disabled={atMaxQuantity}
+                    onPress={
+                      atMaxQuantity
+                        ? undefined
+                        : () => {
+                            changeQuantity(quantity + 1);
+                          }
+                    }
+                    {...focusHandlers('qty-increment')}
+                    style={({ pressed }) => [
+                      styles.quantityAction,
+                      atMaxQuantity ? styles.quantityActionDisabled : null,
+                      focusedControl === 'qty-increment' && !atMaxQuantity
+                        ? styles.quantityActionFocused
+                        : null,
+                      pressed && !atMaxQuantity
+                        ? styles.quantityActionPressed
+                        : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.quantitySymbol,
+                        atMaxQuantity ? styles.quantitySymbolDisabled : null,
+                      ]}
+                    >
+                      +
+                    </Text>
+                  </Pressable>
                 </View>
-                {errors.maxQty ? (
-                  <Text style={styles.errorText} testID="form-error-max-qty">
-                    {errors.maxQty}
-                  </Text>
-                ) : null}
               </View>
             </View>
           </View>
-          <Text style={styles.label}>{strings.menu.itemCategoryLabel}</Text>
-          <AppSelect
-            triggerTestID="form-category"
-            accessibilityLabel={strings.menu.itemCategoryLabel}
-            boundsRef={sheetRef}
-            value={categoryId}
-            options={selectableCategories.map((category: MenuCategory) => ({
-              id: category.id,
-              label: category.label,
-            }))}
-            open={categoryOpen}
-            onOpenChange={setCategoryOpen}
-            onSelect={chooseCategory}
-          />
+
+          <View style={styles.fieldBlock}>
+            <Text style={styles.sectionLabel}>
+              {strings.menu.itemCategoryLabel}
+            </Text>
+            <View
+              style={styles.chipsRow}
+              testID="form-category"
+              accessibilityRole="radiogroup"
+              accessibilityLabel={strings.menu.itemCategoryLabel}
+            >
+              {selectableCategories.map((category: MenuCategory) => {
+                const selected = category.id === categoryId;
+                const controlId = `category-${category.id}`;
+                return (
+                  <Pressable
+                    key={category.id}
+                    testID={`form-category-option-${category.id}`}
+                    accessibilityRole="radio"
+                    accessibilityLabel={category.label}
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      chooseCategory(category.id);
+                    }}
+                    {...focusHandlers(controlId)}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      selected ? styles.chipSelected : null,
+                      focusedControl === controlId ? styles.chipFocused : null,
+                      pressed ? styles.chipPressed : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.chipLabel,
+                        selected ? styles.chipLabelSelected : null,
+                      ]}
+                    >
+                      {category.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
         </ScrollView>
+
         <View style={styles.actionsRow}>
           <Pressable
             testID="form-cancel"
+            accessibilityRole="button"
+            accessibilityLabel={strings.menu.cancel}
             onPress={onClose}
-            style={styles.button}
+            {...focusHandlers('cancel')}
+            style={({ pressed }) => [
+              styles.button,
+              focusedControl === 'cancel' ? styles.buttonFocused : null,
+              pressed ? styles.buttonPressed : null,
+            ]}
           >
             <Text style={styles.buttonLabel}>{strings.menu.cancel}</Text>
           </Pressable>
           <Pressable
             testID="form-save"
-            accessibilityState={{ disabled: !canSave }}
-            disabled={!canSave}
+            accessibilityRole="button"
+            accessibilityLabel={
+              openedMode ? strings.menu.saveItem : strings.menu.createItem
+            }
+            accessibilityState={{
+              disabled: saveDisabled,
+              busy: photoBusy || saving,
+            }}
+            disabled={saveDisabled}
             onPress={submit}
-            style={[
+            {...focusHandlers('save')}
+            style={({ pressed }) => [
               styles.button,
               styles.primaryButton,
-              !canSave ? styles.primaryButtonDisabled : null,
+              focusedControl === 'save' && !saveDisabled
+                ? styles.buttonFocused
+                : null,
+              saveDisabled ? styles.primaryButtonDisabled : null,
+              pressed && !saveDisabled ? styles.buttonPressed : null,
             ]}
           >
-            <Text style={[styles.buttonLabel, styles.primaryLabel]}>
-              {openedMode ? strings.menu.saveItem : strings.menu.createItem}
-            </Text>
+            {saving ? (
+              <ActivityIndicator color={theme.colors.textOnAccent} />
+            ) : (
+              <Text
+                style={[
+                  styles.buttonLabel,
+                  styles.primaryLabel,
+                  !canSave ? styles.primaryLabelDisabled : null,
+                ]}
+              >
+                {openedMode ? strings.menu.saveItem : strings.menu.createItem}
+              </Text>
+            )}
           </Pressable>
         </View>
       </View>

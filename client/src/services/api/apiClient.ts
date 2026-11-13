@@ -7,8 +7,7 @@ export type ApiErrorCode =
   | 'FORBIDDEN'
   | 'CONFLICT'
   | 'NOT_FOUND'
-  | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
+  | 'UNPROCESSABLE'
   | 'INTERNAL'
   | 'NETWORK'
   | 'UNKNOWN';
@@ -32,13 +31,25 @@ interface ErrorEnvelope {
   };
 }
 
-export function getApiBaseUrl(): string {
+function getApiBaseUrl(): string {
   return apiBaseUrl();
 }
 
 function buildUrl(path: string): string {
   const base = getApiBaseUrl().replace(/\/+$/, '');
   return `${base}${path}`;
+}
+
+function isAbortError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const name = 'name' in error ? String(error.name) : '';
+  if (name === 'AbortError') {
+    return true;
+  }
+  const message = 'message' in error ? String(error.message) : '';
+  return /abort/i.test(message);
 }
 
 async function parseBody(response: Response): Promise<unknown> {
@@ -87,8 +98,10 @@ async function request<T>(
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  } catch {
-    emitNetworkRequestFailed();
+  } catch (error) {
+    if (!isAbortError(error)) {
+      emitNetworkRequestFailed();
+    }
     throw new ApiError(0, 'NETWORK', 'Network request failed');
   }
 

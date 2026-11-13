@@ -25,7 +25,11 @@ jest.mock('../../menu/context/MenuDataContext', () => ({
 }));
 
 jest.mock('../../toast/context/ToastContext', () => ({
-  useToast: () => ({ show: jest.fn(), dismiss: jest.fn() }),
+  useToast: () => ({
+    show: jest.fn(),
+    dismiss: jest.fn(),
+    isActive: () => false,
+  }),
 }));
 
 function makeMenuItem(overrides: Partial<MenuItem> = {}): MenuItem {
@@ -274,10 +278,8 @@ describe('CartMenuSync', () => {
       await renderSync();
       await act(async () => {});
 
-      // First run strips the seeded entry and persists the flag.
       mockRemove.mockClear();
 
-      // Remount (fresh session): the flag now stops the sweep.
       setup({ 'item-min': 2 }, items);
       await renderSync();
       await act(async () => {});

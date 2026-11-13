@@ -9,9 +9,14 @@ const mockStoreOwnSession = jest.fn();
 const mockMarkSessionInvalidated = jest.fn();
 const mockClearOwnSession = jest.fn();
 const mockGetDeviceFCMToken = jest.fn();
+const mockGetDeviceId = jest.fn();
 
 jest.mock('../../notifications/hooks/useFCMToken', () => ({
   getDeviceFCMToken: (...args: unknown[]) => mockGetDeviceFCMToken(...args),
+}));
+
+jest.mock('../services/deviceIdentity', () => ({
+  getDeviceId: (...args: unknown[]) => mockGetDeviceId(...args),
 }));
 
 jest.mock('../services/sessionService', () => ({
@@ -73,6 +78,7 @@ describe('useSessionConflict', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetDeviceFCMToken.mockResolvedValue(null);
+    mockGetDeviceId.mockResolvedValue('device-1');
   });
 
   afterEach(() => {
@@ -114,7 +120,7 @@ describe('useSessionConflict', () => {
         createdAt: '2026-08-26T10:00:00.000Z',
         lastActiveAt: '2026-08-26T10:05:00.000Z',
       });
-      expect(mockClearOwnSession).toHaveBeenCalledWith('uid-1');
+      expect(mockClearOwnSession).not.toHaveBeenCalled();
     });
 
     it('sets error when check fails', async () => {
@@ -306,7 +312,7 @@ describe('useSessionConflict', () => {
 
       expect(mockCheckSession).not.toHaveBeenCalled();
       expect(mockStoreOwnSession).not.toHaveBeenCalled();
-      expect(mockClearOwnSession).toHaveBeenCalledWith('uid-1');
+      expect(mockClearOwnSession).not.toHaveBeenCalled();
       expect(harness.state.conflictInfo).toBeNull();
     });
   });

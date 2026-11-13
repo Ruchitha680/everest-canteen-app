@@ -1,7 +1,10 @@
 import { act } from 'react';
+import { StyleSheet } from 'react-native';
 import renderer from 'react-test-renderer';
 import { ThemeProvider } from '../../theme/ThemeProvider';
+import { getTheme } from '../../theme/theme';
 import { SegmentedToggle } from './SegmentedToggle';
+import { createSegmentOverrides } from './SegmentedToggle.styles';
 
 const OPTIONS = [
   { key: 'ongoing', label: 'On going' },
@@ -44,5 +47,39 @@ describe('SegmentedToggle', () => {
     });
 
     expect(onChange).toHaveBeenCalledWith('delivered');
+  });
+});
+
+describe('createSegmentOverrides', () => {
+  it('paints the active segment with the brand accent', () => {
+    const theme = getTheme('light');
+    const overrides = createSegmentOverrides(theme);
+    const active = StyleSheet.flatten(overrides.segmentActive);
+    const track = StyleSheet.flatten(overrides.track);
+
+    expect(active.backgroundColor).toBe(theme.colors.accent);
+    expect(active.borderRadius).toBe(theme.radius.pillControl);
+    expect(track.borderRadius).toBe(theme.radius.pillControl);
+    expect(track.borderWidth).toBe(1);
+    expect(track.borderColor).toBe(theme.colors.textOnSurface);
+    expect(active.shadowOpacity).toBeUndefined();
+    expect(StyleSheet.flatten(overrides.labelActive).color).toBe(
+      theme.colors.onPrimary,
+    );
+  });
+
+  it('keeps the accent active segment readable in dark mode', () => {
+    const theme = getTheme('dark');
+    const overrides = createSegmentOverrides(theme);
+
+    expect(StyleSheet.flatten(overrides.track).borderColor).toBe(
+      theme.colors.textOnSurface,
+    );
+    expect(StyleSheet.flatten(overrides.segmentActive).backgroundColor).toBe(
+      theme.colors.accent,
+    );
+    expect(StyleSheet.flatten(overrides.labelActive).color).toBe(
+      theme.colors.onPrimary,
+    );
   });
 });

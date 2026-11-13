@@ -1,21 +1,26 @@
 import { Platform } from 'react-native';
 
+import strings from '../../../constants/strings.json';
 import { palette } from '../../../theme/colors';
 import type {
   CheckoutConfirmation,
+  CheckoutPrefill,
   CheckoutResult,
   CheckoutSession,
 } from '../types';
 
 const CHECKOUT_JS_URL =
   'https://checkout.razorpay.com/v1/checkout.js?v=everest-canteen-2';
+const WEB_CHECKOUT_BACKDROP_COLOR = palette.transparent;
 
-// UPI redirects to an external app and only fires the success handler on
-// return, so a genuine success needs a grace window that covers that
-// round-trip. Dismissal alone is NOT a failure: after the grace window it
-// resolves as 'unconfirmed' so the caller waits on the server webhook
-// authority instead of falsely cancelling a real charge.
 const ONDISMISS_GRACE_MS = 10_000;
+
+const CHECKOUT_SETTLE_TIMEOUT_MS = 180_000;
+
+export interface OpenCheckoutOptions {
+  onOpen?: () => void;
+  onDismiss?: () => void;
+}
 
 type WebRazorpayInstance = {
   open: () => void;
@@ -27,7 +32,8 @@ type WebRazorpayOptions = {
   amount: number;
   currency: string;
   name: string;
-  theme: { color: string };
+  prefill?: CheckoutPrefill;
+  theme: { color: string; backdrop_color: string };
   handler: (response: CheckoutConfirmation) => void;
   modal: { ondismiss: () => void };
 };
@@ -97,8 +103,7 @@ function nativeErrorToResult(err: unknown): CheckoutResult {
   ) {
     return {
       kind: 'failed',
-      message:
-        'Payment module is not available in Expo Go. Please use a development build to test payments.',
+      message: strings.payments.razorpayUnavailable,
     };
   }
   return {
@@ -111,7 +116,6 @@ async function openNativeCheckout(
   session: CheckoutSession,
 ): Promise<CheckoutResult> {
   try {
-    // Lazy require keeps the native module off web paths and works under Jest.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const RazorpayNative = require('react-native-razorpay') as {
       default: {
@@ -121,8 +125,7 @@ async function openNativeCheckout(
     if (!RazorpayNative?.default) {
       return {
         kind: 'failed',
-        message:
-          'Payment module is not available in Expo Go. Please use a development build to test payments.',
+        message: strings.payments.razorpayUnavailable,
       };
     }
     const response = await RazorpayNative.default.open({
@@ -131,6 +134,7 @@ async function openNativeCheckout(
       amount: session.amountPaise,
       currency: session.currency,
       name: 'E-Canteen',
+      ...(session.prefill ? { prefill: session.prefill } : {}),
       theme: { color: palette.brandYellow },
     });
     return {
@@ -156,7 +160,7 @@ function loadCheckoutScript(): Promise<void> {
       script.onload = () => resolve();
       script.onerror = () => {
         checkoutScriptPromise = null;
-        reject(new Error('Failed to load Razorpay checkout'));
+        reject(new Error(strings.payments.checkoutUnavailable));
       };
       document.head.appendChild(script);
     });
@@ -166,6 +170,7 @@ function loadCheckoutScript(): Promise<void> {
 
 async function openWebCheckout(
   session: CheckoutSession,
+  options: OpenCheckoutOptions,
 ): Promise<CheckoutResult> {
   try {
     await loadCheckoutScript();
@@ -177,18 +182,22 @@ async function openWebCheckout(
   }
 
   if (!window.Razorpay) {
-    return { kind: 'failed', message: 'Razorpay checkout unavailable' };
+    return { kind: 'failed', message: strings.payments.checkoutUnavailable };
   }
 
   return new Promise<CheckoutResult>((resolve) => {
     const RazorpayCtor = window.Razorpay;
     if (!RazorpayCtor) {
-      resolve({ kind: 'failed', message: 'Razorpay checkout unavailable' });
+      resolve({
+        kind: 'failed',
+        message: strings.payments.checkoutUnavailable,
+      });
       return;
     }
 
     let settled = false;
     let dismissTimer: ReturnType<typeof setTimeout> | null = null;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
     const settle = (result: CheckoutResult) => {
       if (settled) {
         return;
@@ -197,6 +206,10 @@ async function openWebCheckout(
       if (dismissTimer !== null) {
         clearTimeout(dismissTimer);
         dismissTimer = null;
+      }
+      if (settleTimer !== null) {
+        clearTimeout(settleTimer);
+        settleTimer = null;
       }
       resolve(result);
     };
@@ -207,16 +220,24 @@ async function openWebCheckout(
       amount: session.amountPaise,
       currency: session.currency,
       name: 'E-Canteen',
-      theme: { color: palette.brandYellow },
+      ...(session.prefill ? { prefill: session.prefill } : {}),
+      theme: {
+        color: palette.brandYellow,
+        backdrop_color: WEB_CHECKOUT_BACKDROP_COLOR,
+      },
       handler: (response) =>
         settle({ kind: 'success', confirmation: toConfirmation(response) }),
       modal: {
         ondismiss: () => {
+          if (settled) {
+            return;
+          }
+          options.onDismiss?.();
           dismissTimer = setTimeout(
             () =>
               settle({
                 kind: 'unconfirmed',
-                message: 'Payment status is being confirmed.',
+                message: strings.payments.paymentStatusBeingConfirmed,
               }),
             ONDISMISS_GRACE_MS,
           );
@@ -227,18 +248,28 @@ async function openWebCheckout(
       const res = response as { error?: { description?: string } };
       settle({
         kind: 'failed',
-        message: res.error?.description ?? 'Payment failed',
+        message: res.error?.description ?? strings.payments.paymentFailed,
       });
     });
     checkout.open();
+    options.onOpen?.();
+    settleTimer = setTimeout(
+      () =>
+        settle({
+          kind: 'unconfirmed',
+          message: strings.payments.paymentStatusBeingConfirmed,
+        }),
+      CHECKOUT_SETTLE_TIMEOUT_MS,
+    );
   });
 }
 
 export function openCheckout(
   session: CheckoutSession,
+  options: OpenCheckoutOptions = {},
 ): Promise<CheckoutResult> {
   if (Platform.OS === 'android') {
     return openNativeCheckout(session);
   }
-  return openWebCheckout(session);
+  return openWebCheckout(session, options);
 }

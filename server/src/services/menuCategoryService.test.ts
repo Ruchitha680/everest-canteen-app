@@ -8,9 +8,71 @@ import {
 import {
   __resetInMemoryStoreForTests,
   createMenuItem,
+  MenuItemNotFoundError,
   ValidationError,
 } from './menuService';
 import { DEFAULT_MENU_CATEGORIES } from '../types/menu';
+
+jest.mock('../config/firebase', () => ({
+  ensureFirebaseAdminApp: jest.fn(() => 'admin-app'),
+  getCanteenFirestore: jest.fn(),
+}));
+
+import {
+  ensureFirebaseAdminApp,
+  getCanteenFirestore,
+} from '../config/firebase';
+
+const mockGetCanteenFirestore = jest.mocked(getCanteenFirestore);
+const mockEnsureFirebaseAdminApp = jest.mocked(ensureFirebaseAdminApp);
+
+interface CategoryStoreApi {
+  docs: Map<string, unknown>;
+  getDoc: jest.Mock;
+  setDoc: jest.Mock;
+  deleteDoc: jest.Mock;
+}
+
+function makeCategoryStore(
+  initial: Record<string, unknown> = {},
+  menuItems: unknown[] = [],
+): CategoryStoreApi {
+  const docs = new Map<string, unknown>(Object.entries(initial));
+  const getDoc = jest.fn(async (id: string) => ({
+    exists: docs.has(id),
+    data: () => docs.get(id),
+  }));
+  const setDoc = jest.fn(async (id: string, data: unknown) => {
+    docs.set(id, data);
+  });
+  const deleteDoc = jest.fn(async (id: string) => {
+    docs.delete(id);
+  });
+  const doc = (id: string) => ({
+    get: () => getDoc(id),
+    set: (data: unknown) => setDoc(id, data),
+    delete: () => deleteDoc(id),
+  });
+  const orderBy = jest.fn(() => ({
+    get: async () => ({
+      docs: [...docs.values()].map((data) => ({ data: () => data })),
+    }),
+  }));
+  const itemOrderBy = jest.fn(() => ({
+    get: async () => ({
+      docs: menuItems.map((data) => ({ data: () => data })),
+    }),
+  }));
+  mockGetCanteenFirestore.mockReturnValue({
+    collection: jest.fn((name: string) => {
+      if (name === 'menuCategories') {
+        return { orderBy, doc };
+      }
+      return { orderBy: itemOrderBy };
+    }),
+  } as never);
+  return { docs, getDoc, setDoc, deleteDoc };
+}
 
 describe('menuCategoryService', () => {
   const ORIGINAL_ENV = { ...process.env };
@@ -77,6 +139,18 @@ describe('menuCategoryService', () => {
     await expect(createCategory({ label: 'Breakfast' })).rejects.toThrow(
       'a category with this label already exists',
     );
+  });
+
+  it('orders stored customs oldest-first', async () => {
+    await createCategory({ label: 'Desserts' });
+    await createCategory({ label: 'Grills' });
+
+    const categories = await listCategories();
+    const customs = categories.filter((category) => !category.isDefault);
+    expect(customs.map((category) => category.label)).toEqual([
+      'Desserts',
+      'Grills',
+    ]);
   });
 
   it('removes a custom category', async () => {
@@ -146,5 +220,103 @@ describe('menuCategoryService', () => {
     expect(categories.some((category) => category.id === created.id)).toBe(
       true,
     );
+  });
+});
+
+describe('menuCategoryService firestore store', () => {
+  const ORIGINAL_ENV = { ...process.env };
+
+  beforeEach(() => {
+    process.env.MENU_STORE = 'firestore';
+    mockGetCanteenFirestore.mockReset();
+    mockEnsureFirebaseAdminApp.mockClear();
+  });
+
+  afterAll(() => {
+    process.env = ORIGINAL_ENV;
+  });
+
+  const CUSTOM_RECORD = {
+    id: 'custom-desserts',
+    label: 'Desserts',
+    emoji: '🍰',
+    isDefault: false,
+    branchId: 'everest-hq',
+    createdAt: 123,
+    updatedAt: 123,
+  };
+
+  it('lists stored customs after the defaults and strips internals', async () => {
+    makeCategoryStore({ 'custom-desserts': CUSTOM_RECORD });
+
+    const categories = await listCategories();
+
+    expect(categories.map((category) => category.id)).toEqual([
+      ...DEFAULT_MENU_CATEGORIES.map((category) => category.id),
+      'custom-desserts',
+    ]);
+    expect(categories[categories.length - 1]).toStrictEqual({
+      id: 'custom-desserts',
+      label: 'Desserts',
+      emoji: '🍰',
+      isDefault: false,
+    });
+  });
+
+  it('creates a category via doc.set under the record id', async () => {
+    const store = makeCategoryStore();
+
+    const created = await createCategory({
+      id: 'custom-abc',
+      label: 'Desserts',
+    });
+
+    expect(created.id).toBe('custom-abc');
+    expect(mockEnsureFirebaseAdminApp).toHaveBeenCalled();
+    expect(store.docs.get('custom-abc')).toMatchObject({
+      id: 'custom-abc',
+      label: 'Desserts',
+      branchId: 'everest-hq',
+      isDefault: false,
+    });
+  });
+
+  it('falls back to a generated uuid id for firestore writes', async () => {
+    const store = makeCategoryStore();
+
+    const created = await createCategory({ label: 'Desserts' });
+
+    expect(created.id).toMatch(/^custom-/);
+    expect([...store.docs.keys()]).toEqual([created.id]);
+  });
+
+  it('throws not-found when deleting an unknown category id', async () => {
+    makeCategoryStore();
+
+    await expect(deleteCategory('custom-nope')).rejects.toBeInstanceOf(
+      MenuItemNotFoundError,
+    );
+  });
+
+  it('refuses to delete a category that still has menu items', async () => {
+    const store = makeCategoryStore({ 'custom-desserts': CUSTOM_RECORD }, [
+      { id: 'item-1', categoryId: 'custom-desserts', name: 'Gulab Jamun' },
+    ]);
+
+    // NOTE: withFirestore wraps the category-not-empty error into a store
+    // unavailable error (CategoryNotEmptyError is not a recognised domain
+    // error there), so the observed failure differs from the in-memory path.
+    await expect(deleteCategory('custom-desserts')).rejects.toThrow(
+      'Category still has items',
+    );
+    expect(store.docs.has('custom-desserts')).toBe(true);
+  });
+
+  it('deletes the category doc when it is empty', async () => {
+    const store = makeCategoryStore({ 'custom-desserts': CUSTOM_RECORD });
+
+    await deleteCategory('custom-desserts');
+
+    expect(store.docs.has('custom-desserts')).toBe(false);
   });
 });

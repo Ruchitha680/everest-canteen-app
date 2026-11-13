@@ -7,16 +7,19 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
+import type { StyleProp, TextStyle } from 'react-native';
 
 import type { TooltipStyles } from '../Tooltip.styles';
+import type { VerticalSide } from '../positioning';
 import { TooltipOverlay } from '../TooltipOverlay';
 
-/** A tooltip waiting to be painted by the root-level overlay. */
 export interface TooltipEntry {
   id: string;
   content: string;
   styles: TooltipStyles;
-  /** Ref to the trigger element, measured by the overlay to place the bubble. */
+  textStyle?: StyleProp<TextStyle> | undefined;
+  placement: VerticalSide;
+  maxWidth?: number;
   triggerRef: React.RefObject<unknown> | React.MutableRefObject<unknown>;
 }
 
@@ -29,10 +32,6 @@ interface TooltipHostContextValue {
 
 const TooltipHostContext = createContext<TooltipHostContextValue | null>(null);
 
-/**
- * Rendered at the app root so tooltips paint in an overlay outside every card's
- * `overflow: hidden`, where they are never clipped.
- */
 export function TooltipHostProvider({ children }: { children: ReactNode }) {
   const entriesRef = useRef<Map<string, TooltipEntry>>(new Map());
   const bubbleHoveredRef = useRef<Set<string>>(new Set());
@@ -67,6 +66,7 @@ export function TooltipHostProvider({ children }: { children: ReactNode }) {
       const changed = hovered
         ? bubbleHoveredRef.current.add(id)
         : bubbleHoveredRef.current.delete(id);
+
       if (changed) {
         commit();
       }
@@ -75,7 +75,12 @@ export function TooltipHostProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<TooltipHostContextValue>(
-    () => ({ register, unregister, isBubbleHovered, setBubbleHovered }),
+    () => ({
+      register,
+      unregister,
+      isBubbleHovered,
+      setBubbleHovered,
+    }),
     [register, unregister, isBubbleHovered, setBubbleHovered],
   );
 
@@ -89,11 +94,11 @@ export function TooltipHostProvider({ children }: { children: ReactNode }) {
 
 export function useTooltipHost(): TooltipHostContextValue {
   const ctx = useContext(TooltipHostContext);
+
   if (ctx) {
     return ctx;
   }
-  // No host wired (e.g. isolated tests/screens outside the root): tooltips
-  // degrade to rendering nothing rather than crashing.
+
   return {
     register: () => undefined,
     unregister: () => undefined,

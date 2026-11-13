@@ -1,4 +1,6 @@
-import { Text, type TextStyle, View } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useMemo } from 'react';
+import { type TextStyle, View } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './CenteredState.styles';
@@ -11,7 +13,6 @@ interface CenteredStateProps {
   messageStyle?: TextStyle;
 }
 
-/** Shared centered emoji + message block for empty and paused states. */
 export function CenteredState({
   emoji,
   message,
@@ -20,7 +21,7 @@ export function CenteredState({
   messageStyle,
 }: CenteredStateProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.container} testID={testID}>

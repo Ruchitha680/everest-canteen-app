@@ -1,5 +1,6 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
+import { ScreenTransition } from '../src/components/ScreenTransition/ScreenTransition';
 import { AuthGuard } from '../src/features/auth/components/AuthGuard/AuthGuard';
 import { isRole, type Role } from '../src/features/auth/types';
 import { useSession } from '../src/features/auth/context/SessionContext';
@@ -12,9 +13,11 @@ import { ProfileScreen } from '../src/features/profile/components/ProfileScreen/
  */
 export default function ProfileRoute() {
   return (
-    <AuthGuard>
-      <ProfileGate />
-    </AuthGuard>
+    <ScreenTransition>
+      <AuthGuard>
+        <ProfileGate />
+      </AuthGuard>
+    </ScreenTransition>
   );
 }
 

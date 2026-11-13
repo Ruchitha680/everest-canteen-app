@@ -1,4 +1,6 @@
-import { ActivityIndicator, Modal, Text, View } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useMemo } from 'react';
+import { ActivityIndicator, Modal, View } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './TicketDetailsModal.styles';
@@ -8,18 +10,12 @@ interface LoadingOverlayProps {
   onRequestClose?: () => void;
 }
 
-/**
- * Full-screen loader shown while ticket details are fetched. Rendered in a
- * transparent native Modal so it dims the entire screen (header and tab bar
- * included) on every platform; the details card mounts only once content is
- * ready, so the loader and the card never overlap.
- */
 export function LoadingOverlay({
   a11yLabel,
   onRequestClose,
 }: LoadingOverlayProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   return (
     <Modal
       transparent

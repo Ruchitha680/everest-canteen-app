@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useEffect, useMemo, useRef } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { TicketCategory } from '../../types';
@@ -19,7 +20,7 @@ export function TicketCategoryTabs({
   isCompact: _isCompact,
 }: TicketCategoryTabsProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const scrollRef = useRef<ScrollView>(null);
   const pillOffsets = useRef<Record<string, number>>({});
 

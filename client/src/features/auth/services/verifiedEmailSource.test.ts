@@ -1,12 +1,17 @@
 import type { VerifiedEmailSource } from '../types';
 import {
+  clearPendingAuthLink,
   clearVerifiedEmail,
   clearPendingRegistrationEmail,
+  consumePendingAuthLink,
   consumePendingRegistrationEmail,
   createSessionVerifiedEmailSource,
   createStaticVerifiedEmailSource,
   hasObservedUnverified,
   markUnverifiedObservation,
+  peekPendingAuthLink,
+  peekPendingRegistrationEmail,
+  rememberPendingAuthLink,
   rememberPendingRegistrationEmail,
   sessionVerifiedEmailSource,
   setVerifiedEmail,
@@ -102,5 +107,77 @@ describe('unverified observation marker', () => {
 
     clearPendingRegistrationEmail();
     expect(hasObservedUnverified()).toBe(false);
+  });
+});
+
+describe('pending auth link', () => {
+  afterEach(() => {
+    clearPendingAuthLink();
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+  });
+
+  it('remembers, peeks, and consumes an auth link exactly once', () => {
+    rememberPendingAuthLink('everest://auth#link');
+
+    expect(peekPendingAuthLink()).toBe('everest://auth#link');
+    expect(consumePendingAuthLink()).toBe('everest://auth#link');
+    expect(peekPendingAuthLink()).toBeNull();
+    expect(consumePendingAuthLink()).toBeNull();
+  });
+
+  it('clears the pending auth link', () => {
+    rememberPendingAuthLink('everest://auth#link');
+    clearPendingAuthLink();
+
+    expect(peekPendingAuthLink()).toBeNull();
+  });
+
+  it('falls back to storage when the in-memory cache is cold', () => {
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: jest.fn(() => 'everest://auth#stored'),
+      setItem: jest.fn(),
+      removeItem: jest.fn(),
+    };
+
+    expect(peekPendingAuthLink()).toBe('everest://auth#stored');
+  });
+});
+
+describe('storage failures (private mode)', () => {
+  afterEach(() => {
+    clearPendingAuthLink();
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+  });
+
+  it('falls back to memory-safe nulls when localStorage throws', () => {
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: jest.fn(() => {
+        throw new Error('blocked');
+      }),
+      setItem: jest.fn(() => {
+        throw new Error('blocked');
+      }),
+      removeItem: jest.fn(() => {
+        throw new Error('blocked');
+      }),
+    };
+
+    consumePendingRegistrationEmail();
+    clearPendingRegistrationEmail();
+    clearVerifiedEmail();
+
+    expect(peekPendingRegistrationEmail()).toBeNull();
+    expect(peekPendingAuthLink()).toBeNull();
+    expect(consumePendingAuthLink()).toBeNull();
+    expect(hasObservedUnverified()).toBe(false);
+
+    rememberPendingRegistrationEmail('alice@everest.engineering');
+    expect(peekPendingRegistrationEmail()).toBe('alice@everest.engineering');
+
+    rememberPendingAuthLink('everest://auth#mem');
+    expect(peekPendingAuthLink()).toBe('everest://auth#mem');
+
+    markUnverifiedObservation();
+    expect(hasObservedUnverified()).toBe(true);
   });
 });

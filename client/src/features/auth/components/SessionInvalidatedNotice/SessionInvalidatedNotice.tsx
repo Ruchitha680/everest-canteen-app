@@ -1,11 +1,12 @@
-import { Pressable, Text, View } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useMemo } from 'react';
+import { Pressable, View } from 'react-native';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { createStyles } from './SessionInvalidatedNotice.styles';
 
 interface SessionInvalidatedNoticeProps {
-  /** Confirms the notice so the member can proceed to sign back in. */
   onDismiss: () => void;
 }
 
@@ -13,7 +14,7 @@ export function SessionInvalidatedNotice({
   onDismiss,
 }: SessionInvalidatedNoticeProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.overlay} testID="session-invalidated-notice">

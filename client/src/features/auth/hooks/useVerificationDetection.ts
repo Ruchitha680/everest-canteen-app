@@ -4,11 +4,11 @@ import {
   checkEmailAvailability,
   checkRegistrationStatus,
 } from '../../../services/registrationApi';
+import { logger } from '../../../utils/logger';
 import {
   clearPendingRegistrationEmail,
   clearVerifiedEmail,
   consumePendingRegistrationEmail,
-  hasObservedUnverified,
   markUnverifiedObservation,
   peekPendingRegistrationEmail,
   setVerifiedEmail,
@@ -238,19 +238,18 @@ export function useVerificationDetection({
       if (status !== 'verified') {
         return;
       }
-      if (!hasObservedUnverified()) {
-        if (optionsRef.current.active) {
-          try {
-            await resolveRegistrationSessionOutcome(email);
-          } catch {}
-        } else {
-          seenVerifiedRef.current = true;
-        }
+      if (!optionsRef.current.active) {
+        seenVerifiedRef.current = true;
         return;
       }
       try {
         await resolveRegistrationSessionOutcome(email);
-      } catch {}
+      } catch (error) {
+        logger.warn(
+          'Could not record the verified registration outcome; it stays pending',
+          error,
+        );
+      }
     } finally {
       inFlightRef.current = false;
     }

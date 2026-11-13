@@ -1,15 +1,8 @@
-import { Platform } from 'react-native';
-
 import type { MenuItem, MenuCategory } from '../types';
 import {
-  realtimeMenuSupported,
   subscribeRemoteMenu,
   subscribeRemoteMenuCategories,
 } from './menuRealtime';
-
-jest.mock('react-native', () => ({
-  Platform: { OS: 'web' },
-}));
 
 type SnapshotHandler = (snapshot: {
   docs: Array<{ id: string; data: () => unknown }>;
@@ -55,19 +48,8 @@ const RECORD = {
 };
 
 describe('menuRealtime', () => {
-  const ORIGINAL_ENV = { ...process.env };
-
   beforeEach(() => {
-    Platform.OS = 'web';
-    process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = 'on';
-  });
-
-  afterEach(() => {
-    process.env = ORIGINAL_ENV;
-  });
-
-  it('is supported on web when remote sync is on', () => {
-    expect(realtimeMenuSupported()).toBe(true);
+    jest.clearAllMocks();
   });
 
   it('delivers mapped items and strips internal record fields', () => {

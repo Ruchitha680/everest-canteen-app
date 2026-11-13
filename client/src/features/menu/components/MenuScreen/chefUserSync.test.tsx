@@ -16,14 +16,14 @@ import {
   useMenuData,
 } from '../../context/MenuDataContext';
 
-/** A real seeded item so both roles observe the same shared record. */
 const CHEF_ITEM: MenuItem = {
   id: 'lunch-veg-biryani',
   categoryId: 'lunch',
   name: 'Veg Biryani',
   description: 'Aromatic biryani with garden vegetables.',
   price: 70,
-  imageUrl: '/images/food/lunch-veg-biryani.jpg',
+  imageUrl:
+    'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Flunch-veg-biryani.jpg?alt=media',
   isAvailable: true,
   minQuantity: null,
 };
@@ -91,7 +91,6 @@ function userState(tree: renderer.ReactTestRenderer): string {
   return String(tree.root.findByProps({ testID: 'user-view' }).props.children);
 }
 
-/** Adds a brand-new custom item, then exposes per-item edit/delete controls. */
 function CustomCrudDriver() {
   const { items, saveItem, deleteItem } = useMenuData();
   return (
@@ -141,7 +140,6 @@ function CustomCrudDriver() {
   );
 }
 
-/** Minimal shape of react-test-renderer's serialized output tree. */
 interface RenderNode {
   props?: Record<string, unknown>;
   children?: unknown[];
@@ -160,7 +158,6 @@ function findNodeByTestID(
   node: unknown,
   match: (id: string) => boolean,
 ): RenderNode | null {
-  // A fragment root serializes as an array of sibling nodes.
   if (Array.isArray(node)) {
     for (const child of node) {
       const found = findNodeByTestID(child, match);
@@ -220,7 +217,6 @@ describe('chef edits reflect on the user view (same session)', () => {
           </MenuDataProvider>
         </ThemeProvider>,
       );
-      // Let the storage-restore effect settle before any interaction.
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -294,15 +290,9 @@ describe('chef edits reflect on the user view (same session)', () => {
   });
 });
 
-/**
- * Mirrors two browser tabs: each mounts its own MenuDataProvider over the
- * same persisted store, and the only bridge between them is the `storage`
- * event the browser delivers to every tab except the writer.
- */
 describe('chef changes reach an independent user tab via storage events', () => {
   const originalOS = Platform.OS;
 
-  // The bridged-tab contract only exists on web; jest-expo defaults to ios.
   beforeAll(() => {
     Platform.OS = 'web';
   });
@@ -327,11 +317,10 @@ describe('chef changes reach an independent user tab via storage events', () => 
     return tree;
   }
 
-  /** Stands in for the browser notifying other tabs about a storage write. */
   async function deliverStorageEvent(): Promise<void> {
     await act(async () => {
       window.dispatchEvent(
-        new StorageEvent('storage', { key: 'menu.items.v1' }),
+        new StorageEvent('storage', { key: 'menu.items.v2' }),
       );
       await Promise.resolve();
       await Promise.resolve();
@@ -528,8 +517,6 @@ describe('chef changes reach an independent user tab via storage events', () => 
       chefTab.root.findByProps({ children: 'driver-add' }).props.onPress();
     });
 
-    // A reload discards all JS state; the replacement tab rebuilds purely
-    // from persisted storage.
     await act(async () => {
       chefTab.unmount();
     });
@@ -560,11 +547,6 @@ function StatusUserView() {
   return <Text testID="user-status-view">{status}</Text>;
 }
 
-/**
- * The Open/Paused toggle follows the same bridged-tab contract: the chef
- * flips it in one tab, every other tab lands on the paused state without a
- * reload (and resumes just as instantly).
- */
 describe('the chef Open/Paused toggle reaches an independent user tab', () => {
   const originalOS = Platform.OS;
 
@@ -633,7 +615,6 @@ describe('the chef Open/Paused toggle reaches an independent user tab', () => {
     await deliverStatusStorageEvent();
     expect(shownStatus(userTab)).toBe('paused');
 
-    // Toggling back on restores normal browsing everywhere.
     jest.useFakeTimers();
     await act(async () => {
       chefTab.root

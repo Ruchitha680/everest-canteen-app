@@ -3,7 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { MenuItem } from '../types';
 import {
-  REMOTE_POLL_INTERVAL_MS,
   fetchAndCacheRemoteItems,
   loadMenuItems,
   saveMenuItems,
@@ -22,14 +21,9 @@ jest.mock('react-native', () => ({
 }));
 
 const mockSubscribeRemoteMenu = jest.fn((..._args: unknown[]) => jest.fn());
-const mockRealtimeSupported = jest.fn(() => false);
 
 jest.mock('./menuRealtime', () => ({
-  realtimeMenuSupported: () => mockRealtimeSupported(),
   subscribeRemoteMenu: (...args: unknown[]) => mockSubscribeRemoteMenu(...args),
-  realtimeMenuItemsSSESupported: () => false,
-  subscribeRemoteMenuItemsSSE: (...args: unknown[]) =>
-    mockSubscribeRemoteMenu(...args),
 }));
 
 const mockGetItem = AsyncStorage.getItem as jest.Mock;
@@ -42,7 +36,8 @@ const SAMPLE_ITEMS: MenuItem[] = [
     name: 'Aloo Paratha',
     description: 'Single piece, served with curd.',
     price: 20,
-    imageUrl: '/images/food/breakfast-aloo-paratha.jpg',
+    imageUrl:
+      'https://firebasestorage.googleapis.com/v0/b/canteen-bucket/o/menu-items%2Fbreakfast-aloo-paratha.jpg?alt=media',
     isAvailable: true,
     minQuantity: null,
     maxQuantity: 20,
@@ -119,9 +114,25 @@ describe('saveMenuItems', () => {
     await saveMenuItems(SAMPLE_ITEMS);
 
     expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
+      'menu.items.v2',
       JSON.stringify(SAMPLE_ITEMS),
     );
+  });
+
+  it('drops local file and blob image URIs before writing', async () => {
+    mockSetItem.mockResolvedValue(undefined);
+    const local: MenuItem[] = [
+      { ...(SAMPLE_ITEMS[0] as MenuItem), imageUrl: 'file:///tmp/photo.jpg' },
+      { ...(SAMPLE_ITEMS[0] as MenuItem), id: 'other', imageUrl: 'blob:abc' },
+    ];
+
+    await saveMenuItems(local);
+
+    const [, raw] = mockSetItem.mock.calls[0] as [string, string];
+    expect(JSON.parse(raw)).toEqual([
+      { ...local[0], imageUrl: null },
+      { ...local[1], imageUrl: null },
+    ]);
   });
 
   it('does not throw when the write fails', async () => {
@@ -132,11 +143,26 @@ describe('saveMenuItems', () => {
 });
 
 describe('subscribeToMenuItems', () => {
+  const ORIGINAL_SYNC = process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = 'on';
+  });
+
+  afterEach(() => {
+    if (ORIGINAL_SYNC === undefined) {
+      delete process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
+    } else {
+      process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = ORIGINAL_SYNC;
+    }
+  });
+
   it('notifies the handler when another tab writes the menu key', () => {
     const handler = jest.fn();
     const unsubscribe = subscribeToMenuItems(handler);
 
-    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v1' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v2' }));
 
     expect(handler).toHaveBeenCalledTimes(1);
     unsubscribe();
@@ -150,25 +176,74 @@ describe('subscribeToMenuItems', () => {
     expect(handler).not.toHaveBeenCalled();
 
     unsubscribe();
-    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v1' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'menu.items.v2' }));
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it('is a no-op subscription on native platforms', () => {
+  it('does not subscribe when remote sync is off', () => {
+    process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = 'off';
+
+    subscribeToMenuItems(jest.fn());
+
+    expect(mockSubscribeRemoteMenu).not.toHaveBeenCalled();
+  });
+
+  it('caches snapshot items before notifying the handler', async () => {
+    let pushUpdate: ((items: MenuItem[]) => void) | undefined;
+    const stopRealtime = jest.fn();
+    mockSubscribeRemoteMenu.mockImplementation((onItems: unknown) => {
+      pushUpdate = onItems as (items: MenuItem[]) => void;
+      return stopRealtime;
+    });
+    mockSetItem.mockResolvedValue(undefined);
+
+    const handler = jest.fn();
+    const unsubscribe = subscribeToMenuItems(handler);
+
+    pushUpdate?.([SAMPLE_ITEMS[0] as MenuItem]);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(mockSetItem).toHaveBeenCalledWith(
+      'menu.items.v2',
+      JSON.stringify(SAMPLE_ITEMS),
+    );
+
+    unsubscribe();
+    expect(stopRealtime).toHaveBeenCalledTimes(1);
+  });
+
+  it('subscribes to the snapshot on native platforms too', () => {
     const originalOS = Platform.OS;
     Platform.OS = 'android';
-    const handler = jest.fn();
 
-    const unsubscribe = subscribeToMenuItems(handler);
-    unsubscribe();
+    subscribeToMenuItems(jest.fn());
+
     Platform.OS = originalOS;
 
-    expect(handler).not.toHaveBeenCalled();
+    expect(mockSubscribeRemoteMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns when the snapshot reports an error', () => {
+    let signalError: (() => void) | undefined;
+    mockSubscribeRemoteMenu.mockImplementation(
+      (_onItems: unknown, error: unknown) => {
+        signalError = error as (() => void) | undefined;
+        return jest.fn();
+      },
+    );
+
+    subscribeToMenuItems(jest.fn());
+
+    expect(() => signalError?.()).not.toThrow();
   });
 });
 
 describe('shared-store sync (remote sync on)', () => {
-  const ORIGINAL_ENV = { ...process.env };
+  const ORIGINAL_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
+  const ORIGINAL_SYNC = process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -177,12 +252,21 @@ describe('shared-store sync (remote sync on)', () => {
   });
 
   afterEach(() => {
-    process.env = ORIGINAL_ENV;
+    if (ORIGINAL_BASE_URL === undefined) {
+      delete process.env.EXPO_PUBLIC_API_BASE_URL;
+    } else {
+      process.env.EXPO_PUBLIC_API_BASE_URL = ORIGINAL_BASE_URL;
+    }
+    if (ORIGINAL_SYNC === undefined) {
+      delete process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC;
+    } else {
+      process.env.EXPO_PUBLIC_MENU_REMOTE_SYNC = ORIGINAL_SYNC;
+    }
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
-  it('caches the fetched shared list', async () => {
+  it('caches the fetched shared list once at startup', async () => {
     mockGetItem.mockResolvedValue(null);
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
@@ -191,7 +275,7 @@ describe('shared-store sync (remote sync on)', () => {
 
     await expect(fetchAndCacheRemoteItems()).resolves.toEqual(SAMPLE_ITEMS);
     expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
+      'menu.items.v2',
       JSON.stringify(SAMPLE_ITEMS),
     );
   });
@@ -199,9 +283,9 @@ describe('shared-store sync (remote sync on)', () => {
   it('pushes created items to the API without throwing when offline', async () => {
     global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
 
-    await expect(
-      syncCreatedItem(SAMPLE_ITEMS[0] as MenuItem),
-    ).resolves.toBeUndefined();
+    await expect(syncCreatedItem(SAMPLE_ITEMS[0] as MenuItem)).resolves.toBe(
+      false,
+    );
     expect(global.fetch).toHaveBeenCalledWith(
       'http://api.test/api/v1/menu/items',
       expect.objectContaining({ method: 'POST' }),
@@ -231,98 +315,7 @@ describe('shared-store sync (remote sync on)', () => {
       expect.objectContaining({ method: 'POST' }),
     );
 
-    // The pushed flag now suppresses any further seeding.
     await seedRemoteMenuIfFirstRun(SAMPLE_ITEMS);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('polls the shared store and notifies only when data changed', async () => {
-    jest.useFakeTimers();
-    let remotePayload: unknown = { items: SAMPLE_ITEMS };
-    global.fetch = jest.fn().mockImplementation(async () => ({
-      ok: true,
-      json: async () => remotePayload,
-    }));
-    // Cache currently equals the first payload so the first poll is a no-op.
-    mockGetItem.mockImplementation(async (key: string) =>
-      key === 'menu.items.v1' ? JSON.stringify(SAMPLE_ITEMS) : null,
-    );
-
-    const handler = jest.fn();
-    const unsubscribe = subscribeToMenuItems(handler);
-
-    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS);
-    expect(handler).not.toHaveBeenCalled();
-
-    remotePayload = { items: [{ ...SAMPLE_ITEMS[0], price: 99 }] };
-    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS);
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
-      JSON.stringify([{ ...SAMPLE_ITEMS[0], price: 99 }]),
-    );
-
-    unsubscribe();
-    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 3);
-    expect(handler).toHaveBeenCalledTimes(1);
-  });
-
-  it('prefers the Firestore subscription over polling on web', async () => {
-    jest.useFakeTimers();
-    mockRealtimeSupported.mockReturnValue(true);
-    let pushUpdate: ((items: MenuItem[]) => void) | undefined;
-    const stopRealtime = jest.fn();
-    mockSubscribeRemoteMenu.mockImplementation((onItems: unknown) => {
-      pushUpdate = onItems as (items: MenuItem[]) => void;
-      return stopRealtime;
-    });
-    mockGetItem.mockResolvedValue(null);
-
-    global.fetch = jest.fn();
-    const handler = jest.fn();
-    const unsubscribe = subscribeToMenuItems(handler);
-
-    // The poll must never run while the snapshot channel is healthy.
-    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 3);
-    expect(global.fetch).not.toHaveBeenCalled();
-
-    pushUpdate?.([SAMPLE_ITEMS[0] as MenuItem]);
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(mockSetItem).toHaveBeenCalledWith(
-      'menu.items.v1',
-      JSON.stringify(SAMPLE_ITEMS),
-    );
-
-    unsubscribe();
-    expect(stopRealtime).toHaveBeenCalledTimes(1);
-  });
-
-  it('does NOT start HTTP polling when the snapshot channel errors', async () => {
-    jest.useFakeTimers();
-    mockRealtimeSupported.mockReturnValue(true);
-    let signalError: (() => void) | undefined;
-    mockSubscribeRemoteMenu.mockImplementation(
-      (_onItems: unknown, error: unknown) => {
-        signalError = error as (() => void) | undefined;
-        return jest.fn();
-      },
-    );
-    mockGetItem.mockResolvedValue(JSON.stringify([]));
-
-    global.fetch = jest.fn();
-    const handler = jest.fn();
-    const unsubscribe = subscribeToMenuItems(handler);
-
-    signalError?.();
-    // Advance well past the poll interval: a failed web snapshot must not spin
-    // up a 2s HTTP poll (that would flood the network tab every reload).
-    await jest.advanceTimersByTimeAsync(REMOTE_POLL_INTERVAL_MS * 10);
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(handler).not.toHaveBeenCalled();
-
-    unsubscribe();
   });
 });

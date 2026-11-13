@@ -1,17 +1,20 @@
 import express, { type Express } from 'express';
 import request from 'supertest';
 import {
+  deleteUserProfileHandler,
   getUserProfileHandler,
   patchUserProfileHandler,
   saveUserProfileHandler,
 } from './userProfileController';
 import {
   DuplicateProfileEmailError,
+  OngoingOrdersError,
   getProfileByEmail,
   ProfileNotFoundError,
   ProfileValidationError,
   saveUserProfile,
   updateProfileFields,
+  deleteUserProfile,
 } from '../services/userProfileService';
 import type { AuthenticatedRequest } from '../types/http';
 
@@ -20,11 +23,13 @@ jest.mock('../services/userProfileService', () => ({
   getProfileByEmail: jest.fn(),
   updateProfileFields: jest.fn(),
   saveUserProfile: jest.fn(),
+  deleteUserProfile: jest.fn(),
 }));
 
 const mockGetProfileByEmail = jest.mocked(getProfileByEmail);
 const mockUpdateProfileFields = jest.mocked(updateProfileFields);
 const mockSaveUserProfile = jest.mocked(saveUserProfile);
+const mockDeleteUserProfile = jest.mocked(deleteUserProfile);
 
 function buildApp(identity?: { uid?: string; email?: string }): Express {
   const app = express();
@@ -41,6 +46,7 @@ function buildApp(identity?: { uid?: string; email?: string }): Express {
   app.get('/api/v1/users/profile', getUserProfileHandler);
   app.patch('/api/v1/users/profile', patchUserProfileHandler);
   app.post('/api/v1/users/profile', saveUserProfileHandler);
+  app.delete('/api/v1/users/profile', deleteUserProfileHandler);
   return app;
 }
 
@@ -71,7 +77,7 @@ describe('patchUserProfileHandler', () => {
     );
 
     const response = await request(app).patch('/api/v1/users/profile').send({
-      fullName: 'Divya',
+      fullName: 'Test',
       phoneNumber: '12345',
     });
 
@@ -93,22 +99,22 @@ describe('patchUserProfileHandler', () => {
   it('updates only the verified caller account, ignoring body uid', async () => {
     mockUpdateProfileFields.mockResolvedValue({
       uid: 'u1',
-      email: 'divya@everest.engineering',
-      fullName: 'Divya S',
+      email: 'member@everest.engineering',
+      fullName: 'Test M',
       phoneNumber: '+911234567890',
     });
 
     const response = await request(app).patch('/api/v1/users/profile').send({
       uid: 'uid-of-someone-else',
-      fullName: 'Divya S',
+      fullName: 'Test M',
       phoneNumber: '+911234567890',
     });
 
     expect(response.status).toBe(200);
-    expect(response.body.user.fullName).toBe('Divya S');
+    expect(response.body.user.fullName).toBe('Test M');
     expect(mockUpdateProfileFields).toHaveBeenCalledWith({
       uid: 'u1',
-      fullName: 'Divya S',
+      fullName: 'Test M',
       phoneNumber: '+911234567890',
     });
   });
@@ -116,23 +122,33 @@ describe('patchUserProfileHandler', () => {
   it('preserves the existing email even when the client omits it', async () => {
     mockUpdateProfileFields.mockResolvedValue({
       uid: 'u1',
-      email: 'divya@everest.engineering',
-      fullName: 'Divya S',
+      email: 'member@everest.engineering',
+      fullName: 'Test M',
       phoneNumber: '+911234567890',
     });
 
     const response = await request(app).patch('/api/v1/users/profile').send({
-      fullName: 'Divya S',
+      fullName: 'Test M',
       phoneNumber: '1234567890',
     });
 
     expect(response.status).toBe(200);
-    expect(response.body.user.email).toBe('divya@everest.engineering');
+    expect(response.body.user.email).toBe('member@everest.engineering');
     expect(mockUpdateProfileFields).toHaveBeenCalledWith({
       uid: 'u1',
-      fullName: 'Divya S',
+      fullName: 'Test M',
       phoneNumber: '1234567890',
     });
+  });
+
+  it('forwards unexpected service failures to the error handler', async () => {
+    mockUpdateProfileFields.mockRejectedValue(new Error('firestore down'));
+
+    const response = await request(app)
+      .patch('/api/v1/users/profile')
+      .send({ fullName: 'Test', phoneNumber: '9876543210' });
+
+    expect(response.status).toBe(500);
   });
 });
 
@@ -140,7 +156,7 @@ describe('getUserProfileHandler', () => {
   let app: Express;
 
   beforeEach(() => {
-    app = buildApp({ email: 'divya@everest.engineering' });
+    app = buildApp({ email: 'member@everest.engineering' });
     mockGetProfileByEmail.mockReset();
   });
 
@@ -164,15 +180,15 @@ describe('getUserProfileHandler', () => {
     expect(response.body.user).toBeNull();
     expect(mockGetProfileByEmail).toHaveBeenCalledTimes(1);
     expect(mockGetProfileByEmail).toHaveBeenCalledWith(
-      'divya@everest.engineering',
+      'member@everest.engineering',
     );
   });
 
   it('returns only the caller profile even when a different email is supplied', async () => {
     mockGetProfileByEmail.mockResolvedValue({
       uid: 'uid-1',
-      email: 'divya@everest.engineering',
-      fullName: 'Divya Swarupa',
+      email: 'member@everest.engineering',
+      fullName: 'Test Member',
       phoneNumber: '+911234567890',
     });
 
@@ -183,12 +199,12 @@ describe('getUserProfileHandler', () => {
     expect(response.status).toBe(200);
     expect(response.body.user).toEqual({
       uid: 'uid-1',
-      email: 'divya@everest.engineering',
-      fullName: 'Divya Swarupa',
+      email: 'member@everest.engineering',
+      fullName: 'Test Member',
       phoneNumber: '+911234567890',
     });
     expect(mockGetProfileByEmail).toHaveBeenCalledWith(
-      'divya@everest.engineering',
+      'member@everest.engineering',
     );
   });
 
@@ -266,5 +282,77 @@ describe('saveUserProfileHandler', () => {
     expect(response.body.error.message).toBe(
       'This email is already registered. You already have an account — try signing in instead.',
     );
+  });
+
+  it('maps validation failures to a 400 envelope', async () => {
+    mockSaveUserProfile.mockRejectedValue(
+      new ProfileValidationError('Provide your full name.'),
+    );
+
+    const response = await request(app).post('/api/v1/users/profile').send({
+      fullName: '',
+      phoneNumber: '9876543210',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION');
+  });
+
+  it('forwards unexpected service failures to the error handler', async () => {
+    mockSaveUserProfile.mockRejectedValue(new Error('firestore down'));
+
+    const response = await request(app).post('/api/v1/users/profile').send({
+      fullName: 'Test',
+      phoneNumber: '9876543210',
+    });
+
+    expect(response.status).toBe(500);
+  });
+});
+
+describe('deleteUserProfileHandler', () => {
+  let app: Express;
+
+  beforeEach(() => {
+    app = buildApp({ uid: 'u1' });
+    mockDeleteUserProfile.mockReset();
+  });
+
+  it('rejects requests without a verified identity', async () => {
+    const anonApp = buildApp();
+    const response = await request(anonApp).delete('/api/v1/users/profile');
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
+    expect(mockDeleteUserProfile).not.toHaveBeenCalled();
+  });
+
+  it('deletes the caller profile on success', async () => {
+    mockDeleteUserProfile.mockResolvedValue(undefined);
+
+    const response = await request(app).delete('/api/v1/users/profile');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toStrictEqual({ deleted: true });
+    expect(mockDeleteUserProfile).toHaveBeenCalledWith('u1');
+  });
+
+  it('maps ongoing-orders protection to a 409 ONGOING_ORDERS envelope', async () => {
+    mockDeleteUserProfile.mockRejectedValue(
+      new OngoingOrdersError('Order ORD-1 is still in progress'),
+    );
+
+    const response = await request(app).delete('/api/v1/users/profile');
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('ONGOING_ORDERS');
+  });
+
+  it('forwards unexpected service failures to the error handler', async () => {
+    mockDeleteUserProfile.mockRejectedValue(new Error('firestore down'));
+
+    const response = await request(app).delete('/api/v1/users/profile');
+
+    expect(response.status).toBe(500);
   });
 });

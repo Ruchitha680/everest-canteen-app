@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { Platform, StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput } from 'react-native';
 import renderer from 'react-test-renderer';
 import { router, useLocalSearchParams } from 'expo-router';
 import strings from '../constants/strings.json';
@@ -12,8 +12,8 @@ import {
 import { subscribeToVerifyReturn } from '../features/auth/services/emailLinkHandoff';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { getTheme } from '../theme/theme';
-import { FORM_MAX_WIDTH } from '../features/auth/components/LoginScreen/LoginScreen.styles';
-import { createStyles } from './VerifyScreen.styles';
+import { FORM_MAX_WIDTH } from '../features/auth/utils/layoutConstants';
+import { createStyles } from './VerifyForm.styles';
 import type { SubmitState } from '../types';
 import { VerifyScreen } from './VerifyScreen';
 
@@ -24,6 +24,7 @@ jest.mock('expo-router', () => ({
     canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(() => ({})),
+  useIsFocused: jest.fn(() => true),
 }));
 
 const mockRouterBack = router.back as jest.Mock;
@@ -55,7 +56,11 @@ jest.mock('../features/auth/services/emailLinkHandoff', () => ({
 const mockToastShow = jest.fn();
 const mockToastDismiss = jest.fn();
 jest.mock('../features/toast/context/ToastContext', () => ({
-  useToast: () => ({ show: mockToastShow, dismiss: mockToastDismiss }),
+  useToast: () => ({
+    show: mockToastShow,
+    dismiss: mockToastDismiss,
+    isActive: () => false,
+  }),
   ToastProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -84,11 +89,11 @@ function mockRegistration(
   });
 }
 
-async function renderTree() {
+async function renderTree(colorScheme: 'light' | 'dark' = 'light') {
   let tree!: renderer.ReactTestRenderer;
   await act(async () => {
     tree = renderer.create(
-      <ThemeProvider colorScheme="light">
+      <ThemeProvider colorScheme={colorScheme}>
         <VerifyScreen />
       </ThemeProvider>,
     );
@@ -96,8 +101,8 @@ async function renderTree() {
   return tree;
 }
 
-async function renderScreen() {
-  const tree = await renderTree();
+async function renderScreen(colorScheme: 'light' | 'dark' = 'light') {
+  const tree = await renderTree(colorScheme);
   return tree.root;
 }
 
@@ -138,48 +143,87 @@ describe('VerifyScreen', () => {
 
     expect(
       root.findByProps({
-        children: 'Email address',
+        children: strings.auth.verify.emailLabel,
       }),
     ).toBeTruthy();
-    expect(root.findByProps({ children: 'Send Verification Link' }));
+    expect(root.findByProps({ children: strings.auth.registration.sendLink }));
+    expect(
+      root.findByProps({ testID: 'register-email-input' }).findByType(TextInput)
+        .props.placeholder,
+    ).toBe(strings.auth.workEmailPlaceholder);
   });
 
   it('uses the sign-in page typography for heading, subtext, link, and CTA', async () => {
+    mockRegistration({ email: '' });
     const root = await renderScreen();
     const theme = getTheme('light');
 
-    const brand = root.findByProps({ children: 'E. Canteen' });
+    const brand = root.findByProps({ children: strings.auth.appName });
     const brandStyle = StyleSheet.flatten(brand.props.style);
-    expect(brandStyle.fontFamily).toBe(theme.typography.family.semibold);
-    expect(brandStyle.fontSize).toBe(strings.styles.authHeader.wordmarkSize);
+    expect(brandStyle.fontFamily).toBe(theme.typography.family.display);
+    expect(brandStyle.fontSize).toBe(theme.typography.size[28]);
 
-    const title = root.findByProps({ children: 'Create account' });
+    const title = root.findByProps({ children: strings.auth.verify.title });
     const titleStyle = StyleSheet.flatten(title.props.style);
     expect(titleStyle.fontFamily).toBe(theme.typography.family.display);
-    expect(titleStyle.fontSize).toBe(26);
-    expect(titleStyle.lineHeight).toBe(31);
+    expect(titleStyle.fontSize).toBe(theme.typography.size[24]);
+    expect(titleStyle.lineHeight).toBe(theme.typography.lineHeight[24]);
     expect(titleStyle.color).toBe(theme.colors.introTitle);
 
     const subtitle = root.findByProps({
-      children: 'Enter your email to get started',
+      children: strings.auth.verify.subtitle,
     });
     const subtitleStyle = StyleSheet.flatten(subtitle.props.style);
     expect(subtitleStyle.fontFamily).toBe(theme.typography.family.regular);
-    expect(subtitleStyle.fontSize).toBe(19);
-    expect(subtitleStyle.lineHeight).toBe(24);
-    expect(subtitleStyle.color).toBe(theme.colors.introMuted);
+    expect(subtitleStyle.fontSize).toBe(14);
+    expect(subtitleStyle.lineHeight).toBe(19.6);
+    expect(subtitleStyle.color).toBe(theme.colors.textSecondary);
 
     const backLink = root.findByProps({ testID: 'verify-back-to-login' });
-    const backLinkStyle = StyleSheet.flatten(
-      backLink.findByType(Text).props.style,
-    );
+    const backLinkText = backLink.findByProps({
+      children: strings.auth.verify.backToLogin,
+    });
+    const backLinkStyle = StyleSheet.flatten(backLinkText.props.style);
     expect(backLinkStyle.fontFamily).toBe(theme.typography.family.semibold);
-    expect(backLinkStyle.fontSize).toBe(theme.typography.size.md);
+    expect(backLinkStyle.fontSize).toBe(theme.typography.size.sm);
+    expect(backLinkStyle.color).toBe(theme.colors.heading);
 
-    const cta = root.findByProps({ children: 'Send Verification Link' });
+    const cta = root.findByProps({
+      children: strings.auth.registration.sendLink,
+    });
     const ctaStyle = StyleSheet.flatten(cta.props.style);
     expect(ctaStyle.fontFamily).toBe(theme.typography.family.semibold);
-    expect(ctaStyle.fontSize).toBe(18);
+    expect(ctaStyle.fontSize).toBe(theme.typography.size.md);
+
+    const input = root.findByProps({ testID: 'register-email-input' });
+    expect(
+      StyleSheet.flatten(input.findByType(TextInput).props.style)
+        .backgroundColor,
+    ).toBe(theme.colors.surface);
+    const button = cta.parent!;
+    const buttonStyle = StyleSheet.flatten(button.props.style);
+    expect(buttonStyle.backgroundColor).toBe(theme.colors.authDisabledButton);
+    expect(buttonStyle.borderRadius).toBe(theme.radius.control);
+    expect(buttonStyle.minHeight).toBe(
+      theme.dimensions.verificationButtonHeight,
+    );
+    expect(StyleSheet.flatten(cta.props.style).color).toBe(
+      theme.colors.authDisabledButtonText,
+    );
+  });
+
+  it('uses dark text for the disabled send-link action in dark mode', async () => {
+    mockRegistration({ email: '' });
+    const root = await renderScreen('dark');
+    const theme = getTheme('dark');
+    const cta = root.findByProps({
+      children: strings.auth.registration.sendLink,
+    });
+
+    expect(StyleSheet.flatten(cta.props.style).color).toBe(
+      theme.colors.authDisabledButtonText,
+    );
+    expect(theme.colors.authDisabledButtonText).toBe('#25231F');
   });
 
   it('constrains the form to the same max width as the sign-in page', () => {
@@ -310,12 +354,24 @@ describe('VerifyScreen', () => {
 
     expect(
       root.findByProps({
-        children: 'Only Everest Engineering emails are accepted.',
+        children: strings.auth.errors.organizationOnly,
       }),
     ).toBeTruthy();
   });
 
-  it('blocks a taken email at the verify screen with an already-registered toast and a sign-in link', async () => {
+  it('asks for a lowercase domain when the domain is capitalised', async () => {
+    mockRegistration({ validationErrorKey: 'errorDomainCase' });
+
+    const root = await renderScreen();
+
+    expect(
+      root.findByProps({
+        children: strings.auth.signUp.errors.emailDomainCase,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('blocks a taken email at the verify screen with an already-registered toast and no sign-in button', async () => {
     mockRegistration({ validationErrorKey: 'errorEmailAlreadyRegistered' });
 
     const root = await renderScreen();
@@ -334,17 +390,10 @@ describe('VerifyScreen', () => {
       },
     );
 
-    // Blocked in place: no navigation fires automatically for a duplicate.
     expect(mockRouterReplace).not.toHaveBeenCalled();
     expect(mockRouterBack).not.toHaveBeenCalled();
 
-    // The user can choose to go sign in from the action button.
-    const signInLink = root.findByProps({ testID: 'verify-go-signin' });
-    await act(async () => {
-      signInLink.props.onPress();
-    });
-    expect(mockRouterReplace).toHaveBeenCalledTimes(1);
-    expect(mockRouterReplace).toHaveBeenCalledWith('/sign-in');
+    expect(root.findAllByProps({ testID: 'verify-go-signin' })).toHaveLength(0);
   });
 
   it('returns to the login screen when the back link is pressed', async () => {
@@ -714,11 +763,9 @@ describe('VerifyScreen', () => {
       expect(root.findByProps({ testID: 'register-email-input' })).toBeTruthy();
       expect(mockRouterReplace).not.toHaveBeenCalled();
 
-      const signInLink = root.findByProps({ testID: 'verify-go-signin' });
-      await act(async () => {
-        signInLink.props.onPress();
-      });
-      expect(mockRouterReplace).toHaveBeenCalledWith('/sign-in');
+      expect(root.findAllByProps({ testID: 'verify-go-signin' })).toHaveLength(
+        0,
+      );
     });
   });
 });

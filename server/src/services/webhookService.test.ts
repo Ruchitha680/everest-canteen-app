@@ -7,6 +7,12 @@ import {
   markPaymentIntentFailed,
 } from '../models/paymentIntentModel';
 import { createOrderForPaidIntent } from './orderService';
+import { verifyCapturedPayment } from './razorpayPayments';
+import { markOrderRefundByPaymentId } from '../models/orderModel';
+import {
+  fetchPaymentBankReferenceNumber,
+  fetchRefundBankReferenceNumber,
+} from './refundService';
 
 jest.mock('../config/env', () => ({
   getRazorpayWebhookSecret: jest.fn(),
@@ -15,14 +21,32 @@ jest.mock('../models/paymentIntentModel', () => ({
   getPaymentIntent: jest.fn(),
   markPaymentIntentFailed: jest.fn(),
 }));
+jest.mock('../models/orderModel', () => ({
+  markOrderRefundByPaymentId: jest.fn(),
+}));
 jest.mock('./orderService', () => ({
   createOrderForPaidIntent: jest.fn(),
+}));
+jest.mock('./razorpayPayments', () => ({
+  verifyCapturedPayment: jest.fn(),
+}));
+jest.mock('./refundService', () => ({
+  fetchPaymentBankReferenceNumber: jest.fn(),
+  fetchRefundBankReferenceNumber: jest.fn(),
 }));
 
 const mockGetSecret = jest.mocked(getRazorpayWebhookSecret);
 const mockGetPaymentIntent = jest.mocked(getPaymentIntent);
 const mockMarkFailed = jest.mocked(markPaymentIntentFailed);
 const mockCreateOrderForPaidIntent = jest.mocked(createOrderForPaidIntent);
+const mockVerifyCapturedPayment = jest.mocked(verifyCapturedPayment);
+const mockMarkRefundByPaymentId = jest.mocked(markOrderRefundByPaymentId);
+const mockFetchRefundBankReferenceNumber = jest.mocked(
+  fetchRefundBankReferenceNumber,
+);
+const mockFetchPaymentBankReferenceNumber = jest.mocked(
+  fetchPaymentBankReferenceNumber,
+);
 
 const SECRET = 'rzp_webhook_secret_test';
 
@@ -94,6 +118,8 @@ const INTENT = {
 beforeEach(() => {
   jest.resetAllMocks();
   mockGetSecret.mockReturnValue(SECRET);
+  mockFetchRefundBankReferenceNumber.mockResolvedValue(undefined);
+  mockFetchPaymentBankReferenceNumber.mockResolvedValue(undefined);
 });
 
 describe('webhookService.handleRazorpayWebhook', () => {
@@ -216,6 +242,63 @@ describe('webhookService.handleRazorpayWebhook', () => {
     );
   });
 
+  it('swallows a failure to mark an amount-mismatched intent itself', async () => {
+    const body = capturedBody({ amount: 9999 });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockMarkFailed.mockRejectedValue(new Error('firestore down'));
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    await expect(
+      handleRazorpayWebhook(body, `sha256=${sign(body)}`),
+    ).resolves.toBeUndefined();
+
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to mark mismatched intent failed:'),
+      expect.any(Error),
+    );
+    consoleError.mockRestore();
+  });
+
+  it('ignores payment.failed for an unknown razorpay order', async () => {
+    const body = JSON.stringify({
+      event: 'payment.failed',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_29QQoUBi66xm2f',
+            order_id: 'order_RB58MiP5SPFYyM',
+          },
+        },
+      },
+    });
+    mockGetPaymentIntent.mockResolvedValue(null);
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockMarkFailed).not.toHaveBeenCalled();
+  });
+
+  it('ignores payment.failed once the intent is no longer pending', async () => {
+    const body = JSON.stringify({
+      event: 'payment.failed',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_29QQoUBi66xm2f',
+            order_id: 'order_RB58MiP5SPFYyM',
+          },
+        },
+      },
+    });
+    mockGetPaymentIntent.mockResolvedValue({ ...INTENT, status: 'fulfilled' });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockMarkFailed).not.toHaveBeenCalled();
+  });
+
   it('marks the intent failed on payment.failed', async () => {
     const body = JSON.stringify({
       event: 'payment.failed',
@@ -240,9 +323,98 @@ describe('webhookService.handleRazorpayWebhook', () => {
     expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
   });
 
-  it('creates the order immediately for an authorized UPI payment (funds debited at authorize)', async () => {
+  describe('016 refund events', () => {
+    function refundBody(event: string, refund: Record<string, unknown>) {
+      return JSON.stringify({
+        event,
+        payload: { refund: { entity: refund } },
+      });
+    }
+
+    it('reconciles refund.processed against the payment id', async () => {
+      const body = refundBody('refund.processed', {
+        id: 'rfnd_123',
+        payment_id: 'pay_29QQoUBi66xm2f',
+        status: 'processed',
+        acquirer_data: { rrn: 'UTR408712345678' },
+      });
+
+      await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+      expect(mockMarkRefundByPaymentId).toHaveBeenCalledWith(
+        'pay_29QQoUBi66xm2f',
+        'processed',
+        'rfnd_123',
+        'UTR408712345678',
+      );
+      expect(mockGetPaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it('looks up the bank reference when a processed webhook omits it', async () => {
+      mockFetchRefundBankReferenceNumber.mockResolvedValue('UTR408712345678');
+      const body = refundBody('refund.processed', {
+        id: 'rfnd_123',
+        payment_id: 'pay_29QQoUBi66xm2f',
+        status: 'processed',
+      });
+
+      await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+      expect(mockFetchRefundBankReferenceNumber).toHaveBeenCalledWith(
+        'rfnd_123',
+      );
+      expect(mockMarkRefundByPaymentId).toHaveBeenCalledWith(
+        'pay_29QQoUBi66xm2f',
+        'processed',
+        'rfnd_123',
+        'UTR408712345678',
+      );
+    });
+
+    it('reconciles refund.failed against the payment id', async () => {
+      const body = refundBody('refund.failed', {
+        id: 'rfnd_123',
+        payment_id: 'pay_29QQoUBi66xm2f',
+        status: 'failed',
+      });
+
+      await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+      expect(mockMarkRefundByPaymentId).toHaveBeenCalledWith(
+        'pay_29QQoUBi66xm2f',
+        'failed',
+        'rfnd_123',
+      );
+    });
+
+    it('still reconciles when the refund entity carries no id', async () => {
+      const body = refundBody('refund.processed', {
+        payment_id: 'pay_29QQoUBi66xm2f',
+      });
+
+      await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+      expect(mockMarkRefundByPaymentId).toHaveBeenCalledWith(
+        'pay_29QQoUBi66xm2f',
+        'processed',
+        undefined,
+      );
+    });
+
+    it('ignores a refund event with no resolvable payment id', async () => {
+      const body = refundBody('refund.processed', { id: 'rfnd_123' });
+
+      await expect(
+        handleRazorpayWebhook(body, `sha256=${sign(body)}`),
+      ).resolves.toBeUndefined();
+      expect(mockMarkRefundByPaymentId).not.toHaveBeenCalled();
+    });
+  });
+
+  it('captures an authorized UPI payment before creating the order', async () => {
     const body = authorizedBody({ method: 'upi' });
     mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockVerifyCapturedPayment.mockResolvedValue({ kind: 'paid' });
     mockCreateOrderForPaidIntent.mockResolvedValue({
       order: CREATED_ORDER,
       created: true,
@@ -251,10 +423,29 @@ describe('webhookService.handleRazorpayWebhook', () => {
     await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
 
     expect(mockGetPaymentIntent).toHaveBeenCalledWith('order_RB58MiP5SPFYyM');
+    expect(mockVerifyCapturedPayment).toHaveBeenCalledWith({
+      razorpayOrderId: 'order_RB58MiP5SPFYyM',
+      razorpayPaymentId: 'pay_29QQoUBi66xm2f',
+      expectedAmountPaise: 4000,
+    });
     expect(mockCreateOrderForPaidIntent).toHaveBeenCalledWith({
       intent: INTENT,
       razorpayPaymentId: 'pay_29QQoUBi66xm2f',
     });
+  });
+
+  it('does not create an order when an authorized UPI payment cannot be captured', async () => {
+    const body = authorizedBody({ method: 'upi' });
+    mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockVerifyCapturedPayment.mockResolvedValue({
+      kind: 'not-paid',
+      reason: 'payment is authorized but could not be captured',
+    });
+
+    await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
+
+    expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+    expect(mockMarkFailed).not.toHaveBeenCalled();
   });
 
   it('does not create an order for a non-UPI payment.authorized (still awaiting capture)', async () => {
@@ -275,6 +466,7 @@ describe('webhookService.handleRazorpayWebhook', () => {
     await handleRazorpayWebhook(body, `sha256=${sign(body)}`);
 
     expect(mockCreateOrderForPaidIntent).not.toHaveBeenCalled();
+    expect(mockVerifyCapturedPayment).not.toHaveBeenCalled();
     expect(mockMarkFailed).toHaveBeenCalledWith(
       'order_RB58MiP5SPFYyM',
       'pay_29QQoUBi66xm2f',
@@ -294,6 +486,7 @@ describe('webhookService.handleRazorpayWebhook', () => {
   it('tolerates a small authorized-amount delta and still creates the order', async () => {
     const body = authorizedBody({ method: 'upi', amount: 4099 });
     mockGetPaymentIntent.mockResolvedValue(INTENT);
+    mockVerifyCapturedPayment.mockResolvedValue({ kind: 'paid' });
     mockCreateOrderForPaidIntent.mockResolvedValue({
       order: CREATED_ORDER,
       created: true,

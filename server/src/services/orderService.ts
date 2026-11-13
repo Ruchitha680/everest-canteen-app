@@ -1,33 +1,61 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 
+import { Timestamp } from 'firebase-admin/firestore';
 import { getCanteenFirestore } from '../config/firebase';
-import { getRazorpayKeyId, getRazorpayKeySecret } from '../config/env';
+import { getRazorpayKeySecret, refundFeatureEnabled } from '../config/env';
 import {
   claimPaymentIntentAndCreateOrder,
   getPaymentIntent,
 } from '../models/paymentIntentModel';
 import {
+  claimOrderPlacedNotification,
   findOrderByOrderId,
-  listConfirmedOrdersNewestFirst,
+  listCancelledOrdersDescending,
   listDoneOrdersDescending,
+  listKitchenOrdersNewestFirst,
   listOrdersByUid,
+  listOrdersForAutoCancel,
   orderWithinRetention,
+  transitionOrderToAccepted,
+  transitionOrderToCancelled,
   transitionOrderToDone,
 } from '../models/orderModel';
 import { normalizeIndianPhone } from '../utils/phone';
+import { timingSafeEquals } from '../utils/timingSafeEquals';
+import { logger } from '../utils/logger';
 import type { ConfirmPaymentRequest, PaymentIntent } from '../types/payments';
-import type {
-  OrderDocument,
-  OrderLineItem,
-  OrderResponse,
-  OrdersListResponse,
+import {
+  AUTO_CANCEL_DELAY_MS,
+  CHEF_ORDER_REMINDER_DELAY_MS,
+  type ChefCancellationReason,
+  type OrderCancelledBy,
+  type OrderDocument,
+  type OrderLineItem,
+  type OrderResponse,
+  type OrderCounts,
+  type OrdersListResponse,
+  type OrderSummaryResponse,
 } from '../types/order';
 import type { UserDocument } from '../types/user';
 import {
+  sendNewOrderToChefs,
+  sendOrderAcceptedNotification,
+  sendOrderCancelledNotification,
   sendOrderCompletedNotification,
-  sendOrderPlacedNotification,
+  sendOrderPlacedUserNotification,
 } from './notificationService';
 import { emitOrdersChange } from './ordersEvents';
+import {
+  captureRazorpayPayment,
+  fetchRazorpayOrderPayments,
+  paymentMatchesIntent,
+  verifyCapturedPayment,
+  type RazorpayPaymentRecord,
+} from './razorpayPayments';
+import {
+  refreshMissingRefundReferences,
+  requestRefundForOrder,
+} from './refundService';
 
 export class OrderValidationError extends Error {
   constructor(message: string) {
@@ -36,132 +64,16 @@ export class OrderValidationError extends Error {
   }
 }
 
-const RAZORPAY_PAYMENTS_URL = 'https://api.razorpay.com/v1/payments';
-const RAZORPAY_ORDERS_URL = 'https://api.razorpay.com/v1/orders';
-
-function signaturesMatch(expected: string, provided: string): boolean {
-  const expectedBytes = Buffer.from(expected, 'utf8');
-  const providedBytes = Buffer.from(provided, 'utf8');
-
-  if (expectedBytes.length !== providedBytes.length) {
-    return false;
-  }
-
-  return timingSafeEqual(expectedBytes, providedBytes);
-}
-
-async function razorpayAuthHeader(): Promise<string | null> {
-  let keyId: string;
-  let keySecret: string;
-
-  try {
-    keyId = getRazorpayKeyId();
-    keySecret = getRazorpayKeySecret();
-  } catch {
-    return null;
-  }
-
-  return `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
-}
-
-interface RazorpayOrderPayment {
-  id?: unknown;
-  status?: unknown;
-}
-
-async function fetchRazorpayOrderPayments(
-  razorpayOrderId: string,
-): Promise<RazorpayOrderPayment[]> {
-  const auth = await razorpayAuthHeader();
-  if (!auth) {
-    return [];
-  }
-
-  try {
-    const response = await fetch(
-      `${RAZORPAY_ORDERS_URL}/${encodeURIComponent(razorpayOrderId)}/payments`,
-      {
-        headers: {
-          Authorization: auth,
-        },
-      },
-    );
-
-    if (!response.ok) {
-      console.warn(
-        `[orderService] Razorpay payments fetch HTTP ${response.status} ` +
-          `for order ${razorpayOrderId}`,
-      );
-      return [];
-    }
-
-    const payload = (await response.json()) as { items?: unknown };
-    return Array.isArray(payload.items)
-      ? (payload.items as RazorpayOrderPayment[])
-      : [];
-  } catch (err) {
-    console.warn(
-      `[orderService] Razorpay payments fetch unreachable for order ` +
-        `${razorpayOrderId}:`,
-      err,
-    );
-    return [];
-  }
-}
-
-async function captureRazorpayPayment(
-  paymentId: string,
-  amountPaise: number,
-): Promise<boolean> {
-  const auth = await razorpayAuthHeader();
-  if (!auth) {
-    return false;
-  }
-
-  try {
-    const response = await fetch(
-      `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(paymentId)}/capture`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: auth,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          amount: amountPaise,
-          currency: 'INR',
-        }),
-      },
-    );
-
-    if (!response.ok) {
-      console.warn(
-        `[orderService] Razorpay capture HTTP ${response.status} ` +
-          `for payment ${paymentId}`,
-      );
-      return false;
-    }
-
-    const payload = (await response.json()) as { status?: unknown };
-    const captured = payload.status === 'captured';
-    console.log(
-      `[orderService] Razorpay capture ${paymentId}: ` +
-        `status=${payload.status}`,
-    );
-    return captured;
-  } catch (err) {
-    console.warn(
-      `[orderService] Razorpay capture unreachable for payment ` +
-        `${paymentId}:`,
-      err,
-    );
-    return false;
+export class PaymentNotCapturedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PaymentNotCapturedError';
   }
 }
 
 function selectCaptureablePayment(
-  payments: RazorpayOrderPayment[],
-): RazorpayOrderPayment | null {
+  payments: RazorpayPaymentRecord[],
+): RazorpayPaymentRecord | null {
   const captured = payments.find((payment) => payment.status === 'captured');
   if (captured) {
     return captured;
@@ -185,7 +97,7 @@ async function getUserProfileForOrder(
     fullName = snapshot.get('fullName');
     phoneNumber = snapshot.get('phoneNumber');
   } catch (error) {
-    console.error(
+    logger.error(
       `[orderService] Failed to resolve profile for uid=${uid} at order time`,
       error,
     );
@@ -214,57 +126,6 @@ async function getUserProfileForOrder(
   };
 }
 
-async function verifyPaymentSoft(razorpayPaymentId: string): Promise<void> {
-  let keyId: string;
-  let keySecret: string;
-
-  try {
-    keyId = getRazorpayKeyId();
-    keySecret = getRazorpayKeySecret();
-  } catch {
-    return;
-  }
-
-  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-
-  try {
-    const response = await fetch(
-      `${RAZORPAY_PAYMENTS_URL}/${encodeURIComponent(razorpayPaymentId)}`,
-      {
-        headers: {
-          Authorization: `Basic ${auth}`,
-        },
-      },
-    );
-
-    if (!response.ok) {
-      console.warn(
-        `[orderService] Razorpay verification HTTP ${response.status} ` +
-          `for ${razorpayPaymentId}; proceeding on signature authority`,
-      );
-
-      return;
-    }
-
-    const payload = (await response.json()) as {
-      status?: unknown;
-    };
-
-    if (payload.status !== 'captured') {
-      console.warn(
-        `[orderService] Payment ${razorpayPaymentId} reports status ` +
-          `${JSON.stringify(payload.status)}; proceeding on signature authority`,
-      );
-    }
-  } catch (err) {
-    console.warn(
-      `[orderService] Razorpay verification unreachable for ` +
-        `${razorpayPaymentId}; proceeding on signature authority`,
-      err,
-    );
-  }
-}
-
 export async function createOrderForPaidIntent(input: {
   intent: PaymentIntent;
   razorpayPaymentId: string;
@@ -272,6 +133,7 @@ export async function createOrderForPaidIntent(input: {
   customerName?: string;
   customerPhone?: string;
   fcmToken?: string;
+  notifyUser?: boolean;
 }): Promise<{
   order: OrderDocument;
   created: boolean;
@@ -296,9 +158,11 @@ export async function createOrderForPaidIntent(input: {
   const customerName =
     typeof input.customerName === 'string' ? input.customerName.trim() : '';
 
-  const customerPhone =
-    typeof input.customerPhone === 'string' ? input.customerPhone.trim() : '';
+  const customerPhone = normalizeIndianPhone(
+    typeof input.customerPhone === 'string' ? input.customerPhone.trim() : '',
+  );
 
+  const now = new Date();
   const buildOrder = (orderId: string): OrderDocument => ({
     orderId,
     uid: intent.uid,
@@ -320,10 +184,14 @@ export async function createOrderForPaidIntent(input: {
         : {}),
 
     status: 'Confirmed',
-    createdAt: new Date().toISOString(),
+    createdAt: now.toISOString(),
+    autoCancelAt: Timestamp.fromDate(
+      new Date(now.getTime() + AUTO_CANCEL_DELAY_MS),
+    ),
     items,
     amountPaise,
     currency: 'INR',
+    ...(intent.cookingRequest ? { cookingRequest: intent.cookingRequest } : {}),
     razorpayOrderId: intent.razorpayOrderId,
     razorpayPaymentId,
   });
@@ -334,9 +202,31 @@ export async function createOrderForPaidIntent(input: {
     buildOrder,
   );
 
-  if (claim.kind === 'created') {
-    emitOrdersChange({ uid: intent.uid });
+  const created = claim.kind === 'created';
 
+  if (created) {
+    try {
+      const { enqueueAutoCancelTask, enqueueChefOrderReminderTask } =
+        await import('./orderTasks.js');
+      enqueueAutoCancelTask(
+        claim.order.orderId,
+        now.getTime() + AUTO_CANCEL_DELAY_MS,
+      ).catch((err: unknown) => {
+        logger.error('[Order] Failed to enqueue auto-cancel task:', err);
+      });
+      enqueueChefOrderReminderTask(
+        claim.order.orderId,
+        now.getTime() + CHEF_ORDER_REMINDER_DELAY_MS,
+      ).catch((err: unknown) => {
+        logger.error('[Order] Failed to enqueue chef reminder task:', err);
+      });
+    } catch (err: unknown) {
+      logger.error('[Order] Failed to load orderTasks module:', err);
+    }
+    emitOrdersChange({ uid: intent.uid });
+  }
+
+  if (created || input.notifyUser) {
     try {
       const userDoc = await getCanteenFirestore()
         .collection('users')
@@ -346,25 +236,35 @@ export async function createOrderForPaidIntent(input: {
       if (userDoc.exists) {
         const user = userDoc.data() as UserDocument;
 
-        await sendOrderPlacedNotification(
-          claim.order,
-          user,
-          typeof input.fcmToken === 'string' ? input.fcmToken : undefined,
-        );
+        if (created) {
+          await sendNewOrderToChefs(claim.order, user);
+        }
+
+        if (input.notifyUser && !claim.order.userNotifiedAt) {
+          const notificationClaim = await claimOrderPlacedNotification(
+            claim.order.orderId,
+          );
+          if (notificationClaim === 'claimed') {
+            await sendOrderPlacedUserNotification(
+              claim.order,
+              typeof input.fcmToken === 'string' ? input.fcmToken : undefined,
+            );
+          }
+        }
       } else {
-        console.warn(
+        logger.warn(
           `[Order] User doc not found for uid ${intent.uid}, ` +
             `skipping notification`,
         );
       }
     } catch (err) {
-      console.error('[Order] Error triggering notification:', err);
+      logger.error('[Order] Error triggering notification:', err);
     }
   }
 
   return {
     order: claim.order,
-    created: claim.kind === 'created',
+    created,
   };
 }
 
@@ -398,7 +298,7 @@ export async function confirmPaymentAndCreateOrder(
     .update(`${razorpayOrderId}|${razorpayPaymentId}`)
     .digest('hex');
 
-  if (!signaturesMatch(expectedSignature, razorpaySignature)) {
+  if (!timingSafeEquals(expectedSignature, razorpaySignature)) {
     throw new OrderValidationError('Invalid payment signature');
   }
 
@@ -416,16 +316,40 @@ export async function confirmPaymentAndCreateOrder(
     );
   }
 
-  await verifyPaymentSoft(razorpayPaymentId);
-
-  const { order } = await createOrderForPaidIntent({
+  const orderInput = {
     intent,
     razorpayPaymentId,
     email,
     customerName: body.customerName,
     customerPhone: body.customerPhone,
     fcmToken: body.fcmToken,
+    notifyUser: true,
+  };
+
+  if (intent.status === 'fulfilled') {
+    const { order } = await createOrderForPaidIntent(orderInput);
+    return { order };
+  }
+
+  const verification = await verifyCapturedPayment({
+    razorpayOrderId,
+    razorpayPaymentId,
+    expectedAmountPaise: intent.amountPaise,
   });
+
+  if (verification.kind !== 'paid') {
+    logger.warn(
+      `[orderService] Refusing to create an order for ${razorpayOrderId}: ` +
+        `${verification.kind} (${verification.reason})`,
+    );
+    throw new PaymentNotCapturedError(
+      verification.kind === 'unavailable'
+        ? 'Payment could not be verified yet; please retry in a moment'
+        : 'Payment has not been captured yet',
+    );
+  }
+
+  const { order } = await createOrderForPaidIntent(orderInput);
 
   return { order };
 }
@@ -454,16 +378,25 @@ export async function resolvePaymentStatus(
   }
 
   if (intent.status !== 'pending') {
-    return intent.status === 'fulfilled'
-      ? { paid: true, orderId }
-      : { paid: false };
+    if (intent.status === 'fulfilled') {
+      await createOrderForPaidIntent({
+        intent,
+        razorpayPaymentId:
+          typeof intent.razorpayPaymentId === 'string'
+            ? intent.razorpayPaymentId
+            : '',
+        notifyUser: true,
+      }).catch(() => undefined);
+      return { paid: true, orderId };
+    }
+    return { paid: false };
   }
 
   const payments = await fetchRazorpayOrderPayments(orderId);
   const payment = selectCaptureablePayment(payments);
 
   if (!payment) {
-    console.warn(
+    logger.warn(
       `[orderService] No captured or authorized Razorpay payment for ` +
         `${orderId}; resolving as not paid`,
     );
@@ -472,17 +405,34 @@ export async function resolvePaymentStatus(
 
   const paymentId = typeof payment.id === 'string' ? payment.id : '';
   if (!paymentId) {
-    console.warn(
+    logger.warn(
       `[orderService] Razorpay payment without an id for order ${orderId}; ` +
         'resolving as not paid',
     );
     return { paid: false };
   }
 
+  const match = paymentMatchesIntent({
+    payment,
+    razorpayOrderId: orderId,
+    expectedAmountPaise: intent.amountPaise,
+  });
+  if (!match.ok) {
+    logger.warn(
+      `[orderService] Razorpay payment ${paymentId} for order ${orderId} ` +
+        `was refused: ${match.reason}; resolving as not paid`,
+    );
+    return { paid: false };
+  }
+
   if (payment.status === 'authorized') {
+    const authorizedAmountPaise =
+      typeof payment.amount === 'number' && Number.isFinite(payment.amount)
+        ? Math.round(payment.amount)
+        : intent.amountPaise;
     const captured = await captureRazorpayPayment(
       paymentId,
-      intent.amountPaise,
+      authorizedAmountPaise,
     );
     if (!captured) {
       return { paid: false };
@@ -494,32 +444,133 @@ export async function resolvePaymentStatus(
     razorpayPaymentId: paymentId,
     email: options?.email,
     fcmToken: options?.fcmToken,
+    notifyUser: true,
   });
 
   return { paid: true, orderId };
 }
 
-export async function listOrders(uid: string): Promise<OrdersListResponse> {
+function toOrderSummary(order: OrderDocument): OrderSummaryResponse {
+  return {
+    orderId: order.orderId,
+    uid: order.uid,
+    userName: order.userName,
+    userPhone: order.userPhone,
+    status: order.status,
+    createdAt: order.createdAt,
+    completedAt: order.completedAt,
+    cancelledAt: order.cancelledAt,
+    items: order.items,
+    amountPaise: order.amountPaise,
+    currency: order.currency,
+  };
+}
+
+function toCustomerOrderSummary(order: OrderDocument): OrderSummaryResponse {
+  return {
+    ...toOrderSummary(order),
+    cancelledBy: order.cancelledBy,
+    refundStatus: order.refundStatus,
+    refundAmountPaise: order.refundAmountPaise,
+    refundBankReferenceNumber: order.refundBankReferenceNumber,
+  };
+}
+
+export interface OrderListOptions {
+  view?: 'ongoing' | 'delivered';
+  page?: number;
+  limit?: number;
+}
+
+function matchesOrderView(
+  order: OrderDocument,
+  view: 'ongoing' | 'delivered',
+): boolean {
+  if (view === 'delivered') {
+    return order.status === 'Done' && orderWithinRetention(order);
+  }
+  if (order.status === 'Confirmed') {
+    return true;
+  }
+  if (!refundFeatureEnabled()) {
+    return false;
+  }
+  return order.status === 'Accepted' || order.status === 'Cancelled';
+}
+
+function applyPagination<T>(items: T[], options?: OrderListOptions): T[] {
+  if (options?.limit === undefined && options?.page === undefined) {
+    return items;
+  }
+  const limit = options.limit ?? items.length;
+  const page = options.page ?? 1;
+  if (limit <= 0 || page < 1) {
+    return items;
+  }
+  return items.slice((page - 1) * limit, page * limit);
+}
+
+export async function listOrders(
+  uid: string,
+  options?: OrderListOptions,
+): Promise<OrdersListResponse> {
   const orders = await listOrdersByUid(uid);
 
   orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  await refreshMissingRefundReferences(
+    orders.filter((order) => order.status === 'Cancelled'),
+  );
 
-  return { orders };
+  const view = options?.view;
+  if (view === undefined) {
+    return {
+      orders: applyPagination(orders, options).map(toCustomerOrderSummary),
+    };
+  }
+
+  const counts: OrderCounts = { ongoing: 0, delivered: 0 };
+  const matched: OrderDocument[] = [];
+  for (const order of orders) {
+    if (matchesOrderView(order, 'ongoing')) {
+      counts.ongoing += 1;
+    }
+    if (matchesOrderView(order, 'delivered')) {
+      counts.delivered += 1;
+    }
+    if (matchesOrderView(order, view)) {
+      matched.push(order);
+    }
+  }
+
+  return {
+    orders: applyPagination(matched, options).map(toCustomerOrderSummary),
+    counts,
+  };
 }
 
 export async function listPendingOrders(): Promise<OrdersListResponse> {
-  const orders = await listConfirmedOrdersNewestFirst();
+  const orders = await listKitchenOrdersNewestFirst();
 
-  return { orders };
+  return { orders: orders.map(toOrderSummary) };
 }
 
 export async function listCompletedOrders(): Promise<OrdersListResponse> {
   const orders = await listDoneOrdersDescending();
 
-  return { orders: orders.filter((order) => orderWithinRetention(order)) };
+  return {
+    orders: orders
+      .filter((order) => orderWithinRetention(order))
+      .map(toOrderSummary),
+  };
 }
 
-export type OrderDoneResult =
+export async function listCancelledOrders(): Promise<OrdersListResponse> {
+  const orders = await listCancelledOrdersDescending();
+
+  return { orders: orders.map(toOrderSummary) };
+}
+
+export type OrderStatusUpdateResult =
   | {
       kind: 'ok';
       order: OrderDocument;
@@ -531,38 +582,84 @@ export type OrderDoneResult =
       kind: 'conflict';
     };
 
-export async function markOrderDone(
-  orderId: string,
-  rawBody: unknown,
-): Promise<OrderDoneResult> {
-  const body = rawBody as
-    | {
-        status?: unknown;
-      }
-    | null
-    | undefined;
+function requestedStatus(rawBody: unknown): 'Accepted' | 'Done' | null {
+  const body = rawBody as { status?: unknown } | null | undefined;
 
   if (
     body === null ||
     typeof body !== 'object' ||
-    Object.keys(body).length !== 1 ||
-    body.status !== 'Done'
+    Object.keys(body).length !== 1
   ) {
-    throw new OrderValidationError('body must be {"status":"Done"}');
+    return null;
   }
 
+  if (body.status === 'Accepted' || body.status === 'Done') {
+    return body.status;
+  }
+  return null;
+}
+
+export async function updateOrderStatus(
+  orderId: string,
+  rawBody: unknown,
+): Promise<OrderStatusUpdateResult> {
+  const status = requestedStatus(rawBody);
+
+  if (status === null) {
+    throw new OrderValidationError(
+      'body must be {"status":"Accepted"} or {"status":"Done"}',
+    );
+  }
+
+  if (status === 'Done') {
+    const done = await markOrderDone(orderId);
+    if (done.kind === 'ok' && done.order) {
+      return { kind: 'ok', order: done.order };
+    }
+    return { kind: done.kind === 'ok' ? 'not-found' : done.kind };
+  }
+
+  const outcome = await transitionOrderToAccepted(orderId);
+  if (outcome === 'missing') {
+    return { kind: 'not-found' };
+  }
+  if (outcome === 'conflict') {
+    return { kind: 'conflict' };
+  }
+
+  const found = await findOrderByOrderId(orderId);
+  if (!found) {
+    return {
+      kind: 'ok',
+      order: {
+        orderId,
+        status: 'Accepted',
+      } as OrderDocument,
+    };
+  }
+
+  try {
+    emitOrdersChange({ uid: found.data.uid });
+    await sendOrderAcceptedNotification(found.data);
+  } catch (err) {
+    logger.error('[Order] Error triggering accept notification:', err);
+  }
+
+  return { kind: 'ok', order: found.data };
+}
+
+async function markOrderDone(orderId: string): Promise<{
+  kind: 'ok' | 'not-found' | 'conflict';
+  order?: OrderDocument;
+}> {
   const outcome = await transitionOrderToDone(orderId);
 
   if (outcome === 'missing') {
-    return {
-      kind: 'not-found',
-    };
+    return { kind: 'not-found' };
   }
 
-  if (outcome === 'already-done') {
-    return {
-      kind: 'conflict',
-    };
+  if (outcome === 'already-done' || outcome === 'conflict') {
+    return { kind: 'conflict' };
   }
 
   const found = await findOrderByOrderId(orderId);
@@ -581,11 +678,135 @@ export async function markOrderDone(
     emitOrdersChange({ uid: found.data.uid });
     await sendOrderCompletedNotification(found.data);
   } catch (err) {
-    console.error('[Order] Error triggering completion notification:', err);
+    logger.error('[Order] Error triggering completion notification:', err);
   }
 
+  return { kind: 'ok', order: found.data };
+}
+
+export type OrderCancelResult =
+  | {
+      kind: 'ok';
+      order: OrderDocument;
+    }
+  | {
+      kind: 'not-found';
+    }
+  | {
+      kind: 'forbidden';
+    }
+  | {
+      kind: 'conflict';
+    }
+  | {
+      kind: 'unrefundable';
+    };
+
+export async function cancelOrder(
+  orderId: string,
+  callerUid: string,
+  isChef: boolean,
+  cancellationReason?: ChefCancellationReason,
+): Promise<OrderCancelResult> {
+  const found = await findOrderByOrderId(orderId);
+  if (!found) {
+    return { kind: 'not-found' };
+  }
+
+  const order = found.data;
+  if (!isChef && order.uid !== callerUid) {
+    return { kind: 'forbidden' };
+  }
+
+  if (order.status === 'Cancelled') {
+    return { kind: 'conflict' };
+  }
+  if (order.status !== 'Confirmed') {
+    return { kind: 'conflict' };
+  }
+
+  if (!order.razorpayPaymentId) {
+    return { kind: 'unrefundable' };
+  }
+
+  const cancelledBy: OrderCancelledBy = isChef ? 'chef' : 'user';
+  const outcome = await transitionOrderToCancelled(orderId, cancelledBy);
+
+  if (outcome === 'missing') {
+    return { kind: 'not-found' };
+  }
+  if (outcome === 'already-cancelled' || outcome === 'conflict') {
+    return { kind: 'conflict' };
+  }
+
+  try {
+    emitOrdersChange({ uid: order.uid });
+  } catch (err) {
+    logger.error('[Order] Error emitting cancel change:', err);
+  }
+
+  try {
+    const notificationOrder = {
+      ...order,
+      status: 'Cancelled' as const,
+      cancelledAt: new Date().toISOString(),
+      cancelledBy,
+    };
+    if (isChef && cancellationReason) {
+      await sendOrderCancelledNotification(
+        notificationOrder,
+        cancellationReason,
+      );
+    } else {
+      await sendOrderCancelledNotification(notificationOrder);
+    }
+  } catch (err) {
+    logger.error('[Order] Error triggering cancellation notification:', err);
+  }
+
+  try {
+    await requestRefundForOrder(orderId);
+  } catch (err) {
+    logger.error(
+      `[Order] Refund request threw for ${orderId}; it stays queued:`,
+      err,
+    );
+  }
+
+  const cancelled = await findOrderByOrderId(orderId);
   return {
     kind: 'ok',
-    order: found.data,
+    order: cancelled?.data ?? { ...order, status: 'Cancelled' },
   };
+}
+
+export async function autoCancelUnacceptedOrders(): Promise<number> {
+  const candidates = await listOrdersForAutoCancel();
+  let cancelled = 0;
+  for (const candidate of candidates) {
+    const outcome = await transitionOrderToCancelled(
+      candidate.data.orderId,
+      'system',
+    );
+    if (outcome === 'updated') {
+      cancelled += 1;
+      try {
+        await requestRefundForOrder(candidate.data.orderId);
+      } catch (err) {
+        logger.error(
+          `[Order] Auto-cancel refund failed for ${candidate.data.orderId}:`,
+          err,
+        );
+      }
+      try {
+        emitOrdersChange({ uid: candidate.data.uid });
+      } catch (err) {
+        logger.error(
+          `[Order] Auto-cancel emit failed for ${candidate.data.orderId}:`,
+          err,
+        );
+      }
+    }
+  }
+  return cancelled;
 }

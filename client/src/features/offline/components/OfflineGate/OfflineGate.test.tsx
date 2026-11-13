@@ -1,6 +1,7 @@
 import { act } from 'react';
 import renderer, { type ReactTestRenderer } from 'react-test-renderer';
 import { BackHandler, Platform, Text } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../../../../theme/ThemeProvider';
 import { OfflineProvider } from '../../context/OfflineContext';
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
@@ -44,13 +45,20 @@ function findButton(tree: ReactTestRenderer) {
 
 function gateElement() {
   return (
-    <ThemeProvider colorScheme="light">
-      <OfflineProvider>
-        <OfflineGate>
-          <Text>CONTENT</Text>
-        </OfflineGate>
-      </OfflineProvider>
-    </ThemeProvider>
+    <SafeAreaProvider
+      initialMetrics={{
+        insets: { top: 0, bottom: 0, left: 0, right: 0 },
+        frame: { x: 0, y: 0, width: 0, height: 0 },
+      }}
+    >
+      <ThemeProvider colorScheme="light">
+        <OfflineProvider>
+          <OfflineGate>
+            <Text>CONTENT</Text>
+          </OfflineGate>
+        </OfflineProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }
 
@@ -109,7 +117,7 @@ describe('OfflineGate (014-offline-screen)', () => {
     );
   });
 
-  it('mounts nothing until the first connectivity reading decides', async () => {
+  it('keeps the screen mounted while the first connectivity reading is pending', async () => {
     mockConnectivity.isPending = true;
     mockConnectivity.isOffline = false;
     const harness = await renderGate();
@@ -118,7 +126,7 @@ describe('OfflineGate (014-offline-screen)', () => {
       harness.tree.root
         .findAllByType(Text)
         .some((node) => String(node.props.children).includes('CONTENT')),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       harness.tree.root.findAllByProps({ testID: 'offline-screen' }),
     ).toHaveLength(0);
@@ -133,7 +141,7 @@ describe('OfflineGate (014-offline-screen)', () => {
     ).toBe(true);
   });
 
-  it('overlays the OfflineScreen while offline, keeping children rendered', async () => {
+  it('replaces the app with the OfflineScreen while offline', async () => {
     mockConnectivity.isOffline = true;
     const { tree } = await renderGate();
 
@@ -142,7 +150,7 @@ describe('OfflineGate (014-offline-screen)', () => {
       tree.root
         .findAllByType(Text)
         .some((node) => String(node.props.children).includes('CONTENT')),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('registers an Android BackHandler that swallows back while offline', async () => {

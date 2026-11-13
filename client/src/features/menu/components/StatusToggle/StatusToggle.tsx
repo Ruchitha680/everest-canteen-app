@@ -1,8 +1,12 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { AppText as Text } from '../../../../components/AppText/AppText';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 
 import strings from '../../../../constants/strings.json';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import type { ServiceStatus } from '../../types';
+import { ServiceStatusDialog } from './ServiceStatusDialog';
 import { createStyles } from './StatusToggle.styles';
 
 interface StatusToggleProps {
@@ -11,56 +15,93 @@ interface StatusToggleProps {
   onToggle: () => void;
 }
 
-/**
- * Chef-only Open/Paused service pill. While a save is in flight the pill
- * dims, disables, and swaps its dot+label for a spinner (spec 006).
- */
 export function StatusToggle({
   status,
   isSaving = false,
   onToggle,
 }: StatusToggleProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const iconSize = theme.typography.size.xs;
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const [isConfirmVisible, setConfirmVisible] = useState(false);
   const isOpen = status === 'open';
   const label = isOpen ? strings.menu.statusOpen : strings.menu.statusPaused;
+  const accessibilityLabel = isOpen
+    ? strings.menu.serviceToggleOpenAccessibilityLabel
+    : strings.menu.serviceTogglePausedAccessibilityLabel;
+  const foregroundColor = isOpen ? theme.colors.green : theme.colors.error;
+
+  function handleRequestToggle() {
+    setConfirmVisible(true);
+  }
+
+  function handleDismiss() {
+    setConfirmVisible(false);
+  }
+
+  function handleConfirm() {
+    setConfirmVisible(false);
+    onToggle();
+  }
 
   return (
-    <Pressable
-      testID="status-toggle"
-      accessibilityRole="button"
-      accessibilityLabel={`Service ${label}`}
-      accessibilityState={{ busy: isSaving }}
-      disabled={isSaving}
-      onPress={onToggle}
-      style={[
-        styles.pill,
-        isOpen ? styles.openPill : styles.pausedPill,
-        isSaving && styles.savingPill,
-      ]}
-    >
-      {isSaving ? (
-        <ActivityIndicator
-          testID="status-toggle-saving"
-          size="small"
-          color={isOpen ? theme.colors.green : theme.colors.delete}
-        />
-      ) : (
-        <>
-          <View
-            testID={isOpen ? 'status-dot-open' : 'status-dot-paused'}
-            style={[styles.dot, isOpen ? styles.openDot : styles.pausedDot]}
+    <>
+      <Pressable
+        testID="status-toggle"
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ busy: isSaving, disabled: isSaving }}
+        disabled={isSaving}
+        onPress={handleRequestToggle}
+        style={[
+          styles.pill,
+          isOpen ? styles.openPill : styles.pausedPill,
+          isSaving && styles.savingPill,
+        ]}
+      >
+        {isSaving ? (
+          <ActivityIndicator
+            testID="status-toggle-saving"
+            size="small"
+            color={foregroundColor}
           />
-          <Text
-            style={[
-              styles.label,
-              isOpen ? styles.openLabel : styles.pausedLabel,
-            ]}
-          >
-            {label}
-          </Text>
-        </>
-      )}
-    </Pressable>
+        ) : (
+          <>
+            {isOpen ? (
+              <Feather
+                testID="status-icon-open"
+                name="check"
+                size={iconSize}
+                color={foregroundColor}
+                style={styles.icon}
+              />
+            ) : (
+              <Feather
+                testID="status-icon-paused"
+                name="pause"
+                size={iconSize}
+                color={foregroundColor}
+                style={styles.icon}
+              />
+            )}
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.label,
+                isOpen ? styles.openLabel : styles.pausedLabel,
+              ]}
+            >
+              {label}
+            </Text>
+          </>
+        )}
+      </Pressable>
+      <ServiceStatusDialog
+        visible={isConfirmVisible}
+        nextStatus={isOpen ? 'paused' : 'open'}
+        onConfirm={handleConfirm}
+        onCancel={handleDismiss}
+      />
+    </>
   );
 }

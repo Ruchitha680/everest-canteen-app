@@ -1,5 +1,6 @@
 import { signInWithEmailLink } from 'firebase/auth';
 import strings from '../../../constants/strings.json';
+import { COUNTRY_CODE_PREFIX } from '../../../constants/phone';
 import { requestPasswordSet } from '../../../services/authApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
 import { saveUserProfile } from '../../../services/registrationApi';
@@ -109,12 +110,14 @@ export async function completeAccount(
     );
   }
 
-  // Setting the password revokes every token issued before it, so the ID
-  // token minted above can no longer pass requireAuth (which checks for
-  // revocation). Re-establish the session with a fresh custom token so the
-  // profile save uses a token issued AFTER the password change.
   const reestablished = await establishRegistrationSession(email);
   if (!reestablished.ok) {
+    if (reestablished.kind === 'alreadyCompleted') {
+      // The profile was already completed (for example, a retry after the
+      // first save succeeded). Treat it as success so the UI leaves the form
+      // and routes to the menu instead of showing "session expired".
+      return;
+    }
     throw new ProfileCompletionError(
       'link',
       strings.auth.registration.sessionExpired,
@@ -140,7 +143,7 @@ export async function completeAccount(
     const outcome = await saveUserProfile({
       idToken: freshToken,
       fullName: payload.fullName.trim(),
-      phoneNumber: `+91${payload.phoneNumber.trim()}`,
+      phoneNumber: `${COUNTRY_CODE_PREFIX}${payload.phoneNumber.trim()}`,
     });
     if (!outcome.ok) {
       if (outcome.alreadyRegistered) {
@@ -151,8 +154,6 @@ export async function completeAccount(
     }
   } catch (error) {
     void error;
-    // Auth account + password are already in place; keep the user signed in
-    // on this screen so they can simply retry the profile save.
     throw new ProfileCompletionError(
       'save',
       rejectedAsDuplicate
