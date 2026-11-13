@@ -24,6 +24,8 @@ import { usePaymentLock } from '../../src/features/orders/context/PaymentLockCon
 
 import { useOngoingOrderCount } from '../../src/features/orders/hooks/useOngoingOrderCount';
 
+import { useKitchenOrderCount } from '../../src/features/kitchen/hooks/useKitchenOrderCount';
+
 import { AppHeader } from '../../src/features/menu/components/AppHeader/AppHeader';
 
 import { BottomTabBar } from '../../src/features/menu/components/BottomTabBar/BottomTabBar';
@@ -121,15 +123,17 @@ export default function TabsLayout() {
 
   const { isLocked } = usePaymentLock();
 
+  const isChef = role === 'chef';
+
   const ongoingOrderCount = useOngoingOrderCount();
+
+  const kitchenOrderCount = useKitchenOrderCount(isChef);
 
   const colorScheme = useActiveColorScheme();
 
-  const isChef = role === 'chef';
-
   const showStatusToggle = isChef;
 
-  const ordersCount = isChef ? 0 : ongoingOrderCount;
+  const ordersCount = isChef ? kitchenOrderCount : ongoingOrderCount;
 
   const headerBackdrop =
     activeTab === 'orders' ? theme.colors.pageBg : theme.colors.surface;
