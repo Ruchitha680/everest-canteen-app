@@ -23,7 +23,6 @@ export function VerifyForm({
   busy,
   detectionState,
   onRecheck,
-  blockedAsAlreadyRegistered,
 }: {
   email: string;
   onEmailChange: (text: string) => void;
@@ -33,7 +32,6 @@ export function VerifyForm({
   busy: boolean;
   detectionState: DetectionState;
   onRecheck: () => void;
-  blockedAsAlreadyRegistered: boolean;
 }) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
@@ -126,17 +124,6 @@ export function VerifyForm({
                 <Text style={styles.hint}>
                   {strings.auth.registration.verifiedEmailUnavailable}
                 </Text>
-              ) : null}
-
-              {blockedAsAlreadyRegistered ? (
-                <View testID="verify-already-registered">
-                  <AppButton
-                    label={strings.auth.signIn}
-                    onPress={() => router.replace('/sign-in')}
-                    testID="verify-go-signin"
-                    labelStyle={{ fontSize: theme.typography.size.sm }}
-                  />
-                </View>
               ) : null}
             </View>
           </View>

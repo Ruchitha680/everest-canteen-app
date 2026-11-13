@@ -21,15 +21,8 @@ export function VerifyScreen() {
 
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const {
-    registration,
-    detection,
-    busy,
-    linkSent,
-    hasEmail,
-    showForm,
-    blockedAsAlreadyRegistered,
-  } = useVerifyScreenFlow();
+  const { registration, detection, busy, linkSent, hasEmail, showForm } =
+    useVerifyScreenFlow();
 
   return (
     <View style={styles.screen}>
@@ -47,7 +40,6 @@ export function VerifyScreen() {
           busy={busy}
           detectionState={detection.state}
           onRecheck={() => detection.reCheck()}
-          blockedAsAlreadyRegistered={blockedAsAlreadyRegistered}
         />
       ) : (
         <CompletingInterstitial />
