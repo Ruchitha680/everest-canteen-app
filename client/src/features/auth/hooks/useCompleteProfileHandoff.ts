@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import strings from '../../../constants/strings.json';
 import { getAuthenticatedEmail } from '../../../services/firebase/firebase';
 import type { CompleteAccount, VerifiedEmailSource } from '../types';
 import { useSession } from '../context/SessionContext';
+import { useToast } from '../../toast/context/ToastContext';
 import { useDeepLinkVerification } from './useDeepLinkVerification';
 import { useRegistrationForm } from './useRegistrationForm';
 import {
@@ -12,8 +13,6 @@ import {
   clearVerifiedEmail,
   deferredVerifiedEmailSource,
 } from '../services/verifiedEmailSource';
-
-const SUCCESS_TOAST_NAVIGATION_DELAY_MS = 1200;
 
 interface UseCompleteProfileHandoffOptions {
   verifiedEmailSource?: VerifiedEmailSource;
@@ -25,8 +24,8 @@ export function useCompleteProfileHandoff({
   complete,
 }: UseCompleteProfileHandoffOptions = {}) {
   const router = useRouter();
-  const { isAuthenticated, setRole } = useSession();
-  const navigateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { setRole } = useSession();
+  const toast = useToast();
 
   const { mode, oobCode, email } = useLocalSearchParams<{
     mode?: string;
@@ -42,25 +41,6 @@ export function useCompleteProfileHandoff({
     null,
   );
   const [handoffMissing, setHandoffMissing] = useState(false);
-  const [pendingNavigate, setPendingNavigate] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (navigateTimerRef.current) {
-        clearTimeout(navigateTimerRef.current);
-        navigateTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!pendingNavigate || !isAuthenticated) {
-      return;
-    }
-    setPendingNavigate(false);
-    router.replace('/menu?role=user');
-  }, [pendingNavigate, isAuthenticated, router]);
 
   useEffect(() => {
     if (hasDeepLinkParams) {
@@ -104,12 +84,12 @@ export function useCompleteProfileHandoff({
       clearVerifiedEmail();
       clearPendingRegistrationEmail();
 
-      setToastMessage(strings.auth.registration.successToast);
-      navigateTimerRef.current = setTimeout(() => {
-        navigateTimerRef.current = null;
-        setRole('user');
-        setPendingNavigate(true);
-      }, SUCCESS_TOAST_NAVIGATION_DELAY_MS);
+      setRole('user');
+      toast.show(strings.auth.registration.successToast, {
+        header: strings.auth.registration.successToastHeader,
+        type: 'success',
+      });
+      router.replace('/menu?role=user');
     },
   });
 
@@ -137,7 +117,5 @@ export function useCompleteProfileHandoff({
     handleSubmit,
     canCreateAccount,
     handoffMissing,
-    toastMessage,
-    dismissToast: useCallback(() => setToastMessage(null), []),
   };
 }

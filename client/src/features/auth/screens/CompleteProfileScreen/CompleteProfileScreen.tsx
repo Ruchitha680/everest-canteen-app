@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
-import { Toast } from '../../../toast/components/Toast/Toast';
-import strings from '../../../../constants/strings.json';
 import { CompleteProfileForm } from '../../components/CompleteProfileScreen/CompleteProfileForm';
 import { CompleteProfileRedirect } from '../../components/CompleteProfileScreen/CompleteProfileRedirect';
 import { useCompleteProfileHandoff } from '../../hooks/useCompleteProfileHandoff';
@@ -30,8 +28,6 @@ export function CompleteProfileScreen({
     handleSubmit,
     canCreateAccount,
     handoffMissing,
-    toastMessage,
-    dismissToast,
   } = useCompleteProfileHandoff({
     ...(verifiedEmailSource ? { verifiedEmailSource } : {}),
     ...(complete ? { complete } : {}),
@@ -58,16 +54,6 @@ export function CompleteProfileScreen({
         canCreateAccount={canCreateAccount}
         handoffMissing={handoffMissing}
       />
-
-      {toastMessage ? (
-        <Toast
-          header={strings.auth.registration.successToastHeader}
-          message={toastMessage}
-          type="success"
-          testID="complete-profile-toast"
-          onDismiss={dismissToast}
-        />
-      ) : null}
     </View>
   );
 }

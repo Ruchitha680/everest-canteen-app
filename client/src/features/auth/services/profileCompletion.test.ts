@@ -161,6 +161,19 @@ describe('completeAccount', () => {
     expect(mockSignOut).not.toHaveBeenCalled();
   });
 
+  it('treats an already-completed registration as success without saving again', async () => {
+    authenticatedUser();
+    mockEstablishRegistrationSession.mockResolvedValue({
+      ok: false,
+      kind: 'alreadyCompleted',
+    });
+
+    await expect(completeAccount(validPayload)).resolves.toBeUndefined();
+
+    expect(mockRequestPasswordSet).toHaveBeenCalledTimes(1);
+    expect(mockSaveUserProfile).not.toHaveBeenCalled();
+  });
+
   it('prefers a fresh link sign-in over a stale matching session', async () => {
     authenticatedUser();
     const linkUrl =

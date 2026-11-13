@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 
 import strings from '../../../constants/strings.json';
 import { useRegistration } from '../../../hooks/useRegistration';
 import { useToast } from '../../toast/context/ToastContext';
 import { useVerificationDetection } from './useVerificationDetection';
+import { shouldPollVerification } from './verificationPolling';
 import { subscribeToVerifyReturn } from '../services/emailLinkHandoff';
 import { peekPendingRegistrationEmail } from '../services/verifiedEmailSource';
 
@@ -22,6 +23,10 @@ export function useVerifyScreenFlow() {
   const busy = registration.submitState === 'sending';
 
   const linkSent = registration.submitState === 'sent';
+
+  const isFocused = useIsFocused();
+
+  const active = shouldPollVerification(linkSent, isFocused, Platform.OS);
 
   const hasEmail = registration.email.trim().length > 0;
 
@@ -41,7 +46,7 @@ export function useVerifyScreenFlow() {
 
   const detection = useVerificationDetection({
     pendingEmail,
-    active: linkSent,
+    active,
     onVerified,
     onUnrecoverable,
   });
