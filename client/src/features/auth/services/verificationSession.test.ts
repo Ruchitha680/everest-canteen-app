@@ -22,6 +22,10 @@ jest.mock('firebase/auth', () => ({
   signInWithEmailLink: jest.fn(),
 }));
 
+jest.mock('react-native', () => ({
+  Platform: { OS: 'web' },
+}));
+
 jest.mock('../../../services/registrationApi', () => ({
   requestRegistrationSession: jest.fn(),
 }));
@@ -158,6 +162,36 @@ describe('stashEmailLinkForDeferredAuthentication', () => {
     await stashEmailLinkForDeferredAuthentication();
 
     expect(peekPendingAuthLink()).toBe(window.location.href);
+  });
+
+  it('skips the page URL on native where window has no location', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const rn = require('react-native') as { Platform: { OS: string } };
+    const originalOS = rn.Platform.OS;
+    const locationDescriptor = Object.getOwnPropertyDescriptor(
+      window,
+      'location',
+    );
+
+    rn.Platform.OS = 'android';
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: undefined,
+    });
+
+    try {
+      await expect(
+        stashEmailLinkForDeferredAuthentication(),
+      ).resolves.toBeUndefined();
+
+      expect(peekPendingAuthLink()).toBeNull();
+    } finally {
+      rn.Platform.OS = originalOS;
+
+      if (locationDescriptor) {
+        Object.defineProperty(window, 'location', locationDescriptor);
+      }
+    }
   });
 
   it('reconstructs Firebase email link URL when oobCode is provided', async () => {

@@ -3,6 +3,7 @@ import {
   checkActionCode,
   signInWithCustomToken,
 } from 'firebase/auth';
+import { Platform } from 'react-native';
 import type { RegistrationSessionResult } from '../types';
 import { requestRegistrationSession } from '../../../services/registrationApi';
 import { getFirebaseAuth } from '../../../services/firebase/firebase';
@@ -47,7 +48,13 @@ export async function stashEmailLinkForDeferredAuthentication(
       `&oobCode=${encodeURIComponent(oobCode)}` +
       `&apiKey=${encodeURIComponent(apiKey)}`;
     rememberPendingAuthLink(link);
-  } else {
+  } else if (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    typeof window.location !== 'undefined'
+  ) {
+    // React Native aliases `window` to `global`, so `window.location` only
+    // exists in the browser.
     rememberPendingAuthLink(window.location.href);
   }
 }
